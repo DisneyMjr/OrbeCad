@@ -13,6 +13,7 @@ OutputBaseFilename=OrbeCad-Windows-x64-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\..\assets\icons\app\windows\exports\orbe.ico
 UninstallDisplayIcon={app}\OrbeCad.exe
 [Files]
 Source: "..\..\dist\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

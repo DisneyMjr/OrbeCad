@@ -15,7 +15,7 @@ pub const TIKTOK_URL: &str = "https://www.tiktok.com/@disneymkt";
 #[derive(Clone, Copy)]
 pub enum Action {
     Open(&'static str),
-    Donate(&'static str),
+    Donate,
 }
 
 /// One link and every place that shows it.
@@ -49,7 +49,7 @@ pub struct Link {
 pub const LINKS: &[Link] = &[
     Link {
         id: "kofi",
-        action: Action::Donate(PIX_KEY),
+        action: Action::Donate,
         target: PIX_KEY,
         icon: "kofi",
         menu: "links.kofi_menu",
@@ -99,7 +99,9 @@ pub fn run(ctx: &egui::Context, id: &str) -> bool {
     by_id(id)
         .map(|link| match link.action {
             Action::Open(url) => open(ctx, url),
-            Action::Donate(_) => ctx.data_mut(|data| data.insert_temp(egui::Id::new("orbecad_pix"), true)),
+            Action::Donate => {
+                ctx.data_mut(|data| data.insert_temp(egui::Id::unique("orbecad_pix"), true));
+            }
         })
         .is_some()
 }
@@ -141,7 +143,7 @@ mod tests {
         assert!(run(&ctx, "kofi"));
         let mut out = ctx.end_pass();
         out.textures_delta.clear();
-        assert!(ctx.data(|data| data.get_temp::<bool>(egui::Id::new("orbecad_pix")).unwrap_or(false)));
+        assert!(ctx.data(|data| data.get_temp::<bool>(egui::Id::unique("orbecad_pix")).unwrap_or(false)));
         assert!(out.platform_output.commands.iter().all(|command| !matches!(command, egui::OutputCommand::OpenUrl(_))));
 
         ctx.begin_pass(egui::RawInput::default());
@@ -183,7 +185,7 @@ mod tests {
 }
 
 pub fn show_donation(ctx: &egui::Context) {
-    let id = egui::Id::new("orbecad_pix");
+    let id = egui::Id::unique("orbecad_pix");
     if !ctx.data(|data| data.get_temp::<bool>(id).unwrap_or(false)) {
         return;
     }

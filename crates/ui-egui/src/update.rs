@@ -108,13 +108,11 @@ pub fn comparable(v: &semver::Version) -> semver::Version {
     v
 }
 
-/// Where the release notes of `version` are: its own release page for a release build (stable,
-/// candidate and nightly releases are all tagged `v<version>`), else, for a development build or
-/// a string that is not a version, the release history.
+/// Open the OrbeCAD release for a versioned release build, or the OrbeCAD release history.
 pub fn release_notes_url(version: &str, release_build: bool) -> String {
-    const HISTORY: &str = "https://github.com/tangency-labs/solidcraft/releases";
+    const HISTORY: &str = "https://github.com/DisneyMjr/OrbeCad/releases";
     if release_build && parse_version(version).is_some() && version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+')) {
-        format!("{HISTORY}/tag/v{version}")
+        format!("{HISTORY}/tag/orbecad-v{version}")
     } else {
         HISTORY.to_string()
     }
@@ -707,7 +705,8 @@ pub fn offered(app: &SolveApp) -> Option<&Release> {
 /// Checks may run here: a release build with the host's HTTP client, or a test feed, unless the
 /// organization's policy turned checks off.
 pub fn available(app: &mut SolveApp) -> bool {
-    !app.updater.off
+    (cfg!(test) || crate::links::allowed(LATEST_API))
+        && !app.updater.off
         && app.policy.mandatory.check_for_updates() != Some(false)
         && (app.updater.feed.is_some() || (app.services.http_get.is_some() && app.updater.kind().checks()))
 }
@@ -1133,7 +1132,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     match action {
         Some("download") => {
             let url = release.download_url(&kind, arch).to_string();
-            ctx.open_url(egui::OpenUrl::new_tab(url));
+            crate::links::open(ctx, &url);
             app.updater.open = false;
         }
         Some("skip") => {
@@ -1498,7 +1497,9 @@ fn show_markdown_blocks(ui: &mut egui::Ui, blocks: &[Block], t: &Tokens, inline_
             ui.visuals_mut().hyperlink_color = t.accent;
             let mut start = 0;
             for (index, span) in spans.iter().enumerate() {
-                if let Span::Link { text, url: Some(url) } = span {
+                if let Span::Link { text, url: Some(url) } = span
+                    && crate::links::allowed(url)
+                {
                     if index > start {
                         ui.add(egui::Label::new(job(&spans[start..index], size, strong, wrap)).wrap());
                     }
@@ -1528,7 +1529,7 @@ fn show_markdown_blocks(ui: &mut egui::Ui, blocks: &[Block], t: &Tokens, inline_
         }
         ui.horizontal_wrapped(|ui| {
             ui.add_space(indent);
-            for (text, url) in targets {
+            for (text, url) in targets.into_iter().filter(|(_, url)| crate::links::allowed(url)) {
                 ui.hyperlink_to(RichText::new(text).size(t.font_caption), url).backing_on_hover_text(url);
             }
         });

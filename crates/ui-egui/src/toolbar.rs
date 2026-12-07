@@ -270,7 +270,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
             let bar = app_bar::AppBar {
                 items: Some(&preview_layout),
                 quick_ids: &quick_ids,
-                mark: &|painter, at| solidcraft_look::glyphs::brand_mark(painter, at),
+                mark: &solidcraft_look::glyphs::orbe_mark,
                 name: "OrbeCad",
                 leading: crate::parts_library::available(app).then_some(vec2(app_bar::ITEM_HEIGHT, app_bar::ITEM_HEIGHT)),
                 home: app_bar::BarButton { id: "home", icon: "home", tip: app.tr("ui.start_page"), enabled: idle, narrow: false, wide_only: false },
@@ -286,11 +286,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                 settings: app_bar::BarButton { id: "settings", icon: "settings", tip: &prefs_tip, enabled: true, narrow: false, wide_only: false },
                 report: app_bar::Report {
                     label: solidcraft_ui_text::tr("ui.report_a_bug"),
-                    tip: if crate::issue_report::ticket::enabled(app) {
-                        solidcraft_ui_text::tr("report.pill_tip")
-                    } else {
-                        solidcraft_ui_text::tr_label("Report a bug — review a screenshot and open a GitHub draft")
-                    },
+                    tip: solidcraft_ui_text::tr("report.whatsapp_review"),
                     icon_only: app.header.report == ReportButton::Icon,
                 },
                 pills: crate::links::pills(app, true)
@@ -385,7 +381,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                         // `run` refuses a pill the organization's policy shows, and says why.
                         crate::app_bar_custom::run(app, &json!({"item":if id == "kofi" { "donate" } else { id },"action":"hide"}));
                     }
-                    app_bar::BarAction::Version => ui.ctx().open_url(egui::OpenUrl::new_tab(&url)),
+                    app_bar::BarAction::Version => crate::links::open(ui.ctx(), &url),
                     app_bar::BarAction::App { id } => run_overflow_control(app, id),
                 }
             }
@@ -3890,7 +3886,8 @@ mod header_report_tests {
         }
         assert!(!h.app.help.about && !h.app.keymap.open && !h.app.messages.open && h.app.help.connect.is_none());
         assert!(!h.app.updater.open);
-        assert!(crate::help::available(&h.app, "report") && crate::help::available(&h.app, "docs"));
+        assert!(crate::help::available(&h.app, "report"));
+        assert!(!crate::help::available(&h.app, "docs"));
         h.app.issue_report.draft = None;
         assert!(FileAction::Undo.enabled(&h.app) && FileAction::Settings.enabled(&h.app) && FileAction::Quit.enabled(&h.app));
         assert!(crate::help::available(&h.app, "shortcuts"));

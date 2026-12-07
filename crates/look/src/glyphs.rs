@@ -114,7 +114,22 @@ pub fn breadcrumb(p: &egui::Painter, c: egui::Pos2, col: Color32) {
     p.line_segment([pos2(c.x + 1.5, c.y), pos2(c.x - 1.5, c.y + 3.0)], s);
 }
 
-/// The SolidCraft mark in its colours, 20 points high, centred on `c` (the application bar).
+/// Compact version of the OrbeCAD app icon, centred on `c`.
+pub fn orbe_mark(p: &egui::Painter, c: Pos2) {
+    let theme = solidcraft_theme::Tokens::get();
+    let [top, front, side] = theme.logo;
+    let face = |points: [egui::Vec2; 4], fill| {
+        p.add(egui::Shape::convex_polygon(points.map(|point| c + point).to_vec(), fill, Stroke::NONE));
+    };
+    face([vec2(0.0, -9.0), vec2(7.0, -5.0), vec2(0.0, -1.0), vec2(-7.0, -5.0)], top);
+    face([vec2(-7.0, -5.0), vec2(0.0, -1.0), vec2(0.0, 8.0), vec2(-7.0, 4.0)], side);
+    face([vec2(0.0, -1.0), vec2(7.0, -5.0), vec2(7.0, 4.0), vec2(0.0, 8.0)], front);
+    let orbit = [(-9.0, 1.5), (-7.5, 3.5), (-4.0, 5.0), (0.0, 5.7), (4.0, 5.0), (7.5, 3.5), (9.0, 1.5)];
+    p.add(egui::Shape::line(orbit.map(|(x, y)| c + vec2(x, y)).to_vec(), Stroke::new(1.5, theme.warning)));
+    p.circle_filled(c + vec2(9.2, -0.5), 1.4, theme.warning);
+}
+
+/// The original mark in its colours, 20 points high, centred on `c`.
 pub fn brand_mark(p: &egui::Painter, c: Pos2) {
     brand_mark_styled(p, c, 20.0, solidcraft_theme::Tokens::get().logo, true);
 }

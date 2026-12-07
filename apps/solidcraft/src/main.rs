@@ -1401,6 +1401,9 @@ fn usage_http(r: solidcraft_ui_egui::agent_chat::backend::HttpRequest, done: std
 
 fn tickets_call(r: &solidcraft_ui_egui::agent_chat::backend::HttpRequest) -> Result<(u16, Vec<u8>), String> {
     use std::time::Duration;
+    if !solidcraft_ui_egui::links::allowed(&r.url) {
+        return Err("This service is disabled in OrbeCAD.".into());
+    }
     let tls = ureq::tls::TlsConfig::builder()
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
         .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
@@ -1465,6 +1468,9 @@ impl solidcraft_ui_egui::agent_chat::backend::Secrets for Keychain {
 fn http_call(url: &str, timeout: std::time::Duration) -> Result<ureq::http::Response<ureq::Body>, solidcraft_ui_egui::update::FetchError> {
     use solidcraft_ui_egui::update::FetchError;
     use std::time::Duration;
+    if !solidcraft_ui_egui::links::allowed(url) {
+        return Err(FetchError::Failed("This service is disabled in OrbeCAD.".into()));
+    }
     let tls = ureq::tls::TlsConfig::builder()
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
         .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))

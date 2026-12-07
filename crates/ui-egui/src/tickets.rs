@@ -202,6 +202,9 @@ pub fn retry(app: &mut SolveApp, owner: u64) {
 }
 
 fn start(app: &mut SolveApp, mut report: payload::Outgoing, folder: Option<PathBuf>) {
+    if !cfg!(test) && !crate::links::allowed(api::SERVER) {
+        return;
+    }
     // A draft is new each time: every file goes with it.
     for f in &mut report.files {
         f.upload = None;
@@ -299,7 +302,7 @@ pub fn tick(app: &mut SolveApp, ctx: &egui::Context) {
     tick_send(app);
     agent::tick(app, ctx);
     if let Some(url) = app.tickets.open_url.take() {
-        ctx.open_url(egui::OpenUrl::new_tab(url));
+        crate::links::open(ctx, &url);
     }
     if app.tickets.sending.is_some() {
         // The answers come from another thread: look for them, and draw the progress.

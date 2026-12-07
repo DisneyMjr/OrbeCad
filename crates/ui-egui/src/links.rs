@@ -91,7 +91,28 @@ pub fn by_id(id: &str) -> Option<&'static Link> {
 
 /// Open `url` in the system browser, as the Help menu's Documentation does.
 pub fn open(ctx: &egui::Context, url: &str) {
-    ctx.open_url(egui::OpenUrl::new_tab(url));
+    if allowed(url) {
+        ctx.open_url(egui::OpenUrl::new_tab(url));
+    }
+}
+
+pub fn allowed(url: &str) -> bool {
+    let url = url.to_ascii_lowercase();
+    let Some((_, address)) = url.split_once("://") else { return true };
+    let authority_end = address.find(['/', '?', '#']).unwrap_or(address.len());
+    let authority = &address[..authority_end];
+    let host = authority.rsplit('@').next().unwrap_or_default().split(':').next().unwrap_or_default().trim_end_matches('.');
+    if host == "solidcraft.io" || host.ends_with(".solidcraft.io") {
+        return false;
+    }
+    let path = &address[authority_end..];
+    let repo_path = path.strip_prefix("/repos").unwrap_or(path).split(['?', '#']).next().unwrap_or_default();
+    let mut parts = repo_path.trim_start_matches('/').split('/');
+    let owner = parts.next().unwrap_or_default();
+    let repo = parts.next().unwrap_or_default().trim_end_matches(".git");
+    !matches!(host, "github.com" | "www.github.com" | "api.github.com" | "raw.githubusercontent.com")
+        || !matches!(owner, "tangency-labs" | "bherbruck")
+        || repo != "solidcraft"
 }
 
 /// Run the link action; false for an id that is not in [`LINKS`].
@@ -132,6 +153,15 @@ pub fn pills(app: &SolveApp, wide: bool) -> Vec<solidcraft_ui_kit::app_bar::Pill
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn orbe_blocks_upstream_links_and_keeps_whatsapp() {
+        assert!(!allowed("https://tickets.solidcraft.io/d/example"));
+        assert!(!allowed("https://docs.solidcraft.io/"));
+        assert!(!allowed("https://api.github.com/repos/tangency-labs/solidcraft/releases/latest"));
+        assert!(!allowed("https://github.com/tangency-labs/solidcraft/issues/new"));
+        assert!(allowed("https://wa.me/5537999129477"));
+    }
 
     #[test]
     fn each_link_runs_its_action_and_only_that() {

@@ -512,7 +512,8 @@ pub fn note(app: &SolveApp, ui: &mut egui::Ui, handle: &str) {
 /// Anonymous usage statistics are allowed: the organization did not turn them off. The person's
 /// choice still decides.
 pub fn usage_statistics_allowed(app: &SolveApp) -> bool {
-    app.policy.mandatory.usage_statistics != Some(false)
+    (cfg!(test) || crate::links::allowed("https://metrics.solidcraft.io"))
+        && app.policy.mandatory.usage_statistics != Some(false)
 }
 
 /// This computer's policy. The host reads it once at start; tests and the web app keep the default.

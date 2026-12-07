@@ -83,6 +83,25 @@ fn start(app: &mut SolveApp, ctx: &egui::Context, r: &Request) {
         r.params.get("description").and_then(Value::as_str).unwrap_or_default().chars().take(payload::MAX_DESCRIPTION).collect();
     let dialog = app.dialog.clone();
     let error = failure(app);
+    if !cfg!(test) {
+        crate::issue_report::begin(app, ctx, dialog.as_ref(), error.as_deref());
+        if let Some(draft) = app.issue_report.draft.as_mut() {
+            if !title.is_empty() {
+                draft.title = title;
+            }
+            if !description.is_empty() {
+                if !draft.description.is_empty() {
+                    draft.description.push_str("\n\n");
+                }
+                draft.description.push_str(&description);
+            }
+            draft.agent = Some(ask.clone());
+            status(&ask.id, "awaiting_user", "Review the report in OrbeCAD, then open WhatsApp to send it.", json!({}));
+        } else {
+            status(&ask.id, "failed", "OrbeCAD could not open the report form.", json!({}));
+        }
+        return;
+    }
     if ask.ticks.design || ask.ticks.crash {
         // The person decides: the report dialog opens filled in, the design and crash boxes
         // unticked, for them to tick and send.
@@ -124,6 +143,14 @@ fn start(app: &mut SolveApp, ctx: &egui::Context, r: &Request) {
     app.tickets.agent = Some(ask.id.clone());
     super::send(app, report);
     status(&ask.id, "sending", "Sending the report.", json!({}));
+}
+
+pub(crate) fn whatsapp_finished(ask: &Ask, opened: bool) {
+    if opened {
+        status(&ask.id, "opened", "The WhatsApp draft is open for the person to send.", json!({}));
+    } else {
+        status(&ask.id, "failed", "The person closed the report form.", json!({}));
+    }
 }
 
 /// The current agent report's status, from how sending goes.

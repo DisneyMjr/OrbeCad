@@ -1,0 +1,38 @@
+{
+  "ar": {
+    "report.whatsapp_open": "فتح واتساب",
+    "report.whatsapp_review": "راجع النص هنا، ثم أرسله عبر واتساب."
+  },
+  "de": {
+    "report.whatsapp_open": "WhatsApp öffnen",
+    "report.whatsapp_review": "Prüfe den Text hier und sende ihn dann in WhatsApp."
+  },
+  "en": {
+    "report.whatsapp_open": "Open WhatsApp",
+    "report.whatsapp_review": "Review the text here, then send it in WhatsApp."
+  },
+  "he": {
+    "report.whatsapp_open": "פתיחת WhatsApp",
+    "report.whatsapp_review": "בדקו את הטקסט כאן ולאחר מכן שלחו אותו ב-WhatsApp."
+  },
+  "ja": {
+    "report.whatsapp_open": "WhatsAppを開く",
+    "report.whatsapp_review": "ここで内容を確認してから、WhatsAppで送信してください。"
+  },
+  "ko": {
+    "report.whatsapp_open": "WhatsApp 열기",
+    "report.whatsapp_review": "여기서 내용을 확인한 뒤 WhatsApp에서 보내세요."
+  },
+  "pt-BR": {
+    "report.whatsapp_open": "Abrir WhatsApp",
+    "report.whatsapp_review": "Revise o texto aqui e confirme o envio no WhatsApp."
+  },
+  "vi": {
+    "report.whatsapp_open": "Mở WhatsApp",
+    "report.whatsapp_review": "Kiểm tra nội dung tại đây rồi gửi trong WhatsApp."
+  },
+  "zh": {
+    "report.whatsapp_open": "打开 WhatsApp",
+    "report.whatsapp_review": "请在此检查内容，然后在 WhatsApp 中发送。"
+  }
+}

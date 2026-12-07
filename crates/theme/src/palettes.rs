@@ -50,12 +50,12 @@ impl Tokens {
             file_surface: Color32::WHITE,
             file_border: Color32::from_rgb(224, 229, 236),
             file_image_tint: Color32::WHITE,
-            file_rail: Color32::from_rgb(35, 110, 173),
+            file_rail: Color32::from_rgb(25, 91, 102),
             file_rail_ink: Color32::WHITE,
-            file_rail_hover: Color32::from_rgb(43, 118, 180),
-            file_primary: Color32::from_rgb(227, 240, 251),
-            file_primary_ink: Color32::from_rgb(26, 80, 127),
-            file_primary_border: Color32::from_rgb(50, 139, 211),
+            file_rail_hover: Color32::from_rgb(34, 109, 120),
+            file_primary: Color32::from_rgb(222, 243, 244),
+            file_primary_ink: Color32::from_rgb(23, 80, 89),
+            file_primary_border: Color32::from_rgb(41, 129, 141),
             file_recovery: Color32::from_rgb(255, 246, 229),
             file_recovery_ink: Color32::from_rgb(122, 74, 5),
             file_recovery_border: Color32::from_rgb(240, 210, 154),
@@ -130,7 +130,7 @@ impl Tokens {
             sketch_mode_tint: 0.12,
             sketch_footer_icon_size: 15.0,
             font_section_tracking: 0.04,
-            app_bar: Color32::from_rgb(52, 56, 64),
+            app_bar: Color32::from_rgb(29, 57, 65),
             app_bar_separator: Color32::from_rgb(136, 145, 160),
             toolbar: Color32::from_rgb(246, 247, 249),
             panel: Color32::from_rgb(250, 251, 252),
@@ -138,8 +138,8 @@ impl Tokens {
             border: Color32::from_rgb(208, 212, 220),
             text: Color32::from_rgb(38, 42, 50),
             text_dim: Color32::from_rgb(110, 116, 128),
-            accent: Color32::from_rgb(38, 120, 218),
-            accent_soft: Color32::from_rgb(214, 230, 250),
+            accent: Color32::from_rgb(18, 111, 124),
+            accent_soft: Color32::from_rgb(214, 241, 241),
             sketch_accent: icon_primary(strokes::SKETCH_PRIMARY[0]),
             // Icon palette active-3 ramps; these accents have no compiled constants yet.
             surface_accent: Color32::from_rgb(164, 80, 0),
@@ -248,14 +248,14 @@ impl Tokens {
             app_bar_hover_subtle: Color32::from_rgba_unmultiplied_const(255, 255, 255, 18),
             app_bar_hover_button: Color32::from_rgba_unmultiplied_const(255, 255, 255, 30),
             app_bar_hover_strong: Color32::from_rgba_unmultiplied_const(255, 255, 255, 40),
-            app_bar_tab_active: Color32::from_rgb(53, 59, 71),
+            app_bar_tab_active: Color32::from_rgb(45, 79, 88),
             dialog_body: Color32::from_rgb(255, 255, 255),
             dialog_footer: Color32::from_rgb(244, 246, 249),
             dialog_rule: Color32::from_rgb(230, 234, 240),
             control_fill: Color32::from_rgb(255, 255, 255),
             control_border: Color32::from_rgb(195, 203, 214),
             dialog_label: Color32::from_rgb(58, 70, 86),
-            selected_ink: Color32::from_rgb(26, 80, 127),
+            selected_ink: Color32::from_rgb(23, 80, 89),
             selected_bg: Color32::from_rgb(232, 241, 250),
             figure_ground: Color32::from_rgb(247, 248, 250),
             figure_line: Color32::from_rgb(111, 124, 143),
@@ -336,7 +336,7 @@ impl Tokens {
             ],
             analysis: AnalysisColors::DEFAULT,
             icons: IconColors { highlight: Color32::WHITE, agent: Color32::from_rgb(168, 85, 247), marker_halo: Color32::from_black_alpha(150) },
-            logo: [Color32::from_rgb(96, 158, 236), Color32::from_rgb(58, 136, 238), Color32::from_rgb(55, 108, 197)],
+            logo: [Color32::from_rgb(174, 228, 243), Color32::from_rgb(76, 184, 216), Color32::from_rgb(51, 134, 171)],
         }
     }
     pub const fn dark() -> Tokens {
@@ -376,23 +376,24 @@ impl Tokens {
         t.file_background = Color32::from_rgb(31, 35, 43);
         t.file_surface = Color32::from_rgb(39, 43, 52);
         t.file_border = Color32::from_rgb(63, 69, 82);
-        t.file_rail = Color32::from_rgb(30, 80, 128);
-        t.file_rail_hover = Color32::from_rgb(46, 99, 149);
-        t.file_primary = Color32::from_rgb(27, 48, 72);
-        t.file_primary_ink = Color32::from_rgb(156, 199, 245);
-        t.file_primary_border = Color32::from_rgb(58, 136, 238);
+        t.file_rail = Color32::from_rgb(18, 72, 82);
+        t.file_rail_hover = Color32::from_rgb(25, 95, 105);
+        t.file_primary = Color32::from_rgb(25, 58, 63);
+        t.file_primary_ink = Color32::from_rgb(155, 225, 230);
+        t.file_primary_border = Color32::from_rgb(60, 156, 168);
         t.file_recovery = Color32::from_rgb(67, 51, 28);
         t.file_recovery_ink = Color32::from_rgb(245, 204, 137);
         t.file_recovery_border = Color32::from_rgb(115, 88, 43);
-        t.app_bar = Color32::from_rgb(28, 31, 38);
+        t.app_bar = Color32::from_rgb(14, 32, 39);
+        t.app_bar_tab_active = Color32::from_rgb(31, 59, 66);
         t.toolbar = Color32::from_rgb(39, 43, 52);
         t.panel = Color32::from_rgb(39, 43, 52);
         t.panel_header = Color32::from_rgb(47, 52, 62);
         t.border = Color32::from_rgb(63, 69, 82);
         t.text = Color32::from_rgb(222, 226, 232);
         t.text_dim = Color32::from_rgb(148, 155, 168);
-        t.accent = Color32::from_rgb(58, 136, 238);
-        t.accent_soft = Color32::from_rgb(42, 70, 110);
+        t.accent = Color32::from_rgb(34, 128, 140);
+        t.accent_soft = Color32::from_rgb(31, 70, 78);
         t.sketch_accent = icon_primary(strokes::SKETCH_PRIMARY[1]);
         t.surface_accent = Color32::from_rgb(149, 104, 45);
         t.mesh_accent = Color32::from_rgb(133, 113, 0);
@@ -430,7 +431,7 @@ impl Tokens {
         t.control_fill = Color32::from_rgb(28, 31, 38);
         t.control_border = Color32::from_rgb(74, 82, 98);
         t.dialog_label = t.text;
-        t.selected_ink = Color32::from_rgb(156, 199, 245);
+        t.selected_ink = Color32::from_rgb(155, 225, 230);
         t.selected_bg = Color32::from_rgb(42, 70, 110);
         t.figure_ground = Color32::from_rgb(28, 31, 38);
         t.figure_line = Color32::from_rgb(163, 174, 194);

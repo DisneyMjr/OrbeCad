@@ -57,6 +57,9 @@ fn policy_line(app: &SolveApp) -> String {
 /// Whether a Help menu item can run now: behind an open bug report, the items that open a
 /// window would cover it (#7188). Report an Issue… shows the report.
 pub fn available(app: &SolveApp, item: &str) -> bool {
+    if matches!(item, "docs" | "updates") {
+        return false;
+    }
     app.issue_report.draft.is_none() || !matches!(item, "about" | "shortcuts" | "messages" | "crashes" | "connect" | "updates")
 }
 
@@ -68,10 +71,10 @@ pub fn run(app: &mut SolveApp, ctx: &egui::Context, item: &str) {
         return;
     }
     match item {
-        "docs" => ctx.open_url(egui::OpenUrl::new_tab(DOCS_URL)),
+        "docs" => crate::links::open(ctx, DOCS_URL),
         "about" => app.help.about = true,
         "version" => {
-            ctx.open_url(egui::OpenUrl::new_tab(crate::update::release_notes_url(crate::update::current_version(), crate::update::release_build())))
+            crate::links::open(ctx, &crate::update::release_notes_url(crate::update::current_version(), crate::update::release_build()))
         }
         "updates" => crate::update::check_now(app, ctx),
         "shortcuts" => {
@@ -91,15 +94,7 @@ pub fn run(app: &mut SolveApp, ctx: &egui::Context, item: &str) {
         "report" => {
             let dialog = app.dialog.clone();
             let error = dialog.as_ref().and_then(|d| d.error.clone()).or_else(|| app.preview.error.clone());
-            let mut message = format!("OrbeCad {VERSION} — Relato de erro");
-            if let Some(error) = error {
-                message.push_str("\nErro: ");
-                message.extend(error.chars().take(1200));
-            } else {
-                message.push_str("\nDescreva o que aconteceu: ");
-            }
-            let encoded = crate::issue_report::encode(&message);
-            crate::links::open(ctx, &format!("https://wa.me/5537999129477?text={encoded}"));
+            crate::issue_report::begin(app, ctx, dialog.as_ref(), error.as_deref());
         }
         _ => {}
     }

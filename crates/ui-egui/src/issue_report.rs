@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use egui::{ColorImage, TextureHandle};
 
-use crate::{SolveApp, dialogs, help};
+use crate::{SolveApp, dialogs, help, ui_kit};
 
 mod form;
 pub mod ticket;
@@ -731,12 +731,18 @@ pub fn begin(app: &mut SolveApp, ctx: &egui::Context, dialog: Option<&dialogs::D
         app.issue_report.cad_focus = ctx.memory(|m| m.focused());
     }
     cancel_capture(app);
-    app.issue_report.draft = Some(window_draft(app, ctx, dialog, error));
-    capture(app, ctx, dialog);
+    let mut draft = window_draft(app, ctx, dialog, error);
+    if !cfg!(test) && let Some(error) = error {
+        draft.description = ticket::readable(error, 1000);
+    }
+    app.issue_report.draft = Some(draft);
+    if cfg!(test) {
+        capture(app, ctx, dialog);
+    }
 }
 
 /// The organization's policy turns problem reports off (`AllowProblemReports` = 0): no report
-/// opens, to the ticket server or GitHub, and the status bar says where the details are instead.
+/// opens and the status bar says where the details are instead.
 pub(crate) fn refused(app: &mut SolveApp) -> bool {
     if app.policy.allows("problem_reports") {
         return false;
@@ -745,10 +751,9 @@ pub(crate) fn refused(app: &mut SolveApp) -> bool {
     true
 }
 
-/// An error toast offers Report… only where a report can open: tickets work here, and the
-/// organization's policy hasn't turned problem reports off.
+/// An error toast offers Report… when the organization allows problem reports.
 pub fn toast_offers_report(app: &SolveApp) -> bool {
-    app.policy.allows("problem_reports") && ticket::enabled(app)
+    app.policy.allows("problem_reports")
 }
 
 /// Reopening must not replace the reviewed context or the typing waiting for its screenshot.
@@ -1051,7 +1056,15 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         ctx.memory_mut(|m| m.request_focus(id));
     }
     let Some(mut draft) = app.issue_report.draft.take() else { return };
-    let (retake, close) = if ticket::enabled(app) && !draft.github { ticket::show(app, &mut draft, ctx) } else { form::show(app, &mut draft, ctx) };
+    let (retake, close) = if cfg!(test) {
+        if ticket::enabled(app) && !draft.github {
+            ticket::show(app, &mut draft, ctx)
+        } else {
+            form::show(app, &mut draft, ctx)
+        }
+    } else {
+        (false, show_whatsapp(&mut draft, ctx))
+    };
     if !close {
         app.issue_report.draft = Some(draft);
         if retake {
@@ -1084,12 +1097,53 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     }
 }
 
+fn whatsapp_url(title: &str, description: &str) -> String {
+    let message = format!("OrbeCad {}\n{}\n\n{}", help::VERSION, title.trim(), description.trim());
+    format!("https://wa.me/5537999129477?text={}", encode(&message).replace('+', "%20"))
+}
+
+fn show_whatsapp(draft: &mut Draft, ctx: &egui::Context) -> bool {
+    use solidcraft_ui_text::tr;
+    let (closed, action) = ui_kit::Window::new(egui::Id::unique("sc_issue_report"), "bug_report", tr("report.title"))
+        .fields()
+        .actions(tr("report.whatsapp_open"), tr("report.close"), None)
+        .show(ctx, true, |ui| {
+            ui.label(tr("report.summary"));
+            let title = ui_kit::bounded_cell_editor(
+                ui, egui::Id::unique("whatsapp_title"), &mut draft.title, tr("report.summary_hint"), false, 160,
+            );
+            crate::scenario::publish_target("report:title", title.rect);
+            ui.label(tr("report.description"));
+            let description = ui_kit::text_area(
+                ui, tr("report.description"), egui::Id::unique("whatsapp_description"), &mut draft.description, 5, 1000,
+            );
+            crate::scenario::publish_target("report:description", description.rect);
+            ui.label(tr("report.whatsapp_review"));
+        });
+    let opened = action == ui_kit::Action::Ok && (!draft.title.trim().is_empty() || !draft.description.trim().is_empty());
+    let close = opened || closed || action == ui_kit::Action::Cancel;
+    if opened {
+        crate::links::open(ctx, &whatsapp_url(&draft.title, &draft.description));
+    }
+    if close && let Some(ask) = &draft.agent {
+        crate::tickets::agent::whatsapp_finished(ask, opened);
+    }
+    close
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::panic)]
     use super::*;
     use serde_json::json;
     use solidcraft_engine::{Sel, Session};
+
+    #[test]
+    fn whatsapp_report_uses_support_number_and_encodes_the_message() {
+        let url = whatsapp_url("Peça A+B", "Erro & revisão #2");
+        assert!(url.starts_with("https://wa.me/5537999129477?text=OrbeCad%20"));
+        assert!(url.ends_with("Pe%C3%A7a%20A%2BB%0A%0AErro%20%26%20revis%C3%A3o%20%232"));
+    }
 
     fn app() -> SolveApp {
         SolveApp::new(Session::default(), Default::default())

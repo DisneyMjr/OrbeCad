@@ -20,6 +20,9 @@ pub fn http(r: HttpRequest, done: Sender<Reply>) {
 }
 
 async fn fetch(r: &HttpRequest) -> Reply {
+    if !solidcraft_ui_egui::links::allowed(&r.url) {
+        return Err("This service is disabled in OrbeCAD.".into());
+    }
     if !r.url.starts_with("https://") {
         return Err("only HTTPS is allowed".into());
     }

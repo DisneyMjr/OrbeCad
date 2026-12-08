@@ -44,6 +44,29 @@ jobs:
           Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/cadmpeg/cadmpeg/v0.7.0/LICENSE' -OutFile dist/LICENSE-cadmpeg.txt -TimeoutSec 60
           $version = & ./dist/cadmpeg.exe --version
           if ($LASTEXITCODE -ne 0 -or $version -ne 'cadmpeg 0.7.0') { throw 'Unexpected cadmpeg version' }
+      - name: Find a convertible Solid Edge tutorial part
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sample = Join-Path $env:RUNNER_TEMP 'orbecad-par-sample'
+          New-Item -ItemType Directory $sample | Out-Null
+          $archive = Join-Path $sample 'tutorial.zip'
+          $tutorial = 'https://media.plm.automation.siemens.com/solidedge/tutorials/building-block/Solid-Edge-Building-Block-Design-Tutorial.zip'
+          Invoke-WebRequest -Uri $tutorial -OutFile $archive -TimeoutSec 90
+          Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $sample 'tutorial')
+          $output = Join-Path $sample 'test.step'
+          $reader = (Resolve-Path dist/cadmpeg.exe).Path
+          $parts = @(Get-ChildItem -LiteralPath (Join-Path $sample 'tutorial') -Recurse -File -Filter '*.par' |
+            Where-Object { $_.Length -gt 0 -and $_.Length -lt 4MB } | Sort-Object Length)
+          foreach ($part in $parts) {
+            & $reader convert $part.FullName --input-format solidedge -o $output --reject-errors --reject-empty --reject-lossy=decode --reject-lossy-floor error
+            if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $output)) {
+              "ORBE_PAR_FIXTURE=$($part.FullName)" >> $env:GITHUB_ENV
+              "ORBE_CADMPEG=$reader" >> $env:GITHUB_ENV
+              exit 0
+            }
+          }
+          throw 'The reader did not convert any Solid Edge tutorial part.'
       - name: Compile desktop and CLI
         shell: pwsh
         run: |
@@ -51,7 +74,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo build --locked --release -p solidcraft-cli --bin orbe-cli --features bundled-render-library
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked --release -p solidcraft-io --lib par_is_routed
+          cargo test --locked --release -p solidcraft-io --lib par_
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item target/release/orbe.exe dist/OrbeCad.exe
           Copy-Item target/release/orbe-cli.exe dist/orbe-cli.exe

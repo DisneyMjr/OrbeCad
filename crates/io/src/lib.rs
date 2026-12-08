@@ -2711,6 +2711,17 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn par_imports_a_solid_edge_part_when_a_fixture_is_configured() {
+        let Some(path) = std::env::var_os("ORBE_PAR_FIXTURE") else { return };
+        let bytes = std::fs::read(&path).expect("read the supplied Solid Edge part");
+        let feature = step_import_feature(&bytes, &path.to_string_lossy()).expect("import the Solid Edge part");
+        assert!(feature.import.bodies.iter().any(|body| {
+            solidcraft_kernel::measure(&body.body).is_ok_and(|measurements| measurements.volume.is_finite() && measurements.volume > 0.0)
+        }), "PAR import must produce a solid with positive volume");
+    }
+
+    #[test]
     fn step_import_names_follow_the_choice() {
         let text = frame_step();
         let names = |text: &str, choice| step_import_feature_named(text.as_bytes(), "frame.step", choice).unwrap().body_names;

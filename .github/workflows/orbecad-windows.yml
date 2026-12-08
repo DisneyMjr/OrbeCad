@@ -59,10 +59,31 @@ jobs:
           } catch {
             Write-Warning "Could not retrieve the public NIST example: $_"
           }
-          $archive = Join-Path $sample 'tutorial.zip'
           try {
-            Invoke-WebRequest -Uri 'https://media.plm.automation.siemens.com/goplm/row-boat.zip' -OutFile $archive -TimeoutSec 60
-            Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $sample 'tutorial')
+            # Download the nested assembly archive only (2 MiB out of the 216 MiB tutorial).
+            $range = Join-Path $sample 'tutorial-range.bin'
+            curl.exe --fail --silent --show-error --location --max-time 45 --range 221574066-223622636 --output $range https://media.plm.automation.siemens.com/goplm/row-boat.zip
+            if ($LASTEXITCODE -ne 0) { throw 'Could not retrieve the Solid Edge tutorial assembly' }
+            @'
+          import io, pathlib, struct, sys, zipfile, zlib
+
+          source = pathlib.Path(sys.argv[1]).read_bytes()
+          if source[:4] != b"PK\x03\x04" or len(source) != 2048571:
+              raise ValueError("The tutorial ZIP layout changed")
+          name_length, extra_length = struct.unpack_from("<HH", source, 26)
+          if source[30:30 + name_length] != b"SERowBoatASSY.zip":
+              raise ValueError("Unexpected archive member")
+          method = struct.unpack_from("<H", source, 8)[0]
+          start = 30 + name_length + extra_length
+          payload = source[start:start + 2048524]
+          nested = payload if method == 0 else zlib.decompress(payload, -15)
+          with zipfile.ZipFile(io.BytesIO(nested)) as archive:
+              for item in archive.infolist():
+                  name = pathlib.PurePosixPath(item.filename).name
+                  if name.lower().endswith(".par") and 0 < item.file_size < 4 * 1024 * 1024:
+                      (pathlib.Path(sys.argv[2]) / name).write_bytes(archive.read(item))
+          '@ | python - $range $sample
+            if ($LASTEXITCODE -ne 0) { throw 'Could not extract the Solid Edge tutorial assembly' }
           } catch {
             Write-Warning "Could not retrieve the Solid Edge tutorial parts: $_"
           }

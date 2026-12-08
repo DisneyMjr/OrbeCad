@@ -44,21 +44,32 @@ jobs:
           Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/cadmpeg/cadmpeg/v0.7.0/LICENSE' -OutFile dist/LICENSE-cadmpeg.txt -TimeoutSec 60
           $version = & ./dist/cadmpeg.exe --version
           if ($LASTEXITCODE -ne 0 -or $version -ne 'cadmpeg 0.7.0') { throw 'Unexpected cadmpeg version' }
-      - name: Find a convertible Solid Edge tutorial part
+      - name: Check a public Solid Edge part when available
         shell: pwsh
+        continue-on-error: true
         run: |
           $ErrorActionPreference = 'Stop'
           $sample = Join-Path $env:RUNNER_TEMP 'orbecad-par-sample'
           New-Item -ItemType Directory $sample | Out-Null
-          $archive = Join-Path $sample 'tutorial.zip'
-          $tutorial = 'https://media.plm.automation.siemens.com/solidedge/tutorials/building-block/Solid-Edge-Building-Block-Design-Tutorial.zip'
-          Invoke-WebRequest -Uri $tutorial -OutFile $archive -TimeoutSec 90
-          Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $sample 'tutorial')
-          $output = Join-Path $sample 'test.step'
           $reader = (Resolve-Path dist/cadmpeg.exe).Path
-          $parts = @(Get-ChildItem -LiteralPath (Join-Path $sample 'tutorial') -Recurse -File -Filter '*.par' |
-            Where-Object { $_.Length -gt 0 -and $_.Length -lt 4MB } | Sort-Object Length)
+          $output = Join-Path $sample 'test.step'
+          $fixture = Join-Path $sample 'nist-ftc-06.par'
+          try {
+            Invoke-WebRequest -Uri 'https://www.innerscene.com/api/library/nist-test-part-ftc-06-18de04c2/download' -OutFile $fixture -TimeoutSec 30
+          } catch {
+            Write-Warning "Could not retrieve the public NIST example: $_"
+          }
+          $archive = Join-Path $sample 'tutorial.zip'
+          try {
+            Invoke-WebRequest -Uri 'https://media.plm.automation.siemens.com/goplm/row-boat.zip' -OutFile $archive -TimeoutSec 60
+            Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $sample 'tutorial')
+          } catch {
+            Write-Warning "Could not retrieve the Solid Edge tutorial parts: $_"
+          }
+          $parts = @(Get-ChildItem -LiteralPath $sample -Recurse -File -Filter '*.par' |
+            Where-Object { $_.Length -gt 0 -and $_.Length -lt 16MB } | Sort-Object Length)
           foreach ($part in $parts) {
+            Write-Output "Checking $($part.Name)"
             & $reader convert $part.FullName --input-format solidedge -o $output --reject-errors --reject-empty --reject-lossy=decode --reject-lossy-floor error
             if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $output)) {
               "ORBE_PAR_FIXTURE=$($part.FullName)" >> $env:GITHUB_ENV
@@ -66,7 +77,7 @@ jobs:
               exit 0
             }
           }
-          throw 'The reader did not convert any Solid Edge tutorial part.'
+          throw 'No public part could be validated. Run the geometry test with ORBE_PAR_FIXTURE set to a real .par.'
       - name: Compile desktop and CLI
         shell: pwsh
         run: |

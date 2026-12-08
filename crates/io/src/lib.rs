@@ -87,6 +87,8 @@ pub mod mjcf;
 #[cfg(test)]
 mod mutate;
 mod native_cad;
+#[cfg(not(target_arch = "wasm32"))]
+mod par;
 pub use native_cad::CadmpegOptions;
 pub use native_cad::DecalPlan;
 pub use native_cad::Hidden;
@@ -358,6 +360,12 @@ pub fn is_step_path(path: &str) -> bool {
         .and_then(|e| e.to_str())
         .is_some_and(|e| ["step", "stp", "igs", "iges"].iter().any(|x| e.eq_ignore_ascii_case(x)))
         || is_native_cad_path(path)
+        || is_par_path(path)
+}
+
+fn is_par_path(path: &str) -> bool {
+    cfg!(not(target_arch = "wasm32"))
+        && std::path::Path::new(path).extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("par"))
 }
 
 /// Is this an IGES file name (`.igs` / `.iges`, any case)?
@@ -617,7 +625,7 @@ pub fn step_import_feature_read(bytes: &[u8], file: &str, names: StepNames, read
     if reader == StepReader::Cadmpeg && is_iges_path(file) {
         return records_import_feature(cadmpeg_iges_records(bytes, file).map_err(IoError::Invalid)?, file, names);
     }
-    if reader == StepReader::Cadmpeg && is_step_path(file) && !is_native_cad_path(file) {
+    if reader == StepReader::Cadmpeg && is_step_path(file) && !is_native_cad_path(file) && !is_par_path(file) {
         return records_import_feature(cadmpeg_step_records(bytes, file).map_err(IoError::Invalid)?, file, names);
     }
     if reader == StepReader::Cadmpeg && is_native_cad_path(file) {
@@ -625,7 +633,14 @@ pub fn step_import_feature_read(bytes: &[u8], file: &str, names: StepNames, read
     }
     // STEP is 7-bit text with escapes; tolerate stray 8-bit bytes. IGES and the cadmpeg formats
     // are restated as STEP (the feature keeps that STEP text).
-    let (text, iges_warnings) = if is_native_cad_path(file) {
+    let (text, iges_warnings) = if is_par_path(file) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            (par::to_step(bytes, file)?, Vec::new())
+        }
+        #[cfg(target_arch = "wasm32")]
+        return Err(IoError::Invalid("Solid Edge .par import is available in the desktop app".into()));
+    } else if is_native_cad_path(file) {
         native_cad_to_step(bytes, file).map_err(IoError::Invalid)?
     } else {
         let text = step_text(bytes);
@@ -636,6 +651,9 @@ pub fn step_import_feature_read(bytes: &[u8], file: &str, names: StepNames, read
     // limit applies to the design that is saved, which refuses it there.
     design::check_step_importable(&text)?;
     let imp = solidcraft_kernel::step_import_shared(&text)?;
+    if is_par_path(file) && imp.bodies.is_empty() {
+        return Err(IoError::Invalid(format!("{file}: o leitor .par não encontrou corpos 3D que o OrbeCad possa importar")));
+    }
     let stem = std::path::Path::new(file)
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
@@ -2679,6 +2697,30 @@ mod tests {
 
     /// Automatic names keep meaningful solid labels and replace placeholders with part names.
     /// Explicit choices still select the solid, product or occurrence.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn par_is_routed_to_the_geometry_importer_for_both_step_reader_settings() {
+        assert!(is_step_path("Peça4 leo.PAR"));
+        assert!(!is_step_path("Peça4 leo.par.json"));
+        for reader in [StepReader::SolidCraft, StepReader::Cadmpeg] {
+            let err = step_import_feature_read(b"{}", "Peça4 leo.par", StepNames::default(), reader)
+                .err()
+                .expect("a JSON file cannot be a Solid Edge part");
+            assert!(err.to_string().contains("Solid Edge .par"), "{err}");
+        }
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn par_imports_a_solid_edge_part_when_a_fixture_is_configured() {
+        let Some(path) = std::env::var_os("ORBE_PAR_FIXTURE") else { return };
+        let bytes = std::fs::read(&path).expect("read the supplied Solid Edge part");
+        let feature = step_import_feature(&bytes, &path.to_string_lossy()).expect("import the Solid Edge part");
+        assert!(feature.import.bodies.iter().any(|body| {
+            solidcraft_kernel::measure(&body.body).is_ok_and(|measurements| measurements.volume.is_finite() && measurements.volume > 0.0)
+        }), "PAR import must produce a solid with positive volume");
+    }
+
     #[test]
     fn step_import_names_follow_the_choice() {
         let text = frame_step();

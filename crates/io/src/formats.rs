@@ -292,6 +292,15 @@ pub static FORMATS: &[FormatSpec] = &[
         // write a new FreeCAD file yet.
         export: Some(ExportSpec { command: "file.export", format: None, options: &[], scope: ExportScope::Bodies, lossless: false }),
     },
+    #[cfg(not(target_arch = "wasm32"))]
+    FormatSpec {
+        id: "par",
+        label: "Solid Edge (.par)",
+        extensions: &["par"],
+        role: Role::Artifact,
+        import: Some(ImportSpec { target: ImportTarget::Brep, options: BREP_IMPORT, native_only: true }),
+        export: None,
+    },
     FormatSpec {
         id: "kicad",
         label: "KiCad PCB",
@@ -552,7 +561,7 @@ pub fn import_filters(native: bool) -> Vec<(&'static str, Vec<&'static str>)> {
         let Some(import) = f.import.as_ref() else { continue };
         match import.target {
             ImportTarget::Design => add("SolidCraft design (container or JSON)", f.extensions),
-            ImportTarget::Brep if import.native_only => add("FreeCAD and Rhino", f.extensions),
+            ImportTarget::Brep if matches!(f.id, "fcstd" | "3dm") => add("FreeCAD and Rhino", f.extensions),
             ImportTarget::Brep => add(f.label, f.extensions),
             ImportTarget::Kicad => add(f.label, f.extensions),
             // An OpenUSD scene is read as meshes, but it is its own kind of file to most people.
@@ -731,6 +740,8 @@ mod tests {
         assert_eq!(find("STEP"), vec!["step", "stp"]);
         assert_eq!(find("IGES"), vec!["igs", "iges"]);
         assert_eq!(find("FreeCAD and Rhino"), vec!["fcstd", "3dm"]);
+        #[cfg(not(target_arch = "wasm32"))]
+        assert_eq!(find("Solid Edge (.par)"), vec!["par"]);
         assert_eq!(find("Mesh (3MF, STL, OBJ, glTF)"), vec!["stl", "3mf", "obj", "glb", "gltf"]);
         assert_eq!(find("OpenUSD"), vec!["usd", "usda", "usdc", "usdz"]);
         assert_eq!(find("Point cloud (PLY, PCD, E57, XYZ, PTS, ASC)"), vec!["ply", "pcd", "e57", "xyz", "pts", "asc"]);

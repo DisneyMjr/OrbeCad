@@ -10,6 +10,10 @@ OrbeCad é um aplicativo desktop de CAD paramétrico 3D. Crie esboços, modele p
 
 Consulte a área de [Releases](../../releases) para baixar o instalador Windows x64 ou a edição portátil. No pacote portátil, extraia o ZIP e abra o executável do aplicativo.
 
+## Abrir peças Solid Edge
+
+No OrbeCad para Windows com o leitor incluído, selecione o arquivo `.par` em **Abrir**. A conversão roda localmente e traz para o projeto a geometria que o leitor consegue interpretar. O histórico paramétrico da peça original não é recuperado. Em um build de desenvolvimento, coloque `cadmpeg.exe` ao lado do OrbeCad ou aponte `ORBE_CADMPEG` para o executável. Use a versão 0.7.0 do leitor distribuída pelo [projeto cadmpeg](https://github.com/cadmpeg/cadmpeg/releases/tag/v0.7.0).
+
 ## Compilação
 
 O projeto usa Rust. O arquivo rust-toolchain.toml define a versão da ferramenta de compilação. O workflow OrbeCad Windows compila o aplicativo desktop e a CLI, gera o instalador e empacota a edição portátil.

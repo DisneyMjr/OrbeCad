@@ -1,6 +1,12 @@
 name: OrbeCad Windows
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'crates/io/src/par.rs'
+      - 'crates/io/src/formats.rs'
+      - 'crates/io/src/lib.rs'
+      - '.github/workflows/orbecad-windows.yml'
   push:
     tags: ['orbecad-v*']
 
@@ -12,6 +18,32 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download and verify the local PAR reader
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = gh api repos/cadmpeg/cadmpeg/releases/tags/v0.7.0 | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read cadmpeg v0.7.0 release metadata' }
+          $asset = $release.assets | Where-Object { $_.name -eq 'cadmpeg-x86_64-pc-windows-msvc.zip' }
+          if (@($asset).Count -ne 1 -or $asset.digest -notmatch '^sha256:[0-9a-f]{64}$') {
+            throw 'Missing Windows x64 cadmpeg archive or GitHub SHA-256 digest'
+          }
+          $archive = Join-Path $env:RUNNER_TEMP $asset.name
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $archive -TimeoutSec 120
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne ($asset.digest -replace '^sha256:', '')) {
+            throw 'cadmpeg archive SHA-256 mismatch'
+          }
+          $reader = Join-Path $env:RUNNER_TEMP 'orbecad-par-reader'
+          Expand-Archive -LiteralPath $archive -DestinationPath $reader
+          $binary = @(Get-ChildItem -LiteralPath $reader -Recurse -File -Filter cadmpeg.exe)
+          if ($binary.Count -ne 1) { throw 'Unexpected cadmpeg archive contents' }
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item -LiteralPath $binary[0].FullName dist/cadmpeg.exe
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/cadmpeg/cadmpeg/v0.7.0/LICENSE' -OutFile dist/LICENSE-cadmpeg.txt -TimeoutSec 60
+          $version = & ./dist/cadmpeg.exe --version
+          if ($LASTEXITCODE -ne 0 -or $version -ne 'cadmpeg 0.7.0') { throw 'Unexpected cadmpeg version' }
       - name: Compile desktop and CLI
         shell: pwsh
         run: |
@@ -19,7 +51,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo build --locked --release -p orbe-cli --bin orbe-cli --features bundled-render-library
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          New-Item -ItemType Directory dist | Out-Null
+          cargo test --locked --release -p orbe-io --lib par_is_routed
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item target/release/orbe.exe dist/OrbeCad.exe
           Copy-Item target/release/orbe-cli.exe dist/orbe-cli.exe
           Copy-Item LICENSE-MIT,LICENSE-APACHE,LICENSE-BRAND,ATTRIBUTION.md,THIRD-PARTY-LICENSES.txt dist

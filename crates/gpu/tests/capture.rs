@@ -2,26 +2,26 @@
 //! silhouettes, the section and its cap, surface analysis) and that bad requests are errors.
 //! GPU output differs a little between drivers, so the checks count pixels of a kind rather than
 //! compare bytes. Skipped, with the reason printed, on a machine without a GPU adapter
-//! (`SOLIDCRAFT_REQUIRE_GPU=1` makes that a failure).
+//! (`ORBE_REQUIRE_GPU=1` makes that a failure).
 // Test helpers outside #[test] functions print what they skip or measure; clippy.toml
 // `allow-print-in-tests` covers only #[test] functions and #[cfg(test)] code.
 #![allow(clippy::print_stderr)]
 
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::Session;
-use solidcraft_engine::view::{self, Guides, colors};
-use solidcraft_viewport::{Camera, Rgb, Scene, SceneLine};
-use solidcraft_viewport_gpu::GpuError;
-use solidcraft_viewport_gpu::capture::{self, Capturer};
+use orbecore_record::Vec3;
+use orbe_engine::Session;
+use orbe_engine::view::{self, Guides, colors};
+use orbe_viewport::{Camera, Rgb, Scene, SceneLine};
+use orbe_viewport_gpu::GpuError;
+use orbe_viewport_gpu::capture::{self, Capturer};
 
 fn capturer() -> Option<&'static Capturer> {
-    match solidcraft_viewport_gpu::capture::shared(solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
+    match orbe_viewport_gpu::capture::shared(orbe_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
         Ok(c) => {
             eprintln!("GPU: {} ({}x MSAA)", c.adapter_name(), c.samples());
             Some(c)
         }
-        Err(e @ GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
+        Err(e @ GpuError::NoAdapter(_)) if std::env::var_os("ORBE_REQUIRE_GPU").is_none() => {
             eprintln!("skipping: {e}");
             None
         }
@@ -53,11 +53,11 @@ fn opengl_viewport_pipelines_render_a_model() {
     // emit compute GLSL below 4.30, and request_device fails as Device(Lost). The test draws
     // nothing indirect, so the validation is not needed here.
     desc.flags.remove(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL);
-    let instance = solidcraft_viewport_gpu::select::start_instance(desc);
+    let instance = orbe_viewport_gpu::select::start_instance(desc);
     let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
         Ok(adapter) => adapter,
         Err(e) => {
-            let required = std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_some() && wgpu::Backends::from_env() == Some(wgpu::Backends::GL);
+            let required = std::env::var_os("ORBE_REQUIRE_GPU").is_some() && wgpu::Backends::from_env() == Some(wgpu::Backends::GL);
             assert!(!required, "OpenGL is required here: {e}");
             eprintln!("skipping the OpenGL regression: {e}");
             return;
@@ -66,7 +66,7 @@ fn opengl_viewport_pipelines_render_a_model() {
     assert_eq!(adapter.get_info().backend, wgpu::Backend::Gl);
     eprintln!("OpenGL regression: {:?}", adapter.get_info());
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        required_features: solidcraft_viewport_gpu::depth_features(&adapter),
+        required_features: orbe_viewport_gpu::depth_features(&adapter),
         required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
         ..Default::default()
     }))
@@ -289,7 +289,7 @@ fn pictures_cut_with_two_planes() {
         let img = c.rgba(&sc, &cam, 300, 220).unwrap();
         let marker = pixels(&img).filter(|p| p[0] > 200 && p[1] < 60 && p[2] < 60).count();
         assert_eq!(marker, 0, "fov {fov}: the inside shows through a cut face");
-        let cpu = solidcraft_viewport::render(&sc, &cam, 300, 220).rgba;
+        let cpu = orbe_viewport::render(&sc, &cam, 300, 220).rgba;
         let (gpu_cap, cpu_cap) = (warm(&img), warm(&cpu));
         assert!(gpu_cap > 500, "fov {fov}: cap pixels {gpu_cap}");
         assert!(gpu_cap.abs_diff(cpu_cap) * 10 < cpu_cap, "fov {fov}: GPU cap {gpu_cap} px, CPU {cpu_cap} px");
@@ -342,7 +342,7 @@ fn pictures_cap_a_cut_that_reaches_past_another_plane() {
             let mut sc = view::scene_with_guides(&s, &cam, &s.section, Guides { grid: false, axes: false }).unwrap();
             sc.part_hatch = None;
             let img = c.rgba(&sc, &cam, size.0 as u32, size.1 as u32).unwrap();
-            let cpu = solidcraft_viewport::render(&sc, &cam, size.0, size.1).rgba;
+            let cpu = orbe_viewport::render(&sc, &cam, size.0, size.1).rgba;
             for y in (2..19).step_by(2) {
                 for z in (2..top as i32 - 1).step_by(2) {
                     let p = Vec3::new(0.0, f64::from(y), f64::from(z));
@@ -405,7 +405,7 @@ fn a_hidden_surface_body_shows_no_cap() {
             cam.fov = fov;
             let picture = |s: &Session| {
                 let sc = view::scene_with_guides(s, &cam, &s.section, Guides { grid: false, axes: false }).unwrap();
-                (c.rgba(&sc, &cam, size.0 as u32, size.1 as u32).unwrap(), solidcraft_viewport::render(&sc, &cam, size.0, size.1).rgba)
+                (c.rgba(&sc, &cam, size.0 as u32, size.1 as u32).unwrap(), orbe_viewport::render(&sc, &cam, size.0, size.1).rgba)
             };
             let ((gpu, cpu), (want_gpu, want_cpu)) = (picture(&s), picture(&alone));
             let differ = |a: &[u8], b: &[u8]| pixels(a).zip(pixels(b)).filter(|(a, b)| a != b).count();
@@ -543,7 +543,7 @@ fn a_surface_inside_a_cut_solid_hides_under_the_cap() {
                 cam.fov = fov;
                 let picture = |s: &Session| {
                     let sc = view::scene_with_guides(s, &cam, &s.section, Guides { grid: false, axes: false }).unwrap();
-                    (c.rgba(&sc, &cam, 300, 220).unwrap(), solidcraft_viewport::render(&sc, &cam, 300, 220).rgba, sc.radius)
+                    (c.rgba(&sc, &cam, 300, 220).unwrap(), orbe_viewport::render(&sc, &cam, 300, 220).rgba, sc.radius)
                 };
                 let ((gpu, cpu, radius), (want_gpu, want_cpu, _)) = (picture(&with), picture(&alone));
                 // The sheet stands at y = 20 from z = 0 to 20, so the plane x = 20 cuts it in this
@@ -614,7 +614,7 @@ fn pictures_show_the_surface_analysis() {
     s.execute("inspect.curvature_map", &json!({})).unwrap();
     let curvature = picture(&s);
     let near = |p: [u8; 4], c: [u8; 3]| (0..3).all(|k| (i32::from(p[k]) - i32::from(c[k])).abs() < 60);
-    let flat = solidcraft_color::AnalysisColors::DEFAULT.curvature[0].map(|v| (v * 255.0).round() as u8);
+    let flat = orbe_color::AnalysisColors::DEFAULT.curvature[0].map(|v| (v * 255.0).round() as u8);
     let flats = |img: &[u8]| pixels(img).filter(|p| near(*p, flat)).count();
     // The flat colour is dark, so the plain picture's edge lines come near it in places.
     assert!(
@@ -630,7 +630,7 @@ fn pictures_show_the_surface_analysis() {
     assert!(black > 500 && white > 500, "zebra: {black} black, {white} white pixels");
     s.execute("inspect.accessibility", &json!({})).unwrap();
     let access = picture(&s);
-    let [ok, blocked] = colors_of(solidcraft_color::AnalysisColors::DEFAULT.access);
+    let [ok, blocked] = colors_of(orbe_color::AnalysisColors::DEFAULT.access);
     let (reachable, under) = (pixels(&access).filter(|p| near(*p, ok)).count(), pixels(&access).filter(|p| near(*p, blocked)).count());
     assert!(reachable > 1000 && under > 1000, "accessibility: {reachable} reachable, {under} blocked pixels");
 }
@@ -666,7 +666,7 @@ fn colors_of(c: [[f32; 3]; 2]) -> [[u8; 3]; 2] {
 #[test]
 fn an_empty_picture_is_the_background() {
     let Some(c) = capturer() else { return };
-    let sc = solidcraft_viewport::Scene { background: Some((colors::BG_TOP, colors::BG_BOTTOM)), ..Default::default() };
+    let sc = orbe_viewport::Scene { background: Some((colors::BG_TOP, colors::BG_BOTTOM)), ..Default::default() };
     let img = c.rgba(&sc, &Camera::default(), 64, 64).unwrap();
     let at = |row: usize| pixels(&img).nth(row * 64 + 32).unwrap_or_default();
     let near = |p: [u8; 4], c: Rgb| [p[0], p[1], p[2]].iter().zip([c.0, c.1, c.2]).all(|(a, b)| a.abs_diff(b) <= 3);
@@ -677,7 +677,7 @@ fn an_empty_picture_is_the_background() {
 #[test]
 fn bad_picture_sizes_are_errors() {
     let Some(c) = capturer() else { return };
-    let sc = solidcraft_viewport::Scene::default();
+    let sc = orbe_viewport::Scene::default();
     for (w, h) in [(0, 10), (10, 0), (capture::MAX_SIDE + 1, 10), (u32::MAX, u32::MAX)] {
         assert!(c.rgba(&sc, &Camera::default(), w, h).is_err(), "{w} x {h}");
     }
@@ -695,20 +695,20 @@ fn bad_picture_sizes_are_errors() {
 #[test]
 fn pictures_read_back_while_another_thread_uses_the_device() {
     use std::sync::atomic::{AtomicBool, Ordering};
-    let policy = solidcraft_gpu::env::policy().unwrap();
-    let Some((adapter, _)) = solidcraft_viewport_gpu::select::pick(policy) else {
-        assert!(std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none(), "no GPU adapter under the {} policy", policy.name());
+    let policy = orbe_gpu::env::policy().unwrap();
+    let Some((adapter, _)) = orbe_viewport_gpu::select::pick(policy) else {
+        assert!(std::env::var_os("ORBE_REQUIRE_GPU").is_none(), "no GPU adapter under the {} policy", policy.name());
         eprintln!("skipping: no GPU adapter under the {} policy", policy.name());
         return;
     };
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        required_features: solidcraft_viewport_gpu::depth_features(&adapter),
+        required_features: orbe_viewport_gpu::depth_features(&adapter),
         required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
         ..Default::default()
     }))
     .unwrap();
     let c = Capturer::new(&adapter, device.clone(), queue).unwrap();
-    let sc = solidcraft_viewport::Scene::default();
+    let sc = orbe_viewport::Scene::default();
     const PICTURES: usize = 2000;
     let done = AtomicBool::new(false);
     let failed: Vec<String> = std::thread::scope(|t| {

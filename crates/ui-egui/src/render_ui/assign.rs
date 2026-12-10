@@ -2,7 +2,7 @@
 use crate::{SolveApp, ui_kit, viewport::Hit};
 use egui::Modifiers;
 use serde_json::{Value, json};
-use solidcraft_engine::{
+use orbe_engine::{
     Sel,
     doc::appearance::Look,
     render::{FaceAppearance, ProductScene},
@@ -26,7 +26,7 @@ pub(crate) struct State {
 #[derive(Clone, Debug)]
 struct Replacement {
     from: Value,
-    document: std::sync::Weak<solidcraft_engine::doc::Document>,
+    document: std::sync::Weak<orbe_engine::doc::Document>,
     revision: u64,
 }
 
@@ -349,7 +349,7 @@ pub(crate) fn banner(app: &mut SolveApp, ui: &mut egui::Ui) {
     let text = if s.sampling {
         app.tr("render.pick_up_prompt").to_string()
     } else {
-        solidcraft_ui_text::format("render.painting_with", &[("name", s.look.as_ref().and_then(|l| l["name"].as_str()).unwrap_or(""))])
+        orbe_ui_text::format("render.painting_with", &[("name", s.look.as_ref().and_then(|l| l["name"].as_str()).unwrap_or(""))])
     };
     ui_kit::text(ui, &text, ui_kit::Text::Inline);
     if ui_kit::button(ui, app.tr_label("Done"), ui_kit::Button::Normal).clicked() {
@@ -451,7 +451,7 @@ pub(crate) fn context(app: &mut SolveApp, candidate: &(Hit, Sel)) {
 pub(crate) fn assigned(app: &mut SolveApp, result: &Value) {
     if let Some(look) = result.get("appearance").filter(|look| !look.is_null()) {
         remember(app, look.clone());
-        app.set_status(solidcraft_ui_text::format("render.look_applied", &[("name", look["name"].as_str().unwrap_or(""))]), false);
+        app.set_status(orbe_ui_text::format("render.look_applied", &[("name", look["name"].as_str().unwrap_or(""))]), false);
         app.status_undo = true;
     }
 }
@@ -488,7 +488,7 @@ pub(crate) fn hover_tooltip(app: &mut SolveApp, response: &egui::Response, candi
     let Some((_, sel)) = candidate else { return };
     let Ok(target) = chain_target(app, sel) else { return };
     let Ok(reply) = app.session.execute("appearance.pick_up", &json!({"target":target})) else { return };
-    let tip = solidcraft_ui_text::format(
+    let tip = orbe_ui_text::format(
         "render.hover_look",
         &[("object", &selection_name(app, sel)), ("look", reply["look"]["name"].as_str().unwrap_or(""))],
     );
@@ -509,7 +509,7 @@ pub(crate) fn selection_bar(app: &mut SolveApp, ui: &mut egui::Ui, free: egui::R
     for x in [bounds.min.x, bounds.max.x] {
         for y in [bounds.min.y, bounds.max.y] {
             for z in [bounds.min.z, bounds.max.z] {
-                if let Some(p) = proj.to_screen(solidcore_record::Vec3::new(x, y, z)).filter(|p| p.is_finite()) {
+                if let Some(p) = proj.to_screen(orbecore_record::Vec3::new(x, y, z)).filter(|p| p.is_finite()) {
                     screen.extend_with(p);
                 }
             }
@@ -535,7 +535,7 @@ pub(crate) fn selection_bar(app: &mut SolveApp, ui: &mut egui::Ui, free: egui::R
         .collect::<Vec<_>>();
     let anchor = egui::pos2(
         crate::ui_kit::within(screen.center().x, free.left(), free.right()),
-        crate::ui_kit::within(screen.top() - solidcraft_theme::Tokens::get().space_12, free.top(), free.bottom()),
+        crate::ui_kit::within(screen.top() - orbe_theme::Tokens::get().space_12, free.top(), free.bottom()),
     );
     let ctx = ui.ctx().clone();
     let pill = ui_kit::Container::selection_card(&ctx, egui::Id::unique("render_selection"), anchor, free, |ui| {

@@ -253,7 +253,7 @@ pub fn validate(shaders: &[Shader]) -> Result<()> {
 macro_rules! host_declarations {
     () => {
         r"
-// ---- SolidCraft host (shaders@0.2) ----
+// ---- OrbeCad host (shaders@0.2) ----
 struct ScHost {
     // The view's size in pixels (a tint: the window's).
     size: vec2<f32>,

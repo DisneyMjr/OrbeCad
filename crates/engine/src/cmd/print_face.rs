@@ -7,9 +7,9 @@
 //! the slicer arranges them.
 
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_doc::{ModelState, PrintFace};
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_doc::{ModelState, PrintFace};
+use orbe_geom::prelude::*;
 
 use super::CommandSpec;
 use crate::params::{bad, str_, string_list};
@@ -41,7 +41,7 @@ fn print_faces(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "body.print_faces";
     let names = string_list(cmd, p, "bodies")?;
     let world = s.world_state()?;
-    let bodies: Vec<&solidcraft_doc::ModelBody> = if names.is_empty() {
+    let bodies: Vec<&orbe_doc::ModelBody> = if names.is_empty() {
         world.bodies.iter().collect()
     } else {
         names.iter().map(|n| world.body(n).ok_or_else(|| bad(cmd, format!("no body `{n}`")))).collect::<Result<_>>()?
@@ -80,7 +80,7 @@ fn print_face(s: &mut Session, p: &Value) -> Result<Value> {
             None
         }
         Some(point) => {
-            let index = solidcraft_doc::appearance::face_index_at(body, point).ok_or_else(|| bad(cmd, "no face of the body at `point`"))?;
+            let index = orbe_doc::appearance::face_index_at(body, point).ok_or_else(|| bad(cmd, "no face of the body at `point`"))?;
             let target = s.doc.print_face_target(body, index).map_err(|e| bad(cmd, e.to_string()))?;
             let face = target.name.clone();
             s.doc_mut().print_faces.insert(key, target);
@@ -158,7 +158,7 @@ pub(super) fn lay_on_print_faces(s: &Session, state: &mut ModelState, bodies: &[
                 continue;
             }
         };
-        let centre = match solidcraft_kernel::measure_mass(&b.body) {
+        let centre = match orbe_kernel::measure_mass(&b.body) {
             Ok(m) => m.centroid,
             Err(e) => {
                 laid.warnings.push(format!("`{}` was exported as it lies: no centre of mass ({e})", b.name));
@@ -169,7 +169,7 @@ pub(super) fn lay_on_print_faces(s: &Session, state: &mut ModelState, bodies: &[
     }
     for (i, m) in moves {
         let Some(b) = state.bodies.get_mut(i) else { continue };
-        match solidcraft_kernel::transform_matrix(&b.body, m) {
+        match orbe_kernel::transform_matrix(&b.body, m) {
             Ok(body) => {
                 b.body = body;
                 laid.bodies.push(b.name.clone());
@@ -228,11 +228,11 @@ mod tests {
 
     /// Lay every body of `s` on its print face, as a slicer export does: Block's box and centre
     /// of mass afterwards, and what was reported.
-    fn laid(s: &Session) -> (solidcraft_geom::Aabb3, Vec3, Laid) {
+    fn laid(s: &Session) -> (orbe_geom::Aabb3, Vec3, Laid) {
         let mut state = s.doc.painted(&s.world_state().unwrap());
         let laid = lay_on_print_faces(s, &mut state, &[], &[]);
         let block = state.bodies.iter().find(|b| b.name == "Block").expect("Block");
-        let m = solidcraft_kernel::measure_mass(&block.body).expect("measure");
+        let m = orbe_kernel::measure_mass(&block.body).expect("measure");
         (m.bbox, m.centroid, laid)
     }
 
@@ -253,7 +253,7 @@ mod tests {
         assert_eq!(laid.warnings.len(), 1, "{:?}", laid.warnings);
         assert!(laid.warnings.first().is_some_and(|w| w.contains("Block") && w.contains("Bracket")), "{:?}", laid.warnings);
         let block = state.bodies.iter().find(|b| b.name == "Block").expect("Block");
-        let bbox = solidcraft_kernel::measure_mass(&block.body).expect("measure").bbox;
+        let bbox = orbe_kernel::measure_mass(&block.body).expect("measure").bbox;
         assert!(near(bbox.min.x, 0.) && near(bbox.max.x, 20.) && near(bbox.max.z, 5.), "{bbox:?}");
     }
 
@@ -270,7 +270,7 @@ mod tests {
         assert!(near(centre.x, 0.) && near(centre.y, 0.) && near(centre.z, 10.), "{centre:?}");
         assert!(near((bbox.max.x - bbox.min.x) * (bbox.max.y - bbox.min.y), 50.), "{bbox:?}");
         // The design itself has not moved.
-        let m = solidcraft_kernel::measure_mass(&s.model.state().bodies[0].body).expect("measure");
+        let m = orbe_kernel::measure_mass(&s.model.state().bodies[0].body).expect("measure");
         assert!(near(m.bbox.min.x, 0.) && near(m.bbox.max.x, 20.) && near(m.bbox.max.z, 5.), "{:?}", m.bbox);
     }
 
@@ -401,20 +401,20 @@ mod tests {
         run(&mut s, "body.print_face", json!({"body": "Block", "point": [10, 5, 5]}));
         let saved = serde_json::to_value(&*s.doc).expect("save");
         assert!(saved["print_faces"]["Block"].is_object(), "{}", saved["print_faces"]);
-        let opened: solidcraft_doc::Document = serde_json::from_value(saved.clone()).expect("open");
+        let opened: orbe_doc::Document = serde_json::from_value(saved.clone()).expect("open");
         assert_eq!(opened.print_faces, s.doc.print_faces);
         let mut older = saved;
         older.as_object_mut().expect("object").remove("print_faces");
-        let opened: solidcraft_doc::Document = serde_json::from_value(older).expect("open");
+        let opened: orbe_doc::Document = serde_json::from_value(older).expect("open");
         assert!(opened.print_faces.is_empty());
     }
 
     /// A file in a fresh folder of the system's temporary folder, for `case`.
     fn temp_file(case: &str) -> String {
-        let dir = std::env::temp_dir().join(format!("solidcraft-print-faces-{case}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-print-faces-{case}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temporary folder");
-        dir.join("block.solidcraft").to_string_lossy().into_owned()
+        dir.join("block.orbe").to_string_lossy().into_owned()
     }
 
     #[test]
@@ -468,7 +468,7 @@ mod tests {
 
     /// `name` in a fresh folder of the system's temporary folder, for `case`.
     fn temp_path(case: &str, name: &str) -> String {
-        let dir = std::env::temp_dir().join(format!("solidcraft-lay-on-print-faces-{case}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-lay-on-print-faces-{case}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temporary folder");
         dir.join(name).to_string_lossy().into_owned()
@@ -476,7 +476,7 @@ mod tests {
 
     /// The box around every triangle of the STL file at `path`, in mm.
     fn stl_box(path: &str) -> ([f64; 3], [f64; 3]) {
-        let triangles = solidcraft_io::read_stl(&std::fs::read(path).expect("the STL file")).expect("an STL file");
+        let triangles = orbe_io::read_stl(&std::fs::read(path).expect("the STL file")).expect("an STL file");
         assert!(!triangles.is_empty(), "{path} has no triangles");
         let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
         for p in triangles.iter().flatten() {
@@ -535,7 +535,7 @@ mod tests {
         }
         // The design itself has not moved, and nothing was added to undo.
         assert_eq!(s.undo.len(), undo);
-        let m = solidcraft_kernel::measure_mass(&s.model.state().bodies[0].body).expect("measure");
+        let m = orbe_kernel::measure_mass(&s.model.state().bodies[0].body).expect("measure");
         assert!(near(m.bbox.min.x, 0.) && near(m.bbox.max.x, 20.) && near(m.bbox.max.z, 5.), "{:?}", m.bbox);
     }
 
@@ -606,7 +606,7 @@ mod tests {
     }
 
     /// Every body laid on its print face: (name, box, centre of mass) of those laid.
-    fn all_laid(s: &Session) -> Vec<(String, solidcraft_geom::Aabb3, Vec3)> {
+    fn all_laid(s: &Session) -> Vec<(String, orbe_geom::Aabb3, Vec3)> {
         let mut state = s.doc.painted(&s.world_state().unwrap());
         let laid = lay_on_print_faces(s, &mut state, &[], &[]);
         assert!(laid.warnings.is_empty(), "{:?}", laid.warnings);
@@ -614,7 +614,7 @@ mod tests {
             .iter()
             .map(|name| {
                 let b = state.bodies.iter().find(|b| &b.name == name).expect("laid body");
-                let m = solidcraft_kernel::measure_mass(&b.body).expect("measure");
+                let m = orbe_kernel::measure_mass(&b.body).expect("measure");
                 (name.clone(), m.bbox, m.centroid)
             })
             .collect()

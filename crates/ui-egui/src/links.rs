@@ -60,7 +60,7 @@ pub const LINKS: &[Link] = &[
         name: "links.kofi_name",
         hide_name: "links.kofi_hide_name",
         named: true,
-        fill: solidcraft_ui_kit::app_bar::brand::KOFI,
+        fill: orbe_ui_kit::app_bar::brand::KOFI,
         shown: |p| p.show_donate_button,
         hide: |p| p.show_donate_button = false,
         pref: "show_donate_button",
@@ -78,7 +78,7 @@ pub const LINKS: &[Link] = &[
         name: "links.discord_name",
         hide_name: "links.discord_hide_name",
         named: false,
-        fill: solidcraft_ui_kit::app_bar::brand::DISCORD,
+        fill: orbe_ui_kit::app_bar::brand::DISCORD,
         shown: |p| p.show_discord_button,
         hide: |p| p.show_discord_button = false,
         pref: "show_discord_button",
@@ -102,7 +102,7 @@ pub fn allowed(url: &str) -> bool {
     let authority_end = address.find(['/', '?', '#']).unwrap_or(address.len());
     let authority = &address[..authority_end];
     let host = authority.rsplit('@').next().unwrap_or_default().split(':').next().unwrap_or_default().trim_end_matches('.');
-    if host == "solidcraft.io" || host.ends_with(".solidcraft.io") {
+    if host == "orbe.io" || host.ends_with(".orbe.io") {
         return false;
     }
     let path = &address[authority_end..];
@@ -112,7 +112,7 @@ pub fn allowed(url: &str) -> bool {
     let repo = parts.next().unwrap_or_default().trim_end_matches(".git");
     !matches!(host, "github.com" | "www.github.com" | "api.github.com" | "raw.githubusercontent.com")
         || !matches!(owner, "tangency-labs" | "bherbruck")
-        || repo != "solidcraft"
+        || repo != "orbe"
 }
 
 /// Run the link action; false for an id that is not in [`LINKS`].
@@ -133,17 +133,17 @@ pub fn title_bar(app: &SolveApp) -> impl Iterator<Item = &'static Link> + '_ {
 }
 
 /// The title bar's pills, left to right; `wide` gives the named ones their name.
-pub fn pills(app: &SolveApp, wide: bool) -> Vec<solidcraft_ui_kit::app_bar::Pill<'static>> {
+pub fn pills(app: &SolveApp, wide: bool) -> Vec<orbe_ui_kit::app_bar::Pill<'static>> {
     title_bar(app)
-        .map(|l| solidcraft_ui_kit::app_bar::Pill {
+        .map(|l| orbe_ui_kit::app_bar::Pill {
             id: l.id,
             icon: l.icon,
-            label: if l.named { solidcraft_ui_text::tr(l.button) } else { "" },
+            label: if l.named { orbe_ui_text::tr(l.button) } else { "" },
             labelled: l.named && wide,
-            tip: solidcraft_ui_text::tr(l.tip),
-            hide_tip: solidcraft_ui_text::tr(l.hide_tip),
-            name: solidcraft_ui_text::tr(l.name),
-            hide_name: solidcraft_ui_text::tr(l.hide_name),
+            tip: orbe_ui_text::tr(l.tip),
+            hide_tip: orbe_ui_text::tr(l.hide_tip),
+            name: orbe_ui_text::tr(l.name),
+            hide_name: orbe_ui_text::tr(l.hide_name),
             fill: l.fill,
             ink: egui::Color32::WHITE,
         })
@@ -156,10 +156,10 @@ mod tests {
 
     #[test]
     fn orbe_blocks_upstream_links_and_keeps_whatsapp() {
-        assert!(!allowed("https://tickets.solidcraft.io/d/example"));
-        assert!(!allowed("https://docs.solidcraft.io/"));
-        assert!(!allowed("https://api.github.com/repos/tangency-labs/solidcraft/releases/latest"));
-        assert!(!allowed("https://github.com/tangency-labs/solidcraft/issues/new"));
+        assert!(!allowed("https://tickets.orbe.io/d/example"));
+        assert!(!allowed("https://docs.orbe.io/"));
+        assert!(!allowed("https://api.github.com/repos/tangency-labs/orbe/releases/latest"));
+        assert!(!allowed("https://github.com/tangency-labs/orbe/issues/new"));
         assert!(allowed("https://wa.me/5537999129477"));
     }
 
@@ -195,9 +195,9 @@ mod tests {
         crate::i18n::install();
         for link in LINKS {
             for id in [link.menu, link.button, link.label, link.tip, link.hide_tip, link.name, link.hide_name] {
-                assert_ne!(solidcraft_ui_text::tr(id), id, "{id} has no English text");
+                assert_ne!(orbe_ui_text::tr(id), id, "{id} has no English text");
             }
-            assert!(solidcraft_look::icons::SET.has_master(link.icon), "{}", link.icon);
+            assert!(orbe_look::icons::SET.has_master(link.icon), "{}", link.icon);
         }
     }
 

@@ -7,7 +7,7 @@ fn secondary_alignment_panel_is_available_for_joint_creation() {
 }
 
 use serde_json::json;
-use solidcraft_engine::Session;
+use orbe_engine::Session;
 
 use super::*;
 use crate::Services;
@@ -26,11 +26,11 @@ fn coderabbit_review_alignment_accepts_circular_edges_without_a_cylindrical_wall
         .edges
         .iter()
         .position(|edge| {
-            matches!(edge.curve, solidcore_record::brep::Curve::Circle { .. })
+            matches!(edge.curve, orbecore_record::brep::Curve::Circle { .. })
                 && edge.uses.iter().all(|u| {
                     !matches!(
-                        solidcraft_engine::kernel::face_surface(&body.body, u.face as usize),
-                        Some(solidcraft_engine::kernel::FaceSurface::Cylinder { .. })
+                        orbe_engine::kernel::face_surface(&body.body, u.face as usize),
+                        Some(orbe_engine::kernel::FaceSurface::Cylinder { .. })
                     )
                 })
         })
@@ -103,11 +103,11 @@ fn coderabbit_review_no_cylinder_circle_marker_uses_edge_axis() {
         .edges
         .iter()
         .position(|edge| {
-            matches!(edge.curve, solidcore_record::brep::Curve::Circle { .. })
+            matches!(edge.curve, orbecore_record::brep::Curve::Circle { .. })
                 && edge.uses.iter().all(|u| {
                     !matches!(
-                        solidcraft_engine::kernel::face_surface(&body.body, u.face as usize),
-                        Some(solidcraft_engine::kernel::FaceSurface::Cylinder { .. })
+                        orbe_engine::kernel::face_surface(&body.body, u.face as usize),
+                        Some(orbe_engine::kernel::FaceSurface::Cylinder { .. })
                     )
                 })
         })
@@ -222,15 +222,15 @@ fn secondary_alignment_edit_woken_face_point_maps_back_from_the_preview() {
     settle_alignment_update(&mut app, &egui::Context::default());
     let interaction = app.preview.interaction.as_ref().unwrap();
     let back = interaction.to_document[&body];
-    let shown = solidcraft_engine::doc::mat_inverse(&back).unwrap();
-    let face = Sel::Face { body: body.clone(), index, point: solidcraft_engine::doc::apply_point(&shown, point) };
+    let shown = orbe_engine::doc::mat_inverse(&back).unwrap();
+    let face = Sel::Face { body: body.clone(), index, point: orbe_engine::doc::apply_point(&shown, point) };
     let mut scratch = app.session.scratch();
     scratch.doc = interaction.document.clone();
-    let (snap, source) = solidcraft_engine::snap::snap_points_from(&scratch, &face)
+    let (snap, source) = orbe_engine::snap::snap_points_from(&scratch, &face)
         .into_iter()
-        .find(|(p, from)| p.kind == solidcraft_engine::snap::SnapKind::End && from.face.is_some())
+        .find(|(p, from)| p.kind == orbe_engine::snap::SnapKind::End && from.face.is_some())
         .unwrap();
-    let expected = solidcraft_engine::doc::apply_point(&back, snap.at);
+    let expected = orbe_engine::doc::apply_point(&back, snap.at);
     assert!(expected.dist(snap.at) > 1e-3, "the preview actually moves the selected point");
     app.viewport.woken.item = Some(face);
     app.dialog.as_mut().unwrap().active = 1;
@@ -240,8 +240,8 @@ fn secondary_alignment_edit_woken_face_point_maps_back_from_the_preview() {
     let Sel::Vertex { point, .. } = dialog.inputs[1].items[0] else { panic!() };
     assert!(point.dist(expected) < 1e-6, "primary picks are authored in the document pose while editing");
     let (_, _, from) = dialog.inputs[1].from_face.first().expect("preserve the face, corner and edge association");
-    assert!(from.face.unwrap().dist(solidcraft_engine::doc::apply_point(&back, source.face.unwrap())) < 1e-6);
-    assert!(from.edge.unwrap().dist(solidcraft_engine::doc::apply_point(&back, source.edge.unwrap())) < 1e-6);
+    assert!(from.face.unwrap().dist(orbe_engine::doc::apply_point(&back, source.face.unwrap())) < 1e-6);
+    assert!(from.edge.unwrap().dist(orbe_engine::doc::apply_point(&back, source.edge.unwrap())) < 1e-6);
 }
 
 /// Components A (grounded) and B: a 20 x 20 x 10 box each, B 30 mm along X.
@@ -445,7 +445,7 @@ fn secondary_alignment_primary_hole_rim_clicks_persist_round_origins_before_alig
         assert!(result.is_ok(), "primary rim origins: {before}; alignment: {result:?}");
         let joint = &preview.doc.assembly.joints[0];
         for origin in [&joint.a, &joint.b] {
-            assert!(matches!(&origin.snap, solidcraft_engine::doc::joints::Snap::CircleCenter { face: Some(_), end: Some(_), .. }), "{origin:?}");
+            assert!(matches!(&origin.snap, orbe_engine::doc::joints::Snap::CircleCenter { face: Some(_), end: Some(_), .. }), "{origin:?}");
         }
         let moving_side = usize::from(!reverse);
         assert_eq!(alignment_side(&d.kind, 2), Some(moving_side));
@@ -519,8 +519,8 @@ fn secondary_alignment_order_uses_measured_preview_motion_without_an_explicit_gr
         app.dialog = Some(d);
         settle_alignment_update(&mut app, &egui::Context::default());
         let view = app.preview.interaction.as_ref().unwrap();
-        let a = !solidcraft_engine::doc::is_identity(&view.to_document["Body1"]);
-        let b = !solidcraft_engine::doc::is_identity(&view.to_document["Body2"]);
+        let a = !orbe_engine::doc::is_identity(&view.to_document["Body1"]);
+        let b = !orbe_engine::doc::is_identity(&view.to_document["Body2"]);
         assert_ne!(a, b, "this fixture has exactly one actual moving body");
         let expected = if a { usize::from(reverse) } else { usize::from(!reverse) };
         let d = app.dialog.as_ref().unwrap();
@@ -569,7 +569,7 @@ fn secondary_alignment_round_origins_zero_then_one_confirmed_hover_leave_and_cli
         .find(|(hit, _)| {
             app.viewport.hover = Some(hit.clone());
             alignment_hover_commands(&app, app.dialog.as_ref().unwrap())
-                .and_then(|c| world_preview(&app.session, &c, crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get())))
+                .and_then(|c| world_preview(&app.session, &c, crate::preview::Colors::from_tokens(&orbe_theme::Tokens::get())))
                 .and_then(Result::ok)
                 .and_then(|b| b.interaction)
                 .is_some_and(|i| i.to_document["Body2"] != authored)
@@ -639,7 +639,7 @@ fn secondary_alignment_cylinder_face_keeps_directional_reference_compatibility()
     crate::dialogs::run_dialog(&mut app, &d).unwrap();
     app.run("parameters.change", json!({"name":"holeDiameter","expression":"8 mm"})).unwrap();
     let saved = serde_json::to_value(&*app.session.doc).unwrap();
-    let loaded: solidcraft_engine::doc::Document = serde_json::from_value(saved).unwrap();
+    let loaded: orbe_engine::doc::Document = serde_json::from_value(saved).unwrap();
     assert_eq!(loaded.assembly.joints, app.session.doc.assembly.joints);
     let edit = edit_joint(&app, app.session.doc.assembly.joints[0].id).unwrap();
     assert_eq!(stored_alignment(&edit.kind, 3).unwrap()["reference"]["type"], "cylinder");
@@ -1156,7 +1156,7 @@ fn joint_from_two_snaps() {
     d.pick(&app.session, fb);
     if let Kind::Assembly(Asm::Joint(f)) = &mut d.kind {
         f.kind = 1;
-        f.fit_limits(&solidcraft_engine::doc::Document::default());
+        f.fit_limits(&orbe_engine::doc::Document::default());
         f.limits[0] = (true, "-45 deg".into(), "45 deg".into());
     }
     let c = apply_commands(&app, &d).unwrap();
@@ -1279,7 +1279,7 @@ fn editing_zero_offsets_uses_the_saved_rotated_attachment_axes() {
     assert_eq!(app.session.doc.assembly.joints[0].a, saved.a);
     let b = app.session.doc.occurrence_of(app.session.doc.find_component("B").unwrap()).unwrap();
     // The saved top-face frame has local X along +Y; A's 90-degree turn puts it along world -X.
-    let bottom = solidcraft_engine::doc::apply_point(&b.transform, Vec3::new(40.0, 10.0, 0.0));
+    let bottom = orbe_engine::doc::apply_point(&b.transform, Vec3::new(40.0, 10.0, 0.0));
     assert!(bottom.dist(Vec3::new(-22.0, 10.0, 10.0)) < 1e-6, "{bottom:?}");
 }
 
@@ -1378,10 +1378,10 @@ fn a_sketch_point_picked_on_another_copy_of_a_part_holds_that_copy() {
     }
     assert_eq!(app.session.doc.assembly.joints.len(), 1);
     let transform = |o: u64| app.session.doc.occurrences.iter().find(|x| x.id == o).unwrap().transform;
-    let q = solidcraft_engine::doc::apply_point(&transform(moved), Vec3::new(35.0, 5.0, 10.0));
+    let q = orbe_engine::doc::apply_point(&transform(moved), Vec3::new(35.0, 5.0, 10.0));
     assert!(q.dist(Vec3::ZERO) < 1e-6, "the moved copy's point is on the origin: {q:?}");
     for o in [first, on_top] {
-        assert!(solidcraft_engine::doc::is_identity(&transform(o)), "copy {o} stays");
+        assert!(orbe_engine::doc::is_identity(&transform(o)), "copy {o} stays");
     }
 
     // Edited at the moved copy, the sketch is drawn there, and at the two others as copies.
@@ -1444,7 +1444,7 @@ fn joint_snapped_to_sketch_circle_center_follows_parameter_change() {
     }
     assert_eq!(app.session.doc.assembly.joints.len(), 1);
     assert!(
-        matches!(&app.session.doc.assembly.joints[0].a.snap, solidcraft_engine::doc::joints::Snap::SketchPoint { sketch: s, point, .. } if *s == sketch && point == "c1.center"),
+        matches!(&app.session.doc.assembly.joints[0].a.snap, orbe_engine::doc::joints::Snap::SketchPoint { sketch: s, point, .. } if *s == sketch && point == "c1.center"),
         "{:?}",
         app.session.doc.assembly.joints[0].a.snap
     );
@@ -1452,8 +1452,8 @@ fn joint_snapped_to_sketch_circle_center_follows_parameter_change() {
     // Changing h from 100 mm to 60 mm moves c1.center to [20, 10, 50] and pulls Beam:1 down by 40 mm.
     app.run("parameters.change", json!({"name": "h", "expression": "60"})).unwrap();
     let beam_occ = app.session.doc.occurrences.iter().find(|o| o.name == "Beam:1").unwrap().id;
-    let t = solidcraft_engine::doc::joints::occurrence_world(&app.session.doc, beam_occ);
-    let com = solidcraft_engine::doc::apply_point(&t, Vec3::new(45.0, 10.0, 90.0));
+    let t = orbe_engine::doc::joints::occurrence_world(&app.session.doc, beam_occ);
+    let com = orbe_engine::doc::apply_point(&t, Vec3::new(45.0, 10.0, 90.0));
     assert!(com.dist(Vec3::new(45.0, 10.0, 50.0)) < 1e-6, "Beam:1 COM should follow h -> 60 mm: {com:?}");
 
     // Nonzero lateral offsets (Offset X / Offset Y) must also keep the persistent sketch reference.
@@ -1478,15 +1478,15 @@ fn joint_snapped_to_sketch_circle_center_follows_parameter_change() {
         app.run(&id, p).unwrap();
     }
     assert!(
-        matches!(&app.session.doc.assembly.joints[0].a.snap, solidcraft_engine::doc::joints::Snap::SketchPoint { sketch: s, point, .. } if *s == sketch && point == "c1.center"),
+        matches!(&app.session.doc.assembly.joints[0].a.snap, orbe_engine::doc::joints::Snap::SketchPoint { sketch: s, point, .. } if *s == sketch && point == "c1.center"),
         "nonzero lateral offset must keep Snap::SketchPoint: {:?}",
         app.session.doc.assembly.joints[0].a.snap
     );
-    let before_t = solidcraft_engine::doc::joints::occurrence_world(&app.session.doc, beam_occ);
-    let before_com = solidcraft_engine::doc::apply_point(&before_t, Vec3::new(45.0, 10.0, 90.0));
+    let before_t = orbe_engine::doc::joints::occurrence_world(&app.session.doc, beam_occ);
+    let before_com = orbe_engine::doc::apply_point(&before_t, Vec3::new(45.0, 10.0, 90.0));
     app.run("parameters.change", json!({"name": "h", "expression": "60"})).unwrap();
-    let after_t = solidcraft_engine::doc::joints::occurrence_world(&app.session.doc, beam_occ);
-    let after_com = solidcraft_engine::doc::apply_point(&after_t, Vec3::new(45.0, 10.0, 90.0));
+    let after_t = orbe_engine::doc::joints::occurrence_world(&app.session.doc, beam_occ);
+    let after_com = orbe_engine::doc::apply_point(&after_t, Vec3::new(45.0, 10.0, 90.0));
     assert!(
         (after_com - before_com).dist(Vec3::new(0.0, 0.0, -40.0)) < 1e-6,
         "offset sketch joint should follow h -> 60 mm by -40 mm in Z: before={before_com:?}, after={after_com:?}"
@@ -1516,7 +1516,7 @@ fn revolute_joint_uses_the_picked_straight_edges() {
     let a = app.session.doc.find_component("A").unwrap();
     let b = app.session.doc.find_component("B").unwrap();
     let ground = app.session.doc.occurrence_of(a).unwrap().transform;
-    let placed = |app: &SolveApp, p| solidcraft_engine::doc::apply_point(&app.session.doc.occurrence_of(b).unwrap().transform, p);
+    let placed = |app: &SolveApp, p| orbe_engine::doc::apply_point(&app.session.doc.occurrence_of(b).unwrap().transform, p);
     let ends = [Vec3::new(30.0, 0.0, 10.0), Vec3::new(30.0, 20.0, 10.0)];
     let before = ends.map(|p| placed(&app, p));
     let off_axis = Vec3::new(50.0, 10.0, 10.0);
@@ -1572,7 +1572,7 @@ fn arms_jointed_at_edges_and_corners_follow_a_thicker_arm() {
             app.run(&id, p).unwrap();
         }
         let world = |app: &SolveApp, o: u64, p: Vec3| {
-            solidcraft_engine::doc::apply_point(&solidcraft_engine::doc::joints::occurrence_world(&app.session.doc, o), p)
+            orbe_engine::doc::apply_point(&orbe_engine::doc::joints::occurrence_world(&app.session.doc, o), p)
         };
         // The spots: a round edge's centre, else the pick; B's in the arm's own coordinates.
         let spot = |p: Vec3| if what == "round edge" { Vec3::new(p.x - 3.0, p.y, p.z) } else { p };
@@ -1710,7 +1710,7 @@ fn editing_a_saved_joint_keeps_its_explicit_axis() {
     .unwrap();
     let joint = app.session.doc.assembly.joints[0].clone();
     let saved = app.session.doc.to_json();
-    app = SolveApp::new(Session::new(solidcraft_engine::doc::format::read(&saved).unwrap()), Services::default());
+    app = SolveApp::new(Session::new(orbe_engine::doc::format::read(&saved).unwrap()), Services::default());
     let mut d = edit_joint(&app, joint.id).unwrap();
     if let Kind::Assembly(Asm::Joint(f)) = &mut d.kind {
         f.flip = true;
@@ -1914,7 +1914,7 @@ fn a_hole_side_shows_its_wall_not_the_plate_beside_it() {
     )
     .unwrap();
     let joint = app.session.doc.assembly.joints[0].clone();
-    assert!(matches!(joint.a.snap, solidcraft_engine::doc::joints::Snap::CircleCenter { face: Some(_), .. }), "{:?}", joint.a.snap);
+    assert!(matches!(joint.a.snap, orbe_engine::doc::joints::Snap::CircleCenter { face: Some(_), .. }), "{:?}", joint.a.snap);
     let d = edit_joint(&app, joint.id).unwrap();
     let item = d.inputs[0].items.first().unwrap_or_else(|| panic!("no pre-fill for the hole side"));
     let snap = snap_of(&app.session, item).unwrap();
@@ -1961,7 +1961,7 @@ fn a_picked_snap_is_measured_once_not_every_frame() {
     let face = snap_of(&h.app.session, &bottom).unwrap();
     assert!(face.at.dist(Vec3::new(65.0, 5.0, 0.0)) < 1e-9 && face.z.dist(-Vec3::Z) < 1e-9, "{face:?}");
     let cmds = apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
-    let ((), work) = solidcraft_engine::kernel::profile::capture(|| {
+    let ((), work) = orbe_engine::kernel::profile::capture(|| {
         for _ in 0..3 {
             h.frame();
             apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
@@ -2008,7 +2008,7 @@ fn as_built_animation_drives_the_new_shared_id_and_handles_exhaustion() {
     app.session.doc_mut().next_id = u64::MAX;
     let cmds = preview_commands(&app, &d).unwrap();
     let result = app.session.scratch().execute(&cmds[0].0, &cmds[0].1);
-    assert!(result.is_err() && !matches!(result, Err(solidcraft_engine::EngineError::Internal(..))), "{result:?}");
+    assert!(result.is_err() && !matches!(result, Err(orbe_engine::EngineError::Internal(..))), "{result:?}");
 
     // A programmatic document can also contain the largest possible joint id. The old
     // preview added one to that id without checking, before the engine's panic guard.
@@ -2018,7 +2018,7 @@ fn as_built_animation_drives_the_new_shared_id_and_handles_exhaustion() {
     let cmds = preview_commands(&app, &d).unwrap();
     assert_eq!(cmds.len(), 1, "an exhausted preview must not invent a drive target");
     let result = app.session.scratch().execute(&cmds[0].0, &cmds[0].1);
-    assert!(result.is_err() && !matches!(result, Err(solidcraft_engine::EngineError::Internal(..))), "{result:?}");
+    assert!(result.is_err() && !matches!(result, Err(orbe_engine::EngineError::Internal(..))), "{result:?}");
 }
 
 /// Two boxes as separate bodies of the design (Body1, Body2), no component, and the New Component
@@ -2110,7 +2110,7 @@ fn new_component_refused_inside_a_component_keeps_redo_the_active_component_and_
     app.start("component.create");
     let mut d = app.dialog.take().unwrap();
     d.inputs[0].items.push(Sel::Body { name: "Nope".into() });
-    let labels = |steps: &[solidcraft_engine::Snapshot]| steps.iter().map(|step| step.label.clone()).collect::<Vec<_>>();
+    let labels = |steps: &[orbe_engine::Snapshot]| steps.iter().map(|step| step.label.clone()).collect::<Vec<_>>();
     let state = |app: &SolveApp| {
         let s = &app.session;
         (s.doc.to_json(), labels(&s.undo), labels(&s.redo), s.active_component, s.active_occurrence_path.clone(), s.selection.clone())
@@ -2181,8 +2181,8 @@ fn straight_edge_snap_follows_a_rotated_occurrence() {
     let b = app.session.doc.find_component("B").unwrap();
     app.run("occurrence.move", json!({"occurrence": occ(&app, "B"), "axis": [1, 2, 3], "angle": "37 deg", "translate": [50, 20, 10]})).unwrap();
     let transform = app.session.doc.occurrence_of(b).unwrap().transform;
-    let mid = solidcraft_engine::doc::apply_point(&transform, Vec3::new(30.0, 10.0, 10.0));
-    let axis = solidcraft_engine::doc::apply_vector(&transform, Vec3::Y);
+    let mid = orbe_engine::doc::apply_point(&transform, Vec3::new(30.0, 10.0, 10.0));
+    let axis = orbe_engine::doc::apply_vector(&transform, Vec3::Y);
     let st = crate::open_meshing::session_world(&app.session);
     let mesh = st.body("Body2").unwrap().mesh();
     let index = mesh.edges.iter().position(|e| polyline_mid(e).dist(mid) < 1e-6).unwrap();
@@ -2303,9 +2303,9 @@ fn picks_on_one_component_say_why_and_offer_components() {
         frame(&mut app, vec![]);
     }
     let out = frame(&mut app, vec![]);
-    let why = solidcraft_ui_text::format("joint.one_component", &[("bodies", "Body1, Body2")]);
+    let why = orbe_ui_text::format("joint.one_component", &[("bodies", "Body1, Body2")]);
     assert!(text_at(&out, &why).is_some(), "the dialog says why");
-    let at = text_at(&out, solidcraft_ui_text::tr("cmd.component_from_bodies")).expect("and offers the way out");
+    let at = text_at(&out, orbe_ui_text::tr("cmd.component_from_bodies")).expect("and offers the way out");
     let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
     frame(&mut app, vec![egui::Event::PointerMoved(at)]);
     frame(&mut app, vec![button(true)]);
@@ -2335,7 +2335,7 @@ fn picks_on_two_grounded_parts_say_the_joint_moves_neither_and_offer_to_unground
         let o = occ(&app, name);
         app.run("occurrence.ground", json!({"occurrence": o, "grounded": true})).unwrap();
     }
-    let why = solidcraft_ui_text::format("joint.moves_neither", &[("joint", "Rigid1"), ("a", "A:1"), ("b", "B:1")]);
+    let why = orbe_ui_text::format("joint.moves_neither", &[("joint", "Rigid1"), ("a", "A:1"), ("b", "B:1")]);
 
     // Made anyway (as a script or the dialog's OK would): Messages says why, as an error.
     app.messages.clear();
@@ -2355,7 +2355,7 @@ fn picks_on_two_grounded_parts_say_the_joint_moves_neither_and_offer_to_unground
     d.pick(&app.session, face_sel(&app.session, Vec3::new(25.0, 5.0, 10.0)).unwrap());
     let Kind::Assembly(Asm::Joint(f)) = &d.kind else { panic!("{:?}", d.kind) };
     // The dialog names the joint it would make (its default name).
-    let why = solidcraft_ui_text::format("joint.moves_neither", &[("joint", "Rigid Joint1"), ("a", "A:1"), ("b", "B:1")]);
+    let why = orbe_ui_text::format("joint.moves_neither", &[("joint", "Rigid Joint1"), ("a", "A:1"), ("b", "B:1")]);
     let held = grounded_sides(&app, f, &d.inputs).expect("both picks are grounded");
     assert_eq!((held.why.as_str(), held.occurrence, held.name.as_str()), (why.as_str(), occ(&app, "B"), "B:1"));
     app.dialog = Some(d);
@@ -2374,7 +2374,7 @@ fn picks_on_two_grounded_parts_say_the_joint_moves_neither_and_offer_to_unground
     }
     let out = frame(&mut app, vec![]);
     assert!(text_at(&out, &why).is_some(), "the dialog says why");
-    let label = solidcraft_ui_text::format("joint.unground_part", &[("occurrence", "B:1")]);
+    let label = orbe_ui_text::format("joint.unground_part", &[("occurrence", "B:1")]);
     let at = text_at(&out, &label).expect("and offers to unground the second part");
     let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
     frame(&mut app, vec![egui::Event::PointerMoved(at)]);
@@ -2418,7 +2418,7 @@ fn grounded_note_covers_datum_picks_the_root_and_edits() {
         held
     };
     let face = |app: &SolveApp, x: f64, y: f64| face_sel(&app.session, Vec3::new(x, y, 10.0)).unwrap();
-    let both = solidcraft_ui_text::format("joint.moves_neither", &[("joint", "Rigid Joint1"), ("a", "A:1"), ("b", "B:1")]);
+    let both = orbe_ui_text::format("joint.moves_neither", &[("joint", "Rigid Joint1"), ("a", "A:1"), ("b", "B:1")]);
 
     // A component plane or axis of a grounded part is a side on that part, as a face is.
     for (a, b) in [
@@ -2431,7 +2431,7 @@ fn grounded_note_covers_datum_picks_the_root_and_edits() {
     }
 
     // The root against a grounded part, in either order: the button frees the part.
-    let root_note = solidcraft_ui_text::format("joint.moves_neither_root", &[("joint", "Rigid Joint1"), ("occurrence", "B:1")]);
+    let root_note = orbe_ui_text::format("joint.moves_neither_root", &[("joint", "Rigid Joint1"), ("occurrence", "B:1")]);
     for (a, b) in [(face(&app, 5.0, 45.0), face(&app, 25.0, 5.0)), (face(&app, 25.0, 5.0), face(&app, 5.0, 45.0))] {
         let held = note(&mut app, a, b).expect("the root never moves");
         assert_eq!((held.why.as_str(), held.occurrence, held.name.as_str()), (root_note.as_str(), occ(&app, "B"), "B:1"));
@@ -2454,7 +2454,7 @@ fn grounded_note_covers_datum_picks_the_root_and_edits() {
     app.messages.clear();
     let r = app.run("joint.edit", json!({"joint": "Rigid1", "offset": 2})).unwrap();
     assert!(r["joint"].as_u64().is_some(), "the edit names its joint: {r}");
-    let why = solidcraft_ui_text::format("joint.moves_neither", &[("joint", "Rigid1"), ("a", "A:1"), ("b", "B:1")]);
+    let why = orbe_ui_text::format("joint.moves_neither", &[("joint", "Rigid1"), ("a", "A:1"), ("b", "B:1")]);
     assert!(texts(&app).contains(&why), "{:?}", texts(&app));
 }
 
@@ -2786,7 +2786,7 @@ fn joint_origins_follow_their_component() {
     let at = |app: &SolveApp| {
         let v = origins_world(&app.session);
         let (_, m) = v.iter().find(|(n, _)| n == "Top of B").unwrap();
-        solidcraft_engine::doc::apply_point(m, Vec3::ZERO)
+        orbe_engine::doc::apply_point(m, Vec3::ZERO)
     };
     assert!(at(&app).dist(Vec3::new(40.0, 10.0, 10.0)) < 1e-6, "{:?}", at(&app));
     let b = occ(&app, "B");
@@ -3168,7 +3168,7 @@ fn motion_trace_keeps_the_picked_point_path() {
     let at = |p: &Value| Vec3::new(p["point"][0].as_f64().unwrap(), p["point"][1].as_f64().unwrap(), p["point"][2].as_f64().unwrap());
     assert!(at(p).dist(placed) < 1e-6, "{p}");
     let mut scratch = app.session.scratch();
-    scratch.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+    scratch.param_check = orbe_engine::schema::ParamCheck::Strict;
     let preview = scratch.execute("motion.trace", &super::trace::preview_params(p.clone())).unwrap();
     assert!(preview["samples"] == 100 && preview["stopped_at"].is_null(), "{preview}");
     crate::dialogs::run_dialog(&mut app, &d).unwrap();
@@ -3190,7 +3190,7 @@ fn motion_trace_keeps_the_picked_point_path() {
     let start = app.session.scratch().execute("motion.trace", &p).unwrap()["points"][0].clone();
     let (_, _, seen, put) = trace::placement(&app.session, &d.inputs).unwrap();
     let drawn = {
-        use solidcraft_engine::doc::{apply_point, mat_inverse};
+        use orbe_engine::doc::{apply_point, mat_inverse};
         apply_point(&seen, apply_point(&mat_inverse(&put).unwrap(), at(&json!({"point": start}))))
     };
     assert!(drawn.dist(shown) < 1e-6, "{drawn:?} wants {shown:?}");
@@ -3202,7 +3202,7 @@ fn motion_trace_keeps_the_picked_point_path() {
         .doc
         .features
         .iter()
-        .find(|f| f.component == component && matches!(f.kind, solidcraft_engine::doc::FeatureKind::Box { .. }))
+        .find(|f| f.component == component && matches!(f.kind, orbe_engine::doc::FeatureKind::Box { .. }))
         .unwrap()
         .param_names[2]
         .clone();
@@ -3264,10 +3264,10 @@ fn components_from_bodies_dialog_select_all_cancel_and_ok() {
     assert!(matches!(d.kind, Kind::Assembly(Asm::FromBodies)));
     assert!(apply_commands(&h.app, d).is_err(), "OK requires at least one body");
     assert_eq!(h.app.session.doc, before);
-    h.step(&json!({"widget":solidcraft_ui_text::tr("ui.select_all")})).unwrap();
+    h.step(&json!({"widget":orbe_ui_text::tr("ui.select_all")})).unwrap();
     let commands = apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
     assert_eq!(commands, vec![("component.from_bodies".into(), json!({"bodies":names}))]);
-    if let Ok(path) = std::env::var("SOLIDCRAFT_COMPONENTS_DIALOG_EVIDENCE") {
+    if let Ok(path) = std::env::var("ORBE_COMPONENTS_DIALOG_EVIDENCE") {
         let ctx = crate::fonts::test_context();
         let bounds = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
         let mut textures = Default::default();
@@ -3291,7 +3291,7 @@ fn components_from_bodies_dialog_select_all_cancel_and_ok() {
     h.step(&json!({"start":"component.from_bodies"})).unwrap();
     let d = h.app.dialog.as_ref().unwrap();
     assert_eq!(d.inputs[0].items.body_names(), vec![names[0].clone()]);
-    h.step(&json!({"widget":solidcraft_ui_text::tr("ui.select_all")})).unwrap();
+    h.step(&json!({"widget":orbe_ui_text::tr("ui.select_all")})).unwrap();
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none());
     for name in &names {
@@ -3345,8 +3345,8 @@ fn find_limits_fills_the_limits_from_where_the_door_meets_the_block() {
         frame(app, vec![button(true)]);
         frame(app, vec![button(false)]);
     };
-    click(&mut app, &solidcraft_ui_text::tr_label("Limits").to_uppercase());
-    click(&mut app, solidcraft_ui_text::tr("joint.find_limits"));
+    click(&mut app, &orbe_ui_text::tr_label("Limits").to_uppercase());
+    click(&mut app, orbe_ui_text::tr("joint.find_limits"));
     assert_eq!(*app.session.doc, *before, "nothing changes until OK");
     let Some(Kind::Assembly(Asm::Joint(f))) = app.dialog.as_ref().map(|d| &d.kind) else { panic!("the dialog stays open") };
     // The door's face 4 mm off its hinge line meets the block's corner (80, 30) opening, and the
@@ -3386,7 +3386,7 @@ fn find_limits_searches_the_joint_as_edited_and_leaves_a_free_side() {
     assert_eq!(f.limits[0].0, untouched.0, "one side found: the row stays as it was: {:?}", f.found);
     assert!(f.limits[0].1 == untouched.1 || f.limits[0].2 == untouched.2, "{:?} {:?}", f.limits, f.found);
     assert!(
-        f.found[0].contains(solidcraft_ui_text::tr_label("Minimum")) && f.found[0].contains(solidcraft_ui_text::tr_label("Maximum")),
+        f.found[0].contains(orbe_ui_text::tr_label("Minimum")) && f.found[0].contains(orbe_ui_text::tr_label("Maximum")),
         "{:?}",
         f.found
     );
@@ -3538,7 +3538,7 @@ fn woken_points_stand_for_their_item_only_where_its_snap_is() {
     assert_eq!(woken_pick(&app, true, corner.clone()), corner, "nothing woken");
     app.viewport.woken = crate::snap_wake::Woken {
         item: Some(edge.clone()),
-        points: solidcraft_engine::snap::snap_points(&app.session, &edge),
+        points: orbe_engine::snap::snap_points(&app.session, &edge),
         revision: app.session.revision,
         ..Default::default()
     };
@@ -3558,7 +3558,7 @@ fn woken_points_stand_for_their_item_only_where_its_snap_is() {
     let face = face_sel(&app.session, Vec3::new(10.0, 10.0, 10.0)).unwrap();
     app.viewport.woken = crate::snap_wake::Woken {
         item: Some(face.clone()),
-        points: solidcraft_engine::snap::snap_points(&app.session, &face),
+        points: orbe_engine::snap::snap_points(&app.session, &face),
         revision: app.session.revision,
         ..Default::default()
     };
@@ -3573,8 +3573,8 @@ fn a_crossed_faces_centre_is_the_face() {
     app.start("joint.create");
     let edge = edge_sel(&app.session, Vec3::new(10.0, 0.0, 10.0)).unwrap();
     let face = face_sel(&app.session, Vec3::new(10.0, 10.0, 10.0)).unwrap();
-    let mut points = solidcraft_engine::snap::snap_points(&app.session, &edge);
-    points.extend(solidcraft_engine::snap::snap_points(&app.session, &face));
+    let mut points = orbe_engine::snap::snap_points(&app.session, &edge);
+    points.extend(orbe_engine::snap::snap_points(&app.session, &face));
     // `..Default::default()` keeps this compiling once #11810 adds `kept_over`.
     #[allow(clippy::needless_update)]
     let woken =
@@ -3794,7 +3794,7 @@ fn joint_over_a_front_face() -> (SolveApp, String) {
     let front = face_sel(&app.session, Vec3::new(3.0, 0.0, 8.0)).unwrap();
     let Sel::Face { body, .. } = &front else { panic!("the front is a face pick") };
     let body = body.clone();
-    let points = solidcraft_engine::snap::snap_points(&app.session, &front);
+    let points = orbe_engine::snap::snap_points(&app.session, &front);
     app.viewport.woken = crate::snap_wake::Woken { item: Some(front), points, revision: app.session.revision, ..Default::default() };
     (app, body)
 }
@@ -4160,22 +4160,22 @@ fn secondary_alignment_review_primary_hover_uses_the_displayed_pose_once() {
     }
     app.dialog = Some(d);
     settle_alignment_update(&mut app, &egui::Context::default());
-    let shown = solidcraft_engine::doc::mat_inverse(&app.preview.interaction.as_ref().unwrap().to_document["Body2"]).unwrap();
-    let point = solidcraft_engine::doc::apply_point(&shown, Vec3::new(150.0, 0.0, 0.0));
+    let shown = orbe_engine::doc::mat_inverse(&app.preview.interaction.as_ref().unwrap().to_document["Body2"]).unwrap();
+    let point = orbe_engine::doc::apply_point(&shown, Vec3::new(150.0, 0.0, 0.0));
     let vertex = Sel::Vertex { body: "Body2".into(), point };
     let snap = snap_hovered(&app, &vertex).unwrap();
     assert!(snap.at.dist(point) < 1e-6, "a raw hovered vertex is already in the shown pose: {:?} != {:?}", snap.at, point);
-    let expected_z = solidcraft_engine::doc::apply_vector(&shown, Vec3::Z);
+    let expected_z = orbe_engine::doc::apply_vector(&shown, Vec3::Z);
     assert!(snap.z.dist(expected_z) < 1e-6);
     // Both curved and flat faces must resolve in the same pose as the pointer.
     for original in [Vec3::new(173.0, 20.0, 5.0), Vec3::new(200.0, 40.0, 10.0)] {
         let authored = face_sel(&app.session, original).unwrap();
         let expected = snap_of(&app.session, &authored).unwrap();
         let Sel::Face { body, index, point } = authored else { panic!() };
-        let hovered = Sel::Face { body, index, point: solidcraft_engine::doc::apply_point(&shown, point) };
+        let hovered = Sel::Face { body, index, point: orbe_engine::doc::apply_point(&shown, point) };
         let actual = snap_hovered(&app, &hovered).expect("the hovered face retains its marker");
-        assert!(actual.at.dist(solidcraft_engine::doc::apply_point(&shown, expected.at)) < 1e-6);
-        assert!(actual.z.dist(solidcraft_engine::doc::apply_vector(&shown, expected.z)) < 1e-6);
+        assert!(actual.at.dist(orbe_engine::doc::apply_point(&shown, expected.at)) < 1e-6);
+        assert!(actual.z.dist(orbe_engine::doc::apply_vector(&shown, expected.z)) < 1e-6);
     }
 }
 
@@ -4225,7 +4225,7 @@ fn secondary_alignment_review_helper_markers_follow_their_occurrence_without_a_b
     d.active = 2;
     app.dialog = Some(d);
     settle_alignment_update(&mut app, &egui::Context::default());
-    let shown = solidcraft_engine::doc::mat_inverse(&app.preview.interaction.as_ref().unwrap().to_document["Body2"]).unwrap();
+    let shown = orbe_engine::doc::mat_inverse(&app.preview.interaction.as_ref().unwrap().to_document["Body2"]).unwrap();
     app.preview.interaction.as_mut().unwrap().to_document.clear();
     let before = app.session.doc.clone();
     for (hit, at, z) in [
@@ -4234,9 +4234,9 @@ fn secondary_alignment_review_helper_markers_follow_their_occurrence_without_a_b
         (crate::viewport::Hit::SketchCurve { sketch, id: "l1".into(), straight: true, point: Vec3::ZERO }, Vec3::new(40.0, 15.0, 0.0), Vec3::Y),
     ] {
         let marker = review_alignment_marker(&mut app, hit).expect("a valid helper has an alignment marker");
-        let expected = solidcraft_engine::doc::apply_point(&shown, at);
+        let expected = orbe_engine::doc::apply_point(&shown, at);
         assert!(marker.at.dist(expected) < 1e-6, "helper feedback must follow its occurrence: {:?} != {:?}", marker.at, expected);
-        assert!(marker.z.dist(solidcraft_engine::doc::apply_vector(&shown, z)) < 1e-6);
+        assert!(marker.z.dist(orbe_engine::doc::apply_vector(&shown, z)) < 1e-6);
     }
     assert_eq!(app.session.doc, before);
 }

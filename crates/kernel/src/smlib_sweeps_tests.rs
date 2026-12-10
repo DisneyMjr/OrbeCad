@@ -1,10 +1,10 @@
 //! The sweeps through SMLib ([`crate::smlib_sweeps`]): analytic volumes, and the history and
 //! construction sources the builders' vocabulary gives each face.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::{PI, TAU};
 
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
+use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
 
 use crate::FaceSource;
 use crate::body::Body;
@@ -354,7 +354,7 @@ fn z_cylinders(b: &Body, r: f64) -> usize {
 
 #[test]
 fn a_twisted_sweep_builds_circles_about_its_path_as_exact_cylinders() {
-    // solidcore#2184: a tube r 2 / 1.5 extruded over z -2..3, joined with a tube r 2.5 / 1.5 swept
+    // orbecore#2184: a tube r 2 / 1.5 extruded over z -2..3, joined with a tube r 2.5 / 1.5 swept
     // 1.25 up z with a twist. The twist turns each circle onto itself, so both of the swept tube's
     // walls are the exact cylinders, and its bore lies on the extruded tube's: one body,
     // pi (1.75 x 5 + 4 x 1.25 - 1.75 x 1.25) = 11.5625 pi. Skinned, the bore stayed within 4e-9
@@ -667,7 +667,7 @@ fn a_ring_swept_round_a_cylinders_rim_edge_keeps_its_hole_empty() {
 
 #[test]
 fn fast_cylinder_matches_extrude_geometry_seam_and_roles() {
-    use solidcore_record::brep::Surface;
+    use orbecore_record::brep::Surface;
     let cases = [
         ("positive Z", Vec3::ZERO, Vec3::Z, 5.0, 12.0),
         ("negative Z", Vec3::new(3.0, -4.0, 7.0), Vec3::Z, 6.0, -15.0),

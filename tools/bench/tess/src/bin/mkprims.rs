@@ -1,5 +1,5 @@
-use solidcore_record::Vec3;
-use solidcraft_kernel as k;
+use orbecore_record::Vec3;
+use orbe_kernel as k;
 fn main() {
     let out = std::env::args().nth(1).unwrap();
     std::fs::create_dir_all(&out).unwrap();

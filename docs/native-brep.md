@@ -1,8 +1,8 @@
 # Native B-rep, schema 4
 
-This is SolidCraft's geometry data model in `solidcore_record::brep` (solidcore's
+This is OrbeCad's geometry data model in `orbecore_record::brep` (orbecore's
 record crate: geometry as data, no maths). It has no modelling-backend dependency;
-its geometric checks and evaluation are the kernel's (`solidcraft_geom::brep`). It is the body encoding of a design's model cache
+its geometric checks and evaluation are the kernel's (`orbe_geom::brep`). It is the body encoding of a design's model cache
 ([the container format](design-container.md#model-cache)); it is not a STEP
 replacement for external interchange. The container reader, binary codec and
 kernel adapters are separate layers. The truck adapter writes it exactly: a body
@@ -181,7 +181,7 @@ centre. A STEP writer, with no entity for it, writes the net as the face's
 B-spline surface, pcurves included.
 
 A `blend` face always carries `nurbs`, its net: the certified B-spline of a
-round whose definition the record keeps (`solidcore_record::brep::blend`): a
+round whose definition the record keeps (`orbecore_record::brep::blend`): a
 procedural blend's definition (supports, ball, section, leader and seeds, its
 bound and the map from the net's parameters to the definition's), or a round of
 an exact class's whose net has no analytic label of its own (a surface of
@@ -224,7 +224,7 @@ are SMLib's, the edge's parameter SMLib's or an affine image of it). SMLib keeps
 an analytic face's trims on its internal rational B-spline, whose angle
 parameter is not the record's angle, and a circle's or ellipse's on its NURBS
 parameter, not its angle; neither is an exact B-spline in the record's
-parameters. The rest come from `solidcore_ops::pcurve::pcurves` (the kernel's `solidcore::eval::pcurve`), which computes them from
+parameters. The rest come from `orbecore_ops::pcurve::pcurves` (the kernel's `orbecore::eval::pcurve`), which computes them from
 a face's surface record and each use's curve record and interval, for every
 backend (a use's `given` pcurve is taken as it is). It is exact in closed form
 for lines, polylines and whole splines on planes, circles about the axis of a
@@ -285,14 +285,14 @@ and one fixture per defect, without a kernel.
 ## History
 
 The runtime history types (`FaceOrigin`, `Change`, `FaceProv`, `Side`,
-`EdgeOrigin`, `EdgeProv`, `History`) live in `solidcore_record::brep::history`, so
+`EdgeOrigin`, `EdgeProv`, `History`) live in `orbecore_record::brep::history`, so
 a backend can report history without the kernel crate. Indices are canonical face
 and edge indices; operands are numbered by each operation. An operation returns
 history beside the B-rep. A backend that cannot report it returns none and never
 guesses. The saved form is the envelope's own records (below).
 
 Face-source certificates, operation history, appearances and persistent document
-identities belong to a versioned SolidCraft envelope around this geometry. They
+identities belong to a versioned OrbeCad envelope around this geometry. They
 must be preserved by the cache codec, not reconstructed from face counts or
 floating-point comparisons. A decoded cache remains provisional until
 authoritative re-evaluation finishes. The document and original blobs remain
@@ -341,7 +341,7 @@ It writes every curve and surface as truck holds it: lines, B-spline and NURBS
 coefficients, the three points of a plane, a revolution's profile, axis, matrix
 and orientation, and an intersection's two surfaces, leader and tolerance. An
 edge's interval is its truck curve's parameter range. Pcurves come from
-`solidcore_ops::pcurve` on the records just written; a face's domain is the
+`orbecore_ops::pcurve` on the records just written; a face's domain is the
 box around its pcurves' control points, clamped to the surface's natural domain
 and at most one turn in a periodic direction. Every tolerance is the body's face
 tolerance, 10⁻⁶ of its size and at least 10⁻⁵ mm, how far later operations take

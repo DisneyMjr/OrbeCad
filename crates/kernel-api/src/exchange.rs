@@ -1,12 +1,12 @@
 //! File exchange helpers ([`Exchange`]) that the application's own readers and writers use beside
 //! a kernel's import and export: the text of a STEP string, and CADIR (cadmpeg's neutral CAD
 //! model) read into records and written from them. The records are the body format
-//! (`solidcore_record::brep::Brep`); CADIR's own types are cadmpeg's (`cadmpeg_ir`).
+//! (`orbecore_record::brep::Brep`); CADIR's own types are cadmpeg's (`cadmpeg_ir`).
 
 use cadmpeg_ir::document::CadIr;
 use cadmpeg_ir::document::Model;
 use cadmpeg_ir::ids::{BodyId, EdgeId, FaceId, RegionId};
-use solidcore_record::brep::Brep;
+use orbecore_record::brep::Brep;
 
 use crate::Backend;
 

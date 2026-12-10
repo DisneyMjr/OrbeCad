@@ -1,10 +1,10 @@
 //! Every reader of bytes the user didn't write, run over mutations of a valid file (#469): each
 //! case gives an error or a result, never a panic, within the time budget and the reader's own
-//! caps. The mutations and the check are `solidcraft_testkit`'s.
+//! caps. The mutations and the check are `orbe_testkit`'s.
 
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_geom::Mesh;
-use solidcraft_testkit::{mutations, survives};
+use orbecore_record::{Vec2, Vec3};
+use orbe_geom::Mesh;
+use orbe_testkit::{mutations, survives};
 
 fn cube() -> Mesh {
     let positions = (0..8).map(|i| Vec3::new(f64::from(i & 1) * 10.0, f64::from((i >> 1) & 1) * 10.0, f64::from((i >> 2) & 1) * 10.0)).collect();
@@ -221,12 +221,12 @@ fn gltf_survives_mutation() {
 }
 
 /// An IGES file read with "Import with cadmpeg" (cadmpeg's IGES decoder, then the records): a
-/// cylinder as a manifold solid B-rep (186), as SolidCraft's IGES export writes it.
+/// cylinder as a manifold solid B-rep (186), as OrbeCad's IGES export writes it.
 #[test]
 fn iges_read_by_cadmpeg_survives_mutation() {
-    let pin = solidcraft_kernel::cylinder(Vec3::ZERO, Vec3::Z, 5.0, 12.0).unwrap();
-    let body = solidcraft_kernel::ExportBody { name: "Pin".into(), body: &pin, color: None };
-    let good = solidcraft_kernel::iges_export_bodies(&[body], &Default::default()).unwrap().into_bytes();
+    let pin = orbe_kernel::cylinder(Vec3::ZERO, Vec3::Z, 5.0, 12.0).unwrap();
+    let body = orbe_kernel::ExportBody { name: "Pin".into(), body: &pin, color: None };
+    let good = orbe_kernel::iges_export_bodies(&[body], &Default::default()).unwrap().into_bytes();
     let read = |b: &[u8]| {
         crate::step_import_feature_read(b, "fuzz.igs", crate::StepNames::default(), crate::StepReader::Cadmpeg).ok().map(|f| f.import.bodies.len())
     };
@@ -236,9 +236,9 @@ fn iges_read_by_cadmpeg_survives_mutation() {
 
 #[test]
 fn designs_survive_mutation() {
-    let mut doc = solidcraft_doc::Document::new("Fuzz");
+    let mut doc = orbe_doc::Document::new("Fuzz");
     doc.set_param("width", "40", Some("mm"), None).unwrap();
-    let mesh = solidcraft_doc::MeshData {
+    let mesh = orbe_doc::MeshData {
         name: "Preview".into(),
         positions: vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0].into(),
         triangles: vec![0, 1, 2].into(),
@@ -267,10 +267,10 @@ fn designs_survive_mutation() {
 /// gives an error or a design, never a panic, and never more drawings than a design may hold.
 #[test]
 fn designs_with_drawings_survive_mutation() {
-    use solidcraft_doc::drawing::{Drawing, MAX_DRAWINGS, Source};
-    use solidcraft_geom::drawing_sheet::{DrawingBorderProfile, Orientation, PaperSize, Sheet};
-    let mut ids = solidcraft_doc::ids::IdSource::seeded(0xd4a);
-    let mut doc = solidcraft_doc::Document::new("Fuzz");
+    use orbe_doc::drawing::{Drawing, MAX_DRAWINGS, Source};
+    use orbe_geom::drawing_sheet::{DrawingBorderProfile, Orientation, PaperSize, Sheet};
+    let mut ids = orbe_doc::ids::IdSource::seeded(0xd4a);
+    let mut doc = orbe_doc::Document::new("Fuzz");
     for name in ["Assembly", "Details"] {
         let a3 = Sheet::standard(PaperSize::A3, Orientation::Landscape);
         let taken = doc.drawings.iter().map(|d| d.id).collect();
@@ -295,12 +295,12 @@ fn designs_with_drawings_survive_mutation() {
 /// Mid grey at half alpha, the size asked for: the paper fuzz cases' pictures.
 struct Grey;
 
-impl solidcraft_geom::paper::Pictures for Grey {
+impl orbe_geom::paper::Pictures for Grey {
     fn rows(
         &self,
         _: u64,
-        _: &solidcraft_geom::pixel_grid::PixelGrid,
-        w: solidcraft_geom::pixel_grid::GridWindow,
+        _: &orbe_geom::pixel_grid::PixelGrid,
+        w: orbe_geom::pixel_grid::GridWindow,
     ) -> std::result::Result<Vec<u8>, String> {
         Ok([128, 128, 128, 128].repeat(w.x1.saturating_sub(w.x0) as usize * w.y1.saturating_sub(w.y0) as usize))
     }
@@ -310,9 +310,9 @@ impl solidcraft_geom::paper::Pictures for Grey {
 /// pictures at 25 dpi: an error or a document, never a panic.
 #[test]
 fn paper_scenes_survive_mutation_into_svg() {
-    use solidcore_record::{Loop2, Region2, Seg2, Vec2};
-    use solidcraft_geom::Aabb2;
-    use solidcraft_geom::paper::{Dashes, Group, Item, ObjectKind, Picture, Scene};
+    use orbecore_record::{Loop2, Region2, Seg2, Vec2};
+    use orbe_geom::Aabb2;
+    use orbe_geom::paper::{Dashes, Group, Item, ObjectKind, Picture, Scene};
     let p = Vec2::new;
     let border = Loop2::polygon(&[p(20.0, 10.0), p(410.0, 10.0), p(410.0, 287.0), p(20.0, 287.0)]);
     let dashes = || Dashes { lengths_mm: vec![4.2, 1.05, 0.5, 1.05], phase_mm: 0.5 };
@@ -342,9 +342,9 @@ fn paper_scenes_survive_mutation_into_svg() {
 /// prepared and written by both writers: an error or a file, never a panic.
 #[test]
 fn paper_scenes_with_clips_survive_mutation() {
-    use solidcore_record::{Seg2, Vec2};
-    use solidcraft_geom::Aabb2;
-    use solidcraft_geom::paper::{Clip, Group, Item, ObjectKind, Picture, Scene};
+    use orbecore_record::{Seg2, Vec2};
+    use orbe_geom::Aabb2;
+    use orbe_geom::paper::{Clip, Group, Item, ObjectKind, Picture, Scene};
     let p = Vec2::new;
     let clips = [(0x5a5, Clip::Rect { min: p(180.0, 90.0), max: p(220.0, 130.0) }), (0x5a6, Clip::Circle { center: p(200.0, 110.0), radius: 25.0 })];
     for (seed, clip) in clips {
@@ -372,9 +372,9 @@ fn paper_scenes_with_clips_survive_mutation() {
 /// PNG: an error or an image, never a panic.
 #[test]
 fn paper_scenes_survive_mutation_into_png() {
-    use solidcore_record::{Loop2, Region2, Seg2, Vec2};
-    use solidcraft_geom::Aabb2;
-    use solidcraft_geom::paper::{Dashes, Group, Item, ObjectKind, Picture, Scene};
+    use orbecore_record::{Loop2, Region2, Seg2, Vec2};
+    use orbe_geom::Aabb2;
+    use orbe_geom::paper::{Dashes, Group, Item, ObjectKind, Picture, Scene};
     let p = Vec2::new;
     let border = Loop2::polygon(&[p(20.0, 10.0), p(410.0, 10.0), p(410.0, 287.0), p(20.0, 287.0)]);
     let dashes = || Dashes { lengths_mm: vec![4.2, 1.05, 0.5, 1.05], phase_mm: 0.5 };
@@ -407,9 +407,9 @@ fn paper_scenes_survive_mutation_into_png() {
 /// picture is passed over.
 #[test]
 fn paper_scenes_survive_mutation_into_pdf() {
-    use solidcore_record::{Loop2, Region2, Seg2, Vec2};
-    use solidcraft_geom::Aabb2;
-    use solidcraft_geom::paper::{Dashes, Group, Item, ObjectKind, Picture, Scene};
+    use orbecore_record::{Loop2, Region2, Seg2, Vec2};
+    use orbe_geom::Aabb2;
+    use orbe_geom::paper::{Dashes, Group, Item, ObjectKind, Picture, Scene};
     let p = Vec2::new;
     let border = Loop2::polygon(&[p(20.0, 10.0), p(410.0, 10.0), p(410.0, 287.0), p(20.0, 287.0)]);
     let dashes = Dashes { lengths_mm: vec![4.2, 1.05, 0.5, 1.05], phase_mm: 0.5 };

@@ -1,13 +1,13 @@
 //! Curves and fitting ([`Curves`]): free curves queried (nearest a point or a ray, crossings, a
 //! plane's section, an arc through three points, a joined pair, an imported cubic's standing),
 //! fit and control splines checked and fitted, pcurves evaluated and two point lists matched. The
-//! values are the record's (`solidcore_record::brep`, `solidcore_record::curve_query`,
-//! `solidcore_record::projection`), so the application holds no kernel type.
+//! values are the record's (`orbecore_record::brep`, `orbecore_record::curve_query`,
+//! `orbecore_record::projection`), so the application holds no kernel type.
 
-use solidcore_record::brep::{Curve, Curve2};
-use solidcore_record::curve_query::{Crossing, CubicPiece, CurvePoint, CurveRayPoint, FitSplineBounds, PlaneSection};
-use solidcore_record::projection::PlanarSpline;
-use solidcore_record::{Plane, Vec2};
+use orbecore_record::brep::{Curve, Curve2};
+use orbecore_record::curve_query::{Crossing, CubicPiece, CurvePoint, CurveRayPoint, FitSplineBounds, PlaneSection};
+use orbecore_record::projection::PlanarSpline;
+use orbecore_record::{Plane, Vec2};
 
 use crate::Backend;
 

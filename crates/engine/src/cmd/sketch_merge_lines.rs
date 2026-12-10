@@ -11,11 +11,11 @@
 use std::f64::consts::{PI, TAU};
 
 use serde_json::Value;
-use solidcore_record::Vec2;
-use solidcraft_doc::{FeatureKind, SketchId};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::affine;
-use solidcraft_sketch::{ConstraintKind, CurveKind, Sketch};
+use orbecore_record::Vec2;
+use orbe_doc::{FeatureKind, SketchId};
+use orbe_geom::prelude::*;
+use orbe_kernel::affine;
+use orbe_sketch::{ConstraintKind, CurveKind, Sketch};
 
 use super::sketch::{add_c, coincident_points, edit};
 use super::sketch_store;
@@ -244,7 +244,7 @@ fn merge(sk: &mut Sketch, ids: &[String], cmd: &str) -> Result<(String, Vec<Stri
 /// went: the line list names the merged line `kept` in its place, and its names and corner
 /// overrides go. A Rotate step on a line that went turns the merged line. The names of the
 /// features changed.
-fn follow_frames(doc: &mut solidcraft_doc::Document, sketch: u64, kept: &str, removed: &[String]) -> Vec<String> {
+fn follow_frames(doc: &mut orbe_doc::Document, sketch: u64, kept: &str, removed: &[String]) -> Vec<String> {
     let gone = |l: &str| removed.iter().any(|r| r == l);
     let mut changed = Vec::new();
     let mut frames = Vec::new();

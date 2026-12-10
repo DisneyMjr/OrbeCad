@@ -5,8 +5,8 @@
 //! and the Hinge Assembly sample.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 
 use super::{four_bar, meet, occ, part, pin, run};
 use crate::Session;

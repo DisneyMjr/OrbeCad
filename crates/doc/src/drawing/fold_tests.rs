@@ -1,6 +1,6 @@
 use super::*;
-use solidcore_record::Vec2;
-use solidcraft_geom::drawing_view::{NamedView, ProjectedSide, Scale, ViewFrame, basis_looking, projected_basis};
+use orbecore_record::Vec2;
+use orbe_geom::drawing_view::{NamedView, ProjectedSide, Scale, ViewFrame, basis_looking, projected_basis};
 
 const EPS: f64 = 1e-12;
 
@@ -33,7 +33,7 @@ fn close(a: Vec3, b: Vec3) -> bool {
     (a - b).len() < EPS
 }
 
-/// SolidCraft's isometric view from the world's upper corner `(cx, cy, 1)` as geom's named views
+/// OrbeCad's isometric view from the world's upper corner `(cx, cy, 1)` as geom's named views
 /// compute it (`iso` in `crates/geom/src/drawing_view.rs`), restated so the comparison is to the bit.
 fn iso_restated(cx: f64, cy: f64) -> Plane {
     let toward = Vec3::new(-cx, -cy, -1.0) * (1.0 / 3f64.sqrt());

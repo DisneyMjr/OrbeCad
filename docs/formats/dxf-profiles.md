@@ -5,9 +5,9 @@ which layer each kind of line goes on, in which colour and linetype, and which k
 out. A fabrication shop writes one for its laser, punch or waterjet and keeps and shares it like
 a [rule pack](sheet-rule-packs.md). `sheet.export_dxf` takes it as `profile`: the path of a
 profile file, or the profile itself. Profiles are read only from local files you name;
-SolidCraft never fetches one.
+OrbeCad never fetches one.
 
-Without a profile the DXF has SolidCraft's standard layers. The neutral profile below is those
+Without a profile the DXF has OrbeCad's standard layers. The neutral profile below is those
 layers written out, and exporting with it gives the same file, byte for byte, as exporting
 without a profile.
 
@@ -17,7 +17,7 @@ The neutral profile, every role in full:
 
 ```json
 {
-  "format": "solidcraft-dxf-profile",
+  "format": "orbe-dxf-profile",
   "version": 1,
   "name": "Neutral",
   "roles": {
@@ -43,7 +43,7 @@ cutter would take for a contour:
 
 ```json
 {
-  "format": "solidcraft-dxf-profile",
+  "format": "orbe-dxf-profile",
   "version": 1,
   "name": "Example laser",
   "note": "Both bend directions on FOLD; no text, notes, roll or bead lines.",
@@ -62,7 +62,7 @@ cutter would take for a contour:
 }
 ```
 
-- `format` must be `solidcraft-dxf-profile`. `version` is a whole number; left out, it is 1.
+- `format` must be `orbe-dxf-profile`. `version` is a whole number; left out, it is 1.
 - `name` and `note` describe the profile.
 - `roles` holds the roles the profile changes. A role left out, and a value left out of a role,
   keep the neutral profile's.

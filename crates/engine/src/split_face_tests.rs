@@ -98,7 +98,7 @@ fn export_keeps_split_faces_through_later_features() {
     run(&mut s, "solid.fillet", json!({"edges": [[20, 0, 0]], "radius": 2}));
     let (f, _) = faces_volume(&mut s, "B");
     assert_eq!(f, 8);
-    let dir = std::env::temp_dir().join(format!("solidcraft-split-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-split-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let step = dir.join("split.step");
     run(&mut s, "file.export", json!({"path": step.to_string_lossy()}));
@@ -129,8 +129,8 @@ fn split_pieces_count_and_move_apart() {
 fn face_at(s: &Session, b: &str, p: [f64; 3]) -> (usize, String) {
     let st = s.model.state();
     let body = st.body(b).unwrap();
-    let i = solidcraft_doc::appearance::face_index_at(body, solidcore_record::Vec3::new(p[0], p[1], p[2])).unwrap();
-    (i, solidcraft_doc::naming::face_names(body)[i].clone())
+    let i = orbe_doc::appearance::face_index_at(body, orbecore_record::Vec3::new(p[0], p[1], p[2])).unwrap();
+    (i, orbe_doc::naming::face_names(body)[i].clone())
 }
 
 /// The faces of body `b` with a look of their own, and the colour.
@@ -160,7 +160,7 @@ fn disc_in_top() -> Session {
 fn split_face_names_its_pieces_by_their_side_of_the_tool() {
     let s = disc_in_top();
     let split = s.doc.find_feature("Cut").unwrap().id;
-    let top = solidcraft_doc::naming::strip_piece(&face_at(&s, "B", [20., 15., 20.]).1).to_string();
+    let top = orbe_doc::naming::strip_piece(&face_at(&s, "B", [20., 15., 20.]).1).to_string();
     assert_eq!(face_at(&s, "B", [20., 15., 20.]).1, format!("{top}#[F{split}:split:in]"));
     assert_eq!(face_at(&s, "B", [5., 5., 20.]).1, format!("{top}#[F{split}:split:out]"));
 
@@ -227,12 +227,12 @@ fn a_design_saved_before_finds_split_pieces_by_their_former_names() {
     let raised = faces_volume(&mut s, "B").1;
     assert!((raised - (24000.0 + std::f64::consts::PI * 25.0 * 2.0)).abs() < 1e-6 * raised, "{raised}");
     let (disc, name) = face_at(&s, "B", [20., 15., 22.]);
-    let top = solidcraft_doc::naming::strip_piece(&name).to_string();
+    let top = orbe_doc::naming::strip_piece(&name).to_string();
     let k = s.doc.features.iter().position(|f| f.name == "Raise").unwrap();
     // As an older build saved the Offset Face's pick: the disc by the top's bare name.
-    let mut old: solidcraft_doc::Document = (*s.doc).clone();
+    let mut old: orbe_doc::Document = (*s.doc).clone();
     old.features[k].face_names = vec![top.clone()];
-    let mut t = Session::new(solidcraft_doc::Document::from_json(&old.to_json()).unwrap());
+    let mut t = Session::new(orbe_doc::Document::from_json(&old.to_json()).unwrap());
     t.refresh();
     assert!(t.model.results.iter().all(|r| r.error.is_none()), "{:?}", t.model.results);
     assert!((faces_volume(&mut t, "B").1 - raised).abs() < 1e-9 * raised);
@@ -242,7 +242,7 @@ fn a_design_saved_before_finds_split_pieces_by_their_former_names() {
     let mut sides: Vec<String> = [[0., 15., 10.], [40., 15., 10.], [20., 0., 10.], [20., 30., 10.]].iter().map(|p| face_at(&s, "B", *p).1).collect();
     sides.sort();
     let ring_old = format!("{top}#[{}]", sides.join(","));
-    let at = |n: &str, p: [f64; 3]| solidcraft_doc::naming::locate_face(&st, n, solidcore_record::Vec3::new(p[0], p[1], p[2])).map(|h| h.face);
+    let at = |n: &str, p: [f64; 3]| orbe_doc::naming::locate_face(&st, n, orbecore_record::Vec3::new(p[0], p[1], p[2])).map(|h| h.face);
     assert_eq!(at(&ring_old, [2., 2., 20.]), Some(ring));
     assert_eq!(at(&top, [20., 15., 22.]), Some(disc));
 }

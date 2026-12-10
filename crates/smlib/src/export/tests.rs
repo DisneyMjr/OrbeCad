@@ -27,8 +27,8 @@ mod native_tests {
             let v = b.mass_properties(MEASURE_ACCURACY).unwrap().volume;
             assert!((v - exact).abs() < 1e-6 * exact, "{name}: SMLib volume {v}, closed form {exact}");
             let (native, report) = b.to_native_report().unwrap_or_else(|e| panic!("{name}: {e}"));
-            solidcore_ops::record_check::validate(&native).unwrap();
-            solidcore_ops::record_check::agreement(&native).unwrap_or_else(|e| panic!("{name}: {e}"));
+            orbecore_ops::record_check::validate(&native).unwrap();
+            orbecore_ops::record_check::agreement(&native).unwrap_or_else(|e| panic!("{name}: {e}"));
             assert_eq!(report, Report { nurbs_edges: report.nurbs_edges, ..Report::default() }, "{name}: every face agrees");
             let [f, e, n] = b.counts().unwrap();
             assert_eq!((native.faces.len(), native.edges.len(), native.vertices.len()), (f, e, n), "{name}");
@@ -63,7 +63,7 @@ mod native_tests {
         let mids: Vec<[f64; 3]> = [(0.0, 0.0), (a, 0.0), (0.0, a), (a, a)].iter().flat_map(|&(p, q)| [[h, p, q], [p, h, q], [p, q, h]]).collect();
         let f = Brep::make_box([0.0; 3], [a; 3]).unwrap().fillet(&mids, 0.1, r).unwrap();
         let record = f.to_native().unwrap();
-        solidcore_ops::record_check::validate(&record).unwrap();
+        orbecore_ops::record_check::validate(&record).unwrap();
         let corners: Vec<([f64; 3], f64)> = record
             .faces
             .iter()
@@ -105,10 +105,10 @@ mod native_tests {
             assert_eq!((order.faces.len(), order.edges.len()), (record.faces.len(), record.edges.len()), "{name}");
             let h = t.history().unwrap().history(std::slice::from_ref(&order), &order).unwrap();
             for (i, f) in h.faces.iter().enumerate() {
-                assert_eq!(f.origins, vec![solidcore_record::brep::history::FaceOrigin::Face { operand: 0, face: i }], "{name}: face {i}");
+                assert_eq!(f.origins, vec![orbecore_record::brep::history::FaceOrigin::Face { operand: 0, face: i }], "{name}: face {i}");
             }
             for (i, e) in h.edges.iter().enumerate() {
-                assert_eq!(e.origins, vec![solidcore_record::brep::history::EdgeOrigin::Edge { operand: 0, edge: i }], "{name}: edge {i}");
+                assert_eq!(e.origins, vec![orbecore_record::brep::history::EdgeOrigin::Edge { operand: 0, edge: i }], "{name}: edge {i}");
                 // The faces it bounds, as the record's uses say.
                 let mut faces: Vec<usize> = record.edges[i].uses.iter().map(|u| u.face as usize).collect();
                 faces.sort();
@@ -124,7 +124,7 @@ mod native_tests {
         let side = cyl.faces.iter().find(|f| matches!(f.surface, b::Surface::Cylinder { .. })).unwrap();
         // The side is on SMLib's NURBS form of the cylinder (its domain is the form's): the whole
         // turn, so its domain's two u ends meet, from the base to the top.
-        let form = solidcraft_geom::brep::eval::SurfaceEval::new(side.parameters()).unwrap();
+        let form = orbe_geom::brep::eval::SurfaceEval::new(side.parameters()).unwrap();
         let [[u0, u1], [v0, v1]] = side.domain;
         for v in [v0, v1] {
             let (a, z) = (form.point([u0, v]).unwrap(), form.point([u1, v]).unwrap());
@@ -134,7 +134,7 @@ mod native_tests {
         assert!(heights.iter().any(|h| h.abs() < 1e-9) && heights.iter().any(|h| (h - 10.0).abs() < 1e-9), "{heights:?}");
         for e in &cyl.edges {
             // Evaluated on the curve its interval is on (a circle's NURBS form).
-            let eval = solidcraft_geom::brep::eval::CurveEval::new(e.parameters()).unwrap();
+            let eval = orbe_geom::brep::eval::CurveEval::new(e.parameters()).unwrap();
             let [a, z] = e.interval;
             // Ends on the edge's vertices.
             for (t, v) in [(a, e.vertices[0]), (z, e.vertices[1])] {
@@ -143,7 +143,7 @@ mod native_tests {
                 assert!((p - Vec3::new(q[0], q[1], q[2])).len() < 1e-9, "{:?} at {t}", e.curve);
             }
             if let b::Curve::Circle { radius, .. } = e.curve {
-                let [a, z] = solidcore_ops::label::edge_curve_interval(e).unwrap();
+                let [a, z] = orbecore_ops::label::edge_curve_interval(e).unwrap();
                 assert!((radius - 5.0).abs() < 1e-12 && (z - a - TAU).abs() < 1e-9);
             }
         }
@@ -160,7 +160,7 @@ mod native_tests {
         let near = Brep::make_cone([0.0; 3], 4.0, 4.0 - 1e-12, 10.0).unwrap().to_native().unwrap();
         assert!(near.faces.iter().any(|f| matches!(f.surface, b::Surface::Cylinder { .. })));
         assert!(!near.faces.iter().any(|f| matches!(f.surface, b::Surface::Cone { .. })));
-        solidcore_ops::record_check::validate(&near).unwrap();
+        orbecore_ops::record_check::validate(&near).unwrap();
     }
 
     /// A hole tangent to the block's outline from inside: the material touches itself along the
@@ -179,7 +179,7 @@ mod native_tests {
         assert_eq!((record.faces.len(), record.edges.len(), record.vertices.len()), (f, e + 1, v));
         assert_eq!((record.shells.len(), record.regions.len()), (1, 2));
         assert!(record.edges.iter().all(|e| e.uses.len() == 2));
-        solidcore_ops::record_check::agreement(&record).unwrap();
+        orbecore_ops::record_check::agreement(&record).unwrap();
         let on_line = |e: &b::Edge| {
             e.vertices.iter().all(|v| {
                 let p = record.vertices[*v as usize].point;
@@ -188,7 +188,7 @@ mod native_tests {
         };
         // On the curve the interval is on (a circle's NURBS form).
         let middle =
-            |e: &b::Edge| solidcraft_geom::brep::eval::CurveEval::new(e.parameters()).unwrap().point(0.5 * (e.interval[0] + e.interval[1])).unwrap();
+            |e: &b::Edge| orbe_geom::brep::eval::CurveEval::new(e.parameters()).unwrap().point(0.5 * (e.interval[0] + e.interval[1])).unwrap();
         let copies: Vec<&b::Edge> = record.edges.iter().filter(|e| on_line(e)).collect();
         assert_eq!(copies.len(), 2);
         for copy in copies {
@@ -227,7 +227,7 @@ mod native_tests {
         let r = block.boolean(&hole, crate::BooleanOp::Subtract).unwrap().unwrap();
         let (record, _) = r.to_native_ordered().unwrap();
         assert!(record.edges.iter().all(|e| e.uses.len() == 2));
-        solidcore_ops::record_check::agreement(&record).unwrap();
+        orbecore_ops::record_check::agreement(&record).unwrap();
         let on_line = |e: &b::Edge| {
             e.vertices.iter().all(|v| {
                 let p = record.vertices[*v as usize].point;
@@ -279,7 +279,7 @@ mod native_tests {
         assert_eq!(record.regions.len(), 3);
         assert!(record.regions.iter().all(|g| !g.void));
         assert_eq!(record.regions[0].shells.len(), 2, "the infinite region lists both solids");
-        solidcore_ops::record_check::agreement(&record).unwrap();
+        orbecore_ops::record_check::agreement(&record).unwrap();
         // V = 180000 - h/6 (A0 + 4 Am + A1), h = 9, Am = 55 x 35.
         let want = 180000.0 - 9.0 / 6.0 * (100.0 + 4.0 * 55.0 * 35.0 + 6000.0);
         let back = Brep::from_record(&record, true).unwrap();
@@ -327,10 +327,10 @@ mod native_tests {
             a
         };
         let (record, _) = native(&shifted(7e-15)).unwrap();
-        solidcore_ops::record_check::validate(&record).unwrap();
+        orbecore_ops::record_check::validate(&record).unwrap();
         assert!(record.edges.iter().any(|x| x.interval[0] == first && x.interval[1] <= last), "an interval on the NURBS's first knot");
         assert!(
-            native(&shifted(1e-3)).map(|(r, _)| solidcore_ops::record_check::validate(&r)).map_or(true, |v| v.is_err()),
+            native(&shifted(1e-3)).map(|(r, _)| orbecore_ops::record_check::validate(&r)).map_or(true, |v| v.is_err()),
             "a real overshoot is not moved"
         );
     }
@@ -454,11 +454,11 @@ mod native_tests {
     }
 }
 
-/// `mapped`: SMLib's UV trim moved onto the edge record's parameter (solidcraft#12365).
+/// `mapped`: SMLib's UV trim moved onto the edge record's parameter (orbe#12365).
 mod mapped_tests {
     use super::*;
-    use solidcore_ops::pcurve::eval;
-    use solidcore_record::brep::{Budget, check_curve2};
+    use orbecore_ops::pcurve::eval;
+    use orbecore_record::brep::{Budget, check_curve2};
 
     /// A cubic trim on [3, 5]: clamped, one interior knot.
     fn base() -> b::Curve2 {
@@ -478,7 +478,7 @@ mod mapped_tests {
 
     /// The trim SMLib hands over can end a rounding past the edge record's interval with a dead
     /// span there (its last span 3e-11 long after the edge's end, knots `5 x4, 5.00000000003 x4`:
-    /// the slot of a sloped bar, solidcraft#12365). Moving its end knots onto the edge's end
+    /// the slot of a sloped bar, orbe#12365). Moving its end knots onto the edge's end
     /// used to leave a run of 8 at 5, which the record refuses as "knot multiplicity", and the
     /// body was lost. The remap drops the dead span: the record is valid and the curve on the
     /// edge is unchanged.
@@ -495,7 +495,7 @@ mod mapped_tests {
         same_curve_on(&out, &base(), [3.0, 5.0]);
     }
 
-    /// The other form seen in solidcraft#12365: the last interior knot run a rounding past the
+    /// The other form seen in orbe#12365: the last interior knot run a rounding past the
     /// end knots (`3.0000000000000004 x3, 3 x4`), an unordered knot vector by one ulp. Knots past
     /// an end by rounding are that end, and the dead span they leave is dropped.
     #[test]
@@ -539,7 +539,7 @@ mod mapped_tests {
     }
 
     /// A 1.26 µm edge at the start of a straight Bézier whose knots span 1.02e-7 (Siemens NX
-    /// writes both, solidcraft#15065) lies on [0, 6.4e-12], and the rest of the curve's edge
+    /// writes both, orbe#15065) lies on [0, 6.4e-12], and the rest of the curve's edge
     /// starts there, its trim a rounding before it (SMLib's, as handed over). A floor of 1 on the
     /// rounding (10⁻⁹ absolute) snapped every knot of the micro edge's trim onto its start, an
     /// empty domain the record refuses, and the solid was lost. Each trim maps onto its edge as
@@ -568,7 +568,7 @@ mod mapped_tests {
     /// An edge on an interval of at most `SM_EFF_ZERO` (10⁻¹²) is below SMLib's knot resolution:
     /// SMLib's check takes its trim's end knots for one ("Bad Knot Count") and its mass properties
     /// find a trim of fewer than two knots. Such a trim is refused, its interval named, even when
-    /// it lies exactly on the edge (a 1.283 nm edge on solidcraft#15065's Bézier, [0, 6.549e-15]);
+    /// it lies exactly on the edge (a 1.283 nm edge on orbe#15065's Bézier, [0, 6.549e-15]);
     /// an interval just above the resolution maps.
     #[test]
     fn a_trim_on_an_interval_below_smlibs_knot_resolution_is_refused() {
@@ -670,7 +670,7 @@ mod mapped_tests {
     }
 
     /// SMLib gives the trim of an edge that runs off its face further than it tolerates on the unit
-    /// interval, whatever the edge's own parameter (solidcraft#20530). That trim is the edge's
+    /// interval, whatever the edge's own parameter (orbe#20530). That trim is the edge's
     /// where it is carried onto the edge's interval and lies along the edge there: the face's
     /// point at each of its parameters is the edge's point at the same parameter. A [0, 1] trim
     /// on an edge [0, 0.5] that is not the edge's unit trim is refused as it was, naming its end.

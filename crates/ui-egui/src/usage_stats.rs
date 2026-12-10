@@ -5,12 +5,12 @@
 //! installation id, the version, operating system, architecture and platform, the minutes with
 //! input in the window, and per source (`ui`, `agent`, `script`) how often each command changed the
 //! design (`operations`) and each tool or dialog was started (`tools`), by registered command id
-//! (`solidcraft_engine::usage` says what counts), how often each failed by kind of error, how long
+//! (`orbe_engine::usage` says what counts), how often each failed by kind of error, how long
 //! each took and how long each tool or dialog stayed open, all in a few fixed buckets. Never
 //! parameters, error messages, design names, file paths, geometry or plugin data.
 //!
 //! - **Off** with the `usage_statistics` preference, `DO_NOT_TRACK=1` or
-//!   `SOLIDCRAFT_NO_TELEMETRY=1` ([`ENV_OFF`]), or the organization's `UsageStatistics` policy
+//!   `ORBE_NO_TELEMETRY=1` ([`ENV_OFF`]), or the organization's `UsageStatistics` policy
 //!   (`policy`). Off, nothing is counted, kept or sent, and what was kept is deleted.
 //! - **Nothing before the notice.** Nothing is counted until the notice that says so has been
 //!   answered with OK ([`Store::notice_ok`]); until then the counter doesn't run at all.
@@ -29,10 +29,10 @@ use crate::SolveApp;
 use crate::agent_chat::backend::HttpRequest;
 
 /// Where reports go: the one address the app ever posts them to.
-pub const ENDPOINT: &str = "https://metrics.solidcraft.io/v1/report";
+pub const ENDPOINT: &str = "https://metrics.orbe.io/v1/report";
 
 /// Where Delete my data goes: this followed by the installation id, sent as `DELETE`.
-pub const INSTALL_ENDPOINT: &str = "https://metrics.solidcraft.io/v1/install/";
+pub const INSTALL_ENDPOINT: &str = "https://metrics.orbe.io/v1/install/";
 
 /// The most deletions waiting to be sent.
 pub const MAX_FORGET: usize = 10;
@@ -51,7 +51,7 @@ pub const STORAGE_KEY: &str = "usage_statistics";
 
 /// Environment variables that turn usage statistics off: set to anything but empty, `0` or
 /// `false`.
-pub const ENV_OFF: [&str; 2] = ["DO_NOT_TRACK", "SOLIDCRAFT_NO_TELEMETRY"];
+pub const ENV_OFF: [&str; 2] = ["DO_NOT_TRACK", "ORBE_NO_TELEMETRY"];
 
 /// A day not sent is dropped after this many days.
 pub const KEEP_DAYS: i64 = 7;
@@ -107,7 +107,7 @@ pub struct Report {
     pub tools: Counts,
     /// Commands that failed, by source, id and kind of error.
     pub failed: Failures,
-    /// How long operations and failures took (`solidcraft_engine::usage::compute_bucket`).
+    /// How long operations and failures took (`orbe_engine::usage::compute_bucket`).
     pub compute_ms: Buckets,
     /// How long tools and dialogs stayed open, until applied or cancelled ([`dialog_bucket`]).
     pub dialog_s: Dialogs,
@@ -122,7 +122,7 @@ pub struct Day {
     pub tools: Counts,
     /// Commands that failed, by source, id and kind of error.
     pub failed: Failures,
-    /// How long operations and failures took (`solidcraft_engine::usage::compute_bucket`).
+    /// How long operations and failures took (`orbe_engine::usage::compute_bucket`).
     pub compute_ms: Buckets,
     /// How long tools and dialogs stayed open, until applied or cancelled ([`dialog_bucket`]).
     pub dialog_s: Dialogs,
@@ -436,7 +436,7 @@ pub fn tick_at(app: &mut SolveApp, unix: i64, now: f64, input: bool) {
         return;
     }
     forget(app, now);
-    let counted = solidcraft_engine::usage::take();
+    let counted = orbe_engine::usage::take();
     if !on {
         // Off, or no OK yet: nothing is kept to send later.
         app.usage.store.days.clear();
@@ -451,7 +451,7 @@ pub fn tick_at(app: &mut SolveApp, unix: i64, now: f64, input: bool) {
     let today = date(today_number);
     // A dialog applying off the window thread is still open until its result is in.
     let tool_open = app.tool.is_some() || app.dialog.is_some() || app.applying.is_some();
-    let operations = counted.counts.keys().any(|(bucket, ..)| *bucket == solidcraft_engine::usage::Bucket::Operations);
+    let operations = counted.counts.keys().any(|(bucket, ..)| *bucket == orbe_engine::usage::Bucket::Operations);
     let timed = time_tools(&mut app.usage, now, tool_open, operations);
     let day = app.usage.store.days.entry(today.clone()).or_default();
     for (tool, outcome, bucket) in timed {
@@ -476,8 +476,8 @@ pub fn tick_at(app: &mut SolveApp, unix: i64, now: f64, input: bool) {
     }
     for ((bucket, source, id), n) in counted.counts {
         let counts = match bucket {
-            solidcraft_engine::usage::Bucket::Operations => &mut day.operations,
-            solidcraft_engine::usage::Bucket::Tools => &mut day.tools,
+            orbe_engine::usage::Bucket::Operations => &mut day.operations,
+            orbe_engine::usage::Bucket::Tools => &mut day.tools,
         };
         let ids = counts.entry(source.name().to_string()).or_default();
         if ids.len() < MAX_COMMANDS || ids.contains_key(id) {

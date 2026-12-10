@@ -1,6 +1,6 @@
 [package]
-name = "solidcraft-render"
-description = "SolidCraft view math (orbit camera, projection, picking rays), the description of headless pictures, and product render jobs"
+name = "orbe-render"
+description = "OrbeCad view math (orbit camera, projection, picking rays), the description of headless pictures, and product render jobs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -16,10 +16,10 @@ raytrace-cpu = ["dep:rayon"]
 test-support = []
 
 [dependencies]
-solidcore-record = { workspace = true }
-solidcraft-color = { workspace = true }
-solidcraft-viewport = { workspace = true }
-solidcraft-geom = { workspace = true }
+orbecore-record = { workspace = true }
+orbe-color = { workspace = true }
+orbe-viewport = { workspace = true }
+orbe-geom = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 image = { workspace = true, features = ["jpeg"] }

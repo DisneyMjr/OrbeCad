@@ -1,6 +1,6 @@
 [package]
-name = "solidcraft-doc"
-description = "SolidCraft document model: parameters and expressions, sketches and features on a parametric timeline, incremental evaluation"
+name = "orbe-doc"
+description = "OrbeCad document model: parameters and expressions, sketches and features on a parametric timeline, incremental evaluation"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,17 +9,17 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-solidcraft-viewport = { workspace = true }
-solidcore-record = { workspace = true }
-solidcraft-color = { workspace = true }
-solidcraft-geom = { workspace = true }
-solidcraft-develop = { workspace = true }
-solidcraft-sketch = { workspace = true }
-solidcraft-kernel = { workspace = true }
-solidcraft-profile = { workspace = true }
-solidcraft-render = { workspace = true }
-solidcraft-derive = { workspace = true }
-solidcraft-format = { workspace = true }
+orbe-viewport = { workspace = true }
+orbecore-record = { workspace = true }
+orbe-color = { workspace = true }
+orbe-geom = { workspace = true }
+orbe-develop = { workspace = true }
+orbe-sketch = { workspace = true }
+orbe-kernel = { workspace = true }
+orbe-profile = { workspace = true }
+orbe-render = { workspace = true }
+orbe-derive = { workspace = true }
+orbe-format = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["raw_value"] }
 thiserror = { workspace = true }
@@ -29,4 +29,4 @@ web-time = { workspace = true }
 
 # Lists the format change files (build.rs).
 [build-dependencies]
-solidcraft-format = { workspace = true }
+orbe-format = { workspace = true }

@@ -26,7 +26,7 @@
 use crate::i18n::LocaleNames as _;
 use crate::ui_kit::{Container, Surface};
 #[cfg(not(target_arch = "wasm32"))]
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::collections::VecDeque;
 use std::sync::{
     Arc,
@@ -35,7 +35,7 @@ use std::sync::{
 };
 
 use serde_json::{Value, json};
-use solidcraft_engine::{Session, doc::Document, doc::progress::Progress};
+use orbe_engine::{Session, doc::Document, doc::progress::Progress};
 
 use crate::SolveApp;
 use crate::control::ControlResponse;
@@ -80,7 +80,7 @@ pub struct Request {
     /// A control-channel caller waiting for the command's reply.
     pub reply: Option<Sender<ControlResponse>>,
     /// The folders that caller's agent may use: the worker reads the file inside them.
-    pub scope: Option<solidcraft_engine::io::vfs::PathScope>,
+    pub scope: Option<orbe_engine::io::vfs::PathScope>,
     /// What that caller asked of an open or import besides its path (`up`, `names`, `matrix`,
     /// `name`, ...): the command gets them as given and checks them as it does run directly.
     pub options: serde_json::Map<String, Value>,
@@ -99,7 +99,7 @@ pub struct Request {
     pub gerber: bool,
     /// The level the caller's own `param_check` named and the warnings it found before the run:
     /// the reply says both (#9184).
-    pub(crate) param_check: Option<(solidcraft_engine::schema::ParamCheck, Vec<String>)>,
+    pub(crate) param_check: Option<(orbe_engine::schema::ParamCheck, Vec<String>)>,
     /// The status line once the file is in, in place of the usual one.
     pub note: Option<String>,
     /// Which operation it is ([`crate::operations::serial`]).
@@ -121,7 +121,7 @@ pub struct Request {
     /// showing, as the dialog says nothing was opened (the command's start closed it).
     pub(crate) from_home: bool,
     /// Consent from an entry dialog for this request only; never populated from command params.
-    pub(crate) plugin_folders: Option<Box<solidcraft_engine::plugin::folders::DialogFolders>>,
+    pub(crate) plugin_folders: Option<Box<orbe_engine::plugin::folders::DialogFolders>>,
     /// An export written to be printed: once written it opens in the system's PDF viewer
     /// ([`crate::drawing_workspace::print::written`]).
     pub print: bool,
@@ -136,7 +136,7 @@ impl Request {
             path: path.into(),
             kind,
             reply: None,
-            scope: solidcraft_engine::io::vfs::current_scope(),
+            scope: orbe_engine::io::vfs::current_scope(),
             options: Default::default(),
             allow_hosts: Vec::new(),
             design: None,
@@ -181,7 +181,7 @@ impl Request {
     fn open_params(&self) -> Value {
         let mut params = self.options.clone();
         params.insert("path".into(), json!(self.path));
-        if solidcraft_engine::io::is_design_path(&self.path) {
+        if orbe_engine::io::is_design_path(&self.path) {
             params.entry("linked_bodies").or_insert_with(|| json!("folder"));
         }
         Value::Object(params)
@@ -195,8 +195,8 @@ impl Request {
                 params.insert("set".into(), json!(self.path));
                 ("file.insert_gerber", Value::Object(params))
             }
-            Kind::Insert if self.mesh || solidcraft_engine::io::is_mesh_path(&self.path) => ("file.insert_mesh", self.params()),
-            Kind::Insert if solidcraft_engine::io::is_point_cloud_path(&self.path) => ("pointcloud.insert", self.params()),
+            Kind::Insert if self.mesh || orbe_engine::io::is_mesh_path(&self.path) => ("file.insert_mesh", self.params()),
+            Kind::Insert if orbe_engine::io::is_point_cloud_path(&self.path) => ("pointcloud.insert", self.params()),
             Kind::Insert => (insert_command(&self.path), self.params()),
             Kind::InsertDesign => ("component.insert_design", self.params()),
             // As an open: a link in another folder that the copy has no bodies of waits for Load.
@@ -218,7 +218,7 @@ impl Request {
     fn answer_failure(&self, failure: &LoadFailure) {
         let mut response = json!({"ok": false, "error": failure.text});
         if let Some(refusal) = &failure.refusal
-            && let solidcraft_engine::plugin::HostError::Unsupported { reason } = &refusal.error
+            && let orbe_engine::plugin::HostError::Unsupported { reason } = &refusal.error
         {
             response["plugin_error"] = json!({"kind": "unsupported", "plugin": refusal.plugin, "reason": reason});
         }
@@ -241,8 +241,8 @@ impl Request {
 
 /// Route drawing files to the same commands as the sketch's Insert DXF and Insert SVG.
 pub(crate) fn insert_command(path: &str) -> &'static str {
-    solidcraft_engine::cmd::drawing_import_command(path)
-        .unwrap_or_else(|| if solidcraft_engine::io::is_mesh_path(path) { "file.insert_mesh" } else { "file.insert_step" })
+    orbe_engine::cmd::drawing_import_command(path)
+        .unwrap_or_else(|| if orbe_engine::io::is_mesh_path(path) { "file.insert_mesh" } else { "file.insert_step" })
 }
 
 struct Made {
@@ -256,7 +256,7 @@ struct Made {
 #[derive(Debug)]
 struct LoadFailure {
     text: String,
-    refusal: Option<Box<solidcraft_engine::plugin::PluginFailure>>,
+    refusal: Option<Box<orbe_engine::plugin::PluginFailure>>,
 }
 
 impl From<String> for LoadFailure {
@@ -271,13 +271,13 @@ impl From<&str> for LoadFailure {
     }
 }
 
-impl From<solidcraft_engine::EngineError> for LoadFailure {
-    fn from(error: solidcraft_engine::EngineError) -> Self {
+impl From<orbe_engine::EngineError> for LoadFailure {
+    fn from(error: orbe_engine::EngineError) -> Self {
         // Format here, within the worker's language scope, as before.
         let text = error.to_string();
         let refusal = match error {
-            solidcraft_engine::EngineError::PluginFailed(failure)
-                if matches!(failure.error, solidcraft_engine::plugin::HostError::Unsupported { .. }) =>
+            orbe_engine::EngineError::PluginFailed(failure)
+                if matches!(failure.error, orbe_engine::plugin::HostError::Unsupported { .. }) =>
             {
                 Some(failure)
             }
@@ -328,13 +328,13 @@ struct Staged {
     session: Option<Session>,
     command: &'static str,
     params: Value,
-    reading: Option<solidcraft_engine::kernel::StepReading>,
+    reading: Option<orbe_engine::kernel::StepReading>,
     /// A design being opened: its features evaluated so far.
-    opening: Option<solidcraft_engine::OpenSteps>,
+    opening: Option<orbe_engine::OpenSteps>,
     /// The feature of that design whose imported STEP file was read last (by `reading`), and
     /// the result, held until the feature has been evaluated, which finds the file read.
     read_for: Option<usize>,
-    held: Option<Arc<solidcraft_engine::kernel::StepImport>>,
+    held: Option<Arc<orbe_engine::kernel::StepImport>>,
     /// The command's result once it has run; then the bodies' meshes are made, a few a frame,
     /// so the first frame that draws the design doesn't make them all at once.
     ran: Option<Value>,
@@ -357,10 +357,10 @@ const STAGED_FRAME_MS: f64 = 30.0;
 fn staged_kind(request: &Request) -> bool {
     let p = &request.path;
     let step = matches!(request.kind, Kind::Insert | Kind::Open)
-        && solidcraft_engine::io::is_step_path(p)
-        && !solidcraft_engine::io::is_iges_path(p)
-        && !solidcraft_engine::io::is_native_cad_path(p);
-    step || (request.kind == Kind::Open && solidcraft_engine::io::is_design_path(p))
+        && orbe_engine::io::is_step_path(p)
+        && !orbe_engine::io::is_iges_path(p)
+        && !orbe_engine::io::is_native_cad_path(p);
+    step || (request.kind == Kind::Open && orbe_engine::io::is_design_path(p))
 }
 
 /// The request reads its STEP file with cadmpeg (`reader: cadmpeg`), which has no STEP text for
@@ -368,8 +368,8 @@ fn staged_kind(request: &Request) -> bool {
 /// frame, after the overlay is shown and while Cancel can still stop it, and its bodies are
 /// meshed over frames after, as any staged import's are.
 fn cadmpeg_reads(request: &Request) -> bool {
-    request.options.get("reader").and_then(Value::as_str).and_then(solidcraft_engine::io::StepReader::parse)
-        == Some(solidcraft_engine::io::StepReader::Cadmpeg)
+    request.options.get("reader").and_then(Value::as_str).and_then(orbe_engine::io::StepReader::parse)
+        == Some(orbe_engine::io::StepReader::Cadmpeg)
 }
 
 impl Running {
@@ -399,7 +399,7 @@ pub struct FileLoad {
     /// Home was showing when Open started; read by the next request that begins.
     pub(crate) home_at_start: bool,
     /// Interactive importer refusals, each kept until the person acknowledges it.
-    refusals: VecDeque<solidcraft_engine::plugin::PluginFailure>,
+    refusals: VecDeque<orbe_engine::plugin::PluginFailure>,
     queued: VecDeque<Request>,
     running: Option<Running>,
     /// Results that are in and wait to land: their design's tab is not shown, or the person is in
@@ -407,7 +407,7 @@ pub struct FileLoad {
     /// they wait, and they land as soon as they can.
     waiting: Vec<Running>,
     /// The result of an insert that runs again for the design as it is now, kept until it is in:
-    /// the file it read stays cached ([`solidcraft_engine::kernel::step_import_shared`]), so the
+    /// the file it read stays cached ([`orbe_engine::kernel::step_import_shared`]), so the
     /// second run doesn't read it again.
     warm: Option<(u64, Box<Session>)>,
     /// Whether the card over the design is showing this frame: the file operation's progress and
@@ -589,7 +589,7 @@ pub fn begin(app: &mut SolveApp, path: &str, insert: bool) {
         return;
     }
     let mut request = Request::new(path, if insert { Kind::Insert } else { Kind::Open });
-    if !insert && app.preferences.verify_opened_designs && solidcraft_engine::io::is_design_path(path) {
+    if !insert && app.preferences.verify_opened_designs && orbe_engine::io::is_design_path(path) {
         request.options.insert("verify".into(), json!(true));
         request.auto_verify = true;
     }
@@ -600,8 +600,8 @@ pub fn begin(app: &mut SolveApp, path: &str, insert: bool) {
 /// only a zip is taken: some browsers (iPhone, iPad) don't filter the picker, and one uploaded
 /// file would be read with whatever else was uploaded before.
 pub(crate) fn insert_board(app: &mut SolveApp, path: &str, web: bool) {
-    if web && !solidcraft_engine::io::is_zip_path(path) {
-        app.set_status(solidcraft_ui_text::tr("ui.insert_pcb.web_zip"), true);
+    if web && !orbe_engine::io::is_zip_path(path) {
+        app.set_status(orbe_ui_text::tr("ui.insert_pcb.web_zip"), true);
         return;
     }
     let mut request = Request::new(path, Kind::Insert);
@@ -615,7 +615,7 @@ pub(crate) fn insert_board(app: &mut SolveApp, path: &str, web: bool) {
 /// while "Fold the History bar into groups" is on, and none while it is off (#8885), unless the
 /// caller chose (`folder`).
 pub(crate) fn step_folder_option(app: &SolveApp, path: &str, options: &mut serde_json::Map<String, Value>) {
-    if solidcraft_engine::io::is_step_path(path) {
+    if orbe_engine::io::is_step_path(path) {
         options.entry("folder").or_insert(Value::Bool(app.preferences.history_bar_groups));
     }
 }
@@ -623,7 +623,7 @@ pub(crate) fn step_folder_option(app: &SolveApp, path: &str, options: &mut serde
 /// The preference's `reuse_import` default for an import-backed open only: a native design's
 /// request keeps empty options, so `reuse_open` can still switch to its open tab.
 fn default_reuse_import(app: &SolveApp, request: &mut Request) {
-    if request.kind == Kind::Open && !request.plugin_import && solidcraft_engine::io::is_step_path(&request.path) {
+    if request.kind == Kind::Open && !request.plugin_import && orbe_engine::io::is_step_path(&request.path) {
         request.options.entry("reuse_import").or_insert(Value::Bool(app.preferences.reuse_imports));
     }
 }
@@ -641,7 +641,7 @@ pub(crate) fn preferred_options(app: &SolveApp, path: &str) -> serde_json::Map<S
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("step") || e.eq_ignore_ascii_case("stp"));
-    let cadmpeg_reads = step || solidcraft_engine::io::is_iges_path(path) || solidcraft_engine::io::is_native_cad_path(path);
+    let cadmpeg_reads = step || orbe_engine::io::is_iges_path(path) || orbe_engine::io::is_native_cad_path(path);
     if cadmpeg_reads && app.preferences.cadmpeg_import {
         out.insert("reader".into(), json!("cadmpeg"));
     }
@@ -658,7 +658,7 @@ pub fn begin_request(app: &mut SolveApp, mut request: Request) -> Result<(), Str
     if request.kind == Kind::Open
         && !request.plugin_import
         && app.preferences.verify_opened_designs
-        && solidcraft_engine::io::is_design_path(&request.path)
+        && orbe_engine::io::is_design_path(&request.path)
         && !request.options.contains_key("verify")
     {
         request.options.insert("verify".into(), json!(true));
@@ -696,7 +696,7 @@ pub fn begin_request(app: &mut SolveApp, mut request: Request) -> Result<(), Str
             Kind::Insert => app.insert_path_with(&request.path, &request.options, request.mesh).map(|()| Value::Null),
             Kind::InsertDesign => {
                 let (command, params) = request.command();
-                let r = solidcraft_engine::io::vfs::allowing_hosts(&request.allow_hosts, || app.run(command, params));
+                let r = orbe_engine::io::vfs::allowing_hosts(&request.allow_hosts, || app.run(command, params));
                 if r.is_ok() {
                     app.fit_view();
                     if request.note.is_none()
@@ -728,13 +728,13 @@ pub fn begin_request(app: &mut SolveApp, mut request: Request) -> Result<(), Str
                 let (command, params) = request.command();
                 let r = app.run(command, params);
                 if r.is_ok() && !request.path.is_empty() {
-                    app.set_status(solidcraft_ui_text::format("ui.saved_to", &[("path", &request.path)]), false);
+                    app.set_status(orbe_ui_text::format("ui.saved_to", &[("path", &request.path)]), false);
                 }
                 r
             }
             Kind::UpdateLinks | Kind::ReloadCloud => {
                 let (command, params) = request.command();
-                solidcraft_engine::io::vfs::allowing_hosts(&request.allow_hosts, || app.run(command, params))
+                orbe_engine::io::vfs::allowing_hosts(&request.allow_hosts, || app.run(command, params))
             }
         };
         request.answer(r);
@@ -773,8 +773,8 @@ fn reuse_open(app: &mut SolveApp, request: &Request) -> bool {
     if request.kind != Kind::Open || request.plugin_import {
         return false;
     }
-    let reused = solidcraft_engine::io::vfs::scoped(request.scope.clone(), || {
-        solidcraft_engine::io::vfs::check(&request.path).map_err(|e| e.to_string())?;
+    let reused = orbe_engine::io::vfs::scoped(request.scope.clone(), || {
+        orbe_engine::io::vfs::check(&request.path).map_err(|e| e.to_string())?;
         // Let the command validate import-specific options, even for an existing tab. The
         // caller's own `verify` is such an option; the Verify preference's automatic one is not.
         let only_auto_verify =
@@ -813,7 +813,7 @@ pub fn control(app: &mut SolveApp, req: crate::control::ControlRequest) -> Optio
     }
     // In any spelling the engine takes: another would run on the window thread.
     let Some(id) =
-        req.params.get("command").or(req.params.get("id")).and_then(Value::as_str).and_then(solidcraft_engine::find_command).map(|spec| spec.id)
+        req.params.get("command").or(req.params.get("id")).and_then(Value::as_str).and_then(orbe_engine::find_command).map(|spec| spec.id)
     else {
         return Some(req);
     };
@@ -916,11 +916,11 @@ fn open_tab_param(v: &Value) -> Result<usize, String> {
 /// reading every payload to check it. `None` for an unsigned file (nothing to add to the usual
 /// "Inserted …" message).
 fn linked_signing_note(path: &str) -> Option<String> {
-    let summary = solidcraft_engine::io::read_design_provenance_summary_file(path)?;
+    let summary = orbe_engine::io::read_design_provenance_summary_file(path)?;
     let name = std::path::Path::new(path).file_name().map_or_else(|| path.to_string(), |name| name.to_string_lossy().into_owned());
     Some(match &summary.signer {
-        Some(signer) => solidcraft_ui_text::format("ui.insert_signed", &[("name", &name), ("key", signer)]),
-        None => solidcraft_ui_text::format("ui.insert_signed_unknown", &[("name", &name)]),
+        Some(signer) => orbe_ui_text::format("ui.insert_signed", &[("name", &name), ("key", signer)]),
+        None => orbe_ui_text::format("ui.insert_signed_unknown", &[("name", &name)]),
     })
 }
 
@@ -932,7 +932,7 @@ fn reoffer(app: &mut SolveApp, id: &str, dir: Option<&str>) {
     if app.recoverable.iter().any(|e| e.id == id) {
         return;
     }
-    if let Some(e) = solidcraft_engine::recovery::orphans(&dir).into_iter().find(|e| e.id == id) {
+    if let Some(e) = orbe_engine::recovery::orphans(&dir).into_iter().find(|e| e.id == id) {
         app.recoverable.insert(0, e);
     }
 }
@@ -1062,8 +1062,8 @@ fn start(app: &mut SolveApp) {
                 let Some(partial) = watch.take_partial() else { continue };
                 let began = std::time::Instant::now();
                 let picture = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| partial_picture(&partial.world, &stop))).ok().flatten();
-                if solidcraft_engine::geom::env::var_os("PROFILE_OPEN").is_some() {
-                    solidcraft_engine::note!(
+                if orbe_engine::geom::env::var_os("PROFILE_OPEN").is_some() {
+                    orbe_engine::note!(
                         "OrbeCad partial picture: features={} bodies={} drawn={} ms={:.1}",
                         partial.features,
                         partial.world.bodies.len(),
@@ -1084,7 +1084,7 @@ fn start(app: &mut SolveApp) {
     // A plugin's failure is worded on the worker, in the window's language.
     let language = app.preferences.language.clone();
     let spawned = std::thread::Builder::new().name("file-load".into()).spawn(move || {
-        let _language = solidcraft_ui_text::scope(&language);
+        let _language = orbe_ui_text::scope(&language);
         #[cfg(test)]
         if let Some((started, release)) = worker_gate {
             let _ = started.send(std::thread::current().id());
@@ -1103,8 +1103,8 @@ fn start(app: &mut SolveApp) {
                     let picture = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| saved_picture(preview))).ok().flatten();
                     if let Some(picture) = picture.filter(|_| !progress.is_cancelled()) {
                         let _ = preview_tx.send(picture);
-                        if solidcraft_engine::geom::env::var_os("PROFILE_OPEN").is_some() {
-                            solidcraft_engine::note!("OrbeCad saved preview: ready_ms={:.3}", preview_began.elapsed().as_secs_f64() * 1000.0);
+                        if orbe_engine::geom::env::var_os("PROFILE_OPEN").is_some() {
+                            orbe_engine::note!("OrbeCad saved preview: ready_ms={:.3}", preview_began.elapsed().as_secs_f64() * 1000.0);
                         }
                     }
                 }
@@ -1112,7 +1112,7 @@ fn start(app: &mut SolveApp) {
         }
         // Servers allowed once hold for this request only, on this worker thread.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            solidcraft_engine::io::vfs::allowing_hosts(&allow_hosts, || {
+            orbe_engine::io::vfs::allowing_hosts(&allow_hosts, || {
                 compute(scratch, command, &params, scope, thumbnail, export, &worker_phase, &worker_progress)
             })
         }))
@@ -1268,7 +1268,7 @@ fn step_staged(running: &mut Running) {
         send(staged, Ok(Made { session, result, thumbnail }));
         return;
     }
-    if staged.command == "doc.open" && solidcraft_engine::io::is_design_path(&path) {
+    if staged.command == "doc.open" && orbe_engine::io::is_design_path(&path) {
         match step_opening(staged, &progress, scope, &in_budget) {
             None => {}
             Some(Ok(result)) => {
@@ -1283,8 +1283,8 @@ fn step_staged(running: &mut Running) {
     if cadmpeg_reads(&running.request) {
         let Some(mut session) = staged.session.take() else { return };
         let (command, params) = (staged.command, staged.params.clone());
-        let result = solidcraft_engine::io::vfs::scoped(scope, || {
-            solidcraft_engine::doc::progress::watch(progress.clone(), || session.execute(command, &params))
+        let result = orbe_engine::io::vfs::scoped(scope, || {
+            orbe_engine::doc::progress::watch(progress.clone(), || session.execute(command, &params))
         });
         match result {
             _ if progress.is_cancelled() => send(staged, Err("file operation cancelled".into())),
@@ -1301,11 +1301,11 @@ fn step_staged(running: &mut Running) {
     let Some(reading) = staged.reading.as_mut() else {
         // Parse and walk the file. The reading keeps the watch: its steps report progress and
         // stop on Cancel.
-        let read = solidcraft_engine::io::vfs::scoped(scope, || {
-            let bytes = solidcraft_engine::io::limits::read(&path, solidcraft_engine::io::limits::Kind::Step).map_err(|e| format!("{path}: {e}"))?;
+        let read = orbe_engine::io::vfs::scoped(scope, || {
+            let bytes = orbe_engine::io::limits::read(&path, orbe_engine::io::limits::Kind::Step).map_err(|e| format!("{path}: {e}"))?;
             // The same text the import command makes of the bytes, so it finds this reading.
             let text = String::from_utf8_lossy(&bytes).into_owned();
-            solidcraft_engine::doc::progress::watch(progress.clone(), || solidcraft_engine::kernel::StepReading::new(&text))
+            orbe_engine::doc::progress::watch(progress.clone(), || orbe_engine::kernel::StepReading::new(&text))
                 .map_err(|e| format!("{path}: {e}"))
         });
         match read {
@@ -1336,8 +1336,8 @@ fn step_staged(running: &mut Running) {
         return;
     };
     let (command, params) = (staged.command, staged.params.clone());
-    let result = solidcraft_engine::io::vfs::scoped(running.request.scope.clone(), || {
-        solidcraft_engine::doc::progress::watch(progress.clone(), || session.execute(command, &params))
+    let result = orbe_engine::io::vfs::scoped(running.request.scope.clone(), || {
+        orbe_engine::doc::progress::watch(progress.clone(), || session.execute(command, &params))
     });
     drop(import);
     match result {
@@ -1358,16 +1358,16 @@ fn step_staged(running: &mut Running) {
 fn step_opening(
     staged: &mut Staged,
     progress: &Arc<Progress>,
-    scope: Option<solidcraft_engine::io::vfs::PathScope>,
+    scope: Option<orbe_engine::io::vfs::PathScope>,
     in_budget: &dyn Fn() -> bool,
 ) -> Option<Result<Value, String>> {
-    use solidcraft_engine::doc::progress::watch;
-    use solidcraft_engine::io::vfs::scoped;
+    use orbe_engine::doc::progress::watch;
+    use orbe_engine::io::vfs::scoped;
     let session = staged.session.as_mut()?;
     let Some(opening) = staged.opening.as_mut() else {
         let params = staged.params.clone();
         let validation = session.validation();
-        match scoped(scope.clone(), || watch(progress.clone(), || solidcraft_engine::OpenSteps::start(&params, validation))) {
+        match scoped(scope.clone(), || watch(progress.clone(), || orbe_engine::OpenSteps::start(&params, validation))) {
             Ok(Some(opening)) => staged.opening = Some(opening),
             // Options only `doc.open` takes: it opens the file at once.
             Ok(None) => {
@@ -1393,7 +1393,7 @@ fn step_opening(
             && let Some(text) = opening.next_import()
         {
             staged.read_for = Some(next);
-            staged.reading = watch(progress.clone(), || solidcraft_engine::kernel::StepReading::new(&text)).ok();
+            staged.reading = watch(progress.clone(), || orbe_engine::kernel::StepReading::new(&text)).ok();
             continue;
         }
         let more = scoped(scope.clone(), || watch(progress.clone(), || opening.step()));
@@ -1410,9 +1410,9 @@ fn step_opening(
 /// the finished model), or `None` when there is nothing to show yet, too much to draw, or the
 /// load ended meanwhile (`stop`).
 #[cfg(not(target_arch = "wasm32"))]
-fn partial_picture(world: &solidcraft_engine::doc::ModelState, stop: &dyn Fn() -> bool) -> Option<egui::ColorImage> {
-    use solidcraft_engine::geom::Aabb3;
-    use solidcraft_viewport::{Camera, Rgb, Scene, SceneMesh, StandardView};
+fn partial_picture(world: &orbe_engine::doc::ModelState, stop: &dyn Fn() -> bool) -> Option<egui::ColorImage> {
+    use orbe_engine::geom::Aabb3;
+    use orbe_viewport::{Camera, Rgb, Scene, SceneMesh, StandardView};
     let mut scene = Scene::default();
     let mut bounds = Aabb3::EMPTY;
     let mut triangles = 0usize;
@@ -1433,7 +1433,7 @@ fn partial_picture(world: &solidcraft_engine::doc::ModelState, stop: &dyn Fn() -
     }
     let mut camera = Camera::default();
     camera.set_view(StandardView::Iso);
-    camera.fit(&solidcraft_engine::render::view_bounds(&bounds));
+    camera.fit(&orbe_engine::render::view_bounds(&bounds));
     scene.radius = bounds.diagonal();
     if stop() || !preview_work_fits(&scene, &camera) {
         return None;
@@ -1442,10 +1442,10 @@ fn partial_picture(world: &solidcraft_engine::doc::ModelState, stop: &dyn Fn() -
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn saved_picture(preview: solidcraft_engine::io::DesignPreview) -> Option<egui::ColorImage> {
-    use solidcore_record::Vec3;
-    use solidcraft_engine::geom::{Aabb3, Mesh};
-    use solidcraft_viewport::{Camera, Rgb, Scene, SceneMesh, StandardView};
+fn saved_picture(preview: orbe_engine::io::DesignPreview) -> Option<egui::ColorImage> {
+    use orbecore_record::Vec3;
+    use orbe_engine::geom::{Aabb3, Mesh};
+    use orbe_viewport::{Camera, Rgb, Scene, SceneMesh, StandardView};
     let mut scene = Scene::default();
     let mut bounds = Aabb3::EMPTY;
     for cached in preview.meshes {
@@ -1478,7 +1478,7 @@ fn saved_picture(preview: solidcraft_engine::io::DesignPreview) -> Option<egui::
     }
     let mut camera = Camera::default();
     camera.set_view(StandardView::Iso);
-    camera.fit(&solidcraft_engine::render::view_bounds(&bounds));
+    camera.fit(&orbe_engine::render::view_bounds(&bounds));
     scene.radius = bounds.diagonal();
     if !preview_work_fits(&scene, &camera) {
         return None;
@@ -1488,8 +1488,8 @@ fn saved_picture(preview: solidcraft_engine::io::DesignPreview) -> Option<egui::
 
 /// The preview picture, drawn on the GPU by the renderer the app installs (none: no picture).
 #[cfg(not(target_arch = "wasm32"))]
-fn preview_image(scene: &solidcraft_viewport::Scene, camera: &solidcraft_viewport::Camera) -> Option<egui::ColorImage> {
-    match solidcraft_engine::capture::rgba(scene, camera, 320, 200) {
+fn preview_image(scene: &orbe_viewport::Scene, camera: &orbe_viewport::Camera) -> Option<egui::ColorImage> {
+    match orbe_engine::capture::rgba(scene, camera, 320, 200) {
         Ok(picture) => Some(egui::ColorImage::from_rgba_unmultiplied([320, 200], &picture.rgba)),
         Err(e) => {
             log::warn!("no preview picture: {e}");
@@ -1502,7 +1502,7 @@ fn preview_image(scene: &solidcraft_viewport::Scene, camera: &solidcraft_viewpor
 /// not monopolize the file worker or a software GPU. Counts each triangle's pixel box at twice the
 /// picture's size.
 #[cfg(not(target_arch = "wasm32"))]
-fn preview_work_fits(scene: &solidcraft_viewport::Scene, camera: &solidcraft_viewport::Camera) -> bool {
+fn preview_work_fits(scene: &orbe_viewport::Scene, camera: &orbe_viewport::Camera) -> bool {
     let mut pixels = 0.0;
     let projection = camera.view_proj(640.0 / 400.0, scene.radius.max(1.0));
     for body in &scene.meshes {
@@ -1546,13 +1546,13 @@ fn compute(
     mut session: Session,
     command: &str,
     params: &Value,
-    scope: Option<solidcraft_engine::io::vfs::PathScope>,
+    scope: Option<orbe_engine::io::vfs::PathScope>,
     thumbnail: bool,
     export: bool,
     phase: &AtomicU8,
     progress: &Arc<Progress>,
 ) -> Job {
-    let profile = solidcraft_engine::geom::env::var_os("PROFILE_OPEN").is_some();
+    let profile = orbe_engine::geom::env::var_os("PROFILE_OPEN").is_some();
     let began = std::time::Instant::now();
     let cancelled = || Err("file operation cancelled".into());
     if progress.is_cancelled() {
@@ -1562,7 +1562,7 @@ fn compute(
     // The timeline's rebuild reports each feature and stops at the next one after Cancel. An
     // agent's scope is per thread, so it is set again here.
     let result =
-        solidcraft_engine::io::vfs::scoped(scope, || solidcraft_engine::doc::progress::watch(progress.clone(), || session.execute(command, params)))
+        orbe_engine::io::vfs::scoped(scope, || orbe_engine::doc::progress::watch(progress.clone(), || session.execute(command, params)))
             .map_err(LoadFailure::from)?;
     if export {
         // A successful export has already published its complete file. A Cancel arriving
@@ -1580,7 +1580,7 @@ fn compute(
     // The display meshes are made once the design is in the window, which shows its bodies as
     // they come ([`crate::open_meshing`]): framing, picking and drawing never mesh on the UI.
     // Its outlines frame it in the window until it is meshed: measured here, not there.
-    solidcraft_engine::kernel::for_each_on_threads(&world.bodies, 16, |b| {
+    orbe_engine::kernel::for_each_on_threads(&world.bodies, 16, |b| {
         let _ = b.outline_bounds();
     });
     drop(world);
@@ -1588,7 +1588,7 @@ fn compute(
     phase.store(2, Ordering::Relaxed);
     let view_ms = view_began.elapsed().as_secs_f64() * 1000.0;
     if profile {
-        solidcraft_engine::note!(
+        orbe_engine::note!(
             "OrbeCad open phases: geometry_ms={geometry_ms:.3} placement_ms={placement_ms:.3} tessellation_ms={tessellation_ms:.3} display_warmup_ms={view_ms:.3} total_ms={:.3}",
             began.elapsed().as_secs_f64() * 1000.0
         );
@@ -1598,7 +1598,7 @@ fn compute(
 
 /// A sheet export's line on the card: the PNG's rows drawn so far, once its band loop reports them.
 fn sheet_progress_text(work: Option<(&str, usize, usize)>) -> String {
-    let label = solidcraft_ui_text::tr_label("drawing_export.progress.rows");
+    let label = orbe_ui_text::tr_label("drawing_export.progress.rows");
     match work {
         Some(("sheet_png", done, total)) => format!("{label}: {done}/{total}"),
         _ => label.to_string(),
@@ -1711,7 +1711,7 @@ pub fn tick(app: &mut SolveApp, ctx: &egui::Context) {
 /// The app's shared message card, with plugin-controlled content rendered as plain text.
 pub(crate) fn show_refusal(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(refusal) = app.file_load.refusals.front().cloned() else { return };
-    let solidcraft_engine::plugin::HostError::Unsupported { reason } = &refusal.error else { return };
+    let orbe_engine::plugin::HostError::Unsupported { reason } = &refusal.error else { return };
     let (closed, action) =
         crate::ui_kit::Confirm::new(egui::Id::unique("sc_import_refusal"), "status_warning", app.tr("plugin_import.refused_title"))
             .tone(crate::ui_kit::Tone::Warning)
@@ -1825,7 +1825,7 @@ fn behind(app: &mut SolveApp, mut running: Running) {
                 recovered_behind(app, uid, id, dir.as_deref());
             }
             let name = std::path::Path::new(&request.path).file_name().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
-            app.set_status(solidcraft_ui_text::format("file_load.opened_behind", &[("name", &name)]), false);
+            app.set_status(orbe_ui_text::format("file_load.opened_behind", &[("name", &name)]), false);
             request.answer(Ok(made.result));
         }
         Err(e) => {
@@ -1839,7 +1839,7 @@ fn behind(app: &mut SolveApp, mut running: Running) {
     if request.kind == Kind::Open
         && let Some(dir) = &app.reopen_guard_dir
     {
-        solidcraft_engine::recovery::reopen_finished(dir, &request.path);
+        orbe_engine::recovery::reopen_finished(dir, &request.path);
     }
 }
 
@@ -1891,7 +1891,7 @@ fn land_now(app: &mut SolveApp, mut running: Running) {
             }
             Ok(made) if request.kind.exports() && (!request.sheet_in_reply() || !running.cancelled()) => {
                 if !request.path.is_empty() {
-                    app.set_status(solidcraft_ui_text::format("ui.saved_to", &[("path", &request.path)]), false);
+                    app.set_status(orbe_ui_text::format("ui.saved_to", &[("path", &request.path)]), false);
                 }
                 request.answer(Ok(made.result));
             }
@@ -1919,7 +1919,7 @@ fn land_now(app: &mut SolveApp, mut running: Running) {
                 {
                     panel.depth = app.session.undo.len();
                 }
-                let language = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+                let language = orbe_ui_text::Locale::for_language(&app.preferences.language);
                 app.set_status(language.format("ui.command_done", &[("command", language.command(id, crate::command_label(id)))]), false);
                 // A design it could not read is said as when that was all it was asked.
                 if let Some(f) = r.as_ref().ok().and_then(|v| v["failed"].as_array()).and_then(|f| f.first()) {
@@ -1989,13 +1989,13 @@ fn land_now(app: &mut SolveApp, mut running: Running) {
                 } else {
                     app.set_status(
                         if made.result.get("read_only").and_then(Value::as_bool) == Some(true) {
-                            solidcraft_ui_text::tr("document.opened_read_only").to_string()
+                            orbe_ui_text::tr("document.opened_read_only").to_string()
                         } else if let Some(summary) = crate::timeline::import_warning_status(app, &made.result) {
                             summary
                         } else {
                             // Built here, outside the window's language scope: in the language
                             // chosen, as the other statuses of this file are.
-                            let language = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+                            let language = orbe_ui_text::Locale::for_language(&app.preferences.language);
                             // An opened design is named as its tab names it, an inserted one as
                             // its component is named.
                             let name = if request.insert() {
@@ -2080,7 +2080,7 @@ fn land_now(app: &mut SolveApp, mut running: Running) {
         if request.kind == Kind::Open
             && let Some(dir) = &app.reopen_guard_dir
         {
-            solidcraft_engine::recovery::reopen_finished(dir, &request.path);
+            orbe_engine::recovery::reopen_finished(dir, &request.path);
         }
     }
     crate::operations::ended(app, &key, outcome);
@@ -2118,9 +2118,9 @@ fn load_steps(
         ["file_load.step_read", "file_load.step_rebuild", "file_load.step_show"]
     };
     let count = |key: &str, done: usize, total: usize| {
-        Some(solidcraft_ui_text::format(key, &[("done", &(done + 1).min(total).to_string()), ("total", &total.to_string())]))
+        Some(orbe_ui_text::format(key, &[("done", &(done + 1).min(total).to_string()), ("total", &total.to_string())]))
     };
-    let percent = |d: usize, t: usize| Some(solidcraft_ui_text::format("file_load.step_percent", &[("percent", &(d * 100 / t.max(1)).to_string())]));
+    let percent = |d: usize, t: usize| Some(orbe_ui_text::format("file_load.step_percent", &[("percent", &(d * 100 / t.max(1)).to_string())]));
     let (current, detail) = match (phase, work) {
         (1.., _) => (2, None),
         (_, Some(("reading", d, t))) if cad => (0, percent(d, t)),
@@ -2152,7 +2152,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         Kind::Recover { .. } => r.request.path.clone(),
         // The linked design being read again, once the worker is on one.
         Kind::UpdateLinks => match r.progress.item() {
-            Some((name, i, n)) => solidcraft_ui_text::format(
+            Some((name, i, n)) => orbe_ui_text::format(
                 "file_load.link_item",
                 &[("name", &name), ("done", &(i + 1).min(n).to_string()), ("total", &n.to_string())],
             ),
@@ -2167,8 +2167,8 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let export = r.request.kind.exports();
     // What Cancel says once it has stopped the job.
     let stopped = match r.request.kind {
-        Kind::ExportDxf => solidcraft_ui_text::tr_label("dxf.cancelled"),
-        Kind::ExportSheet => solidcraft_ui_text::tr_label("drawing_export.cancelled"),
+        Kind::ExportDxf => orbe_ui_text::tr_label("dxf.cancelled"),
+        Kind::ExportSheet => orbe_ui_text::tr_label("drawing_export.cancelled"),
         _ => "file operation cancelled",
     };
     let work = r.work().filter(|(_, d, t)| export || (phase == 0 && d < t));
@@ -2199,11 +2199,11 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     // Anchored at its top: the card grows downwards (the saved preview) and Cancel stays put.
     let top = egui::pos2(centre.x, (centre.y - 120.0).max(cover.top() + 8.0));
     let title = if cancelled && export {
-        solidcraft_ui_text::tr_label("dxf.cancelling")
+        orbe_ui_text::tr_label("dxf.cancelling")
     } else if cancelled {
-        solidcraft_ui_text::tr("file_load.waiting")
+        orbe_ui_text::tr("file_load.waiting")
     } else {
-        solidcraft_ui_text::tr(match r.request.kind {
+        orbe_ui_text::tr(match r.request.kind {
             Kind::Insert | Kind::InsertDesign => "file_load.inserting",
             Kind::Open => "file_load.opening",
             Kind::Recover { .. } => "file_load.recovering",
@@ -2222,9 +2222,9 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         Kind::ReloadCloud => "import",
     };
     let (closed, action) = ui_kit::Window::new(card_id, icon, title)
-        .cards(((cover.width() - 16.0) / solidcraft_theme::Tokens::get().form_card_width).clamp(0.5, 1.3))
+        .cards(((cover.width() - 16.0) / orbe_theme::Tokens::get().form_card_width).clamp(0.5, 1.3))
         .placed(egui::Align2::CENTER_TOP, top)
-        .actions("", solidcraft_ui_text::tr("ui.cancel"), None)
+        .actions("", orbe_ui_text::tr("ui.cancel"), None)
         .show(ctx, true, |ui| {
             if !name.is_empty() {
                 ui_kit::text(ui, &format!("{name}…"), ui_kit::Text::Report("name", false));
@@ -2233,8 +2233,8 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                 let w = ui.available_width();
                 ui.image((preview.id(), egui::vec2(w, w * 200.0 / 320.0)));
                 let note = match r.built {
-                    Some(built) => solidcraft_ui_text::format("file_load.built", &[("built", &built.to_string()), ("total", &total.to_string())]),
-                    None => solidcraft_ui_text::tr("file_load.preview_note").to_string(),
+                    Some(built) => orbe_ui_text::format("file_load.built", &[("built", &built.to_string()), ("total", &total.to_string())]),
+                    None => orbe_ui_text::tr("file_load.preview_note").to_string(),
                 };
                 ui_kit::text(ui, &note, ui_kit::Text::Note("preview"));
             }
@@ -2243,32 +2243,32 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
             let stepped = !cancelled && matches!(r.request.kind, Kind::Open | Kind::Insert | Kind::InsertDesign | Kind::Recover { .. });
             if stepped {
                 let cad = matches!(r.request.kind, Kind::Open | Kind::Insert)
-                    && (solidcraft_engine::io::is_step_path(&r.request.path) || solidcraft_engine::io::is_iges_path(&r.request.path));
+                    && (orbe_engine::io::is_step_path(&r.request.path) || orbe_engine::io::is_iges_path(&r.request.path));
                 let (labels, current, detail) = load_steps(cad, phase, r.progress.work(), (done, total));
-                let labels = labels.map(solidcraft_ui_text::tr);
+                let labels = labels.map(orbe_ui_text::tr);
                 ui_kit::steps(ui, "file_load", &labels, current, detail.as_deref());
             } else {
                 let status = if cancelled && export {
-                    solidcraft_ui_text::tr_label("dxf.cancel_wait").to_string()
+                    orbe_ui_text::tr_label("dxf.cancel_wait").to_string()
                 } else if cancelled {
-                    solidcraft_ui_text::tr("file_load.stopping").to_string()
+                    orbe_ui_text::tr("file_load.stopping").to_string()
                 } else {
                     match (phase, work) {
                         (_, work) if r.request.kind == Kind::ExportDxf => crate::dialogs_view_dxf::progress_text(work),
                         (_, work) if r.request.kind == Kind::ExportSheet => sheet_progress_text(work),
                         (_, Some(("reading", d, t))) => {
-                            solidcraft_ui_text::format("file_load.reading_percent", &[("percent", &(d * 100 / t.max(1)).to_string())])
+                            orbe_ui_text::format("file_load.reading_percent", &[("percent", &(d * 100 / t.max(1)).to_string())])
                         }
                         (_, Some((_, d, t))) => {
-                            solidcraft_ui_text::format("file_load.converting", &[("done", &(d + 1).to_string()), ("total", &t.to_string())])
+                            orbe_ui_text::format("file_load.converting", &[("done", &(d + 1).to_string()), ("total", &t.to_string())])
                         }
-                        (1, _) => solidcraft_ui_text::tr("file_load.preparing_view").to_string(),
-                        (2, _) => solidcraft_ui_text::tr("file_load.preparing_thumbnail").to_string(),
-                        _ if total > 0 => solidcraft_ui_text::format(
+                        (1, _) => orbe_ui_text::tr("file_load.preparing_view").to_string(),
+                        (2, _) => orbe_ui_text::tr("file_load.preparing_thumbnail").to_string(),
+                        _ if total > 0 => orbe_ui_text::format(
                             "file_load.rebuilding",
                             &[("done", &(done + 1).min(total).to_string()), ("total", &total.to_string())],
                         ),
-                        _ => solidcraft_ui_text::tr("file_load.reading").to_string(),
+                        _ => orbe_ui_text::tr("file_load.reading").to_string(),
                     }
                 };
                 ui_kit::steps(ui, "file_load", &[status.as_str()], 0, None);
@@ -2321,7 +2321,7 @@ mod tests {
             std::fs::create_dir_all(&library).unwrap();
             let entry = serde_json::from_value(json!({"name":"convert","kind":"importer","effect":"open","extensions":["smp"],
             "input_schema":{"type":"object","properties":{
-                "library":{"type":"string","format":"directory","x-solidcraft-grant":"read"}
+                "library":{"type":"string","format":"directory","x-orbe-grant":"read"}
             }}}))
             .unwrap();
             h.app.plugin_menu.listed = vec![crate::plugins::Plugin {
@@ -2354,7 +2354,7 @@ mod tests {
             let choose_file = |app: &mut SolveApp| {
                 let dialog = app.plugin_menu.dialogs.last_mut().unwrap();
                 dialog.source = Some(path.clone());
-                dialog.file = Some(solidcraft_engine::plugin::dialog::FileFacts {
+                dialog.file = Some(orbe_engine::plugin::dialog::FileFacts {
                     name: "part.smp".into(),
                     extension: "smp".into(),
                     size: 0,
@@ -2458,8 +2458,8 @@ mod tests {
         let fixture = include_str!("../../craft-plugin-wasm/src/importer_storage_fixture.wat").replace("__CODE__", code);
         std::fs::write(folder.join("importer.wasm"), wat::parse_str(fixture).unwrap()).unwrap();
         let path = h.dir.join("part.smp");
-        let doc = solidcraft_engine::doc::Document::new("Imported settings");
-        std::fs::write(&path, solidcraft_engine::io::write_design(&doc).unwrap()).unwrap();
+        let doc = orbe_engine::doc::Document::new("Imported settings");
+        std::fs::write(&path, orbe_engine::io::write_design(&doc).unwrap()).unwrap();
         h.app.session.plugin_state.plugins_dir = Some(h.dir.join("plugins"));
         h.app.session.plugin_state.user.user_settings_dir = Some(h.dir.join("settings"));
         let mut scratch = Session::default();
@@ -2468,7 +2468,7 @@ mod tests {
         let (command, params) = request.command();
         let made = compute(scratch, command, &params, None, false, false, &AtomicU8::new(0), &Arc::new(Progress::default())).unwrap();
         assert!(
-            solidcraft_engine::plugin::user_storage::load(&h.dir.join("settings"), "sample").unwrap().is_empty(),
+            orbe_engine::plugin::user_storage::load(&h.dir.join("settings"), "sample").unwrap().is_empty(),
             "a fully computed file worker cannot publish before it lands"
         );
         (request, made)
@@ -2492,11 +2492,11 @@ mod tests {
                 h.app.file_load.waiting.push(running);
                 cancel_waiting(&mut h.app, serial);
                 assert_eq!(reply.recv().unwrap()["ok"], false);
-                assert!(solidcraft_engine::plugin::user_storage::load(&settings, "sample").unwrap().is_empty());
+                assert!(orbe_engine::plugin::user_storage::load(&settings, "sample").unwrap().is_empty());
                 assert!(Arc::ptr_eq(&before, &h.app.session.doc));
             } else {
                 if outcome == "conflict" {
-                    solidcraft_engine::plugin::user_storage::save(
+                    orbe_engine::plugin::user_storage::save(
                         &settings,
                         "sample",
                         &std::collections::BTreeMap::from([("external".into(), json!(true))]),
@@ -2509,7 +2509,7 @@ mod tests {
                     land_now(&mut h.app, running);
                 }
                 let response = reply.recv().unwrap();
-                let saved = solidcraft_engine::plugin::user_storage::load(&settings, "sample").unwrap();
+                let saved = orbe_engine::plugin::user_storage::load(&settings, "sample").unwrap();
                 if outcome == "conflict" {
                     assert_eq!(response["ok"], false, "{response}");
                     assert!(response["error"].as_str().unwrap().contains("settings"), "{response}");
@@ -2539,8 +2539,8 @@ mod tests {
             let mut part = Session::default();
             part.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
             Arc::make_mut(&mut part.doc).name = name.into();
-            part.path = Some(format!("{name}.solidcraft"));
-            completed_open(app, Request::new(&format!("{name}.solidcraft"), Kind::Open), part);
+            part.path = Some(format!("{name}.orbe"));
+            completed_open(app, Request::new(&format!("{name}.orbe"), Kind::Open), part);
             tick(app, &ctx);
             app.status.clone().map(|s| (s.0, s.2)).unwrap_or_default()
         };
@@ -2554,10 +2554,10 @@ mod tests {
         // No tab left (and no blank design to take): the open says so, and names nothing it did not open
         while app.docs.count() < crate::documents::MAX_OPEN {
             let mut saved = Session::default();
-            saved.path = Some(format!("tab{}.solidcraft", app.docs.count()));
+            saved.path = Some(format!("tab{}.orbe", app.docs.count()));
             crate::documents::open_tab(&mut app, saved).unwrap();
         }
-        let mut request = Request::new("full.solidcraft", Kind::Open);
+        let mut request = Request::new("full.orbe", Kind::Open);
         let (tx, reply) = std::sync::mpsc::channel();
         request.reply = Some(tx);
         completed_open(&mut app, request, Session::default());
@@ -2592,7 +2592,7 @@ X5.0Y5.0
 X25.0Y5.0
 M30
 ";
-        let dir = std::env::temp_dir().join(format!("solidcraft-insert-pcb-{}", std::process::id())).join("Picked");
+        let dir = std::env::temp_dir().join(format!("orbe-insert-pcb-{}", std::process::id())).join("Picked");
         let _ = std::fs::create_dir_all(&dir);
         for (file, text) in [("board.GKO", OUTLINE), ("board.DRL", DRILLS), ("notes.txt", "hello")] {
             std::fs::write(dir.join(file), text).unwrap();
@@ -2664,13 +2664,13 @@ M30
                 app.preferences.cadmpeg_import = on;
                 app.insert_path(&path);
                 let import = app.session.doc.features.iter().find_map(|f| match &f.kind {
-                    solidcraft_engine::doc::FeatureKind::Import { step, records, .. } => Some((step.is_empty(), records.is_some())),
+                    orbe_engine::doc::FeatureKind::Import { step, records, .. } => Some((step.is_empty(), records.is_some())),
                     _ => None,
                 });
                 assert_eq!(import, Some((on, on)), "{file}: preference {on}");
                 let bodies = &app.session.model.state().bodies;
                 assert_eq!(bodies.len(), 1, "{file}: preference {on}");
-                volumes.push(solidcraft_engine::kernel::measure(&bodies[0].body).unwrap().volume);
+                volumes.push(orbe_engine::kernel::measure(&bodies[0].body).unwrap().volume);
             }
             assert!((volumes[0] - volumes[1]).abs() < 1e-6 * volumes[0], "{file}: {volumes:?}");
         }
@@ -2682,14 +2682,14 @@ M30
     /// 10 × 20 × 30 mm box (6000 mm³) written as an IGES manifold solid.
     #[test]
     fn cadmpeg_import_preference_reads_step_and_iges_with_cadmpeg_into_records() {
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
         assert!(!crate::prefs::Prefs::default().cadmpeg_import, "off by default");
-        let dir = std::env::temp_dir().join(format!("solidcraft-cadmpeg-iges-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-cadmpeg-iges-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let block = solidcraft_engine::kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap();
-        let body = solidcraft_engine::kernel::ExportBody { name: "Block".into(), body: &block, color: None };
+        let block = orbe_engine::kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap();
+        let body = orbe_engine::kernel::ExportBody { name: "Block".into(), body: &block, color: None };
         let iges = dir.join("block.igs");
-        std::fs::write(&iges, solidcraft_engine::kernel::iges_export_bodies(&[body], &Default::default()).unwrap()).unwrap();
+        std::fs::write(&iges, orbe_engine::kernel::iges_export_bodies(&[body], &Default::default()).unwrap()).unwrap();
         let washer = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/step-conformance/washer.step").to_string();
         for (path, want) in [(washer, None), (iges.to_string_lossy().to_string(), Some(6000.0))] {
             let file = &path;
@@ -2699,13 +2699,13 @@ M30
                 app.preferences.cadmpeg_import = on;
                 app.insert_path(&path);
                 let import = app.session.doc.features.iter().find_map(|f| match &f.kind {
-                    solidcraft_engine::doc::FeatureKind::Import { step, records, .. } => Some((step.is_empty(), records.is_some())),
+                    orbe_engine::doc::FeatureKind::Import { step, records, .. } => Some((step.is_empty(), records.is_some())),
                     _ => None,
                 });
                 assert_eq!(import, Some((on, on)), "{file}: preference {on}");
                 let bodies = &app.session.model.state().bodies;
                 assert_eq!(bodies.len(), 1, "{file}: preference {on}");
-                volumes.push(solidcraft_engine::kernel::measure(&bodies[0].body).unwrap().volume);
+                volumes.push(orbe_engine::kernel::measure(&bodies[0].body).unwrap().volume);
             }
             assert!((volumes[0] - volumes[1]).abs() < 1e-6 * volumes[0], "{file}: {volumes:?}");
             if let Some(want) = want {
@@ -2721,7 +2721,7 @@ M30
     #[test]
     fn cadmpeg_export_preference_chooses_the_step_and_iges_writer() {
         assert!(!crate::prefs::Prefs::default().cadmpeg_export, "off by default");
-        let dir = std::env::temp_dir().join(format!("solidcraft-cadmpeg-export-pref-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-cadmpeg-export-pref-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         for on in [false, true] {
             let mut app = SolveApp::new(Session::default(), Default::default());
@@ -2746,7 +2746,7 @@ M30
     #[test]
     fn the_reuse_import_default_is_added_to_import_opens_only() {
         let mut app = SolveApp::new(Session::default(), Default::default());
-        for (path, expected) in [("part.step", Some(true)), ("part.IGS", Some(true)), ("design.sc", None), ("old.solidcraft", None)] {
+        for (path, expected) in [("part.step", Some(true)), ("part.IGS", Some(true)), ("design.sc", None), ("old.orbe", None)] {
             let mut request = Request::new(path, Kind::Open);
             default_reuse_import(&app, &mut request);
             assert_eq!(request.options.get("reuse_import").and_then(Value::as_bool), expected, "{path}");
@@ -2761,14 +2761,14 @@ M30
     fn repeated_queued_opens_reply_once_and_keep_one_session() {
         let mut app = SolveApp::new(Session::default(), Default::default());
         let mut session = Session::default();
-        session.path = Some("queued.solidcraft".into());
-        let mut first = Request::new("queued.solidcraft", Kind::Open);
+        session.path = Some("queued.orbe".into());
+        let mut first = Request::new("queued.orbe", Kind::Open);
         let (tx, first_reply) = std::sync::mpsc::channel();
         first.reply = Some(tx);
         completed_open(&mut app, first, session);
         let mut replies = vec![first_reply];
         for _ in 0..3 {
-            let mut request = Request::new("queued.solidcraft", Kind::Open);
+            let mut request = Request::new("queued.orbe", Kind::Open);
             let (tx, rx) = std::sync::mpsc::channel();
             request.reply = Some(tx);
             replies.push(rx);
@@ -2797,7 +2797,7 @@ M30
     fn automatic_verify_still_reuses_an_open_design() {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
-        let path = h.dir.join("Plate.solidcraft");
+        let path = h.dir.join("Plate.orbe");
         h.app.run("file.save_as", json!({"path": path.to_string_lossy()})).unwrap();
         h.app.preferences.verify_opened_designs = true;
         let tabs = h.app.docs.count();
@@ -2811,7 +2811,7 @@ M30
 
     #[test]
     fn a_read_only_open_of_a_chosen_design_lands_read_only() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-read-only-open-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-read-only-open-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("plate.sc").to_string_lossy().into_owned();
         let mut part = Session::default();
@@ -2838,7 +2838,7 @@ M30
     /// so `--read-only` must not open it for writing.
     #[test]
     fn a_read_only_open_of_a_design_under_another_name_lands_read_only() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-read-only-bak-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-read-only-bak-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let saved = dir.join("plate.sc").to_string_lossy().into_owned();
         let mut part = Session::default();
@@ -2866,8 +2866,8 @@ M30
 
     #[test]
     fn a_read_only_open_does_not_ask_about_a_design_open_elsewhere() {
-        use solidcraft_engine::io::design_lock::{self, Lock};
-        let dir = std::env::temp_dir().join(format!("solidcraft-read-only-lock-{}", std::process::id()));
+        use orbe_engine::io::design_lock::{self, Lock};
+        let dir = std::env::temp_dir().join(format!("orbe-read-only-lock-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("plate.sc");
         std::fs::write(&file, b"x").unwrap();
@@ -2888,15 +2888,15 @@ M30
     #[test]
     fn finished_open_reuses_existing_dirty_tab_and_scope_still_applies() {
         let mut app = SolveApp::new(Session::default(), Default::default());
-        app.session.path = Some("existing.solidcraft".into());
+        app.session.path = Some("existing.orbe".into());
         app.session.execute("solid.box", &json!({"length": 2, "width": 3, "height": 4})).unwrap();
         let dirty = app.session.doc.clone();
         let undo = app.session.undo.len();
         let camera = app.cam;
         crate::documents::new_tab(&mut app);
         let mut loaded = Session::default();
-        loaded.path = Some("existing.solidcraft".into());
-        let mut request = Request::new("existing.solidcraft", Kind::Open);
+        loaded.path = Some("existing.orbe".into());
+        let mut request = Request::new("existing.orbe", Kind::Open);
         let (tx, rx) = std::sync::mpsc::channel();
         request.reply = Some(tx);
         completed_open(&mut app, request, loaded);
@@ -2909,7 +2909,7 @@ M30
         assert_eq!(app.cam, camera);
         assert!(app.session.is_dirty());
 
-        let mut denied = Request::new("existing.solidcraft", Kind::Open);
+        let mut denied = Request::new("existing.orbe", Kind::Open);
         denied.scope = Some(Default::default());
         let (tx, rx) = std::sync::mpsc::channel();
         denied.reply = Some(tx);
@@ -2919,23 +2919,23 @@ M30
         assert!(app.file_load.idle());
         assert!(Arc::ptr_eq(&dirty, &app.session.doc));
         // ui.file dispatch carries its scope on the calling thread; preserve it in the queue.
-        solidcraft_engine::io::vfs::scoped(Some(Default::default()), || {
-            begin(&mut app, "existing.solidcraft", false);
+        orbe_engine::io::vfs::scoped(Some(Default::default()), || {
+            begin(&mut app, "existing.orbe", false);
         });
         assert!(app.status.as_ref().is_some_and(|s| s.2 && s.0.contains("outside the folders")));
-        assert!(!reuse_open(&mut app, &Request::new("existing.solidcraft", Kind::Insert)));
-        assert!(!reuse_open(&mut app, &Request::new("existing.solidcraft", Kind::Recover { id: "test".into(), dir: None })));
+        assert!(!reuse_open(&mut app, &Request::new("existing.orbe", Kind::Insert)));
+        assert!(!reuse_open(&mut app, &Request::new("existing.orbe", Kind::Recover { id: "test".into(), dir: None })));
     }
 
     #[test]
     fn drawing_insert_and_drop_reuse_the_active_sketch_or_create_xy() {
         let mut h = crate::scenario::Harness::new();
-        let dxf = solidcraft_engine::io::write_dxf(&[
-            solidcraft_engine::io::Geom2::Line(solidcore_record::Vec2::ZERO, solidcore_record::Vec2::new(10.0, 0.0)),
-            solidcraft_engine::io::Geom2::Arc {
-                c: solidcore_record::Vec2::ZERO,
-                a: solidcore_record::Vec2::new(5.0, 0.0),
-                b: solidcore_record::Vec2::new(0.0, 5.0),
+        let dxf = orbe_engine::io::write_dxf(&[
+            orbe_engine::io::Geom2::Line(orbecore_record::Vec2::ZERO, orbecore_record::Vec2::new(10.0, 0.0)),
+            orbe_engine::io::Geom2::Arc {
+                c: orbecore_record::Vec2::ZERO,
+                a: orbecore_record::Vec2::new(5.0, 0.0),
+                b: orbecore_record::Vec2::new(0.0, 5.0),
             },
         ]);
         let svg = r#"<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L10 0 L10 10"/></svg>"#;
@@ -2957,9 +2957,9 @@ M30
             wait(&mut h);
             assert_eq!(h.app.session.doc.features.len(), 2, "{:?}", h.app.status);
             let id = h.app.session.active_sketch.unwrap();
-            assert_eq!(h.app.session.model.state().sketch(id).unwrap().plane, solidcore_record::Plane::XY);
+            assert_eq!(h.app.session.model.state().sketch(id).unwrap().plane, orbecore_record::Plane::XY);
             assert_eq!(h.app.session.doc.sketch(id).unwrap().curves.len(), 2);
-            h.app.cam.set_view(solidcraft_viewport::StandardView::Top);
+            h.app.cam.set_view(orbe_viewport::StandardView::Top);
             h.app.fit_view();
             h.run(&json!([{ "shot": format!("insert-{file}") }])).unwrap();
             h.app.drop_path(&path);
@@ -3005,8 +3005,8 @@ M30
             let undo = h.app.session.undo.len();
             let cam = h.app.cam;
             let progress = Arc::new(Progress::default());
-            solidcraft_engine::doc::progress::watch(progress.clone(), || {
-                solidcraft_engine::kernel::watch::current().unwrap().progress("dxf_occlusion", 64, 128);
+            orbe_engine::doc::progress::watch(progress.clone(), || {
+                orbe_engine::kernel::watch::current().unwrap().progress("dxf_occlusion", 64, 128);
             });
             let (tx, rx) = std::sync::mpsc::channel();
             h.app.file_load.running = Some(Running {
@@ -3132,7 +3132,7 @@ M30
     /// A deferred drawing exported by the worker keeps the lines from its last update.
     #[test]
     fn a_held_deferred_sheet_exports_the_same_lines_to_a_file_and_reply() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-held-sheet-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-held-sheet-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("sheet.svg").to_string_lossy().into_owned();
         let ctx = crate::fonts::test_context();
@@ -3191,7 +3191,7 @@ M30
             let (preview_tx, preview_rx) = std::sync::mpsc::channel();
             preview_tx.send(egui::ColorImage::new([2, 2], vec![egui::Color32::RED; 4])).unwrap();
             app.file_load.running = Some(Running {
-                request: Request::new("old.solidcraft", if insert { Kind::Insert } else { Kind::Open }),
+                request: Request::new("old.orbe", if insert { Kind::Insert } else { Kind::Open }),
                 base,
                 base_revision: app.session.revision,
                 before: Vec::new(),
@@ -3228,8 +3228,8 @@ M30
         if !crate::gpu::test_picture_renderer() {
             return;
         }
-        let preview = solidcraft_engine::io::DesignPreview {
-            meshes: vec![solidcraft_engine::doc::MeshData {
+        let preview = orbe_engine::io::DesignPreview {
+            meshes: vec![orbe_engine::doc::MeshData {
                 name: "Saved triangle".into(),
                 positions: vec![0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0, 0.0].into(),
                 triangles: vec![0, 1, 2].into(),
@@ -3245,8 +3245,8 @@ M30
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn repeated_large_preview_triangles_are_a_cache_miss_before_drawing() {
-        let preview = solidcraft_engine::io::DesignPreview {
-            meshes: vec![solidcraft_engine::doc::MeshData {
+        let preview = orbe_engine::io::DesignPreview {
+            meshes: vec![orbe_engine::doc::MeshData {
                 name: "Hostile overdraw".into(),
                 positions: vec![0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0, 0.0].into(),
                 triangles: (0..10_000).flat_map(|_| [0, 1, 2]).collect(),
@@ -3345,7 +3345,7 @@ M30
     /// lands as a worker's would; Cancel between frames leaves the design as it was.
     #[test]
     fn a_staged_step_import_lands_over_frames_and_cancels_between_them() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-staged-step-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-staged-step-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("boxes.step").to_string_lossy().into_owned();
         let mut part = Session::default();
@@ -3357,7 +3357,7 @@ M30
         let mut app = SolveApp::new(Session::default(), Default::default());
         let bodies = |app: &SolveApp| app.session.world_state().unwrap().bodies.len();
         assert!(staged_kind(&Request::new(&path, Kind::Insert)) && staged_kind(&Request::new(&path, Kind::Open)));
-        assert!(!staged_kind(&Request::new("part.igs", Kind::Insert)) && !staged_kind(&Request::new("part.solidcraft", Kind::Insert)));
+        assert!(!staged_kind(&Request::new("part.igs", Kind::Insert)) && !staged_kind(&Request::new("part.orbe", Kind::Insert)));
         app.file_load.queued.push_back(Request::new(&path, Kind::Insert));
         start_staged(&mut app);
         tick(&mut app, &ctx);
@@ -3405,7 +3405,7 @@ M30
     /// is not STEP fails with its name in the status, as the other reader's does.
     #[test]
     fn a_step_file_cadmpeg_reads_is_staged_by_its_reader() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-staged-cadmpeg-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-staged-cadmpeg-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/step-conformance/washer.step");
         let request = |path: &str| {
@@ -3432,7 +3432,7 @@ M30
         }
         assert_eq!(bodies(&app), 1, "{:?}", app.status);
         let import = app.session.doc.features.iter().find_map(|f| match &f.kind {
-            solidcraft_engine::doc::FeatureKind::Import { step, records, .. } => Some((step.is_empty(), records.is_some())),
+            orbe_engine::doc::FeatureKind::Import { step, records, .. } => Some((step.is_empty(), records.is_some())),
             _ => None,
         });
         assert_eq!(import, Some((true, true)), "read by cadmpeg into records");
@@ -3464,7 +3464,7 @@ M30
     /// design that lands is the one `doc.open` opens.
     #[test]
     fn a_staged_design_open_lands_over_frames_and_cancels_between_them() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-staged-open-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-staged-open-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("staged.sc").to_string_lossy().into_owned();
         let step = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/step-conformance/cylinder_seam.step");
@@ -3531,7 +3531,7 @@ M30
     /// last count of that file must not stay up until the next import.
     #[test]
     fn a_staged_design_open_shows_an_import_only_while_its_file_is_read() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-staged-work-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-staged-work-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("staged.sc").to_string_lossy().into_owned();
         let step = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/step-conformance/cylinder_seam.step");
@@ -3576,7 +3576,7 @@ M30
     /// are left alone.
     #[test]
     fn a_step_open_asks_for_a_history_folder_as_the_bar_groups() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         let asked = |app: &SolveApp, path: &str, folder: Option<bool>| {
             let mut options = serde_json::Map::new();
             if let Some(folder) = folder {

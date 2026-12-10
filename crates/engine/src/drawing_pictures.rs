@@ -12,15 +12,15 @@
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcore_record::Vec2;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::image::{ImageFile, SheetImage};
-use solidcraft_doc::ids;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::paper::{Group, Item, MAX_IMAGE_PIXELS, ObjectKind, Picture, Pictures};
-use solidcraft_geom::pixel_grid::{GridWindow, PixelGrid};
-use solidcraft_geom::title_block::CellKind;
-use solidcraft_render::sheet_image;
+use orbecore_record::Vec2;
+use orbe_doc::drawing::Drawing;
+use orbe_doc::drawing::image::{ImageFile, SheetImage};
+use orbe_doc::ids;
+use orbe_geom::Aabb2;
+use orbe_geom::paper::{Group, Item, MAX_IMAGE_PIXELS, ObjectKind, Picture, Pictures};
+use orbe_geom::pixel_grid::{GridWindow, PixelGrid};
+use orbe_geom::title_block::CellKind;
+use orbe_render::sheet_image;
 
 use crate::Session;
 use crate::drawing_picture::ViewPictures;
@@ -70,7 +70,7 @@ fn logos(d: &Drawing, sheet: u64) -> Vec<Logo<'_>> {
     let Some(layout) = border.layout(&record.sheet).ok().and_then(|on_sheet| block.layout(&on_sheet).ok()) else { return Vec::new() };
     let placements: BTreeSet<u64> = on_sheet(d, sheet).map(|place| place.id).collect();
     let mut sources = (1u64..).filter(|source| !placements.contains(source));
-    let logo = |(cell, placed): (&solidcraft_geom::title_block::Cell, &solidcraft_geom::title_block::CellLayout)| {
+    let logo = |(cell, placed): (&orbe_geom::title_block::Cell, &orbe_geom::title_block::CellLayout)| {
         let CellKind::Text(text) = &cell.kind else { return None };
         let file = d.images.by_id(text.image?)?;
         Some(Logo { source: sources.next()?, file, rect: fitted(placed.value_box, file.pixels) })

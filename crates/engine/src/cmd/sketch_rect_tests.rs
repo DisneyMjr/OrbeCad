@@ -2,7 +2,7 @@
 //! over-constrained (dragging, dimensioning, pinning the centre, making them square).
 
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 
 use crate::Session;
 
@@ -121,7 +121,7 @@ fn center_rectangle_draws_both_diagonals_like_fusion() {
 
 // ---- Edge Center Rectangle -------------------------------------------------------------
 
-fn active(s: &Session) -> solidcraft_sketch::Sketch {
+fn active(s: &Session) -> orbe_sketch::Sketch {
     s.model.state().sketch(s.active_sketch.unwrap()).unwrap().sketch.clone()
 }
 
@@ -233,7 +233,7 @@ fn edge_center_rectangle_snaps_to_a_line_midpoint() {
     assert!(near(c[1].0 - c[0].0, c[1].1 - c[0].1), "{c:?}");
     assert_eq!(profile(&s).0, 1, "the rectangle is one closed profile");
     let sk = active(&s);
-    assert_eq!(sk.curves.iter().filter(|c| matches!(c.kind, solidcraft_sketch::CurveKind::Line { .. })).count(), 5);
+    assert_eq!(sk.curves.iter().filter(|c| matches!(c.kind, orbe_sketch::CurveKind::Line { .. })).count(), 5);
     assert_ne!(run(&mut s, "sketch.inspect", json!({}))["status"], "conflict");
 }
 

@@ -4,7 +4,7 @@
 
 use egui::pos2;
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 
 use crate::context_menu::{self, Target};
 use crate::scenario::Harness;
@@ -19,7 +19,7 @@ fn harness() -> Harness {
 }
 
 /// The one plane of the section (origin, normal).
-fn only_cut(h: &Harness) -> (solidcore_record::Vec3, solidcore_record::Vec3) {
+fn only_cut(h: &Harness) -> (orbecore_record::Vec3, orbecore_record::Vec3) {
     let [c] = h.app.session.section[..] else { panic!("one section plane: {:?}", h.app.session.section) };
     (c.origin, c.normal)
 }
@@ -74,7 +74,7 @@ fn the_eye_hides_and_shows_the_section_and_delete_removes_it() {
     assert!(crate::scenario::handle_at("row:Section 1").is_none(), "a deleted section leaves the browser");
 }
 
-fn ids(planes: &[solidcraft_engine::SectionPlane]) -> Vec<u64> {
+fn ids(planes: &[orbe_engine::SectionPlane]) -> Vec<u64> {
     planes.iter().map(|c| c.id).collect()
 }
 
@@ -86,7 +86,7 @@ fn the_folder_eye_stays_with_its_design() {
     corner(&mut h);
     click(&mut h, "eye:Analysis");
     assert_eq!(h.app.session.section_folder, Some(vec![1, 2]));
-    crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+    crate::documents::open_tab(&mut h.app, orbe_engine::Session::default()).unwrap();
     h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
     h.app.run("inspect.section", json!({"plane": "XY", "at": 5})).unwrap();
     h.frames(3);
@@ -137,7 +137,7 @@ fn edit_opens_the_section_dialog() {
     assert!(h.app.dialog.is_some(), "the Section Analysis dialog opens");
 }
 
-fn section_dialog(h: &Harness) -> (String, bool, Vec<solidcraft_engine::Sel>) {
+fn section_dialog(h: &Harness) -> (String, bool, Vec<orbe_engine::Sel>) {
     let d = h.app.dialog.as_ref().expect("the Section Analysis dialog");
     let crate::dialogs::Kind::Section { offset, flip, .. } = &d.kind else { panic!("not the section dialog: {:?}", d.kind) };
     (offset.clone(), *flip, d.inputs.first().map(|i| i.items.clone()).unwrap_or_default())
@@ -157,7 +157,7 @@ fn edit_starts_from_the_section_as_it_was_left() {
     let mut h = harness();
     h.app.preferences.viewport_section_status = false;
     h.app.run("solid.box", json!({"length":40,"width":30,"height":20})).unwrap();
-    h.app.session.selection = vec![solidcraft_engine::Sel::Plane { name: "XY".into() }];
+    h.app.session.selection = vec![orbe_engine::Sel::Plane { name: "XY".into() }];
     h.app.start("inspect.section");
     if let Some(crate::dialogs::Kind::Section { offset, .. }) = h.app.dialog.as_mut().map(|d| &mut d.kind) {
         *offset = "12 mm".into();
@@ -179,7 +179,7 @@ fn edit_starts_from_the_section_as_it_was_left() {
     menu(&mut h, 1, "Edit Section Analysis");
     let (offset, flip, plane) = section_dialog(&h);
     assert_eq!((offset.as_str(), flip), ("12 mm", false));
-    assert_eq!(plane, vec![solidcraft_engine::Sel::Plane { name: "XY".into() }]);
+    assert_eq!(plane, vec![orbe_engine::Sel::Plane { name: "XY".into() }]);
     crate::dialogs::cancel(&mut h.app);
     h.frames(2);
 
@@ -206,7 +206,7 @@ fn edit_starts_from_the_section_as_it_was_left() {
 fn the_hatch_option_carries_through_the_section() {
     let mut h = harness();
     h.app.run("solid.box", json!({"length":40,"width":30,"height":20})).unwrap();
-    h.app.session.selection = vec![solidcraft_engine::Sel::Plane { name: "XY".into() }];
+    h.app.session.selection = vec![orbe_engine::Sel::Plane { name: "XY".into() }];
     h.app.start("inspect.section");
     assert!(crate::viewport::section_hatch(&h.app), "a new section is hatched");
     if let Some(crate::dialogs::Kind::Section { hatch, .. }) = h.app.dialog.as_mut().map(|d| &mut d.kind) {
@@ -317,7 +317,7 @@ fn section_ribbon_toggle_and_setting_edit_have_separate_intent_and_compatibility
 /// tip reaches the cut (#11423). A plane picked afterwards takes the arrow over.
 #[test]
 fn a_section_reopened_from_its_geometry_keeps_its_drag_arrow() {
-    use solidcraft_engine::doc::expr::Kind as ValueKind;
+    use orbe_engine::doc::expr::Kind as ValueKind;
     for params in [
         json!({"plane":"XY","at":-25.4,"flip":true}),
         json!({"plane":{"origin":[7,-12,4],"normal":[-3,-4,0]},"offset":5}),
@@ -341,7 +341,7 @@ fn a_section_reopened_from_its_geometry_keeps_its_drag_arrow() {
         assert!(dir.cross(cut.1).len() < 1e-9, "{params}: the arrow runs along the cut's normal: {dir:?} vs {:?}", cut.1);
 
         let mut d = h.app.dialog.take().unwrap();
-        d.pick(&h.app.session, solidcraft_engine::Sel::Plane { name: "XZ".into() });
+        d.pick(&h.app.session, orbe_engine::Sel::Plane { name: "XZ".into() });
         let (_, dir) = crate::canvas::anchor(&h.app, &d).unwrap_or_else(|| panic!("{params}: no arrow on the picked plane"));
         assert!(dir.is_some_and(|n| (n.y.abs() - 1.0).abs() < 1e-9), "{params}: the picked plane's arrow: {dir:?}");
     }
@@ -386,7 +386,7 @@ fn a_plane_made_in_the_dialog_reopens_from_its_draft_with_the_status_item_on() {
     menu_at(&mut h, [20.0, 15.0, 20.0]);
     pick(&mut h, "Section View");
     let face = section_dialog(&h).2;
-    assert!(matches!(face[..], [solidcraft_engine::Sel::Face { .. }]), "{face:?}");
+    assert!(matches!(face[..], [orbe_engine::Sel::Face { .. }]), "{face:?}");
     set_offset(&mut h, "7 mm");
     ok(&mut h);
     assert!((only_cut(&h).0.z - 13.0).abs() < 1e-9, "{:?}", only_cut(&h));
@@ -408,7 +408,7 @@ fn a_plane_made_in_the_dialog_reopens_from_its_draft_with_the_status_item_on() {
 fn box_in_view() -> Harness {
     let mut h = harness();
     h.app.run("solid.box", json!({"length": 40, "width": 30, "height": 20})).unwrap();
-    h.app.cam = solidcraft_engine::view::home_camera(&h.app.session).unwrap();
+    h.app.cam = orbe_engine::view::home_camera(&h.app.session).unwrap();
     h.frames(3);
     h
 }
@@ -448,16 +448,16 @@ fn section_view_on_a_face_starts_a_section_on_its_plane() {
     pick(&mut h, "Section View");
     let (offset, flip, plane) = section_dialog(&h);
     assert_eq!((offset.as_str(), flip), ("0 mm", false));
-    assert!(matches!(plane[..], [solidcraft_engine::Sel::Face { .. }]), "{plane:?}");
+    assert!(matches!(plane[..], [orbe_engine::Sel::Face { .. }]), "{plane:?}");
     assert!(matches!(h.app.dialog.as_ref().map(|d| &d.kind), Some(crate::dialogs::Kind::Section { add: false, .. })));
     let preview = crate::viewport::section_planes(&h.app);
     let [cut] = preview[..] else { panic!("one plane: {preview:?}") };
-    assert!((cut.normal - solidcore_record::Vec3::Z).len() < 1e-9 && (cut.origin.z - 20.0).abs() < 1e-9, "the top face's outward plane: {cut:?}");
+    assert!((cut.normal - orbecore_record::Vec3::Z).len() < 1e-9 && (cut.origin.z - 20.0).abs() < 1e-9, "the top face's outward plane: {cut:?}");
     // The arrow dragged down into the box: a positive distance, the cut where it was let go.
     h.step(&json!({"drag": [{"handle": "arrow"}, {"world": [20, 15, 12]}]})).unwrap();
     h.frames(2);
     let (offset, ..) = section_dialog(&h);
-    let dragged = crate::length_input::eval(&h.app.session.doc, &offset, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+    let dragged = crate::length_input::eval(&h.app.session.doc, &offset, orbe_engine::doc::expr::Kind::Length).unwrap();
     assert!((dragged - 8.0).abs() < 1.0, "dragged 8 mm in: {offset}");
     let [cut] = crate::viewport::section_planes(&h.app)[..] else { panic!("one plane") };
     assert!((cut.origin.z - (20.0 - dragged)).abs() < 1e-9, "{cut:?}");
@@ -468,7 +468,7 @@ fn section_view_on_a_face_starts_a_section_on_its_plane() {
     assert!((tip.x - at[0] as f32).abs() < 2.0 && (tip.y - at[1] as f32).abs() < 2.0, "the arrow's tip sits on the cut: {tip:?} {at:?}");
     ok(&mut h);
     let (origin, normal) = only_cut(&h);
-    assert!((normal - solidcore_record::Vec3::Z).len() < 1e-9 && (origin.z - 15.0).abs() < 1e-9, "{origin:?} {normal:?}");
+    assert!((normal - orbecore_record::Vec3::Z).len() < 1e-9 && (origin.z - 15.0).abs() < 1e-9, "{origin:?} {normal:?}");
 }
 
 /// With a section on, Section View on another face adds that face's plane to it: the dialog
@@ -494,8 +494,8 @@ fn section_view_adds_a_face_plane_to_the_section_on_show() {
         "at the end face, the first cut stays as it was: {preview:?}"
     );
     let cam = h.app.cam;
-    let picture = |planes: &[solidcraft_engine::SectionPlane]| {
-        solidcraft_viewport::render(&solidcraft_engine::view::scene_with_section(&h.app.session, &cam, planes).unwrap(), &cam, 200, 140).rgba
+    let picture = |planes: &[orbe_engine::SectionPlane]| {
+        orbe_viewport::render(&orbe_engine::view::scene_with_section(&h.app.session, &cam, planes).unwrap(), &cam, 200, 140).rgba
     };
     assert!(picture(&preview) == picture(&h.app.session.section), "a plane added at 0 changes the picture");
     assert!(!crate::viewport::section_hatch(&h.app), "the preview keeps the section plain");
@@ -507,14 +507,14 @@ fn section_view_adds_a_face_plane_to_the_section_on_show() {
     ok(&mut h);
     let planes: Vec<_> = h.app.session.section.iter().map(|c| (c.id, c.normal)).collect();
     assert_eq!(planes.len(), 2, "{planes:?}");
-    assert!((planes[1].1 - solidcore_record::Vec3::X).len() < 1e-9 && (h.app.session.section[1].origin.x - 20.0).abs() < 1e-9, "{planes:?}");
+    assert!((planes[1].1 - orbecore_record::Vec3::X).len() < 1e-9 && (h.app.session.section[1].origin.x - 20.0).abs() < 1e-9, "{planes:?}");
     assert!(!h.app.session.section_hatch, "a plain section stays plain");
     assert!(hidden(&h.app.session.section, [30.0, 20.0, 10.0]) && !hidden(&h.app.session.section, [10.0, 20.0, 10.0]));
 }
 
 /// Whether a section of `planes` hides the world point `p`: some plane does.
-fn hidden(planes: &[solidcraft_engine::SectionPlane], p: [f64; 3]) -> bool {
-    let p = solidcore_record::Vec3::new(p[0], p[1], p[2]);
+fn hidden(planes: &[orbe_engine::SectionPlane], p: [f64; 3]) -> bool {
+    let p = orbecore_record::Vec3::new(p[0], p[1], p[2]);
     !planes.iter().all(|c| c.keeps(p, 0.0))
 }
 
@@ -555,10 +555,10 @@ fn each_plane_flips_on_its_own() {
     h.frames(2);
     let preview = crate::viewport::section_planes(&h.app);
     assert_eq!(preview[0], planes[0], "the first plane keeps its side");
-    assert!((preview[1].normal + solidcore_record::Vec3::X).len() < 1e-9 && (preview[1].origin.x - 22.0).abs() < 1e-9, "{preview:?}");
+    assert!((preview[1].normal + orbecore_record::Vec3::X).len() < 1e-9 && (preview[1].origin.x - 22.0).abs() < 1e-9, "{preview:?}");
     ok(&mut h);
     let after = h.app.session.section.clone();
-    assert!(after[0] == planes[0] && (after[1].normal + solidcore_record::Vec3::X).len() < 1e-9, "{after:?}");
+    assert!(after[0] == planes[0] && (after[1].normal + orbecore_record::Vec3::X).len() < 1e-9, "{after:?}");
     assert!(!hidden(&after, [30.0, 20.0, 10.0]) && hidden(&after, [10.0, 20.0, 10.0]) && hidden(&after, [30.0, 5.0, 10.0]));
     // Editing the first plane opens it unflipped, as it was left.
     menu(&mut h, 1, "Edit Section Analysis");
@@ -589,7 +589,7 @@ fn each_plane_has_its_own_row() {
 
     // One eye hides its plane alone.
     click(&mut h, "eye:Section 2");
-    let ids = |planes: &[solidcraft_engine::SectionPlane]| planes.iter().map(|c| c.id).collect::<Vec<_>>();
+    let ids = |planes: &[orbe_engine::SectionPlane]| planes.iter().map(|c| c.id).collect::<Vec<_>>();
     assert_eq!((ids(&h.app.session.section), ids(&h.app.session.section_hidden)), (vec![1], vec![2]));
     assert!(crate::scenario::handle_at("row:Section 2").is_some(), "a hidden plane keeps its row");
     click(&mut h, "eye:Section 2");
@@ -675,7 +675,7 @@ fn section_view_cuts_on_the_face_right_clicked() {
     let mut h = harness();
     h.app.run("solid.box", json!({"length": 40, "width": 30, "height": 20})).unwrap();
     h.app.run("solid.cylinder", json!({"base": [28, 15, 0], "radius": 5, "height": 20, "operation": "cut"})).unwrap();
-    h.app.cam = solidcraft_engine::view::home_camera(&h.app.session).unwrap();
+    h.app.cam = orbe_engine::view::home_camera(&h.app.session).unwrap();
     h.frames(3);
     let face_at = |h: &mut Harness, at: [f64; 3]| {
         menu_at(h, at);
@@ -684,16 +684,16 @@ fn section_view_cuts_on_the_face_right_clicked() {
         face
     };
     let (hole, top, front) = (face_at(&mut h, [24.47, 18.53, 18.0]), face_at(&mut h, [10.0, 8.0, 20.0]), face_at(&mut h, [12.0, 0.0, 5.0]));
-    let section_face = |h: &mut Harness, selection: &[&solidcraft_engine::Sel], at: [f64; 3]| {
+    let section_face = |h: &mut Harness, selection: &[&orbe_engine::Sel], at: [f64; 3]| {
         h.app.session.selection = selection.iter().map(|s| (*s).clone()).collect();
         let labels = menu_at(h, at);
         assert_eq!(h.app.session.selection.len(), selection.len(), "the right-click keeps the selection");
         let items = context_menu::items(&h.app, &Target::Viewport);
         let item = items.iter().find(|i| i.id == "ui.sectionView");
-        (labels, item.and_then(|i| i.params.as_ref().and_then(|p| serde_json::from_value::<solidcraft_engine::Sel>(p["face"].clone()).ok())))
+        (labels, item.and_then(|i| i.params.as_ref().and_then(|p| serde_json::from_value::<orbe_engine::Sel>(p["face"].clone()).ok())))
     };
-    let index = |s: &solidcraft_engine::Sel| match s {
-        solidcraft_engine::Sel::Face { index, .. } => *index,
+    let index = |s: &orbe_engine::Sel| match s {
+        orbe_engine::Sel::Face { index, .. } => *index,
         _ => usize::MAX,
     };
     let (labels, face) = section_face(&mut h, &[&hole, &top], [10.0, 8.0, 20.0]);
@@ -760,7 +760,7 @@ fn edit_moves_one_plane_of_several() {
     assert!(matches!(h.app.dialog.as_ref().map(|d| &d.kind), Some(crate::dialogs::Kind::Section { edit: Some(2), .. })));
     assert_eq!((h.app.session.section.len(), h.app.session.section_hidden.len()), (1, 1), "opening the dialog changes nothing");
     if let Some(d) = h.app.dialog.as_mut() {
-        d.inputs[0].items = vec![solidcraft_engine::Sel::Plane { name: "YZ".into() }];
+        d.inputs[0].items = vec![orbe_engine::Sel::Plane { name: "YZ".into() }];
     }
     set_offset(&mut h, "-25 mm");
     ok(&mut h);
@@ -777,7 +777,7 @@ fn edit_moves_one_plane_of_several() {
 fn section_view_is_not_offered_on_a_curved_face() {
     let mut h = harness();
     h.app.run("solid.cylinder", json!({"base": [0, 0, 0], "radius": 10, "height": 20})).unwrap();
-    h.app.cam = solidcraft_engine::view::home_camera(&h.app.session).unwrap();
+    h.app.cam = orbe_engine::view::home_camera(&h.app.session).unwrap();
     h.frames(3);
     let side = menu_at(&mut h, [10.0 * 0.6, -10.0 * 0.8, 10.0]);
     assert!(side.iter().any(|l| l == "Press Pull") && !side.iter().any(|l| l == "Section View"), "the face's menu, without it: {side:?}");
@@ -841,7 +841,7 @@ fn hiding_a_plane_leaves_the_others_hatch() {
     assert_eq!(crate::viewport::section_clip(&h.app).1[..2], [0, 1]);
     click(&mut h, "eye:Section 1");
     assert_eq!(crate::viewport::section_clip(&h.app).1[0], 1, "Section 2 keeps its hatch");
-    let scene = solidcraft_engine::view::scene_with_section(&h.app.session, &h.app.cam, &h.app.session.section).unwrap();
+    let scene = orbe_engine::view::scene_with_section(&h.app.session, &h.app.cam, &h.app.session.section).unwrap();
     assert_eq!(scene.clip_hatch, [1]);
 }
 

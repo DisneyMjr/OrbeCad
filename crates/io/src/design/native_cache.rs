@@ -1,14 +1,14 @@
 //! The model cache: a design's evaluated timeline (every feature's result and the state after
 //! it, [`SavedModel`]), saved with it so opening need not evaluate it again. Bodies use
-//! SolidCraft's exact native B-rep encoding (a mesh body, its own triangles); the key ties the
+//! OrbeCad's exact native B-rep encoding (a mesh body, its own triangles); the key ties the
 //! cache to the exact document, and to the source, platform and geometry kernel that computed it
 //! (docs/design-container.md).
 use super::*;
 use sha2::{Digest, Sha256};
-use solidcraft_doc::{ModelState, SavedModel};
+use orbe_doc::{ModelState, SavedModel};
 
-const FORMAT: &str = "solidcraft-model-cache/10";
-const PRODUCER: &str = "solidcraft-truck-adapter/4";
+const FORMAT: &str = "orbe-model-cache/10";
+const PRODUCER: &str = "orbe-truck-adapter/4";
 const MANIFEST: &str = "cache/model.json";
 const PAYLOAD: &str = "cache/bodies.bin";
 /// Body records (a placed copy is one record; its part is stored once).
@@ -27,7 +27,7 @@ pub(super) fn max_manifest() -> usize {
 
 /// The build that wrote a cache (recorded; earlier builds read only their own caches).
 fn build() -> String {
-    format!("{}/{}-{}", env!("SOLIDCRAFT_SOURCE_COMMIT"), std::env::consts::ARCH, std::env::consts::OS)
+    format!("{}/{}-{}", env!("ORBE_SOURCE_COMMIT"), std::env::consts::ARCH, std::env::consts::OS)
 }
 
 /// What computed a cache: the same evaluation source (build.rs), compiled for the same platform,
@@ -35,13 +35,13 @@ fn build() -> String {
 /// that source as it was (only the interface or the commands changed) reads the caches of the
 /// build before it; one that changed it (a kernel fix, the codec) evaluates the design again.
 fn evaluation() -> String {
-    format!("{}/{}-{}", env!("SOLIDCRAFT_EVALUATION_SOURCE"), std::env::consts::ARCH, std::env::consts::OS)
+    format!("{}/{}-{}", env!("ORBE_EVALUATION_SOURCE"), std::env::consts::ARCH, std::env::consts::OS)
 }
 
 /// The geometry kernel that computed a cache. A cache another kernel wrote (the C++ SMLib, which
 /// earlier builds could run on) is not this build's result: the kernels differ in tolerances and in
 /// what they refuse, so a design opened from it evaluates again.
-pub(super) const KERNEL: &str = "solidcore";
+pub(super) const KERNEL: &str = "orbecore";
 
 pub(super) fn identity() -> Value {
     json!([FORMAT, PRODUCER, env!("CARGO_PKG_VERSION"), build()])
@@ -171,7 +171,7 @@ const MAX_MESH_HEADER: usize = 16 << 20;
 
 /// A mesh body's slice: the tag, the header's length (u32) and the header (JSON: the counts,
 /// colour and paint), then each vertex as three f64 and each triangle as three u32, little-endian.
-fn encode_mesh_body(body: &solidcraft_kernel::Body) -> Option<Vec<u8>> {
+fn encode_mesh_body(body: &orbe_kernel::Body) -> Option<Vec<u8>> {
     let (positions, triangles) = body.triangle_mesh()?;
     let normals = body.triangle_corner_normals()?;
     let header =
@@ -209,7 +209,7 @@ fn encode_mesh_body(body: &solidcraft_kernel::Body) -> Option<Vec<u8>> {
 }
 
 /// The mesh body of a slice [`encode_mesh_body`] wrote; `None` for anything else.
-fn decode_mesh_body(bytes: &[u8]) -> Option<solidcraft_kernel::Body> {
+fn decode_mesh_body(bytes: &[u8]) -> Option<orbe_kernel::Body> {
     let rest = bytes.strip_prefix(MESH_TAG.as_slice())?;
     let (length, rest) = rest.split_first_chunk::<4>()?;
     let length = usize::try_from(u32::from_le_bytes(*length)).ok().filter(|n| *n <= MAX_MESH_HEADER)?;
@@ -221,7 +221,7 @@ fn decode_mesh_body(bytes: &[u8]) -> Option<solidcraft_kernel::Body> {
     if normals != 0 && normals != triangles {
         return None;
     }
-    if triangles > solidcraft_kernel::MAX_TRIANGLES {
+    if triangles > orbe_kernel::MAX_TRIANGLES {
         return None;
     }
     // The counts must account for every byte, so nothing is allocated for data that is not there.
@@ -234,51 +234,51 @@ fn decode_mesh_body(bytes: &[u8]) -> Option<solidcraft_kernel::Body> {
     let (corners, shading) = rest.split_at_checked(triangles.checked_mul(12)?)?;
     let f64_at = |c: &[u8], at: usize| c.get(at..at + 8)?.try_into().ok().map(f64::from_le_bytes);
     let u32_at = |c: &[u8], at: usize| c.get(at..at + 4)?.try_into().ok().map(u32::from_le_bytes);
-    let positions: Vec<solidcore_record::Vec3> = coordinates
+    let positions: Vec<orbecore_record::Vec3> = coordinates
         .as_chunks::<24>()
         .0
         .iter()
-        .map(|c| Some(solidcore_record::Vec3::new(f64_at(c, 0)?, f64_at(c, 8)?, f64_at(c, 16)?)))
+        .map(|c| Some(orbecore_record::Vec3::new(f64_at(c, 0)?, f64_at(c, 8)?, f64_at(c, 16)?)))
         .collect::<Option<_>>()?;
     let triangles: Vec<[u32; 3]> =
         corners.as_chunks::<12>().0.iter().map(|c| Some([u32_at(c, 0)?, u32_at(c, 4)?, u32_at(c, 8)?])).collect::<Option<_>>()?;
-    let normals: Vec<[solidcore_record::Vec3; 3]> = shading
+    let normals: Vec<[orbecore_record::Vec3; 3]> = shading
         .as_chunks::<72>()
         .0
         .iter()
         .map(|c| {
-            let n = |offset| Some(solidcore_record::Vec3::new(f64_at(c, offset)?, f64_at(c, offset + 8)?, f64_at(c, offset + 16)?));
+            let n = |offset| Some(orbecore_record::Vec3::new(f64_at(c, offset)?, f64_at(c, offset + 8)?, f64_at(c, offset + 16)?));
             Some([n(0)?, n(24)?, n(48)?])
         })
         .collect::<Option<_>>()?;
     let color: Option<[f32; 3]> = serde_json::from_value(header.get("color").cloned().unwrap_or(Value::Null)).ok()?;
-    let paint: Option<solidcraft_kernel::Paint> = serde_json::from_value(header.get("paint").cloned().unwrap_or(Value::Null)).ok()?;
+    let paint: Option<orbe_kernel::Paint> = serde_json::from_value(header.get("paint").cloned().unwrap_or(Value::Null)).ok()?;
     if color.is_some_and(|c| c.iter().any(|x| !x.is_finite())) {
         return None;
     }
-    Some(solidcraft_kernel::mesh_body_with_normals(&positions, &triangles, &normals).ok()?.with_color(color).with_paint(paint))
+    Some(orbe_kernel::mesh_body_with_normals(&positions, &triangles, &normals).ok()?.with_color(color).with_paint(paint))
 }
 
 /// A mesh body decoded is the one encoded: the same vertices, bit for bit, the same triangles,
 /// colour and paint.
-fn same_mesh(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> bool {
+fn same_mesh(a: &orbe_kernel::Body, b: &orbe_kernel::Body) -> bool {
     let (Some((pa, ta)), Some((pb, tb))) = (a.triangle_mesh(), b.triangle_mesh()) else { return false };
-    let bits = |p: &[solidcore_record::Vec3]| p.iter().map(|v| [v.x.to_bits(), v.y.to_bits(), v.z.to_bits()]).collect::<Vec<_>>();
-    let normals = |body: &solidcraft_kernel::Body| {
+    let bits = |p: &[orbecore_record::Vec3]| p.iter().map(|v| [v.x.to_bits(), v.y.to_bits(), v.z.to_bits()]).collect::<Vec<_>>();
+    let normals = |body: &orbe_kernel::Body| {
         body.triangle_corner_normals().unwrap_or_default().iter().flatten().map(|n| [n.x.to_bits(), n.y.to_bits(), n.z.to_bits()]).collect::<Vec<_>>()
     };
     ta == tb && bits(pa) == bits(pb) && normals(a) == normals(b) && a.color() == b.color() && a.paint() == b.paint()
 }
 
 /// A body of the cache's payload, mesh or B-rep by the slice's tag.
-fn decode_cached_body(bytes: &[u8]) -> Option<solidcraft_kernel::Body> {
-    if bytes.starts_with(MESH_TAG) { decode_mesh_body(bytes) } else { solidcraft_kernel::decode_native_body(bytes).ok() }
+fn decode_cached_body(bytes: &[u8]) -> Option<orbe_kernel::Body> {
+    if bytes.starts_with(MESH_TAG) { decode_mesh_body(bytes) } else { orbe_kernel::decode_native_body(bytes).ok() }
 }
 
 impl Encoded {
     fn of(model: &SavedModel, document: &[u8]) -> Result<Self> {
         // What to encode: every body, and the part every placed copy shows.
-        let mut shares: Vec<solidcraft_kernel::DisplayShare> = Vec::new();
+        let mut shares: Vec<orbe_kernel::DisplayShare> = Vec::new();
         let mut share_index = std::collections::HashMap::new();
         let mut placed = Vec::with_capacity(model.bodies.len());
         for b in &model.bodies {
@@ -290,11 +290,11 @@ impl Encoded {
                 (part, t)
             }));
         }
-        let bodies: Vec<&solidcraft_kernel::Body> = model.bodies.iter().chain(shares.iter().map(|s| s.original())).collect();
+        let bodies: Vec<&orbe_kernel::Body> = model.bodies.iter().chain(shares.iter().map(|s| s.original())).collect();
         // A body is kept only when it decodes to itself: one the codec gave back with other
         // topology (two loose vertices more on a pattern copy cut by an extrude) would open as
         // another body. Then the model isn't kept, and opening the design evaluates it.
-        let encoded = solidcraft_kernel::map_on_threads(&bodies, 16, |b| {
+        let encoded = orbe_kernel::map_on_threads(&bodies, 16, |b| {
             if b.is_mesh() {
                 let Some(bytes) = encode_mesh_body(b) else {
                     return Err("mesh body could not be encoded".into());
@@ -307,8 +307,8 @@ impl Encoded {
                 }
                 return Ok(bytes);
             }
-            let bytes = solidcraft_kernel::encode_native_body(b).map_err(|e| format!("native body encoding failed: {e}"))?;
-            let back = solidcraft_kernel::decode_native_body(&bytes).map_err(|e| format!("native body decoding failed: {e}"))?;
+            let bytes = orbe_kernel::encode_native_body(b).map_err(|e| format!("native body encoding failed: {e}"))?;
+            let back = orbe_kernel::decode_native_body(&bytes).map_err(|e| format!("native body decoding failed: {e}"))?;
             let (fa, ea, va, sa) = (b.face_count(), b.edge_count(), b.vertex_count(), b.shell_count());
             let (fb, eb, vb, sb) = (back.face_count(), back.edge_count(), back.vertex_count(), back.shell_count());
             if (fa, ea, va, sa) != (fb, eb, vb, sb) {
@@ -486,7 +486,7 @@ fn current(manifest: &Value, document: &[u8]) -> bool {
         && is("evaluation", &evaluation())
         && is("kernel", KERNEL)
         && is("document", &digest(document))
-        && source_trusted(env!("SOLIDCRAFT_EVALUATION_SOURCE"), cfg!(any(test, feature = "trust-unknown-source")))
+        && source_trusted(env!("ORBE_EVALUATION_SOURCE"), cfg!(any(test, feature = "trust-unknown-source")))
 }
 
 #[cfg(test)]
@@ -550,7 +550,7 @@ fn read_geometry<R: Read + Seek>(reader: &mut PackageReader<R>, document: &[u8],
     if end != data.len() {
         return Err(invalid("trailing cached data"));
     }
-    let decoded = solidcraft_kernel::map_on_threads(&parts, 16, |bytes| decode_cached_body(bytes));
+    let decoded = orbe_kernel::map_on_threads(&parts, 16, |bytes| decode_cached_body(bytes));
     let unique = decoded.into_iter().map(Option::flatten).collect::<Option<Vec<_>>>().ok_or_else(|| invalid("cached body"))?;
     let body = |v: Option<&Value>| unique.get(count(v)?).ok_or_else(|| invalid("cached body index"));
     let shares = manifest
@@ -559,7 +559,7 @@ fn read_geometry<R: Read + Seek>(reader: &mut PackageReader<R>, document: &[u8],
         .filter(|s| s.len() <= MAX_UNIQUE)
         .ok_or_else(|| invalid("cached shares"))?
         .iter()
-        .map(|i| Ok(solidcraft_kernel::DisplayShare::new(body(Some(i))?.clone())))
+        .map(|i| Ok(orbe_kernel::DisplayShare::new(body(Some(i))?.clone())))
         .collect::<Result<Vec<_>>>()?;
     let table = manifest
         .get("bodies")
@@ -594,7 +594,7 @@ fn matrix_of(numbers: &[f64]) -> Result<[[f64; 4]; 4]> {
 
 pub(super) fn geometry_preview(document: &[u8], model: &SavedModel) -> Result<DesignPreview> {
     let doc = Document::from_json(std::str::from_utf8(document).map_err(invalid)?)?;
-    let world = solidcraft_doc::world_state(&doc, &*model.final_state()?)?;
+    let world = orbe_doc::world_state(&doc, &*model.final_state()?)?;
     let mut preview = DesignPreview::default();
     let mut triangles = 0usize;
     let mut display_bytes = 0usize;
@@ -613,7 +613,7 @@ pub(super) fn geometry_preview(document: &[u8], model: &SavedModel) -> Result<De
         let (positions, faces) = match entry.body.triangle_mesh() {
             Some(own) => own,
             None => {
-                made = solidcraft_kernel::native_preview_mesh(&entry.body, detail, &mut work).map_err(invalid)?;
+                made = orbe_kernel::native_preview_mesh(&entry.body, detail, &mut work).map_err(invalid)?;
                 (made.positions.as_slice(), made.triangles.as_slice())
             }
         };

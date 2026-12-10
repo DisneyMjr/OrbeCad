@@ -1,1 +1,1 @@
-| assets/locales/pending/measure-dual-units.json | SolidCraft contributors | Original dual measurement option translations | MIT OR Apache-2.0 |
+| assets/locales/pending/measure-dual-units.json | OrbeCad contributors | Original dual measurement option translations | MIT OR Apache-2.0 |

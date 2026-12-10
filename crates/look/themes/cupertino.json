@@ -1,6 +1,6 @@
 {
   "order": 90,
-  "provenance": "Original SolidCraft theme",
+  "provenance": "Original OrbeCad theme",
   "base": "light",
   "accepts_accent": true,
   "colors": {
@@ -192,7 +192,7 @@
     "viewport_top": "#f5f5f7",
     "warning": "#ad7400"
   },
-  "format": "solidcraft-theme/1",
+  "format": "orbe-theme/1",
   "name": "Cupertino",
   "radii": {
     "radius_sm": 6,

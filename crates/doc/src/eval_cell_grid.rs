@@ -1,10 +1,10 @@
-//! The cell grid feature (#14044): solidcore plans the cells over the sketch's profiles, each cell
+//! The cell grid feature (#14044): orbecore plans the cells over the sketch's profiles, each cell
 //! becomes a prism along the sketch normal, and the prisms, apart from each other by the web,
 //! are one tool: the targets are cut once, not once per cell. Raised cells are one tool for each
 //! set of target bodies they meet, so a cell joins only the bodies it touches.
 
 use super::*;
-use solidcore_record::cell_grid::CellGridSpec;
+use orbecore_record::cell_grid::CellGridSpec;
 
 /// The most cells one grid cuts. The cut still takes time that grows faster than the cell count
 /// (release, i7-8809G, square cells through a 3 mm plate: 256 cells 6 s, 506 cells 22 s, 992 cells
@@ -12,16 +12,16 @@ use solidcore_record::cell_grid::CellGridSpec;
 /// record takes at most 1024 shells, so a bigger grid fails whatever the time: 1482 cells ended in
 /// "shell count". The cap stays under that limit, so the refusal names the count and the cap.
 pub const MAX_CUT_CELLS: usize = 1000;
-const _: () = assert!(MAX_CUT_CELLS < solidcore_record::brep::MAX_SHELLS, "one shell per cell must fit the record");
+const _: () = assert!(MAX_CUT_CELLS < orbecore_record::brep::MAX_SHELLS, "one shell per cell must fit the record");
 
 /// Past this many cells the cut takes noticeable time, and the feature says so.
 pub const SLOW_CUT_CELLS: usize = 100;
 
 /// The kernel's refusal of a cell grid, in its own words (as the kernel's error carried them
 /// before the router).
-fn refused(e: solidcraft_kernel::KernelError) -> DocError {
+fn refused(e: orbe_kernel::KernelError) -> DocError {
     match e {
-        solidcraft_kernel::KernelError::Invalid(why) => DocError::Invalid(why),
+        orbe_kernel::KernelError::Invalid(why) => DocError::Invalid(why),
         e => DocError::Invalid(e.to_string()),
     }
 }
@@ -77,8 +77,8 @@ pub(crate) fn tools(
         st.sketch(sketch.0).ok_or_else(|| DocError::Unknown(format!("sketch {sketch} (it must come earlier in the timeline)")))?,
         f,
     )?;
-    let regions = solidcraft_sketch::merge_regions(&select_profiles(&ss, profiles)?);
-    let defaults = solidcraft_kernel::default_cell_grid();
+    let regions = orbe_sketch::merge_regions(&select_profiles(&ss, profiles)?);
+    let defaults = orbe_kernel::default_cell_grid();
     let sides = match sides {
         Some(e) => {
             let n = val(vals, e, Kind::Unitless)?;
@@ -125,8 +125,8 @@ pub(crate) fn tools(
             None => 0.0,
         },
     };
-    let loops: Vec<solidcore_record::Loop2> = regions.iter().flat_map(|r| r.loops().cloned()).collect();
-    let plan = solidcraft_kernel::plan_cell_grid(&loops, &spec).map_err(refused)?;
+    let loops: Vec<orbecore_record::Loop2> = regions.iter().flat_map(|r| r.loops().cloned()).collect();
+    let plan = orbe_kernel::plan_cell_grid(&loops, &spec).map_err(refused)?;
     if plan.cells.is_empty() {
         return Err(DocError::Invalid("no cell fits inside the profiles: use smaller cells, a thinner web or `clip: free`".into()));
     }
@@ -164,7 +164,7 @@ pub(crate) fn tools(
     extrude_within_reach([lo, hi])?;
     let mut tools: Vec<Traced> = Vec::new();
     for cell in &plan.cells {
-        let pieces = solidcraft_kernel::cell_regions(cell).map_err(refused)?;
+        let pieces = orbe_kernel::cell_regions(cell).map_err(refused)?;
         for region in &pieces {
             tools.extend(centered_extrude(&ss.plane, region, lo, hi, None, None, CapRoles::ByHeight, None)?);
         }

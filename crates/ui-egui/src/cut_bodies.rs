@@ -3,7 +3,7 @@
 //!
 //! A Revolve, Loft, Sweep or primitive window set to Cut lists every shown solid body with a
 //! checkbox. The ticks start as the bodies the Cut takes without the list (the shown scope,
-//! `solidcraft_engine::shown_scope`, else every listed body), and OK with the list untouched sends
+//! `orbe_engine::shown_scope`, else every listed body), and OK with the list untouched sends
 //! nothing, so the Cut does what it did before. Once the user changes a tick, OK sends the ticked
 //! bodies as the feature's `targets`, whichever component each is in. With every body in one
 //! component there is no list. Extrude has its own Target Bodies pick and is left alone. A feature
@@ -63,7 +63,7 @@ fn chosen(extra: &serde_json::Map<String, Value>) -> Option<Vec<String>> {
 
 /// The ticks of an untouched list: what the Cut takes without it.
 fn untouched(app: &SolveApp, list: &[(String, String)]) -> Vec<String> {
-    match solidcraft_engine::shown_scope(&app.session) {
+    match orbe_engine::shown_scope(&app.session) {
         Some(shown) => list.iter().map(|(body, _)| body.clone()).filter(|body| shown.contains(body)).collect(),
         None => list.iter().map(|(body, _)| body.clone()).collect(),
     }
@@ -119,7 +119,7 @@ pub(crate) fn scope(app: &SolveApp, d: &Dialog, cmds: &mut [(String, Value)]) ->
             continue;
         }
         if ticked.is_empty() {
-            return Err(solidcraft_ui_text::tr("dialog.no_cut_body").to_string());
+            return Err(orbe_ui_text::tr("dialog.no_cut_body").to_string());
         }
         if let Some(map) = p.as_object_mut() {
             map.insert("targets".into(), Value::from(ticked.clone()));

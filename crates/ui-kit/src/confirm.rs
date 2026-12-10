@@ -5,7 +5,7 @@ use super::{
     text::paint_text,
 };
 use egui::{Ui, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 thread_local! {
     /// Does the host let dialog buttons answer the first letter of their labels (#9841)?
@@ -146,7 +146,7 @@ impl<'a> Confirm<'a> {
                         } else {
                             crate::icons::paint_accented(ui.painter(), disc.shrink(t.space_8), self.icon, accent, 1.0);
                         }
-                        solidcraft_ui_registry::publish_rect("confirm:disc", disc);
+                        orbe_ui_registry::publish_rect("confirm:disc", disc);
                         ui.vertical(|ui| {
                             ui.set_width(ui.available_width().max(0.0));
                             let (heading, _) = ui.allocate_exact_size(vec2(ui.available_width().max(0.0), t.form_close_size), egui::Sense::hover());
@@ -160,8 +160,8 @@ impl<'a> Confirm<'a> {
                                 .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), self.title));
                             let response = super::icon_button_at(ui, close, "close", "Close");
                             closed = response.clicked();
-                            solidcraft_ui_registry::publish_target("dialog:close", response.rect);
-                            solidcraft_ui_registry::publish_rect("dialog:header", heading);
+                            orbe_ui_registry::publish_target("dialog:close", response.rect);
+                            orbe_ui_registry::publish_rect("dialog:header", heading);
                             message(ui);
                             if let Some(detail) = self.detail {
                                 super::list_frame(ui, "confirm_detail", |ui| {

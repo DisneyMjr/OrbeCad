@@ -68,7 +68,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let overlay = match p.get("overlay") {
         None | Some(Value::Null) | Some(Value::Bool(false)) => None,
         Some(Value::String(path)) if path.len() <= 4096 && std::path::Path::new(path).extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) => {
-            solidcraft_io::vfs::check(path).map_err(|e| crate::EngineError::Other(e.to_string()))?;
+            orbe_io::vfs::check(path).map_err(|e| crate::EngineError::Other(e.to_string()))?;
             Some(path.clone())
         }
         Some(_) => return Err(bad(CMD, "`overlay` is a .png file to write the overlay picture to")),
@@ -82,7 +82,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let model = silhouette::outline(s, &camera, wanted.as_deref(), rows)?;
 
     // The picture side: decode, crop, and find the part.
-    let bytes = solidcraft_io::vfs::read(reference, MAX_REFERENCE_BYTES).map_err(|e| bad(CMD, format!("{reference}: {e}")))?;
+    let bytes = orbe_io::vfs::read(reference, MAX_REFERENCE_BYTES).map_err(|e| bad(CMD, format!("{reference}: {e}")))?;
     let img = decode(&bytes)?;
     let img = apply_crop(img, p.get("crop_px"), p.get("crop_fraction"))?;
     let picture = if part_fills_crop {
@@ -122,8 +122,8 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad(CMD, "the overlay picture could not be made"));
         }
         // Checked again just before writing, as an export does.
-        solidcraft_io::vfs::check(&path).map_err(|e| crate::EngineError::Other(e.to_string()))?;
-        solidcraft_io::write_atomic(std::path::Path::new(&path), &png, false).map_err(|e| crate::EngineError::Other(format!("{path}: {e}")))?;
+        orbe_io::vfs::check(&path).map_err(|e| crate::EngineError::Other(e.to_string()))?;
+        orbe_io::write_atomic(std::path::Path::new(&path), &png, false).map_err(|e| crate::EngineError::Other(format!("{path}: {e}")))?;
         out["overlay"] = json!(path);
     }
     Ok(out)

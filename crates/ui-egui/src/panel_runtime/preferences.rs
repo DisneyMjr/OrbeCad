@@ -5,7 +5,7 @@ use std::io::{self, Write};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use solidcraft_engine::panels::*;
+use orbe_engine::panels::*;
 
 use super::*;
 
@@ -93,7 +93,7 @@ pub(super) fn merge_unread(kept: &mut Vec<UnreadEntry>, incoming: Vec<UnreadEntr
 /// Bytes an older build packed as base64 text: read once, canonical and within `max`; nothing
 /// writes them so again.
 fn legacy_packed(packed: &str, max: usize) -> Option<Vec<u8>> {
-    use solidcraft_engine::doc::canvas::{base64_decode, base64_encode};
+    use orbe_engine::doc::canvas::{base64_decode, base64_encode};
     if packed.len() > max.div_ceil(3) * 4 {
         return None;
     }
@@ -589,7 +589,7 @@ fn reset_notice(reset: &[String], preserved: bool) -> String {
     if reset.len() > SHOWN {
         names.push_str(&format!(", +{}", reset.len() - SHOWN));
     }
-    solidcraft_ui_text::format(
+    orbe_ui_text::format(
         if preserved { "prefs.panel_layout.reset_kept" } else { "prefs.panel_layout.reset" },
         &[("count", &reset.len().to_string()), ("names", &names)],
     )

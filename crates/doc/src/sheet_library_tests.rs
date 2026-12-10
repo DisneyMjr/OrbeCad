@@ -241,7 +241,7 @@ fn a_short_csv_pack_takes_the_default_rule_for_what_it_leaves_out() {
 
 #[test]
 fn a_newer_pack_is_read_for_what_this_version_knows_and_names_the_rest() {
-    let text = r#"{"format":"solidcraft-sheet-rules","version":3,"shop":"x","rules":[
+    let text = r#"{"format":"orbe-sheet-rules","version":3,"shop":"x","rules":[
         {"name":"A","thickness":"2 mm","k_factor":0.4,"bend_radius":"2 mm","min_flange":"8 mm","tolerance":{"plus":"0.1 mm"}}]}"#;
     let read = read(text.as_bytes()).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(read.version, 3);
@@ -257,7 +257,7 @@ fn refused(text: &str) -> String {
 }
 
 fn row(fields: &str) -> String {
-    format!(r#"{{"format":"solidcraft-sheet-rules","version":1,"rules":[{{"name":"R",{fields}}}]}}"#)
+    format!(r#"{{"format":"orbe-sheet-rules","version":1,"rules":[{{"name":"R",{fields}}}]}}"#)
 }
 
 #[test]
@@ -270,14 +270,14 @@ fn hostile_packs_are_refused_with_what_to_change() {
     let cases: Vec<(String, &str)> = vec![
         ("x".repeat(MAX_PACK_BYTES + 1), "at most"),
         (format!("{}{}", "[".repeat(5000), "]".repeat(5000)), "not valid JSON"),
-        ("{\"format\":\"solidcraft-sheet-rules\"".into(), "not valid JSON"),
+        ("{\"format\":\"orbe-sheet-rules\"".into(), "not valid JSON"),
         (r#"{"rules":[]}"#.into(), "not a sheet metal rule pack"),
         (r#"[{"name":"A"}]"#.into(), "not a sheet metal rule pack"),
-        (r#"{"format":"solidcraft-sheet-rules","version":0,"rules":[]}"#.into(), "whole number"),
-        (r#"{"format":"solidcraft-sheet-rules","version":-1,"rules":[]}"#.into(), "whole number"),
-        (r#"{"format":"solidcraft-sheet-rules","rules":{}}"#.into(), "must be a list"),
-        (r#"{"format":"solidcraft-sheet-rules","rules":[]}"#.into(), "no rules"),
-        (r#"{"format":"solidcraft-sheet-rules","rules":[7]}"#.into(), "an object"),
+        (r#"{"format":"orbe-sheet-rules","version":0,"rules":[]}"#.into(), "whole number"),
+        (r#"{"format":"orbe-sheet-rules","version":-1,"rules":[]}"#.into(), "whole number"),
+        (r#"{"format":"orbe-sheet-rules","rules":{}}"#.into(), "must be a list"),
+        (r#"{"format":"orbe-sheet-rules","rules":[]}"#.into(), "no rules"),
+        (r#"{"format":"orbe-sheet-rules","rules":[7]}"#.into(), "an object"),
         (row(r#""k_factor":"0.4""#), "`thickness` is required"),
         (row(r#""thickness":"2 mm","hardness":"squishy""#), "soft, medium or hard"),
         (row(r#""thickness":"2 mm","min_bend_radius":"0 mm""#), "more than 0"),
@@ -302,7 +302,7 @@ fn hostile_packs_are_refused_with_what_to_change() {
         (row(r#""thickness":"2 mm","k_factor":"0.4","bend_radius":"2 * Thickness / Thickness""#), "no unit"),
         ("name,thickness,bend_radius,k_factor\nR,2 mm,2 mm,0,44\n".into(), "5 values for 4 columns"),
         (row(r#""thickness":"2 mm","k_factor":"0.4","bend_radius":"2 mm","source":"nowhere""#), "not in the pack's sources"),
-        (format!(r#"{{"format":"solidcraft-sheet-rules","rules":[{{"name":"A",{ok}}},{{"name":"a",{ok}}}]}}"#), "two rules named"),
+        (format!(r#"{{"format":"orbe-sheet-rules","rules":[{{"name":"A",{ok}}},{{"name":"a",{ok}}}]}}"#), "two rules named"),
         ("name,k_factor\nA,0.4\n".into(), "`thickness` column"),
         ("name,thickness,k_factor,bend_radius\n\"A,2 mm,0.4,2 mm\n".into(), "unmatched quotes"),
         ("name,thickness,k_factor,bend_radius\n".into(), "no rules"),

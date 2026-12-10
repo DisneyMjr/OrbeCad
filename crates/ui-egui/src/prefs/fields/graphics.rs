@@ -40,7 +40,7 @@ macro_rules! graphics_preferences {
             highlight_moving_joints: bool = true, PAGE_GRAPHICS => check_id("prefs.highlight_moving_joints");
             /// How the view shows what an Isolate hid: not at all (the default), see-through, or as
             /// edges (#8120). Chosen on the Isolation pill or the bar's Isolate slot.
-            isolate_others: solidcraft_engine::schema::view_navigation::IsolateShow = Default::default(), PAGE_GRAPHICS;
+            isolate_others: orbe_engine::schema::view_navigation::IsolateShow = Default::default(), PAGE_GRAPHICS;
             /// A click on a part shown transparent or wireframe while isolating selects it (the
             /// default) or, off, goes through it to what is behind.
             isolate_others_pick: bool = true, PAGE_GRAPHICS;

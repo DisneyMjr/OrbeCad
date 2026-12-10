@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use crate as ui_kit;
 use egui::Color32;
-use solidcraft_panel_layout::{ContrastFailure, ContrastOutcome, PanelSurface};
+use orbe_panel_layout::{ContrastFailure, ContrastOutcome, PanelSurface};
 
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct HostSurfaceAppearance {
@@ -35,7 +35,7 @@ impl HostSurfaceStyle {
         let authored = Tokens::get();
         let raw_fills = [ui_kit::panel_host_frame(ctx, false).fill, ui_kit::panel_host_frame(ctx, true).fill];
         let requested_bits = requested_opacity.map(f32::to_bits);
-        let dark = solidcraft_theme::is_dark();
+        let dark = orbe_theme::is_dark();
         if let Some(previous) = previous.filter(|previous| {
             *previous.authored == authored
                 && previous.raw_fills == raw_fills
@@ -45,11 +45,11 @@ impl HostSurfaceStyle {
         }) {
             return previous.clone();
         }
-        let fallback = solidcraft_theme::panel_fallback_tokens(authored);
+        let fallback = orbe_theme::panel_fallback_tokens(authored);
         // A theme whose muted ink just misses contrast keeps its own panel
         // colours; only that ink is lifted (#16023). The known-theme fallback
         // stays for a theme that cannot be made readable this way.
-        let readable = solidcraft_theme::panel_readable_inks(authored, &raw_fills);
+        let readable = orbe_theme::panel_readable_inks(authored, &raw_fills);
         let invalid = requested_opacity.is_some_and(|alpha| !alpha.is_finite() || !(0.0..=1.0).contains(&alpha));
         let resolve = |fill: Color32, opaque: bool| {
             if invalid {
@@ -112,7 +112,7 @@ fn fallback_appearance(tokens: &Tokens, reason: ContrastFailure) -> HostSurfaceA
 }
 
 fn resolve_appearance(fill: Color32, tokens: &Tokens, fallback: &Tokens, requested: f32) -> HostSurfaceAppearance {
-    match solidcraft_theme::panel_surface_fill(fill, tokens, requested) {
+    match orbe_theme::panel_surface_fill(fill, tokens, requested) {
         Some(fill) => {
             HostSurfaceAppearance { fill, contrast: Some(ContrastOutcome::Readable { effective_background_alpha: f32::from(fill.a()) / 255.0 }) }
         }

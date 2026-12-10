@@ -2,16 +2,16 @@
 //! the flat pattern (outline, bend lines, bend table) and its DXF export.
 
 use serde_json::{Value, json};
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::hardware_catalog::{HOLE_TOLERANCE, HardwareKind, hardware_size, hardware_sizes_of};
-use solidcraft_doc::sheet::{self, SheetRule};
-use solidcraft_doc::sheet_library as library;
-use solidcraft_doc::{BodyName, SketchId};
-use solidcraft_doc::{FacePick, Position};
-use solidcraft_doc::{FeatureKind, FlangeEdge, FlangeSegment};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{Aabb2, Ring};
+use orbecore_record::{Vec2, Vec3};
+use orbe_doc::expr::Kind;
+use orbe_doc::hardware_catalog::{HOLE_TOLERANCE, HardwareKind, hardware_size, hardware_sizes_of};
+use orbe_doc::sheet::{self, SheetRule};
+use orbe_doc::sheet_library as library;
+use orbe_doc::{BodyName, SketchId};
+use orbe_doc::{FacePick, Position};
+use orbe_doc::{FeatureKind, FlangeEdge, FlangeSegment};
+use orbe_geom::prelude::*;
+use orbe_geom::{Aabb2, Ring};
 
 use super::CommandSpec;
 use super::features::{add_feature, check_expr, default_extrude_profiles, feature_sketch, profiles, sketch_id};
@@ -282,7 +282,7 @@ const MAX_THEN: usize = 16;
 
 /// One further bend of an edge flange: its angle, its height and, if it has its own, which way
 /// it turns (`flip`; the flange's own otherwise).
-pub(crate) type ThenStep = (solidcraft_doc::Expr, solidcraft_doc::Expr, Option<bool>);
+pub(crate) type ThenStep = (orbe_doc::Expr, orbe_doc::Expr, Option<bool>);
 
 /// The further bends of an edge flange (`then`): each an angle and a height, made one after
 /// the other, every one on the far edge of the flange before it.
@@ -393,7 +393,7 @@ pub(crate) fn flange_edge(i: usize, v: &Value) -> std::result::Result<FlangeEdge
         return Err(format!("edges[{i}]: unknown key `{k}` (an edge takes point, angle, height and segments)"));
     }
     let point = o.get("point").and_then(vec3).ok_or_else(|| format!("edges[{i}]: `point` must be [x, y, z]"))?;
-    let own = |k: &str| -> std::result::Result<Option<solidcraft_doc::Expr>, String> {
+    let own = |k: &str| -> std::result::Result<Option<orbe_doc::Expr>, String> {
         if o.get(k).is_none_or(Value::is_null) {
             return Ok(None);
         }
@@ -445,7 +445,7 @@ pub(crate) fn flange_segments(i: usize, v: &Value) -> std::result::Result<Vec<Fl
             Some(v) => Some(v.as_bool().ok_or_else(|| format!("edges[{i}].segments[{j}].flip must be true or false"))?),
             None => None,
         };
-        let own = |k: &str| -> std::result::Result<Option<solidcraft_doc::Expr>, String> {
+        let own = |k: &str| -> std::result::Result<Option<orbe_doc::Expr>, String> {
             if o.get(k).is_none_or(Value::is_null) {
                 return Ok(None);
             }
@@ -589,7 +589,7 @@ fn flange(s: &mut Session, p: &Value) -> Result<Value> {
             let corner_relief_shape = match p.get("corner_relief_shape").filter(|v| !v.is_null()) {
                 Some(v) => Some(
                     v.as_str()
-                        .and_then(solidcraft_doc::sheet::ReliefShape::parse)
+                        .and_then(orbe_doc::sheet::ReliefShape::parse)
                         .map(|shape| shape.name().to_string())
                         .ok_or_else(|| bad(cmd, "`corner_relief_shape` must be notch, round, rectangular or tear"))?,
                 ),
@@ -599,7 +599,7 @@ fn flange(s: &mut Session, p: &Value) -> Result<Value> {
             let bend_relief_shape = match p.get("bend_relief_shape").filter(|v| !v.is_null()) {
                 Some(v) => Some(
                     v.as_str()
-                        .and_then(solidcraft_doc::sheet::BendReliefShape::parse)
+                        .and_then(orbe_doc::sheet::BendReliefShape::parse)
                         .map(|shape| shape.name().to_string())
                         .ok_or_else(|| bad(cmd, "`bend_relief_shape` must be rectangular, obround or tear"))?,
                 ),
@@ -781,7 +781,7 @@ fn hardware(s: &mut Session, p: &Value) -> Result<Value> {
         (false, None) => None,
         (true, Some(e)) => {
             // A bare number is in the design's unit, as `add_feature` will write it: check what it stores.
-            let e: solidcraft_doc::Expr = s.doc.with_design_unit(e.as_str(), Kind::Length).into();
+            let e: orbe_doc::Expr = s.doc.with_design_unit(e.as_str(), Kind::Length).into();
             check_expr(s, &e, Kind::Length, cmd, "length")?;
             let mm = s.doc.eval(&e, Kind::Length).map_err(|err| bad(cmd, format!("length: {err}")))?;
             if !(mm.is_finite() && mm > 0.0 && mm <= LONGEST_HARDWARE) {
@@ -794,7 +794,7 @@ fn hardware(s: &mut Session, p: &Value) -> Result<Value> {
     let diameter = match expr(p, "diameter") {
         None => format!("{} mm", size.hole),
         Some(e) => {
-            let e: solidcraft_doc::Expr = s.doc.with_design_unit(e.as_str(), Kind::Length).into();
+            let e: orbe_doc::Expr = s.doc.with_design_unit(e.as_str(), Kind::Length).into();
             check_expr(s, &e, Kind::Length, cmd, "diameter")?;
             let mm = s.doc.eval(&e, Kind::Length).map_err(|err| bad(cmd, format!("diameter: {err}")))?;
             let (low, high) = (size.hole, size.hole + HOLE_TOLERANCE);
@@ -813,7 +813,7 @@ fn hardware(s: &mut Session, p: &Value) -> Result<Value> {
         q.remove(key);
     }
     q.insert("diameter".into(), json!(diameter));
-    let hardware = solidcraft_doc::Hardware { kind, thread: size.thread.to_string(), length: length.clone(), part: size.part() };
+    let hardware = orbe_doc::Hardware { kind, thread: size.thread.to_string(), length: length.clone(), part: size.part() };
     let mut reply = super::features::hole_with(s, &Value::Object(q), cmd, Some(hardware))?;
     // The hole must lie in a sheet metal part, in a sheet thick enough for the hardware. A
     // refusal here undoes the feature; a design that is rebuilt thinner later only warns.
@@ -901,7 +901,7 @@ fn fold(s: &mut Session, p: &Value) -> Result<Value> {
             let ss = st.sketch(sk).ok_or_else(|| bad(cmd, "no such sketch"))?;
             let ci = ss.sketch.curve_index(&c).ok_or_else(|| bad(cmd, format!("no curve `{c}` in the sketch")))?;
             let (a, b) = match ss.sketch.segs(ci).as_slice() {
-                [solidcore_record::Seg2::Line { a, b }] => (ss.plane.to_world(*a), ss.plane.to_world(*b)),
+                [orbecore_record::Seg2::Line { a, b }] => (ss.plane.to_world(*a), ss.plane.to_world(*b)),
                 _ => return Err(bad(cmd, "the fold line must be a sketch line")),
             };
             (Some(sk), Some(c), a, b)
@@ -920,8 +920,8 @@ fn fold(s: &mut Session, p: &Value) -> Result<Value> {
         fold_position(str_(p, "position").unwrap_or("centerline")).ok_or_else(|| bad(cmd, "`position` must be centerline, start, end or mould"))?;
     let stays = match str_(p, "stays") {
         Some(t) => match fold_stays(t).as_deref() {
-            Some("left") => Some(solidcraft_doc::FoldSide::Left),
-            Some(_) => Some(solidcraft_doc::FoldSide::Right),
+            Some("left") => Some(orbe_doc::FoldSide::Left),
+            Some(_) => Some(orbe_doc::FoldSide::Right),
             None => return Err(bad(cmd, "`stays` must be left or right")),
         },
         None => None,
@@ -986,8 +986,8 @@ fn bead(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "sheet.bead";
     let sketch = feature_sketch(s, p, cmd)?;
     let curves = string_list(cmd, p, "curves")?;
-    if curves.is_empty() || curves.len() > solidcraft_doc::MAX_BEADS {
-        return Err(bad(cmd, format!("`curves` must list the beads' centrelines (1…{})", solidcraft_doc::MAX_BEADS)));
+    if curves.is_empty() || curves.len() > orbe_doc::MAX_BEADS {
+        return Err(bad(cmd, format!("`curves` must list the beads' centrelines (1…{})", orbe_doc::MAX_BEADS)));
     }
     let shape = str_(p, "shape").map(str::to_string);
     if !matches!(shape.as_deref(), None | Some("trapezoid")) {
@@ -1194,10 +1194,10 @@ fn recognize(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Body `body` measured as sheet metal, as Recognize reads it (see `measure_sheet_body`): the
 /// side of the face at `face`, or its larger side, less the faces at `skip`.
-fn measure(s: &Session, cmd: &str, body: &str, face: Option<Vec3>, skip: &[Vec3]) -> Result<solidcraft_doc::SheetMeasure> {
+fn measure(s: &Session, cmd: &str, body: &str, face: Option<Vec3>, skip: &[Vec3]) -> Result<orbe_doc::SheetMeasure> {
     let state = s.model.state();
     let mb = state.body(body).ok_or_else(|| bad(cmd, format!("no body `{body}`")))?;
-    solidcraft_doc::measure_sheet_body(mb, face, skip, &solidcraft_doc::IDENTITY).map_err(|e| bad(cmd, e.to_string()))
+    orbe_doc::measure_sheet_body(mb, face, skip, &orbe_doc::IDENTITY).map_err(|e| bad(cmd, e.to_string()))
 }
 
 /// The rule `name` made from body `body` for Recognize (#6748), added to the design's rules: the
@@ -1282,7 +1282,7 @@ fn rules(s: &mut Session, p: &Value) -> Result<Value> {
         library_k_and_radius(s, cmd, p, entry, &vals, &mut rule, &mut notes)?;
     }
     if let Some(shape) = p.get("corner_relief_shape").filter(|v| !v.is_null()) {
-        let shape = shape.as_str().and_then(solidcraft_doc::sheet::ReliefShape::parse);
+        let shape = shape.as_str().and_then(orbe_doc::sheet::ReliefShape::parse);
         rule.corner_relief_shape = shape.ok_or_else(|| bad(cmd, "`corner_relief_shape` must be notch, round, rectangular or tear"))?.name().into();
     }
     if let Some(shape) = p.get("bend_relief_shape").filter(|v| !v.is_null()) {
@@ -1330,7 +1330,7 @@ fn library_k_and_radius(
     cmd: &str,
     p: &Value,
     entry: &library::PackRule,
-    vals: &std::collections::BTreeMap<String, solidcraft_doc::expr::Value>,
+    vals: &std::collections::BTreeMap<String, orbe_doc::expr::Value>,
     rule: &mut SheetRule,
     notes: &mut Vec<String>,
 ) -> Result<()> {
@@ -1464,12 +1464,12 @@ fn no_sheet_body(cmd: &str) -> EngineError {
 
 /// The sheet (#6748) whose flat a command reads: the named body's, or with none named, the last
 /// sheet metal body. A named body that is no sheet is refused, and so is a design with none.
-fn surfaces_of(s: &Session, p: &Value, cmd: &str) -> Result<solidcraft_doc::SurfaceSheet> {
+fn surfaces_of(s: &Session, p: &Value, cmd: &str) -> Result<orbe_doc::SurfaceSheet> {
     surfaces_named(s, str_(p, "body"), cmd)
 }
 
 /// The sheet metal body `body`, else the last one.
-fn surfaces_named(s: &Session, body: Option<&str>, cmd: &str) -> Result<solidcraft_doc::SurfaceSheet> {
+fn surfaces_named(s: &Session, body: Option<&str>, cmd: &str) -> Result<orbe_doc::SurfaceSheet> {
     let st = s.model.state();
     match body {
         Some(b) => st.surface_sheets.iter().find(|x| x.body == b).cloned().ok_or_else(|| bad(cmd, format!("`{b}` is not a sheet metal body"))),
@@ -1478,7 +1478,7 @@ fn surfaces_named(s: &Session, body: Option<&str>, cmd: &str) -> Result<solidcra
 }
 
 /// A pocket of a flat as `sheet.flat_pattern` reports it, on a sheet `t` thick.
-fn pocket_json(p: &solidcraft_doc::sheet::SheetPocket, t: f64) -> Value {
+fn pocket_json(p: &orbe_doc::sheet::SheetPocket, t: f64) -> Value {
     let pt = |v: &Vec2| json!([v.x, v.y]);
     let side = if p.z0 == 0.0 {
         "bottom"
@@ -1495,7 +1495,7 @@ fn pocket_json(p: &solidcraft_doc::sheet::SheetPocket, t: f64) -> Value {
 
 /// A converted body's flat as `sheet.flat_pattern` reports a sheet's, with how many of its panels are rolls
 /// and the largest stretch any panel's flat leaves.
-fn surface_flat_json(sk: &solidcraft_doc::SurfaceSheet) -> Value {
+fn surface_flat_json(sk: &orbe_doc::SurfaceSheet) -> Value {
     let sk = &sk.shown();
     let loops: Vec<Ring<Vec2>> = sk.regions.iter().map(|r| r.outer.polyline(1e-3)).collect();
     let size = loops.iter().fold(Aabb2::EMPTY, |b, l| b.union(&l.bounds())).size();
@@ -1593,8 +1593,8 @@ fn surface_flat_json(sk: &solidcraft_doc::SurfaceSheet) -> Value {
 
 /// The flat-pattern caller's historical whole-circle compatibility bound.
 /// Keep this local: generic Loop2 recognition and DXF path admission stay strict.
-fn loop_circle(lp: &solidcore_record::Loop2) -> Option<(Vec2, f64)> {
-    use solidcore_record::Seg2;
+fn loop_circle(lp: &orbecore_record::Loop2) -> Option<(Vec2, f64)> {
+    use orbecore_record::Seg2;
     let Some(Seg2::Arc { center, radius, sweep, .. }) = lp.segs.first() else { return None };
     let total: f64 = lp.segs.iter().filter_map(|s| if let Seg2::Arc { sweep, .. } = s { Some(*sweep) } else { None }).sum();
     let circular = lp.segs.iter().all(
@@ -1605,11 +1605,11 @@ fn loop_circle(lp: &solidcore_record::Loop2) -> Option<(Vec2, f64)> {
 
 /// Admit every original piece, style and input budget before this caller's legacy merge.
 /// The selected CIRCLE still passes the shared converter's final representation checks.
-fn flat_loop_shapes(lp: &solidcore_record::Loop2, style: solidcraft_io::DxfPathStyle) -> solidcraft_io::Result<Vec<solidcraft_io::DxfShape>> {
-    use solidcraft_io::{DxfPath, IoError, admit_path, path_shapes};
+fn flat_loop_shapes(lp: &orbecore_record::Loop2, style: orbe_io::DxfPathStyle) -> orbe_io::Result<Vec<orbe_io::DxfShape>> {
+    use orbe_io::{DxfPath, IoError, admit_path, path_shapes};
     admit_path(DxfPath::Closed(lp), style)?;
     if let Some((c, r)) = loop_circle(lp) {
-        let circle = solidcore_record::Loop2::circle(c, r);
+        let circle = orbecore_record::Loop2::circle(c, r);
         return path_shapes(DxfPath::Closed(&circle), style).map_err(|error| match error {
             IoError::Invalid(reason) => IoError::Invalid(format!("caller-compatible CIRCLE from {} source pieces: {reason}", lp.segs.len())),
             other => other,
@@ -1620,8 +1620,8 @@ fn flat_loop_shapes(lp: &solidcore_record::Loop2, style: solidcraft_io::DxfPathS
 
 /// A loop's exact shape for the flat pattern JSON: a circle, or its lines and arcs (other
 /// curves as point lists at the flat pattern's 0.001 mm tolerance).
-fn loop_shape(lp: &solidcore_record::Loop2) -> FlatShape {
-    use solidcore_record::Seg2;
+fn loop_shape(lp: &orbecore_record::Loop2) -> FlatShape {
+    use orbecore_record::Seg2;
     let pt = |v: Vec2| [v.x, v.y];
     if let Some((center, radius)) = loop_circle(lp) {
         return FlatShape::Circle { circle: FlatCircle { center: pt(center), radius } };
@@ -1693,11 +1693,11 @@ pub struct DxfOptions {
 /// 6 magenta, 7 white or black, 8 grey) and, for the bend lines, a dashed line. The pocket layers
 /// and PERFORATION are green.
 fn dxf_layer(
-    file: &mut solidcraft_io::DxfFile<solidcraft_io::DxfShape>,
+    file: &mut orbe_io::DxfFile<orbe_io::DxfShape>,
     name: &str,
     one_layer: bool,
-) -> solidcraft_io::Result<solidcraft_io::DxfLayerId> {
-    use solidcraft_io::DxfLinetype;
+) -> orbe_io::Result<orbe_io::DxfLayerId> {
+    use orbe_io::DxfLinetype;
     if one_layer {
         return Ok(file.default_layer());
     }
@@ -1726,7 +1726,7 @@ fn compact(v: f64) -> String {
 /// The note beside a bend line, `B1 UP 90° R2.5` (number, direction, angle as `display` reads
 /// it, inner radius): as high as `height`, centred half a height beside the middle of the line,
 /// parallel to it and readable from below or from the right.
-fn bend_note(b: &solidcraft_doc::sheet::BendInfo, height: f64, display: sheet::AngleDisplay) -> solidcraft_io::DxfShape {
+fn bend_note(b: &orbe_doc::sheet::BendInfo, height: f64, display: sheet::AngleDisplay) -> orbe_io::DxfShape {
     let along = (b.end - b.start).normalized().unwrap_or(Vec2::X);
     let mut angle = along.angle().to_degrees();
     if angle > 90.0 + 1e-9 {
@@ -1735,7 +1735,7 @@ fn bend_note(b: &solidcraft_doc::sheet::BendInfo, height: f64, display: sheet::A
         angle += 180.0;
     }
     let beside = Vec2::from_angle(angle.to_radians()).perp();
-    solidcraft_io::DxfShape::Text {
+    orbe_io::DxfShape::Text {
         at: (b.start + b.end) * 0.5 + beside * (height * 0.5),
         height,
         angle_deg: angle,
@@ -1744,7 +1744,7 @@ fn bend_note(b: &solidcraft_doc::sheet::BendInfo, height: f64, display: sheet::A
 }
 
 /// The note beside a hardware hole: its thread, kind and a stud's or standoff's length, `M4 stud 10 mm`.
-fn hardware_note(h: &solidcraft_doc::sheet::SheetHardware) -> String {
+fn hardware_note(h: &orbe_doc::sheet::SheetHardware) -> String {
     let kind = h.kind.name().replace('_', " ");
     match h.length {
         Some(length) => format!("{} {kind} {} mm", h.thread, compact(length)),
@@ -1760,7 +1760,7 @@ fn hardware_note(h: &solidcraft_doc::sheet::SheetHardware) -> String {
 /// program that follows the file's order cuts inside-out. Free-form curves as
 /// `o.curves` says. A DXF profile writes it its own way: its layer, colour and linetype for each
 /// role, and the roles it turns off left out.
-fn surface_dxf(s: &Session, sk: &solidcraft_doc::SurfaceSheet, o: &DxfOptions, profile: Option<&solidcraft_io::DxfExportProfile>) -> Result<String> {
+fn surface_dxf(s: &Session, sk: &orbe_doc::SurfaceSheet, o: &DxfOptions, profile: Option<&orbe_io::DxfExportProfile>) -> Result<String> {
     let sk = &sk.shown();
     let rule = s.doc.sheet_rule(Some(&sk.rule));
     let display = sheet::AngleDisplay::parse(&rule.angle_display).unwrap_or_default();
@@ -1795,11 +1795,11 @@ fn surface_dxf(s: &Session, sk: &solidcraft_doc::SurfaceSheet, o: &DxfOptions, p
 /// junctions of split edges whose stretches bend to opposite sides, and the formed beads.
 struct FlatDrawing {
     body: String,
-    regions: Vec<solidcore_record::Region2>,
-    pockets: Vec<solidcraft_doc::sheet::SheetPocket>,
+    regions: Vec<orbecore_record::Region2>,
+    pockets: Vec<orbe_doc::sheet::SheetPocket>,
     letters: sheet::Letters,
     perforation: Vec<(Vec2, f64)>,
-    bends: Vec<solidcraft_doc::sheet::BendInfo>,
+    bends: Vec<orbe_doc::sheet::BendInfo>,
     rolls: Vec<(Vec2, Vec2)>,
     slits: Vec<(Vec2, Vec2)>,
     /// Each press-in hardware hole: its centre, radius and the note that names it (#17752).
@@ -1823,10 +1823,10 @@ struct FlatBead {
 }
 
 impl FlatDrawing {
-    fn dxf(&self, o: &DxfOptions, profile: Option<&solidcraft_io::DxfExportProfile>) -> Result<String> {
-        use solidcraft_io::{DxfFile, DxfPathStyle, DxfShape};
+    fn dxf(&self, o: &DxfOptions, profile: Option<&orbe_io::DxfExportProfile>) -> Result<String> {
+        use orbe_io::{DxfFile, DxfPathStyle, DxfShape};
         let (regions, pockets, letters) = (&self.regions, &self.pockets, &self.letters);
-        let pocket_layer = |p: &solidcraft_doc::sheet::SheetPocket| {
+        let pocket_layer = |p: &orbe_doc::sheet::SheetPocket| {
             let side = if p.z0 == 0.0 {
                 "BOTTOM"
             } else if p.z1 == self.thickness {
@@ -1842,7 +1842,7 @@ impl FlatDrawing {
             .iter()
             .enumerate()
             .map(|(j, r)| {
-                let probe = r.outer.segs.first().map(solidcore_record::Seg2::mid);
+                let probe = r.outer.segs.first().map(orbecore_record::Seg2::mid);
                 probe.is_some_and(|p| regions.iter().enumerate().any(|(i, other)| i != j && other.outer.contains(p)))
             })
             .collect();
@@ -1854,7 +1854,7 @@ impl FlatDrawing {
             Pocket,
             Outline,
         }
-        let mut loops: Vec<(Pass, &solidcore_record::Loop2, String)> = Vec::new();
+        let mut loops: Vec<(Pass, &orbecore_record::Loop2, String)> = Vec::new();
         for (j, r) in regions.iter().enumerate() {
             for (k, lp) in std::iter::once(&r.outer).chain(&r.holes).enumerate() {
                 let (pass, layer) = if k == 0 && !nested.get(j).copied().unwrap_or(false) {
@@ -1903,7 +1903,7 @@ impl FlatDrawing {
         for (i, (_, h, layer)) in loops.into_iter().enumerate() {
             let style = match o.curves {
                 DxfCurves::Exact => DxfPathStyle::Exact,
-                DxfCurves::Arcs => DxfPathStyle::Arcs { tolerance_mm: solidcraft_kernel::PLANAR_FIT_TOL },
+                DxfCurves::Arcs => DxfPathStyle::Arcs { tolerance_mm: orbe_kernel::PLANAR_FIT_TOL },
             };
             let shapes = flat_loop_shapes(h, style)
                 .map_err(|e| EngineError::Other(format!("flat-pattern body {:?}, layer {layer:?}, contour {}: {e}", self.body, i + 1)))?;
@@ -1941,7 +1941,7 @@ impl FlatDrawing {
         if let Some(height) = o.hardware_notes {
             for (c, r, text) in &self.hardware {
                 let layer = dxf_layer(&mut file, "HARDWARE", o.one_layer)?;
-                let at = solidcraft_kernel::affine::note_beside((*c, *r), height);
+                let at = orbe_kernel::affine::note_beside((*c, *r), height);
                 file.push(layer, DxfShape::Text { at, height, angle_deg: 0.0, text: text.clone() }, None)?;
             }
         }
@@ -1970,8 +1970,8 @@ impl FlatDrawing {
         // The drawing is made on the standard layers either way; a profile restyles it as it is
         // written.
         Ok(match profile {
-            None => solidcraft_io::write_dxf_file(&file)?,
-            Some(profile) => solidcraft_io::write_dxf_file_as(&file, profile)?,
+            None => orbe_io::write_dxf_file(&file)?,
+            Some(profile) => orbe_io::write_dxf_file_as(&file, profile)?,
         })
     }
 }
@@ -2051,13 +2051,13 @@ fn dxf_options(p: &Value, cmd: &str) -> Result<DxfOptions> {
 /// A `sheet.export_dxf` call's `profile`: a profile file's path, or the profile itself as an
 /// object (`docs/formats/dxf-profiles.md`). A profile that cannot be read or used as it stands is
 /// refused, and so is one together with `layers: single`, which has no layers to style.
-fn dxf_profile(p: &Value, cmd: &str, options: &DxfOptions) -> Result<Option<solidcraft_io::DxfExportProfile>> {
-    use solidcraft_io::DxfExportProfile;
+fn dxf_profile(p: &Value, cmd: &str, options: &DxfOptions) -> Result<Option<orbe_io::DxfExportProfile>> {
+    use orbe_io::DxfExportProfile;
     let profile = match p.get("profile").filter(|v| !v.is_null()) {
         None => return Ok(None),
         Some(Value::String(path)) if !path.trim().is_empty() => {
             let bytes =
-                solidcraft_io::vfs::read(path, solidcraft_io::MAX_DXF_PROFILE_BYTES).map_err(|e| bad(cmd, format!("`profile` {path}: {e}")))?;
+                orbe_io::vfs::read(path, orbe_io::MAX_DXF_PROFILE_BYTES).map_err(|e| bad(cmd, format!("`profile` {path}: {e}")))?;
             DxfExportProfile::read(&bytes).map_err(|e| bad(cmd, format!("`profile` {path}: {e}")))?
         }
         Some(given @ Value::Object(_)) => DxfExportProfile::from_json(given).map_err(|e| bad(cmd, format!("`profile`: {e}")))?,
@@ -2123,7 +2123,7 @@ fn export_dxf(s: &mut Session, p: &Value) -> Result<Value> {
         let mut files = Vec::new();
         for (i, (body, text, bends)) in made.iter().enumerate() {
             if let Some(file) = paths.as_ref().and_then(|paths| paths.get(i)) {
-                solidcraft_io::vfs::write(file, text.as_bytes()).map_err(|e| EngineError::Other(format!("{file}: {e}")))?;
+                orbe_io::vfs::write(file, text.as_bytes()).map_err(|e| EngineError::Other(format!("{file}: {e}")))?;
                 files.push(DxfFile { body: body.clone(), path: Some(file.clone()), dxf: None, bends: *bends });
             } else {
                 files.push(DxfFile { body: body.clone(), path: None, dxf: Some(text.clone()), bends: *bends });
@@ -2136,7 +2136,7 @@ fn export_dxf(s: &mut Session, p: &Value) -> Result<Value> {
     let text = surface_dxf(s, &sk, &options, profile.as_ref())?;
     let bends = sk.bends.len();
     let reply = if let Some(path) = path {
-        solidcraft_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        orbe_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
         ExportDxfResult::Written { path: path.to_string(), bends, param_warnings: Vec::new() }
     } else {
         ExportDxfResult::Text { dxf: text, bends, param_warnings: Vec::new() }
@@ -2164,7 +2164,7 @@ fn export_bend_table(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         // Always quote text fields: body/rule names may include commas, quotes or newlines, or start
         // as a spreadsheet formula does.
-        let quote = solidcraft_doc::csv::quoted;
+        let quote = orbe_doc::csv::quoted;
         let mut csv =
             "body,rule,thickness_mm,k_factor,bend,angle_deg,direction,radius_mm,allowance_mm,length_mm,start_x_mm,start_y_mm,end_x_mm,end_y_mm,included_angle_deg\r\n"
                 .to_string();
@@ -2191,7 +2191,7 @@ fn export_bend_table(s: &mut Session, p: &Value) -> Result<Value> {
         csv
     };
     let reply = if let Some(path) = str_(p, "path").filter(|x| !x.trim().is_empty()) {
-        solidcraft_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        orbe_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
         BendTableResult::Written { path: path.to_string(), format, bends: bends.len(), param_warnings: Vec::new() }
     } else {
         BendTableResult::Text { format, text, bends: bends.len(), param_warnings: Vec::new() }

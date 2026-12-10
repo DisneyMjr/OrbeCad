@@ -1528,7 +1528,7 @@ impl Cache {
     }
     /// Wasmtime's own compilation cache, or none. Its key covers the component's bytes, Wasmtime's
     /// version and every compile setting (fuel, epoch interruption, the processor's features), so a
-    /// changed plugin, a new SolidCraft or another setting never reads another one's code. An entry
+    /// changed plugin, a new OrbeCad or another setting never reads another one's code. An entry
     /// that is missing, damaged or from another version is compiled again; a folder that can't be
     /// created or written leaves the compile as it was.
     fn disk(&self) -> Option<wasmtime::Cache> {

@@ -16,7 +16,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
-use solidcraft_engine::{CommandSpec, command_specs};
+use orbe_engine::{CommandSpec, command_specs};
 
 use crate::ui_kit::Item;
 use crate::{SolveApp, ui_kit};
@@ -153,7 +153,7 @@ impl ToolbarCustom {
                 let k = key(tab, panel);
                 let migrated: Vec<_> = ids
                     .iter()
-                    .filter(|id| solidcraft_engine::find_command(id).and_then(crate::workspace::legacy_render_destination) == Some((tab, panel)))
+                    .filter(|id| orbe_engine::find_command(id).and_then(crate::workspace::legacy_render_destination) == Some((tab, panel)))
                     .cloned()
                     .collect();
                 let list = migrated_panels.entry(k).or_default();
@@ -167,7 +167,7 @@ impl ToolbarCustom {
             if let Some(&(tab, panel)) = targets.first() {
                 let list = migrated_panels.entry(key(tab, panel)).or_default();
                 for id in ids {
-                    let destination = solidcraft_engine::find_command(&id).and_then(crate::workspace::legacy_render_destination);
+                    let destination = orbe_engine::find_command(&id).and_then(crate::workspace::legacy_render_destination);
                     if !targets.iter().any(|target| Some(*target) == destination) && !list.contains(&id) {
                         list.push(id);
                     }
@@ -249,7 +249,7 @@ pub fn buttons(app: &SolveApp, tab: &str, panel: &str, cmds: &[&'static CommandS
             return ids
                 .iter()
                 .filter(|id| id.as_str() != "drawing.view.projected.planned" && (id.as_str() != flat_pattern || sheet_metal))
-                .filter_map(|id| solidcraft_engine::find_command(id))
+                .filter_map(|id| orbe_engine::find_command(id))
                 .collect();
         }
         let mut shown: Vec<_> = cmds.iter().take(promoted).copied().collect();
@@ -262,7 +262,7 @@ pub fn buttons(app: &SolveApp, tab: &str, panel: &str, cmds: &[&'static CommandS
         return shown;
     }
     match app.toolbar_custom.panels.get(&key(tab, panel)) {
-        Some(ids) => ids.iter().filter_map(|id| solidcraft_engine::find_command(id)).collect(),
+        Some(ids) => ids.iter().filter_map(|id| orbe_engine::find_command(id)).collect(),
         None => cmds.iter().take(promoted).copied().collect(),
     }
 }
@@ -337,7 +337,7 @@ fn fixed(tab: &str, panel: &str, id: &str) -> bool {
 
 /// Pin a command to the toolbar of a tab (as a button of its panel, at the end).
 pub fn pin(app: &mut SolveApp, tab: &str, id: &str) -> Result<(), String> {
-    if solidcraft_engine::find_command(id).is_none() {
+    if orbe_engine::find_command(id).is_none() {
         return Err(format!("no command `{id}`"));
     }
     if pinned_on(app, tab, id).is_some() || fixed(tab, "", id) {
@@ -404,13 +404,13 @@ pub fn toggle(app: &mut SolveApp, tab: &str, id: &str) {
 
 /// Add a command to the end of the quick-access bar (#10223); a command already there stays put.
 pub fn quick_add(app: &mut SolveApp, id: &str) -> Result<(), String> {
-    let spec = solidcraft_engine::find_command(id).ok_or_else(|| format!("no command `{id}`"))?;
+    let spec = orbe_engine::find_command(id).ok_or_else(|| format!("no command `{id}`"))?;
     let list = &mut app.toolbar_custom.quick_access;
     if list.iter().any(|q| q == spec.id) {
         return Ok(());
     }
     if list.len() >= MAX_QUICK_ACCESS {
-        return Err(solidcraft_ui_text::format("ui.quick_access_full", &[("count", &MAX_QUICK_ACCESS.to_string())]));
+        return Err(orbe_ui_text::format("ui.quick_access_full", &[("count", &MAX_QUICK_ACCESS.to_string())]));
     }
     list.push(spec.id.to_string());
     let layout = app.toolbar_custom.app_bar.clone();
@@ -600,7 +600,7 @@ pub fn run(app: &mut SolveApp, action: &str, p: &Value) {
 
 /// Shortcut keys, S box favourites, toolbar and navigation bar as one file (Keyboard Shortcuts › Export).
 pub fn export(app: &SolveApp) -> Value {
-    json!({ "format": "solidcraft-shortcuts/1", "shortcuts": app.keymap.prefs(), "favourites": app.sbox.pinned, "toolbar": app.toolbar_custom.prefs(),
+    json!({ "format": "orbe-shortcuts/1", "shortcuts": app.keymap.prefs(), "favourites": app.sbox.pinned, "toolbar": app.toolbar_custom.prefs(),
         "navigation_bar": app.preferences.navigation_bar, "preview_reselect_modifier": app.preferences.preview_reselect_modifier })
 }
 
@@ -608,7 +608,7 @@ pub fn export(app: &SolveApp) -> Value {
 pub const MAX_IMPORT_BYTES: usize = 1 << 20;
 
 pub fn import(app: &mut SolveApp, v: &Value) -> Result<(), String> {
-    if v.get("format").and_then(Value::as_str) != Some("solidcraft-shortcuts/1") {
+    if v.get("format").and_then(Value::as_str) != Some("orbe-shortcuts/1") {
         return Err("not a OrbeCad shortcuts file".into());
     }
     let navigation_bar = v
@@ -656,13 +656,13 @@ pub fn window(app: &mut SolveApp, ctx: &egui::Context) {
     let mut changes: Vec<(&'static str, bool)> = Vec::new();
     let mut reset_tab = false;
     let mut ask_all = false;
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     // This long card grows as sections open. A top-left pivot keeps its controls at their
     // published positions instead of shifting them after egui measures the taller content.
     let origin =
         egui::pos2((ctx.content_rect().center().x - t.form_card_width).max(ctx.content_rect().left()), ctx.content_rect().top() + t.space_24 * 2.0);
     let (closed, action) =
-        ui_kit::Window::new(egui::Id::unique("sc_toolbar_customize"), "settings", solidcraft_ui_text::tr_label("Customize Toolbar"))
+        ui_kit::Window::new(egui::Id::unique("sc_toolbar_customize"), "settings", orbe_ui_text::tr_label("Customize Toolbar"))
             .placed(egui::Align2::LEFT_TOP, origin)
             .cards(2.0)
             .actions("", "ui.close", None)
@@ -672,13 +672,13 @@ pub fn window(app: &mut SolveApp, ctx: &egui::Context) {
                 |ui| {
                     ui_kit::text(
                         ui,
-                        &solidcraft_ui_text::format("toolbar.customize_note", &[("tab", app.tr_label(&tab))]),
+                        &orbe_ui_text::format("toolbar.customize_note", &[("tab", app.tr_label(&tab))]),
                         ui_kit::Text::Note("customize"),
                     );
                     egui::ScrollArea::vertical()
                         .max_height(
-                            (ctx.content_rect().height() - solidcraft_theme::Tokens::get().control_height * 8.0)
-                                .min(solidcraft_theme::Tokens::get().control_height * 20.0),
+                            (ctx.content_rect().height() - orbe_theme::Tokens::get().control_height * 8.0)
+                                .min(orbe_theme::Tokens::get().control_height * 20.0),
                         )
                         .show(ui, |ui| {
                             for (panel, cmds, n) in panel_lists_for(app, &tab) {
@@ -700,7 +700,7 @@ pub fn window(app: &mut SolveApp, ctx: &egui::Context) {
                         });
                 },
                 |ui| {
-                    let reset = ui_kit::button(ui, solidcraft_ui_text::tr_label("Reset Toolbar"), ui_kit::Button::Normal);
+                    let reset = ui_kit::button(ui, orbe_ui_text::tr_label("Reset Toolbar"), ui_kit::Button::Normal);
                     crate::scenario::publish_target("customize:reset", reset.rect);
                     reset_tab |= reset.clicked();
                     let reset_all = ui_kit::button(ui, app.tr("toolbar.reset_all_tabs"), ui_kit::Button::Normal);
@@ -734,7 +734,7 @@ fn confirm_reset_all(app: &mut SolveApp, ctx: &egui::Context) {
         return;
     }
     let (closed, action) =
-        ui_kit::Confirm::new(egui::Id::unique("sc_toolbar_reset_confirm"), "restore", solidcraft_ui_text::tr_label("Reset Toolbar"))
+        ui_kit::Confirm::new(egui::Id::unique("sc_toolbar_reset_confirm"), "restore", orbe_ui_text::tr_label("Reset Toolbar"))
             .tone(ui_kit::Tone::Warning)
             .actions(app.tr("toolbar.reset"), "Cancel", None)
             .show(ctx, true, |ui| {
@@ -768,7 +768,7 @@ mod row_icon_tests {
             h.app.run("solid.box", json!({"corner": corner, "length": 10, "width": 10, "height": 10})).unwrap();
         }
         h.app.run("timeline.roll_to", json!({"position": 0})).unwrap();
-        let command = solidcraft_engine::find_command("timeline.play").unwrap();
+        let command = orbe_engine::find_command("timeline.play").unwrap();
         assert_eq!(row_icon(&h.app, command), "timeline_play");
         h.app.start(command.id);
         assert!(h.app.timeline_playback.is_some(), "History plays");

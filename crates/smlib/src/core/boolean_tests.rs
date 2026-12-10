@@ -1,17 +1,17 @@
-//! Booleans on solidcore, against analytic volumes: every result exports to a record that validates
+//! Booleans on orbecore, against analytic volumes: every result exports to a record that validates
 //! and counts the solids it should.
 //!
-//! Curved operands are built on solidcore itself.
+//! Curved operands are built on orbecore itself.
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use solidcore::geom::axis2_placement::Axis2Placement;
-use solidcore::geom::vector3d::Vec3;
-use solidcore::mass::integrator::properties::brep_area;
-use solidcore::primitive::primitive_creation::p1::create_rectangle;
+use orbecore::geom::axis2_placement::Axis2Placement;
+use orbecore::geom::vector3d::Vec3;
+use orbecore::mass::integrator::properties::brep_area;
+use orbecore::primitive::primitive_creation::p1::create_rectangle;
 
 use super::boolean::{boolean, boolean2d, imprint, union_all};
 use super::{Body, counts, make_box, make_cylinder, make_sphere, run, solid_count, to_arrays, volume, with_body};
@@ -96,7 +96,7 @@ fn case(name: &str) -> Case {
             None,
         ),
         // Fifteen 10 mm cubes in a row, each overlapping its neighbour by 5 mm along x
-        // (SolidCraft issue #16552's join of fifteen tools): the level-by-level union or the
+        // (OrbeCad issue #16552's join of fifteen tools): the level-by-level union or the
         // one-by-one retry builds them all into one 80 x 10 x 10 cuboid, 8000 mm3 (each of the
         // 14 adjacent overlaps is 5 x 10 x 10 = 500).
         "union_all_fifteen_chain" => plain(
@@ -106,7 +106,7 @@ fn case(name: &str) -> Case {
         ),
         "intersect_disjoint" => plain(Op::Boolean(A, Shape::Box([20.0; 3], [10.0; 3]), BooleanOp::Intersect), None, None),
         // A 10 mm sphere less a cap of height h = 5: 4/3 πr³ - πh²(3r - h)/3.
-        // (solidcore#1431, brep_volume of a whole sphere failing at 1e-8, does not touch the cut
+        // (orbecore#1431, brep_volume of a whole sphere failing at 1e-8, does not touch the cut
         // sphere: it measures at 1e-8.)
         "sphere_minus_box" => plain(
             Op::Boolean(Shape::Sphere([0.0; 3], 10.0), Shape::Box([-20.0, -20.0, 5.0], [40.0, 40.0, 20.0]), BooleanOp::Subtract),
@@ -134,7 +134,7 @@ struct Measured {
     solids: usize,
 }
 
-fn kinds(rec: &solidcore_record::brep::Brep) -> BTreeMap<String, usize> {
+fn kinds(rec: &orbecore_record::brep::Brep) -> BTreeMap<String, usize> {
     let mut out = BTreeMap::new();
     for f in &rec.faces {
         let v = serde_json::to_value(&f.surface).unwrap();
@@ -143,7 +143,7 @@ fn kinds(rec: &solidcore_record::brep::Brep) -> BTreeMap<String, usize> {
     out
 }
 
-/// The case on solidcore: `None` for an empty result.
+/// The case on orbecore: `None` for an empty result.
 fn on_core(c: &Case) -> crate::Result<Option<Body>> {
     match &c.op {
         Op::Boolean(a, b, op) => boolean(&a.core(), &b.core(), *op),
@@ -168,21 +168,21 @@ fn timed<T: Send + 'static>(name: &str, f: impl FnOnce() -> T + Send + 'static) 
             Err(p) => std::panic::resume_unwind(p),
             Ok(()) => panic!("{name}: no result"),
         },
-        Err(mpsc::RecvTimeoutError::Timeout) => panic!("{name}: solidcore hung (no result after {TIMEOUT:?})"),
+        Err(mpsc::RecvTimeoutError::Timeout) => panic!("{name}: orbecore hung (no result after {TIMEOUT:?})"),
     }
 }
 
-/// Runs the case on solidcore and checks it against the analytic answer; what it measured.
-fn solidcore_case(name: &'static str) -> Option<Measured> {
+/// Runs the case on orbecore and checks it against the analytic answer; what it measured.
+fn orbecore_case(name: &'static str) -> Option<Measured> {
     timed(name, move || {
         let c = case(name);
-        let r = on_core(&c).unwrap_or_else(|e| panic!("{name}: solidcore failed: {e}"));
+        let r = on_core(&c).unwrap_or_else(|e| panic!("{name}: orbecore failed: {e}"));
         let (Some(body), Some(expected)) = (&r, c.volume) else {
-            assert!(r.is_none() && c.volume.is_none(), "{name}: solidcore gave {}, expected {:?}", r.is_some(), c.volume);
+            assert!(r.is_none() && c.volume.is_none(), "{name}: orbecore gave {}, expected {:?}", r.is_some(), c.volume);
             return None;
         };
         let v = volume(body, 1e-8).unwrap_or_else(|e| panic!("{name}: volume: {e}"));
-        assert!(rel(v, expected) < 1e-9, "{name}: solidcore volume {v} vs analytic {expected}");
+        assert!(rel(v, expected) < 1e-9, "{name}: orbecore volume {v} vs analytic {expected}");
         let n = counts(body).unwrap();
         if let Some(f) = c.faces {
             assert_eq!(n[0], f, "{name}: faces {n:?}");
@@ -190,7 +190,7 @@ fn solidcore_case(name: &'static str) -> Option<Measured> {
         let solids = solid_count(body).unwrap_or_else(|e| panic!("{name}: solid count: {e}"));
         assert_eq!(solids, c.solids, "{name}: solids");
         let (rec, _) = native(&to_arrays(body).unwrap()).unwrap_or_else(|e| panic!("{name}: record: {e:?}"));
-        solidcore_ops::record_check::validate(&rec).unwrap_or_else(|e| panic!("{name}: record: {e}"));
+        orbecore_ops::record_check::validate(&rec).unwrap_or_else(|e| panic!("{name}: record: {e}"));
         Some(Measured { volume: v, counts: n, kinds: kinds(&rec), solids })
     })
 }
@@ -200,8 +200,8 @@ macro_rules! cases {
         mod $m {
             #[test]
             $(#[$ign])?
-            fn solidcore_matches_the_analytic_volume() {
-                super::solidcore_case(stringify!($m));
+            fn orbecore_matches_the_analytic_volume() {
+                super::orbecore_case(stringify!($m));
             }
         }
     )*};
@@ -222,7 +222,7 @@ cases!(
     imprint_top_face,
 );
 
-/// A `w` x `h` planar sheet on z = 0 from `(x, y)`, solidcore's `CreateRectangle`.
+/// A `w` x `h` planar sheet on z = 0 from `(x, y)`, orbecore's `CreateRectangle`.
 fn rectangle(x: f64, y: f64, w: f64, h: f64) -> Body {
     let frame = Axis2Placement::new(Vec3::new(x, y, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0));
     run("create_rectangle", |k| create_rectangle(k, 0.0, w, h, &frame)).map(Body::from_kernel).unwrap()
@@ -250,13 +250,13 @@ fn boolean2d_combines_overlapping_squares() {
 /// retry fires on it and on nothing else. No input is known that reaches it through a boolean
 /// (see the review of #16552: 300 random pairs, symmetric and tiny-feature joins all build
 /// level by level), so the plumbing is checked by its mappings, not by a join that fails
-/// without the retry; the kernel-to-ops mapping has its own test in solidcore-ops.
+/// without the retry; the kernel-to-ops mapping has its own test in orbecore-ops.
 #[test]
 fn not_one_foot_travels_by_its_type() {
-    let typed = super::call::error("smlib_boolean_union_all", solidcore_ops::Error::NotOneFoot { found: 3 }, None);
+    let typed = super::call::error("smlib_boolean_union_all", orbecore_ops::Error::NotOneFoot { found: 3 }, None);
     assert_eq!(typed, Error::NotOneFoot { found: 3 });
     // a deliberate refusal of its own kind is not the classification's, and is not retried
-    let other = super::call::error("smlib_boolean_union_all", solidcore_ops::Error::Exception, None);
+    let other = super::call::error("smlib_boolean_union_all", orbecore_ops::Error::Exception, None);
     assert_ne!(other, Error::NotOneFoot { found: 3 }, "a deliberate refusal is not the classification's");
 }
 
@@ -313,7 +313,7 @@ fn operands_stay_as_they_were() {
 /// capi (smlib_history.cpp:246): the face is Modified, the operation stands.
 #[test]
 fn a_failed_closest_point_counts_as_off_the_piece() {
-    use solidcore::query::api_queries::edge_closest_point;
+    use orbecore::query::api_queries::edge_closest_point;
     let body = A.core();
     let order = body.own_order();
     let adjacency = body.adjacency(&order).unwrap();
@@ -325,7 +325,7 @@ fn a_failed_closest_point_counts_as_off_the_piece() {
     super::with_body("moved", &body, |k, b| {
         let e = b.edge_list()[0];
         b.edge_mut(e)?.curve = None;
-        let q = solidcore::geom::vector3d::Point3::new(at[2][0], at[2][1], at[2][2]);
+        let q = orbecore::geom::vector3d::Point3::new(at[2][0], at[2][1], at[2][2]);
         assert!(edge_closest_point(k, b, e, q).is_err_and(|e| e.sm_status().is_none()), "fails with no status");
         Ok(())
     })
@@ -337,7 +337,7 @@ fn a_failed_closest_point_counts_as_off_the_piece() {
 /// with a half annulus prism, r 4..5 about (e, 10), z 2..20, whose cap sits on the ring's top. Two
 /// equal circles a little apart cross; they do not coincide over a tiny edge. The stack's volume
 /// is 113 pi whatever e is.
-/// The crossing is decided on the merged range (WR-647); solidcore's own test is
+/// The crossing is decided on the merged range (WR-647); orbecore's own test is
 /// `issue_1979_ring_lip_crossing_not_coincidence`.
 #[test]
 fn a_ring_and_a_lip_with_walls_nearly_together() {
@@ -373,7 +373,7 @@ fn a_ring_and_a_lip_with_walls_nearly_together() {
 /// A 10 mm box with one edge on the face x = 0 whose line misses its start vertex by `gap`.
 /// That edge and its vertices keep tolerance `tol`. The tools used with it sit on the opposite face.
 fn box_with_an_edge_off_its_vertex(gap: f64, tol: f64) -> crate::Brep {
-    use solidcore_record::brep::Curve;
+    use orbecore_record::brep::Curve;
     let src = crate::Brep::make_box([0.0; 3], [10.0; 3]).unwrap();
     let mut rec = src.to_native().unwrap();
     let edge = rec.edges.iter_mut().find(|e| matches!(&e.curve, Curve::Line { start, end } if start[0].abs() < 1e-9 && end[0].abs() < 1e-9)).unwrap();
@@ -421,7 +421,7 @@ fn union_all_of_a_body_with_an_edge_off_its_vertex_passes_the_check_a_chain_of_u
 /// Face and edge tags (`Brep::tagged`) through booleans: each operand tagged, the result's history
 /// ([`Raw`]) read back.
 mod history {
-    use solidcore_record::brep::history::Change;
+    use orbecore_record::brep::history::Change;
 
     use crate::history::Raw;
     use crate::{BooleanOp, Brep};
@@ -467,7 +467,7 @@ mod history {
         }
     }
 
-    /// `SmApiBrepCopy` (the copy every solidcore operation starts from) keeps every tag: the
+    /// `SmApiBrepCopy` (the copy every orbecore operation starts from) keeps every tag: the
     /// copy's history is the operand's own, every face Kept.
     #[test]
     fn tags_cross_a_copy() {
@@ -598,12 +598,12 @@ mod history {
 
 /// A boolean stage fails with a status error whose cause chain holds the stage that failed. The
 /// call is no answer only when that stage is a kernel status: a port failure or a cancellation
-/// in the chain fails the call, as `solidcore-ops`' `session::answer` does. (Each assertion on a
+/// in the chain fails the call, as `orbecore-ops`' `session::answer` does. (Each assertion on a
 /// chain fails when `answer` reads only the error on top.)
 #[test]
 fn a_status_error_with_a_port_failure_or_cancellation_as_cause_fails_the_call() {
-    use solidcore::SolidError;
-    use solidcore::error::{Failure, Reason};
+    use orbecore::SolidError;
+    use orbecore::error::{Failure, Reason};
 
     use super::answer;
 
@@ -632,8 +632,8 @@ fn a_status_error_with_a_port_failure_or_cancellation_as_cause_fails_the_call() 
 /// its message.
 #[test]
 fn a_boolean_failure_from_another_operation_keeps_its_status() {
-    use solidcore::SolidError;
-    use solidcore::error::{Failure, Reason};
+    use orbecore::SolidError;
+    use orbecore::error::{Failure, Reason};
 
     use super::blend::status;
 
@@ -649,14 +649,14 @@ fn a_boolean_failure_from_another_operation_keeps_its_status() {
     assert!(matches!(status(boolean(Some(SolidError::sm_err("test::inner")))), Error::Status(1001)));
     assert!(matches!(status(boolean(Some(SolidError::unported("test::callee", "test.unit")))), Error::Unsupported));
     let offset = Failure::new("offset::offset_executive::p2", Reason::Failed("the offset could not be built")).into_error();
-    assert!(matches!(status(offset), Error::Solidcore(_)));
+    assert!(matches!(status(offset), Error::Orbecore(_)));
     // an intersection or classification failure passes on as the status it replaced
-    use solidcore::error::intersect::IntersectFailure;
+    use orbecore::error::intersect::IntersectFailure;
     let intersect = |f| Failure::new("intersect::point_class", f).into_error();
     assert!(matches!(status(intersect(IntersectFailure::Failed("no point"))), Error::Status(1001)));
     assert!(matches!(status(intersect(IntersectFailure::Missing("the face's surface"))), Error::Status(1006)));
     // a primitive, extrusion, revolution, skin or taper failure passes on as the status it replaced
-    use solidcore::error::primitive::PrimitiveFailure;
+    use orbecore::error::primitive::PrimitiveFailure;
     let primitive = |f| Failure::new("primitive::primitive_creation::p3", f).into_error();
     assert!(matches!(status(primitive(PrimitiveFailure::Failed("no profiles to sweep"))), Error::Status(1001)));
     assert!(matches!(status(primitive(PrimitiveFailure::Missing("the target region"))), Error::Status(1006)));
@@ -664,9 +664,9 @@ fn a_boolean_failure_from_another_operation_keeps_its_status() {
     let helix = PrimitiveFailure::HelixDeviates { deviation: 0.5, tolerance: 0.25 };
     assert!(matches!(status(primitive(helix)), Error::Status(1021)));
     // a mass-property, healing or geometry-utility failure passes on as the status it replaced
-    use solidcore::error::geom::GeomFailure;
-    use solidcore::error::heal::HealFailure;
-    use solidcore::error::mass::MassFailure;
+    use orbecore::error::geom::GeomFailure;
+    use orbecore::error::heal::HealFailure;
+    use orbecore::error::mass::MassFailure;
     let mass = |f| Failure::new("mass::integrator", f).into_error();
     assert!(matches!(status(mass(MassFailure::StepControl)), Error::Status(1001)));
     assert!(matches!(status(mass(MassFailure::Missing("the edge's curve"))), Error::Status(1006)));

@@ -20,13 +20,13 @@
 //! edge's own curve as a NURBS where it stands on the body), and the faces are stitched by SMLib
 //! along the side edges they share.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::HashMap;
 
-use solidcore_record::Vec3;
-use solidcore_record::brep::{self as b, Brep};
-use solidcraft_geom::brep::eval::SurfaceEval;
-use solidcraft_geom::bspline::{CurveN, HPoint, NurbsSurface};
+use orbecore_record::Vec3;
+use orbecore_record::brep::{self as b, Brep};
+use orbe_geom::brep::eval::SurfaceEval;
+use orbe_geom::bspline::{CurveN, HPoint, NurbsSurface};
 
 use crate::body::Body;
 use crate::history::FaceOrigin;
@@ -382,7 +382,7 @@ fn base_curve(r: &Brep, e: usize, forward: bool) -> Result<CurveN<4>> {
     let edge = r.edges.get(e).ok_or_else(|| KernelError::Invalid("an edge reference".into()))?;
     // On the curve itself: a conic's angles (its NURBS form, if any, is parameterised otherwise).
     let [t0, t1] =
-        solidcore_ops::label::edge_curve_interval(edge).ok_or_else(|| KernelError::Invalid("an edge's NURBS form cannot be evaluated".into()))?;
+        orbecore_ops::label::edge_curve_interval(edge).ok_or_else(|| KernelError::Invalid("an edge's NURBS form cannot be evaluated".into()))?;
     let c = match &edge.curve {
         b::Curve::Line { start, end } => {
             let at = |t: f64| [start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t, start[2] + (end[2] - start[2]) * t, 1.0];
@@ -423,9 +423,9 @@ fn cubic_if_straight(c: CurveN<4>) -> CurveN<4> {
 }
 
 /// `c` without the joints it does not need: at each knot inside it that it repeats to its degree
-/// (where a curve on its knots may turn a corner, [`solidcore_ops::curve_knots::joints`]), one
+/// (where a curve on its knots may turn a corner, [`orbecore_ops::curve_knots::joints`]), one
 /// copy of the knot removed by the kernel, when its certified bound of the curve's move stays
-/// within `tol` ([`solidcore_ops::curve_knots::remove_knot`]). Where `c` runs on smoothly the
+/// within `tol` ([`orbecore_ops::curve_knots::remove_knot`]). Where `c` runs on smoothly the
 /// removal is exact but for rounding: what is left is the same curve, and the curves on its
 /// knots are those on `c`'s knots that have one tangent at that knot. One copy is all a corner
 /// needs gone; the rest stay, and with them the far curve's freedom to follow the rulings' ends.
@@ -433,10 +433,10 @@ fn cubic_if_straight(c: CurveN<4>) -> CurveN<4> {
 /// kernel refuses are left as they are.
 fn without_smooth_joints(c: CurveN<4>, tol: f64) -> CurveN<4> {
     let Ok((mut curve, interval)) = spline_curve(&hpoints(&c), c.knots.clone()) else { return c };
-    let Ok(joints) = solidcore_ops::curve_knots::joints(&curve, interval) else { return c };
+    let Ok(joints) = orbecore_ops::curve_knots::joints(&curve, interval) else { return c };
     let mut removed = false;
     for t in joints {
-        if let Ok((next, _)) = solidcore_ops::curve_knots::remove_knot(&curve, t, tol) {
+        if let Ok((next, _)) = orbecore_ops::curve_knots::remove_knot(&curve, t, tol) {
             curve = next;
             removed = true;
         }
@@ -626,7 +626,7 @@ fn end_directions(a: Vec3, b: Vec3) -> Option<(Vec3, Vec3)> {
 /// derivative there (by its parameter), as (control point index, [R, R', R'']).
 fn rational_basis(c: &CurveN<4>, t: f64) -> Option<Vec<(usize, [f64; 3])>> {
     let [t0, t1] = range(c);
-    let (first, n) = solidcraft_geom::bspline::basis_derivatives(&c.knots, c.degree, c.ctrl.len(), t.clamp(t0, t1), 2)?;
+    let (first, n) = orbe_geom::bspline::basis_derivatives(&c.knots, c.degree, c.ctrl.len(), t.clamp(t0, t1), 2)?;
     let w: Vec<f64> = (0..=c.degree).map(|j| c.ctrl.get(first + j).map_or(1.0, |h| h[3])).collect();
     let nd = |j: usize, k: usize| n.get(j).and_then(|d| d.get(k)).copied().unwrap_or(0.0);
     let weight = |k: usize| (0..=c.degree).map(|j| nd(j, k) * w[j]).sum::<f64>();
@@ -1069,8 +1069,8 @@ impl Strip {
         let side = top_start - bs;
         let Some(x) = side.normalized() else { return Ok(None) };
         let Some(y) = (flat(bs) - x * flat(bs).dot(x)).normalized().or_else(|| (axis - x * axis.dot(x)).normalized()) else { return Ok(None) };
-        let plane = solidcore_record::Plane { origin: bs, x, y };
-        let line = solidcore_record::Seg2::Line { a: solidcore_record::Vec2::ZERO, b: solidcore_record::Vec2::new(side.len(), 0.0) };
+        let plane = orbecore_record::Plane { origin: bs, x, y };
+        let line = orbecore_record::Seg2::Line { a: orbecore_record::Vec2::ZERO, b: orbecore_record::Vec2::new(side.len(), 0.0) };
         // SMLib turns right-handed about the axis it is given.
         let (axis, turn) = if turn < 0.0 { (axis * -1.0, -turn) } else { (axis, turn) };
         Ok(Some(crate::surfaces::revolved_record(&plane, &[line], c, axis, turn)?))
@@ -1098,11 +1098,11 @@ fn face_of(mut parts: Parts, surface: b::Surface, uses: Vec<(b::Curve, [f64; 2],
         .enumerate()
         .map(|(i, (e, (forward, pc)))| {
             let edge = u32::try_from(i).map_err(|_| KernelError::Failed("ruled surface: an edge".into()))?;
-            Ok(solidcore_ops::pcurve::EdgeUse { edge, curve: e.parameters(), interval: e.interval, forward: *forward, tolerance, given: pc.as_ref() })
+            Ok(orbecore_ops::pcurve::EdgeUse { edge, curve: e.parameters(), interval: e.interval, forward: *forward, tolerance, given: pc.as_ref() })
         })
         .collect::<Result<Vec<_>>>()?;
     let pcurves =
-        solidcore_ops::pcurve::pcurves(&surface, &[loop_uses], tolerance).map_err(|e| KernelError::Failed(format!("ruled surface: {e}")))?;
+        orbecore_ops::pcurve::pcurves(&surface, &[loop_uses], tolerance).map_err(|e| KernelError::Failed(format!("ruled surface: {e}")))?;
     let edges = given
         .iter()
         .zip(pcurves.into_iter().flatten())
@@ -1371,8 +1371,8 @@ impl Joint {
                 let side = incoming - at;
                 let x = side.normalized().ok_or_else(|| KernelError::Failed("ruled surface: a round corner".into()))?;
                 let y = (axis - x * axis.dot(x)).normalized().ok_or_else(|| KernelError::Failed("ruled surface: a round corner".into()))?;
-                let plane = solidcore_record::Plane { origin: at, x, y };
-                let line = solidcore_record::Seg2::Line { a: solidcore_record::Vec2::ZERO, b: solidcore_record::Vec2::new(side.len(), 0.0) };
+                let plane = orbecore_record::Plane { origin: at, x, y };
+                let line = orbecore_record::Seg2::Line { a: orbecore_record::Vec2::ZERO, b: orbecore_record::Vec2::new(side.len(), 0.0) };
                 Ok(vec![crate::surfaces::revolved_record(&plane, &[line], at, axis, turn)?])
             }
         }
@@ -1384,7 +1384,7 @@ mod tests {
     use std::collections::HashMap;
     use std::f64::consts::{FRAC_1_SQRT_2, PI};
 
-    use solidcore_record::{Loop2, Plane, Region2, Vec2};
+    use orbecore_record::{Loop2, Plane, Region2, Vec2};
 
     use super::*;
     use crate::history::FaceOrigin;
@@ -1407,7 +1407,7 @@ mod tests {
     fn on_edges_of(s: &Body, b: &Body) -> usize {
         let on = |p: Vec3| {
             b.record().edges.iter().any(|e| match e.curve {
-                solidcore_record::brep::Curve::Line { start, end } => {
+                orbecore_record::brep::Curve::Line { start, end } => {
                     let (a, z) = (Vec3::new(start[0], start[1], start[2]), Vec3::new(end[0], end[1], end[2]));
                     p.dist_to_segment(a, z) < 1e-6
                 }
@@ -1418,7 +1418,7 @@ mod tests {
             .edges
             .iter()
             .filter(|e| {
-                let c = solidcraft_geom::brep::eval::CurveEval::new(e.parameters()).unwrap();
+                let c = orbe_geom::brep::eval::CurveEval::new(e.parameters()).unwrap();
                 on(c.point(0.5 * (e.interval[0] + e.interval[1])).unwrap())
             })
             .count()

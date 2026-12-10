@@ -6,9 +6,9 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use solidcraft_engine::doc::Document;
-use solidcraft_engine::io::vfs;
-use solidcraft_engine::{ComputedCommands, Session};
+use orbe_engine::doc::Document;
+use orbe_engine::io::vfs;
+use orbe_engine::{ComputedCommands, Session};
 
 use crate::control::ControlRequest;
 use crate::preview::{Built, Colors};
@@ -155,8 +155,8 @@ fn update(app: &mut SolveApp, ctx: &egui::Context, req: ControlRequest, scope: O
         return;
     }
     let mut copy = app.session.scratch();
-    copy.param_check = solidcraft_engine::schema::ParamCheck::Strict;
-    let mut colors = Colors::from_tokens(&solidcraft_theme::Tokens::get());
+    copy.param_check = orbe_engine::schema::ParamCheck::Strict;
+    let mut colors = Colors::from_tokens(&orbe_theme::Tokens::get());
     colors.ghost = app.preferences.drive_joints_ghost;
     colors.tint_new = app.preferences.preview_tint_new_faces;
     colors.cut_tint = app.preferences.cut_preview_tint;

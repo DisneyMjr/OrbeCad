@@ -2,15 +2,15 @@
 //! triangle hierarchy per shared mesh. Per-placement node bounds are small; projected
 //! triangle coordinates are evaluated only in visited leaves. Covered line intervals prune
 //! subsequent nodes and instances, including the entire query once coverage is complete.
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use web_time::Instant;
 
-use solidcore_record::Vec3;
-use solidcraft_doc::{apply_point, apply_vector};
-use solidcraft_geom::{Aabb3, Mesh};
+use orbecore_record::Vec3;
+use orbe_doc::{apply_point, apply_vector};
+use orbe_geom::{Aabb3, Mesh};
 
 use super::Refused;
 use super::meshes::{Placement, Scene, WORKERS, claim, transformed_bounds};
@@ -28,7 +28,7 @@ const WORK: usize = 200_000_000;
 const EDGE_ON: f64 = 1e-3;
 
 fn parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> Result<R, Refused> + Sync) -> Result<Vec<R>, Refused> {
-    solidcraft_kernel::map_on_threads(items, WORKERS, f).into_iter().map(|r| r.ok_or("export worker failed")?).collect()
+    orbe_kernel::map_on_threads(items, WORKERS, f).into_iter().map(|r| r.ok_or("export worker failed")?).collect()
 }
 
 struct Node {
@@ -686,7 +686,7 @@ pub(crate) fn drawing(scene: &Scene, sketch: &[Part], view: &View) -> Result<Dra
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_viewport::Camera;
+    use orbe_viewport::Camera;
     #[test]
     fn coverage_handles_disjoint_spans_and_early_complete_coverage() {
         let mut c = Coverage::default();
@@ -721,7 +721,7 @@ mod tests {
     }
 
     fn canonical(lines: Vec<Line>) -> Vec<([i64; 2], [i64; 2], bool)> {
-        let k = |p: solidcore_record::Vec2| [(p.x * 1e6).round() as i64, (p.y * 1e6).round() as i64];
+        let k = |p: orbecore_record::Vec2| [(p.x * 1e6).round() as i64, (p.y * 1e6).round() as i64];
         let mut result = lines
             .into_iter()
             .map(|l| {
@@ -740,7 +740,7 @@ mod tests {
         let mut placements = Vec::new();
         let mut flat = Vec::new();
         for (offset, angle) in [(Vec3::ZERO, 0.), (Vec3::new(3., 2., 4.), 0.3), (Vec3::new(2., 1., -4.), -0.6)] {
-            let transform = solidcraft_doc::rigid(offset, Vec3::ZERO, Vec3::Z, angle);
+            let transform = orbe_doc::rigid(offset, Vec3::ZERO, Vec3::Z, angle);
             placements.push(Placement {
                 mesh: 0,
                 transform,
@@ -770,7 +770,7 @@ mod tests {
         // #16814: half a cylinder about Y, seen from the front along its axis. Its middle row
         // of points sits halfway between the end rows' angles, so every triangle has corners
         // at three different angles and tilts toward the eye or away from it by turns.
-        use solidcraft_viewport::StandardView;
+        use orbe_viewport::StandardView;
         use std::sync::Arc;
         const N: usize = 8;
         let mut mesh = Mesh::default();
@@ -806,7 +806,7 @@ mod tests {
             meshes: vec![Arc::new(mesh)],
             placements: vec![Placement {
                 mesh: 0,
-                transform: solidcraft_doc::IDENTITY,
+                transform: orbe_doc::IDENTITY,
                 visibility: Vec::new(),
                 tangent: Vec::new(),
                 joins: Vec::new(),
@@ -828,7 +828,7 @@ mod tests {
 
     #[test]
     fn repeated_surface_over_one_million_triangles_keeps_one_mesh_and_exports_all_placements() {
-        use solidcraft_viewport::StandardView;
+        use orbe_viewport::StandardView;
         use std::sync::Arc;
         let mut mesh = Mesh::default();
         for y in 0..=100 {
@@ -851,7 +851,7 @@ mod tests {
         let placements = (0..60)
             .map(|i| Placement {
                 mesh: 0,
-                transform: solidcraft_doc::rigid(Vec3::new((i % 10) as f64 * 20., (i / 10) as f64 * 20., 0.), Vec3::ZERO, Vec3::Z, 0.),
+                transform: orbe_doc::rigid(Vec3::new((i % 10) as f64 * 20., (i / 10) as f64 * 20., 0.), Vec3::ZERO, Vec3::Z, 0.),
                 visibility: vec![true; 4],
                 tangent: Vec::new(),
                 joins: Vec::new(),

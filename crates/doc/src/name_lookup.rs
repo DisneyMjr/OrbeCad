@@ -24,9 +24,9 @@
 
 use std::sync::Arc;
 
-use solidcore_record::Vec3;
-use solidcraft_geom::Mesh;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::Mesh;
+use orbe_geom::prelude::*;
 
 use crate::history_names::{Match, Names};
 use crate::naming::{self, closest, edge_names, face_names, strip_piece};
@@ -269,7 +269,7 @@ fn recover_positional_edge(b: &ModelBody, name: &str, near: Vec3) -> Option<Edge
     let mut on = b.body.record().edges.iter().enumerate().filter(|(i, e)| {
         let [p, q] = e.uses.as_slice() else { return false };
         let (p, q) = (p.face as usize, q.face as usize);
-        ((p, q) == (fa, fb) || (q, p) == (fa, fb)) && solidcraft_kernel::edge_distance(&b.body, *i, near).ok().flatten().is_some_and(|d| d <= reach)
+        ((p, q) == (fa, fb) || (q, p) == (fa, fb)) && orbe_kernel::edge_distance(&b.body, *i, near).ok().flatten().is_some_and(|d| d <= reach)
     });
     let edge = on.next().filter(|_| on.next().is_none())?.0;
     Some(EdgeHit { edge, point: near, verified: false, on_point: true })
@@ -309,7 +309,7 @@ fn recover_align_projected_edge(b: &ModelBody, saved_body: &str, name: &str, nea
     let record = b.body.record();
     let mut on = record.edges.iter().enumerate().filter(|(i, edge)| {
         let tolerance = record.tolerance.max(edge.tolerance);
-        tolerance.is_finite() && solidcraft_kernel::edge_distance(&b.body, *i, near).ok().flatten().is_some_and(|d| d <= tolerance)
+        tolerance.is_finite() && orbe_kernel::edge_distance(&b.body, *i, near).ok().flatten().is_some_and(|d| d <= tolerance)
     });
     let edge = on.next().filter(|_| on.next().is_none())?.0;
     let found = record.edges.get(edge)?;
@@ -354,7 +354,7 @@ fn recover_align_projected_edge(b: &ModelBody, saved_body: &str, name: &str, nea
     let faces = naming::names(b);
     // An ordinary face name, where Align happened to retain one by overlap, must still
     // name an incident face. Only this Align's unreliable ordinals are read at the point.
-    let incident = |edge: &solidcore_record::brep::Edge| {
+    let incident = |edge: &orbecore_record::brep::Edge| {
         read.faces.iter().all(|face| match &face.base {
             Base::Made { feature, role: Role::Index(_) } if feature.0 == align => true,
             _ => edge.uses.iter().any(|u| crate::history_names::matches(&faces, u.face as usize, &face.to_string()).is_some_and(exactly)),
@@ -406,7 +406,7 @@ fn recover_misnumbered_side_edge(b: &ModelBody, name: &str, near: Vec3) -> Optio
         .edges
         .iter()
         .enumerate()
-        .filter(|(i, _)| solidcraft_kernel::edge_distance(&b.body, *i, near).ok().flatten().is_some_and(|d| d <= reach));
+        .filter(|(i, _)| orbe_kernel::edge_distance(&b.body, *i, near).ok().flatten().is_some_and(|d| d <= reach));
     let edge = on.next().filter(|_| on.next().is_none())?.0;
     let [p, q] = record.edges.get(edge)?.uses.as_slice() else { return None };
     let faces = naming::names(b);
@@ -460,7 +460,7 @@ fn recover_blend_numbered_edge(b: &ModelBody, name: &str, near: Vec3) -> Option<
     let mut on = b.body.record().edges.iter().enumerate().filter(|(i, e)| {
         let [p, q] = e.uses.as_slice() else { return false };
         (between(p.face, q.face) || between(q.face, p.face))
-            && solidcraft_kernel::edge_distance(&b.body, *i, near).ok().flatten().is_some_and(|d| d <= reach)
+            && orbe_kernel::edge_distance(&b.body, *i, near).ok().flatten().is_some_and(|d| d <= reach)
     });
     let edge = on.next().filter(|_| on.next().is_none())?.0;
     Some(EdgeHit { edge, point: near, verified: false, on_point: true })
@@ -526,7 +526,7 @@ pub(crate) fn recover_split_closed_edge(b: &ModelBody, name: &str, near: Vec3) -
         }
     }
     let reach = pick_reach(b);
-    let on_curve = |i: usize| solidcraft_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach);
+    let on_curve = |i: usize| orbe_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach);
     // The piece the reference's point lies on, on its exact curve.
     let start = cands.iter().copied().find(|&i| on_curve(i))?;
     // The pieces that join with it through the vertices they share in the B-rep.
@@ -568,7 +568,7 @@ pub(crate) fn recover_split_closed_edge(b: &ModelBody, name: &str, near: Vec3) -
     let mut hits = Vec::new();
     for (&i, on_curve_it) in pieces.iter().zip(&on) {
         let on_point = *on_curve_it && named_by_pick;
-        let point = if on_point { near } else { solidcraft_kernel::edge_middle(&b.body, i).ok().flatten()? };
+        let point = if on_point { near } else { orbe_kernel::edge_middle(&b.body, i).ok().flatten()? };
         hits.push(EdgeHit { edge: i, point, verified: false, on_point });
     }
     Some(hits)
@@ -787,7 +787,7 @@ fn match_assign(rows: &[Vec<(usize, Match)>], order: &[usize], depth: usize, use
 }
 
 fn resuffixed_vertex(
-    record: &solidcore_record::brep::Brep,
+    record: &orbecore_record::brep::Brep,
     incident: &[Vec<u32>],
     faces: &Names,
     wanted: &[(String, Option<crate::persistent_name::FaceName>)],
@@ -842,7 +842,7 @@ fn resuffixed_vertex(
 }
 
 fn renamed_vertex(
-    record: &solidcore_record::brep::Brep,
+    record: &orbecore_record::brep::Brep,
     incident: &[Vec<u32>],
     faces: &Names,
     wanted: &[String],
@@ -918,7 +918,7 @@ fn edge_near(b: &ModelBody, m: &Mesh, i: usize, near: Vec3) -> bool {
 /// from every edge but a periodic face's seam or a pole.
 fn edge_through(b: &ModelBody, m: &Mesh, near: Vec3) -> Option<usize> {
     let reach = pick_reach(b);
-    let (d, i) = solidcraft_kernel::comb_edge_near(&b.body, near).ok().flatten()?;
+    let (d, i) = orbe_kernel::comb_edge_near(&b.body, near).ok().flatten()?;
     let record = b.body.record();
     let edge = record.edges.get(i)?;
     let sorted = |mut fs: Vec<u32>| {
@@ -1020,7 +1020,7 @@ fn renamed_edge(b: &ModelBody, m: &Mesh, faces: &Names, wanted: &str, near: Vec3
 /// side of them by a qualifier that is not that face's own (a piece of the named face split since
 /// is not a renamed face: the edge split with it and the name asks again). Of those, the one edge
 /// whose exact curve the reference's point `near` lies on (within the pick reach, as
-/// [`solidcraft_kernel::edge_distance`] measures it) is taken; none or several, and the name finds
+/// [`orbe_kernel::edge_distance`] measures it) is taken; none or several, and the name finds
 /// nothing. The point must be the reference's own pick, as for [`renamed_edge`].
 fn resuffixed_edge(b: &ModelBody, m: &Mesh, faces: &Names, wanted: &str, near: Vec3) -> Option<usize> {
     if b.body.is_mesh() || !near.is_finite() {
@@ -1078,7 +1078,7 @@ fn resuffixed_edge(b: &ModelBody, m: &Mesh, faces: &Names, wanted: &str, near: V
             .get(*i)
             .zip(m.edge_faces.get(*i))
             .is_some_and(|(e, fs)| sorted(e.uses.iter().map(|u| u.face).collect()) == sorted(fs.clone()));
-        same && solidcraft_kernel::edge_distance(&b.body, *i, near).ok().flatten().is_some_and(|d| d <= reach)
+        same && orbe_kernel::edge_distance(&b.body, *i, near).ok().flatten().is_some_and(|d| d <= reach)
     });
     on.next().filter(|_| on.next().is_none())
 }
@@ -1241,9 +1241,9 @@ impl FaceHit {
     /// is gone; `Err` when the kernel fails to meet them. A place on a face follows the face
     /// this way, along its own axis, instead of sliding sideways to [`point`](Self::point), the
     /// face's nearest point. Decided on the face's exact surface and trim
-    /// ([`solidcraft_kernel::Body::face_line_hit`]), never its display mesh: from a facet of a
+    /// ([`orbe_kernel::Body::face_line_hit`]), never its display mesh: from a facet of a
     /// curved face a hole would start inside the surface (#20741).
-    pub fn along(&self, st: &ModelState, p: Vec3, dir: Vec3) -> solidcraft_kernel::Result<Option<Vec3>> {
+    pub fn along(&self, st: &ModelState, p: Vec3, dir: Vec3) -> orbe_kernel::Result<Option<Vec3>> {
         let Some(b) = st.bodies.get(self.body) else { return Ok(None) };
         b.body.face_line_hit(self.face, p, dir)
     }
@@ -1267,7 +1267,7 @@ impl FaceHit {
             Some(margin) => inside_nearest(&m, self.face, p, margin).unwrap_or(self.point),
             None => self.point,
         };
-        match solidcraft_kernel::point_closest(point, &b.body, solidcraft_kernel::Members::Faces(&[self.face])) {
+        match orbe_kernel::point_closest(point, &b.body, orbe_kernel::Members::Faces(&[self.face])) {
             Ok(Some(nearest)) => nearest.to,
             _ => point,
         }
@@ -1818,7 +1818,7 @@ fn recover_numbered_projected_face(body: &ModelBody, name: &str, pick: Vec3) -> 
 fn recover_numbered_round_face(body: &ModelBody, name: &str, pick: Vec3) -> Option<(usize, Vec3)> {
     let (face, _) = numbered_whole_face(body, name, pick)?;
     let record = body.body.record().faces.get(face)?;
-    let round = matches!(record.surface, solidcore_record::brep::Surface::Cylinder { .. } | solidcore_record::brep::Surface::Cone { .. });
+    let round = matches!(record.surface, orbecore_record::brep::Surface::Cylinder { .. } | orbecore_record::brep::Surface::Cone { .. });
     if !round {
         return None;
     }
@@ -1880,12 +1880,12 @@ fn recover_renumbered_round_face(body: &ModelBody, name: &str, pick: Vec3) -> Op
     }
     let face = found?;
     let record = body.body.record().faces.get(face)?;
-    let round = matches!(record.surface, solidcore_record::brep::Surface::Cylinder { .. } | solidcore_record::brep::Surface::Cone { .. });
+    let round = matches!(record.surface, orbecore_record::brep::Surface::Cylinder { .. } | orbecore_record::brep::Surface::Cone { .. });
     (round && names.info.get(face)?.verified).then(|| on_face(body, face, pick)).flatten()
 }
 
 /// The point of face `face` nearest `pick`, when `pick` lies on that face itself (the exact
-/// query is the kernel's [`solidcraft_kernel::Body::point_lies_on_face`]).
+/// query is the kernel's [`orbe_kernel::Body::point_lies_on_face`]).
 fn on_face(body: &ModelBody, face: usize, pick: Vec3) -> Option<(usize, Vec3)> {
     let tolerance = (body.body.size() * 1e-3).max(1e-3);
     let point = body.body.point_lies_on_face(face, pick, tolerance).ok()??;

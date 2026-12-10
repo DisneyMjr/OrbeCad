@@ -1,5 +1,5 @@
 //! Exact profile references through analytic offset topology transitions.
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeSet;
 
 use crate::{DocError, ProfileSel, Result, SolvedSketch, WholeProfileBoundary};
@@ -17,17 +17,17 @@ pub(crate) const WHOLE_MAX_ID_BYTES: usize = 512;
 /// The most curves one loop of a whole-source profile reference names: as many as a sketch read
 /// from a design may hold, so the outline of a long line of script text or its offset can be
 /// picked (it used to stop at 512).
-pub(crate) const MAX_WHOLE_LOOP_CURVES: usize = solidcraft_sketch::limits::CEILING_POINTS;
+pub(crate) const MAX_WHOLE_LOOP_CURVES: usize = orbe_sketch::limits::CEILING_POINTS;
 /// The most curves all loops of one whole-source reference name together: a curve bounds at
 /// most the regions on its two sides, so twice what one sketch holds.
-pub(crate) const MAX_WHOLE_CURVES: usize = 2 * solidcraft_sketch::limits::CEILING_POINTS;
+pub(crate) const MAX_WHOLE_CURVES: usize = 2 * orbe_sketch::limits::CEILING_POINTS;
 
 /// What a whole-source profile pick past [`MAX_WHOLE_LOOP_CURVES`] or [`MAX_WHOLE_CURVES`]
 /// says. The interface translates it by this exact text.
 pub const WHOLE_PROFILE_TOO_MANY_CURVES: &str =
     "the picked profiles have too many curves to keep track of; pick fewer profiles at once, or draw their outlines with fewer curves";
 
-fn whole_boundary(profile: &solidcraft_sketch::Profile) -> Option<WholeProfileBoundary> {
+fn whole_boundary(profile: &orbe_sketch::Profile) -> Option<WholeProfileBoundary> {
     let (outer, holes) = profile.whole_curve_boundaries()?;
     Some(WholeProfileBoundary { outer, holes })
 }
@@ -82,7 +82,7 @@ fn whole_profile_indices(ss: &SolvedSketch, profiles: &[WholeProfileBoundary]) -
 
 /// Exact complete-boundary matching shared by model profiles and sheet fills.
 /// The caller must refuse an incomplete profile search before asking for picks.
-pub(crate) fn whole_profile_indices_in(solved: &[solidcraft_sketch::Profile], name: &str, profiles: &[WholeProfileBoundary]) -> Result<Vec<usize>> {
+pub(crate) fn whole_profile_indices_in(solved: &[orbe_sketch::Profile], name: &str, profiles: &[WholeProfileBoundary]) -> Result<Vec<usize>> {
     validate_whole(profiles)?;
     let current = solved.iter().map(whole_boundary).collect::<Vec<_>>();
     profiles
@@ -113,7 +113,7 @@ fn same_ids(a: &[String], b: &[String]) -> bool {
 /// regenerated region; a cut loop, holes or multiple loops cannot stand for the saved outline.
 /// No mesh, nearest region or shared-identifier score participates in this resolution.
 fn projected_boundary(ss: &SolvedSketch, curves: &[String]) -> Option<Result<usize>> {
-    use solidcraft_sketch::{CurvePick, LinkKind, LinkSource};
+    use orbe_sketch::{CurvePick, LinkKind, LinkSource};
 
     let mut links = ss.sketch.links.iter().filter(|link| !link.profile_boundary.is_empty() && same_ids(curves, &link.profile_boundary));
     let link = links.next()?;
@@ -123,12 +123,12 @@ fn projected_boundary(ss: &SolvedSketch, curves: &[String]) -> Option<Result<usi
     }
     let output: Vec<String> =
         ss.sketch.curves.iter().filter(|curve| curve.link.as_deref() == Some(link.id.as_str())).map(|curve| curve.id.clone()).collect();
-    if output.is_empty() || output.len() > solidcraft_sketch::MAX_LINK_ENTITIES {
+    if output.is_empty() || output.len() > orbe_sketch::MAX_LINK_ENTITIES {
         return Some(Err(missing()));
     }
     // Cached profiles do not serialize their complete-coverage certificates. Re-find them
     // from the exact sketch curves, and refuse an incomplete search rather than guessing.
-    let search = solidcraft_sketch::find_profiles_checked(&ss.sketch);
+    let search = orbe_sketch::find_profiles_checked(&ss.sketch);
     if search.incomplete {
         return Some(Err(missing()));
     }
@@ -140,7 +140,7 @@ fn projected_boundary(ss: &SolvedSketch, curves: &[String]) -> Option<Result<usi
     if matches.next().is_some() {
         return Some(Err(missing()));
     }
-    Some(solidcraft_sketch::profile_by_curves(&ss.profiles, &boundary).map_err(|error| crate::curve_pick_error(error, curves, &ss.name)))
+    Some(orbe_sketch::profile_by_curves(&ss.profiles, &boundary).map_err(|error| crate::curve_pick_error(error, curves, &ss.name)))
 }
 
 fn unique_profile(ss: &SolvedSketch, curves: &[String]) -> Result<usize> {
@@ -191,19 +191,19 @@ pub fn profile_fallback_notes(ss: &SolvedSketch, selection: &ProfileSel) -> Vec<
 }
 
 /// A curve that is a line, an arc or a circle, and not the output of a free-form offset.
-fn is_analytic(sketch: &solidcraft_sketch::Sketch, id: &str) -> bool {
+fn is_analytic(sketch: &orbe_sketch::Sketch, id: &str) -> bool {
     sketch.curves.iter().any(|curve| {
         curve.id == id
             && matches!(
                 curve.kind,
-                solidcraft_sketch::CurveKind::Line { .. } | solidcraft_sketch::CurveKind::Arc { .. } | solidcraft_sketch::CurveKind::Circle { .. }
+                orbe_sketch::CurveKind::Line { .. } | orbe_sketch::CurveKind::Arc { .. } | orbe_sketch::CurveKind::Circle { .. }
             )
     }) && !sketch.freeform_offsets.iter().any(|offset| offset.output == id)
         && !sketch.freeform_chain_offsets.iter().any(|offset| offset.outputs.iter().any(|out| out == id))
 }
 
 /// A loop made only of analytic curves: how many pieces each is cut into does not matter.
-fn is_analytic_loop(sketch: &solidcraft_sketch::Sketch, curves: &[String]) -> bool {
+fn is_analytic_loop(sketch: &orbe_sketch::Sketch, curves: &[String]) -> bool {
     !curves.is_empty() && curves.iter().all(|id| is_analytic(sketch, id))
 }
 
@@ -254,7 +254,7 @@ fn fallback_loop(ss: &SolvedSketch, curves: &[String]) -> Option<(Vec<usize>, St
         return None;
     }
     let drawn = |id: &str| sketch.curves.iter().any(|curve| curve.id == id && !curve.construction && !curve.centerline);
-    let touches = |profile: &solidcraft_sketch::Profile| profile.outer_curves.iter().any(|id| stored.contains(id.as_str()));
+    let touches = |profile: &orbe_sketch::Profile| profile.outer_curves.iter().any(|id| stored.contains(id.as_str()));
     // 1. The loop alone still closes: take the pieces of the region it bounds.
     if stored.iter().all(|id| drawn(id)) {
         let mut alone = sketch.clone();
@@ -263,8 +263,8 @@ fn fallback_loop(ss: &SolvedSketch, curves: &[String]) -> Option<(Vec<usize>, St
                 curve.construction = true;
             }
         }
-        let loops = solidcraft_sketch::find_profiles(&alone);
-        if let Ok(index) = solidcraft_sketch::profile_by_curves(&loops, curves)
+        let loops = orbe_sketch::find_profiles(&alone);
+        if let Ok(index) = orbe_sketch::profile_by_curves(&loops, curves)
             && let Some(region) = loops.get(index).map(|profile| &profile.region)
         {
             let pieces: Vec<usize> = ss
@@ -289,14 +289,14 @@ fn fallback_loop(ss: &SolvedSketch, curves: &[String]) -> Option<(Vec<usize>, St
         return None;
     }
     // 2. The closest loop by the curves it shares.
-    let count = |profile: &solidcraft_sketch::Profile, inside: bool| {
+    let count = |profile: &orbe_sketch::Profile, inside: bool| {
         profile.outer_curves.iter().map(String::as_str).filter(|id| stored.contains(id) == inside).collect::<BTreeSet<_>>().len()
     };
     let best = ss.profiles.iter().map(|profile| count(profile, true)).max()?;
     if best == 0 || best.saturating_mul(2) < stored.len() {
         return None;
     }
-    let tied: Vec<&solidcraft_sketch::Profile> = ss.profiles.iter().filter(|profile| count(profile, true) == best).collect();
+    let tied: Vec<&orbe_sketch::Profile> = ss.profiles.iter().filter(|profile| count(profile, true) == best).collect();
     let fewest = tied.iter().map(|profile| count(profile, false)).min()?;
     let mut chosen = ss.profiles.iter().enumerate().filter(|(_, profile)| count(profile, true) == best && count(profile, false) == fewest);
     let (index, profile) = chosen.next()?;
@@ -305,7 +305,7 @@ fn fallback_loop(ss: &SolvedSketch, curves: &[String]) -> Option<(Vec<usize>, St
     }
     let now: BTreeSet<&str> = profile.outer_curves.iter().map(String::as_str).collect();
     let gone: Vec<String> = curves.iter().filter(|id| !now.contains(id.as_str())).cloned().collect();
-    let new: Vec<String> = solidcraft_sketch::distinct_curves(&profile.outer_curves).into_iter().filter(|id| !stored.contains(id.as_str())).collect();
+    let new: Vec<String> = orbe_sketch::distinct_curves(&profile.outer_curves).into_iter().filter(|id| !stored.contains(id.as_str())).collect();
     let mut changes = Vec::new();
     if !gone.is_empty() {
         changes.push(format!("{} no longer on it", quoted(&gone)));
@@ -351,13 +351,13 @@ fn selection_indices(ss: &SolvedSketch, selection: &ProfileSel, mut notes: Optio
                         && !is_analytic_loop(&ss.sketch, curves)
                         && !ss.profiles.iter().any(|profile| same_ids(curves, &profile.outer_curves))
                     {
-                        return Err(crate::curve_pick_error(solidcraft_sketch::CurvePick::Missing, curves, &ss.name));
+                        return Err(crate::curve_pick_error(orbe_sketch::CurvePick::Missing, curves, &ss.name));
                     }
-                    match solidcraft_sketch::profile_by_curves(&ss.profiles, curves) {
+                    match orbe_sketch::profile_by_curves(&ss.profiles, curves) {
                         Ok(index) => indices.push(index),
                         Err(error) => {
                             let fallback = match (&error, notes.as_deref_mut()) {
-                                (solidcraft_sketch::CurvePick::Missing, Some(notes)) => fallback_loop(ss, curves).map(|found| (found, notes)),
+                                (orbe_sketch::CurvePick::Missing, Some(notes)) => fallback_loop(ss, curves).map(|found| (found, notes)),
                                 _ => None,
                             };
                             let Some(((found, note), notes)) = fallback else {
@@ -480,8 +480,8 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::panic)]
     use super::*;
     use serde_json::json;
-    use solidcore_record::{Plane, Vec2};
-    use solidcraft_sketch::{Sketch, find_profiles, solve};
+    use orbecore_record::{Plane, Vec2};
+    use orbe_sketch::{Sketch, find_profiles, solve};
 
     fn rounded_source(sketch: &mut Sketch, radius: f64) -> Vec<(String, bool)> {
         let endpoints = [
@@ -590,13 +590,13 @@ mod tests {
             )
             .unwrap();
         model.evaluate(&document);
-        let volume = solidcraft_kernel::measure(&model.state().bodies[0].body).unwrap().volume;
+        let volume = orbe_kernel::measure(&model.state().bodies[0].body).unwrap().volume;
         assert!((volume - 2. * 73.2 * 63.2).abs() < 1e-6, "{volume}");
         let reopened = crate::Document::from_json(&document.to_json()).unwrap();
         assert_eq!(reopened, document);
         let mut cold = crate::Model::new();
         cold.evaluate(&reopened);
-        assert!((solidcraft_kernel::measure(&cold.state().bodies[0].body).unwrap().volume - volume).abs() < 1e-6);
+        assert!((orbe_kernel::measure(&cold.state().bodies[0].body).unwrap().volume - volume).abs() < 1e-6);
         let crate::FeatureKind::Sketch { sketch, .. } = &mut document.features[0].kind else { panic!("sketch") };
         set_source_radius(sketch, 2.);
         model.evaluate(&document);
@@ -607,7 +607,7 @@ mod tests {
         assert_eq!(active, original_roles);
         let rounded_area = 75.2 * 65.2 - (4. - std::f64::consts::PI) * 0.6 * 0.6;
         assert!((crate::select_profiles(solved, &selection).unwrap()[0].area() - rounded_area).abs() < 1e-7);
-        let volume = solidcraft_kernel::measure(&model.state().bodies[0].body).unwrap().volume;
+        let volume = orbe_kernel::measure(&model.state().bodies[0].body).unwrap().volume;
         // Kernel volume integrates the curved display mesh; the analytic region above
         // checks the exact rounded geometry independently of that tessellation.
         assert!((volume - 2. * rounded_area).abs() < 0.002, "{volume}");
@@ -621,7 +621,7 @@ mod tests {
         );
         let reopened = crate::Document::from_json(&document.to_json()).unwrap();
         cold.evaluate(&reopened);
-        assert!((solidcraft_kernel::measure(&cold.state().bodies[0].body).unwrap().volume - volume).abs() < 1e-5);
+        assert!((orbe_kernel::measure(&cold.state().bodies[0].body).unwrap().volume - volume).abs() < 1e-5);
     }
 
     #[test]
@@ -775,7 +775,7 @@ mod tests {
     fn periodic_offset_ring_whole_source_survives_adaptive_spans_and_reopen() {
         let mut sketch = Sketch::new();
         let major = sketch.add_point(Vec2::new(10., 0.), None).unwrap();
-        let ellipse = sketch.add_curve(solidcraft_sketch::CurveKind::Ellipse { c: 0, m: major, r: 5. }, None).unwrap();
+        let ellipse = sketch.add_curve(orbe_sketch::CurveKind::Ellipse { c: 0, m: major, r: 5. }, None).unwrap();
         let first = sketch.add_freeform_offset(ellipse, true, -1.).unwrap();
         sketch.add_freeform_offset(first, true, -0.5).unwrap();
         let mut document = crate::Document::new("periodic offset ring multiset");
@@ -853,7 +853,7 @@ mod tests {
             )
             .unwrap();
         model.evaluate(&document);
-        let initial_volume = solidcraft_kernel::measure(&model.state().bodies[0].body).unwrap().volume;
+        let initial_volume = orbe_kernel::measure(&model.state().bodies[0].body).unwrap().volume;
         // Kernel measurement integrates the curved mesh. Scale the established
         // periodic-ring tolerance (0.05 mm³ at height3) to this height2 extrusion.
         // Exact profile identity and cold/warm equality below remain strict.
@@ -881,7 +881,7 @@ mod tests {
         assert!(updated_region.contains(ring_point));
         assert!(!updated_region.contains(source_point + normal * 0.5));
         assert!(!updated_region.contains(source_point + normal * 1.75));
-        let updated_volume = solidcraft_kernel::measure(&updated_state.bodies[0].body).unwrap().volume;
+        let updated_volume = orbe_kernel::measure(&updated_state.bodies[0].body).unwrap().volume;
         assert!(updated_volume > initial_volume);
         assert!(
             (updated_volume - 2. * updated_region.area()).abs() < volume_tolerance,
@@ -891,7 +891,7 @@ mod tests {
         let reopened_document = crate::Document::from_json(&document.to_json()).unwrap();
         cold.evaluate(&reopened_document);
         assert!(cold.results.iter().all(|result| result.error.is_none()));
-        assert!((solidcraft_kernel::measure(&cold.state().bodies[0].body).unwrap().volume - updated_volume).abs() < 1e-6);
+        assert!((orbe_kernel::measure(&cold.state().bodies[0].body).unwrap().volume - updated_volume).abs() < 1e-6);
 
         // A new hole is a semantic boundary change, not the old ring. Whole-source
         // identities include holes and must not silently absorb the new material cutout.

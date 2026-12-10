@@ -35,7 +35,7 @@
 //!   such a boundary is part of the surface, so it must already leave the face tangent to it
 //!   (G1) and with its curvature (G2), within tolerance; otherwise the network is refused,
 //!   naming the curve.
-//! - The three surfaces are brought into one space ([`solidcraft_geom::spline_space::embed`]: Bézier degree
+//! - The three surfaces are brought into one space ([`orbe_geom::spline_space::embed`]: Bézier degree
 //!   elevation and knot insertion) and summed.
 //!
 //! - A side may collapse to a point ([`PointCurve`]: the apex of a three-sided patch, where the
@@ -50,10 +50,10 @@
 //! Input is hostile: sizes are capped, every evaluation is checked, and failures are
 //! [`SplineError`]s naming the curves; nothing here panics.
 
-use solidcore_record::Vec3;
-use solidcraft_geom::bspline::{NurbsSurface, SplineError, SplineResult};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::spline_space::{Cond, Interpolant, Linear, Monotone, Space, embed};
+use orbecore_record::Vec3;
+use orbe_geom::bspline::{NurbsSurface, SplineError, SplineResult};
+use orbe_geom::prelude::*;
+use orbe_geom::spline_space::{Cond, Interpolant, Linear, Monotone, Space, embed};
 
 fn invalid<T>(msg: impl Into<String>) -> SplineResult<T> {
     Err(SplineError::Invalid(msg.into()))
@@ -909,7 +909,7 @@ pub fn network_surface(u: Vec<NetworkCurve>, v: Vec<NetworkCurve>, tol: Toleranc
             let ends: Vec<Vec3> = us.iter_mut().map(|t| t.point(e)).collect::<SplineResult<_>>()?;
             let Some(&first) = ends.first() else { continue };
             let meet = |a: Vec3, b: Vec3| -> SplineResult<bool> {
-                solidcore_ops::measure::points_meet([a.x, a.y, a.z], [b.x, b.y, b.z], tol.cross)
+                orbecore_ops::measure::points_meet([a.x, a.y, a.z], [b.x, b.y, b.z], tol.cross)
                     .or_else(|e| invalid(format!("the ends of the curves can't be compared: {e}")))
             };
             let mut all_meet = true;

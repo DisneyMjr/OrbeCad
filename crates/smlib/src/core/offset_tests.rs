@@ -1,20 +1,20 @@
-//! Shells, face offsets, thickening, sheet offsets and drafts on solidcore, against closed forms:
+//! Shells, face offsets, thickening, sheet offsets and drafts on orbecore, against closed forms:
 //! every result exports to a record that validates.
 //!
-//! The bodies are solidcore's own boxes, cylinders and linear sweeps (and booleans of them).
+//! The bodies are orbecore's own boxes, cylinders and linear sweeps (and booleans of them).
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use solidcore::curve::curve::Curve;
-use solidcore::curve::ellipse::Ellipse;
-use solidcore::geom::axis2_placement::Axis2Placement;
-use solidcore::geom::extent1d::Extent1d;
-use solidcore::geom::vector3d::Vec3;
-use solidcore::primitive::api_curves::create_line_segment;
-use solidcore::sweep::api_brep::create_linear_sweep;
+use orbecore::curve::curve::Curve;
+use orbecore::curve::ellipse::Ellipse;
+use orbecore::geom::axis2_placement::Axis2Placement;
+use orbecore::geom::extent1d::Extent1d;
+use orbecore::geom::vector3d::Vec3;
+use orbecore::primitive::api_curves::create_line_segment;
+use orbecore::sweep::api_brep::create_linear_sweep;
 
 use super::offset::{draft, mark_moved, moved_faces, offset_faces, offset_sheet, offset_solid, refused, shell, thicken};
 use super::{Body, area, bounds, counts, make_box, make_cylinder, make_sphere, run, to_arrays, volume};
@@ -46,12 +46,12 @@ fn shell_of_a_drilled_frustum_keeps_its_failure_reason() {
     assert!(check.is_valid(), "{check}");
     assert_eq!(super::solid_count(&body).unwrap(), 1);
     let (record, _) = native(&to_arrays(&body).unwrap()).unwrap();
-    solidcore_ops::record_check::validate(&record).unwrap();
+    orbecore_ops::record_check::validate(&record).unwrap();
     let top: Vec<_> = record
         .faces
         .iter()
         .filter(|face| match &face.surface {
-            solidcore_record::brep::Surface::Plane { origin, .. } | solidcore_record::brep::Surface::PlaneThrough { origin, .. } => {
+            orbecore_record::brep::Surface::Plane { origin, .. } | orbecore_record::brep::Surface::PlaneThrough { origin, .. } => {
                 (origin[2] - 50.0).abs() < 1e-8
             }
             _ => false,
@@ -79,7 +79,7 @@ fn shell_of_a_drilled_frustum_keeps_its_failure_reason() {
 
 #[test]
 fn typed_offset_refusals_keep_their_nested_kernel_cause() {
-    use solidcore_ops::{Error as Ops, OffsetRefusal};
+    use orbecore_ops::{Error as Ops, OffsetRefusal};
 
     let refusal = Ops::OffsetRefused { face: None, why: OffsetRefusal::ExactCurveUncut };
     let diagnostic = "offset::trim: exact_curve_uncut; caused by intersect::clip: the exact trim does not cross the face boundary".to_owned();
@@ -92,7 +92,7 @@ fn typed_offset_refusals_keep_their_nested_kernel_cause() {
 
 #[test]
 fn offset_folds_keep_the_largest_wall() {
-    let refusal = solidcore_ops::Error::WallFolds { largest: Some(1.0) };
+    let refusal = orbecore_ops::Error::WallFolds { largest: Some(1.0) };
     assert_eq!(refused(refusal, "offset::face: a folded wall".into()), Error::WallFolds { largest: Some(1.0) });
 }
 
@@ -384,7 +384,7 @@ struct Measured {
     kinds: BTreeMap<String, usize>,
 }
 
-fn kinds(rec: &solidcore_record::brep::Brep) -> BTreeMap<String, usize> {
+fn kinds(rec: &orbecore_record::brep::Brep) -> BTreeMap<String, usize> {
     let mut out = BTreeMap::new();
     for f in &rec.faces {
         let v = serde_json::to_value(&f.surface).unwrap();
@@ -421,7 +421,7 @@ fn timed<T: Send + 'static>(name: &str, f: impl FnOnce() -> T + Send + 'static) 
             Err(p) => std::panic::resume_unwind(p),
             Ok(()) => panic!("{name}: no result"),
         },
-        Err(mpsc::RecvTimeoutError::Timeout) => panic!("{name}: solidcore hung (no result after {TIMEOUT:?})"),
+        Err(mpsc::RecvTimeoutError::Timeout) => panic!("{name}: orbecore hung (no result after {TIMEOUT:?})"),
     }
 }
 
@@ -455,7 +455,7 @@ fn judge(name: &str, who: &str, expect: &Expect, got: Got) -> Got {
     got
 }
 
-fn solidcore_case(name: &'static str) -> Got {
+fn orbecore_case(name: &'static str) -> Got {
     timed(name, move || {
         let c = case(name);
         let sheet = is_sheet(&c.expect);
@@ -463,11 +463,11 @@ fn solidcore_case(name: &'static str) -> Got {
             let size = if sheet { area(&body, 1e-8) } else { volume(&body, 1e-8) }.unwrap_or_else(|e| panic!("{name}: size: {e}"));
             let n = counts(&body).unwrap();
             let (rec, _) = native(&to_arrays(&body).unwrap()).unwrap_or_else(|e| panic!("{name}: record: {e:?}"));
-            solidcore_ops::record_check::validate(&rec).unwrap_or_else(|e| panic!("{name}: record: {e}"));
+            orbecore_ops::record_check::validate(&rec).unwrap_or_else(|e| panic!("{name}: record: {e}"));
             let bx = bounds(&body).unwrap();
             Measured { size, bounds: bx, counts: n, kinds: kinds(&rec) }
         });
-        judge(name, "solidcore", &c.expect, got)
+        judge(name, "orbecore", &c.expect, got)
     })
 }
 
@@ -476,8 +476,8 @@ macro_rules! cases {
         mod $m {
             #[test]
             $(#[$ign])?
-            fn solidcore_matches_the_closed_form() {
-                let _ = super::solidcore_case(stringify!($m));
+            fn orbecore_matches_the_closed_form() {
+                let _ = super::orbecore_case(stringify!($m));
             }
         }
     )*};
@@ -523,9 +523,9 @@ cases!(
     draft_a_cone_about_a_plane_past_its_apex,
 );
 
-/// A draft the kernel refuses for what the face is, in solidcore-ops' words for the same refusal.
+/// A draft the kernel refuses for what the face is, in orbecore-ops' words for the same refusal.
 fn draft_refused(why: &'static str) -> Error {
-    Error::Refused(solidcore_ops::Error::Unsupported(why))
+    Error::Refused(orbecore_ops::Error::Unsupported(why))
 }
 
 /// The capi's argument checks, before any kernel call.
@@ -562,18 +562,18 @@ fn the_body_stays_as_it_was() {
 
 /// The distance from `p` to each face of `b` (`SmApiFaceClosestPoint`), under `identity`.
 fn face_distances(
-    k: &mut solidcore::kernel::Kernel,
-    b: &mut solidcore::topology::Brep,
-    identity: &solidcore::query::brep::BrepIdentity<'_>,
+    k: &mut orbecore::kernel::Kernel,
+    b: &mut orbecore::topology::Brep,
+    identity: &orbecore::query::brep::BrepIdentity<'_>,
     p: Vec3,
-) -> solidcore::Result<Vec<(f64, Vec3)>> {
-    use solidcore::geom::object::Shape as Sh;
-    use solidcore::query::api_queries::face_closest_point_in_shape;
-    use solidcore::query::brep::LiveBrepObjects;
-    use solidcore::topology::BrepId;
+) -> orbecore::Result<Vec<(f64, Vec3)>> {
+    use orbecore::geom::object::Shape as Sh;
+    use orbecore::query::api_queries::face_closest_point_in_shape;
+    use orbecore::query::brep::LiveBrepObjects;
+    use orbecore::topology::BrepId;
     let one = BrepId::from_index(0);
     let mut out = Vec::new();
-    for f in solidcore::topology::brep::p1::faces(b, None)? {
+    for f in orbecore::topology::brep::p1::faces(b, None)? {
         let shape = Sh::new(k, &(one, &*b), &[], &[(one, f)], &[], &[])?;
         let objects = LiveBrepObjects::new(b, identity, None)?;
         let c = face_closest_point_in_shape(k, &shape, &objects, (one, f), p)?;
@@ -594,17 +594,17 @@ fn box_face_distances_are_exact(what: &str, d: &[(f64, Vec3)]) {
     assert!((top.x - 15.0).abs() < 1e-9 && (top.y - 10.0).abs() < 1e-9 && (top.z - 10.0).abs() < 1e-9, "{what}: top {top:?}");
 }
 
-/// Picking faces on a solidcore box: on the body itself, on the working copy every operation
-/// makes (`brep_copy`), and by solidcore's recommended usage, each face's distance is the closed
+/// Picking faces on a orbecore box: on the body itself, on the working copy every operation
+/// makes (`brep_copy`), and by orbecore's recommended usage, each face's distance is the closed
 /// form and the top face is picked.
 #[test]
 fn faces_are_picked_on_the_box_and_on_its_working_copy() {
-    use solidcore::query::brep::{BrepIdentity, BrepQuery};
+    use orbecore::query::brep::{BrepIdentity, BrepQuery};
     let p = Vec3::new(15.0, 10.0, 20.0);
     let on_top = [[15.0, 10.0, 10.0]];
     run("pick", |k| {
-        let mut b = solidcore::primitive::api_primitives::create_box(k, Vec3::new(0.0, 0.0, 0.0), 30.0, 20.0, 10.0)?;
-        let mut w = solidcore::topology::brep::p3::brep_copy(k, &b)?;
+        let mut b = orbecore::primitive::api_primitives::create_box(k, Vec3::new(0.0, 0.0, 0.0), 30.0, 20.0, 10.0)?;
+        let mut w = orbecore::topology::brep::p3::brep_copy(k, &b)?;
         let mut faces = Vec::new();
         for (what, x) in [("the body", &mut b), ("its copy", &mut w)] {
             let query = BrepQuery::of_brep(x);
@@ -615,7 +615,7 @@ fn faces_are_picked_on_the_box_and_on_its_working_copy() {
         }
         assert!(faces[0].as_ref().is_some_and(|f| f.len() == 1), "the body: {faces:?}");
         assert_eq!(faces[0], faces[1], "the body and its copy pick the same face");
-        // `BrepIdentity::of_brep` honours a copy's owner keys since solidcore#1445: the body
+        // `BrepIdentity::of_brep` honours a copy's owner keys since orbecore#1445: the body
         // and its copy both resolve.
         for (what, x) in [("of_brep on the body", &mut b), ("of_brep on its copy", &mut w)] {
             let proven = BrepIdentity::of_brep(x);
@@ -627,12 +627,12 @@ fn faces_are_picked_on_the_box_and_on_its_working_copy() {
 }
 
 /// A pick skips an entity whose query returns an SMLib status, as the capi skips any status
-/// other than `SM_SUCCESS`; any other solidcore error fails the pick.
+/// other than `SM_SUCCESS`; any other orbecore error fails the pick.
 #[test]
-fn a_solidcore_error_in_a_pick_is_an_error() {
+fn a_orbecore_error_in_a_pick_is_an_error() {
     use super::answer;
     use super::blend::pick;
-    use solidcore::SolidError;
+    use orbecore::SolidError;
     let all = [0usize, 1];
     let points = [[0.0; 3]];
     let status = pick(&all, &points, 1.0, 1e-6, |i, _| answer(if i == 0 { Err(SolidError::sm_err("q")) } else { Ok(0.5) }));
@@ -698,8 +698,8 @@ fn offset_faces_close_a_step_wall() {
 /// Rig case shell/4492's rounded box: four mitred rounds, r 3, come off a 40 x 30 x 10 box's top
 /// together and follow it. From height 0 the outline is the 34 x 24 top moved out by the round's
 /// w(z) = sqrt(9 - (z - axis)^2), or 3 below the axis. With the fork's values at +19, and bodies
-/// whose rounds go all the way down from -7 and are cut short from -7.5 (solidcore#2027). At -9,
-/// which solidcore refused before 9856ffee5 (solidcore#2020), it builds the closed form too.
+/// whose rounds go all the way down from -7 and are cut short from -7.5 (orbecore#2027). At -9,
+/// which orbecore refused before 9856ffee5 (orbecore#2020), it builds the closed form too.
 #[test]
 fn mitred_rounds_follow_a_moved_top() {
     use super::blend::{Corners, blend};
@@ -773,7 +773,7 @@ fn a_side_between_profile_rounds_moves() {
 }
 
 /// `moved_faces`: drafts so small they leave a plane or cylinder where it was still moved a face
-/// (solidcore's mark stays on it), and an angle that brings a wall onto the plane of the wall above
+/// (orbecore's mark stays on it), and an angle that brings a wall onto the plane of the wall above
 /// it leaves the two faces apart: every draft here builds, none is "no effect".
 #[test]
 fn a_draft_moves_a_face() {
@@ -815,7 +815,7 @@ fn a_draft_past_the_neighbours_meeting_is_refused_as_an_edge_that_vanishes() {
     let profile: Vec<Curve> = (0..4).map(|i| Curve::Line { start: p[i], end: p[(i + 1) % 4] }).collect();
     let prism = super::sweep::extrude(&profile, [0.0, 0.0, 1.0], 10.0, 0.0, DraftCorner::default(), true).unwrap();
     let (tip, z, origin, angle) = ([[10.0, 18.0, 5.0]], [0.0, 0.0, 1.0], [0.0, 0.0, -100.0], (-2f64).to_radians());
-    let vanishes = solidcore_ops::Error::OffsetRefused { face: None, why: solidcore_ops::OffsetRefusal::EdgeVanishes };
+    let vanishes = orbecore_ops::Error::OffsetRefused { face: None, why: orbecore_ops::OffsetRefusal::EdgeVanishes };
     assert!(matches!(
         draft(&prism, &tip, TOL, origin, z, z, angle).err(),
         Some(Error::RefusedWithDiagnostic { refusal, .. }) if refusal == vanishes
@@ -824,7 +824,7 @@ fn a_draft_past_the_neighbours_meeting_is_refused_as_an_edge_that_vanishes() {
 
 /// Stress corpus S8188 (#20767): a cone r 2 at z = 0 to r 1 at z = 3, shelled 0.12 in to a closed
 /// cavity, its side drafted 3 degrees about its base, leaning in going up, through the kernel
-/// wrapper's draft. The kernel's test (solidcore-ops `offset/tests.rs`,
+/// wrapper's draft. The kernel's test (orbecore-ops `offset/tests.rs`,
 /// `a_shelled_cones_side_drafted_into_its_cavity_is_refused_naming_the_largest_angle`) derives
 /// the closed forms used here: the side reaches the cavity's rim at
 /// atan((2 - rim) / 2.88) - atan(1/3) = 0.038994633885685748 rad (2.234 degrees), rim =
@@ -844,7 +844,7 @@ fn a_draft_into_a_shelled_cones_cavity_is_refused_naming_the_largest_angle() {
         let drafted = draft(&shelled, &[[0.0, -1.5, 1.5]], TOL, [0.0; 3], z, z, THREE);
         if wall == 0.12 {
             let Some(Error::RefusedWithDiagnostic { refusal, diagnostic }) = drafted.as_ref().err() else { panic!("{drafted:?}") };
-            let solidcore_ops::Error::OffsetRefused { why: solidcore_ops::OffsetRefusal::DraftClosesWall { largest }, .. } = refusal else {
+            let orbecore_ops::Error::OffsetRefused { why: orbecore_ops::OffsetRefusal::DraftClosesWall { largest }, .. } = refusal else {
                 panic!("{refusal}")
             };
             assert!((largest - LARGEST).abs() < 1e-12, "{largest}: {diagnostic}");
@@ -857,9 +857,9 @@ fn a_draft_into_a_shelled_cones_cavity_is_refused_naming_the_largest_angle() {
 
 /// A frustum r 100 at z = 0 to r 40 at z = 200 with six blind holes r 5 from z = 150 up through
 /// the top on the circle r 32, its side drafted about its base to lean 18 degrees, through the
-/// kernel wrapper's draft (the cone solidcore's draft gives, carrying its definition). The drafted
+/// kernel wrapper's draft (the cone orbecore's draft gives, carrying its definition). The drafted
 /// side, r(z) = 100 - z tan 18 degrees, is r 35.02 at the top and passes the holes' outer reach,
-/// r 37, at z = 193.89, so every hole breaks out through it. The kernel's test (solidcore-ops
+/// r 37, at z = 193.89, so every hole breaks out through it. The kernel's test (orbecore-ops
 /// `offset/tests.rs`, `a_cones_side_drafted_through_blind_holes_near_its_top_breaks_them_out`)
 /// derives the volume: the frustum less the holes, the discs' closed-form overlap integrated
 /// over z, 3061182.2920648409. Here the side's cone comes back from the hole cuts with its
@@ -891,9 +891,9 @@ fn an_l_sheet_thickens() {
     assert!(rel(volume(&core, 1e-8).unwrap(), 840.0) < 1e-9);
 }
 
-/// solidcore#2350's parabolic sheet: the quadratic Bézier (-10, 0), (0, 10), (10, 0) lofted 20
+/// orbecore#2350's parabolic sheet: the quadratic Bézier (-10, 0), (0, 10), (10, 0) lofted 20
 /// along z, a B-spline face whose radius of curvature at its apex is 10. Thickened 11 towards
-/// its centre of curvature its offset folds there: solidcore's one construction refuses it
+/// its centre of curvature its offset folds there: orbecore's one construction refuses it
 /// naming 10, the largest wall that works; 2 builds.
 #[test]
 fn a_wall_thicker_than_its_face_curves_is_refused_naming_the_largest() {

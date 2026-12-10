@@ -2,13 +2,13 @@
 //! writes or deletes a file it was given a path for stays inside the scope's folders.
 
 use serde_json::json;
-use solidcraft_io::vfs::{PathScope, scoped};
+use orbe_io::vfs::{PathScope, scoped};
 
 use crate::*;
 
 #[test]
 fn file_commands_stay_inside_the_agents_folders() {
-    let base = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-path-scope-{}", std::process::id()));
+    let base = orbe_io::vfs::temp_dir().join(format!("orbe-path-scope-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (root, out) = (base.join("root"), base.join("out"));
     std::fs::create_dir_all(&root).unwrap();
@@ -16,24 +16,24 @@ fn file_commands_stay_inside_the_agents_folders() {
     let at = |d: &std::path::Path, f: &str| d.join(f).to_string_lossy().to_string();
     let mut s = Session::default();
     s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
-    std::fs::write(out.join("part.solidcraft"), solidcraft_io::write_design(&s.doc).unwrap()).unwrap();
+    std::fs::write(out.join("part.orbe"), orbe_io::write_design(&s.doc).unwrap()).unwrap();
     std::fs::write(out.join("p.csv"), "name,expression\nw,5 mm\n").unwrap();
 
     scoped(Some(PathScope::new([root.clone()])), || {
         // Inside: the usual workflow.
-        s.execute("file.save_as", &json!({"path": at(&root, "part.solidcraft")})).unwrap();
+        s.execute("file.save_as", &json!({"path": at(&root, "part.orbe")})).unwrap();
         s.execute("file.export", &json!({"path": at(&root, "part.step")})).unwrap();
-        s.execute("doc.open", &json!({"path": at(&root, "part.solidcraft")})).unwrap();
+        s.execute("doc.open", &json!({"path": at(&root, "part.orbe")})).unwrap();
         // Outside, directly or through `..`: refused, with the reason.
         for (cmd, p) in [
-            ("file.save_as", json!({"path": at(&out, "x.solidcraft")})),
-            ("file.save", json!({"path": at(&root, "../out/x.solidcraft")})),
+            ("file.save_as", json!({"path": at(&out, "x.orbe")})),
+            ("file.save", json!({"path": at(&root, "../out/x.orbe")})),
             ("file.export", json!({"path": at(&out, "x.stl")})),
-            ("file.export_view_dxf", json!({"path": at(&out, "x.dxf"),"camera":solidcraft_viewport::Camera::default()})),
+            ("file.export_view_dxf", json!({"path": at(&out, "x.dxf"),"camera":orbe_viewport::Camera::default()})),
             ("file.export", json!({"path": at(&out, "x.json"), "format": "json"})),
             ("file.save_as", json!({"path": at(&out, "x.json"), "format": "json", "preview": true})),
             ("parameters.export", json!({"path": at(&out, "x.csv")})),
-            ("doc.open", json!({"path": at(&out, "part.solidcraft")})),
+            ("doc.open", json!({"path": at(&out, "part.orbe")})),
             ("parameters.import", json!({"path": at(&out, "p.csv")})),
             ("sketch.insert_dxf", json!({"path": at(&out, "a.dxf")})),
             ("doc.recovery_list", json!({"dir": out.to_string_lossy()})),
@@ -52,8 +52,8 @@ fn file_commands_stay_inside_the_agents_folders() {
         // Saving follows a link to its file (#845), so a link that leads out is refused.
         #[cfg(unix)]
         {
-            std::os::unix::fs::symlink(out.join("part.solidcraft"), root.join("linked.solidcraft")).unwrap();
-            let e = s.execute("file.save_as", &json!({"path": at(&root, "linked.solidcraft")})).unwrap_err().to_string();
+            std::os::unix::fs::symlink(out.join("part.orbe"), root.join("linked.orbe")).unwrap();
+            let e = s.execute("file.save_as", &json!({"path": at(&root, "linked.orbe")})).unwrap_err().to_string();
             assert!(e.contains("outside the folders this agent may use"), "save through a link: {e}");
         }
         // The default recovery folder isn't one of the agent's folders either.
@@ -70,19 +70,19 @@ fn file_commands_stay_inside_the_agents_folders() {
 /// font outside its folders stays unread, even one already read (and cached) for the user.
 #[test]
 fn a_designs_font_file_stays_inside_the_agents_folders() {
-    let base = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-font-scope-{}", std::process::id()));
+    let base = orbe_io::vfs::temp_dir().join(format!("orbe-font-scope-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (root, out) = (base.join("root"), base.join("out"));
     std::fs::create_dir_all(&root).unwrap();
     std::fs::create_dir_all(&out).unwrap();
     let font = out.join("f.ttf");
-    std::fs::write(&font, solidcraft_sketch::font_data(None).unwrap().bytes()).unwrap();
+    std::fs::write(&font, orbe_sketch::font_data(None).unwrap().bytes()).unwrap();
     let mut s = Session::default();
     s.execute("sketch.create", &json!({"plane": "XY"})).unwrap();
     s.execute("sketch.text", &json!({"text": "A", "at": [0, 0], "font": font.to_string_lossy()})).unwrap();
     s.execute("sketch.finish", &json!({})).unwrap();
-    let design = root.join("text.solidcraft");
-    std::fs::write(&design, solidcraft_io::write_design(&s.doc).unwrap()).unwrap();
+    let design = root.join("text.orbe");
+    std::fs::write(&design, orbe_io::write_design(&s.doc).unwrap()).unwrap();
     let open = json!({"path": design.to_string_lossy()});
     // The sketch's warning says what its text couldn't read.
     let warnings = |s: &Session| s.model.results.iter().filter_map(|r| r.warning.clone()).collect::<Vec<_>>().join("; ");

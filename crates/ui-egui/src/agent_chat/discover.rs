@@ -505,7 +505,7 @@ fn detect_in(dirs: &[PathBuf], home: Option<&Path>, limit: Duration) -> Detectio
         }
         let mut result = if k.reports_version { probe(&path, limit) } else { Probe::default() };
         if let Some(version) = result.old_node.as_deref() {
-            result.problem = Some(solidcraft_ui_text::format("ui.agent_chat_node_too_old", &[("version", version)]));
+            result.problem = Some(orbe_ui_text::format("ui.agent_chat_node_too_old", &[("version", version)]));
             if uses_env_node(&path)
                 && let Some(node) = compatible_node(dirs, limit)
             {
@@ -587,7 +587,7 @@ mod tests {
         use super::super::process::{AgentProcess, FromAgent};
         use std::os::unix::fs::PermissionsExt;
 
-        const CHILD: &str = "SOLIDCRAFT_NODE_COMPAT_TEST";
+        const CHILD: &str = "ORBE_NODE_COMPAT_TEST";
         const BROKEN_NODE: &str = "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo v18.19.1; else echo \"SyntaxError: Unexpected token 'with'\" >&2; echo 'Node.js v18.19.1' >&2; exit 1; fi\n";
         if let Some(root) = std::env::var_os(CHILD) {
             let root = PathBuf::from(root);
@@ -1034,10 +1034,10 @@ mod tests {
         use super::super::process::{AgentProcess, FromAgent};
         use std::os::unix::fs::PermissionsExt;
 
-        const CHILD: &str = "SOLIDCRAFT_AGENT_PATH_TEST";
+        const CHILD: &str = "ORBE_AGENT_PATH_TEST";
         if let Some(root) = std::env::var_os(CHILD) {
             let root = PathBuf::from(root);
-            let agent = find_in("solidcraft-test-agent", &search_dirs()).unwrap();
+            let agent = find_in("orbe-test-agent", &search_dirs()).unwrap();
             // Generous limits: both answer at once, but a whole test run on a loaded machine
             // can keep `env`, the shell and the script from starting within 3 s.
             assert_eq!(probe(&agent, Duration::from_secs(20)).version.as_deref(), Some("1.2.3"));
@@ -1057,8 +1057,8 @@ mod tests {
         let bin = root.join(".local/bin");
         std::fs::create_dir_all(&bin).unwrap();
         for (name, script) in [
-            ("solidcraft-test-agent", "#!/usr/bin/env solidcraft-test-runtime\n"),
-            ("solidcraft-test-runtime", "#!/bin/sh\nif [ \"$2\" = \"--version\" ]; then printf 'test-agent 1.2.3\\n'; else cat; fi\n"),
+            ("orbe-test-agent", "#!/usr/bin/env orbe-test-runtime\n"),
+            ("orbe-test-runtime", "#!/bin/sh\nif [ \"$2\" = \"--version\" ]; then printf 'test-agent 1.2.3\\n'; else cat; fi\n"),
         ] {
             let path = bin.join(name);
             std::fs::write(&path, script).unwrap();

@@ -2,8 +2,8 @@
 //! convention where the view drew their crests ([`thread_lines::on_paper`] pairs them). A modelled
 //! thread leaves no cosmetic record, so it draws only its own edges.
 
-use solidcraft_doc::drawing::thread_lines::{self, Drawn, Thread, ThreadPiece};
-use solidcraft_geom::drawing_view::ViewFrame;
+use orbe_doc::drawing::thread_lines::{self, Drawn, Thread, ThreadPiece};
+use orbe_geom::drawing_view::ViewFrame;
 
 use super::ShownSet;
 use super::lines::{ViewLine, near};

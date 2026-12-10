@@ -1,8 +1,8 @@
-//! STEP (ISO 10303-21) export of SolidCraft bodies: AP242 product structure, assemblies, names
-//! and colours, written by solidcore-step ([`solidcore_step::write::product`]) from each body's
+//! STEP (ISO 10303-21) export of OrbeCad bodies: AP242 product structure, assemblies, names
+//! and colours, written by orbecore-step ([`orbecore_step::write::product`]) from each body's
 //! record and paint.
 
-use solidcore_step::write::product::{self, Colour, ExportError};
+use orbecore_step::write::product::{self, Colour, ExportError};
 
 use crate::body::{Body, colour_name};
 use crate::{KernelError, Result};
@@ -31,7 +31,7 @@ pub struct StepHeader {
     pub time_stamp: String,
     pub author: String,
     pub organization: String,
-    /// FILE_DESCRIPTION text; `SolidCraft model` when empty.
+    /// FILE_DESCRIPTION text; `OrbeCad model` when empty.
     pub description: String,
 }
 
@@ -45,20 +45,20 @@ pub struct StepExport {
     pub face_ids: Vec<Vec<u64>>,
 }
 
-/// The header solidcore-step writes: SolidCraft as the program and system that wrote the file.
+/// The header orbecore-step writes: OrbeCad as the program and system that wrote the file.
 fn product_header(h: &StepHeader) -> product::Header {
     product::Header {
         file_name: h.file_name.clone(),
         time_stamp: h.time_stamp.clone(),
         author: h.author.clone(),
         organization: h.organization.clone(),
-        description: if h.description.is_empty() { "SolidCraft model".into() } else { h.description.clone() },
-        preprocessor_version: "SolidCraft".into(),
-        originating_system: "SolidCraft".into(),
+        description: if h.description.is_empty() { "OrbeCad model".into() } else { h.description.clone() },
+        preprocessor_version: "OrbeCad".into(),
+        originating_system: "OrbeCad".into(),
     }
 }
 
-/// The body as solidcore-step writes it: its record, its colour with the paint's opacity and
+/// The body as orbecore-step writes it: its record, its colour with the paint's opacity and
 /// name, and its faces' own colours. A colour's name is cleaned as an imported one is
 /// ([`colour_name`]).
 fn export_body<'a>(b: &ExportBody<'a>) -> product::ExportBody<'a> {
@@ -88,7 +88,7 @@ fn kernel_error(e: ExportError) -> KernelError {
 /// STEP text (AP242) for products with bodies and assembly placements; `root` is the top product.
 /// A mesh body is refused before anything is written.
 pub fn step_export_products(products: &[ExportProduct], root: usize, header: &StepHeader) -> Result<String> {
-    let _span = solidcraft_profile::span("kernel", "step_export_products");
+    let _span = orbe_profile::span("kernel", "step_export_products");
     for b in products.iter().flat_map(|p| &p.bodies) {
         b.body.require_brep("STEP export")?;
     }
@@ -106,7 +106,7 @@ pub fn step_export_bodies(bodies: &[ExportBody], header: &StepHeader) -> Result<
 
 /// [`step_export_bodies`] with each source record face's written STEP entity id.
 pub fn step_export_bodies_with_face_ids(bodies: &[ExportBody], header: &StepHeader) -> Result<StepExport> {
-    let _span = solidcraft_profile::span("kernel", "step_export_bodies");
+    let _span = orbe_profile::span("kernel", "step_export_bodies");
     for b in bodies {
         b.body.require_brep("STEP export")?;
     }
@@ -118,9 +118,9 @@ pub fn step_export_bodies_with_face_ids(bodies: &[ExportBody], header: &StepHead
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_record::Vec3;
-    use solidcore_step::p21;
-    use solidcraft_geom::prelude::*;
+    use orbecore_record::Vec3;
+    use orbecore_step::p21;
+    use orbe_geom::prelude::*;
 
     #[test]
     fn exported_face_ids_find_the_same_faces_after_import() {
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn islands_are_solids_of_their_own_not_voids() {
-        use solidcore_record::{Loop2, Plane, Region2, Vec2};
+        use orbecore_record::{Loop2, Plane, Region2, Vec2};
         let square = |a: f64, b: f64| Loop2::polygon(&[Vec2::new(a, a), Vec2::new(b, a), Vec2::new(b, b), Vec2::new(a, b)]);
         // A plate with a square hole, and an island inside the hole (a letter's counter).
         let plate = Region2 { outer: square(0.0, 30.0), holes: vec![square(10.0, 20.0).reversed()] };
@@ -234,8 +234,8 @@ mod tests {
     #[test]
     fn assembly_names_colours_round_trip() {
         use crate::{box_solid, cylinder, measure, step_import, step_validate};
-        let bx = box_solid(solidcore_record::Vec3::ZERO, solidcore_record::Vec3::new(10.0, 20.0, 5.0)).unwrap();
-        let pin = cylinder(solidcore_record::Vec3::ZERO, solidcore_record::Vec3::Z, 2.0, 8.0).unwrap();
+        let bx = box_solid(orbecore_record::Vec3::ZERO, orbecore_record::Vec3::new(10.0, 20.0, 5.0)).unwrap();
+        let pin = cylinder(orbecore_record::Vec3::ZERO, orbecore_record::Vec3::Z, 2.0, 8.0).unwrap();
         let rot90 = [[0.0, 1.0, 0.0, 0.0], [-1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [50.0, 0.0, 0.0, 1.0]];
         let shift = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 5.0, 1.0]];
         let products = vec![
@@ -263,7 +263,7 @@ mod tests {
         let m: Vec<_> = imp.bodies.iter().map(|b| measure(&b.body).unwrap()).collect();
         assert!((m[1].bbox.min.z - 5.0).abs() < 1e-6 && (m[1].bbox.max.z - 13.0).abs() < 1e-6);
         // Rotated 90° about Z and moved 50 along X: centre at (50, 0).
-        assert!(m[2].centroid.dist(solidcore_record::Vec3::new(50.0, 0.0, 4.0)) < 1e-3, "{:?}", m[2].centroid);
+        assert!(m[2].centroid.dist(orbecore_record::Vec3::new(50.0, 0.0, 4.0)) < 1e-3, "{:?}", m[2].centroid);
         // Recursion and bad placements are errors.
         let cyc = vec![ExportProduct {
             name: "A".into(),
@@ -285,7 +285,7 @@ mod tests {
     /// closed, validate, and round-trip cleanly.
     #[test]
     fn equal_diameter_perpendicular_intersecting_holes_step_export() {
-        use solidcore_record::{Loop2, Plane, Region2, Vec2};
+        use orbecore_record::{Loop2, Plane, Region2, Vec2};
         use std::f64::consts::PI;
 
         let r = 5.0_f64;

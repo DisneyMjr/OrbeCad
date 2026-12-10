@@ -2,7 +2,7 @@
 //! returned without saving anything. It reads the evaluated model and changes nothing.
 //!
 //! `drawing.view.inspect` and `drawing.view.edit` (W17c, #4816) read and change a saved view of a
-//! drawing: each setting with where its value comes from ([`solidcraft_doc::drawing::Drawing::resolve_view`])
+//! drawing: each setting with where its value comes from ([`orbe_doc::drawing::Drawing::resolve_view`])
 //! and where the view sits on its sheet ([`crate::drawing_view::on_sheet`]), and a change as one
 //! undo step. Drawing or measuring a view of another configuration evaluates a copy of the design
 //! ([`crate::drawing_view::copy_for`]); the design is unchanged.
@@ -43,38 +43,38 @@ use std::sync::Arc;
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use solidcore_record::Plane;
-use solidcore_record::Vec2;
-use solidcraft_doc::config::RowKey;
-use solidcraft_doc::display_units::unit_scale;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::balloon::Balloon;
-use solidcraft_doc::drawing::centre_line::CentreLine;
-use solidcraft_doc::drawing::centre_mark::CentreMark;
-use solidcraft_doc::drawing::cutting_line::CuttingLine;
-use solidcraft_doc::drawing::dimension::{Dimension, LabelKind, MAX_DECIMALS, reading_label};
-use solidcraft_doc::drawing::fold::{FoldFor, FoldRefusal, FoldSide, auxiliary_side};
-use solidcraft_doc::drawing::measure::{self, AngleFrom, LinearDirection, Measured, Reading};
-use solidcraft_doc::drawing::note::Note;
-use solidcraft_doc::drawing::thread_lines::{ThreadPiece, ThreadStroke};
-use solidcraft_doc::drawing::view::{
+use orbecore_record::Plane;
+use orbecore_record::Vec2;
+use orbe_doc::config::RowKey;
+use orbe_doc::display_units::unit_scale;
+use orbe_doc::drawing::Drawing;
+use orbe_doc::drawing::balloon::Balloon;
+use orbe_doc::drawing::centre_line::CentreLine;
+use orbe_doc::drawing::centre_mark::CentreMark;
+use orbe_doc::drawing::cutting_line::CuttingLine;
+use orbe_doc::drawing::dimension::{Dimension, LabelKind, MAX_DECIMALS, reading_label};
+use orbe_doc::drawing::fold::{FoldFor, FoldRefusal, FoldSide, auxiliary_side};
+use orbe_doc::drawing::measure::{self, AngleFrom, LinearDirection, Measured, Reading};
+use orbe_doc::drawing::note::Note;
+use orbe_doc::drawing::thread_lines::{ThreadPiece, ThreadStroke};
+use orbe_doc::drawing::view::{
     Beside, DetailBoundary, ResolvedView, SetBy, Setting, View, ViewKind, ViewLabel, ViewPlace, check_occurrence_paths, check_pose,
 };
-use solidcraft_doc::drawing::{Owner, SheetSketch};
-use solidcraft_doc::drawing_view::{
+use orbe_doc::drawing::{Owner, SheetSketch};
+use orbe_doc::drawing_view::{
     Exploded, JointPose, Looking, MAX_POSE_JOINTS, OccurrencePaths, Pose, StudyStep, TangentEdges, ViewConfiguration, ViewDirection, ViewOverrides,
 };
-use solidcraft_doc::ids;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::drawing_sheet::{DrawingBorderProfile, Sheet};
-use solidcraft_geom::drawing_view::{Invalid, NamedView, PRESETS, ProjectedSide, Scale};
-use solidcraft_geom::paper::{MAX_COORDINATE_MM, MAX_SIDE_MM, Picture};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::section::CurveAccuracy;
-use solidcraft_io::paper::MAX_PICTURE_DPI;
-use solidcraft_kernel::hlr::Visibility;
-use solidcraft_render::VisualStyle;
+use orbe_doc::ids;
+use orbe_geom::Aabb2;
+use orbe_geom::cell::Projection;
+use orbe_geom::drawing_sheet::{DrawingBorderProfile, Sheet};
+use orbe_geom::drawing_view::{Invalid, NamedView, PRESETS, ProjectedSide, Scale};
+use orbe_geom::paper::{MAX_COORDINATE_MM, MAX_SIDE_MM, Picture};
+use orbe_geom::prelude::*;
+use orbe_geom::section::CurveAccuracy;
+use orbe_io::paper::MAX_PICTURE_DPI;
+use orbe_kernel::hlr::Visibility;
+use orbe_render::VisualStyle;
 
 use super::CommandSpec;
 use crate::drawing_view::{
@@ -388,9 +388,9 @@ fn snapshot(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let parts = crate::drawing_picture::view_parts(&set, styles);
     let scene = if request.scene {
-        let mut group = crate::drawing_view::paper_group(&drawn, 0, solidcraft_geom::paper::line::LineGroup::DEFAULT);
+        let mut group = crate::drawing_view::paper_group(&drawn, 0, orbe_geom::paper::line::LineGroup::DEFAULT);
         group.items.splice(0..0, crate::drawing_picture::picture_items(0, &parts, boundary));
-        let scene = solidcraft_geom::paper::Scene::new(paper, vec![group]);
+        let scene = orbe_geom::paper::Scene::new(paper, vec![group]);
         scene.validate().map_err(|e| bad(CMD, format!("{e}: raise chord_mm, or choose a smaller view")))?;
         Some(SceneResult(scene))
     } else {
@@ -1103,7 +1103,7 @@ fn pose_result(s: &Session, sessions: &mut ViewSessions, view: &ResolvedView, ow
         Ok(posed) => {
             // As the solver places them, after motion links: a screw's travel follows its turn.
             let active = posed.doc.active_assembly();
-            let placed = solidcraft_doc::joints::joint_values(&active.assembly);
+            let placed = orbe_doc::joints::joint_values(&active.assembly);
             joints
                 .iter()
                 .filter_map(|joint| active.assembly.joints.iter().find(|driven| driven.id == *joint))
@@ -1243,7 +1243,7 @@ fn copy_to_sheet(s: &mut Session, p: &Value) -> Result<Value> {
     let sketched: Vec<u64> = record.sketches.iter().filter(|k| k.owner.view().is_some_and(|v| originals.contains(&v))).map(|k| k.id).collect();
     let mut copies = (0..originals.len() + measured.len() + ballooned.len() + marked.len() + lined.len() + noted.len() + sketched.len())
         .map(|_| record.allocate_id(&mut s.ids))
-        .collect::<solidcraft_doc::Result<Vec<u64>>>()
+        .collect::<orbe_doc::Result<Vec<u64>>>()
         .map_err(|e| bad(COPY, e.to_string()))?;
     let mut dimension_copies = copies.split_off(originals.len());
     let mut balloon_copies = dimension_copies.split_off(measured.len());

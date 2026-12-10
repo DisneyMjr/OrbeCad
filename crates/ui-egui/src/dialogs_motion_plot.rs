@@ -9,13 +9,13 @@ use std::hash::{Hash, Hasher};
 
 use egui::{Align2, FontId, Rect, RichText, Sense, Stroke, pos2, vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::joints::JointKind;
+use orbe_engine::Session;
+use orbe_engine::doc::joints::JointKind;
 
 use crate::SolveApp;
 use crate::dialogs::{combo, form_row};
 use crate::selection::SelInput;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// Most samples the chart takes (each is a solve).
 const SAMPLES: u64 = 201;
@@ -58,7 +58,7 @@ pub struct Analysis {
 pub struct Check {
     reply: std::sync::Arc<std::sync::Mutex<Option<Result<Value, String>>>>,
     key: u64,
-    design: std::sync::Weak<solidcraft_engine::doc::Document>,
+    design: std::sync::Weak<orbe_engine::doc::Document>,
     started: f64,
 }
 
@@ -174,7 +174,7 @@ fn chart(ui: &mut egui::Ui, xs: &[f64], ys: &[f64], unit: &str, total: u32, now:
         }
         let pts: Vec<egui::Pos2> = xs.iter().zip(ys).filter(|(_, v)| v.is_finite()).map(|(s, v)| pos2(x(*s), y(*v))).collect();
         p.add(egui::Shape::line(pts, Stroke::new(1.5, t.accent)));
-        let font = FontId::proportional(solidcraft_theme::Tokens::get().font_micro);
+        let font = FontId::proportional(orbe_theme::Tokens::get().font_micro);
         p.text(r.left_top() + vec2(4.0, 2.0), Align2::LEFT_TOP, format!("{} {unit}", short(hi)), font.clone(), t.text_dim);
         p.text(r.left_bottom() + vec2(4.0, -2.0), Align2::LEFT_BOTTOM, format!("{} {unit}", short(lo)), font.clone(), t.text_dim);
         if let Some(v) = value_at(xs, ys, now) {
@@ -300,7 +300,7 @@ fn collision_rows(
             }
             if a.check.is_some() {
                 // The check runs off the window thread: Cancel where the button was.
-                if crate::ui_kit::button(ui, solidcraft_ui_text::tr("ui.cancel"), crate::ui_kit::Button::Normal).clicked() {
+                if crate::ui_kit::button(ui, orbe_ui_text::tr("ui.cancel"), crate::ui_kit::Button::Normal).clicked() {
                     // Its thread finishes the check; the reply is left unread.
                     a.check = None;
                 }
@@ -320,7 +320,7 @@ fn collision_rows(
             let seconds = ((crate::now_ms() - c.started) / 1000.0).floor().max(0.0);
             ui.horizontal(|ui| {
                 ui.add(egui::Spinner::new().size(t.font_small));
-                ui.label(RichText::new(solidcraft_ui_text::format("dialog.computing", &[("seconds", &format!("{seconds:.0}"))])).color(t.text_dim));
+                ui.label(RichText::new(orbe_ui_text::format("dialog.computing", &[("seconds", &format!("{seconds:.0}"))])).color(t.text_dim));
             });
         }
     });
@@ -330,7 +330,7 @@ fn collision_rows(
             ui.vertical(|ui| {
                 ui.vertical(|ui| {
                     if hits.is_empty() {
-                        ui.label(RichText::new(solidcraft_ui_text::tr("motion.no_collisions")).color(t.text_dim));
+                        ui.label(RichText::new(orbe_ui_text::tr("motion.no_collisions")).color(t.text_dim));
                     }
                     for (i, c) in hits.iter().enumerate() {
                         let steps: Vec<String> = c["steps"]
@@ -344,7 +344,7 @@ fn collision_rows(
                             .collect();
                         let name = |k: &str| c[k].as_str().unwrap_or_default().to_string();
                         let text =
-                            solidcraft_ui_text::format("motion.collision", &[("a", &name("a")), ("b", &name("b")), ("steps", &steps.join(", "))]);
+                            orbe_ui_text::format("motion.collision", &[("a", &name("a")), ("b", &name("b")), ("steps", &steps.join(", "))]);
                         // A click shows where they first collide.
                         let link = ui.link(RichText::new(text).color(t.error));
                         crate::scenario::publish_handle(&format!("motion:collision:{i}"), link.rect.center());
@@ -356,14 +356,14 @@ fn collision_rows(
                     }
                     if v["truncated"] == true {
                         let to = v["checked_to"].as_f64().map(|x| x.round().to_string()).unwrap_or_default();
-                        ui.label(RichText::new(solidcraft_ui_text::format("motion.checked_to", &[("step", &to)])).color(t.warning));
+                        ui.label(RichText::new(orbe_ui_text::format("motion.checked_to", &[("step", &to)])).color(t.warning));
                     }
                 });
             });
         }
         Some(Err(e)) => {
             ui.vertical(|ui| {
-                ui.add(egui::Label::new(RichText::new(solidcraft_ui_text::tr_label(e)).color(t.error)).wrap());
+                ui.add(egui::Label::new(RichText::new(orbe_ui_text::tr_label(e)).color(t.error)).wrap());
             });
         }
         None => {}
@@ -382,7 +382,7 @@ fn start_check(app: &SolveApp, st: &Value, p: Value, key: u64) -> Check {
         let sc = app.session.scratch();
         #[cfg(test)]
         let gate = app.apply_gate.clone();
-        let spawned = solidcraft_engine::kernel::kernel_thread("motion interference").spawn(move || {
+        let spawned = orbe_engine::kernel::kernel_thread("motion interference").spawn(move || {
             let r = check_now(sc, &st, p);
             // Tests hold the reply until let go (`apply_gate`).
             #[cfg(test)]
@@ -474,7 +474,7 @@ fn plot_rows(
                 });
             }
             Some(Err(e)) => {
-                ui.add(egui::Label::new(RichText::new(solidcraft_ui_text::tr_label(e)).color(t.text_dim)).wrap());
+                ui.add(egui::Label::new(RichText::new(orbe_ui_text::tr_label(e)).color(t.text_dim)).wrap());
             }
             None => {}
         });

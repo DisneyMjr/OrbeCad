@@ -1,5 +1,5 @@
 use serde_json::json;
-use solidcraft_ui_egui::scenario::Harness;
+use orbe_ui_egui::scenario::Harness;
 
 fn sketch() -> Harness {
     round_sketch(false)
@@ -25,7 +25,7 @@ fn starts_at_centre(h: &Harness) -> bool {
     let st = h.app.session.world_state().unwrap();
     let sk = &st.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
     let centre = sk.resolve_point("c1.center").unwrap();
-    sk.curves.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::CurveKind::Line { a, b } if a == centre || b == centre))
+    sk.curves.iter().any(|c| matches!(c.kind, orbe_engine::sketch::CurveKind::Line { a, b } if a == centre || b == centre))
 }
 
 /// Hovering a circle's edge wakes its centre: it is drawn, and a click 12 points from it (beyond
@@ -115,7 +115,7 @@ fn selected_arcs_and_circles_keep_their_centres_highlighted_until_deselected() {
         let mut h = round_sketch(arc);
         h.step(&json!({"click":{"sketch":[27.0710678,27.0710678]}})).unwrap();
         let selection = h.app.session.selection.clone();
-        assert!(matches!(selection.as_slice(), [solidcraft_engine::Sel::SketchCurve { .. }]));
+        assert!(matches!(selection.as_slice(), [orbe_engine::Sel::SketchCurve { .. }]));
         // Outside the curve's radius, then over an unrelated line: only the hover sleeps.
         for point in [[33, 20], [38, 20]] {
             h.step(&json!({"move":{"sketch":point}})).unwrap();
@@ -155,7 +155,7 @@ fn selecting_two_round_curves_keeps_both_centres_highlighted() {
 
 #[test]
 fn a_selected_curve_from_another_sketch_does_not_highlight_the_local_centre() {
-    use solidcraft_engine::Sel;
+    use orbe_engine::Sel;
 
     let mut h = sketch();
     let first = h.app.session.active_sketch.unwrap();

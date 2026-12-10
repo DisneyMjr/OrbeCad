@@ -8,13 +8,13 @@
 //! (.config/nextest.toml, .github/workflows/ci.yml): its random inputs differ on every run, so a
 //! known kernel bug would turn main red at random. The nightly `property-tests` job runs it with
 //! more cases. A long local run:
-//! `PROPTEST_CASES=2000 cargo test -p solidcraft-kernel --test boolean_props`.
+//! `PROPTEST_CASES=2000 cargo test -p orbe-kernel --test boolean_props`.
 //! proptest saves every failing seed in `tests/boolean_props.proptest-regressions`. Commit it, and
 //! copy the shrunk case into a `#[test]` below (ignored, with its issue, until the kernel is fixed).
 
 use proptest::prelude::*;
-use solidcore_record::Vec3;
-use solidcraft_kernel::{Body, BoolOp, boolean, box_solid, cylinder, measure, sphere, transform};
+use orbecore_record::Vec3;
+use orbe_kernel::{Body, BoolOp, boolean, box_solid, cylinder, measure, sphere, transform};
 
 /// Relative volume tolerance. The same 0.2 % that `fuzz::boolean_case` uses.
 const REL: f64 = 2e-3;
@@ -238,7 +238,7 @@ proptest! {
 }
 
 // Cases the property tests found, as plain tests. Ignored until the kernel bug is fixed: run them
-// with `cargo test -p solidcraft-kernel --test boolean_props -- --ignored`.
+// with `cargo test -p orbe-kernel --test boolean_props -- --ignored`.
 
 /// The saved commutativity case: two boxes meeting only along an edge. Their union in either
 /// order is the two solids touching along it, 437.5 + 625 = 1062.5; they share no volume, and
@@ -348,7 +348,7 @@ fn grid_small_sphere_thin_box_union_is_sound() {
 /// A sphere and a box apart from each other: moved 1e5 mm away, their union is refused ("a NURBS
 /// form that is not its analytic surface"), where at the origin it is the two solids.
 #[test]
-#[ignore = "kernel bug, solidcore#3131"]
+#[ignore = "kernel bug, orbecore#3131"]
 fn disjoint_sphere_box_union_moved_far() {
     let a = Prim::Sph { at: [0.0, 0.0, 10.0], r: 2.5 }.body();
     let b = Prim::Box { at: [0.0, 0.0, 0.0], size: [5.0, 5.0, 5.0] }.body();

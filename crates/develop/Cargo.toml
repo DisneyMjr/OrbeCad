@@ -1,6 +1,6 @@
 [package]
-name = "solidcraft-develop"
-description = "SolidCraft sheet development: solidcore's, with SolidCraft's wording of its refusals"
+name = "orbe-develop"
+description = "OrbeCad sheet development: orbecore's, with OrbeCad's wording of its refusals"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,6 +9,6 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-solidcore-record = { workspace = true }
-solidcraft-kernel = { workspace = true }
+orbecore-record = { workspace = true }
+orbe-kernel = { workspace = true }
 thiserror = { workspace = true }

@@ -22,16 +22,16 @@
 //! chamfered face edge, a drill point, a recess, a cut that stops inside a bend), walls that reach
 //! the sheet's outline, and walls whose shapes in the flat overlap.
 
-use solidcraft_develop::prelude::*;
-use solidcraft_geom::prelude::*;
+use orbe_develop::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeSet;
 use std::f64::consts::{PI, TAU};
 
-use solidcore_record::brep::{Loop as Bounds, Shell, Surface as Record};
-use solidcore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
-use solidcraft_develop::{Bent, Fold, Query, Rigid2, Rigid3, Surface, curve_through};
-use solidcraft_geom::brep::eval::{CurveEval, SurfaceEval};
-use solidcraft_kernel::{Body, FaceSurface, face_surface};
+use orbecore_record::brep::{Loop as Bounds, Shell, Surface as Record};
+use orbecore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
+use orbe_develop::{Bent, Fold, Query, Rigid2, Rigid3, Surface, curve_through};
+use orbe_geom::brep::eval::{CurveEval, SurfaceEval};
+use orbe_kernel::{Body, FaceSurface, face_surface};
 
 use crate::Result as DocResult;
 use crate::sheet_surface::entry;
@@ -319,11 +319,11 @@ pub(crate) fn reached(q: &Query, folded: &Folded, walls: &[usize], sag: f64) -> 
 }
 
 /// Whether faces `a` and `b` lie on one surface within `tol` inside `region`
-/// ([`solidcraft_kernel::same_surface`]), or on the same record surface where neither is
+/// ([`orbe_kernel::same_surface`]), or on the same record surface where neither is
 /// analytic: a cut leaves the faces it didn't make on the surfaces they had.
-fn same_surface(a: (Option<FaceSurface>, &Record), b: (Option<FaceSurface>, &Record), tol: f64, region: &solidcraft_geom::Aabb3) -> bool {
+fn same_surface(a: (Option<FaceSurface>, &Record), b: (Option<FaceSurface>, &Record), tol: f64, region: &orbe_geom::Aabb3) -> bool {
     match (a.0, b.0) {
-        (Some(x), Some(y)) => solidcraft_kernel::same_surface(&x, &y, tol, region),
+        (Some(x), Some(y)) => orbe_kernel::same_surface(&x, &y, tol, region),
         (None, None) => a.1 == b.1,
         _ => false,
     }
@@ -736,7 +736,7 @@ pub(crate) fn shadow(
 ) -> Result<Vec<Region2>, String> {
     let rec = q.record();
     let mine: BTreeSet<usize> = walls.iter().copied().collect();
-    let wall = |f: usize, face: &solidcore_record::brep::Face| -> Option<Wall> {
+    let wall = |f: usize, face: &orbecore_record::brep::Face| -> Option<Wall> {
         let surface = SurfaceEval::new(&face.surface).ok()?;
         // Its side from a point of its edges where the record's own normal is had.
         let sign = face.loops.iter().find_map(|l| {
@@ -1199,15 +1199,15 @@ fn nest(loops: Vec<Loop2>) -> Result<Vec<Region2>, String> {
 
 #[cfg(test)]
 mod tests {
-    use solidcore_record::{Loop2, Region2, Vec2, Vec3};
-    use solidcraft_develop::{Query, Rigid3, Surface};
+    use orbecore_record::{Loop2, Region2, Vec2, Vec3};
+    use orbe_develop::{Query, Rigid3, Surface};
 
     use super::{Edge, Folded, Kind, Reader, Slab, components, reached, shadow, within};
     use crate::DocError;
 
     /// A plate 10 × 10 × 2 mm, its faces the record's only faces.
-    fn plate() -> solidcraft_kernel::Body {
-        solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 2.0)).expect("plate")
+    fn plate() -> orbe_kernel::Body {
+        orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 2.0)).expect("plate")
     }
 
     /// A wall id read from a stale record, past the body's faces, is a typed error naming the
@@ -1245,7 +1245,7 @@ mod tests {
         let slab = Slab::new(&surface, Rigid3::IDENTITY, 2.0);
         let rec = body.record();
         let first = rec.edges.first().expect("a box has edges");
-        let curve = solidcraft_geom::brep::eval::CurveEval::new(first.parameters()).expect("a box's edge");
+        let curve = orbe_geom::brep::eval::CurveEval::new(first.parameters()).expect("a box's edge");
         let r = Reader { q: &q, slab: &slab, surfaces: Vec::new(), tol: 1e-6, sag: 1e-3, step: 0.1, name: "the panel" };
         let stale = Edge { e: rec.edges.len() + 3, kind: Kind::Rim { far: false, wall: 0 }, curve, span: first.interval, corners: Vec::new() };
         assert_eq!(r.crossing(&stale, 0, Vec3::ZERO), Err("an edge of the cut on the panel can't be read".to_string()));

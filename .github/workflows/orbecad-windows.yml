@@ -15,9 +15,9 @@ jobs:
       - name: Compile desktop and CLI
         shell: pwsh
         run: |
-          cargo build --locked --release -p solidcraft --bin orbe --no-default-features --features raytrace-cpu,bundled-render-library,profile
+          cargo build --locked --release -p orbe --bin orbe --no-default-features --features raytrace-cpu,bundled-render-library,profile
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo build --locked --release -p solidcraft-cli --bin orbe-cli --features bundled-render-library
+          cargo build --locked --release -p orbe-cli --bin orbe-cli --features bundled-render-library
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory dist | Out-Null
           Copy-Item target/release/orbe.exe dist/OrbeCad.exe

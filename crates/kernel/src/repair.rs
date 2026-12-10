@@ -26,10 +26,10 @@
 //! When none of that applies, SMLib's full check (the one operations run on their results)
 //! decides the answer: "nothing to repair" only when it passes, else the tests it fails.
 
-use solidcore_record::Vec3;
-use solidcore_record::brep::{self as b, Brep};
-use solidcraft_geom::brep::eval::CurveEval;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbecore_record::brep::{self as b, Brep};
+use orbe_geom::brep::eval::CurveEval;
+use orbe_geom::prelude::*;
 
 use crate::body::{Body, SurfaceKind};
 use crate::{Continuity, KernelError, Result};
@@ -158,7 +158,7 @@ fn v3(p: [f64; 3]) -> Vec3 {
 /// applies: SMLib takes it and it has no free edges, or its only free edges bound holes and
 /// `patch_holes` is off (the report's holes are then in the message).
 pub fn repair(body: &Body, opts: &RepairOptions) -> Result<(Body, RepairReport)> {
-    let _span = solidcraft_profile::span("kernel", "repair");
+    let _span = orbe_profile::span("kernel", "repair");
     body.require_brep("repair")?;
     if !(opts.gap.is_finite() && opts.gap > 0.0 && opts.gap <= 1.0) {
         return Err(invalid("the gap to sew must be more than 0 and at most 1 mm"));
@@ -290,7 +290,7 @@ fn largest_tolerance(r: &Brep) -> f64 {
 /// Whether SMLib takes face `f` of `r` on its own; `Err` with SMLib's reason when it does not.
 fn alone(r: &Brep, f: usize) -> Result<std::result::Result<(), String>> {
     let one = crate::surfaces::Parts::of(r, &[(f, false)])?.canonical()?;
-    Ok(solidcraft_smlib::Brep::from_record(&one.brep, true).map(|_| ()).map_err(|e| e.to_string()))
+    Ok(orbe_smlib::Brep::from_record(&one.brep, true).map(|_| ()).map_err(|e| e.to_string()))
 }
 
 /// Every face of `record` SMLib refuses on its own, rebuilt where its surface allows (into
@@ -328,12 +328,12 @@ fn rebuild_refused(record: &mut Brep, report: &mut RepairReport) -> Result<()> {
 
 /// Face `f` of `r` rebuilt on its own surface: a cylinder, cone, sphere or torus face on a
 /// NURBS form of the surface laid on arcs from where the face starts
-/// ([`solidcraft_geom::brep::form::surface_on_own_arcs`]) instead of its frame's quarter grid, the same surface
+/// ([`orbe_geom::brep::form::surface_on_own_arcs`]) instead of its frame's quarter grid, the same surface
 /// exactly, with SMLib's own trims of the face's edges on it (`SmlibTrims`, with #18166's proved
 /// raise: a repair keeps it, unlike a file's translation, which samples it). The face's edges and
 /// loops stay as they were. `None` for a face on another surface.
 fn rebuilt_face(r: &Brep, f: usize) -> Result<Option<b::Face>> {
-    use solidcore_ops::pcurve::{TrimEdge, TrimFace, TrimUse, Trims};
+    use orbecore_ops::pcurve::{TrimEdge, TrimFace, TrimUse, Trims};
     let face = r.faces.get(f).ok_or_else(|| invalid(format!("no face {f}")))?;
     if !matches!(face.surface, b::Surface::Cylinder { .. } | b::Surface::Cone { .. } | b::Surface::Sphere { .. } | b::Surface::Torus { .. }) {
         return Ok(None);
@@ -382,8 +382,8 @@ fn rebuilt_face(r: &Brep, f: usize) -> Result<Option<b::Face>> {
         .iter()
         .map(|&v| r.vertices.get(v as usize).map(|v| v.point).ok_or_else(|| invalid(format!("no vertex {v}"))))
         .collect::<Result<Vec<_>>>()?;
-    let extent = solidcraft_geom::brep::form::extent(&face.surface, &boundary).ok_or_else(|| invalid("its boundary does not lie on its surface"))?;
-    let (form, domain) = solidcraft_geom::brep::form::surface_on_own_arcs(
+    let extent = orbe_geom::brep::form::extent(&face.surface, &boundary).ok_or_else(|| invalid("its boundary does not lie on its surface"))?;
+    let (form, domain) = orbe_geom::brep::form::surface_on_own_arcs(
         &face.surface,
         extent,
         local.iter().filter_map(|&e| r.edges.get(e as usize)).map(|e| e.tolerance).fold(r.tolerance, f64::max),
@@ -401,7 +401,7 @@ fn rebuilt_face(r: &Brep, f: usize) -> Result<Option<b::Face>> {
         loops,
         tolerance: r.tolerance,
     };
-    let pcurves = solidcraft_smlib::pcurves::SmlibTrims.trims(&trim).map_err(KernelError::Failed)?;
+    let pcurves = orbe_smlib::pcurves::SmlibTrims.trims(&trim).map_err(KernelError::Failed)?;
     let mut out = face.clone();
     out.nurbs = Some(form);
     out.domain = domain;
@@ -692,7 +692,7 @@ mod tests {
         assert!(bad.smlib_refusal().is_none(), "SMLib takes the part");
         assert!(bad.record().edges.iter().all(|e| e.uses.len() == 2), "it is closed");
         assert_eq!((bad.face_count(), bad.edge_count(), bad.vertex_count()), (6, 12, 8), "a box's topology");
-        let check = bad.smlib().unwrap().check(solidcraft_smlib::CheckLevel::All).unwrap();
+        let check = bad.smlib().unwrap().check(orbe_smlib::CheckLevel::All).unwrap();
         let failure = crate::validation::CheckFailure::of(&check).expect("the check fails it");
         let err = repair(&bad, &RepairOptions { gap: 0.2, patch_holes: true, heal_first: true }).unwrap_err();
         assert_eq!(err, KernelError::Repair(RepairRefusal::CheckFails(failure.clone())));

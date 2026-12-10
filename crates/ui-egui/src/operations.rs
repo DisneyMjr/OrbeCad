@@ -8,9 +8,9 @@
 //! behind it, a feature dialog's OK computing, the history's commands and a delete's check
 //! computing off the window thread, an agent's command, a save being written, the bodies of an opened design
 //! being meshed), so nothing has to be registered or forgotten. Work reports its progress, and
-//! learns it was cancelled, through [`solidcraft_engine::doc::progress::Progress`]: the timeline's
+//! learns it was cancelled, through [`orbe_engine::doc::progress::Progress`]: the timeline's
 //! evaluation reports each feature it reaches, and long work inside one reports its steps through
-//! the kernel's watch ([`solidcraft_engine::kernel::watch::Watch`]); each stops at its next check
+//! the kernel's watch ([`orbe_engine::kernel::watch::Watch`]); each stops at its next check
 //! once cancelled. Each says how it ended ([`ended`]): its row fades out done (a full bar), failed
 //! (red, saying why) or cancelled, and `ui.operations` ([`control`]) lists it for a minute; it
 //! also cancels operations from the control channel.
@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 
 use crate::SolveApp;
 use crate::ui_kit::BackingTooltipExt as _;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// How long a finished operation takes to fade out (ms).
 pub const FADE_MS: f64 = 400.0;
@@ -42,7 +42,7 @@ const HELD_MORE: &str = "agent:held:more";
 
 /// A place in a queue with a name, as the catalog orders them.
 fn numbered(number: usize, name: &str) -> String {
-    solidcraft_ui_text::format("operations.numbered", &[("number", &number.to_string()), ("name", name)])
+    orbe_ui_text::format("operations.numbered", &[("number", &number.to_string()), ("name", name)])
 }
 
 /// The keys of the waiting agent commands past [`MAX_WAITING_SHOWN`], in the order they run.
@@ -150,18 +150,18 @@ impl Row {
     /// The text over the bar: the step it is on of how many (`3 / 12`), queued or cancelling.
     pub fn status(&self) -> Option<String> {
         match self.ended {
-            Some(Outcome::Cancelled) => return Some(solidcraft_ui_text::tr("operations.stopped").to_string()),
-            Some(Outcome::Failed(_)) => return Some(solidcraft_ui_text::tr("operations.failed").to_string()),
+            Some(Outcome::Cancelled) => return Some(orbe_ui_text::tr("operations.stopped").to_string()),
+            Some(Outcome::Failed(_)) => return Some(orbe_ui_text::tr("operations.failed").to_string()),
             Some(Outcome::Done) | None => {}
         }
         if self.cancelling {
-            return Some(solidcraft_ui_text::tr("operations.cancelling").to_string());
+            return Some(orbe_ui_text::tr("operations.cancelling").to_string());
         }
         if self.queued {
-            return Some(solidcraft_ui_text::tr("operations.queued").to_string());
+            return Some(orbe_ui_text::tr("operations.queued").to_string());
         }
         if self.waiting {
-            return Some(solidcraft_ui_text::tr("operations.waiting").to_string());
+            return Some(orbe_ui_text::tr("operations.waiting").to_string());
         }
         let (done, total) = self.steps.filter(|(_, total)| *total > 1)?;
         if self.percent {
@@ -186,7 +186,7 @@ pub fn current(app: &SolveApp) -> Vec<Row> {
     let mut rows = Vec::new();
     // The bodies of a design just opened, meshed for the view.
     if let Some((done, total)) = crate::open_meshing::progress(app) {
-        rows.push(Row { steps: Some((done, total)), ..Row::new("meshing".into(), solidcraft_ui_text::tr("operations.meshing").to_string()) });
+        rows.push(Row { steps: Some((done, total)), ..Row::new("meshing".into(), orbe_ui_text::tr("operations.meshing").to_string()) });
     }
     // A drawing being read for the Insert SVG/DXF window before its placement window opens.
     if let Some(read) = &app.insert_read {
@@ -235,7 +235,7 @@ pub fn current(app: &SolveApp) -> Vec<Row> {
             Some(command) => Some(command),
             None => job.cmds.first().map(|(id, _)| id.as_str()),
         };
-        let label = command.map_or_else(|| solidcraft_ui_text::tr("operations.feature").to_string(), command_name);
+        let label = command.map_or_else(|| orbe_ui_text::tr("operations.feature").to_string(), command_name);
         rows.push(Row { steps: evaluation_steps(&job.progress), cancel: Some(Cancel::Apply), ..Row::new("apply".into(), label) });
     }
     if let Some(edit) = &app.pending_feature_edit {
@@ -243,7 +243,7 @@ pub fn current(app: &SolveApp) -> Vec<Row> {
         rows.push(Row {
             cancelling,
             cancel: Some(Cancel::FeatureEdit),
-            ..Row::new("feature_edit".into(), solidcraft_ui_text::tr("operations.feature_edit").to_string())
+            ..Row::new("feature_edit".into(), orbe_ui_text::tr("operations.feature_edit").to_string())
         });
     }
     if let Some(job) = app.sketch_refreshes.get(&app.session.uid) {
@@ -296,7 +296,7 @@ pub fn current(app: &SolveApp) -> Vec<Row> {
 }
 
 /// Long work's steps (a file read or written), and whether they are bytes ([`Row::percent`]).
-fn work_steps(progress: &solidcraft_engine::doc::progress::Progress) -> Option<((usize, usize), bool)> {
+fn work_steps(progress: &orbe_engine::doc::progress::Progress) -> Option<((usize, usize), bool)> {
     progress.work().map(|(stage, done, total)| ((done, total), bytes_stage(stage)))
 }
 
@@ -307,7 +307,7 @@ pub(crate) fn bytes_stage(stage: &str) -> bool {
 
 /// How far a watched evaluation is: the long work inside one feature while there is some, else
 /// the features evaluated of the timeline's.
-fn evaluation_steps(progress: &solidcraft_engine::doc::progress::Progress) -> Option<(usize, usize)> {
+fn evaluation_steps(progress: &orbe_engine::doc::progress::Progress) -> Option<(usize, usize)> {
     if let Some((_, done, total)) = progress.work().filter(|(_, done, total)| done < total) {
         return Some((done, total));
     }
@@ -330,11 +330,11 @@ pub fn cancel(app: &mut SolveApp, key: &str) -> Result<(), String> {
             let _ = cancel(app, &key);
         }
         // One message for the one action, not the last command's.
-        app.set_status(solidcraft_ui_text::format("operations.more_cancelled", &[("count", &count.to_string())]), false);
+        app.set_status(orbe_ui_text::format("operations.more_cancelled", &[("count", &count.to_string())]), false);
         return Ok(());
     }
     let row = current(app).into_iter().find(|r| r.key == key).ok_or_else(|| format!("no operation `{key}` is under way"))?;
-    let Some(how) = row.cancel else { return Err(solidcraft_ui_text::format("operations.cannot_cancel", &[("name", &row.label)])) };
+    let Some(how) = row.cancel else { return Err(orbe_ui_text::format("operations.cannot_cancel", &[("name", &row.label)])) };
     if row.cancelling {
         return Ok(());
     }
@@ -383,7 +383,7 @@ pub fn cancel(app: &mut SolveApp, key: &str) -> Result<(), String> {
         Cancel::AgentMore => return Ok(()),
     }
     record(&mut app.operations, &row.key, row.label.clone(), Outcome::Cancelled);
-    app.set_status(solidcraft_ui_text::format("operations.cancelled", &[("name", &row.label)]), false);
+    app.set_status(orbe_ui_text::format("operations.cancelled", &[("name", &row.label)]), false);
     Ok(())
 }
 
@@ -583,7 +583,7 @@ pub(crate) fn show(app: &mut SolveApp, ui: &egui::Ui, view: Rect) {
     let more = folded(&rows);
     if !more.is_empty() {
         rows.retain(|r| !more.contains(&r.key));
-        let label = solidcraft_ui_text::format("operations.more_waiting", &[("count", &more.len().to_string())]);
+        let label = orbe_ui_text::format("operations.more_waiting", &[("count", &more.len().to_string())]);
         rows.push(Row { queued: true, agent: true, cancel: Some(Cancel::AgentMore), ..Row::new(HELD_MORE.into(), label) });
     }
     app.operations.update(rows, now);
@@ -649,7 +649,7 @@ fn paint_row(ui: &egui::Ui, painter: &egui::Painter, t: &Tokens, row: &Row, alph
     let fade = |c: Color32| c.gamma_multiply(alpha);
     let accent = match row.ended {
         Some(Outcome::Failed(_)) => t.error,
-        _ if row.agent => solidcraft_look::pointer::agent(),
+        _ if row.agent => orbe_look::pointer::agent(),
         _ => t.form_primary,
     };
     // Over the row (the X's own tip wins over its corner), opening beside the panel so no row is
@@ -668,9 +668,9 @@ fn paint_row(ui: &egui::Ui, painter: &egui::Painter, t: &Tokens, row: &Row, alph
     let response =
         ui.interact(x, egui::Id::unique(("sc_operation_cancel", &row.key)), if row.cancellable() { Sense::click() } else { Sense::hover() });
     let response = response.backing_on_hover_text(if row.cancellable() {
-        solidcraft_ui_text::format("operations.cancel", &[("name", &row.label)])
+        orbe_ui_text::format("operations.cancel", &[("name", &row.label)])
     } else {
-        solidcraft_ui_text::format("operations.cannot_cancel", &[("name", &row.label)])
+        orbe_ui_text::format("operations.cannot_cancel", &[("name", &row.label)])
     });
     if row.cancellable() && response.hovered() {
         painter.rect_filled(x, t.radius_sm, fade(t.hover));
@@ -800,7 +800,7 @@ mod tests {
         panel.finished.push(Finished { key: "f".into(), label: "f".into(), outcome: Outcome::Failed("no room".into()), at: 295.0 });
         panel.update(Vec::new(), 295.0 + FADE_MS);
         let failed = |panel: &Panel, at: f64| panel.rows(at).find(|(r, _)| r.key == "f").map(|(r, alpha)| (r.steps, r.status(), alpha));
-        let says = Some(solidcraft_ui_text::tr("operations.failed").to_string());
+        let says = Some(orbe_ui_text::tr("operations.failed").to_string());
         assert_eq!(failed(&panel, 295.0 + FADE_MS + FAILED_MS - 1.0), Some((Some((2, 5)), says, 1.0)), "shown in full while it holds");
         panel.update(Vec::new(), 300.0 + 2.0 * FADE_MS + FAILED_MS);
         assert!(failed(&panel, 300.0 + 2.0 * FADE_MS + FAILED_MS).is_none(), "then gone");
@@ -817,7 +817,7 @@ mod tests {
         let (b, _) = panel.rows(310.0 + FADE_MS).next().unwrap();
         assert_eq!(
             (b.steps, &b.ended, b.status()),
-            (Some((3, 9)), &Some(Outcome::Cancelled), Some(solidcraft_ui_text::tr("operations.stopped").to_string()))
+            (Some((3, 9)), &Some(Outcome::Cancelled), Some(orbe_ui_text::tr("operations.stopped").to_string()))
         );
         panel.update(Vec::new(), 400.0 + 2.0 * FADE_MS);
         assert!(panel.is_empty());
@@ -914,7 +914,7 @@ mod tests {
             .find(|(r, _)| r.key == key)
             .map(|(r, _)| r.clone())
             .expect("its row stays a while");
-        assert_eq!(row.status(), Some(solidcraft_ui_text::tr("operations.failed").to_string()));
+        assert_eq!(row.status(), Some(orbe_ui_text::tr("operations.failed").to_string()));
         // Done within the app's wait (never a row): not listed.
         h.app.apply_off_thread = Some(std::time::Duration::from_secs(60));
         h.app.run_heavy("edit.undo", json!({})).unwrap();

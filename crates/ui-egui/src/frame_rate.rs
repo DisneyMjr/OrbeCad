@@ -8,8 +8,8 @@ use std::collections::VecDeque;
 use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, pos2, vec2};
 
 use crate::SolveApp;
-use solidcraft_theme::Tokens;
-use solidcraft_ui_text::tr;
+use orbe_theme::Tokens;
+use orbe_ui_text::tr;
 
 /// Weight of the newest frame in the running mean (roughly the last 20 frames count).
 const NEWEST: f64 = 0.05;
@@ -131,7 +131,7 @@ fn grouped(n: u64) -> String {
 
 /// The GPU time row: the span of the view's passes and the longest of them, by the label the
 /// pass carries in GPU profilers.
-fn gpu_time(gpu: &solidcraft_viewport_gpu::view::PassTimes) -> String {
+fn gpu_time(gpu: &orbe_viewport_gpu::view::PassTimes) -> String {
     let ms = |us: u32| f64::from(us) / 1000.0;
     format!("{:.1} ms · {} {:.1}", ms(gpu.span_us), gpu.slowest, ms(gpu.slowest_us))
 }
@@ -396,7 +396,7 @@ mod tests {
     /// next one only after the idle gap (to show 0 FPS), and the idle frame asks for none.
     #[test]
     fn the_readout_asks_for_no_frames_of_its_own() {
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.preferences.show_frame_rate = true;
         let ctx = crate::fonts::test_context();
         let mut frame = |time: f64| {
@@ -423,7 +423,7 @@ mod tests {
     /// box does not jump about while the number moves (#20134).
     #[test]
     fn the_readout_keeps_its_width_whatever_it_reads() {
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.preferences.show_frame_rate = true;
         let ctx = crate::fonts::test_context();
         let mut time = 0.0;
@@ -455,7 +455,7 @@ mod tests {
     /// keep the window drawing with the mean an earlier frame left, once per idle gap, forever.
     #[test]
     fn a_pass_that_counted_no_frame_arms_no_wake() {
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.preferences.show_frame_rate = true;
         let ctx = crate::fonts::test_context();
         // `app` is passed in rather than captured, so a test can read it between frames.

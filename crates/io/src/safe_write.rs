@@ -32,18 +32,18 @@ pub fn cancelled_error() -> std::io::Error {
 
 /// The watch over this thread's work asked it to stop.
 pub(crate) fn cancelled() -> bool {
-    solidcraft_kernel::watch::current().is_some_and(|w| w.cancelled())
+    orbe_kernel::watch::current().is_some_and(|w| w.cancelled())
 }
 
 /// Write `bytes` to a new file at `path` and flush it, a piece at a time: a watched write
-/// ([`solidcraft_kernel::watch`]) reports how far it is (`report`) and stops when cancelled. A write
+/// ([`orbe_kernel::watch`]) reports how far it is (`report`) and stops when cancelled. A write
 /// that fails or is cancelled removes the file it made; a name it could not create (`create_new`
 /// refuses anything already there) is left as it is.
 /// `like`: the permissions of the file it will replace. The new file takes them before a byte is
 /// written (on Unix it is created no more open than they are), so a private design is never
 /// readable by others part way through a save; failing to set them fails the write.
 fn write_synced(path: &Path, bytes: &[u8], report: bool, like: Option<&fs::Permissions>) -> std::io::Result<()> {
-    let watch = solidcraft_kernel::watch::current();
+    let watch = orbe_kernel::watch::current();
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -559,27 +559,27 @@ mod tests {
     /// A new, empty folder of its own for one test (nothing in it is removed).
     fn fresh_dir(tag: &str) -> PathBuf {
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-        let d = std::env::temp_dir().join(format!("solidcraft-safe-write-{tag}-{}-{nanos}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("orbe-safe-write-{tag}-{}-{nanos}", std::process::id()));
         fs::create_dir_all(&d).unwrap();
         d
     }
 
     /// The time of a save with its backup, the backup linked against the backup copied (links
     /// refused, as before hard links were used), taking turns. The file saved is
-    /// `SOLIDCRAFT_SAVE_BENCH_FILE` (a design), in a new folder in `SOLIDCRAFT_SAVE_BENCH_DIR`
+    /// `ORBE_SAVE_BENCH_FILE` (a design), in a new folder in `ORBE_SAVE_BENCH_DIR`
     /// (on the drive to measure; else the temporary folder). Run with `--ignored --nocapture`.
     #[test]
     #[ignore = "manual save measurement"]
     fn save_time_with_the_backup_linked_or_copied() {
-        let Some(file) = std::env::var_os("SOLIDCRAFT_SAVE_BENCH_FILE") else { return };
+        let Some(file) = std::env::var_os("ORBE_SAVE_BENCH_FILE") else { return };
         let bytes = fs::read(file).unwrap();
-        let base = std::env::var_os("SOLIDCRAFT_SAVE_BENCH_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+        let base = std::env::var_os("ORBE_SAVE_BENCH_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
         let d = base.join(format!("save-bench-{}-{nanos}", std::process::id()));
         fs::create_dir_all(&d).unwrap();
-        let p = d.join("design.solidcraft");
+        let p = d.join("design.orbe");
         write_atomic(&p, &bytes, true).unwrap();
-        let rounds: usize = std::env::var("SOLIDCRAFT_SAVE_BENCH_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(11);
+        let rounds: usize = std::env::var("ORBE_SAVE_BENCH_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(11);
         let mut times = [Vec::new(), Vec::new()];
         for round in 0..2 * rounds {
             let refused = round % 2 == 1;
@@ -611,7 +611,7 @@ mod tests {
         for refused in [false, true] {
             LINKS_REFUSED.with(|r| r.set(refused));
             let d = fresh_dir(if refused { "bak-copied" } else { "bak-linked" });
-            let p = d.join("a.solidcraft");
+            let p = d.join("a.orbe");
             write_atomic(&p, b"one", true).unwrap();
             write_atomic(&p, b"two", true).unwrap();
             assert_eq!((fs::read(&p).unwrap(), fs::read(backup_path(&p)).unwrap()), (b"two".to_vec(), b"one".to_vec()), "refused {refused}");
@@ -637,9 +637,9 @@ mod tests {
     fn a_fresh_lock_from_another_app_holds_the_design_and_a_stale_or_own_one_does_not() {
         use crate::design_lock as lock;
         let d = dir("design-lock");
-        let design = d.join("Bracket.solidcraft");
+        let design = d.join("Bracket.orbe");
         std::fs::write(&design, b"one").unwrap();
-        assert_eq!(lock::lock_path(&design), d.join(".~Bracket.solidcraft.lock"));
+        assert_eq!(lock::lock_path(&design), d.join(".~Bracket.orbe.lock"));
         assert!(!crate::is_design_path(&lock::lock_path(&design).to_string_lossy()), "never listed as a design");
 
         let now = lock::now_secs();
@@ -671,7 +671,7 @@ mod tests {
     fn a_lock_from_a_process_that_has_ended_on_this_computer_is_ignored() {
         use crate::design_lock as lock;
         let d = dir("design-lock-dead-pid");
-        let design = d.join("Bracket.solidcraft");
+        let design = d.join("Bracket.orbe");
         std::fs::write(&design, b"one").unwrap();
         let now = lock::now_secs();
 
@@ -699,7 +699,7 @@ mod tests {
         use crate::design_lock as lock;
         use std::os::unix::fs::symlink;
         let d = dir("design-lock-link");
-        let design = d.join("Bracket.solidcraft");
+        let design = d.join("Bracket.orbe");
         std::fs::write(&design, b"one").unwrap();
         let lock_file = lock::lock_path(&design);
         let now = lock::now_secs();
@@ -744,9 +744,9 @@ mod tests {
         assert!(stale_temps(&lock_file).is_empty());
 
         // The design's own link is still followed by a save.
-        let real = d.join("real.solidcraft");
+        let real = d.join("real.orbe");
         std::fs::write(&real, b"old").unwrap();
-        let linked = d.join("linked.solidcraft");
+        let linked = d.join("linked.orbe");
         symlink(&real, &linked).unwrap();
         write_atomic(&linked, b"new", false).unwrap();
         assert_eq!(std::fs::read(&real).unwrap(), b"new");
@@ -762,7 +762,7 @@ mod tests {
         use crate::design_lock as lock;
         use std::os::unix::fs::symlink;
         let d = dir("design-lock-special");
-        let design = d.join("Bracket.solidcraft");
+        let design = d.join("Bracket.orbe");
         let lock_file = lock::lock_path(&design);
         let read_soon = |design: &Path| {
             let (tx, rx) = std::sync::mpsc::channel();
@@ -934,7 +934,7 @@ mod tests {
         let p = d.join("render.exr");
         let watch = watched(usize::MAX);
         watch.cancelled.store(true, std::sync::atomic::Ordering::Relaxed);
-        let result = solidcraft_kernel::watch::watching(watch, || create_atomic(&p, &vec![5u8; 2 * CHUNK]));
+        let result = orbe_kernel::watch::watching(watch, || create_atomic(&p, &vec![5u8; 2 * CHUNK]));
         assert_eq!(result.map_err(|e| e.kind()), Err(std::io::ErrorKind::Interrupted));
         assert!(!p.exists(), "nothing has the name");
         assert!(stale_temps(&p).is_empty(), "no temporary file is left");
@@ -942,7 +942,7 @@ mod tests {
     }
 
     fn dir(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("solidcraft-safe-write-{tag}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("orbe-safe-write-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
@@ -956,7 +956,7 @@ mod tests {
         cancelled: std::sync::atomic::AtomicBool,
     }
 
-    impl solidcraft_kernel::watch::Watch for TestWatch {
+    impl orbe_kernel::watch::Watch for TestWatch {
         fn cancelled(&self) -> bool {
             self.cancelled.load(std::sync::atomic::Ordering::Relaxed)
         }
@@ -980,13 +980,13 @@ mod tests {
     #[test]
     fn a_watched_write_reports_its_progress_and_cancelled_leaves_the_file_and_its_backup() {
         let d = dir("watched");
-        let path = d.join("Plate.solidcraft");
+        let path = d.join("Plate.orbe");
         fs::write(&path, b"version one").unwrap();
         write_atomic(&path, b"version two", true).unwrap();
         let big = vec![7u8; 3 * CHUNK + 5];
         // Written to the end: each piece reported, the last the whole file.
         let watch = watched(usize::MAX);
-        solidcraft_kernel::watch::watching(watch.clone(), || write_atomic(&path, &big, true)).unwrap();
+        orbe_kernel::watch::watching(watch.clone(), || write_atomic(&path, &big, true)).unwrap();
         let reported = watch.reported.lock().unwrap().clone();
         assert_eq!(reported.len(), 4, "{reported:?}");
         assert_eq!(reported.last(), Some(&("writing", big.len(), big.len())));
@@ -995,15 +995,15 @@ mod tests {
         // Cancelled after the first piece: refused as cancelled, nothing replaced.
         let watch = watched(1);
         let newer = vec![9u8; 3 * CHUNK];
-        let e = solidcraft_kernel::watch::watching(watch.clone(), || write_atomic(&path, &newer, true)).unwrap_err();
+        let e = orbe_kernel::watch::watching(watch.clone(), || write_atomic(&path, &newer, true)).unwrap_err();
         assert_eq!(e.kind(), std::io::ErrorKind::Interrupted);
         assert_eq!(watch.reported.lock().unwrap().len(), 1, "stopped at the next piece");
         assert_eq!(fs::read(&path).unwrap(), big, "the file is as it was");
         assert_eq!(fs::read(backup_path(&path)).unwrap(), b"version two", "and its backup");
         assert!(stale_temps(&path).is_empty(), "no temporary file left");
         // A new file (nothing to back up) cancelled is never created.
-        let fresh = d.join("New.solidcraft");
-        let e = solidcraft_kernel::watch::watching(watched(1), || write_atomic(&fresh, &newer, true)).unwrap_err();
+        let fresh = d.join("New.orbe");
+        let e = orbe_kernel::watch::watching(watched(1), || write_atomic(&fresh, &newer, true)).unwrap_err();
         assert_eq!(e.kind(), std::io::ErrorKind::Interrupted);
         assert!(!fresh.exists() && stale_temps(&fresh).is_empty());
         let _ = fs::remove_dir_all(&d);
@@ -1017,13 +1017,13 @@ mod tests {
         for refused in [false, true] {
             LINKS_REFUSED.with(|r| r.set(refused));
             let d = fresh_dir(if refused { "cancel-before-bak-copied" } else { "cancel-before-bak-linked" });
-            let path = d.join("a.solidcraft");
+            let path = d.join("a.orbe");
             fs::write(&path, b"old").unwrap();
             write_atomic(&path, b"backed up", true).unwrap();
             // The watch asks to stop exactly when the temp file's last piece is reported: after
             // its write and before the backup is linked or copied.
             let bytes = b"new file";
-            let e = solidcraft_kernel::watch::watching(watched(bytes.len()), || write_atomic(&path, bytes, true)).unwrap_err();
+            let e = orbe_kernel::watch::watching(watched(bytes.len()), || write_atomic(&path, bytes, true)).unwrap_err();
             assert_eq!(e.kind(), std::io::ErrorKind::Interrupted);
             assert_eq!(fs::read(&path).unwrap(), b"backed up", "the target is as it was, refused {refused}");
             assert_eq!(fs::read(backup_path(&path)).unwrap(), b"old", "and the backup was not refreshed, refused {refused}");
@@ -1039,7 +1039,7 @@ mod tests {
     #[test]
     fn a_share_that_refuses_the_full_flush_gets_a_plain_one() {
         let d = dir("flush");
-        let p = d.join("a.solidcraft");
+        let p = d.join("a.orbe");
         fs::write(&p, b"saved").unwrap();
         let f = fs::File::open(&p).unwrap();
         let refused = |_: &fs::File| Err(std::io::Error::from_raw_os_error(45));
@@ -1059,7 +1059,7 @@ mod tests {
     #[test]
     fn replaces_and_keeps_a_backup() {
         let d = dir("bak");
-        let p = d.join("a.solidcraft");
+        let p = d.join("a.orbe");
         write_atomic(&p, b"one", true).unwrap();
         assert!(!backup_path(&p).exists(), "nothing to back up the first time");
         write_atomic(&p, b"two", true).unwrap();
@@ -1075,7 +1075,7 @@ mod tests {
     #[test]
     fn a_save_stopped_part_way_keeps_the_old_file() {
         let d = dir("stop");
-        let p = d.join("a.solidcraft");
+        let p = d.join("a.orbe");
         write_atomic(&p, b"old", true).unwrap();
         for stop in [Step::TempWritten, Step::BackupWritten, Step::Replaced] {
             write_steps(&p, b"new content", true, Some(stop)).unwrap();
@@ -1096,7 +1096,7 @@ mod tests {
     #[test]
     fn a_failed_write_leaves_the_target() {
         let d = dir("fail");
-        let p = d.join("missing-dir").join("a.solidcraft");
+        let p = d.join("missing-dir").join("a.orbe");
         assert!(write_atomic(&p, b"x", true).is_err());
         assert!(!p.exists());
         let _ = fs::remove_dir_all(&d);
@@ -1117,8 +1117,8 @@ mod tests {
             let d = dir("link");
             fs::create_dir_all(d.join("cloud")).unwrap();
             fs::create_dir_all(d.join("work")).unwrap();
-            let target = d.join("cloud").join("a.solidcraft");
-            let link = d.join("work").join("a.solidcraft");
+            let target = d.join("cloud").join("a.orbe");
+            let link = d.join("work").join("a.orbe");
             write_atomic(&target, b"one", false).unwrap();
             symlink(&target, &link).unwrap();
             write_atomic(&link, b"two", true).unwrap();
@@ -1135,9 +1135,9 @@ mod tests {
             let d = dir("chain");
             fs::create_dir_all(d.join("real")).unwrap();
             fs::create_dir_all(d.join("mid")).unwrap();
-            let target = d.join("real").join("a.solidcraft");
+            let target = d.join("real").join("a.orbe");
             write_atomic(&target, b"one", false).unwrap();
-            symlink("../real/a.solidcraft", d.join("mid").join("b")).unwrap();
+            symlink("../real/a.orbe", d.join("mid").join("b")).unwrap();
             symlink("mid/b", d.join("c")).unwrap();
             write_atomic(&d.join("c"), b"two", false).unwrap();
             assert_eq!(fs::read(&target).unwrap(), b"two");
@@ -1149,8 +1149,8 @@ mod tests {
         #[test]
         fn a_dangling_link_is_filled_in_and_a_loop_is_an_error() {
             let d = dir("dangling");
-            let link = d.join("a.solidcraft");
-            let target = d.join("later.solidcraft");
+            let link = d.join("a.orbe");
+            let target = d.join("later.orbe");
             symlink(&target, &link).unwrap();
             write_atomic(&link, b"new", true).unwrap();
             assert_eq!(fs::read(&target).unwrap(), b"new");
@@ -1170,7 +1170,7 @@ mod tests {
         fn a_save_keeps_the_permissions() {
             let d = dir("mode");
             for want in [0o600, 0o640, 0o664, 0o444] {
-                let p = d.join(format!("a{want:o}.solidcraft"));
+                let p = d.join(format!("a{want:o}.orbe"));
                 write_atomic(&p, b"one", false).unwrap();
                 fs::set_permissions(&p, fs::Permissions::from_mode(want)).unwrap();
                 write_atomic(&p, b"two", true).unwrap();
@@ -1191,7 +1191,7 @@ mod tests {
             for refused in [false, true] {
                 LINKS_REFUSED.with(|r| r.set(refused));
                 let d = fresh_dir(if refused { "inode-copied" } else { "inode-linked" });
-                let p = d.join("a.solidcraft");
+                let p = d.join("a.orbe");
                 write_atomic(&p, b"one", true).unwrap();
                 fs::set_permissions(&p, fs::Permissions::from_mode(0o640)).unwrap();
                 let old = fs::metadata(&p).unwrap();
@@ -1216,7 +1216,7 @@ mod tests {
         fn the_temporary_copy_is_never_more_open_than_the_design() {
             let d = dir("tempmode");
             for want in [0o600, 0o640, 0o664, 0o444] {
-                let p = d.join(format!("t{want:o}.solidcraft"));
+                let p = d.join(format!("t{want:o}.orbe"));
                 write_atomic(&p, b"one", false).unwrap();
                 fs::set_permissions(&p, fs::Permissions::from_mode(want)).unwrap();
                 // The moment the temporary file exists, before anything else is done to it.
@@ -1243,7 +1243,7 @@ mod tests {
         #[test]
         fn a_save_through_a_link_keeps_the_targets_permissions() {
             let d = dir("linkmode");
-            let target = d.join("a.solidcraft");
+            let target = d.join("a.orbe");
             write_atomic(&target, b"one", false).unwrap();
             fs::set_permissions(&target, fs::Permissions::from_mode(0o600)).unwrap();
             symlink(&target, d.join("l")).unwrap();
@@ -1260,7 +1260,7 @@ mod tests {
         fn a_save_succeeds_where_the_filesystem_refuses_chmod() -> std::io::Result<()> {
             CHMOD_REFUSED.with(|r| r.set(true));
             let d = dir("chmod-refused");
-            let p = d.join("a.solidcraft");
+            let p = d.join("a.orbe");
             write_atomic(&p, b"one", false)?;
             let result = write_atomic(&p, b"two", true);
             CHMOD_REFUSED.with(|r| r.set(false));
@@ -1275,7 +1275,7 @@ mod tests {
         #[test]
         fn a_save_into_a_folder_that_refuses_it_says_so() {
             let d = dir("read-only-folder");
-            let p = d.join("a.solidcraft");
+            let p = d.join("a.orbe");
             write_atomic(&p, b"old", false).unwrap();
             fs::set_permissions(&d, fs::Permissions::from_mode(0o555)).unwrap();
             // Someone who may write anywhere (root) cannot be refused, so there is nothing to test.
@@ -1284,7 +1284,7 @@ mod tests {
                 let _ = fs::remove_dir_all(&d);
                 return;
             }
-            for target in [p.clone(), d.join("new.solidcraft")] {
+            for target in [p.clone(), d.join("new.orbe")] {
                 let e = write_atomic(&target, b"new", false).unwrap_err();
                 assert_eq!(e.kind(), std::io::ErrorKind::PermissionDenied);
                 assert!(is_write_denied(&e), "{e}");
@@ -1299,10 +1299,10 @@ mod tests {
         #[test]
         fn other_failures_are_not_called_permission_errors() {
             let d = dir("not-denied");
-            let e = write_atomic(&d.join("missing").join("a.solidcraft"), b"x", false).unwrap_err();
+            let e = write_atomic(&d.join("missing").join("a.orbe"), b"x", false).unwrap_err();
             assert!(!is_write_denied(&e), "{e}");
             assert_eq!(e.kind(), std::io::ErrorKind::NotFound);
-            let p = d.join("a.solidcraft");
+            let p = d.join("a.orbe");
             write_atomic(&p, b"old", false).unwrap();
             fs::set_permissions(&p, fs::Permissions::from_mode(0o444)).unwrap();
             write_atomic(&p, b"new", false).unwrap();
@@ -1379,7 +1379,7 @@ mod rename_retry_tests {
     #[test]
     fn native_windows_rename_preserves_old_bytes_until_a_reader_releases_delete_sharing() {
         use std::os::windows::fs::OpenOptionsExt;
-        let directory = std::env::temp_dir().join(format!("solidcraft-rename-reader-release-{}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!("orbe-rename-reader-release-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let old = directory.join("image.png");
         let pending = directory.join("completed.tmp");
@@ -1415,7 +1415,7 @@ mod rename_retry_tests {
     #[test]
     fn a_reader_holding_the_target_for_a_while_delays_the_replace_without_failing_it() {
         use std::os::windows::fs::OpenOptionsExt;
-        let directory = std::env::temp_dir().join(format!("solidcraft-rename-slow-reader-{}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!("orbe-rename-slow-reader-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir(&directory).unwrap();
         let path = directory.join("library.json");
@@ -1437,7 +1437,7 @@ mod rename_retry_tests {
     #[cfg(windows)]
     #[test]
     fn a_read_only_target_fails_at_once_and_says_so() {
-        let directory = std::env::temp_dir().join(format!("solidcraft-rename-read-only-{}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!("orbe-rename-read-only-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir(&directory).unwrap();
         let path = directory.join("render.png");
@@ -1461,7 +1461,7 @@ mod rename_retry_tests {
     #[test]
     fn persistent_native_lock_is_an_error_without_destroying_or_bypassing_the_target() {
         use std::os::windows::fs::OpenOptionsExt;
-        let directory = std::env::temp_dir().join(format!("solidcraft-rename-persistent-reader-{}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!("orbe-rename-persistent-reader-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let path = directory.join("image.exr");
         fs::write(&path, b"old whole raw master").unwrap();

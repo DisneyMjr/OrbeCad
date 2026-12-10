@@ -7,7 +7,7 @@
 //! the Level 2 check, every operand imported from its record).
 //!
 //! At d = 50 both poles of the sphere, (0, 50, 26) and (0, 50, 14), lie on the roll's outside.
-//! The plain-solidcore reproducer (primitive cylinder and sphere, no record round trip, no
+//! The plain-orbecore reproducer (primitive cylinder and sphere, no record round trip, no
 //! tolerance update) checks clean there, so whatever differs is in this path.
 //!
 //! The fold's cylinder frame depends on the panel: its x axis points at the ruling the roll's
@@ -15,13 +15,13 @@
 //! ruling's first end. Every combination is run; the failing ones say which frame trips.
 //!
 //! With `BALL_DUMP_DIR` set, each case writes its operands as SMLib reads them (`<case>-roll.smb`,
-//! `<case>-ball.smb`), for `solidcore/crates/solidcore/tests/ball_operands_from_solidcraft.rs`.
+//! `<case>-ball.smb`), for `orbecore/crates/orbecore/tests/ball_operands_from_orbe.rs`.
 
 use std::f64::consts::PI;
 use std::path::Path;
 
-use solidcore_record::Vec3;
-use solidcraft_kernel::{Body, BoolOp, EdgeSpec, FaceSpec, SurfSpec, boolean, sew, sphere};
+use orbecore_record::Vec3;
+use orbe_kernel::{Body, BoolOp, EdgeSpec, FaceSpec, SurfSpec, boolean, sew, sphere};
 
 const OUTER: f64 = 50.0;
 const INNER: f64 = 48.0;
@@ -140,7 +140,7 @@ fn a_ball_with_its_poles_inside_a_rolls_metal_is_cut() {
 
 /// The engine's case: the poles on the roll's outside.
 #[test]
-#[ignore = "solidcore: the trace leaves coincident control points at a sphere pole on a cylinder; #6748 follow-up"]
+#[ignore = "orbecore: the trace leaves coincident control points at a sphere pole on a cylinder; #6748 follow-up"]
 fn a_ball_with_its_poles_on_a_rolls_face_is_cut() {
     let failed: Vec<(String, String)> = Frame::all().into_iter().filter_map(|f| cut(f, 50.0).map(|e| (f.name(), e))).collect();
     assert!(failed.is_empty(), "{failed:#?}");

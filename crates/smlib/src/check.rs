@@ -61,7 +61,7 @@ impl Brep {
     /// that covers it is proven to reach no topology it does not bound. Every other test is
     /// [`Brep::check`]'s.
     pub fn check_stitched(&self, level: CheckLevel) -> Result<CheckReport> {
-        core::check_scoped(self.core(), level, false, solidcore_ops::check::ValidityScope::Stitched)
+        core::check_scoped(self.core(), level, false, orbecore_ops::check::ValidityScope::Stitched)
     }
 
     /// [`Brep::check`] of a body nobody else reads, which it takes: the token over this thread's
@@ -77,7 +77,7 @@ mod tests {
     use super::*;
 
     /// A stopped token stops the check of a body the check owns, and never the check of a body
-    /// others read (solidcore#3247): stopped part way, it could leave that body's caches half-built.
+    /// others read (orbecore#3247): stopped part way, it could leave that body's caches half-built.
     #[test]
     fn a_stopped_token_stops_an_owned_check_and_never_a_shared_one() {
         let b = Brep::make_box([0.0; 3], [10.0, 20.0, 30.0]).unwrap();
@@ -124,7 +124,7 @@ mod tests {
     fn a_copy_and_a_native_file_round_trip_stay_valid() {
         let b = Brep::make_box([0.0; 3], [2.0, 3.0, 4.0]).unwrap();
         assert!(b.try_clone().unwrap().check(CheckLevel::All).unwrap().is_valid());
-        let dir = std::env::temp_dir().join(format!("solidcraft-smlib-check-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-smlib-check-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("box.smb");
         b.write(&path, false).unwrap();

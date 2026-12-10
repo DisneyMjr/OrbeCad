@@ -7,14 +7,14 @@ view in the application. W36 remains open for that integration.
 ## Try the developer example
 
 ```sh
-cargo run --profile ci -p solidcraft --example broken_view
+cargo run --profile ci -p orbe --example broken_view
 ```
 
 For the reproducible oblique sample, append `-- --oblique-sample`. Its two holes
 and both long edges remain horizontally aligned. The cut angle controls the
 boundary lines; this horizontal fixture always shortens along X.
 
-`cargo test --profile ci -p solidcraft-ui-egui --test broken_view_preview`
+`cargo test --profile ci -p orbe-ui-egui --test broken_view_preview`
 renders that actual preview UI without a desktop window to
 `target/broken-view-review/aligned-oblique.png` for visual review.
 
@@ -45,7 +45,7 @@ ignored. The example uses temporary state and has no save/load.
 
 ## Geometry contract
 
-`solidcraft_geom::drawing_break::BreakMap::new(angle_rad, shortening_axis, scale, bands)` takes
+`orbe_geom::drawing_break::BreakMap::new(angle_rad, shortening_axis, scale, bands)` takes
 parallel bands in original view-plane model millimetres. The line angle is
 anticlockwise; its normal is `(-sin(angle), cos(angle))`. Each band's `start` and
 `end` are coordinates along that normal. The independent shortening vector is

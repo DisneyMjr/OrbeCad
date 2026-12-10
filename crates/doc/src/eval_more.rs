@@ -5,9 +5,9 @@ use super::*;
 use crate::EmbossFace;
 use crate::apply_point;
 use crate::sheet;
-use solidcore_record::{Loop2, Seg2};
-use solidcraft_develop::prelude::*;
-use solidcraft_geom::{Aabb3, ArcMap, Ring};
+use orbecore_record::{Loop2, Seg2};
+use orbe_develop::prelude::*;
+use orbe_geom::{Aabb3, ArcMap, Ring};
 
 pub(super) fn eval(doc: &Document, vals: &BTreeMap<String, Value>, f: &Feature, st: &mut ModelState, warning: &mut Option<String>) -> Result<()> {
     match &f.kind {
@@ -286,14 +286,14 @@ pub(super) fn planar_normal_at(b: &Body, p: Vec3) -> Option<Vec3> {
         let mut min_edge_dist = f64::INFINITY;
 
         for lp in &face.loops {
-            let solidcore_record::brep::Loop::Edges { edges } = lp else { continue };
+            let orbecore_record::brep::Loop::Edges { edges } = lp else { continue };
             let mut pts = Vec::new();
             for u in edges {
                 let Some(edge) = rec.edges.get(u.edge as usize) else { continue };
-                let Ok(eval) = solidcraft_geom::brep::eval::CurveEval::new(edge.parameters()) else { continue };
+                let Ok(eval) = orbe_geom::brep::eval::CurveEval::new(edge.parameters()) else { continue };
                 let [t0, t1] = edge.interval;
                 let n_samples = match &eval {
-                    solidcraft_geom::brep::eval::CurveEval::Line { .. } => 1,
+                    orbe_geom::brep::eval::CurveEval::Line { .. } => 1,
                     _ => 8,
                 };
                 for k in 0..n_samples {
@@ -789,9 +789,9 @@ fn named_free_edge(st: &ModelState, sk: &crate::SurfaceSheet, name: &str, near: 
     let body = st.body(&sk.body)?;
     let hit = crate::naming::locate_edge(body, name, near).ok()?;
     let reach = crate::name_lookup::pick_reach(body);
-    let on_it = solidcraft_kernel::edge_distance(&body.body, hit.edge, hit.point).ok().flatten().is_some_and(|d| d <= reach);
+    let on_it = orbe_kernel::edge_distance(&body.body, hit.edge, hit.point).ok().flatten().is_some_and(|d| d <= reach);
     on_it
-        .then(|| solidcraft_kernel::edge_middle(&body.body, hit.edge).ok().flatten())
+        .then(|| orbe_kernel::edge_middle(&body.body, hit.edge).ok().flatten())
         .flatten()
         .and_then(|mid| sk.free_edge_at(mid).ok().flatten())
         .or_else(|| sk.free_edge_at(hit.point).ok().flatten())
@@ -1236,7 +1236,7 @@ pub(super) fn sheet_eval(
     match &f.kind {
         FeatureKind::SheetBase { sketch, profiles, rule, flip } => {
             let ss = st.sketch(sketch.0).ok_or_else(|| DocError::Unknown(format!("sketch {sketch}")))?.clone();
-            let regions = solidcraft_sketch::merge_regions(&select_profiles(&ss, profiles)?);
+            let regions = orbe_sketch::merge_regions(&select_profiles(&ss, profiles)?);
             let r = doc.sheet_rule(rule.as_deref());
             let rule = convert_rule(&doc.rule_values(vals, &r)?);
             // The sketch's lines, in the sheet's plane: the rims of the panel it makes are named after them.
@@ -1615,7 +1615,7 @@ pub(super) fn sheet_eval(
         }
         FeatureKind::SheetTab { sketch, profiles, body } => {
             let ss = st.sketch(sketch.0).ok_or_else(|| DocError::Unknown(format!("sketch {sketch}")))?.clone();
-            let regions = solidcraft_sketch::merge_regions(&select_profiles(&ss, profiles)?);
+            let regions = orbe_sketch::merge_regions(&select_profiles(&ss, profiles)?);
             // The named sheet, else the one sheet with a face that takes the profile: which is never
             // a matter of the sheets' order, so a tab two sheets would take is refused.
             let candidates: Vec<usize> = match body {
@@ -1726,7 +1726,7 @@ pub(super) fn sheet_eval(
                 (Some(e), None) => val(vals, e, Kind::Angle)?,
                 (None, Some(e)) => {
                     let c = val(vals, e, Kind::Length)?;
-                    solidcraft_develop::bead_flank_angle(d, w, c)
+                    orbe_develop::bead_flank_angle(d, w, c)
                         .map_err(|_| DocError::Invalid(format!("a bead's crown width ({c}) must be at least 0 and less than its width ({w})")))?
                 }
                 (None, None) => std::f64::consts::FRAC_PI_4,
@@ -1911,12 +1911,12 @@ fn extrude_cut(st: &ModelState, f: &Feature) -> Result<Option<ExtrudeCut>> {
         return Ok(None);
     }
     let Some(ss) = st.sketch(sketch.0) else { return Ok(None) };
-    let regions = solidcraft_sketch::merge_regions(&select_profiles(ss, profiles)?);
+    let regions = orbe_sketch::merge_regions(&select_profiles(ss, profiles)?);
     let text: Vec<Seg2> = ss
         .sketch
         .links
         .iter()
-        .filter(|l| matches!(l.source, solidcraft_sketch::LinkSource::Text { .. }))
+        .filter(|l| matches!(l.source, orbe_sketch::LinkSource::Text { .. }))
         .flat_map(|l| ss.sketch.link_curves(&l.id))
         .flat_map(|ci| ss.sketch.exact_segs(ci).unwrap_or_else(|| ss.sketch.segs(ci)))
         .collect();
@@ -2352,7 +2352,7 @@ pub(super) fn surface_sheet_join(
     if c.plane != ss.plane {
         return Ok(Vec::new());
     }
-    let regions = solidcraft_sketch::merge_regions(&select_profiles(ss, profiles)?);
+    let regions = orbe_sketch::merge_regions(&select_profiles(ss, profiles)?);
     let plane = ss.plane;
     let n = plane.normal();
     let (lo, hi) = (c.interval.0.min(c.interval.1), c.interval.0.max(c.interval.1));
@@ -2579,7 +2579,7 @@ pub(super) fn surface_corner_graze_refused(f: &Feature, st: &ModelState, targets
                 .fold(f64::INFINITY, f64::min);
             // On the corner: within the model's linear resolution (a folded panel's corner lies
             // where its fold puts it, to a rounding far below that).
-            if near > solidcraft_geom::LINEAR_TOL && near < reach {
+            if near > orbe_geom::LINEAR_TOL && near < reach {
                 return Err(DocError::Invalid(format!(
                     "the cut passes {near:.1e} mm from a corner of `{}` at ({:.4}, {:.4}, {:.4}): nearer than the model's tolerance ({reach:.1e} mm) \
                      but not through it, so it can't be built as drawn. Draw the cut through the corner, or at least {reach:.1e} mm from it",
@@ -2802,7 +2802,7 @@ impl FaceSlice<'_> {
 /// The loops (in `plane` coordinates) that bound the triangles `on` of the mesh, each point with
 /// `across(it, next)`: the face the outline runs along from it to the next point.
 fn chain_loops(
-    mesh: &solidcraft_geom::Mesh,
+    mesh: &orbe_geom::Mesh,
     plane: &Plane,
     on: &[[u32; 3]],
     across: impl Fn(Vec3, Vec3) -> Option<u32>,
@@ -3022,7 +3022,7 @@ pub(super) fn plastic_eval(doc: &Document, vals: &BTreeMap<String, Value>, f: &F
             }
             let plane = Plane::from_normal(face.0, n).ok_or_else(|| DocError::Invalid("rim plane".into()))?;
             let tol = (mb.body.size() * 1e-3).max(1e-3);
-            let mesh = mb.body.mesh(&solidcraft_kernel::MeshTolerance::chord(tol))?;
+            let mesh = mb.body.mesh(&orbe_kernel::MeshTolerance::chord(tol))?;
             let slice = FaceSlice { mesh: &mesh, plane, at: face.0, n, tol };
             let mut loops = slice.loops(0.0);
             loops.sort_by(|a, b| b.signed_area().abs().total_cmp(&a.signed_area().abs()));
@@ -3191,7 +3191,7 @@ enum PanelsBy<'a> {
 /// keys are never names: the model names the panels' faces (see `lineage::sheet_lineage`).
 fn tag_panels(sk: &mut crate::SurfaceSheet, before: Option<&crate::SurfaceSheet>, from: usize, feature: u64, by: PanelsBy<'_>) {
     use crate::sheet_surface_convert::{PanelMade, SheetPart};
-    use solidcraft_develop::JointKind;
+    use orbe_develop::JointKind;
     let n = sk.sheet.panels.len();
     // The joints the feature made: those past the ones the sheet had.
     let had = before.map_or(0, |b| b.sheet.joints.len());

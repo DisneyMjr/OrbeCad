@@ -33,20 +33,20 @@ pub fn is_freecad_path(path: &str) -> bool {
 /// (a Rhino file can be called `.FCStd`, and a FreeCAD file `.3dm`). Panics inside cadmpeg
 /// become `false`.
 pub fn detects_freecad(bytes: &[u8]) -> bool {
-    matches!(solidcraft_kernel::guard("cadmpeg detect", || Ok(convert::contents_are_freecad(bytes))), Ok(true))
+    matches!(orbe_kernel::guard("cadmpeg detect", || Ok(convert::contents_are_freecad(bytes))), Ok(true))
 }
 
 /// A file read by cadmpeg into an import kept as B-rep records.
 #[derive(Clone, Debug)]
 pub struct RecordsRead {
-    /// The records; their `system` is the program that wrote the file, named as SolidCraft's own
+    /// The records; their `system` is the program that wrote the file, named as OrbeCad's own
     /// reader names it: a STEP header's originating system, an IGES file's native system ID.
-    pub records: solidcraft_kernel::ImportRecords,
+    pub records: orbe_kernel::ImportRecords,
     /// What cadmpeg could not bring over.
     pub warnings: Vec<String>,
     /// Whether the contents are a FreeCAD design.
     pub freecad: bool,
-    /// A STEP file's FILE_NAME preprocessor version and FILE_DESCRIPTION text, as SolidCraft's
+    /// A STEP file's FILE_NAME preprocessor version and FILE_DESCRIPTION text, as OrbeCad's
     /// own reader reads them (with the program, they say whether the file has Y up); empty for
     /// other files.
     pub preprocessor: String,
@@ -67,8 +67,8 @@ const STEP_HEADER_BYTES: usize = 256 << 10;
 const STEP_HEADER_ENDS: usize = 64;
 
 /// A STEP file's FILE_NAME originating system and preprocessor version and its FILE_DESCRIPTION,
-/// read by SolidCraft's own STEP parser from the file's HEADER section alone, so they are exactly
-/// what a read of the whole file with SolidCraft's reader gives. cadmpeg's STEP decoder (0.6.12)
+/// read by OrbeCad's own STEP parser from the file's HEADER section alone, so they are exactly
+/// what a read of the whole file with OrbeCad's reader gives. cadmpeg's STEP decoder (0.6.12)
 /// checks the header and keeps none of it. The header ends at an `ENDSEC`; one inside a string or
 /// comment is not it, so each is tried in turn until the header parses. Empty when the start of
 /// the file holds no header that parses.
@@ -87,7 +87,7 @@ fn step_producer(bytes: &[u8]) -> Producer {
     for _ in 0..STEP_HEADER_ENDS {
         let Some(end) = next_end_section(&text, from) else { break };
         let header = format!("{};\nEND-ISO-10303-21;\n", text.get(..end).unwrap_or_default());
-        if let Ok(ex) = solidcore_record::step::p21::parse(&header) {
+        if let Ok(ex) = orbecore_record::step::p21::parse(&header) {
             return Producer { system: ex.originating_system, preprocessor: ex.preprocessor, description: ex.description };
         }
         from = end;
@@ -432,23 +432,23 @@ fn is_valid_schema_oid_name(value: &str) -> bool {
 /// inside cadmpeg or the reader become errors.
 pub fn native_cad_records(bytes: &[u8], file: &str) -> Result<RecordsRead, String> {
     let name = std::path::Path::new(file).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
-    solidcraft_kernel::guard("cadmpeg import", || convert::records(&name, bytes).map_err(solidcraft_kernel::KernelError::Invalid)).map_err(
+    orbe_kernel::guard("cadmpeg import", || convert::records(&name, bytes).map_err(orbe_kernel::KernelError::Invalid)).map_err(
         |e| match e {
-            solidcraft_kernel::KernelError::Invalid(m) => m,
+            orbe_kernel::KernelError::Invalid(m) => m,
             e => e.to_string(),
         },
     )
 }
 
 /// Read a STEP file (`file` is its name) with cadmpeg's STEP decoder into an import kept as
-/// B-rep records, as FreeCAD and Rhino files are read: an alternative to SolidCraft's own STEP
+/// B-rep records, as FreeCAD and Rhino files are read: an alternative to OrbeCad's own STEP
 /// reader, chosen by the caller ([`crate::StepReader`]), to compare the two. Panics inside cadmpeg
 /// or the reader become errors.
 pub fn cadmpeg_step_records(bytes: &[u8], file: &str) -> Result<RecordsRead, String> {
     let name = std::path::Path::new(file).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
-    solidcraft_kernel::guard("cadmpeg STEP import", || convert::step_records(&name, bytes).map_err(solidcraft_kernel::KernelError::Invalid)).map_err(
+    orbe_kernel::guard("cadmpeg STEP import", || convert::step_records(&name, bytes).map_err(orbe_kernel::KernelError::Invalid)).map_err(
         |e| match e {
-            solidcraft_kernel::KernelError::Invalid(m) => m,
+            orbe_kernel::KernelError::Invalid(m) => m,
             e => e.to_string(),
         },
     )
@@ -456,13 +456,13 @@ pub fn cadmpeg_step_records(bytes: &[u8], file: &str) -> Result<RecordsRead, Str
 
 /// Read an IGES file (`file` is its name) with cadmpeg's IGES decoder into an import kept as
 /// B-rep records, as a STEP file is read with [`cadmpeg_step_records`]: the alternative to
-/// SolidCraft's own IGES reader, chosen by the caller ([`crate::StepReader`]). Panics inside
+/// OrbeCad's own IGES reader, chosen by the caller ([`crate::StepReader`]). Panics inside
 /// cadmpeg or the reader become errors.
 pub fn cadmpeg_iges_records(bytes: &[u8], file: &str) -> Result<RecordsRead, String> {
     let name = std::path::Path::new(file).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
-    solidcraft_kernel::guard("cadmpeg IGES import", || convert::iges_records(&name, bytes).map_err(solidcraft_kernel::KernelError::Invalid)).map_err(
+    orbe_kernel::guard("cadmpeg IGES import", || convert::iges_records(&name, bytes).map_err(orbe_kernel::KernelError::Invalid)).map_err(
         |e| match e {
-            solidcraft_kernel::KernelError::Invalid(m) => m,
+            orbe_kernel::KernelError::Invalid(m) => m,
             e => e.to_string(),
         },
     )
@@ -475,15 +475,15 @@ pub fn cadmpeg_iges_records(bytes: &[u8], file: &str) -> Result<RecordsRead, Str
 /// cadmpeg reader). Rhino files carry no such history.
 pub fn native_cad_design(bytes: &[u8], file: &str) -> Result<NativeDesign, String> {
     let name = std::path::Path::new(file).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
-    let design = solidcraft_kernel::guard("cadmpeg design", || convert::design(&name, bytes).map_err(solidcraft_kernel::KernelError::Invalid))
+    let design = orbe_kernel::guard("cadmpeg design", || convert::design(&name, bytes).map_err(orbe_kernel::KernelError::Invalid))
         .map_err(|e| match e {
-            solidcraft_kernel::KernelError::Invalid(m) => m,
+            orbe_kernel::KernelError::Invalid(m) => m,
             e => e.to_string(),
         })?;
     let rebuilt = design::evaluate(&design.doc)?;
     let file_solids = crate::step_import_feature(bytes, file).map_err(|e| e.to_string())?;
     let skip = match &file_solids.kind {
-        solidcraft_doc::FeatureKind::Import { skip, .. } => skip.clone(),
+        orbe_doc::FeatureKind::Import { skip, .. } => skip.clone(),
         _ => Vec::new(),
     };
     let theirs: Vec<_> = file_solids.import.bodies.iter().zip(0u64..).filter(|(_, i)| !skip.contains(i)).map(|(b, _)| b.body.clone()).collect();
@@ -496,9 +496,9 @@ pub fn native_cad_design(bytes: &[u8], file: &str) -> Result<NativeDesign, Strin
 /// sketch that cannot be read is left out with a warning; an error when none can be.
 pub fn native_cad_sketches(bytes: &[u8], file: &str) -> Result<NativeDesign, String> {
     let name = std::path::Path::new(file).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
-    solidcraft_kernel::guard("cadmpeg sketches", || convert::sketches(&name, bytes).map_err(solidcraft_kernel::KernelError::Invalid)).map_err(|e| {
+    orbe_kernel::guard("cadmpeg sketches", || convert::sketches(&name, bytes).map_err(orbe_kernel::KernelError::Invalid)).map_err(|e| {
         match e {
-            solidcraft_kernel::KernelError::Invalid(m) => m,
+            orbe_kernel::KernelError::Invalid(m) => m,
             e => e.to_string(),
         }
     })
@@ -506,13 +506,13 @@ pub fn native_cad_sketches(bytes: &[u8], file: &str) -> Result<NativeDesign, Str
 
 /// [`traced_records`]'s records alone.
 #[cfg(test)]
-pub(crate) fn cadir_records(ir: &cadmpeg_ir::document::CadIr, product: &str, system: &str, colours: bool) -> solidcraft_kernel::ImportRecords {
+pub(crate) fn cadir_records(ir: &cadmpeg_ir::document::CadIr, product: &str, system: &str, colours: bool) -> orbe_kernel::ImportRecords {
     traced_records(ir, product, system, colours, false).0
 }
 
 /// `ir`'s bodies as an import kept as records, written by `system`: each body region assembled
-/// into a record by [`solidcraft_kernel::read_cadir`], its pcurves without a closed form made as a STEP import's
-/// are ([`solidcraft_kernel::import_trims`]). Nothing passes through STEP text. CADIR's bodies
+/// into a record by [`orbe_kernel::read_cadir`], its pcurves without a closed form made as a STEP import's
+/// are ([`orbe_kernel::import_trims`]). Nothing passes through STEP text. CADIR's bodies
 /// come with their own names, visibility and rigid placements, which the records keep. Where the
 /// file has a product structure (occurrences), the tree is that structure and each body is placed
 /// once for each use of its part ([`assembly`]); otherwise the bodies are one product called
@@ -527,10 +527,10 @@ fn traced_records(
     system: &str,
     colours: bool,
     shown: bool,
-) -> (solidcraft_kernel::ImportRecords, Vec<validation::Origin>) {
-    use solidcraft_kernel::{ImportRecords, RecordBody, StepNode};
-    let _span = solidcraft_profile::span("import", "cadir.records");
-    let read = solidcraft_kernel::read_cadir(ir);
+) -> (orbe_kernel::ImportRecords, Vec<validation::Origin>) {
+    use orbe_kernel::{ImportRecords, RecordBody, StepNode};
+    let _span = orbe_profile::span("import", "cadir.records");
+    let read = orbe_kernel::read_cadir(ir);
     let by_id: std::collections::HashMap<&str, &cadmpeg_ir::topology::Body> = ir.model.bodies.iter().map(|b| (b.id.as_str(), b)).collect();
     let label = |id: &str| by_id.get(id).and_then(|b| b.name.clone()).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| id.to_string());
     let mut warnings = Vec::new();
@@ -632,7 +632,7 @@ fn traced_records(
             face_origin: Vec::new(),
             sheet: false,
             copy_of: None,
-            mesh: Some(solidcraft_kernel::RecordMesh {
+            mesh: Some(orbe_kernel::RecordMesh {
                 positions: t.vertices().iter().map(|p| p.coordinates().map(|c| c.get())).collect(),
                 triangles: t.triangles(),
             }),
@@ -665,15 +665,15 @@ fn traced_records(
 /// record and its mesh is not read. `origins` says which neutral-model body each record is.
 fn meshes_for_refused(
     ir: &cadmpeg_ir::document::CadIr,
-    mut records: solidcraft_kernel::ImportRecords,
+    mut records: orbe_kernel::ImportRecords,
     origins: &[validation::Origin],
-) -> solidcraft_kernel::ImportRecords {
-    let Ok(imp) = solidcraft_kernel::records_import_shared(&records) else { return records };
+) -> orbe_kernel::ImportRecords {
+    let Ok(imp) = orbe_kernel::records_import_shared(&records) else { return records };
     let refused: std::collections::BTreeMap<usize, String> = imp
         .report
         .issues
         .iter()
-        .filter(|i| i.kind == solidcraft_kernel::IssueKind::NotImported)
+        .filter(|i| i.kind == orbe_kernel::IssueKind::NotImported)
         .filter_map(|i| Some((usize::try_from(i.item?).ok()?, i.detail.clone())))
         .collect();
     for (k, why) in refused {
@@ -687,11 +687,11 @@ fn meshes_for_refused(
             continue;
         }
         r.mesh =
-            Some(solidcraft_kernel::RecordMesh { positions: t.vertices().iter().map(|p| p.coordinates().map(|c| c.get())).collect(), triangles });
+            Some(orbe_kernel::RecordMesh { positions: t.vertices().iter().map(|p| p.coordinates().map(|c| c.get())).collect(), triangles });
         r.brep = None;
         r.face_origin = Vec::new();
         r.sheet = false;
-        r.paint = r.paint.take().map(|p| solidcraft_kernel::Paint { faces: Vec::new(), ..p });
+        r.paint = r.paint.take().map(|p| orbe_kernel::Paint { faces: Vec::new(), ..p });
         records.warnings.push(format!("{why}; it came in as the mesh the file shows it with"));
     }
     records
@@ -783,26 +783,26 @@ impl<'a> Looks<'a> {
     /// Body `body`'s colour and paint (its opacity, the colour's name, and each face of
     /// `face_origin`, indices into the model's faces, with a colour of its own), as a STEP import
     /// paints a solid: `None` for both where the file colours neither the body nor its faces.
-    fn paint_of(&self, ir: &cadmpeg_ir::document::CadIr, body: &str, face_origin: &[u64]) -> (Option<[f32; 3]>, Option<solidcraft_kernel::Paint>) {
+    fn paint_of(&self, ir: &cadmpeg_ir::document::CadIr, body: &str, face_origin: &[u64]) -> (Option<[f32; 3]>, Option<orbe_kernel::Paint>) {
         let rgb = |a: &cadmpeg_ir::appearance::Appearance| a.base_color.map(|c| [c.r(), c.g(), c.b()]);
         let opacity = |a: &cadmpeg_ir::appearance::Appearance| a.base_color.map_or(1.0, |c| c.a());
         let named = |a: &cadmpeg_ir::appearance::Appearance| {
-            a.name.clone().filter(|n| !n.trim().is_empty()).map(|n| n.chars().take(solidcraft_kernel::COLOUR_NAME_MAX).collect())
+            a.name.clone().filter(|n| !n.trim().is_empty()).map(|n| n.chars().take(orbe_kernel::COLOUR_NAME_MAX).collect())
         };
         let own = self.bodies.get(body).copied();
-        let faces: Vec<solidcraft_kernel::FacePaint> = face_origin
+        let faces: Vec<orbe_kernel::FacePaint> = face_origin
             .iter()
             .filter_map(|&f| {
                 let face = ir.model.faces.get(usize::try_from(f).ok()?)?;
                 let look = self.faces.get(face.id.as_str()).copied()?;
-                Some(solidcraft_kernel::FacePaint { face: usize::try_from(f).ok()?, color: rgb(look)?, opacity: opacity(look), name: named(look) })
+                Some(orbe_kernel::FacePaint { face: usize::try_from(f).ok()?, color: rgb(look)?, opacity: opacity(look), name: named(look) })
             })
             .collect();
         if own.is_none() && faces.is_empty() {
             return (None, None);
         }
         let color = own.and_then(rgb);
-        (color, Some(solidcraft_kernel::Paint { opacity: own.map_or(1.0, opacity), faces, name: own.and_then(named) }))
+        (color, Some(orbe_kernel::Paint { opacity: own.map_or(1.0, opacity), faces, name: own.and_then(named) }))
     }
 }
 mod design;
@@ -921,8 +921,8 @@ impl CadmpegOptions {
     /// Whether an export of `bodies` (all when empty) of `doc` writes the physics
     /// [`Self::physics`] asks for: only the whole design, with its components, each placed
     /// rigidly. Otherwise each body is written where the world shows it, without physics.
-    pub fn physics_fits(doc: &solidcraft_doc::Document, bodies: &[String]) -> bool {
-        bodies.is_empty() && !doc.occurrences.is_empty() && doc.occurrences.iter().all(|o| solidcraft_doc::is_placement(&o.transform))
+    pub fn physics_fits(doc: &orbe_doc::Document, bodies: &[String]) -> bool {
+        bodies.is_empty() && !doc.occurrences.is_empty() && doc.occurrences.iter().all(|o| orbe_doc::is_placement(&o.transform))
     }
 }
 pub(crate) use export::FREECAD_REFUSED;
@@ -930,7 +930,7 @@ pub(crate) use export::FREECAD_REFUSED;
 /// The bodies of `world` (the design's model placed in the world; all of them when `bodies` is
 /// empty) as a `format` file called `file`, written by cadmpeg: OpenUSD ([`crate::Format::Usd`],
 /// the extension picking the encoding), Rhino ([`crate::Format::Rhino`]), or STEP and IGES
-/// ([`crate::Format::Step`], [`crate::Format::Iges`]: SolidCraft's own writers are the default; this is
+/// ([`crate::Format::Step`], [`crate::Format::Iges`]: OrbeCad's own writers are the default; this is
 /// the choice of writing them with cadmpeg); FreeCAD is refused,
 /// as cadmpeg cannot write a new FreeCAD file yet. With no bodies chosen, a design with components
 /// keeps them where the format holds them: `model`, the model before placing, holds each
@@ -939,29 +939,29 @@ pub(crate) use export::FREECAD_REFUSED;
 /// Panics inside cadmpeg become errors.
 #[allow(clippy::too_many_arguments)]
 pub fn cadmpeg_export(
-    doc: &solidcraft_doc::Document,
-    model: &solidcraft_doc::ModelState,
-    world: &solidcraft_doc::ModelState,
+    doc: &orbe_doc::Document,
+    model: &orbe_doc::ModelState,
+    world: &orbe_doc::ModelState,
     bodies: &[String],
     options: &CadmpegOptions,
     file: &str,
     quality: crate::MeshQuality,
     format: crate::Format,
 ) -> Result<(Vec<u8>, Vec<String>), String> {
-    solidcraft_kernel::guard("cadmpeg export", || {
-        export::from_design(doc, model, world, bodies, options, file, quality, format).map_err(solidcraft_kernel::KernelError::Invalid)
+    orbe_kernel::guard("cadmpeg export", || {
+        export::from_design(doc, model, world, bodies, options, file, quality, format).map_err(orbe_kernel::KernelError::Invalid)
     })
     .map_err(|e| match e {
-        solidcraft_kernel::KernelError::Invalid(m) => m,
+        orbe_kernel::KernelError::Invalid(m) => m,
         e => e.to_string(),
     })
 }
 
 /// [`cadmpeg_export`] as OpenUSD: `.usda` text, `.usdc` or `.usd` binary, or a `.usdz` package.
 pub fn usd_from_design(
-    doc: &solidcraft_doc::Document,
-    model: &solidcraft_doc::ModelState,
-    world: &solidcraft_doc::ModelState,
+    doc: &orbe_doc::Document,
+    model: &orbe_doc::ModelState,
+    world: &orbe_doc::ModelState,
     bodies: &[String],
     options: &CadmpegOptions,
     file: &str,
@@ -977,11 +977,11 @@ pub fn usd_from_design(
 /// that only shows a B-rep (its fallback) is read only in place of a B-rep that cannot be. Also returns what cadmpeg
 /// could not bring over, and whether the file says Y is up (OpenUSD's default when it says
 /// nothing). Panics inside cadmpeg or the reader become errors.
-pub fn usd_records(bytes: &[u8], file: &str) -> Result<(solidcraft_kernel::ImportRecords, Vec<String>, bool), String> {
+pub fn usd_records(bytes: &[u8], file: &str) -> Result<(orbe_kernel::ImportRecords, Vec<String>, bool), String> {
     let name = std::path::Path::new(file).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
-    solidcraft_kernel::guard("cadmpeg USD exact import", || convert::usd_records(&name, bytes).map_err(solidcraft_kernel::KernelError::Invalid))
+    orbe_kernel::guard("cadmpeg USD exact import", || convert::usd_records(&name, bytes).map_err(orbe_kernel::KernelError::Invalid))
         .map_err(|e| match e {
-            solidcraft_kernel::KernelError::Invalid(m) => m,
+            orbe_kernel::KernelError::Invalid(m) => m,
             e => e.to_string(),
         })
 }
@@ -990,8 +990,8 @@ pub fn usd_records(bytes: &[u8], file: &str) -> Result<(solidcraft_kernel::Impor
 /// tree a component plan and the materials the bodies' looks, as a glTF file is read
 /// ([`crate::read_gltf`]); and whether the file says Y is up. Panics inside cadmpeg become errors.
 pub fn read_usd(bytes: &[u8], file: &str) -> crate::Result<(crate::GltfImport, bool)> {
-    solidcraft_kernel::guard("cadmpeg USD import", || usd::read(bytes, file).map_err(solidcraft_kernel::KernelError::Invalid)).map_err(|e| match e {
-        solidcraft_kernel::KernelError::Invalid(m) => crate::IoError::Invalid(m),
+    orbe_kernel::guard("cadmpeg USD import", || usd::read(bytes, file).map_err(orbe_kernel::KernelError::Invalid)).map_err(|e| match e {
+        orbe_kernel::KernelError::Invalid(m) => crate::IoError::Invalid(m),
         e => crate::IoError::Invalid(e.to_string()),
     })
 }
@@ -1149,8 +1149,8 @@ mod convert {
             let whole = link.get("subelements").and_then(|s| s.as_array()).is_none_or(|s| s.iter().all(|e| e.as_str().is_none_or(str::is_empty)));
             let Some(line) = link.get("object").and_then(object_name).filter(|l| whole && lines.contains(l)) else { continue };
             if let Some(m) = arenas.placements.get(&line) {
-                let at = solidcore_record::Vec3::new(m[0][3], m[1][3], m[2][3]);
-                let along = solidcore_record::Vec3::new(m[0][0], m[1][0], m[2][0]);
+                let at = orbecore_record::Vec3::new(m[0][3], m[1][3], m[2][3]);
+                let along = orbecore_record::Vec3::new(m[0][0], m[1][0], m[2][0]);
                 arenas.pattern_axes.insert(owner, (at, along));
             }
         }
@@ -1199,14 +1199,14 @@ mod convert {
     const EDGE_WORK: usize = 1 << 22;
 
     /// A point on model edge `id`: its carrier at the middle of its range.
-    fn edge_point(ir: &CadIr, index: &ModelIndex<'_>, work: &WorkBudget, id: &str) -> Option<solidcore_record::Vec3> {
+    fn edge_point(ir: &CadIr, index: &ModelIndex<'_>, work: &WorkBudget, id: &str) -> Option<orbecore_record::Vec3> {
         let edge = ir.model.edges.iter().find(|e| e.id.as_str() == id)?;
         let curve = edge.carrier.curve()?;
         let [a, b] = edge.param_range()?.get();
         let t = 0.5 * (a + b);
         let p =
             finite_or_refusal(EvaluationAdmission::Standard.within_work_slice(work, |adm| model_curve_point_by_id(adm, index, curve, t))).ok()??;
-        Some(solidcore_record::Vec3::new(p.x, p.y, p.z))
+        Some(orbecore_record::Vec3::new(p.x, p.y, p.z))
     }
 
     /// A FreeCAD or Rhino file (`name`) read into an import kept as records, with what cadmpeg
@@ -1252,7 +1252,7 @@ mod convert {
     /// and a mesh that only shows a B-rep (its fallback, which cadmpeg makes a tessellation of
     /// that B-rep's body) not a second time. Also returns whether the file says Y is up
     /// (OpenUSD's default when it says nothing).
-    pub(super) fn usd_records(name: &str, bytes: &[u8]) -> Result<(solidcraft_kernel::ImportRecords, Vec<String>, bool), String> {
+    pub(super) fn usd_records(name: &str, bytes: &[u8]) -> Result<(orbe_kernel::ImportRecords, Vec<String>, bool), String> {
         crate::limits::check(crate::limits::Kind::Step, bytes.len() as u64).map_err(|e| format!("{name}: {e}"))?;
         let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
         // cadmpeg checks each layer's encoding from its first bytes; the extension only decides
@@ -1292,7 +1292,7 @@ mod convert {
         }
 
         let product = std::path::Path::new(name).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| name.to_string());
-        // The program that wrote the file, named as SolidCraft's own reader names it.
+        // The program that wrote the file, named as OrbeCad's own reader names it.
         let producer = match format {
             "step" => super::step_producer(bytes),
             "iges" => super::Producer { system: iges_system(&ir), ..Default::default() },
@@ -1315,13 +1315,13 @@ mod convert {
         // The file's own figures for its parts, checked against the bodies (built once: the
         // design's evaluation finds them in the recent imports). A part that differs is a warning
         // about the file kept with its records, so the import's report (the History tooltip, the
-        // status line, Copy Warning Message) has it, as SolidCraft's reader reports the file.
+        // status line, Copy Warning Message) has it, as OrbeCad's reader reports the file.
         if !ir.model.declared_measures.is_empty()
-            && let Ok(imp) = solidcraft_kernel::records_import_shared(&records)
+            && let Ok(imp) = orbe_kernel::records_import_shared(&records)
         {
             let notes = super::validation::check(&ir, &records, &origins, &imp);
             if !notes.is_empty() {
-                records = solidcraft_kernel::records_noted(records, &imp, notes).map_err(|e| e.to_string())?.0;
+                records = orbe_kernel::records_noted(records, &imp, notes).map_err(|e| e.to_string())?.0;
             }
         }
         Ok(super::RecordsRead {
@@ -1333,8 +1333,8 @@ mod convert {
         })
     }
 
-    /// The program that wrote an IGES file cadmpeg decoded into `ir`, as SolidCraft's own reader
-    /// names it ([`solidcraft_kernel::iges_native_system`]): the global section's native system
+    /// The program that wrote an IGES file cadmpeg decoded into `ir`, as OrbeCad's own reader
+    /// names it ([`orbe_kernel::iges_native_system`]): the global section's native system
     /// ID. cadmpeg (0.6.12) checks that field but keeps it nowhere in its model; it does keep every
     /// physical card of the file in its `iges` namespace (`cards`: each card's section, byte
     /// offset and bytes), so the global section's cards are read from there. Empty when they are
@@ -1360,7 +1360,7 @@ mod convert {
             global.extend_from_slice(&line);
             global.push(b'\n');
         }
-        solidcraft_kernel::iges_native_system(&crate::step_text(&global))
+        orbe_kernel::iges_native_system(&crate::step_text(&global))
     }
 
     /// Bytes written as two hexadecimal digits each (cadmpeg's native byte payloads).

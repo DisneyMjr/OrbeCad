@@ -3,19 +3,19 @@
 use crate::ui_kit::{Status, StatusTip};
 use egui::{Rect, pos2};
 use serde_json::{Value, json};
-use solidcraft_engine::doc::{
+use orbe_engine::doc::{
     FeatureKind, FeatureResult, PlaneRef, SketchId,
     construct::{AxisDef, PointDef},
     kernel::{ImportReport, IssueKind},
 };
 
-use solidcraft_engine::schema::edit::PlaybackAction;
+use orbe_engine::schema::edit::PlaybackAction;
 
 use crate::SolveApp;
 use crate::history_bar;
 use crate::ui_kit::Item;
-use solidcraft_engine::doc::Document;
-use solidcraft_theme::Tokens;
+use orbe_engine::doc::Document;
+use orbe_theme::Tokens;
 use std::sync::Arc;
 
 /// Apply transport actions from the current marker; endpoints stay bounded, including an
@@ -120,7 +120,7 @@ pub(crate) fn transport_availability(app: &SolveApp, control: crate::ui_kit::His
         }
         return playback_ready(app);
     }
-    let command = solidcraft_engine::find_command("timeline.roll_to").ok_or_else(|| solidcraft_ui_text::tr("cmd.timeline_roll_to").to_owned())?;
+    let command = orbe_engine::find_command("timeline.roll_to").ok_or_else(|| orbe_ui_text::tr("cmd.timeline_roll_to").to_owned())?;
     let info = command.info(&app.session);
     if info.enabled { Ok(()) } else { Err(info.disabled_reason.unwrap_or_else(|| info.label.to_owned())) }
 }
@@ -131,7 +131,7 @@ pub(crate) fn transport_availability(app: &SolveApp, control: crate::ui_kit::His
 /// turns "History steps by component" off.
 fn transport_view(app: &SolveApp) -> crate::timeline_fold::View {
     let doc = &app.session.doc;
-    use solidcraft_engine::panels::{SectionLocation, Zone};
+    use orbe_engine::panels::{SectionLocation, Zone};
 
     let side_history = app.panel_runtime().is_some_and(|runtime| {
         let layout = runtime.layout().layout();
@@ -155,17 +155,17 @@ fn transport_view(app: &SolveApp) -> crate::timeline_fold::View {
 /// History, greyed out while the History shows nothing to delete (#15969).
 pub(crate) fn transport_items(app: &SolveApp) -> Vec<crate::ui_kit::Item> {
     let show = !app.preferences.history_play_button;
-    let label = solidcraft_ui_text::tr(if show { "ui.history_play_button_show" } else { "ui.history_play_button_hide" });
+    let label = orbe_ui_text::tr(if show { "ui.history_play_button_show" } else { "ui.history_play_button_hide" });
     let mut items = vec![crate::ui_kit::Item::action("ui.historyPlayButton", label, "timeline_play").with(json!({ "show": show }))];
     if app.session.doc.components.iter().any(|c| c.history_hidden) {
         let show_hidden = !app.tree.history_show_hidden;
-        let label = solidcraft_ui_text::tr(if show_hidden { "ui.history_show_hidden" } else { "ui.history_hide_hidden" });
+        let label = orbe_ui_text::tr(if show_hidden { "ui.history_show_hidden" } else { "ui.history_hide_hidden" });
         items.push(crate::ui_kit::Item::action("ui.historyShowHidden", label, "eye").with(json!({ "show": show_hidden })));
     }
     let (features, groups) = clear_targets(app);
     items.push(crate::ui_kit::Item::sep());
     items.push(
-        crate::ui_kit::Item::action("ui.historyClear", solidcraft_ui_text::tr("ui.history_clear"), "delete")
+        crate::ui_kit::Item::action("ui.historyClear", orbe_ui_text::tr("ui.history_clear"), "delete")
             .on(!features.is_empty() || !groups.is_empty()),
     );
     items
@@ -234,8 +234,8 @@ pub(crate) fn hovered_feature(app: &SolveApp) -> Option<u64> {
 /// The feature of the first face or edge picked in the view.
 pub(crate) fn picked_feature(app: &SolveApp) -> Option<u64> {
     app.session.selection.iter().find_map(|selection| match selection {
-        solidcraft_engine::Sel::Face { body, index, .. } => geometry_feature(app, body, Some(*index)),
-        solidcraft_engine::Sel::Edge { body, .. } => geometry_feature(app, body, None),
+        orbe_engine::Sel::Face { body, index, .. } => geometry_feature(app, body, Some(*index)),
+        orbe_engine::Sel::Edge { body, .. } => geometry_feature(app, body, None),
         _ => None,
     })
 }
@@ -296,7 +296,7 @@ impl TimelineKind {
 /// name the Browser shows it under (#20405).
 pub(crate) fn profile_sketch_tip(app: &SolveApp, sketch: u64) -> Option<String> {
     let name = crate::i18n::tr_name(&app.session.doc.feature(sketch)?.name);
-    Some(solidcraft_ui_text::format("browser.edit_profile_sketch_of", &[("sketch", &name)]))
+    Some(orbe_ui_text::format("browser.edit_profile_sketch_of", &[("sketch", &name)]))
 }
 
 /// An Edit Profile Sketch entry that names its sketch on hover. A reason the entry is off, set
@@ -341,8 +341,8 @@ pub(crate) fn icon_of(k: &FeatureKind) -> &'static str {
         FeatureKind::Torus { .. } => "torus",
         FeatureKind::Cone { .. } => "cone",
         FeatureKind::Combine { .. } => "combine",
-        FeatureKind::Pattern { pattern: solidcraft_engine::doc::PatternKind::Rectangular { .. }, .. } => "pattern_rect",
-        FeatureKind::Pattern { pattern: solidcraft_engine::doc::PatternKind::Path { .. }, .. } => "pattern_path",
+        FeatureKind::Pattern { pattern: orbe_engine::doc::PatternKind::Rectangular { .. }, .. } => "pattern_rect",
+        FeatureKind::Pattern { pattern: orbe_engine::doc::PatternKind::Path { .. }, .. } => "pattern_path",
         FeatureKind::Pattern { .. } => "pattern_circ",
         FeatureKind::Mirror { .. } => "mirror",
         FeatureKind::ConstructionPlane { plane } => construction_plane_icon(plane),
@@ -516,12 +516,12 @@ pub(crate) fn delete_params(features: &[u64], groups: &[u64]) -> Value {
 /// feature itself, or the construction plane, axis or point the 3D view or the Construction
 /// folder picked by name. One mapping for both directions with [`viewport_sel_of_feature`], so
 /// the lists, the History and the 3D view agree on a construction feature (#17000).
-pub(crate) fn feature_of_sel(doc: &Document, sel: &solidcraft_engine::Sel) -> Option<u64> {
-    use solidcraft_engine::Sel;
+pub(crate) fn feature_of_sel(doc: &Document, sel: &orbe_engine::Sel) -> Option<u64> {
+    use orbe_engine::Sel;
     match sel {
         Sel::Feature { id } => Some(*id),
         Sel::Plane { .. } | Sel::Axis { .. } | Sel::ConstructionPoint { .. } => {
-            doc.features.iter().find(|f| f.kind.is_construction() && solidcraft_engine::browser_find::construction_sel(f) == *sel).map(|f| f.id)
+            doc.features.iter().find(|f| f.kind.is_construction() && orbe_engine::browser_find::construction_sel(f) == *sel).map(|f| f.id)
         }
         _ => None,
     }
@@ -529,8 +529,8 @@ pub(crate) fn feature_of_sel(doc: &Document, sel: &solidcraft_engine::Sel) -> Op
 
 /// What the 3D view lights for a selected construction feature: the plane, axis or point
 /// itself, picked by name. `None` for any other feature.
-pub(crate) fn viewport_sel_of_feature(doc: &Document, id: u64) -> Option<solidcraft_engine::Sel> {
-    doc.feature(id).filter(|f| f.kind.is_construction()).map(solidcraft_engine::browser_find::construction_sel)
+pub(crate) fn viewport_sel_of_feature(doc: &Document, id: u64) -> Option<orbe_engine::Sel> {
+    doc.feature(id).filter(|f| f.kind.is_construction()).map(orbe_engine::browser_find::construction_sel)
 }
 
 /// The selected timeline features, in timeline order.
@@ -562,7 +562,7 @@ pub(crate) struct MenuRule {
 /// The [`MenuRule`] of the menu opened on feature `id`.
 pub(crate) fn menu_rule(app: &SolveApp, id: u64) -> MenuRule {
     let many = app.preferences.feature_menus_act_on_selection && menu_targets(app, id).len() > 1;
-    MenuRule { many, one_off: many.then(|| solidcraft_ui_text::tr("timeline.select_one_feature").to_string()) }
+    MenuRule { many, one_off: many.then(|| orbe_ui_text::tr("timeline.select_one_feature").to_string()) }
 }
 
 impl MenuRule {
@@ -587,8 +587,8 @@ impl MenuRule {
 /// Delete's label in a feature's menu: how many features it deletes when that is more than one.
 pub(crate) fn delete_label(count: usize) -> String {
     match count {
-        1 => solidcraft_ui_text::tr_label("Delete").to_string(),
-        n => solidcraft_ui_text::format("timeline.delete_many", &[("count", &n.to_string())]),
+        1 => orbe_ui_text::tr_label("Delete").to_string(),
+        n => orbe_ui_text::format("timeline.delete_many", &[("count", &n.to_string())]),
     }
 }
 
@@ -615,7 +615,7 @@ pub(crate) fn suppress_selected(app: &SolveApp, id: u64) -> Option<(String, Valu
     }
     let all_suppressed = targets.iter().all(|id| app.session.doc.feature(*id).is_some_and(|f| f.suppressed));
     let key = if all_suppressed { "timeline.unsuppress_many" } else { "timeline.suppress_many" };
-    let label = solidcraft_ui_text::format(key, &[("count", &targets.len().to_string())]);
+    let label = orbe_ui_text::format(key, &[("count", &targets.len().to_string())]);
     Some((label, json!({ "features": targets, "suppressed": !all_suppressed })))
 }
 
@@ -642,7 +642,7 @@ fn after_marker(app: &SolveApp, id: u64, index: usize, marker: usize, shown: Opt
         return None;
     }
     let key = if ids.len() == 1 { "timeline.delete_after_marker_one" } else { "timeline.delete_after_marker_other" };
-    Some((solidcraft_ui_text::format(key, &[("count", &ids.len().to_string())]), ids))
+    Some((orbe_ui_text::format(key, &[("count", &ids.len().to_string())]), ids))
 }
 
 /// The [`after_marker`] entry as a button.
@@ -688,7 +688,7 @@ pub(crate) fn feature_items(app: &SolveApp, id: u64) -> Vec<Item> {
     // On several selected features the entry for them all takes this one's place. With the
     // rule off it is an extra entry, and this one still acts on this feature alone.
     if !rule.many {
-        v.push(Item::action("timeline.suppress", solidcraft_ui_text::tr(suppress), "suppress").with(json!({ "feature": id })));
+        v.push(Item::action("timeline.suppress", orbe_ui_text::tr(suppress), "suppress").with(json!({ "feature": id })));
     }
     if let Some((label, params)) = suppress_selected(app, id) {
         v.push(Item::action("timeline.suppress", &label, "suppress").with(params));
@@ -728,12 +728,12 @@ pub(crate) fn anchor_key(id: u64) -> String {
 
 /// Copy and Paste in a feature's timeline menu. Paste puts the copies at the history marker.
 pub(crate) fn clipboard_buttons(app: &mut SolveApp, ui: &mut egui::Ui, id: u64) {
-    if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr_label("Copy"), "copy").clicked() {
+    if crate::ui_kit::menu::button(ui, orbe_ui_text::tr_label("Copy"), "copy").clicked() {
         let features = menu_targets(app, id);
         let _ = app.run("timeline.copy", json!({ "features": features }));
         ui.close();
     }
-    if crate::ui_kit::menu::button_enabled(ui, solidcraft_ui_text::tr_label("Paste"), "paste", !app.session.clipboard.is_empty()).clicked() {
+    if crate::ui_kit::menu::button_enabled(ui, orbe_ui_text::tr_label("Paste"), "paste", !app.session.clipboard.is_empty()).clicked() {
         let _ = app.run("timeline.paste", json!({}));
         ui.close();
     }
@@ -751,14 +751,14 @@ pub(crate) fn feature_status_tip(name: &str, ty: &str, result: Option<&FeatureRe
 
 /// Where each feature's result is in `results`, by feature id: the first result of an id, as
 /// `Model::result` finds it.
-pub(crate) fn result_index(results: &[solidcraft_engine::doc::FeatureResult]) -> std::collections::HashMap<u64, usize> {
+pub(crate) fn result_index(results: &[orbe_engine::doc::FeatureResult]) -> std::collections::HashMap<u64, usize> {
     results.iter().enumerate().rev().map(|(k, r)| (r.id, k)).collect()
 }
 
 /// The common start of a feature tooltip and its copied status message: its name and type,
 /// then its error and its warning, each labelled.
 pub(crate) fn status_tip(name: &str, ty: &str, error: Option<&str>, warning: Option<&str>) -> StatusTip {
-    let line = |key: &str, message: &str| solidcraft_ui_text::format(key, &[("message", &crate::i18n::tr_diagnostic(message))]);
+    let line = |key: &str, message: &str| orbe_ui_text::format(key, &[("message", &crate::i18n::tr_diagnostic(message))]);
     StatusTip {
         head: format!("{name}  ({ty})"),
         error: error.map(|error| line("timeline.feature_error", error)),
@@ -783,15 +783,15 @@ pub(crate) fn feature_tooltip(
         "CapturePosition" => "Capture Position",
         other => other,
     };
-    let kind = solidcraft_ui_text::tr_label(kind_name);
+    let kind = orbe_ui_text::tr_label(kind_name);
     let mut lines = Vec::new();
     // Greyed out says only "not shown": say why (#8100).
     if rolled {
-        lines.push(solidcraft_ui_text::tr("timeline.feature_rolled_back").to_string());
+        lines.push(orbe_ui_text::tr("timeline.feature_rolled_back").to_string());
     }
     lines.extend(sketch_state.map(|state| state.text()));
     lines.extend(result.map(|r| format!("{:.1} ms", r.ms)));
-    lines.push(solidcraft_ui_text::tr("timeline.feature_hint").to_string());
+    lines.push(orbe_ui_text::tr("timeline.feature_hint").to_string());
     StatusTip { tail: lines.join("\n"), ..feature_status_tip(name, kind, result) }
 }
 
@@ -849,7 +849,7 @@ pub(crate) fn feature_tip(app: &SolveApp, id: u64) -> Option<StatusTip> {
     if let Some(report) = result.import_report.as_ref().filter(|r| !r.issues.is_empty()) {
         // A blank line before the details.
         tip.tail.push('\n');
-        tip.tail.push_str(solidcraft_ui_text::tr("import_report.details"));
+        tip.tail.push_str(orbe_ui_text::tr("import_report.details"));
         for issue in &report.issues {
             tip.tail.push('\n');
             tip.tail.push_str(&issue.detail);
@@ -911,7 +911,7 @@ pub(crate) fn import_warning_status(app: &SolveApp, reply: &Value) -> Option<Str
 /// The window shows a design's results without waiting for SMLib's check of the bodies its last
 /// features keep: the checks end beside the window, and a check that refuses a feature's bodies
 /// fails that feature, as it would have failed had the evaluation waited
-/// ([`solidcraft_engine::Session::set_background_checks`]). A frame is asked for while a check
+/// ([`orbe_engine::Session::set_background_checks`]). A frame is asked for while a check
 /// runs, so its outcome lands within a frame of its end.
 pub(crate) fn tick_feature_checks(app: &mut SolveApp, ctx: &egui::Context) {
     app.session.set_background_checks(true);
@@ -963,10 +963,10 @@ pub(crate) fn import_summary(report: &ImportReport) -> String {
     let parts_of = |kind| parts.get(&kind).map_or(0, std::collections::BTreeSet::len);
     let faces_of = |kind| faces.get(&kind).copied().unwrap_or(0);
     let counted =
-        |key: &str, n: usize| solidcraft_ui_text::format(&format!("{key}_{}", if n == 1 { "one" } else { "other" }), &[("count", &n.to_string())]);
+        |key: &str, n: usize| orbe_ui_text::format(&format!("{key}_{}", if n == 1 { "one" } else { "other" }), &[("count", &n.to_string())]);
     let mut out = Vec::new();
     if report.parts > 1 && report.solids < report.parts {
-        out.push(solidcraft_ui_text::format("import_report.solids", &[("solids", &report.solids.to_string()), ("parts", &report.parts.to_string())]));
+        out.push(orbe_ui_text::format("import_report.solids", &[("solids", &report.solids.to_string()), ("parts", &report.parts.to_string())]));
     }
     let sentences = [
         ("import_report.not_imported", parts_of(IssueKind::NotImported)),
@@ -982,7 +982,7 @@ pub(crate) fn import_summary(report: &ImportReport) -> String {
     out.extend(sentences.iter().filter(|(_, n)| *n > 0).map(|(key, n)| counted(key, *n)));
     let lost = [IssueKind::NotImported, IssueKind::Refused, IssueKind::ImportedAsSurfaces, IssueKind::FaceLeftOut, IssueKind::OpenBody];
     if lost.iter().any(|k| parts.contains_key(k)) {
-        out.push(solidcraft_ui_text::tr("import_report.hint").to_string());
+        out.push(orbe_ui_text::tr("import_report.hint").to_string());
     }
     out.join(" ")
 }
@@ -996,7 +996,7 @@ pub(crate) fn message_button(app: &SolveApp, ui: &mut egui::Ui, id: u64) {
     let Some(text) = feature_message(app, id) else { return };
     let failed = app.session.model.result(id).is_some_and(|r| r.error.is_some());
     let label = if failed { "Copy Error Message" } else { "Copy Warning Message" };
-    if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr_label(label), "copy").clicked() {
+    if crate::ui_kit::menu::button(ui, orbe_ui_text::tr_label(label), "copy").clicked() {
         ui.ctx().copy_text(text);
         ui.close();
     }
@@ -1055,7 +1055,7 @@ pub(crate) fn pick_feature_into_dialog(app: &mut SolveApp, id: u64, modifiers: e
     let Some(d) = app.dialog.as_mut().filter(|d| d.active_input().is_some_and(|i| i.accept & crate::selection::FEATURES != 0)) else {
         return false;
     };
-    let feature = solidcraft_engine::Sel::Feature { id };
+    let feature = orbe_engine::Sel::Feature { id };
     // The chat's picker takes a picked step out on a plain click too, as the model view does.
     let toggle = modifiers.command || modifiers.ctrl || matches!(d.kind, crate::dialogs::Kind::ChatContext);
     if toggle || !d.active_input().is_some_and(|i| i.items.contains(&feature)) {
@@ -1078,7 +1078,7 @@ fn toggle_feature(app: &mut SolveApp, id: u64) {
     let selected = selected_feature_ids(app);
     if selected.contains(&id) {
         let rest: Vec<_> =
-            app.session.selection.iter().filter(|s| !matches!(s, solidcraft_engine::Sel::Feature { id: f } if *f == id)).cloned().collect();
+            app.session.selection.iter().filter(|s| !matches!(s, orbe_engine::Sel::Feature { id: f } if *f == id)).cloned().collect();
         let _ = app.run("select.set", json!({ "items": rest }));
     } else {
         let _ = app.run("select.set", json!({ "items": [{"type": "feature", "id": id}], "add": true }));
@@ -1104,7 +1104,7 @@ pub(crate) fn stop_playback(app: &mut SolveApp) {
     }
 }
 
-pub(crate) fn playback_command_info(app: &SolveApp, command: &solidcraft_engine::CommandSpec) -> solidcraft_engine::CommandInfo {
+pub(crate) fn playback_command_info(app: &SolveApp, command: &orbe_engine::CommandSpec) -> orbe_engine::CommandInfo {
     let mut info = command.info(&app.session);
     if app.timeline_playback.is_some() {
         info.label = "Stop History";
@@ -1133,11 +1133,11 @@ fn playback_blocked(app: &SolveApp) -> bool {
 
 fn playback_ready(app: &SolveApp) -> Result<(), String> {
     if app.computing_since().is_some() || playback_blocked(app) {
-        return Err(solidcraft_ui_text::tr("ui.history_play_finish_action").into());
+        return Err(orbe_ui_text::tr("ui.history_play_finish_action").into());
     }
     let n = app.session.doc.features.len();
     if app.session.doc.marker.unwrap_or(n) >= n && !play_starts_over(app) {
-        return Err(solidcraft_ui_text::tr("ui.history_play_roll_back").into());
+        return Err(orbe_ui_text::tr("ui.history_play_roll_back").into());
     }
     Ok(())
 }
@@ -1240,7 +1240,7 @@ type BarFeature = (u64, String, &'static str, bool, &'static str, TimelineKind);
 
 /// What the bar reads from one feature: id, name, icon, suppressed, type name and kind. The rows
 /// are built from it and checked against it, so the check compares exactly what the build reads.
-fn bar_feature(f: &solidcraft_engine::doc::Feature) -> (u64, &str, &'static str, bool, &'static str, TimelineKind) {
+fn bar_feature(f: &orbe_engine::doc::Feature) -> (u64, &str, &'static str, bool, &'static str, TimelineKind) {
     (f.id, f.name.as_str(), icon_of(&f.kind), f.suppressed, f.kind.type_name(), TimelineKind::of(&f.kind))
 }
 
@@ -1371,7 +1371,7 @@ impl BarResults {
     /// The result of the feature `id` at `at` in the design. A feature without a result has
     /// none; a place that no longer holds this id (a click earlier in the frame ran a command) is
     /// searched for.
-    fn get<'m>(&self, model: &'m solidcraft_engine::doc::Model, at: usize, id: u64) -> Option<&'m FeatureResult> {
+    fn get<'m>(&self, model: &'m orbe_engine::doc::Model, at: usize, id: u64) -> Option<&'m FeatureResult> {
         match self {
             Self::InPlace => model.results.get(at).filter(|r| r.id == id).or_else(|| model.result(id)),
             Self::Indexed(index) => index.get(&id).and_then(|k| model.results.get(*k).filter(|r| r.id == id).or_else(|| model.result(id))),
@@ -1383,14 +1383,14 @@ impl BarResults {
 /// "Play from the start" while Play starts over (#10798).
 pub(crate) fn play_labels(app: &SolveApp) -> crate::ui_kit::PlayLabels<'static> {
     let play = if play_starts_over(app) { "ui.history_play_from_start" } else { "cmd.timeline_play" };
-    crate::ui_kit::PlayLabels { play: solidcraft_ui_text::tr(play), stop: solidcraft_ui_text::tr("cmd.timeline_stop") }
+    crate::ui_kit::PlayLabels { play: orbe_ui_text::tr(play), stop: orbe_ui_text::tr("cmd.timeline_stop") }
 }
 
 /// The bar as OrbeCad describes it; the strip sets the marker's slot and the step count.
 fn bar(app: &SolveApp, floating: bool) -> history_bar::Bar<'static> {
     let t = Tokens::get();
     history_bar::Bar {
-        marker_tip: solidcraft_ui_text::tr("ui.history_marker_tip"),
+        marker_tip: orbe_ui_text::tr("ui.history_marker_tip"),
         accent: crate::workspace::tab_accent(&t, &app.ui.tab),
         drag_accent: crate::workspace::tab_accent(&t, "SKETCH"),
         marker: 0,
@@ -1538,7 +1538,7 @@ impl history_bar::Contents for BarSteps<'_> {
         // The features picked in the design or in the open dialog, collected once for the
         // strip: the dialog built its item list again for every chip.
         let doc = &app.session.doc;
-        let feature_of = |selection: &solidcraft_engine::Sel| feature_of_sel(doc, selection);
+        let feature_of = |selection: &orbe_engine::Sel| feature_of_sel(doc, selection);
         let picked: std::collections::HashSet<u64> = app
             .session
             .selection
@@ -1673,7 +1673,7 @@ pub(crate) fn find_in_browser(app: &mut SolveApp, ids: &[u64]) {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use solidcraft_engine::doc::{FeatureKind, PlaneRef};
+    use orbe_engine::doc::{FeatureKind, PlaneRef};
 
     use crate::scenario::Harness;
 
@@ -1884,7 +1884,7 @@ mod tests {
     fn history_status_translates_prefixes_and_both_diagnostics() {
         crate::i18n::install();
         let diagnostic = "there is no body to cut or intersect in component 'Mount'; the tool may overlap 'Plate' in component 'Base' — activate that component or pick the body as a target";
-        let _language = solidcraft_ui_text::scope("ja");
+        let _language = orbe_ui_text::scope("ja");
         let translated = crate::i18n::tr_diagnostic(diagnostic);
         assert_ne!(translated, diagnostic);
         assert_eq!(
@@ -1897,7 +1897,7 @@ mod tests {
             super::status_tip("My feature", "ExtrudeFeature", None, Some("Custom part: 1.25 mm")).plain(),
             "My feature  (ExtrudeFeature)\n警告: Custom part: 1.25 mm"
         );
-        let _english = solidcraft_ui_text::scope("en");
+        let _english = orbe_ui_text::scope("en");
         assert_eq!(
             super::status_tip("Box", "BoxFeature", Some("error"), Some("warning")).plain(),
             "Box  (BoxFeature)\nError: error\nWarning: warning"
@@ -1909,8 +1909,8 @@ mod tests {
     #[test]
     fn an_import_summary_counts_parts_and_faces_in_plain_words() {
         crate::i18n::install();
-        use solidcraft_engine::doc::kernel::{ImportIssue, ImportReport, IssueKind};
-        let _english = solidcraft_ui_text::scope("en");
+        use orbe_engine::doc::kernel::{ImportIssue, ImportReport, IssueKind};
+        let _english = orbe_ui_text::scope("en");
         let issue = |kind, item: Option<u64>, faces, detail: &str| ImportIssue {
             kind,
             item,
@@ -1979,7 +1979,7 @@ mod tests {
             let marker = crate::scenario::rect_of("history:marker").unwrap().center();
             h.call("ui.move", json!({"x": marker.x, "y": marker.y}));
             h.frames(90);
-            let expected = solidcraft_ui_text::Locale::for_language("ja").text("ui.history_marker_tip");
+            let expected = orbe_ui_text::Locale::for_language("ja").text("ui.history_marker_tip");
             let output = egui::FullOutput { shapes: h.shapes.clone(), ..Default::default() };
             let texts: Vec<_> = crate::test_support::text_shapes(&output).map(|t| t.galley.text()).collect();
             assert!(texts.contains(&expected), "left={left}: {texts:?}");
@@ -2002,8 +2002,8 @@ mod tests {
         h.step(&json!({"click": {"handle": "timeline:First"}, "button": "right"})).unwrap();
         let texts = painted(&h);
         assert!(!texts.iter().any(|t| t == "Suppress Features"), "the English literal is painted in the Japanese UI: {texts:?}");
-        let ja = solidcraft_ui_text::Locale::for_language("ja").text("timeline.suppress_features").to_string();
-        let ja_unsuppress = solidcraft_ui_text::Locale::for_language("ja").text("timeline.unsuppress_features").to_string();
+        let ja = orbe_ui_text::Locale::for_language("ja").text("timeline.suppress_features").to_string();
+        let ja_unsuppress = orbe_ui_text::Locale::for_language("ja").text("timeline.unsuppress_features").to_string();
         assert!(texts.contains(&ja), "the item must read {ja}: {texts:?}");
         h.step(&json!({"key": "Escape"})).unwrap();
         // A suppressed feature offers the other way round.
@@ -2017,14 +2017,14 @@ mod tests {
         h.step(&json!({"key": "Escape"})).unwrap();
         // The English wording is the one the menu always showed: the change adds messages, it
         // does not reword the item.
-        assert_eq!(solidcraft_ui_text::Locale::for_language("en").text("timeline.suppress_features"), "Suppress Features");
-        assert_eq!(solidcraft_ui_text::Locale::for_language("en").text("timeline.unsuppress_features"), "Unsuppress Features");
+        assert_eq!(orbe_ui_text::Locale::for_language("en").text("timeline.suppress_features"), "Suppress Features");
+        assert_eq!(orbe_ui_text::Locale::for_language("en").text("timeline.unsuppress_features"), "Unsuppress Features");
     }
 
     #[test]
     fn construction_history_matches_the_tool_that_created_it() {
-        use solidcore_record::Vec3;
-        use solidcraft_engine::doc::{
+        use orbecore_record::Vec3;
+        use orbe_engine::doc::{
             FeatureKind, PlaneRef,
             construct::{AxisDef, GeoRef, PointDef},
         };
@@ -2063,7 +2063,7 @@ mod tests {
             cases.push((format!("construct.plane.{id}"), FeatureKind::ConstructionPlane { plane }));
         }
         for (id, feature) in cases {
-            let command = solidcraft_engine::find_command(&id).unwrap();
+            let command = orbe_engine::find_command(&id).unwrap();
             let icon = super::icon_of(&feature);
             assert_eq!(icon, command.icon, "{id}: history and toolbar disagree");
             assert!(!crate::icon_svg::resolve(icon).placeholder, "{id}");
@@ -2086,15 +2086,15 @@ mod tests {
             ("solid.web", json!({"type":"rib", "sketch":0, "curves":[], "thickness":"2", "web":true})),
         ];
         for (id, definition) in cases {
-            let feature: solidcraft_engine::doc::FeatureKind = serde_json::from_value(definition).unwrap();
-            let command = solidcraft_engine::find_command(id).unwrap();
+            let feature: orbe_engine::doc::FeatureKind = serde_json::from_value(definition).unwrap();
+            let command = orbe_engine::find_command(id).unwrap();
             assert_eq!(super::icon_of(&feature), command.icon, "{id}: history and toolbar disagree");
         }
     }
 
     #[test]
     fn a_path_pattern_keeps_its_path_icon_in_history() {
-        use solidcraft_engine::doc::{FeatureKind, PatternKind};
+        use orbe_engine::doc::{FeatureKind, PatternKind};
         let feature = FeatureKind::Pattern {
             features: Vec::new(),
             bodies: Vec::new(),
@@ -2103,7 +2103,7 @@ mod tests {
             occurrences: Vec::new(),
             join: false,
             pattern: PatternKind::Path {
-                path_sketch: solidcraft_engine::doc::SketchId(0),
+                path_sketch: orbe_engine::doc::SketchId(0),
                 path: Vec::new(),
                 path_body: None,
                 path_edges: Vec::new(),
@@ -2117,28 +2117,28 @@ mod tests {
                 follow_frame: true,
             },
         };
-        assert_eq!(super::icon_of(&feature), solidcraft_engine::find_command("solid.pattern.path").unwrap().icon);
+        assert_eq!(super::icon_of(&feature), orbe_engine::find_command("solid.pattern.path").unwrap().icon);
     }
 
     #[test]
     fn capture_position_history_icon_and_tooltip_translate() {
         crate::i18n::install();
-        use solidcraft_engine::doc::FeatureKind;
+        use orbe_engine::doc::FeatureKind;
         let feature = FeatureKind::CapturePosition { moves: Vec::new(), joints: Vec::new() };
-        let cmd = solidcraft_engine::find_command("component.capture_position").unwrap();
+        let cmd = orbe_engine::find_command("component.capture_position").unwrap();
         let icon = super::icon_of(&feature);
         assert_eq!(icon, "capture");
         assert_eq!(icon, cmd.icon);
         assert!(!crate::icon_svg::resolve(icon).placeholder);
 
-        let _en = solidcraft_ui_text::scope("en");
+        let _en = orbe_ui_text::scope("en");
         let en_tip = super::feature_tooltip("CapturePosition1", "CapturePositionFeature", None, false, None);
         assert!(en_tip.head.contains("Capture Position"), "en head: {:?}", en_tip.head);
         assert!(!en_tip.head.contains("CapturePositionFeature"), "en head: {:?}", en_tip.head);
 
-        let _ja = solidcraft_ui_text::scope("ja");
+        let _ja = orbe_ui_text::scope("ja");
         let ja_tip = super::feature_tooltip("CapturePosition1", "CapturePositionFeature", None, false, None);
-        let ja_expected = solidcraft_ui_text::Locale::for_language("ja").text("cmd.component_capture_position");
+        let ja_expected = orbe_ui_text::Locale::for_language("ja").text("cmd.component_capture_position");
         assert!(ja_tip.head.contains(ja_expected), "ja head: {:?}, expected: {ja_expected}", ja_tip.head);
     }
 
@@ -2181,19 +2181,19 @@ mod tests {
         let play = |h: &Harness| {
             crate::context_menu::items(&h.app, &folder).into_iter().find(|i| i.id == "ui.historyTransport" && i.icon == "timeline_play")
         };
-        assert_eq!(play(&h).map(|i| i.label).as_deref(), Some(solidcraft_ui_text::tr("ui.history_play_from_start")));
+        assert_eq!(play(&h).map(|i| i.label).as_deref(), Some(orbe_ui_text::tr("ui.history_play_from_start")));
         // The bar's controls menu follows a separator.
         let items = crate::context_menu::items(&h.app, &folder);
         assert!(items.iter().any(|i| i.is_sep()) && items.iter().any(|i| i.id == "ui.historyPlayButton"));
         // A right-click on the folder opens the menu; Go to beginning rolls to the start.
-        h.step(&json!({"click": {"browser": solidcraft_ui_text::tr("ui.history_title")}, "button": "right"})).unwrap();
+        h.step(&json!({"click": {"browser": orbe_ui_text::tr("ui.history_title")}, "button": "right"})).unwrap();
         assert_eq!(h.app.menu.target, folder);
-        h.call("ui.menuPick", json!({"item": solidcraft_ui_text::tr("ui.history_first")}));
+        h.call("ui.menuPick", json!({"item": orbe_ui_text::tr("ui.history_first")}));
         h.frames(4);
         assert_eq!(h.app.session.doc.marker, Some(0));
         assert_eq!(enabled(&h), state([("first", false), ("back", false), ("play", true), ("forward", true), ("last", true)]));
         // One step forward leaves every control something to do.
-        let forward = crate::context_menu::items(&h.app, &folder).into_iter().find(|i| i.label == solidcraft_ui_text::tr("ui.history_forward"));
+        let forward = crate::context_menu::items(&h.app, &folder).into_iter().find(|i| i.label == orbe_ui_text::tr("ui.history_forward"));
         crate::context_menu::run_item(&mut h.app, &forward.unwrap(), egui::Pos2::ZERO);
         h.frames(4);
         assert_eq!(h.app.session.doc.marker, Some(1));
@@ -2210,7 +2210,7 @@ mod tests {
         h.app.ui.tab = "INSPECT".into();
         h.frames(3);
         assert!(crate::scenario::handle_at("history:play").is_some(), "Play sits in the History controls by default");
-        let command = solidcraft_engine::find_command("timeline.play").unwrap();
+        let command = orbe_engine::find_command("timeline.play").unwrap();
         let info = crate::render_workspace::interactive_command_info(&h.app, command);
         assert!(info.enabled);
         assert_eq!((info.label, info.icon), ("Play History", "timeline_play"));
@@ -2352,13 +2352,13 @@ mod tests {
     fn playback_at_the_end_starts_over_from_the_first_feature() {
         let mut h = two_boxes(false);
         assert_eq!(h.app.session.doc.marker, None);
-        assert_eq!(super::play_labels(&h.app).play, solidcraft_ui_text::tr("ui.history_play_from_start"));
+        assert_eq!(super::play_labels(&h.app).play, orbe_ui_text::tr("ui.history_play_from_start"));
         h.app.start("timeline.play");
         h.frames(2);
         assert_eq!(h.app.session.doc.marker, Some(0), "back to the start first");
         assert_eq!(h.app.session.model.state().bodies.len(), 0);
         assert!(h.app.timeline_playback.is_some());
-        assert_eq!(super::play_labels(&h.app).play, solidcraft_ui_text::tr("cmd.timeline_play"), "away from the end, Play is Play History again");
+        assert_eq!(super::play_labels(&h.app).play, orbe_ui_text::tr("cmd.timeline_play"), "away from the end, Play is Play History again");
         h.frames(10);
         assert_eq!(h.app.session.doc.marker, Some(0), "leave time to see the start");
         h.frames(40);
@@ -2442,14 +2442,14 @@ mod tests {
             right_click(&mut h, "history:back");
             assert!(h.app.viewport.context_menu.is_some() && h.app.menu.target == Target::HistoryControls, "{dock} {width}");
             let items = crate::context_menu::items(&h.app, &Target::HistoryControls);
-            assert_eq!(items[0].label, solidcraft_ui_text::tr("ui.history_play_button_hide"));
+            assert_eq!(items[0].label, orbe_ui_text::tr("ui.history_play_button_hide"));
             crate::context_menu::run_item(&mut h.app, &items[0], egui::Pos2::ZERO);
             assert!(!h.app.preferences.history_play_button);
             h.frames(2);
             assert!(crate::scenario::handle_at("history:play").is_none(), "the four controls again; {dock} {width}");
 
             let items = crate::context_menu::items(&h.app, &Target::HistoryControls);
-            assert_eq!(items[0].label, solidcraft_ui_text::tr("ui.history_play_button_show"));
+            assert_eq!(items[0].label, orbe_ui_text::tr("ui.history_play_button_show"));
             crate::context_menu::run_item(&mut h.app, &items[0], egui::Pos2::ZERO);
             h.frames(2);
             assert!(crate::scenario::handle_at("history:play").is_some(), "and Play back; {dock} {width}");
@@ -2548,7 +2548,7 @@ mod tests {
         assert!(h.app.shell.history.unwrap().contains(last), "the last chip scrolled into view: {last:?}");
         h.step(&json!({"click": {"handle": "timeline:S199"}})).unwrap();
         h.frames(2);
-        assert_eq!(h.app.session.selection, [solidcraft_engine::Sel::Feature { id: found }], "the drawn chip is the one clicked");
+        assert_eq!(h.app.session.selection, [orbe_engine::Sel::Feature { id: found }], "the drawn chip is the one clicked");
 
         // Scrolled to the end, the chips out of view on the left still hold their slots.
         let target = crate::scenario::handle_at("timeline:S180").unwrap();
@@ -3062,8 +3062,8 @@ mod tests {
         assert_eq!(h.call("ui.prefs", json!({}))["result"]["history_steps_component"], true, "a second click turns it on again");
         for locale in ["ar", "de", "he", "ja", "ko", "vi", "zh"] {
             for id in ["prefs.history_steps_component", "prefs.history_steps_component_note"] {
-                let text = solidcraft_ui_text::Locale::for_language(locale).text(id);
-                assert_ne!(text, solidcraft_ui_text::Locale::for_language("en").text(id), "{locale} translates {id}");
+                let text = orbe_ui_text::Locale::for_language(locale).text(id);
+                assert_ne!(text, orbe_ui_text::Locale::for_language("en").text(id), "{locale} translates {id}");
             }
         }
     }
@@ -3094,7 +3094,7 @@ mod tests {
             crate::context_menu::run_item(&mut h.app, &item, egui::pos2(0.0, 0.0));
             h.frames(30);
             let last = h.app.session.doc.find_feature("Last").unwrap().id;
-            assert_eq!(h.app.session.selection, [solidcraft_engine::Sel::Feature { id: last }], "left={left}");
+            assert_eq!(h.app.session.selection, [orbe_engine::Sel::Feature { id: last }], "left={left}");
             assert!(shown(&h), "left={left}: Find in Timeline scrolled the found feature into the timeline");
             assert!(h.app.tree.timeline_reveal.is_none(), "left={left}: the request is done once drawn");
         }
@@ -3128,12 +3128,12 @@ mod tests {
 
             let state = crate::open_meshing::session_world(&h.app.session);
             let body = state.bodies.first().unwrap();
-            let names = solidcraft_engine::doc::naming::face_names(body);
-            let index = names.iter().position(|name| solidcraft_engine::doc::persistent_name::made_by(name) == Some(hole)).unwrap();
+            let names = orbe_engine::doc::naming::face_names(body);
+            let index = names.iter().position(|name| orbe_engine::doc::persistent_name::made_by(name) == Some(hole)).unwrap();
             let plate = body.name.clone();
-            h.app.viewport.hover = Some(crate::viewport::Hit::Face { body: plate.clone(), index, point: solidcore_record::Vec3::ZERO });
+            h.app.viewport.hover = Some(crate::viewport::Hit::Face { body: plate.clone(), index, point: orbecore_record::Vec3::ZERO });
             assert_eq!(crate::timeline::hovered_feature(&h.app), Some(hole), "left={left}: hovering the hole's face finds the hole");
-            h.app.viewport.hover = Some(crate::viewport::Hit::Vertex { body: plate.clone(), point: solidcore_record::Vec3::ZERO });
+            h.app.viewport.hover = Some(crate::viewport::Hit::Vertex { body: plate.clone(), point: orbecore_record::Vec3::ZERO });
             assert_eq!(crate::timeline::hovered_feature(&h.app), Some(block), "left={left}: a vertex finds the feature that made its body");
             h.app.viewport.hover = None;
 
@@ -3148,7 +3148,7 @@ mod tests {
 
     #[test]
     fn an_imported_mesh_lights_its_import_feature_in_history() {
-        use solidcraft_engine::doc::{Document, MeshData};
+        use orbe_engine::doc::{Document, MeshData};
 
         let mut doc = Document::default();
         let mesh = MeshData {
@@ -3159,13 +3159,13 @@ mod tests {
             corner_normals: Default::default(),
         };
         let imported = doc.add_feature(FeatureKind::MeshImport { file: "scan.stl".into(), meshes: vec![mesh] }, Some("Import Scan")).unwrap();
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::new(doc), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::new(doc), crate::Services::default());
         let world = crate::open_meshing::session_world(&app.session);
         let body = world.bodies.first().unwrap().name.clone();
-        let point = solidcore_record::Vec3::new(0.25, 0.25, 0.0);
+        let point = orbecore_record::Vec3::new(0.25, 0.25, 0.0);
         app.viewport.hover = Some(crate::viewport::Hit::Face { body: body.clone(), index: 0, point });
         assert_eq!(super::hovered_feature(&app), Some(imported));
-        app.session.selection = vec![solidcraft_engine::Sel::Face { body, index: 0, point }];
+        app.session.selection = vec![orbe_engine::Sel::Face { body, index: 0, point }];
         assert_eq!(super::picked_feature(&app), Some(imported));
     }
 
@@ -3707,7 +3707,7 @@ mod tests {
     #[test]
     fn find_from_a_feature_menu_takes_every_selected_feature() {
         use crate::context_menu::{Target, items, run_item};
-        use solidcraft_engine::Sel;
+        use orbe_engine::Sel;
         let (mut h, second, _, sketch) = boxes_fillet_and_sketch();
         let first = ids(&h, &["First"])[0];
         select_features(&mut h, &[first, second, sketch]);
@@ -3747,7 +3747,7 @@ mod tests {
     fn find_from_a_feature_menu_survives_ids_that_name_no_feature() {
         use crate::context_menu::run_item;
         use crate::ui_kit::Item;
-        use solidcraft_engine::Sel;
+        use orbe_engine::Sel;
         let (mut h, second, _, sketch) = boxes_fillet_and_sketch();
         let first = ids(&h, &["First"])[0];
         for history_in_browser in [false, true] {
@@ -3996,14 +3996,14 @@ mod tests {
     fn history_strip_body_accents_the_last_done_chip_and_marker() {
         let mut h = two_boxes(false);
         h.app.ui.tab = "SURFACE".into();
-        let t = solidcraft_theme::Tokens::get();
+        let t = orbe_theme::Tokens::get();
         let accent = crate::workspace::tab_accent(&t, "SURFACE");
         for marker_position in [None, Some(1), Some(0)] {
             h.app.session.doc_mut().marker = marker_position;
             let marker_index = marker_position.unwrap_or(2);
             for selected in [None, Some(0), Some(1)] {
                 h.app.session.selection =
-                    selected.map(|i| solidcraft_engine::Sel::Feature { id: h.app.session.doc.features[i].id }).into_iter().collect();
+                    selected.map(|i| orbe_engine::Sel::Feature { id: h.app.session.doc.features[i].id }).into_iter().collect();
                 let ctx = crate::fonts::test_context();
                 let mut out = ctx.run_ui(egui::RawInput::default(), |ui| super::panel_inline(&mut h.app, ui));
                 out.textures_delta.clear();
@@ -4520,7 +4520,7 @@ mod tests {
         h.app.run("sketch.finish", json!({})).unwrap();
         h.app.run("solid.extrude", json!({"sketch": "Plan", "distance": 5, "operation": "new", "name": "Pad"})).unwrap();
         h.frames(2);
-        type Edit = fn(&mut Vec<solidcraft_engine::doc::Feature>);
+        type Edit = fn(&mut Vec<orbe_engine::doc::Feature>);
         // Each edit, and whether the revision is counted up after it as a command does.
         let edits: [(&str, Edit, bool); 10] = [
             ("a rename", |f| f[1].name = "Renamed".to_string(), true),
@@ -4710,11 +4710,11 @@ mod tests {
             features.iter().all(|f| seen.insert(f.0))
         };
         // Each feature's result as the strip found it before: the first of its id in a table.
-        let table = |model: &solidcraft_engine::doc::Model, id: u64| {
+        let table = |model: &orbe_engine::doc::Model, id: u64| {
             let index = result_index(&model.results);
             index.get(&id).and_then(|k| model.results.get(*k).filter(|r| r.id == id).or_else(|| model.result(id))).map(|r| r as *const _)
         };
-        let compare = |model: &solidcraft_engine::doc::Model, features: &[super::BarFeature], in_place: bool, what: &str| {
+        let compare = |model: &orbe_engine::doc::Model, features: &[super::BarFeature], in_place: bool, what: &str| {
             let found = BarResults::of(features, unique(features), &model.results);
             assert_eq!(matches!(found, BarResults::InPlace), in_place, "{what}");
             for (at, feature) in features.iter().enumerate() {
@@ -4793,7 +4793,7 @@ mod tests {
 
     #[test]
     fn has_warning_says_what_warning_text_would() {
-        use solidcraft_engine::doc::kernel::{ImportIssue, ImportReport, IssueKind};
+        use orbe_engine::doc::kernel::{ImportIssue, ImportReport, IssueKind};
         let h = two_boxes(false);
         let plain = h.app.session.model.results[0].clone();
         let issue = ImportIssue {

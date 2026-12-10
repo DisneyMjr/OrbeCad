@@ -1,12 +1,12 @@
-//! Shells, face offsets, thickening, sheet offsets and drafts on solidcore: the C API's logic
+//! Shells, face offsets, thickening, sheet offsets and drafts on orbecore: the C API's logic
 //! round SMLib's offset executive, ported from the fork's `capi/src/smlib_ops.cpp`
 //! (`smlib_shell`, `smlib_offset_faces`, `smlib_thicken`, `smlib_draft`, `leaves_cavity`,
 //! `FaceSet`, `outer_faceuse`, `move_faces`, `draft_faces`), `capi/src/smlib_sheets.cpp`
 //! (`smlib_offset_sheet`) and `capi/src/smlib_pick.h` (`pick_faces`).
 //!
-//! Shells, face offsets and sheet offsets are solidcore-ops' own ([`solidcore_ops::offset`]),
-//! their faces picked by point through [`solidcore_ops::pick::faces`]. Thickening and drafts are
-//! still composed here: solidcore-ops' versions differ from these in their results (a draft's
+//! Shells, face offsets and sheet offsets are orbecore-ops' own ([`orbecore_ops::offset`]),
+//! their faces picked by point through [`orbecore_ops::pick::faces`]. Thickening and drafts are
+//! still composed here: orbecore-ops' versions differ from these in their results (a draft's
 //! refusals, a thickened sheet), so they move once those match.
 //!
 //! As there, every operation works on a copy of its body (`SmApiBrepCopy`) and picks faces by
@@ -16,48 +16,48 @@
 //!
 //! A draft tilts planes and, since tangency-labs/smlib#27, turns a cylinder about the pull into
 //! a cone, and since smlib#53 a cone about the pull into the cone its generators turned make: the
-//! surface solidcore's draft gives (`draft_surface`), with its draft definition. A draft's tilted faces go in through solidcore's
+//! surface orbecore's draft gives (`draft_surface`), with its draft definition. A draft's tilted faces go in through orbecore's
 //! `SmBrep::LocalOperation` ([`local_operation`]). The capi's check that it moved some face
-//! (`moved_faces`) marks the replacement surfaces; solidcore names a surface by its owning face, so
-//! the mark goes on the picked faces, which it stays with through the operation (solidcore#1875).
+//! (`moved_faces`) marks the replacement surfaces; orbecore names a surface by its owning face, so
+//! the mark goes on the picked faces, which it stays with through the operation (orbecore#1875).
 
-use solidcore::EntityRef;
-use solidcore::SolidError;
-use solidcore::geom::attribute::{Attribute, Behavior, ids};
-use solidcore::geom::axis2_placement::Axis2Placement;
-use solidcore::geom::object::Shape;
-use solidcore::geom::vector3d::Vec3;
-use solidcore::kernel::Kernel;
-use solidcore::nurbs::b_spline_surface_n_lib::p2::OrientType;
-use solidcore::offset::draft::{Draft, DraftRefusal, draft_surface};
-use solidcore::offset::offset_executive::p2::{OffsetOptions, ShellOptions, local_operation_simple, offset_brep_simple};
-use solidcore::query::api_queries::{face_closest_point_in_shape, face_internal_point};
-use solidcore::query::brep::{BrepIdentity, BrepQuery, LiveBrepObjects};
-use solidcore::surface::surface::SurfaceKind;
-use solidcore::topology::brep::{p1 as brep_p1, p2 as brep_p2};
-use solidcore::topology::face::p2 as face_p2;
-use solidcore::topology::{Brep, BrepId, FaceId, FaceuseId};
+use orbecore::EntityRef;
+use orbecore::SolidError;
+use orbecore::geom::attribute::{Attribute, Behavior, ids};
+use orbecore::geom::axis2_placement::Axis2Placement;
+use orbecore::geom::object::Shape;
+use orbecore::geom::vector3d::Vec3;
+use orbecore::kernel::Kernel;
+use orbecore::nurbs::b_spline_surface_n_lib::p2::OrientType;
+use orbecore::offset::draft::{Draft, DraftRefusal, draft_surface};
+use orbecore::offset::offset_executive::p2::{OffsetOptions, ShellOptions, local_operation_simple, offset_brep_simple};
+use orbecore::query::api_queries::{face_closest_point_in_shape, face_internal_point};
+use orbecore::query::brep::{BrepIdentity, BrepQuery, LiveBrepObjects};
+use orbecore::surface::surface::SurfaceKind;
+use orbecore::topology::brep::{p1 as brep_p1, p2 as brep_p2};
+use orbecore::topology::face::p2 as face_p2;
+use orbecore::topology::{Brep, BrepId, FaceId, FaceuseId};
 
 use super::blend::{Miss, on_copy, p3, pick, points_ok, status as blend_status, tolerance_ok};
 use super::call::ops_as;
 use super::{Body, answer};
 use crate::{Error, Result};
 
-/// The capi's statuses as SolidCraft errors: an operation's own result.
+/// The capi's statuses as OrbeCad errors: an operation's own result.
 type Out<T> = std::result::Result<T, Error>;
 
 /// `SM_ERR_INVALID_INPUT`.
 const INVALID_INPUT: i32 = 1007;
 
-/// The offset's typed refusal and complete diagnostic come through solidcore-ops.
+/// The offset's typed refusal and complete diagnostic come through orbecore-ops.
 /// Other failures pass through the blend mapper, retaining that diagnostic wherever
 /// it would otherwise give only a numeric status.
 fn status(e: SolidError) -> Error {
-    let diagnostic = solidcore_ops::offset::diagnostic(&e);
+    let diagnostic = orbecore_ops::offset::diagnostic(&e);
     match diagnostic.refusal {
         Some(error) => refused(error, diagnostic.detail),
         None => match blend_status(e) {
-            Error::Status(_) => Error::Solidcore(diagnostic.detail),
+            Error::Status(_) => Error::Orbecore(diagnostic.detail),
             other => other,
         },
     }
@@ -65,8 +65,8 @@ fn status(e: SolidError) -> Error {
 
 /// Application errors for ops' offset refusals: specialised wall answers keep
 /// their fields; other typed refusals keep the kernel diagnostic alongside them.
-pub(super) fn refused(error: solidcore_ops::Error, diagnostic: String) -> Error {
-    use solidcore_ops::Error as Ops;
+pub(super) fn refused(error: orbecore_ops::Error, diagnostic: String) -> Error {
+    use orbecore_ops::Error as Ops;
     // this crate words a named solid test as the bare NotSolid it always was
     if error.not_solid_test().is_some() {
         return Error::RefusedWithDiagnostic { refusal: Ops::NotSolid, diagnostic };
@@ -75,7 +75,7 @@ pub(super) fn refused(error: solidcore_ops::Error, diagnostic: String) -> Error 
         Ops::WallsTouch => Error::WallsTouch,
         Ops::WallFolds { largest } => Error::WallFolds { largest },
         Ops::Unsupported(_) => Error::Unsupported,
-        error @ Ops::OffsetRefused { why: solidcore_ops::OffsetRefusal::Phrase { .. }, .. } => Error::Refused(error),
+        error @ Ops::OffsetRefused { why: orbecore_ops::OffsetRefusal::Phrase { .. }, .. } => Error::Refused(error),
         refusal => Error::RefusedWithDiagnostic { refusal, diagnostic },
     }
 }
@@ -90,13 +90,13 @@ const ONE: BrepId = BrepId::from_index(0);
 
 /// The live view of `b` the closest-point solves read, under `identity`: `query`'s effective
 /// identity ([`BrepQuery::effective_identity`]).
-fn live<'a, 'i>(b: &'a mut Brep, identity: &'a BrepIdentity<'i>) -> solidcore::Result<LiveBrepObjects<'a, 'i>> {
+fn live<'a, 'i>(b: &'a mut Brep, identity: &'a BrepIdentity<'i>) -> orbecore::Result<LiveBrepObjects<'a, 'i>> {
     LiveBrepObjects::new(b, identity, None)
 }
 
 /// `pick_faces` (`face_distance`: `SmApiFaceClosestPoint`; a face whose query returns a status
 /// other than success is skipped, [`answer`]).
-pub(super) fn pick_faces(k: &mut Kernel, b: &mut Brep, points: &[[f64; 3]], tol: f64) -> solidcore::Result<std::result::Result<Vec<FaceId>, Miss>> {
+pub(super) fn pick_faces(k: &mut Kernel, b: &mut Brep, points: &[[f64; 3]], tol: f64) -> orbecore::Result<std::result::Result<Vec<FaceId>, Miss>> {
     let all = brep_p1::faces(b, None)?;
     let model_tol = b.tolerance();
     let mut shapes = Vec::with_capacity(all.len());
@@ -125,7 +125,7 @@ pub(super) fn face_miss(m: Miss) -> Error {
 
 /// `outer_faceuse`: the faceuse of `f` on the outside of its body, the one bounding the infinite
 /// region (for a sheet, both do; then the upward one).
-fn outer_faceuse(b: &Brep, f: FaceId) -> solidcore::Result<Option<FaceuseId>> {
+fn outer_faceuse(b: &Brep, f: FaceId) -> orbecore::Result<Option<FaceuseId>> {
     let Some(fu) = face_p2::upward_faceuse(b, f)? else { return Ok(None) };
     let use_ = b.faceuse(fu)?;
     let outside = match use_.shell {
@@ -138,24 +138,24 @@ fn outer_faceuse(b: &Brep, f: FaceId) -> solidcore::Result<Option<FaceuseId>> {
 /// `SmApiShellBrepFull(b, distance, TRUE, TRUE, TRUE, open, r)`: convex edges extended, results
 /// merged, side walls made at a sheet's edges, and (as the fork does, 5448b9a) a thickened
 /// sheet's coplanar side walls one face.
-pub(super) fn shell_brep_full(k: &mut Kernel, b: &Brep, distance: f64, open: &[FaceId]) -> solidcore::Result<Brep> {
+pub(super) fn shell_brep_full(k: &mut Kernel, b: &Brep, distance: f64, open: &[FaceId]) -> orbecore::Result<Brep> {
     let options = ShellOptions {
         offset: OffsetOptions { distance, extend_convex_edges: true, merge_results: true },
         create_offset_solid: true,
         merge_sheet_side_walls: true,
     };
-    // solidcore's shell, a feature narrower than twice an inward wall left solid
-    solidcore::offset::thin_features::shell_brep(k, b, options, open)
+    // orbecore's shell, a feature narrower than twice an inward wall left solid
+    orbecore::offset::thin_features::shell_brep(k, b, options, open)
 }
 
 /// `SmApiOffsetBrepFull(b, distance, extend, TRUE, r)`: the convex edges extended until the
 /// moved faces meet (`extend`, as the capi always does), or rounded by the distance.
-fn offset_brep_full(k: &mut Kernel, b: &mut Brep, distance: f64, extend: bool) -> solidcore::Result<Brep> {
+fn offset_brep_full(k: &mut Kernel, b: &mut Brep, distance: f64, extend: bool) -> orbecore::Result<Brep> {
     offset_brep_simple(k, b, OffsetOptions { distance, extend_convex_edges: extend, merge_results: true })
 }
 
 /// `finish`: the result must have faces, and a solid input must give a closed manifold solid.
-fn finish(b: Brep, solid_in: bool) -> solidcore::Result<Out<Brep>> {
+fn finish(b: Brep, solid_in: bool) -> orbecore::Result<Out<Brep>> {
     if b.face_list().is_empty() {
         return Ok(Err(Error::Empty));
     }
@@ -166,19 +166,19 @@ fn finish(b: Brep, solid_in: bool) -> solidcore::Result<Out<Brep>> {
 }
 
 /// An SMLib call's own status passed on (`status(...)` in the capi), else the value.
-fn called<T>(r: solidcore::Result<T>) -> solidcore::Result<Out<T>> {
+fn called<T>(r: orbecore::Result<T>) -> orbecore::Result<Out<T>> {
     match r {
         Ok(v) => Ok(Ok(v)),
         Err(e) => Ok(Err(status(e))),
     }
 }
 
-/// solidcore-ops' refusal of an offset as this crate's error: the moves and walls that have
+/// orbecore-ops' refusal of an offset as this crate's error: the moves and walls that have
 /// kinds of their own as those kinds, a kernel status as the kernel's words for it, a result
 /// that is not a solid as [`Error::NotSolid`] (with the kernel's words where the kernel said
 /// why), and the rest as [`refused`] words them.
-fn offset_error(call: &'static str, e: solidcore_ops::Error, detail: Option<String>) -> Error {
-    use solidcore_ops::Error as Ops;
+fn offset_error(call: &'static str, e: orbecore_ops::Error, detail: Option<String>) -> Error {
+    use orbecore_ops::Error as Ops;
     if e.not_solid_test().is_some() && detail.is_none() {
         return Error::NotSolid;
     }
@@ -193,7 +193,7 @@ fn offset_error(call: &'static str, e: solidcore_ops::Error, detail: Option<Stri
         Ops::Internal(what) => Error::Internal(what),
         Ops::BlendsNotFollowed { exact, why } => Error::BlendsNotFollowed { exact, why },
         Ops::DraftCutsThrough { at, depth } => Error::DraftCutsThrough { at, depth },
-        Ops::Status(code) => Error::Solidcore(detail.unwrap_or_else(|| format!("{call}: status {code}"))),
+        Ops::Status(code) => Error::Orbecore(detail.unwrap_or_else(|| format!("{call}: status {code}"))),
         e => refused(e, detail.unwrap_or_default()),
     }
 }
@@ -202,11 +202,11 @@ fn offset_error(call: &'static str, e: solidcore_ops::Error, detail: Option<Stri
 /// first point picked it, as indices of the body's own list; a point that picks none, or is as
 /// near two faces, refused ([`face_miss`]).
 fn picked_faces(call: &'static str, body: &Body, points: &[[f64; 3]], tolerance: f64) -> Result<Vec<usize>> {
-    let each = ops_as(call, &[("brep", body)], offset_error, || solidcore_ops::pick::faces(body, points, tolerance))?;
+    let each = ops_as(call, &[("brep", body)], offset_error, || orbecore_ops::pick::faces(body, points, tolerance))?;
     let each = each.map_err(|m| {
         let e = face_miss(match m {
-            solidcore_ops::pick::Miss::None(point) => Miss::None(point),
-            solidcore_ops::pick::Miss::Ambiguous(point) => Miss::Ambiguous(point),
+            orbecore_ops::pick::Miss::None(point) => Miss::None(point),
+            orbecore_ops::pick::Miss::Ambiguous(point) => Miss::Ambiguous(point),
         });
         super::dump::failed_ops(call, &e.to_string(), &[("brep", body)]);
         e
@@ -220,7 +220,7 @@ fn picked_faces(call: &'static str, body: &Body, points: &[[f64; 3]], tolerance:
     Ok(once)
 }
 
-/// A copy of `body` for an operation to work on (`SmApiBrepCopy`): solidcore-ops' offsets
+/// A copy of `body` for an operation to work on (`SmApiBrepCopy`): orbecore-ops' offsets
 /// change the body they are given.
 fn working_copy(call: &'static str, body: &Body) -> Result<Body> {
     if body.kernel_left_unfinished() {
@@ -240,7 +240,7 @@ pub(crate) fn shell(body: &Body, points: &[[f64; 3]], tolerance: f64, thickness:
     let open = picked_faces(CALL, body, points, tolerance)?;
     let w = working_copy(CALL, body)?;
     let order = w.own_order();
-    match ops_as(CALL, &[("brep", body)], offset_error, || solidcore_ops::offset::shell(&w, &order, &open, thickness)) {
+    match ops_as(CALL, &[("brep", body)], offset_error, || orbecore_ops::offset::shell(&w, &order, &open, thickness)) {
         Ok(()) => Ok(w),
         // (#18568) said why where a face's outline touches itself: the copy was put back as it
         // came in, so its faces are the body's
@@ -252,12 +252,12 @@ pub(crate) fn shell(body: &Body, points: &[[f64; 3]], tolerance: f64, thickness:
     }
 }
 
-/// (#18568) A failure that does not say why: a bare status, solidcore's text, a result that is
+/// (#18568) A failure that does not say why: a bare status, orbecore's text, a result that is
 /// not a solid, or an offset refused as unsound.
 fn is_bare_failure(e: &Error) -> bool {
     matches!(
         e,
-        Error::Status(_) | Error::Solidcore(_) | Error::NotSolid | Error::Exception | Error::Refused(solidcore_ops::Error::OffsetRefused { .. })
+        Error::Status(_) | Error::Orbecore(_) | Error::NotSolid | Error::Exception | Error::Refused(orbecore_ops::Error::OffsetRefused { .. })
     )
 }
 
@@ -272,7 +272,7 @@ pub(crate) fn offset_faces(body: &Body, points: &[[f64; 3]], tolerance: f64, dis
     let picked = picked_faces(CALL, body, points, tolerance)?;
     let w = working_copy(CALL, body)?;
     let order = w.own_order();
-    ops_as(CALL, &[("brep", body)], offset_error, || solidcore_ops::offset::offset_faces(&w, &order, &picked, distance))?;
+    ops_as(CALL, &[("brep", body)], offset_error, || orbecore_ops::offset::offset_faces(&w, &order, &picked, distance))?;
     Ok(w)
 }
 
@@ -308,7 +308,7 @@ pub(crate) fn offset_sheet(body: &Body, distance: f64) -> Result<Body> {
     }
     const CALL: &str = "smlib_offset_sheet";
     let w = working_copy(CALL, body)?;
-    ops_as(CALL, &[("brep", body)], offset_error, || solidcore_ops::offset::offset_sheet(&w, distance))?;
+    ops_as(CALL, &[("brep", body)], offset_error, || orbecore_ops::offset::offset_sheet(&w, distance))?;
     Ok(w)
 }
 
@@ -344,18 +344,18 @@ fn unit(v: [f64; 3]) -> Option<Vec3> {
 }
 
 /// A face the draft cannot tilt, refused for what about it the draft cannot handle (#18541), in
-/// the words `solidcore_ops::offset::draft` gives the same refusal where they fit this check.
+/// the words `orbecore_ops::offset::draft` gives the same refusal where they fit this check.
 fn cannot_draft(why: &'static str) -> Error {
-    Error::Refused(solidcore_ops::Error::Unsupported(why))
+    Error::Refused(orbecore_ops::Error::Unsupported(why))
 }
 
-/// solidcore's refusal to draft a cone or cylinder, in the words the app's draft has used: an axis
-/// in the neutral plane is one parallel to it; the rest as solidcore-ops words them (a neutral
+/// orbecore's refusal to draft a cone or cylinder, in the words the app's draft has used: an axis
+/// in the neutral plane is one parallel to it; the rest as orbecore-ops words them (a neutral
 /// plane at or past a cone's apex among them, which the kernel tells apart).
 fn cone_refused(r: DraftRefusal) -> Error {
     match r {
         DraftRefusal::AxisInNeutralPlane => cannot_draft("a drafted cone or cylinder's axis is parallel to the neutral plane"),
-        r => Error::Refused(solidcore_ops::offset::draft_refused(r)),
+        r => Error::Refused(orbecore_ops::offset::draft_refused(r)),
     }
 }
 
@@ -364,11 +364,11 @@ const MOVED_MARK: u64 = ids::USER_1 + 8;
 
 /// `Before::mark` on each replacement surface. A surface has no identity apart from its owning
 /// face here, and `faces[i]`'s offset face takes `surfaces[i]`, so the mark goes on the picked face
-/// and travels as the surface's does (Copy behaviour; solidcore#1875). The one difference, recorded
-/// in solidcore's `topology.brep_local_operation--1875-face-mark-for-surface-mark` finding: a merge
+/// and travels as the surface's does (Copy behaviour; orbecore#1875). The one difference, recorded
+/// in orbecore's `topology.brep_local_operation--1875-face-mark-for-surface-mark` finding: a merge
 /// keeping an unpicked face over a picked one hands that survivor the mark, where SMLib's survivor
 /// keeps its own unmarked surface.
-pub(super) fn mark_moved(w: &mut Brep, picked: &[FaceId]) -> solidcore::Result<()> {
+pub(super) fn mark_moved(w: &mut Brep, picked: &[FaceId]) -> orbecore::Result<()> {
     for &f in picked {
         w.add_attribute(EntityRef::Face(f), Attribute::long(MOVED_MARK, 0, Behavior::Copy))?;
     }
@@ -377,7 +377,7 @@ pub(super) fn mark_moved(w: &mut Brep, picked: &[FaceId]) -> solidcore::Result<(
 
 /// `moved_faces`'s reading (`read_marks`): whether any face of `w` carries the mark, every mark
 /// removed.
-pub(super) fn moved_faces(w: &mut Brep) -> solidcore::Result<bool> {
+pub(super) fn moved_faces(w: &mut Brep) -> orbecore::Result<bool> {
     let mut moved = false;
     for f in w.face_list().to_vec() {
         let e = EntityRef::Face(f);
@@ -392,7 +392,7 @@ pub(super) fn moved_faces(w: &mut Brep) -> solidcore::Result<bool> {
 
 /// `smlib_draft`: its checks, the solid check, the pick, then `draft_faces`: each picked face (a
 /// plane parallel to the pull) gets a copy of its plane turned by `angle` about its line on the
-/// neutral plane, and a cylinder or cone about the pull the cone solidcore's `draft_surface` gives
+/// neutral plane, and a cylinder or cone about the pull the cone orbecore's `draft_surface` gives
 /// (tangency-labs/smlib#27); `SmBrep::LocalOperation` extends or trims the faces around them to
 /// meet the tilted surfaces.
 pub(crate) fn draft(
@@ -430,7 +430,7 @@ pub(crate) fn draft(
             let (Some(surf), Some(fu)) = (face.surface.as_ref(), fu) else {
                 return Ok(Err(Error::Status(INVALID_INPUT)));
             };
-            // A cylinder or cone about the pull drafted becomes the cone solidcore's draft gives
+            // A cylinder or cone about the pull drafted becomes the cone orbecore's draft gives
             // (`draft_surface`: its generators turned about its circle on the neutral plane),
             // carrying its draft definition, so that the local operation knows it for a draft.
             if let SurfaceKind::Cone(_) = surf.kind_with_nurb(k)? {
@@ -486,7 +486,7 @@ pub(crate) fn draft(
         // A drafted cone that would reach a cavity's wall closes the wall: refused with the largest
         // angle that keeps it (#20767), before anything changes.
         let (n, p) = ([normal.x, normal.y, normal.z], [along.x, along.y, along.z]);
-        if let Err(e) = called(solidcore_ops::offset::refuse_draft_closing_wall(k, &w, &picked, neutral_origin, n, p, angle))? {
+        if let Err(e) = called(orbecore_ops::offset::refuse_draft_closing_wall(k, &w, &picked, neutral_origin, n, p, angle))? {
             return Ok(Err(e));
         }
         // `moved_faces(b, status(b->LocalOperation(faces, surfaces)))`, its marks on the picked
@@ -495,7 +495,7 @@ pub(crate) fn draft(
         // #19686): read before the kernel edits the copy, named if the kernel then refuses. Best
         // effort: a check that fails itself only leaves the kernel's own refusal, and never
         // refuses a draft the kernel builds.
-        let through = solidcore_ops::offset::drafted_through(k, &mut w, &picked, &surfaces).ok().flatten();
+        let through = orbecore_ops::offset::drafted_through(k, &mut w, &picked, &surfaces).ok().flatten();
         mark_moved(&mut w, &picked)?;
         if let Err(e) = called(local_operation_simple(k, &mut w, &picked, surfaces))? {
             return Ok(Err(match through {

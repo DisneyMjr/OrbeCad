@@ -1,7 +1,7 @@
 use super::*;
 use crate::{FeatureKind, Model, PlaneRef};
 use serde_json::json;
-use solidcore_record::{Vec2, Vec3};
+use orbecore_record::{Vec2, Vec3};
 
 fn shell_document() -> (Document, u64, u64) {
     let mut doc = Document::new("certified shell");
@@ -35,23 +35,23 @@ fn face_index(body: &ModelBody, inner: bool) -> usize {
         .unwrap()
         .iter()
         .position(|source| {
-            matches!(source, Some(solidcraft_kernel::FaceSource::ShellPlanar { inner: current, source, .. })
-            if *current == inner && matches!(source.as_ref(), solidcraft_kernel::FaceSource::Box { axis:0,high:true,.. }))
+            matches!(source, Some(orbe_kernel::FaceSource::ShellPlanar { inner: current, source, .. })
+            if *current == inner && matches!(source.as_ref(), orbe_kernel::FaceSource::Box { axis:0,high:true,.. }))
         })
         .unwrap()
 }
 
 #[test]
 fn shell_planar_raw_bounds_flat_identity_and_clone_remap() {
-    let plane = solidcore_record::Plane::XY;
-    let same = |planes: &[Option<solidcore_record::Plane>]| super::super::styles::shell_plane_family(planes.iter().copied());
+    let plane = orbecore_record::Plane::XY;
+    let same = |planes: &[Option<orbecore_record::Plane>]| super::super::styles::shell_plane_family(planes.iter().copied());
     assert!(same(&[Some(plane), Some(plane)]));
     assert!(!same(&[]));
     assert!(!same(&[Some(plane), None]));
     for different in [
-        solidcore_record::Plane { origin: Vec3::X, ..plane },
-        solidcore_record::Plane { x: -plane.x, y: -plane.y, ..plane },
-        solidcore_record::Plane { y: -plane.y, ..plane },
+        orbecore_record::Plane { origin: Vec3::X, ..plane },
+        orbecore_record::Plane { x: -plane.x, y: -plane.y, ..plane },
+        orbecore_record::Plane { y: -plane.y, ..plane },
     ] {
         assert!(!same(&[Some(plane), Some(different)]));
     }
@@ -82,15 +82,15 @@ fn shell_planar_anchor_rebuild_cold_geometry_and_missing_source_errors() {
     let body = state.body("Case").unwrap();
     let outer = doc.strong_face_target(body, face_index(body, false), Vec3::default()).unwrap();
     let outer_matches: Vec<_> = body.body.face_sources().unwrap().iter().enumerate().filter_map(|(index, source)| {
-        matches!(source, Some(solidcraft_kernel::FaceSource::ShellPlanar { inner: false, source, .. }) if matches!(source.as_ref(), solidcraft_kernel::FaceSource::Box { axis: 0, high: true, .. })).then_some((index, body.body.face_plane(index)))
+        matches!(source, Some(orbe_kernel::FaceSource::ShellPlanar { inner: false, source, .. }) if matches!(source.as_ref(), orbe_kernel::FaceSource::Box { axis: 0, high: true, .. })).then_some((index, body.body.face_plane(index)))
     }).collect();
     assert_eq!(outer_matches.len(), 1, "outer support must be one physical face: {outer_matches:?}");
     assert!(super::super::styles::shell_plane_family(outer_matches.iter().map(|(_, plane)| *plane)));
     let outer_plane = body.body.face_plane(face_index(body, false)).unwrap();
     let outer_anchor = doc.capture_face_anchor(body, face_index(body, false), &outer_plane, &[], 0, &[]).unwrap();
-    let projected = crate::project::resolve_anchored_face(&doc, &state, &outer_plane, solidcraft_sketch::LinkKind::Project, &outer_anchor).unwrap();
-    let mut linked = solidcraft_sketch::Sketch::new();
-    let link = linked.add_link(solidcraft_sketch::LinkKind::Project, projected.source, &projected.geom).unwrap();
+    let projected = crate::project::resolve_anchored_face(&doc, &state, &outer_plane, orbe_sketch::LinkKind::Project, &outer_anchor).unwrap();
+    let mut linked = orbe_sketch::Sketch::new();
+    let link = linked.add_link(orbe_sketch::LinkKind::Project, projected.source, &projected.geom).unwrap();
     assert!(!linked.update_link(&link, &projected.geom).unwrap());
     let inner_index = face_index(body, true);
     let inner = doc.strong_face_target(body, inner_index, Vec3::default()).unwrap();
@@ -100,7 +100,7 @@ fn shell_planar_anchor_rebuild_cold_geometry_and_missing_source_errors() {
     let picked = body.body.face_plane(inner_index).unwrap();
     assert!((picked.origin.x - 18.).abs() < 1e-8);
     let anchor = doc.capture_face_anchor(body, inner_index, &picked, &[], 0, &[]).unwrap();
-    let mut sketch = solidcraft_sketch::Sketch::new();
+    let mut sketch = orbe_sketch::Sketch::new();
     let points: Vec<_> =
         [(2., 2.), (4., 2.), (4., 4.), (2., 4.)].into_iter().map(|(x, y)| sketch.add_point(Vec2::new(x, y), None).unwrap()).collect();
     for edge in 0..4 {
@@ -137,11 +137,11 @@ fn shell_planar_anchor_rebuild_cold_geometry_and_missing_source_errors() {
     let plane = doc.resolve_face_anchor(&anchor, 0, &changed).unwrap();
     assert!((plane.origin.x - 27.).abs() < 1e-8);
     let after = changed.bodies.iter().find(|body| body.feature == boss).unwrap().mesh().bounds();
-    assert!((solidcraft_kernel::measure(&changed.bodies.iter().find(|body| body.feature == boss).unwrap().body).unwrap().volume - 8.).abs() < 1e-8);
+    assert!((orbe_kernel::measure(&changed.bodies.iter().find(|body| body.feature == boss).unwrap().body).unwrap().volume - 8.).abs() < 1e-8);
     assert!((doc.resolve_face_anchor(&outer_anchor, 0, &changed).unwrap().origin.x - 30.).abs() < 1e-8);
     let changed_outer_plane = doc.resolve_face_anchor(&outer_anchor, 0, &changed).unwrap();
     let refreshed =
-        crate::project::resolve_anchored_face(&doc, &changed, &changed_outer_plane, solidcraft_sketch::LinkKind::Project, &outer_anchor).unwrap();
+        crate::project::resolve_anchored_face(&doc, &changed, &changed_outer_plane, orbe_sketch::LinkKind::Project, &outer_anchor).unwrap();
     assert!(!linked.update_link(&link, &refreshed.geom).unwrap(), "same exterior boundary must retain projected IDs");
     assert!((after.min.x - before.min.x - 9.).abs() < 1e-8, "{before:?} -> {after:?}");
     assert!((after.max.x - before.max.x - 9.).abs() < 1e-8, "{before:?} -> {after:?}");
@@ -174,11 +174,11 @@ fn shell_planar_anchor_rebuild_cold_geometry_and_missing_source_errors() {
 fn shell_planar_format13_keeps_v12_documents_and_refuses_future() {
     let (doc, _, _) = shell_document();
     let mut legacy: serde_json::Value = serde_json::from_str(&doc.to_json()).unwrap();
-    legacy["format"] = json!("solidcraft/12");
+    legacy["format"] = json!("orbe/12");
     let loaded = crate::format::read(&legacy.to_string()).unwrap();
     let mut current: serde_json::Value = serde_json::from_str(&loaded.to_json()).unwrap();
     assert_eq!(current["format"], crate::format::format_string(crate::format::FORMAT));
-    current["format"] = json!("solidcraft/12");
+    current["format"] = json!("orbe/12");
     crate::format::pieces_in_shell_order(&mut legacy["features"]);
     for f in legacy["features"].as_array_mut().into_iter().flatten() {
         f["kernel_piece_order"] = json!(true);
@@ -204,7 +204,7 @@ fn regularized_shell_keeps_legacy_and_explicit_single_face_projections_closed() 
             let body = state.body("Case").unwrap();
             let index = face_index(body, false);
             let mesh = body.mesh();
-            assert_eq!(body.body.face_sources().unwrap().iter().filter(|source|matches!(source,Some(solidcraft_kernel::FaceSource::ShellPlanar {inner:false,source,..}) if matches!(source.as_ref(),solidcraft_kernel::FaceSource::Box {axis:0,high:true,..}))).count(),1,"no physical outer-wall strip face may remain");
+            assert_eq!(body.body.face_sources().unwrap().iter().filter(|source|matches!(source,Some(orbe_kernel::FaceSource::ShellPlanar {inner:false,source,..}) if matches!(source.as_ref(),orbe_kernel::FaceSource::Box {axis:0,high:true,..}))).count(),1,"no physical outer-wall strip face may remain");
             let plane = body.body.face_plane(index).unwrap();
             let point = mesh
                 .triangles
@@ -213,13 +213,13 @@ fn regularized_shell_keeps_legacy_and_explicit_single_face_projections_closed() 
                 .find_map(|(tri, face)| (*face as usize == index).then(|| mesh.tri(tri)).flatten())
                 .map(|[a, b, c]| (a + b + c) / 3.)
                 .unwrap();
-            let source = solidcraft_sketch::LinkSource::Face { body: "Case".into(), at: point };
+            let source = orbe_sketch::LinkSource::Face { body: "Case".into(), at: point };
             let (values, _) = doc.param_values();
-            let legacy = crate::project::resolve(&doc, &values, &state, &plane, solidcraft_sketch::LinkKind::Project, &source).unwrap();
+            let legacy = crate::project::resolve(&doc, &values, &state, &plane, orbe_sketch::LinkKind::Project, &source).unwrap();
             let explicit = crate::project::resolve_face_indices(
                 &state,
                 &plane,
-                solidcraft_sketch::LinkKind::Project,
+                orbe_sketch::LinkKind::Project,
                 "Case",
                 &[index],
                 &Default::default(),
@@ -228,8 +228,8 @@ fn regularized_shell_keeps_legacy_and_explicit_single_face_projections_closed() 
             .unwrap();
             assert_eq!(legacy.geom, explicit.geom);
             assert_eq!(explicit.geom.len(), 4, "raw planar piece keeps all four edges");
-            let mut sketch = solidcraft_sketch::Sketch::new();
-            let link = sketch.add_link(solidcraft_sketch::LinkKind::Project, source, &legacy.geom).unwrap();
+            let mut sketch = orbe_sketch::Sketch::new();
+            let link = sketch.add_link(orbe_sketch::LinkKind::Project, source, &legacy.geom).unwrap();
             sketch.links[0].face_name = Some(crate::naming::face_names(body)[index].clone());
             let warnings = crate::project::refresh_links(&doc, &values, &state, &plane, &mut sketch).unwrap();
             assert!(warnings.is_empty(), "{warnings:?}");
@@ -256,13 +256,13 @@ fn saved_former_strip_projection_asks_for_its_face_again_without_expanding_healt
     assert_eq!(crate::naming::face_name_at_body(body, Vec3::new(20., 6., 1.)).as_deref(), Some(stem.as_str()), "the shelled wall is one face");
     // What the builds before format 14 saved for that piece: its number by centroid order.
     let former = format!("{stem}#1");
-    let mut sketch = solidcraft_sketch::Sketch::new();
+    let mut sketch = orbe_sketch::Sketch::new();
     let corners = [Vec2::new(0., 0.), Vec2::new(12., 0.), Vec2::new(12., 2.), Vec2::new(0., 2.)];
-    let geometry: Vec<_> = (0..4).map(|i| solidcraft_sketch::LinkGeom::Line(corners[i], corners[(i + 1) % 4])).collect();
+    let geometry: Vec<_> = (0..4).map(|i| orbe_sketch::LinkGeom::Line(corners[i], corners[(i + 1) % 4])).collect();
     sketch
         .add_link(
-            solidcraft_sketch::LinkKind::Project,
-            solidcraft_sketch::LinkSource::Face { body: "Case".into(), at: Vec3::new(20., 6., 1.) },
+            orbe_sketch::LinkKind::Project,
+            orbe_sketch::LinkSource::Face { body: "Case".into(), at: Vec3::new(20., 6., 1.) },
             &geometry,
         )
         .unwrap();
@@ -287,7 +287,7 @@ fn saved_former_strip_projection_asks_for_its_face_again_without_expanding_healt
         )
         .unwrap();
     let mut legacy: serde_json::Value = serde_json::from_str(&doc.to_json()).unwrap();
-    legacy["format"] = json!("solidcraft/12");
+    legacy["format"] = json!("orbe/12");
     let mut doc = crate::format::read(&legacy.to_string()).unwrap();
     for width in [20., 30.] {
         doc.set_param("width", &width.to_string(), Some("mm"), None).unwrap();
@@ -310,7 +310,7 @@ fn saved_former_strip_projection_asks_for_its_face_again_without_expanding_healt
 
 #[test]
 fn saved_curved_strip_projection_is_named_lost_after_exact_wall_coalescence() {
-    use solidcraft_sketch::{LinkKind, LinkSource, Sketch};
+    use orbe_sketch::{LinkKind, LinkSource, Sketch};
     let mut doc = Document::new("saved curved strip");
     doc.set_param("width", "80", Some("mm"), None).unwrap();
     doc.set_param("wall", "2", Some("mm"), None).unwrap();
@@ -360,12 +360,12 @@ fn saved_curved_strip_projection_is_named_lost_after_exact_wall_coalescence() {
     let reference = former.clone();
     let source = LinkSource::Face { body: "Case".into(), at };
     let (a, b, c, d) = (Vec2::new(24., 0.), Vec2::new(30., 0.), Vec2::new(30., 2.), Vec2::new(24., 2.));
-    let geometry: Vec<_> = [(a, b), (b, c), (c, d), (d, a)].into_iter().map(|(p, q)| solidcraft_sketch::LinkGeom::Line(p, q)).collect();
+    let geometry: Vec<_> = [(a, b), (b, c), (c, d), (d, a)].into_iter().map(|(p, q)| orbe_sketch::LinkGeom::Line(p, q)).collect();
     let mut sketch = Sketch::new();
     sketch.add_link(LinkKind::Project, source, &geometry).unwrap();
     sketch.links[0].face_name = Some(former);
     let sk = doc
-        .add_feature(FeatureKind::Sketch { plane: PlaneRef::Custom { plane: solidcore_record::Plane::YZ }, sketch }, Some("Saved corner strip"))
+        .add_feature(FeatureKind::Sketch { plane: PlaneRef::Custom { plane: orbecore_record::Plane::YZ }, sketch }, Some("Saved corner strip"))
         .unwrap();
     let boss = doc
         .add_feature(
@@ -405,7 +405,7 @@ fn saved_curved_strip_projection_is_named_lost_after_exact_wall_coalescence() {
 
 #[test]
 fn saved_stepped_tab_cut_piece_projection_is_named_lost_without_expanding_material() {
-    use solidcraft_sketch::{LinkKind, LinkSource, Sketch};
+    use orbe_sketch::{LinkKind, LinkSource, Sketch};
     let mut doc = Document::new("public stepped tab case");
     doc.set_param("length", "40", Some("mm"), None).unwrap();
     doc.set_param("wall", "2", Some("mm"), None).unwrap();
@@ -461,7 +461,7 @@ fn saved_stepped_tab_cut_piece_projection_is_named_lost_without_expanding_materi
     // the patch y 10..20, z 0..20 by its piece name. The kernel leaves the wall one face now: the
     // patch is only that saved name and its rectangle on YZ.
     let at = Vec3::new(0., 15., 1.);
-    let plane = solidcore_record::Plane::YZ;
+    let plane = orbecore_record::Plane::YZ;
     let current_state = model.state();
     let current = current_state.body("Case").unwrap();
     let stem = crate::naming::face_name_at_body(current, at).unwrap();
@@ -474,13 +474,13 @@ fn saved_stepped_tab_cut_piece_projection_is_named_lost_without_expanding_materi
     assert!(
         matches!(
             current.body.face_sources().and_then(|sources| sources.get(merged)).cloned().flatten(),
-            Some(solidcraft_kernel::FaceSource::Box { axis: 0, high: false, .. })
+            Some(orbe_kernel::FaceSource::Box { axis: 0, high: false, .. })
         ),
         "the merged wall carries its exact construction identity"
     );
     assert!(!current_names.contains(&former));
     let corners = [Vec2::new(10., 0.), Vec2::new(20., 0.), Vec2::new(20., 20.), Vec2::new(10., 20.)];
-    let geometry: Vec<_> = (0..4).map(|i| solidcraft_sketch::LinkGeom::Line(corners[i], corners[(i + 1) % 4])).collect();
+    let geometry: Vec<_> = (0..4).map(|i| orbe_sketch::LinkGeom::Line(corners[i], corners[(i + 1) % 4])).collect();
     let mut sketch = Sketch::new();
     sketch.add_link(LinkKind::Project, LinkSource::Face { body: "Case".into(), at }, &geometry).unwrap();
     sketch.links[0].face_name = Some(former.clone());
@@ -520,7 +520,7 @@ fn saved_stepped_tab_cut_piece_projection_is_named_lost_without_expanding_materi
             assert!(state.bodies.iter().all(|b| b.feature != material), "saved 10 x 20 patch must not become the 30 x 20 wall");
             let case = state.body("Case").unwrap();
             let expected = length * 30. * 20. + 8. * 10. * 8. - (length - 2. * wall) * (30. - 2. * wall) * (20. - wall);
-            assert!((solidcraft_kernel::measure(&case.body).unwrap().volume - expected).abs() < 1e-6);
+            assert!((orbe_kernel::measure(&case.body).unwrap().volume - expected).abs() < 1e-6);
         }
     }
 }

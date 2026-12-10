@@ -51,7 +51,7 @@ use context::Context;
 
 use crate::{ControlRequest, SolveApp};
 use backend::{ChatBackend, Event, PermissionOption, PromptPart, ToolStatus};
-use solidcraft_ui_text::{format as trf, tr};
+use orbe_ui_text::{format as trf, tr};
 
 pub(crate) use panel::finish_shared;
 pub(crate) use panel::owns_keyboard_input;
@@ -205,7 +205,7 @@ fn decode_picture(bytes: &[u8]) -> Option<egui::ColorImage> {
     limits.max_image_height = Some(20_000);
     limits.max_alloc = Some(1 << 30);
     reader.limits(limits);
-    let rgba = solidcraft_engine::upright_image::decode_upright(reader).ok()?.0.to_rgba8();
+    let rgba = orbe_engine::upright_image::decode_upright(reader).ok()?.0.to_rgba8();
     let size = [usize::try_from(rgba.width()).ok()?, usize::try_from(rgba.height()).ok()?];
     Some(egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()))
 }
@@ -337,21 +337,21 @@ pub enum Item {
 #[derive(Clone, Debug)]
 pub struct UndoMark {
     depth: usize,
-    top: Option<Box<solidcraft_engine::Snapshot>>,
+    top: Option<Box<orbe_engine::Snapshot>>,
 }
 
 impl UndoMark {
-    pub fn of(undo: &[solidcraft_engine::Snapshot]) -> Self {
+    pub fn of(undo: &[orbe_engine::Snapshot]) -> Self {
         UndoMark { depth: undo.len(), top: undo.last().cloned().map(Box::new) }
     }
 
     /// `undo` as it is now, as the chat keeps it.
-    pub fn revision(undo: &[solidcraft_engine::Snapshot]) -> Revision {
+    pub fn revision(undo: &[orbe_engine::Snapshot]) -> Revision {
         Revision::of(&Arc::new(Self::of(undo)))
     }
 
     /// Whether `undo` is still as it was when marked.
-    pub fn is_at(&self, undo: &[solidcraft_engine::Snapshot]) -> bool {
+    pub fn is_at(&self, undo: &[orbe_engine::Snapshot]) -> bool {
         self.depth == undo.len()
             && match (&self.top, undo.last()) {
                 (Some(a), Some(b)) => same_step(a, b),
@@ -360,12 +360,12 @@ impl UndoMark {
     }
 
     /// Whether `mark` ([`UndoMark::revision`]) is where `undo` is now.
-    fn reached(mark: &Revision, undo: &[solidcraft_engine::Snapshot]) -> bool {
+    fn reached(mark: &Revision, undo: &[orbe_engine::Snapshot]) -> bool {
         mark.get::<UndoMark>().is_some_and(|m| m.is_at(undo))
     }
 
     /// The history a message's changes in `items` left, while `undo` is still there.
-    pub(crate) fn current(items: &[Item], undo: &[solidcraft_engine::Snapshot]) -> Option<Revision> {
+    pub(crate) fn current(items: &[Item], undo: &[orbe_engine::Snapshot]) -> Option<Revision> {
         items.iter().rev().find_map(|item| match item {
             Item::Changes { history, undone: false, .. } if Self::reached(history, undo) => Some(history.clone()),
             _ => None,
@@ -373,7 +373,7 @@ impl UndoMark {
     }
 }
 
-fn same_step(a: &solidcraft_engine::Snapshot, b: &solidcraft_engine::Snapshot) -> bool {
+fn same_step(a: &orbe_engine::Snapshot, b: &orbe_engine::Snapshot) -> bool {
     Arc::ptr_eq(&a.doc, &b.doc)
         && a.label == b.label
         && a.section == b.section
@@ -518,15 +518,15 @@ pub struct AgentChat {
     pub attach_selection: OnByDefault,
     /// How many things the current selection is by clicks, kept while the selection and the design
     /// stay as they are: (the selection, the design's address, the count).
-    selected_count: Option<(Vec<solidcraft_engine::Sel>, usize, usize)>,
+    selected_count: Option<(Vec<orbe_engine::Sel>, usize, usize)>,
     /// What the chip under the pointer stands for, lit up in the model while the pointer is on it.
-    pub hover: Vec<solidcraft_engine::Sel>,
+    pub hover: Vec<orbe_engine::Sel>,
     /// The pill or chip the pointer is on, as the panel saw it while drawing; the host lights what
     /// it stands for after the draw ([`light_hovered`]).
     pub hovered: Option<panel::Hovered>,
     /// What was lit last, and for which entries in which design (a hash): the pointer resting on a
     /// pill asks every frame.
-    lit_cache: Option<(u64, Vec<solidcraft_engine::Sel>)>,
+    lit_cache: Option<(u64, Vec<orbe_engine::Sel>)>,
     pub gone: Gone,
     /// Counts up whenever chips are added, removed or the conversation shifts: the flags in
     /// [`Gone`] are worked out again.
@@ -632,7 +632,7 @@ pub struct AgentChat {
     /// with a shared conversation informs the agent on its next turn (#16282).
     seen_design: Option<Box<(u64, String, Option<String>)>>,
     tools_available: Option<bool>,
-    /// The agent was started with OrbeCad's tools (solidcraft-cli and the control port were
+    /// The agent was started with OrbeCad's tools (orbe-cli and the control port were
     /// both there): if they are still unavailable, they failed to start, not to be found.
     tools_bridged: bool,
     /// The latest completed turn's notice; older notices remain in the transcript.
@@ -738,7 +738,7 @@ impl AgentChat {
         self.drop_rect = None;
     }
 
-    pub(crate) fn disconnect_document(&mut self, session: &mut solidcraft_engine::Session, wait: bool) {
+    pub(crate) fn disconnect_document(&mut self, session: &mut orbe_engine::Session, wait: bool) {
         finish_turn(self, session);
         self.clear_config();
         self.stop_backend(wait);
@@ -747,7 +747,7 @@ impl AgentChat {
         }
     }
 
-    pub(crate) fn disconnect_endpoint(&mut self, session: &mut solidcraft_engine::Session, id: &str) {
+    pub(crate) fn disconnect_endpoint(&mut self, session: &mut orbe_engine::Session, id: &str) {
         #[cfg(not(target_arch = "wasm32"))]
         settings::forget_card_listing(&mut self.settings, id);
         if self.running_id == id {
@@ -813,11 +813,11 @@ impl AgentChat {
         job: impl FnOnce() -> std::result::Result<attach::Attachment, String> + Send + 'static,
     ) -> std::result::Result<String, String> {
         let (tx, rx) = std::sync::mpsc::channel();
-        let language = solidcraft_ui_text::language();
+        let language = orbe_ui_text::language();
         std::thread::Builder::new()
             .name("chat-file".into())
             .spawn(move || {
-                let _language = solidcraft_ui_text::scope(language);
+                let _language = orbe_ui_text::scope(language);
                 let _ = tx.send(job());
             })
             .map_err(|e| trf("ui.agent_chat_file_error", &[("name", &name), ("error", &e.to_string())]))?;
@@ -835,13 +835,13 @@ impl AgentChat {
     pub fn state(&self) -> State {
         self.state.unwrap_or(State::Off)
     }
-    /// The agent is ready but was started without OrbeCad's tools (no `solidcraft-cli` was
+    /// The agent is ready but was started without OrbeCad's tools (no `orbe-cli` was
     /// found, or no control port), so no reply can read or change the design (#12283).
     pub(crate) fn without_design(&self) -> bool {
         self.state() == State::Ready && self.tools_available == Some(false)
     }
     /// Why [`Self::without_design`], and what to do about it: the chat's endpoint did not start,
-    /// `solidcraft-cli` was not found (as the notice `connect` posts says), or it was found but
+    /// `orbe-cli` was not found (as the notice `connect` posts says), or it was found but
     /// its tools did not start (an endpoint agent whose MCP start failed; the error is in the chat).
     pub(crate) fn no_design_hint(&self) -> &'static str {
         if self.tools_port.is_none() {
@@ -1268,26 +1268,26 @@ pub(crate) fn assistant_tip(app: &SolveApp, mark: AssistantMark) -> String {
     }
 }
 
-/// `solidcraft-cli` next to this program, else on the search path.
+/// `orbe-cli` next to this program, else on the search path.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn find_cli() -> Option<std::path::PathBuf> {
-    let name = if cfg!(windows) { "solidcraft-cli.exe" } else { "solidcraft-cli" };
-    if let Some(p) = solidcraft_engine::geom::env::var("CLI").map(std::path::PathBuf::from).filter(|p| p.is_file()) {
+    let name = if cfg!(windows) { "orbe-cli.exe" } else { "orbe-cli" };
+    if let Some(p) = orbe_engine::geom::env::var("CLI").map(std::path::PathBuf::from).filter(|p| p.is_file()) {
         return Some(p);
     }
     std::env::current_exe()
         .ok()
         .and_then(|e| e.parent().map(|d| d.join(name)))
         .filter(|p| p.is_file())
-        .or_else(|| discover::find_in("solidcraft-cli", &discover::search_dirs()))
+        .or_else(|| discover::find_in("orbe-cli", &discover::search_dirs()))
 }
 
 /// The agent's working folder: an empty folder of OrbeCad's own, so an agent's own file tools
 /// (where it has them) see nothing of the user's.
 fn working_dir() -> std::path::PathBuf {
-    let d = solidcraft_engine::recovery::data_dir()
+    let d = orbe_engine::recovery::data_dir()
         .map(|d| d.join("agent-chat").join("work"))
-        .unwrap_or_else(|| std::env::temp_dir().join("solidcraft-agent-chat"));
+        .unwrap_or_else(|| std::env::temp_dir().join("orbe-agent-chat"));
     #[cfg(not(target_arch = "wasm32"))]
     let _ = std::fs::create_dir_all(&d);
     d
@@ -1592,8 +1592,8 @@ const CHANGED_ITEMS: usize = 12;
 /// changed it by hand in between (#10854). Names the parameters and features that changed and
 /// where the History marker went, so the agent reads the design again instead of reusing
 /// positions and picks from before.
-fn changed_note(seen: &solidcraft_engine::doc::Document, now: &solidcraft_engine::doc::Document) -> Option<String> {
-    use solidcraft_engine::doc::Feature;
+fn changed_note(seen: &orbe_engine::doc::Document, now: &orbe_engine::doc::Document) -> Option<String> {
+    use orbe_engine::doc::Feature;
     use std::collections::HashMap;
     if seen == now {
         return None;
@@ -1681,7 +1681,7 @@ pub fn refresh_gone(app: &mut SolveApp) {
 }
 
 /// What the chip under the pointer stands for, to light up in the model.
-pub fn hovered_chip(app: &SolveApp) -> &[solidcraft_engine::Sel] {
+pub fn hovered_chip(app: &SolveApp) -> &[orbe_engine::Sel] {
     &app.agent_chat.hover
 }
 
@@ -1722,10 +1722,10 @@ pub fn light_hovered(app: &mut SolveApp) {
 /// Worked out again only when the design or the entries change (`cache` keeps the last answer):
 /// while the pointer rests on a pill this is asked every frame.
 pub(crate) fn lit<'a>(
-    cache: &mut Option<(u64, Vec<solidcraft_engine::Sel>)>,
-    session: &solidcraft_engine::Session,
+    cache: &mut Option<(u64, Vec<orbe_engine::Sel>)>,
+    session: &orbe_engine::Session,
     entries: impl Iterator<Item = &'a context::Entry>,
-) -> Vec<solidcraft_engine::Sel> {
+) -> Vec<orbe_engine::Sel> {
     use std::hash::{Hash, Hasher};
     let entries: Vec<&context::Entry> = entries.collect();
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -1743,7 +1743,7 @@ pub(crate) fn lit<'a>(
         return sels.clone();
     }
     let mut names = context::NameCache::new();
-    let sels: Vec<solidcraft_engine::Sel> = entries.iter().flat_map(|e| context::current_sels(session, e, &mut names)).collect();
+    let sels: Vec<orbe_engine::Sel> = entries.iter().flat_map(|e| context::current_sels(session, e, &mut names)).collect();
     *cache = Some((key, sels.clone()));
     sels
 }
@@ -1778,7 +1778,7 @@ pub fn start_pick(app: &mut SolveApp, at: Option<usize>) {
 /// The picker's OK: what its inputs hold becomes a pill in the box, where the pick was started.
 /// Nothing picked, nothing added.
 pub(crate) fn pick_done(app: &mut SolveApp, d: &crate::dialogs::Dialog) -> Result<(), String> {
-    let mut picked: Vec<solidcraft_engine::Sel> = Vec::new();
+    let mut picked: Vec<orbe_engine::Sel> = Vec::new();
     for sel in d.inputs.iter().flat_map(|i| i.items.iter()) {
         if !picked.contains(sel) {
             picked.push(sel.clone());
@@ -2079,7 +2079,7 @@ fn start_turn_with(app: &mut SolveApp, text: String, image: bool, at: Option<usi
         app.agent_chat
             .seen
             .as_ref()
-            .and_then(Revision::get::<solidcraft_engine::doc::Document>)
+            .and_then(Revision::get::<orbe_engine::doc::Document>)
             .and_then(|seen| changed_note(&seen, &app.session.doc))
     };
     let notes: Vec<&str> = note.into_iter().chain(changed.as_deref()).collect();
@@ -2334,7 +2334,7 @@ fn approve_with(app: &mut SolveApp, id: u64, allow: bool, why: &str) {
     if allow {
         app.control_held.push_back(h.req);
     } else {
-        let _ = h.req.reply.send(json!({"ok": false, "error": format!("{} {why}", solidcraft_control::NOT_RUN)}));
+        let _ = h.req.reply.send(json!({"ok": false, "error": format!("{} {why}", orbe_control::NOT_RUN)}));
     }
 }
 
@@ -2362,7 +2362,7 @@ fn end_turn(app: &mut SolveApp) {
     finish_turn(&mut app.agent_chat, &mut app.session);
 }
 
-fn finish_turn(chat: &mut AgentChat, session: &mut solidcraft_engine::Session) {
+fn finish_turn(chat: &mut AgentChat, session: &mut orbe_engine::Session) {
     let Some(turn) = chat.turn.take() else { return };
     turn.active.store(false, std::sync::atomic::Ordering::Relaxed);
     let steps = merge_turn(&mut session.undo, &turn);
@@ -2400,8 +2400,8 @@ fn finish_turn(chat: &mut AgentChat, session: &mut solidcraft_engine::Session) {
 
 /// [`merge_undo`] of `turn`'s steps: the design and history it began on come back from its
 /// revisions.
-fn merge_turn(undo: &mut Vec<solidcraft_engine::Snapshot>, turn: &Turn) -> usize {
-    let (Some(start_doc), Some(start)) = (turn.start.get::<solidcraft_engine::doc::Document>(), turn.start_undo.get::<UndoMark>()) else {
+fn merge_turn(undo: &mut Vec<orbe_engine::Snapshot>, turn: &Turn) -> usize {
+    let (Some(start_doc), Some(start)) = (turn.start.get::<orbe_engine::doc::Document>(), turn.start_undo.get::<UndoMark>()) else {
         return 0;
     };
     merge_undo(undo, &start_doc, &start, &trf("ui.agent_chat_undo_label", &[("message", &turn.label)]))
@@ -2411,8 +2411,8 @@ fn merge_turn(undo: &mut Vec<solidcraft_engine::Snapshot>, turn: &Turn) -> usize
 /// `label`; how many steps it took in (0: none were made, the history no longer reaches that far, or
 /// they changed several parts of the design, whose steps are each undone in their own part).
 pub(crate) fn merge_undo(
-    undo: &mut Vec<solidcraft_engine::Snapshot>,
-    start_doc: &Arc<solidcraft_engine::doc::Document>,
+    undo: &mut Vec<orbe_engine::Snapshot>,
+    start_doc: &Arc<orbe_engine::doc::Document>,
     start: &UndoMark,
     label: &str,
 ) -> usize {
@@ -3111,15 +3111,15 @@ pub fn control(app: &mut SolveApp, ctx: &egui::Context, p: &Value) -> Result<Val
         app.preferences.agent_chat_popped = w;
     }
     let side = match p.get("side").and_then(Value::as_str) {
-        Some("left") => Some(solidcraft_engine::panels::Zone::Left),
-        Some("right") => Some(solidcraft_engine::panels::Zone::Right),
+        Some("left") => Some(orbe_engine::panels::Zone::Left),
+        Some("right") => Some(orbe_engine::panels::Zone::Right),
         Some(_) => return Err("side must be left or right".into()),
         None => None,
     };
     let width = p.get("width").and_then(Value::as_f64).filter(|width| width.is_finite()).map(|width| width as f32);
     let collapsed = p.get("minimized").and_then(Value::as_bool);
     if (side.is_some() || width.is_some() || collapsed.is_some()) && !app.preferences.agent_chat_popped {
-        crate::panel_runtime::place_assistant(app, side, width, collapsed).map_err(solidcraft_engine::panels::commands::error_text)?;
+        crate::panel_runtime::place_assistant(app, side, width, collapsed).map_err(orbe_engine::panels::commands::error_text)?;
     }
     if let Some(path) = p.get("attach").and_then(Value::as_str) {
         attach_path(app, path)?;

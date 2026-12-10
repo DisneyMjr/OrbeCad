@@ -20,8 +20,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::brep::Brep as Record;
-use solidcraft_smlib::CheckLevel;
+use orbecore_record::brep::Brep as Record;
+use orbe_smlib::CheckLevel;
 
 use crate::body::Body;
 use crate::{KernelError, Result};
@@ -149,23 +149,23 @@ pub(crate) enum Checked {
 /// at the end is the step's own, of the result the step made.
 #[derive(Debug)]
 pub(crate) struct Unchecked {
-    record: std::sync::Weak<solidcore_record::brep::Brep>,
+    record: std::sync::Weak<orbecore_record::brep::Brep>,
     /// The step, as its own refusal names it (`SMLib fillet`).
     what: String,
     how: Checked,
     /// The result, with the records of the bodies the step combined (to name one that already
     /// fails the check): let go together once the check takes them.
-    result: std::sync::Mutex<Option<(solidcraft_smlib::Brep, Vec<Arc<Record>>)>>,
+    result: std::sync::Mutex<Option<(orbe_smlib::Brep, Vec<Arc<Record>>)>>,
 }
 
 impl Unchecked {
-    pub(crate) fn new(record: &Arc<Record>, what: &str, how: Checked, result: solidcraft_smlib::Brep, operands: &[&Body]) -> Unchecked {
+    pub(crate) fn new(record: &Arc<Record>, what: &str, how: Checked, result: orbe_smlib::Brep, operands: &[&Body]) -> Unchecked {
         let operands = operands.iter().map(|b| b.record.arc().clone()).collect();
         Unchecked { record: Arc::downgrade(record), what: what.to_string(), how, result: std::sync::Mutex::new(Some((result, operands))) }
     }
 
     /// The step's result and its operands, taken (once), when this is `record`'s.
-    fn take(&self, record: &Arc<solidcore_record::brep::Brep>) -> Option<(solidcraft_smlib::Brep, Vec<Arc<Record>>)> {
+    fn take(&self, record: &Arc<orbecore_record::brep::Brep>) -> Option<(orbe_smlib::Brep, Vec<Arc<Record>>)> {
         if !std::ptr::eq(self.record.as_ptr(), Arc::as_ptr(record)) {
             return None;
         }
@@ -174,9 +174,9 @@ impl Unchecked {
 }
 
 /// SMLib's full check of `r` as a step takes it (`how`): the check's report.
-pub(crate) fn check_result(r: &solidcraft_smlib::Brep, how: Checked) -> std::result::Result<solidcraft_smlib::CheckReport, String> {
+pub(crate) fn check_result(r: &orbe_smlib::Brep, how: Checked) -> std::result::Result<orbe_smlib::CheckReport, String> {
     let check = match separate(r, how)? {
-        Some(record) => solidcraft_smlib::Brep::from_record(&record, true).map_err(|e| format!("the separate solids: {e}"))?.check(CheckLevel::All),
+        Some(record) => orbe_smlib::Brep::from_record(&record, true).map_err(|e| format!("the separate solids: {e}"))?.check(CheckLevel::All),
         None => r.check(CheckLevel::All),
     };
     check.map_err(|e| format!("check: {e}"))
@@ -184,7 +184,7 @@ pub(crate) fn check_result(r: &solidcraft_smlib::Brep, how: Checked) -> std::res
 
 /// The record of the separate solids a boolean's result `r` exports to where it is not one
 /// manifold solid ([`Checked::Combined`]), which its check takes; `None`: `r` is checked as it is.
-fn separate(r: &solidcraft_smlib::Brep, how: Checked) -> std::result::Result<Option<Record>, String> {
+fn separate(r: &orbe_smlib::Brep, how: Checked) -> std::result::Result<Option<Record>, String> {
     let split = matches!(how, Checked::Combined) && !r.is_manifold_solid().map_err(|e| format!("check: {e}"))?;
     split.then(|| r.to_native().map_err(|e| format!("export: {e}"))).transpose()
 }
@@ -192,7 +192,7 @@ fn separate(r: &solidcraft_smlib::Brep, how: Checked) -> std::result::Result<Opt
 /// What a step says of a result SMLib's check refuses, naming the operands (the input of a
 /// blend) whose own check (`checks`, in order) fails or could not run: only when every operand
 /// check succeeds and passes is the refusal reported as result-only.
-pub(crate) fn refuses(checks: impl ExactSizeIterator<Item = solidcraft_smlib::Result<solidcraft_smlib::CheckReport>>) -> String {
+pub(crate) fn refuses(checks: impl ExactSizeIterator<Item = orbe_smlib::Result<orbe_smlib::CheckReport>>) -> String {
     let n = checks.len();
     let name = |i: usize| match n {
         1 => "the input".to_string(),
@@ -241,11 +241,11 @@ pub fn check_kept(body: &Body) -> Result<()> {
 }
 
 /// What [`check_kept`] makes of SMLib's check of what step `what` made of `operands`.
-fn verdict(what: &str, check: std::result::Result<solidcraft_smlib::CheckReport, String>, operands: &[Arc<Record>]) -> Result<()> {
+fn verdict(what: &str, check: std::result::Result<orbe_smlib::CheckReport, String>, operands: &[Arc<Record>]) -> Result<()> {
     match check {
         Ok(c) if c.is_valid() => Ok(()),
         Ok(c) => {
-            let checks = operands.iter().map(|o| solidcraft_smlib::Brep::from_record(o, true).and_then(|s| s.check_owned(CheckLevel::All)));
+            let checks = operands.iter().map(|o| orbe_smlib::Brep::from_record(o, true).and_then(|s| s.check_owned(CheckLevel::All)));
             Err(KernelError::Failed(format!("{what}: {}: {c}", refuses(checks))))
         }
         Err(e) => Err(KernelError::Failed(format!("{what}: {e}"))),
@@ -257,14 +257,14 @@ fn verdict(what: &str, check: std::result::Result<solidcraft_smlib::CheckReport,
 /// outright: [`Body::smlib_refusal`] says why). A check that cannot run is the error why.
 ///
 /// The check runs on a copy of the body's SMLib form, which it owns, so the token over this
-/// thread's work stops it ([`solidcraft_smlib::Brep::check_owned`]), as it stops a feature's
+/// thread's work stops it ([`orbe_smlib::Brep::check_owned`]), as it stops a feature's
 /// detached check ([`KeptCheck`]): an import stopped part way stops in the check too.
 pub fn failing_check(body: &Body) -> Result<Option<CheckFailure>> {
     if body.is_mesh() || body.smlib_refusal().is_some() {
         return Ok(None);
     }
     let copy = body.smlib()?.try_clone().map_err(|e| KernelError::smlib("SMLib copy", e))?;
-    let check = copy.check_owned(solidcraft_smlib::CheckLevel::All).map_err(|e| KernelError::smlib("SMLib's check", e))?;
+    let check = copy.check_owned(orbe_smlib::CheckLevel::All).map_err(|e| KernelError::smlib("SMLib's check", e))?;
     Ok(CheckFailure::of(&check))
 }
 
@@ -297,7 +297,7 @@ pub struct FailedTest {
 
 impl CheckFailure {
     /// The failure `check` reports, `None` when it passes.
-    pub fn of(check: &solidcraft_smlib::CheckReport) -> Option<CheckFailure> {
+    pub fn of(check: &orbe_smlib::CheckReport) -> Option<CheckFailure> {
         if check.is_valid() {
             return None;
         }
@@ -343,12 +343,12 @@ impl std::fmt::Display for CheckFailure {
 }
 
 /// [`check_result`] of a step's result nobody else reads, which it takes: the token over this
-/// thread's work stops it ([`solidcraft_smlib::Brep::check_owned`]).
-fn check_result_owned(r: solidcraft_smlib::Brep, how: Checked) -> std::result::Result<solidcraft_smlib::CheckReport, String> {
+/// thread's work stops it ([`orbe_smlib::Brep::check_owned`]).
+fn check_result_owned(r: orbe_smlib::Brep, how: Checked) -> std::result::Result<orbe_smlib::CheckReport, String> {
     let check = match separate(&r, how)? {
         Some(record) => {
             drop(r);
-            solidcraft_smlib::Brep::from_record(&record, true).map_err(|e| format!("the separate solids: {e}"))?.check_owned(CheckLevel::All)
+            orbe_smlib::Brep::from_record(&record, true).map_err(|e| format!("the separate solids: {e}"))?.check_owned(CheckLevel::All)
         }
         None => r.check_owned(CheckLevel::All),
     };
@@ -357,22 +357,22 @@ fn check_result_owned(r: solidcraft_smlib::Brep, how: Checked) -> std::result::R
 
 /// [`check_kept`] of a body, ready to run on another thread ([`detach_kept`]), under the token
 /// of the work that detached it: stopping that work stops the check too.
-pub struct KeptCheck(Kept, Option<solidcraft_smlib::stop::Stop>);
+pub struct KeptCheck(Kept, Option<orbe_smlib::stop::Stop>);
 
 enum Kept {
     /// A mesh body: nothing to check.
     Nothing,
     /// The step's own result, taken from the body.
-    Step { what: String, how: Checked, result: solidcraft_smlib::Brep, operands: Vec<Arc<Record>> },
+    Step { what: String, how: Checked, result: orbe_smlib::Brep, operands: Vec<Arc<Record>> },
     /// A copy of the body's SMLib form, made when the check was detached.
-    Copy(Result<solidcraft_smlib::Brep>),
+    Copy(Result<orbe_smlib::Brep>),
 }
 
 /// [`check_kept`] of `body`, detached from it: the step's result is taken now, or the body's SMLib
 /// form is copied now, so the check reads nothing the operations after it use and can run on
 /// another thread beside them ([`KeptCheck::run`]).
 pub fn detach_kept(body: &Body) -> KeptCheck {
-    let stop = solidcraft_smlib::stop::current();
+    let stop = orbe_smlib::stop::current();
     if body.is_mesh() {
         return KeptCheck(Kept::Nothing, stop);
     }
@@ -386,7 +386,7 @@ impl KeptCheck {
     /// The check: [`check_kept`]'s result for the body it was detached from.
     pub fn run(self) -> Result<()> {
         let KeptCheck(kept, stop) = self;
-        solidcraft_smlib::stop::scoped(stop, || kept.run())
+        orbe_smlib::stop::scoped(stop, || kept.run())
     }
 }
 
@@ -418,16 +418,16 @@ mod tests {
     }
 
     /// A check detached under a token runs under it on whatever thread runs it (the feature
-    /// check beside the evaluation): stopping the work stops the check (solidcore#3247).
+    /// check beside the evaluation): stopping the work stops the check (orbecore#3247).
     #[test]
     fn a_detached_check_stops_with_the_work_that_detached_it() {
-        let body = crate::cylinder(solidcore_record::Vec3::new(0.0, 0.0, 0.0), solidcore_record::Vec3::Z, 3.0, 10.0).unwrap();
-        let stop = solidcraft_smlib::stop::Stop::new();
+        let body = crate::cylinder(orbecore_record::Vec3::new(0.0, 0.0, 0.0), orbecore_record::Vec3::Z, 3.0, 10.0).unwrap();
+        let stop = orbe_smlib::stop::Stop::new();
         let detached = stop.within(|| detach_kept(&body));
         stop.stop();
         let r = crate::par::kernel_thread("check").spawn(move || detached.run()).unwrap().join().unwrap();
         assert!(r.as_ref().is_err_and(|e| e.to_string().contains("cancelled")), "{r:?}");
-        let free = solidcraft_smlib::stop::Stop::new();
+        let free = orbe_smlib::stop::Stop::new();
         let detached = free.within(|| detach_kept(&body));
         assert!(detached.run().is_ok(), "a token never stopped changes nothing");
     }
@@ -436,18 +436,18 @@ mod tests {
     /// stopped part way), and it names each test the check failed, at its site, once.
     #[test]
     fn a_failing_check_stops_with_the_work_and_names_each_failed_test() {
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
         let good = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
         let mut record = good.record().clone();
         record.vertices[0].point[2] += 0.5;
         let bad = Body::from_record(record).unwrap();
-        let stop = solidcraft_smlib::stop::Stop::new();
+        let stop = orbe_smlib::stop::Stop::new();
         stop.stop();
         let r = stop.within(|| failing_check(&bad));
         assert!(r.as_ref().is_err_and(|e| e.to_string().contains("cancelled")), "{r:?}");
         // Run again with no token: the body's own SMLib form was not touched by the stopped check.
         let failure = failing_check(&bad).unwrap().expect("the moved corner fails the check");
-        let report = bad.smlib().unwrap().check(solidcraft_smlib::CheckLevel::All).unwrap();
+        let report = bad.smlib().unwrap().check(orbe_smlib::CheckLevel::All).unwrap();
         assert_eq!(failure.failures, report.failures);
         let lines: Vec<&str> = report.text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("AssertValid skipped")).collect();
         assert_eq!(failure.tests.iter().map(|t| t.times).sum::<usize>(), lines.len(), "{}", report.text);
@@ -477,7 +477,7 @@ mod tests {
     /// the operand that already fails the check (#17230), also when the check runs detached.
     #[test]
     fn a_body_the_check_refuses_is_refused_at_the_step_or_at_the_end() {
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
         let good = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
         assert!(check_kept(&good).is_ok());
         let mut record = good.record().clone();
@@ -522,7 +522,7 @@ mod tests {
     /// body's check refuses it; and built under off.
     #[test]
     fn the_offset_steps_on_a_body_the_check_refuses_follow_the_mode() {
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
         let good = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
         let mut record = good.record().clone();
         record.vertices[0].point[2] += 0.05;
@@ -560,8 +560,8 @@ mod tests {
     /// under off.
     #[test]
     fn surface_offset_of_a_face_the_check_refuses_is_made_under_off() {
-        use solidcore_record::Vec3;
-        use solidcore_record::brep::Curve;
+        use orbecore_record::Vec3;
+        use orbecore_record::brep::Curve;
         let good = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
         let mut record = good.record().clone();
         let edge = &mut record.edges[0];
@@ -604,7 +604,7 @@ mod tests {
 
     #[test]
     fn result_only_check_refusal_distinguishes_result_from_operand_and_operation_errors() {
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
 
         let result_only = KernelError::Failed("SMLib boolean: SMLib's check refuses the result: 9 failed tests:\nSmFace::Test #33".into());
         assert!(is_result_only_check_refusal(&result_only));
@@ -635,9 +635,9 @@ mod tests {
 
     #[test]
     fn refuses_marks_operand_check_errors_as_non_result_only() {
-        let valid = || Ok(solidcraft_smlib::CheckReport { failures: 0, text: String::new() });
-        let invalid = || Ok(solidcraft_smlib::CheckReport { failures: 1, text: "SmEdge::Test #1".into() });
-        let check_err = || Err(solidcraft_smlib::Error::Cancelled("check"));
+        let valid = || Ok(orbe_smlib::CheckReport { failures: 0, text: String::new() });
+        let invalid = || Ok(orbe_smlib::CheckReport { failures: 1, text: "SmEdge::Test #1".into() });
+        let check_err = || Err(orbe_smlib::Error::Cancelled("check"));
         let as_kernel_err = |msg: String| KernelError::Failed(format!("SMLib boolean: {msg}: 1 failed test"));
 
         // Both operands checked and valid -> result-only.

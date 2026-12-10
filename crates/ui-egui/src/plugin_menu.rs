@@ -25,8 +25,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::plugin::conditions::{FieldConditions, InputConditions, validate_conditions, visible_values};
+use orbe_engine::Sel;
+use orbe_engine::plugin::conditions::{FieldConditions, InputConditions, validate_conditions, visible_values};
 
 use crate::selection::{Accept, SelInput};
 
@@ -70,7 +70,7 @@ pub(crate) struct State {
     /// The runs waiting in the control queue: each one's request serial and the session it is for.
     pending: Vec<(u64, u64)>,
     /// Trusted folder consent keyed by an internal request serial, never by JSON arguments.
-    folder_consents: std::collections::BTreeMap<u64, solidcraft_engine::plugin::folders::DialogFolders>,
+    folder_consents: std::collections::BTreeMap<u64, orbe_engine::plugin::folders::DialogFolders>,
     panel_pick: Option<PanelPick>,
     panel_runs: Vec<std::sync::mpsc::Receiver<Value>>,
 }
@@ -88,11 +88,11 @@ pub(crate) use crate::plugins::Plugin as Listed;
 struct PanelPick {
     id: u64,
     session: u64,
-    document: Arc<solidcraft_engine::doc::Document>,
+    document: Arc<orbe_engine::doc::Document>,
     plugin: String,
     approval: String,
     entry: String,
-    event: solidcraft_engine::plugin::ui::UiEvent,
+    event: orbe_engine::plugin::ui::UiEvent,
     previous: Option<Sel>,
 }
 
@@ -102,7 +102,7 @@ pub(crate) fn start_panel_picking(
     plugin: String,
     approval: String,
     entry: String,
-    event: solidcraft_engine::plugin::ui::UiEvent,
+    event: orbe_engine::plugin::ui::UiEvent,
 ) {
     if app.tool.is_some() || app.dialog.as_ref().is_some_and(|dialog| !matches!(dialog.kind, crate::dialogs::Kind::PluginPick { .. })) {
         return;
@@ -142,15 +142,15 @@ pub(crate) struct Field {
     pub(crate) kind: Kind,
     /// Installed-family picker for an otherwise ordinary string.
     pub(crate) font: bool,
-    /// A choice's pictures, one package image path (`x-solidcraft-icon`) per option in order;
+    /// A choice's pictures, one package image path (`x-orbe-icon`) per option in order;
     /// empty unless every option names one.
     pub(crate) images: Vec<String>,
     /// Optional package raster per option, including partially illustrated lists.
     pub(crate) swatches: Vec<Option<String>>,
-    /// Optional larger `x-solidcraft-image` path per option. A loaded picture wins over the
+    /// Optional larger `x-orbe-image` path per option. A loaded picture wins over the
     /// option's swatch; the swatch stays as the fallback when the picture does not load.
     pub(crate) pictures: Vec<Option<String>>,
-    /// Whether an option names a larger `x-solidcraft-image`: the list then shows a big picture of
+    /// Whether an option names a larger `x-orbe-image`: the list then shows a big picture of
     /// the highlighted option.
     pub(crate) pictured: bool,
     conditions: FieldConditions,
@@ -164,7 +164,7 @@ pub(crate) struct Field {
     /// Actual folder interaction, separate from stored values protected as edits.
     folder_chosen: bool,
     controls: Option<Map<String, Value>>,
-    hook: Option<solidcraft_engine::plugin::dialog::FieldPatch>,
+    hook: Option<orbe_engine::plugin::dialog::FieldPatch>,
     hook_baseline: Option<Input>,
     pub(crate) layout: Layout,
 }
@@ -240,7 +240,7 @@ pub(crate) enum Kind {
 }
 
 /// The annotation that makes an array property a selection field.
-pub(crate) const SELECTION_KEY: &str = "x-solidcraft-selection";
+pub(crate) const SELECTION_KEY: &str = "x-orbe-selection";
 
 /// What a selection field may take (`"accept"` in [`SELECTION_KEY`]), and the pick kind each is.
 /// Sketch points and curves are picked with their sketch: ids repeat from one sketch to the next.
@@ -284,7 +284,7 @@ pub(crate) enum Problem {
 /// dialog does not draw (the entry is then run from the agent or the CLI).
 pub(crate) fn form(schema: &Value) -> Option<Vec<(Field, Input)>> {
     validate_conditions(schema).ok()?;
-    solidcraft_engine::plugin::directory_read_fields(schema).ok()?;
+    orbe_engine::plugin::directory_read_fields(schema).ok()?;
     let conditions = InputConditions::parse(schema).ok()?;
     let schema = schema.as_object()?;
     if schema.get("type").is_some_and(|t| t != "object") || ["$ref", "oneOf", "anyOf", "allOf", "if", "not"].iter().any(|k| schema.contains_key(*k)) {
@@ -352,10 +352,10 @@ fn field(key: &str, property: &Value, required: bool) -> Option<(Field, Input)> 
         "examples",
         "$comment",
         "deprecated",
-        "x-solidcraft-visible-when",
-        "x-solidcraft-enabled-when",
-        "x-solidcraft-defaults",
-        "x-solidcraft-grant",
+        "x-orbe-visible-when",
+        "x-orbe-enabled-when",
+        "x-orbe-defaults",
+        "x-orbe-grant",
         craft_plugin::layout::SECTION,
         craft_plugin::layout::UNIT_FROM,
         craft_plugin::layout::HELP,
@@ -446,14 +446,14 @@ fn field(key: &str, property: &Value, required: bool) -> Option<(Field, Input)> 
                     .map(|option| option.get(key).and_then(Value::as_str).map(str::to_owned))
                     .collect()
             };
-            swatches = named(solidcraft_engine::plugin::swatches::KEY);
-            pictures = named(solidcraft_engine::plugin::swatches::IMAGE_KEY);
+            swatches = named(orbe_engine::plugin::swatches::KEY);
+            pictures = named(orbe_engine::plugin::swatches::IMAGE_KEY);
             pictured = p
                 .get("oneOf")
                 .and_then(Value::as_array)
                 .into_iter()
                 .flatten()
-                .any(|option| option.get(solidcraft_engine::plugin::swatches::IMAGE_KEY).is_some());
+                .any(|option| option.get(orbe_engine::plugin::swatches::IMAGE_KEY).is_some());
             let chosen = default.and_then(Value::as_str).and_then(|d| values.iter().position(|o| o == d));
             (Kind::Choice { values, titles }, Input::Choice(chosen))
         }
@@ -485,7 +485,7 @@ fn field(key: &str, property: &Value, required: bool) -> Option<(Field, Input)> 
             available: Vec::new(),
             edited: false,
             prefilled: false,
-            grant_read: p.get("x-solidcraft-grant").is_some(),
+            grant_read: p.get("x-orbe-grant").is_some(),
             folder_chosen: false,
             controls: None,
             hook: None,
@@ -513,8 +513,8 @@ fn selection_field(key: &str, p: &Map<String, Value>, required: bool) -> Option<
         "$comment",
         "deprecated",
         SELECTION_KEY,
-        "x-solidcraft-visible-when",
-        "x-solidcraft-enabled-when",
+        "x-orbe-visible-when",
+        "x-orbe-enabled-when",
         craft_plugin::layout::SECTION,
         craft_plugin::layout::HELP,
     ];
@@ -569,7 +569,7 @@ fn selection_field(key: &str, p: &Map<String, Value>, required: bool) -> Option<
             available: Vec::new(),
             edited: false,
             prefilled: false,
-            grant_read: p.get("x-solidcraft-grant").is_some(),
+            grant_read: p.get("x-orbe-grant").is_some(),
             folder_chosen: false,
             controls: None,
             hook: None,
@@ -599,7 +599,7 @@ fn annotated_accept(annotation: &Value) -> Option<Accept> {
 
 /// A choice's values and the titles shown for them, from `enum` (each value shown as it is) or
 /// `oneOf` (each option exactly `{"const": value}` plus optional `title`, `description`,
-/// `x-solidcraft-when` and package artwork), and the icons when every option names one.
+/// `x-orbe-when` and package artwork), and the icons when every option names one.
 /// `None` for an empty list, a value that is not a string, a repeated value, an image path that is
 /// not text, or an option with any other keyword, which this dialog could not check.
 fn choices(p: &Map<String, Value>) -> Option<(Vec<String>, Vec<String>, Vec<String>)> {
@@ -627,10 +627,10 @@ fn choices(p: &Map<String, Value>) -> Option<(Vec<String>, Vec<String>, Vec<Stri
                         "const"
                             | "title"
                             | "description"
-                            | "x-solidcraft-when"
+                            | "x-orbe-when"
                             | crate::plugin_images::KEY
-                            | solidcraft_engine::plugin::swatches::KEY
-                            | solidcraft_engine::plugin::swatches::IMAGE_KEY
+                            | orbe_engine::plugin::swatches::KEY
+                            | orbe_engine::plugin::swatches::IMAGE_KEY
                     )
                 }) {
                     return None;
@@ -876,9 +876,9 @@ fn within(kind: &Kind, value: &Value) -> bool {
 }
 
 /// A plugin command or importer's icon, on its ribbon button, menu rows and dialog's header: the image
-/// its schema names with `x-solidcraft-icon` when the package has it and it passed the icon check
+/// its schema names with `x-orbe-icon` when the package has it and it passed the icon check
 /// (`plugin_images`), else the generic plugin icon.
-pub(crate) fn command_icon<'a>(plugin: &'a Listed, entry: &solidcraft_engine::plugin::Entry) -> &'a str {
+pub(crate) fn command_icon<'a>(plugin: &'a Listed, entry: &orbe_engine::plugin::Entry) -> &'a str {
     entry
         .input_schema
         .get(crate::plugin_images::KEY)
@@ -890,7 +890,7 @@ pub(crate) fn command_icon<'a>(plugin: &'a Listed, entry: &solidcraft_engine::pl
 /// A plugin command's title, in the menu, on its ribbon button and on its dialog: the entry's
 /// `menu` slot name when it declares one, else the plugin's name when the plugin has this one
 /// command, else the entry's own name.
-pub(crate) fn command_title(plugin: &Listed, entry: &solidcraft_engine::plugin::Entry) -> String {
+pub(crate) fn command_title(plugin: &Listed, entry: &orbe_engine::plugin::Entry) -> String {
     match slot_name(entry, "menu") {
         Some(name) => name,
         None if plugin.entries.len() == 1 => plugin.name.clone(),
@@ -899,7 +899,7 @@ pub(crate) fn command_title(plugin: &Listed, entry: &solidcraft_engine::plugin::
 }
 
 /// The name of the entry's first slot of `kind` (`menu` or `ribbon`).
-fn slot_name(entry: &solidcraft_engine::plugin::Entry, kind: &str) -> Option<String> {
+fn slot_name(entry: &orbe_engine::plugin::Entry, kind: &str) -> Option<String> {
     entry
         .slots
         .iter()
@@ -908,13 +908,13 @@ fn slot_name(entry: &solidcraft_engine::plugin::Entry, kind: &str) -> Option<Str
         .and_then(|slot| slot["name"].as_str().map(str::trim).filter(|n| !n.is_empty()).map(str::to_owned))
 }
 
-fn slot_label_or_name(entry: &solidcraft_engine::plugin::Entry, kind: &str) -> Option<String> {
+fn slot_label_or_name(entry: &orbe_engine::plugin::Entry, kind: &str) -> Option<String> {
     for slot in &entry.slots {
         match slot {
-            solidcraft_engine::plugin::UiSlot::Ribbon { label: Some(l), .. } if kind == "ribbon" && !l.trim().is_empty() => {
+            orbe_engine::plugin::UiSlot::Ribbon { label: Some(l), .. } if kind == "ribbon" && !l.trim().is_empty() => {
                 return Some(l.trim().to_owned());
             }
-            solidcraft_engine::plugin::UiSlot::Menu { label: Some(l), .. } if kind == "menu" && !l.trim().is_empty() => {
+            orbe_engine::plugin::UiSlot::Menu { label: Some(l), .. } if kind == "menu" && !l.trim().is_empty() => {
                 return Some(l.trim().to_owned());
             }
             _ => {}
@@ -931,12 +931,12 @@ fn slot_label_or_name(entry: &solidcraft_engine::plugin::Entry, kind: &str) -> O
 /// Existing declarations without an explicit `model_group` setting retain prior
 /// inclusion behavior (they continue to appear in the Model tab Plugins group).
 /// An explicit `model_group: false` (on the entry or its ribbon slot) opts out.
-pub(crate) fn entry_shows_in_model_group(entry: &solidcraft_engine::plugin::Entry) -> bool {
+pub(crate) fn entry_shows_in_model_group(entry: &orbe_engine::plugin::Entry) -> bool {
     if let Some(explicit) = entry.model_group {
         return explicit;
     }
     for slot in &entry.slots {
-        if let solidcraft_engine::plugin::UiSlot::Ribbon { model_group: Some(explicit), .. } = slot {
+        if let orbe_engine::plugin::UiSlot::Ribbon { model_group: Some(explicit), .. } = slot {
             return *explicit;
         }
     }
@@ -964,7 +964,7 @@ pub(crate) struct RibbonButton {
 
 /// A saved individual pin always keeps the entry accessible as its own button. Toolbar layouts
 /// store namespaced command ids; accept the Model Plugins button id too.
-fn individually_pinned(app: &SolveApp, plugin: &Listed, entry: &solidcraft_engine::plugin::Entry) -> bool {
+fn individually_pinned(app: &SolveApp, plugin: &Listed, entry: &orbe_engine::plugin::Entry) -> bool {
     let command = format!("{}.{}", plugin.id, entry.name);
     let button = format!("{RIBBON_PREFIX}{}:{}", plugin.id, entry.name);
     app.toolbar_custom.panels.values().any(|ids| ids.iter().any(|id| *id == command || *id == button))
@@ -1006,7 +1006,7 @@ pub(crate) fn ribbon_buttons(app: &SolveApp) -> Vec<RibbonButton> {
 }
 
 /// Resolve a group id against the current inventory, so removed or disabled plugins cannot open.
-fn ribbon_group<'a>(app: &'a SolveApp, id: &str) -> Option<(usize, &'a solidcraft_engine::plugin::RibbonGroup)> {
+fn ribbon_group<'a>(app: &'a SolveApp, id: &str) -> Option<(usize, &'a orbe_engine::plugin::RibbonGroup)> {
     let (plugin, index) = id.strip_prefix(RIBBON_GROUP_PREFIX)?.split_once(':')?;
     let index = index.parse::<usize>().ok()?;
     let (p, plugin) = app.plugin_menu.listed.iter().enumerate().find(|(_, p)| p.id == plugin && shown(app, p))?;
@@ -1163,7 +1163,7 @@ pub(crate) fn toggle_below(app: &mut SolveApp, ctx: &egui::Context, rect: egui::
 
 /// Read the installed plugins again, as the menu shows them when it opens.
 pub(crate) fn refresh(app: &mut SolveApp) {
-    solidcraft_engine::plugin::sync_panels(&mut app.session);
+    orbe_engine::plugin::sync_panels(&mut app.session);
     app.plugin_menu.listed = list(app, app.session.plugin_state.plugins_dir().as_deref());
     app.plugin_menu.loaded = true;
 }
@@ -1172,7 +1172,7 @@ pub(crate) fn refresh(app: &mut SolveApp) {
 /// Take a background discovery's plugins as the listed ones. No file is read here but the panel
 /// declarations of the plugins that have panels, and only when the installed plugins changed.
 pub(crate) fn adopt(app: &mut SolveApp, plugins: &[Listed]) {
-    solidcraft_engine::plugin::sync_panels(&mut app.session);
+    orbe_engine::plugin::sync_panels(&mut app.session);
     let mut listed = plugins.to_vec();
     for plugin in &mut listed {
         plugin.disabled = !crate::plugins::enabled(app, &plugin.id);
@@ -1330,8 +1330,8 @@ pub(crate) struct EntryDialog {
     /// The selected path stays host-side. A replacement invalidates all earlier hook work.
     pub(crate) source: Option<String>,
     /// The authority of the caller that supplied the file, retained across normal UI frames.
-    pub(crate) source_scope: Option<solidcraft_engine::io::vfs::PathScope>,
-    pub(crate) file: Option<solidcraft_engine::plugin::dialog::FileFacts>,
+    pub(crate) source_scope: Option<orbe_engine::io::vfs::PathScope>,
+    pub(crate) file: Option<orbe_engine::plugin::dialog::FileFacts>,
     pub(crate) file_generation: u64,
     file_job: Option<FileJob>,
     file_failed: bool,
@@ -1342,12 +1342,12 @@ pub(crate) struct EntryDialog {
     pub(crate) writes: Option<Vec<String>>,
     /// The design the selection fields' picks were made on. A change to it (an edit, an undo, an
     /// update) clears them: a reference into an older model never stands for another item.
-    pub(crate) picked_on: Option<Arc<solidcraft_engine::doc::Document>>,
+    pub(crate) picked_on: Option<Arc<orbe_engine::doc::Document>>,
     /// The picks were cleared because the design changed: the dialog says so until the next pick.
     pub(crate) picks_cleared: bool,
     /// The dialog's Preview box: the host draws what Run would change while the fields are filled.
     pub(crate) preview: bool,
-    pub(crate) form_guard: Option<solidcraft_engine::schema::plugin::FormGuard>,
+    pub(crate) form_guard: Option<orbe_engine::schema::plugin::FormGuard>,
     pub(crate) changed: bool,
     /// A stale Apply finished revalidation; only then ask the person to Apply again.
     revalidated: bool,
@@ -1363,18 +1363,18 @@ pub(crate) struct EntryDialog {
 
 struct FileJob {
     generation: u64,
-    reply: std::sync::mpsc::Receiver<Result<solidcraft_engine::plugin::ImportDialog, String>>,
+    reply: std::sync::mpsc::Receiver<Result<orbe_engine::plugin::ImportDialog, String>>,
 }
 
 /// One bounded worker per dialog; generations invalidate replies before any field is touched.
-type HookReply = Result<solidcraft_engine::plugin::dialog::Update, String>;
+type HookReply = Result<orbe_engine::plugin::dialog::Update, String>;
 type PendingHook = (u64, std::sync::mpsc::Receiver<HookReply>);
 
 struct HookState {
     schema: Value,
     generation: u64,
     observed: Vec<Input>,
-    document: Arc<solidcraft_engine::doc::Document>,
+    document: Arc<orbe_engine::doc::Document>,
     changed_at: f64,
     submitted: Option<u64>,
     pending: Option<PendingHook>,
@@ -1405,7 +1405,7 @@ fn hook_values(fields: &[(Field, Input)]) -> Value {
     Value::Object(values)
 }
 
-fn apply_hook_reply(dialog: &mut EntryDialog, generation: u64, update: solidcraft_engine::plugin::dialog::Update) -> bool {
+fn apply_hook_reply(dialog: &mut EntryDialog, generation: u64, update: orbe_engine::plugin::dialog::Update) -> bool {
     let Some(hook) = &mut dialog.hook else { return false };
     if generation != hook.generation {
         return false;
@@ -1542,16 +1542,16 @@ fn poll_hooks(app: &mut SolveApp, ctx: &egui::Context) {
         hook.pending = crate::control_job::spawn(None, Default::default(), move || {
             let result = (|| {
                 let mut package =
-                    solidcraft_engine::plugin::with_installed(&session, &plugin.path, || solidcraft_engine::plugin::read_package(&plugin.path))?;
+                    orbe_engine::plugin::with_installed(&session, &plugin.path, || orbe_engine::plugin::read_package(&plugin.path))?;
                 if package.approval != plugin.approval {
-                    return Err(solidcraft_engine::EngineError::Other("plugin approval changed".into()));
+                    return Err(orbe_engine::EngineError::Other("plugin approval changed".into()));
                 }
                 // File facts are already bound by the host's importer worker. The guest sees
                 // values only, and its patches are checked against those same constraints.
                 if let Some(declared) = package.manifest.runtime.as_mut().and_then(|r| r.entries.iter_mut().find(|e| e.name == entry)) {
                     declared.input_schema = schema;
                 }
-                solidcraft_engine::plugin::update_dialog(&session, &package, &entry, &values, &protected, false)
+                orbe_engine::plugin::update_dialog(&session, &package, &entry, &values, &protected, false)
             })();
             result.map_err(|e| e.to_string())
         })
@@ -1566,11 +1566,11 @@ fn poll_hooks(app: &mut SolveApp, ctx: &egui::Context) {
 pub(crate) struct Running {
     serial: u64,
     reply: std::sync::mpsc::Receiver<Value>,
-    ticket: std::sync::Arc<solidcraft_control::Ticket>,
+    ticket: std::sync::Arc<orbe_control::Ticket>,
     /// A successful reply waits here while another design tab is active.
     received: Option<Value>,
     /// The design copied by the worker at dispatch, retained with any deferred reply.
-    source_guard: Option<solidcraft_engine::schema::plugin::FormGuard>,
+    source_guard: Option<orbe_engine::schema::plugin::FormGuard>,
 }
 
 /// Open the dialog of entry `e` of listed plugin `p`.
@@ -1580,7 +1580,7 @@ pub(crate) fn open_entry(app: &mut SolveApp, p: usize, e: usize) {
     if !shown(app, &plugin) {
         return;
     }
-    if entry.kind == solidcraft_engine::plugin::EntryKind::Importer && entry.file_first {
+    if entry.kind == orbe_engine::plugin::EntryKind::Importer && entry.file_first {
         pick_entry_file(app, &plugin, &entry.name, None);
         return;
     }
@@ -1609,10 +1609,10 @@ fn pick_entry_file(app: &mut SolveApp, plugin: &Listed, entry_name: &str, dialog
 
 /// File › Open and drops arrive here with a path. Programmatic requests bypass this UI route.
 pub(crate) fn offer_import(app: &mut SolveApp, path: &str) -> bool {
-    if !solidcraft_engine::cmd::runs_plugin_importer(&app.session, "doc.open", &json!({"path":path})) {
+    if !orbe_engine::cmd::runs_plugin_importer(&app.session, "doc.open", &json!({"path":path})) {
         return false;
     }
-    let importer = match solidcraft_engine::plugin::importer_for(&app.session, path, None) {
+    let importer = match orbe_engine::plugin::importer_for(&app.session, path, None) {
         Ok(Some(importer)) => importer,
         Ok(None) => return false,
         Err(error) => {
@@ -1649,14 +1649,14 @@ fn open_entry_at(app: &mut SolveApp, p: usize, e: usize, source: Option<String>)
     {
         if let Some(source) = source {
             if let Some(dialog) = app.plugin_menu.dialogs.iter_mut().find(|d| d.id == id) {
-                dialog.source_scope = solidcraft_engine::io::vfs::current_scope();
+                dialog.source_scope = orbe_engine::io::vfs::current_scope();
             }
             select_file(app, id, source);
         }
         return;
     }
     let mut fields = form(&entry.input_schema);
-    if entry.input_schema.get("x-solidcraft-field-order").and_then(Value::as_str) == Some("declared")
+    if entry.input_schema.get("x-orbe-field-order").and_then(Value::as_str) == Some("declared")
         && let Some(fields) = &mut fields
         && let Some(order) = entry.input_property_order.get("")
     {
@@ -1664,14 +1664,14 @@ fn open_entry_at(app: &mut SolveApp, p: usize, e: usize, source: Option<String>)
         // Condition evaluation uses its own indices and never changes these field positions.
         fields.sort_by_key(|(field, _)| order.iter().position(|key| key == &field.key).unwrap_or(usize::MAX));
     }
-    let opens = (entry.kind == solidcraft_engine::plugin::EntryKind::Importer).then(|| entry.extensions.clone());
+    let opens = (entry.kind == orbe_engine::plugin::EntryKind::Importer).then(|| entry.extensions.clone());
     let saved = if opens.is_some() { remembered(app, &plugin.id, &entry.name).cloned() } else { None };
     if let Some(saved) = &saved
         && let Some(fields) = &mut fields
     {
         refresh_with_memory(fields, Some(saved));
     }
-    let writes = (entry.kind == solidcraft_engine::plugin::EntryKind::Exporter).then(|| entry.extensions.clone());
+    let writes = (entry.kind == orbe_engine::plugin::EntryKind::Exporter).then(|| entry.extensions.clone());
     let id = app.plugin_menu.next_dialog;
     app.plugin_menu.next_dialog += 1;
     // What is selected fills the first selection field, as far as that field takes it; the
@@ -1698,7 +1698,7 @@ fn open_entry_at(app: &mut SolveApp, p: usize, e: usize, source: Option<String>)
         label: command_title(&plugin, entry),
         icon: command_icon(&plugin, entry).to_owned(),
         entry: entry.name.clone(),
-        read: entry.effect == solidcraft_engine::plugin::Effect::Read,
+        read: entry.effect == orbe_engine::plugin::Effect::Read,
         job: entry.job,
         fields,
         plugin,
@@ -1710,7 +1710,7 @@ fn open_entry_at(app: &mut SolveApp, p: usize, e: usize, source: Option<String>)
         opens,
         remember: saved.is_some(),
         source: None,
-        source_scope: solidcraft_engine::io::vfs::current_scope(),
+        source_scope: orbe_engine::io::vfs::current_scope(),
         file: None,
         file_generation: 0,
         file_job: None,
@@ -1754,7 +1754,7 @@ fn open_entry_at(app: &mut SolveApp, p: usize, e: usize, source: Option<String>)
 /// requests and future panel row actions (#19516); no plugin code runs here.
 pub(crate) fn open_form(app: &mut SolveApp, plugin_id: &str, entry_name: &str, values: &Value) -> Result<(), String> {
     let guard =
-        solidcraft_engine::schema::plugin::FormGuard { document_id: app.session.document_id.clone(), revision: app.session.design_revision() };
+        orbe_engine::schema::plugin::FormGuard { document_id: app.session.document_id.clone(), revision: app.session.design_revision() };
     open_form_with_guard(app, plugin_id, entry_name, values, guard)
 }
 
@@ -1763,7 +1763,7 @@ fn open_form_with_guard(
     plugin_id: &str,
     entry_name: &str,
     values: &Value,
-    guard: solidcraft_engine::schema::plugin::FormGuard,
+    guard: orbe_engine::schema::plugin::FormGuard,
 ) -> Result<(), String> {
     ensure_listed(app);
     let (p, e) = app
@@ -1777,13 +1777,13 @@ fn open_form_with_guard(
                     plugin
                         .entries
                         .iter()
-                        .position(|e| e.name == entry_name && e.kind == solidcraft_engine::plugin::EntryKind::Command)
+                        .position(|e| e.name == entry_name && e.kind == orbe_engine::plugin::EntryKind::Command)
                         .map(|e| (p, e))
                 })
                 .flatten()
         })
         .ok_or_else(|| app.tr("ui.plugin_edit_unknown").to_owned())?;
-    if serde_json::to_vec(values).map_err(|e| e.to_string())?.len() > solidcraft_engine::plugin::MAX_JSON_BYTES {
+    if serde_json::to_vec(values).map_err(|e| e.to_string())?.len() > orbe_engine::plugin::MAX_JSON_BYTES {
         return Err(app.tr("ui.plugin_edit_unknown").into());
     }
     // An explicit edit request must never overwrite somebody's unsubmitted form.
@@ -1892,13 +1892,13 @@ fn input_value(field: &Field, input: &Input) -> Option<Value> {
     }
 }
 
-type FieldErrors = std::collections::BTreeMap<String, solidcraft_engine::schema::plugin::FormFieldError>;
+type FieldErrors = std::collections::BTreeMap<String, orbe_engine::schema::plugin::FormFieldError>;
 
 #[derive(Clone)]
 struct ValidationKey {
-    doc: Arc<solidcraft_engine::doc::Document>,
-    state: Arc<solidcraft_engine::doc::ModelState>,
-    moves: std::collections::BTreeMap<u64, solidcraft_engine::doc::Mat>,
+    doc: Arc<orbe_engine::doc::Document>,
+    state: Arc<orbe_engine::doc::ModelState>,
+    moves: std::collections::BTreeMap<u64, orbe_engine::doc::Mat>,
     values: Value,
 }
 impl ValidationKey {
@@ -1917,7 +1917,7 @@ struct Validation {
 }
 struct Checking {
     key: ValidationKey,
-    progress: Arc<solidcraft_engine::doc::progress::Progress>,
+    progress: Arc<orbe_engine::doc::progress::Progress>,
     reply: std::sync::mpsc::Receiver<FieldErrors>,
 }
 impl Drop for Checking {
@@ -1964,13 +1964,13 @@ impl Validation {
         let scratch = app.session.scratch();
         let schema = schema.clone();
         let values = key.values.clone();
-        let progress = Arc::new(solidcraft_engine::doc::progress::Progress::default());
+        let progress = Arc::new(orbe_engine::doc::progress::Progress::default());
         let reply = crate::control_job::spawn(Some(Default::default()), progress.clone(), move || {
             #[cfg(test)]
             if let Some(gate) = gate {
                 let _ = gate.lock().ok().and_then(|rx| rx.recv().ok());
             }
-            solidcraft_engine::plugin::form_errors(&scratch, &schema, &values)
+            orbe_engine::plugin::form_errors(&scratch, &schema, &values)
         });
         match reply {
             Some(reply) => {
@@ -1983,7 +1983,7 @@ impl Validation {
     }
 }
 fn validation_failed() -> FieldErrors {
-    [("params".into(), solidcraft_engine::schema::plugin::FormFieldError::InvalidValue { reason: "validation worker stopped".into() })].into()
+    [("params".into(), orbe_engine::schema::plugin::FormFieldError::InvalidValue { reason: "validation worker stopped".into() })].into()
 }
 
 impl EntryDialog {
@@ -2017,13 +2017,13 @@ impl EntryDialog {
             .into_iter()
             .map(|(key, error)| {
                 let text = match error {
-                    solidcraft_engine::schema::plugin::FormFieldError::MissingPick => app.tr("ui.plugin_edit_missing_pick").to_owned(),
-                    solidcraft_engine::schema::plugin::FormFieldError::InvalidValue { reason } if reason == "validation worker stopped" => {
+                    orbe_engine::schema::plugin::FormFieldError::MissingPick => app.tr("ui.plugin_edit_missing_pick").to_owned(),
+                    orbe_engine::schema::plugin::FormFieldError::InvalidValue { reason } if reason == "validation worker stopped" => {
                         app.tr("ui.plugin_start_failed").to_owned()
                     }
-                    solidcraft_engine::schema::plugin::FormFieldError::InvalidValue { .. } => {
+                    orbe_engine::schema::plugin::FormFieldError::InvalidValue { .. } => {
                         let label = fields.iter().find(|(field, _)| field.key == key).map(|(field, _)| field.label.as_str()).unwrap_or(&key);
-                        solidcraft_ui_text::format("ui.plugin_dialog_invalid", &[("field", label)])
+                        orbe_ui_text::format("ui.plugin_dialog_invalid", &[("field", label)])
                     }
                 };
                 (key, text)
@@ -2031,7 +2031,7 @@ impl EntryDialog {
             .collect();
         for (field, input) in fields.iter().filter(|(f, _)| sends_field(f)) {
             if params(&[(field.clone(), input.clone())]).is_err() {
-                errors.entry(field.key.clone()).or_insert_with(|| solidcraft_ui_text::format("ui.plugin_dialog_invalid", &[("field", &field.label)]));
+                errors.entry(field.key.clone()).or_insert_with(|| orbe_ui_text::format("ui.plugin_dialog_invalid", &[("field", &field.label)]));
             }
         }
         errors
@@ -2097,16 +2097,16 @@ fn start_file_job(app: &mut SolveApp, id: u64) {
     dialog.hook_values = Some(values.clone());
     dialog.file_failed = false;
     dialog.error = None;
-    let mut session = solidcraft_engine::Session::default();
+    let mut session = orbe_engine::Session::default();
     session.plugin_state = app.session.plugin_state.clone();
     session.disabled_plugins = app.session.disabled_plugins.clone();
     session.plugin_limits = app.session.plugin_limits;
     let scope = dialog.source_scope.clone();
     let (tx, rx) = std::sync::mpsc::channel();
     let started = std::thread::Builder::new().name("import-dialog".into()).spawn(move || {
-        let result = solidcraft_engine::io::vfs::scoped(scope, || {
+        let result = orbe_engine::io::vfs::scoped(scope, || {
             session.plugin_state.refresh_stored();
-            solidcraft_engine::plugin::import_dialog(&session, &folder, &approval, &entry, &source, generation, &values)
+            orbe_engine::plugin::import_dialog(&session, &folder, &approval, &entry, &source, generation, &values)
         })
         .map_err(|e| e.to_string());
         let _ = tx.send(result);
@@ -2150,7 +2150,7 @@ fn poll_file(dialog: &mut EntryDialog) {
     let reply = match job.reply.try_recv() {
         Ok(reply) => reply,
         Err(std::sync::mpsc::TryRecvError::Empty) => return,
-        Err(std::sync::mpsc::TryRecvError::Disconnected) => Err(solidcraft_ui_text::tr("ui.plugin_no_result").into()),
+        Err(std::sync::mpsc::TryRecvError::Disconnected) => Err(orbe_ui_text::tr("ui.plugin_no_result").into()),
     };
     dialog.file_job = None;
     if generation != dialog.file_generation {
@@ -2167,7 +2167,7 @@ fn poll_file(dialog: &mut EntryDialog) {
     };
     let Some(mut fields) = form(&result.schema) else {
         dialog.file_failed = true;
-        dialog.error = Some(solidcraft_ui_text::tr("ui.plugin_dialog_unsupported").into());
+        dialog.error = Some(orbe_ui_text::tr("ui.plugin_dialog_unsupported").into());
         return;
     };
     // An edited value survives an update if the new choices still offer it. Header defaults
@@ -2214,7 +2214,7 @@ fn selection_input(field: &Field, picks: &[Sel]) -> SelInput {
 
 /// Copy `picker`'s picks into `dialog`'s selection fields. When they changed, they date from the
 /// design `doc`.
-fn take_picks(dialog: &mut EntryDialog, picker: &crate::dialogs::Dialog, doc: &Arc<solidcraft_engine::doc::Document>) {
+fn take_picks(dialog: &mut EntryDialog, picker: &crate::dialogs::Dialog, doc: &Arc<orbe_engine::doc::Document>) {
     let mut changed = false;
     for (field, value) in dialog.fields.iter_mut().flatten() {
         if let Input::Selection(picks) = value
@@ -2292,8 +2292,8 @@ fn keep_picks(app: &mut SolveApp, picker: &crate::dialogs::Dialog) {
             panel.previous = selected.clone();
             let value = selected
                 .and_then(|selected| serde_json::to_string(&selected).ok())
-                .map(solidcraft_engine::plugin::ui::UiValue::GeometryRef)
-                .unwrap_or(solidcraft_engine::plugin::ui::UiValue::None);
+                .map(orbe_engine::plugin::ui::UiValue::GeometryRef)
+                .unwrap_or(orbe_engine::plugin::ui::UiValue::None);
             let mut event = panel.event.clone();
             event.value = Some(value);
             let plugin = panel.plugin.clone();
@@ -2410,7 +2410,7 @@ impl EntryDialog {
         }
         let missing = missing_groups(app, &self.plugin);
         if !missing.is_empty() {
-            return Err(solidcraft_ui_text::format("ui.plugin_dialog_needs_groups", &[("groups", &missing.join(", "))]));
+            return Err(orbe_ui_text::format("ui.plugin_dialog_needs_groups", &[("groups", &missing.join(", "))]));
         }
         if self.file_job.is_some()
             || (self.source.is_some()
@@ -2429,8 +2429,8 @@ impl EntryDialog {
             return Err(error.clone());
         }
         let mut values = params(fields).map_err(|problem| match problem {
-            Problem::Missing(label) => solidcraft_ui_text::format("ui.plugin_dialog_missing", &[("field", &label)]),
-            Problem::Invalid(label) => solidcraft_ui_text::format("ui.plugin_dialog_invalid", &[("field", &label)]),
+            Problem::Missing(label) => orbe_ui_text::format("ui.plugin_dialog_missing", &[("field", &label)]),
+            Problem::Invalid(label) => orbe_ui_text::format("ui.plugin_dialog_invalid", &[("field", &label)]),
         })?;
         if let (Some(values), Some(extra)) = (values.as_object_mut(), self.prefill_extra.as_ref().and_then(Value::as_object)) {
             values.extend(extra.clone());
@@ -2440,7 +2440,7 @@ impl EntryDialog {
         Ok(values)
     }
 
-    fn folder_consent(&self) -> Result<solidcraft_engine::plugin::folders::DialogFolders, String> {
+    fn folder_consent(&self) -> Result<orbe_engine::plugin::folders::DialogFolders, String> {
         let mut folders = Vec::new();
         for (field, input) in self.fields.iter().flatten() {
             if field.grant_read
@@ -2450,11 +2450,11 @@ impl EntryDialog {
                 && let Input::Text(path) = input
                 && !path.is_empty()
             {
-                let folder = solidcraft_engine::plugin::folders::directory(Path::new(path)).map_err(|e| e.to_string())?;
-                folders.push(solidcraft_engine::plugin::FileGrant { name: field.key.clone(), folder, read: true, write: false });
+                let folder = orbe_engine::plugin::folders::directory(Path::new(path)).map_err(|e| e.to_string())?;
+                folders.push(orbe_engine::plugin::FileGrant { name: field.key.clone(), folder, read: true, write: false });
             }
         }
-        Ok(solidcraft_engine::plugin::folders::DialogFolders {
+        Ok(orbe_engine::plugin::folders::DialogFolders {
             plugin: self.plugin.id.clone(),
             approval: self.plugin.approval.clone(),
             entry: self.entry.clone(),
@@ -2474,15 +2474,15 @@ fn directories_allowed(app: &SolveApp, plugin_id: &str, fields: &[(Field, Input)
             if path.is_empty() {
                 continue;
             }
-            solidcraft_engine::plugin::folders::check_directory_path(Path::new(path)).map_err(|e| e.to_string())?;
+            orbe_engine::plugin::folders::check_directory_path(Path::new(path)).map_err(|e| e.to_string())?;
             if field.folder_chosen && field.enabled {
                 continue;
             }
-            let read: Vec<_> = grants.iter().filter(|g| g.read).map(|g| solidcraft_engine::plugin::FileGrant { write: false, ..g.clone() }).collect();
-            solidcraft_engine::plugin::require_folder_grant(&read, Path::new(path)).map_err(|e| e.to_string())?;
+            let read: Vec<_> = grants.iter().filter(|g| g.read).map(|g| orbe_engine::plugin::FileGrant { write: false, ..g.clone() }).collect();
+            orbe_engine::plugin::require_folder_grant(&read, Path::new(path)).map_err(|e| e.to_string())?;
             continue;
         }
-        if let Err(error) = solidcraft_engine::plugin::require_folder_grant(grants, Path::new(path)) {
+        if let Err(error) = orbe_engine::plugin::require_folder_grant(grants, Path::new(path)) {
             return Err(error.to_string());
         }
     }
@@ -2532,7 +2532,7 @@ pub(crate) fn preview_drawn(app: &mut SolveApp, id: u64, view: Option<Value>) {
 /// Make `scratch` a dry run of plugin `id`: none of its folder or command-group grants, so a
 /// previewed run reads and writes no file and reaches nothing past the design. Its changes stay
 /// in the scratch session, which is thrown away: nothing is committed or published.
-pub(crate) fn dry_run(scratch: &mut solidcraft_engine::Session, id: &str) {
+pub(crate) fn dry_run(scratch: &mut orbe_engine::Session, id: &str) {
     // Requests stay in the preview reply, which is discarded with the scratch design.
     // No preview reply goes through poll_dialog, the only place that opens requested forms.
     scratch.plugin_forms_interactive = true;
@@ -2627,9 +2627,9 @@ pub(crate) fn run_dialog(app: &mut SolveApp, id: u64) -> Result<(), String> {
 }
 
 /// Queue dialog `id`'s request on the control channel's worker, for the design it was opened on.
-fn queue(app: &mut SolveApp, id: u64, request: Value, consent: Option<solidcraft_engine::plugin::folders::DialogFolders>) {
+fn queue(app: &mut SolveApp, id: u64, request: Value, consent: Option<orbe_engine::plugin::folders::DialogFolders>) {
     let Some(session) = app.plugin_menu.dialogs.iter().find(|d| d.id == id).map(|d| d.session) else { return };
-    let (req, reply) = solidcraft_control::ControlRequest::new("engine.execute", request);
+    let (req, reply) = orbe_control::ControlRequest::new("engine.execute", request);
     let ticket = req.ticket.clone();
     let serial = req.serial;
     app.plugin_menu.pending.push((serial, session));
@@ -2650,7 +2650,7 @@ pub(crate) fn run_panel(app: &mut SolveApp, command: String, params: Value) -> R
     if app.plugin_menu.panel_runs.len() >= 16 {
         return Err(app.tr("prefs.plugin_busy").into());
     }
-    let (request, reply) = solidcraft_control::ControlRequest::new("engine.execute", json!({"command":command,"params":params}));
+    let (request, reply) = orbe_control::ControlRequest::new("engine.execute", json!({"command":command,"params":params}));
     app.plugin_menu.pending.push((request.serial, app.session.uid));
     app.plugin_menu.panel_runs.push(reply);
     app.control_held.push_back(request);
@@ -2659,14 +2659,14 @@ pub(crate) fn run_panel(app: &mut SolveApp, command: String, params: Value) -> R
 
 /// A queued run is for the design its dialog was opened on: refused, when its turn comes, if
 /// another design tab is active by then.
-pub(crate) fn check_dispatch(app: &mut SolveApp, req: &solidcraft_control::ControlRequest) -> Result<(), String> {
+pub(crate) fn check_dispatch(app: &mut SolveApp, req: &orbe_control::ControlRequest) -> Result<(), String> {
     let Some(at) = app.plugin_menu.pending.iter().position(|(serial, _)| *serial == req.serial) else { return Ok(()) };
     let (_, session) = app.plugin_menu.pending[at];
     if session == app.session.uid {
         // Resolve the lazy design revision before the worker copies this session, so
         // validation and the unchanged live design share the same revision token.
         let guard =
-            solidcraft_engine::schema::plugin::FormGuard { document_id: app.session.document_id.clone(), revision: app.session.design_revision() };
+            orbe_engine::schema::plugin::FormGuard { document_id: app.session.document_id.clone(), revision: app.session.design_revision() };
         if let Some(running) = app.plugin_menu.dialogs.iter_mut().filter_map(|d| d.running.as_mut()).find(|r| Arc::ptr_eq(&r.ticket, &req.ticket)) {
             running.source_guard = Some(guard);
         }
@@ -2679,7 +2679,7 @@ pub(crate) fn check_dispatch(app: &mut SolveApp, req: &solidcraft_control::Contr
 }
 
 /// Only the internal dialog request with this serial can take its consent onto the worker.
-pub(crate) fn take_folder_consent(app: &mut SolveApp, serial: u64) -> Option<solidcraft_engine::plugin::folders::DialogFolders> {
+pub(crate) fn take_folder_consent(app: &mut SolveApp, serial: u64) -> Option<orbe_engine::plugin::folders::DialogFolders> {
     app.plugin_menu.folder_consents.remove(&serial)
 }
 
@@ -2690,8 +2690,8 @@ pub(crate) fn poll(app: &mut SolveApp) {
         match reply.try_recv() {
             Ok(value) => {
                 if value.get("ok") != Some(&Value::Bool(true)) {
-                    let error = value.get("error").and_then(Value::as_str).unwrap_or_else(|| solidcraft_ui_text::tr("ui.plugin_no_result"));
-                    app.set_status(solidcraft_ui_text::format("ui.plugin_dialog_failed", &[("error", error)]), true);
+                    let error = value.get("error").and_then(Value::as_str).unwrap_or_else(|| orbe_ui_text::tr("ui.plugin_no_result"));
+                    app.set_status(orbe_ui_text::format("ui.plugin_dialog_failed", &[("error", error)]), true);
                 }
             }
             Err(std::sync::mpsc::TryRecvError::Empty) => app.plugin_menu.panel_runs.push(reply),
@@ -2726,7 +2726,7 @@ fn poll_dialog(app: &mut SolveApp, id: u64) {
         None => match running.reply.try_recv() {
             Ok(reply) => reply,
             Err(std::sync::mpsc::TryRecvError::Empty) => return,
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => json!({"ok":false,"error":solidcraft_ui_text::tr("ui.plugin_no_result")}),
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => json!({"ok":false,"error":orbe_ui_text::tr("ui.plugin_no_result")}),
         },
     };
     app.plugin_menu.folder_consents.remove(&running.serial);
@@ -2734,7 +2734,7 @@ fn poll_dialog(app: &mut SolveApp, id: u64) {
         dialog.running = None;
         let error = reply["error"].as_str().unwrap_or_default();
         let error = error.strip_prefix("plugin: ").unwrap_or(error);
-        dialog.error = Some(solidcraft_ui_text::format("ui.plugin_dialog_failed", &[("error", error)]));
+        dialog.error = Some(orbe_ui_text::format("ui.plugin_dialog_failed", &[("error", error)]));
         return;
     }
     // A successful entry can request forms containing picks from its own design. Hold
@@ -2768,7 +2768,7 @@ fn poll_dialog(app: &mut SolveApp, id: u64) {
         let notes: Vec<String> =
             reply.pointer("/result/warnings").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
         app.plugin_menu.dialogs.remove(at);
-        let mut done = solidcraft_ui_text::format("plugin_export.done", &[("path", &path)]);
+        let mut done = orbe_ui_text::format("plugin_export.done", &[("path", &path)]);
         for note in notes {
             done = std::format!("{done} · {note}");
         }
@@ -2790,7 +2790,7 @@ fn poll_dialog(app: &mut SolveApp, id: u64) {
         open_requested_forms(app, &reply, source_guard);
         return;
     }
-    let mut done = solidcraft_ui_text::format("ui.plugin_dialog_done", &[("entry", &dialog.label)]);
+    let mut done = orbe_ui_text::format("ui.plugin_dialog_done", &[("entry", &dialog.label)]);
     if let Some(last_warn) = reply
         .pointer("/result/messages")
         .and_then(Value::as_array)
@@ -2806,7 +2806,7 @@ fn poll_dialog(app: &mut SolveApp, id: u64) {
     open_requested_forms(app, &reply, source_guard);
 }
 
-fn open_requested_forms(app: &mut SolveApp, reply: &Value, source_guard: Option<solidcraft_engine::schema::plugin::FormGuard>) {
+fn open_requested_forms(app: &mut SolveApp, reply: &Value, source_guard: Option<orbe_engine::schema::plugin::FormGuard>) {
     if let Some(forms) = reply.pointer("/result/forms").and_then(Value::as_array) {
         let Some(guard) = source_guard else {
             if !forms.is_empty() {
@@ -3021,7 +3021,7 @@ fn apply_browsed_folder(app: &mut SolveApp, id: u64, key: &str, path: String) {
 }
 
 /// Draws the dialog. Returns the key of a directory field whose Browse button was pressed.
-/// Give each field with `x-solidcraft-unit-from` the current value of the choice it names as
+/// Give each field with `x-orbe-unit-from` the current value of the choice it names as
 /// its unit suffix, or its own unit while that choice has nothing chosen.
 fn follow_units(fields: &mut [(Field, Input)]) {
     let chosen: Vec<(String, String)> = fields
@@ -3042,7 +3042,7 @@ fn follow_units(fields: &mut [(Field, Input)]) {
 
 /// A field's help link, under its row: opens the plugin's `https` page in the browser.
 fn help_link(app: &SolveApp, ui: &mut egui::Ui, key: &str, url: &str) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let link = ui_kit::row(ui, "", |ui| ui.hyperlink_to(egui::RichText::new(app.tr("ui.plugin_dialog_help")).size(t.font_small), url));
     crate::scenario::publish_target(&format!("plugin_dialog:help:{key}"), link.rect);
 }
@@ -3071,7 +3071,7 @@ fn body(
     } else if !shown(app, plugin) {
         ui_kit::status_line(ui, app.tr("ui.plugin_dialog_disabled"), ui_kit::StatusTone::Warning);
     } else if !missing.is_empty() {
-        let asks = solidcraft_ui_text::format("ui.plugin_dialog_needs_groups", &[("groups", &missing.join(", "))]);
+        let asks = orbe_ui_text::format("ui.plugin_dialog_needs_groups", &[("groups", &missing.join(", "))]);
         ui_kit::status_line(ui, &asks, ui_kit::StatusTone::Warning);
     }
     let editable = dialog.running.is_none() && dialog.file_job.is_none();
@@ -3164,7 +3164,7 @@ fn body(
             && preview_commands(app).is_some_and(|(id, _, _)| id == dialog.id)
             && let Some(error) = &app.preview.error
         {
-            ui_kit::status_line(ui, &solidcraft_ui_text::format("ui.plugin_dialog_preview_failed", &[("error", error)]), ui_kit::StatusTone::Dim);
+            ui_kit::status_line(ui, &orbe_ui_text::format("ui.plugin_dialog_preview_failed", &[("error", error)]), ui_kit::StatusTone::Dim);
         }
     }
     if dialog.changed {
@@ -3217,7 +3217,7 @@ fn selection_row(
 ) {
     let names = app.preferences.origin_plane_names;
     // The chip, for scenarios and the agent: the right end of the field's first line.
-    let (top, row) = (ui.cursor().top(), solidcraft_theme::Tokens::get().control_height);
+    let (top, row) = (ui.cursor().top(), orbe_theme::Tokens::get().control_height);
     let width = ui.available_width();
     let left = ui.cursor().left();
     crate::scenario::publish_handle(&format!("plugin_dialog:field:{}", field.key), egui::pos2(left + width * 0.8, top + row / 2.0));
@@ -3406,7 +3406,7 @@ fn field_row(app: &SolveApp, ui: &mut egui::Ui, plugin: &Listed, field: &Field, 
 /// plugin value, even on the web or before the installed list arrives.
 fn font_field_row(ui: &mut egui::Ui, field: &Field, text: &mut String) -> egui::Response {
     let families = crate::sketch_text::families(ui.ctx());
-    let builtin = solidcraft_engine::sketch::DEFAULT_FONT_FAMILY;
+    let builtin = orbe_engine::sketch::DEFAULT_FONT_FAMILY;
     let handles: Vec<String> = std::iter::once(builtin)
         .chain(families.iter().flat_map(|f| f.iter().map(String::as_str)))
         .map(|name| format!("plugin_dialog:font:{}:{name}", field.key))
@@ -3419,14 +3419,14 @@ fn font_field_row(ui: &mut egui::Ui, field: &Field, text: &mut String) -> egui::
     let id = format!("plugin_font_{}", field.key);
     let state = ui.make_persistent_id(egui::IdSalt::new(&id)).with("filter");
     let mut filter = ui.data(|data| data.get_temp::<String>(state)).unwrap_or_default();
-    let current = if text.is_empty() { solidcraft_ui_text::tr("ui.plugin_dialog_choose") } else { text.as_str() };
+    let current = if text.is_empty() { orbe_ui_text::tr("ui.plugin_dialog_choose") } else { text.as_str() };
     if let Some(chosen) = ui_kit::searchable_dropdown_fitting(
         ui,
         &id,
         current,
         &mut filter,
         &options,
-        families.is_none().then(|| solidcraft_ui_text::tr("sketch_text.loading_fonts")),
+        families.is_none().then(|| orbe_ui_text::tr("sketch_text.loading_fonts")),
         true, // Keep font selection keys inside the popup.
     ) {
         *text = chosen;

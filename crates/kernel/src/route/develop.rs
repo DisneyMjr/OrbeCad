@@ -1,33 +1,33 @@
-//! The router's sheet development ([`solidcraft_kernel_api::develop::Develop`]), as
-//! `solidcraft_kernel::develop`: a sheet laid out flat and folded back, the record's motions,
+//! The router's sheet development ([`orbe_kernel_api::develop::Develop`]), as
+//! `orbe_kernel::develop`: a sheet laid out flat and folded back, the record's motions,
 //! bends and laps with their maths as methods ([`Rigid2Ops`], [`Rigid3Ops`], [`BendOps`],
 //! [`LapOps`]), beads and contours, and the cubic pieces a curve is carried into the flat by
 //! ([`hermite`]). A fold, a bend in space and a smooth piece hold the kernel's own form.
 
-use solidcore_record::develop::{Anchor, Bead, BeadForm, BeadOutline, Bend, Development, Lap, Mismatch, Rigid2, Rigid3, Sheet, Surface};
-use solidcore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel_api::OpKind;
-use solidcraft_kernel_api::develop::Develop;
+use orbecore_record::develop::{Anchor, Bead, BeadForm, BeadOutline, Bend, Development, Lap, Mismatch, Rigid2, Rigid3, Sheet, Surface};
+use orbecore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
+use orbe_kernel_api::OpKind;
+use orbe_kernel_api::develop::Develop;
 
-pub use solidcraft_kernel_api::develop::{BeadAgainst, BeadRefusal, ContourRefusal, JointRefusal, PanelRefusal, Refusal, RuleRefusal};
+pub use orbe_kernel_api::develop::{BeadAgainst, BeadRefusal, ContourRefusal, JointRefusal, PanelRefusal, Refusal, RuleRefusal};
 
 use super::{Which, which};
-use crate::backend::Solidcore;
+use crate::backend::Orbecore;
 
-/// The kernel that runs sheet development. This build holds solidcore only; a fold, a bend and a
+/// The kernel that runs sheet development. This build holds orbecore only; a fold, a bend and a
 /// smooth piece hold its forms.
-fn kernel() -> Solidcore {
+fn kernel() -> Orbecore {
     match which(OpKind::Develop) {
-        Which::Solidcore => Solidcore,
+        Which::Orbecore => Orbecore,
     }
 }
 
 /// The most panels one development takes.
-pub const MAX_PANELS: usize = <Solidcore as Develop>::MAX_PANELS;
+pub const MAX_PANELS: usize = <Orbecore as Develop>::MAX_PANELS;
 /// The most joints one development takes.
-pub const MAX_JOINTS: usize = <Solidcore as Develop>::MAX_JOINTS;
+pub const MAX_JOINTS: usize = <Orbecore as Develop>::MAX_JOINTS;
 /// The smallest radius a bead takes (mm).
-pub const MIN_BEAD_RADIUS: f64 = <Solidcore as Develop>::MIN_BEAD_RADIUS;
+pub const MIN_BEAD_RADIUS: f64 = <Orbecore as Develop>::MIN_BEAD_RADIUS;
 
 /// The sheet laid out flat; `anchors` says where some panels' neutral charts lie in the flat.
 ///
@@ -123,7 +123,7 @@ pub struct Fold {
     /// Bends and seams that close a ring, where the fold reached both panels another way: how far
     /// the joint itself would put its `b` panel from where the ring put it.
     pub loops: Vec<Mismatch>,
-    form: <Solidcore as Develop>::Fold,
+    form: <Orbecore as Develop>::Fold,
 }
 
 impl Fold {
@@ -205,7 +205,7 @@ impl Fold {
 
 /// A bend in space, and its flat zone wrapped onto it ([`Fold::bends`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Bent(<Solidcore as Develop>::Bent);
+pub struct Bent(<Orbecore as Develop>::Bent);
 
 impl Bent {
     /// Where a point of the bend's flat zone goes, `depth` into the material.
@@ -386,19 +386,19 @@ impl LapOps for Lap {
 /// The cubic pieces a record curve is carried into the flat by, each proved within a tolerance
 /// of it.
 pub mod hermite {
-    use solidcore_record::brep::Curve;
-    use solidcore_record::{Seg2, Vec2, Vec3};
-    use solidcraft_kernel_api::develop::Develop;
+    use orbecore_record::brep::Curve;
+    use orbecore_record::{Seg2, Vec2, Vec3};
+    use orbe_kernel_api::develop::Develop;
 
     use super::kernel;
-    use crate::backend::Solidcore;
+    use crate::backend::Orbecore;
 
     /// The share of the sizes a carried curve's bounds are rounded outward by.
-    pub const ROUNDING: f64 = <Solidcore as Develop>::HERMITE_ROUNDING;
+    pub const ROUNDING: f64 = <Orbecore as Develop>::HERMITE_ROUNDING;
 
     /// A piece of a curve's parameter over which the curve is smooth ([`smooth_pieces`]).
     #[derive(Clone, Debug, PartialEq)]
-    pub struct Smooth(<Solidcore as Develop>::Smooth);
+    pub struct Smooth(<Orbecore as Develop>::Smooth);
 
     impl Smooth {
         /// The piece of the parameter.
@@ -463,10 +463,10 @@ pub mod hermite {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_ops::develop as ops;
+    use orbecore_ops::develop as ops;
 
     #[test]
-    fn routed_development_is_solidcores() {
+    fn routed_development_is_orbecores() {
         let turn = <Rigid2 as Rigid2Ops>::turn(0.5);
         assert_eq!(turn, <Rigid2 as ops::Rigid2Ops>::turn(0.5));
         let p = Vec2::new(3.0, 4.0);

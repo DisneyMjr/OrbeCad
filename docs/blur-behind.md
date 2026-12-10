@@ -293,9 +293,9 @@ no unsafe counting allocator was added. Timing alone cannot prove zero allocatio
 No commands below were run by this worker. Manager's minimal focused checks:
 
 ```powershell
-cargo test --locked --profile ci -p solidcraft-ui-egui --lib blur_stock_ -- --nocapture
-cargo test --locked --profile ci -p solidcraft-ui-egui --lib blur_ -- --nocapture
-cargo build --locked --profile ci -p solidcraft
+cargo test --locked --profile ci -p orbe-ui-egui --lib blur_stock_ -- --nocapture
+cargo test --locked --profile ci -p orbe-ui-egui --lib blur_ -- --nocapture
+cargo build --locked --profile ci -p orbe
 ```
 
 The five `blur_stock_` tests compare stock and app-owned hosts without a GPU:
@@ -315,7 +315,7 @@ from the matching local crates.io index entry; dependency versions are unchanged
 The full vendored egui copy and its path patch were removed; the egui-wgpu patch
 and licences remain. PR6 additionally lists the already-locked winreg dependency
 for the desktop app; dependency versions are unchanged. No cargo execution was
-used. Set `SOLIDCRAFT_REQUIRE_GPU=1` to require an adapter
+used. Set `ORBE_REQUIRE_GPU=1` to require an adapter
 (hardware or software); a missing adapter/device fails every blur fixture consumer.
 The explicit `cfg(test)` rendering fixture runs all positive compositor, cache,
 pixel and suspension assertions on CI software adapters independently of production
@@ -336,12 +336,12 @@ To export fixed-scene 8/18/40 and zero light/dark images, counters, and warmed
 UI/encode/GPU-completion benchmark samples:
 
 ```powershell
-$env:SOLIDCRAFT_REQUIRE_GPU = '1'
-$env:SOLIDCRAFT_BLUR_EVIDENCE = Join-Path $env:TEMP 'solidcraft-9809-blur-review'
-cargo test --locked --profile ci -p solidcraft-ui-egui --lib blur_ -- --nocapture
+$env:ORBE_REQUIRE_GPU = '1'
+$env:ORBE_BLUR_EVIDENCE = Join-Path $env:TEMP 'orbe-9809-blur-review'
+cargo test --locked --profile ci -p orbe-ui-egui --lib blur_ -- --nocapture
 ```
 
-`SOLIDCRAFT_BLUR_GOLDENS` can name a separate reviewed PNG directory for decoded
+`ORBE_BLUR_GOLDENS` can name a separate reviewed PNG directory for decoded
 RGBA equality. No expected pixels were invented or automatically blessed here.
 The fixed fixture tests both target encodings, exact tier pass counts per run, on/off pixel
 restoration, hostile sizes/radii, suspension/resource release, host-slot ordering,
@@ -355,9 +355,9 @@ written token file (`$blurTokenPath` below). Port 38876 is the user review app a
 must not be contacted or relaunched; blur validation uses explicit port 38877:
 
 ```powershell
-.\target\ci\solidcraft.exe --sample --control 38877
+.\target\ci\orbe.exe --sample --control 38877
 # In a second shell; always choose a NEW output directory:
-.\scripts\blur-evidence.ps1 -Port 38877 -TokenPath $blurTokenPath -OutputDirectory "$env:TEMP\solidcraft-9809-window-review"
+.\scripts\blur-evidence.ps1 -Port 38877 -TokenPath $blurTokenPath -OutputDirectory "$env:TEMP\orbe-9809-window-review"
 ```
 
 The collector saves ordinary zero UI/model captures before applying a tint,
@@ -368,13 +368,13 @@ waits for GPU completion, only in test code. For before/after zero CPU timing,
 connect the collector to the manager's separately running main baseline with
 `-Baseline -Port <baseline-port> -OutputDirectory <another-new-directory>`.
 It never launches/builds the baseline or overwrites existing evidence. Baseline
-artifacts under TEMP/solidcraft-8876-evidence and its checkout were not modified.
+artifacts under TEMP/orbe-8876-evidence and its checkout were not modified.
 Compare decoded images, not PNG file bytes. If ffmpeg is available, its RGBA
 framemd5 output provides pixel hashes and dimensions without Pillow:
 
 ```powershell
-$mainPng = "$env:TEMP\solidcraft-8876-evidence\blur-main-zero-ui.png"
-$branchPng = "$env:TEMP\solidcraft-9809-window-review\zero-ui.png"
+$mainPng = "$env:TEMP\orbe-8876-evidence\blur-main-zero-ui.png"
+$branchPng = "$env:TEMP\orbe-9809-window-review\zero-ui.png"
 $mainDecoded = (& ffmpeg -v error -i $mainPng -frames:v 1 -pix_fmt rgba -f framemd5 -) -join "`n"
 if ($LASTEXITCODE -ne 0) { throw 'Baseline decode failed' }
 $branchDecoded = (& ffmpeg -v error -i $branchPng -frames:v 1 -pix_fmt rgba -f framemd5 -) -join "`n"
@@ -492,14 +492,14 @@ headless UI tests inspect constructed shapes/geometry, not screenshots.
 Manager-only focused filters (none run by the worker):
 
 ```powershell
-cargo test --locked --profile ci -p solidcraft-ui-egui --lib blur_ -- --nocapture
-cargo test --locked --profile ci -p solidcraft-ui-egui --lib theme_options_ -- --nocapture
-cargo test --locked --profile ci -p solidcraft-ui-egui --test scenarios prefs_theme_files -- --nocapture
+cargo test --locked --profile ci -p orbe-ui-egui --lib blur_ -- --nocapture
+cargo test --locked --profile ci -p orbe-ui-egui --lib theme_options_ -- --nocapture
+cargo test --locked --profile ci -p orbe-ui-egui --test scenarios prefs_theme_files -- --nocapture
 ```
 
 The zero GPU fixture uses `FixturePolicy::Production`, a declared zero option and
 no harness radius override. It follows the same adapter-availability gate:
-`SOLIDCRAFT_REQUIRE_GPU=1` requires any adapter, including software, and a missing
+`ORBE_REQUIRE_GPU=1` requires any adapter, including software, and a missing
 adapter/device fails. `blur_production_policy_rejects_software_adapter` separately
 checks production CPU fallback; positive shader tests select `FixturePolicy::Rendering`.
 The PR5 fixture policy and PR6 integration have been reconciled in source only.

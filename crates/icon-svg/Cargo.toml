@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-icon-svg"
+name = "orbe-icon-svg"
 description = "Toolkit-free parsing of palette-role icon SVGs for rendering and plugin validation"
 version.workspace = true
 edition.workspace = true

@@ -14,12 +14,12 @@
 //! is r cos θ where w = c + r sin θ, which leaves an analytic integrand; composite Gauss–Legendre
 //! takes it to round-off. Nothing is tessellated.
 
-use solidcore_record::{Loop2, Region2, Vec2, Vec3};
-use solidcraft_develop::prelude::*;
-use solidcraft_develop::{Bent, Rigid2, Rigid3, Surface};
-use solidcraft_geom::bspline::GAUSS_8;
-use solidcraft_geom::inertia::{self, Tensor3};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Loop2, Region2, Vec2, Vec3};
+use orbe_develop::prelude::*;
+use orbe_develop::{Bent, Rigid2, Rigid3, Surface};
+use orbe_geom::bspline::GAUSS_8;
+use orbe_geom::inertia::{self, Tensor3};
+use orbe_geom::prelude::*;
 
 use crate::{DocError, Result, SurfaceSheet};
 
@@ -181,7 +181,7 @@ enum Reach {
 }
 
 impl Zone {
-    fn new(z: &solidcraft_develop::Zone, bent: Bent, tabs: Vec<(Region2, usize)>) -> Option<Zone> {
+    fn new(z: &orbe_develop::Zone, bent: Bent, tabs: Vec<(Region2, usize)>) -> Option<Zone> {
         let start = z.near[0];
         let along = (z.near[1] - z.near[0]).normalized()?;
         let left = Vec2::new(-along.y, along.x);

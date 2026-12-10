@@ -1,7 +1,7 @@
 {
  "sources": [
-  "tangency-labs/solidcraft#745",
-  "tangency-labs/solidcraft#3893"
+  "tangency-labs/orbe#745",
+  "tangency-labs/orbe#3893"
  ],
  "what": "Offset Face on a planar end of a body that has a spline-outlined boss far from the moved face",
  "source": "analytic",

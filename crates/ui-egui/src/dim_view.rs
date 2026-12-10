@@ -2,7 +2,7 @@
 //! dimension line (or arc) with arrowheads, and the value centred on it; radius and diameter
 //! leaders with R / Ø, angles as an arc between the two lines, arc lengths with the arc mark,
 //! driven (reference) dimensions in parentheses in a muted colour. The geometry comes from
-//! `solidcraft_sketch::dim_layout`.
+//! `orbe_sketch::dim_layout`.
 //!
 //! A click selects a dimension (Delete removes it), a drag moves its text (and so the offset of
 //! its dimension line), a double-click (or one click with the Dimension tool) edits its value
@@ -15,21 +15,21 @@
 
 use crate::ui_kit::BackingTooltipExt as _;
 use crate::ui_kit::{Container, Surface};
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::cell::RefCell;
 use std::sync::Arc;
 
 use egui::{FontId, Pos2, Rect, Shape, Stroke, vec2};
 use serde_json::json;
-use solidcore_record::Vec2;
-use solidcraft_engine::Sel;
-use solidcraft_engine::sketch::{
+use orbecore_record::Vec2;
+use orbe_engine::Sel;
+use orbe_engine::sketch::{
     ConstraintKind, DimFrame, chain_centres, default_text, default_text_offset, dim_frame_at, dim_layout_reaching, dim_reach,
 };
 
 use crate::SolveApp;
 use crate::viewport::Proj;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 pub(crate) mod window;
 
@@ -139,17 +139,17 @@ struct Live {
 /// document also makes the editor's identity check safe across document replacements.
 #[derive(Clone, Debug)]
 struct DimensionDraft {
-    baseline: Arc<solidcraft_engine::doc::Document>,
+    baseline: Arc<orbe_engine::doc::Document>,
     sketch: u64,
     component: u64,
     path: Option<Vec<u64>>,
-    pending: std::collections::BTreeMap<u64, solidcraft_engine::doc::Mat>,
+    pending: std::collections::BTreeMap<u64, orbe_engine::doc::Mat>,
     entities: Vec<String>,
     /// Where the text goes (None: the dimension's default place).
     at: Option<Vec2>,
     checked_expr: String,
-    preview_doc: Arc<solidcraft_engine::doc::Document>,
-    preview: Arc<solidcraft_engine::doc::ModelState>,
+    preview_doc: Arc<orbe_engine::doc::Document>,
+    preview: Arc<orbe_engine::doc::ModelState>,
     /// Which solve `preview` is (see [`next_solve`]).
     solve: u64,
     error: Option<String>,
@@ -190,7 +190,7 @@ impl DimensionDraft {
         ellipse_as_before(self.half_axes, &mut params);
         params
     }
-    fn evaluate(&self, app: &SolveApp, expr: &str) -> Result<solidcraft_engine::Session, String> {
+    fn evaluate(&self, app: &SolveApp, expr: &str) -> Result<orbe_engine::Session, String> {
         let mut scratch = app.session.scratch();
         let params = self.params(expr);
         let result = scratch.execute("sketch.dimension", &params).map_err(|e| shown_error("sketch.dimension", &e.to_string()))?;
@@ -224,7 +224,7 @@ impl DimensionDraft {
 /// of its id, and without the `value:` field tag, since the box is the value
 /// ("Sketch Dimension: `mm` is a unit name, so it cannot be a parameter name").
 fn shown_error(id: &str, e: &str) -> String {
-    let label = solidcraft_ui_text::tr_command(id, crate::command_label(id));
+    let label = orbe_ui_text::tr_command(id, crate::command_label(id));
     crate::friendly_error(id, e).replacen(&format!("{label}: value: "), &format!("{label}: "), 1)
 }
 
@@ -278,7 +278,7 @@ pub(crate) fn ellipse_as_before(half_axes: bool, params: &mut serde_json::Value)
 /// How a dimension is drawn: with Draw ellipses with their axes off, a radius on an ellipse
 /// is drawn as a radius, as before, instead of to its minor axis end. `text` is the stored text
 /// position: an angle's arc goes in the sector of its value that the text sits in.
-pub(crate) fn shown_frame(half_axes: bool, sk: &solidcraft_engine::sketch::Sketch, k: &ConstraintKind, text: Option<Vec2>) -> Option<DimFrame> {
+pub(crate) fn shown_frame(half_axes: bool, sk: &orbe_engine::sketch::Sketch, k: &ConstraintKind, text: Option<Vec2>) -> Option<DimFrame> {
     match dim_frame_at(sk, k, text)? {
         DimFrame::HalfAxis { center, len, .. } if !half_axes => Some(DimFrame::Radial { center, radius: len, diameter: false, arc: None }),
         frame => Some(frame),
@@ -320,7 +320,7 @@ pub fn begin_dimension(app: &mut SolveApp, entities: Vec<String>, at: Vec2) -> R
         ellipse_as_before(draft.half_axes, &mut params);
         AXIS.with(|axis| *axis.borrow_mut() = None);
         app.run("sketch.dimension", params)?;
-        app.set_status(solidcraft_ui_text::tr("sketch.dimension_added_driven"), false);
+        app.set_status(orbe_ui_text::tr("sketch.dimension_added_driven"), false);
         return Ok(());
     }
     EDIT.with(|edit| {
@@ -522,11 +522,11 @@ fn draft_of(app: &SolveApp, sketch: u64, entities: &[String], at: Option<Vec2>, 
 /// Cache inference at a stationary pointer, including incomplete/unsupported picks.
 #[derive(Clone)]
 struct Placement {
-    baseline: Arc<solidcraft_engine::doc::Document>,
+    baseline: Arc<orbe_engine::doc::Document>,
     sketch: Option<u64>,
     component: u64,
     path: Option<Vec<u64>>,
-    pending: std::collections::BTreeMap<u64, solidcraft_engine::doc::Mat>,
+    pending: std::collections::BTreeMap<u64, orbe_engine::doc::Mat>,
     entities: Vec<String>,
     at: Vec2,
     draft: Option<(String, DimensionDraft)>,
@@ -808,14 +808,14 @@ pub(crate) fn show_sheet_editor(app: &mut SolveApp, ctx: &egui::Context) {
 
 /// Enter in the box on a sheet: the typed text becomes the dimension's or the note's.
 fn change_sheet_text(app: &mut SolveApp, target: SheetText, typed: &str) -> Result<serde_json::Value, String> {
-    let encode = solidcraft_engine::doc::ids::encode;
+    let encode = orbe_engine::doc::ids::encode;
     let typed = typed.trim();
     match target {
         SheetText::Dimension(id) => {
             // The box holds the dimension's text as a template, `{value}` its measured number.
             let read = app.run("drawing.dimension.inspect", json!({"dimension": encode(id)}))?;
             let now = read["record"]["override_text"].as_str();
-            let plain = solidcraft_engine::doc::drawing::dimension::VALUE_TOKEN;
+            let plain = orbe_engine::doc::drawing::dimension::VALUE_TOKEN;
             // Nothing typed, `{value}` alone, or the measured number typed back: the number, measured.
             let measured = typed.is_empty() || typed == plain || read["measured_text"].as_str() == Some(typed);
             let wanted = (!measured).then_some(typed);
@@ -891,16 +891,16 @@ fn make_driving(app: &mut SolveApp, constraint: &str, typed: &str) -> Result<ser
 /// Enter must retain the original unknown-parameter error for mistyped names. The
 /// `name = expression` path then creates the named dimension in a single undo step.
 fn dimension_value_or_definition(
-    doc: &solidcraft_engine::doc::Document,
-    source: &solidcraft_engine::doc::Document,
+    doc: &orbe_engine::doc::Document,
+    source: &orbe_engine::doc::Document,
     param: &str,
     typed: &str,
     measured: Option<&str>,
 ) -> String {
     let name = typed.trim();
     let definition = format!("{name} = 1");
-    if solidcraft_engine::doc::expr::definition(&definition).is_none_or(|(n, _)| n != name)
-        || solidcraft_engine::doc::Document::param_name_problem(name).is_some()
+    if orbe_engine::doc::expr::definition(&definition).is_none_or(|(n, _)| n != name)
+        || orbe_engine::doc::Document::param_name_problem(name).is_some()
         || doc.all_param_exprs().iter().any(|(n, _, _)| n == name)
         || doc.text_param(name).is_some()
         || source.param(name).is_some()
@@ -908,7 +908,7 @@ fn dimension_value_or_definition(
         return typed.to_string();
     }
     if let Some(p) = source.param(param) {
-        let length = solidcraft_engine::doc::expr::unit_info(&p.unit).is_some_and(|(k, _)| k == solidcraft_engine::doc::expr::Kind::Length);
+        let length = orbe_engine::doc::expr::unit_info(&p.unit).is_some_and(|(k, _)| k == orbe_engine::doc::expr::Kind::Length);
         let expr = if length { crate::length_input::stored(source, &p.expr) } else { p.expr.clone() };
         format!("{name} = {expr}")
     } else {
@@ -963,7 +963,7 @@ fn variable_offer(app: &SolveApp, e: &Edit, error: &str) -> Option<VariableOffer
 /// Same explicit action for the inline and floating window editors.
 fn create_variable_button(ui: &mut egui::Ui, offer: Option<&VariableOffer>) -> bool {
     let Some(offer) = offer else { return false };
-    let label = solidcraft_ui_text::format("dialog.dimension_create_variable", &[("name", &offer.name)]);
+    let label = orbe_ui_text::format("dialog.dimension_create_variable", &[("name", &offer.name)]);
     let response = crate::ui_kit::button(ui, label, crate::ui_kit::Button::Normal);
     crate::scenario::publish_target("dim:create_variable", response.rect);
     response.clicked()
@@ -975,9 +975,9 @@ fn change_value(app: &mut SolveApp, param: &str, typed: &str) -> Result<serde_js
         .session
         .doc
         .param(param)
-        .and_then(|p| solidcraft_engine::doc::expr::unit_info(&p.unit))
+        .and_then(|p| orbe_engine::doc::expr::unit_info(&p.unit))
         .map(|(k, _)| k)
-        .unwrap_or(solidcraft_engine::doc::expr::Kind::Unitless);
+        .unwrap_or(orbe_engine::doc::expr::Kind::Unitless);
     let expression = crate::length_input::expression(&app.session.doc, typed, kind);
     app.run("parameters.change", json!({"name": param, "expression": expression})).map_err(|err| shown_error("parameters.change", &err))
 }
@@ -1053,7 +1053,7 @@ pub(crate) fn dragged() -> Option<Dragged> {
 pub fn drag_to(app: &mut SolveApp, to: Vec2) {
     let Some(drag) = DRAG.with(|g| g.borrow().clone()) else { return };
     let by = to - drag.press;
-    let encode = solidcraft_engine::doc::ids::encode;
+    let encode = orbe_engine::doc::ids::encode;
     for (item, from) in &drag.items {
         let at = *from + by;
         let (command, params) = match item {
@@ -1201,7 +1201,7 @@ pub fn show(app: &mut SolveApp, ui: &egui::Ui, painter: &egui::Painter, proj: &P
     let draft_sketch = draft.as_ref().and_then(|(_, d)| d.preview.sketch(d.sketch));
     let draft_centres = draft_sketch.map(|solved| chain_centres(&solved.sketch));
     // A driven draft is keyed by its constraint id (it has no parameter).
-    let ours = |c: &solidcraft_engine::sketch::Constraint| {
+    let ours = |c: &orbe_engine::sketch::Constraint| {
         draft.as_ref().is_some_and(|(param, _)| c.param.as_deref() == Some(param.as_str()) || (c.driven && c.id == *param))
     };
     // Drawn from the typed value's solve, the sketch already holds the draft: it is told apart
@@ -1334,7 +1334,7 @@ pub(crate) fn mm_per_pixel(to: impl Fn(Vec2) -> Option<Pos2>, at: Vec2) -> Optio
 }
 
 /// A point a dimension measures (for the shape it belongs to).
-fn first_point(sk: &solidcraft_engine::sketch::Sketch, k: &ConstraintKind) -> Option<usize> {
+fn first_point(sk: &orbe_engine::sketch::Sketch, k: &ConstraintKind) -> Option<usize> {
     use ConstraintKind::*;
     match *k {
         Length { l, .. } => sk.curves.get(l).and_then(|c| c.kind.point_ids().first().copied()),
@@ -1623,10 +1623,10 @@ fn edit_box(app: &mut SolveApp, ctx: &egui::Context) {
                     } else {
                         crate::ui_kit::text(
                             ui,
-                            &solidcraft_ui_text::format("dialog.dimension_name", &[("name", &e.param)]),
+                            &orbe_ui_text::format("dialog.dimension_name", &[("name", &e.param)]),
                             crate::ui_kit::Text::Inline,
                         )
-                        .backing_on_hover_text(solidcraft_ui_text::tr("dialog.dimension_insert_hint"));
+                        .backing_on_hover_text(orbe_ui_text::tr("dialog.dimension_insert_hint"));
                     }
                     if !e.owned {
                         // The whole value is selected before the field reads its state, every frame
@@ -1649,7 +1649,7 @@ fn edit_box(app: &mut SolveApp, ctx: &egui::Context) {
                     // or pinned the value, which began before the box sat there.
                     let settled = e.shown == Some(anchor);
                     e.owned |= settled && r.hovered() && ui.input(|i| i.pointer.any_pressed());
-                    solidcraft_theme::TabAccent::number_focus(ui, &r);
+                    orbe_theme::TabAccent::number_focus(ui, &r);
                     if r.has_focus() {
                         e.selection = egui::TextEdit::load_state(ctx, id).and_then(|s| s.cursor.char_range());
                     }
@@ -1765,9 +1765,9 @@ fn settle(app: &mut SolveApp, mut e: Edit, done: Option<bool>, escaped: bool) {
                     // The sentence comes from the catalog, so it reads in the interface language (#8863).
                     let named = reply.get("renamed").and_then(|r| r.get("to")).and_then(serde_json::Value::as_str);
                     let status = match (reply.get("defined").and_then(serde_json::Value::as_str), named) {
-                        (Some(name), _) => solidcraft_ui_text::format("sketch.dimension_applied_defined", &[("name", name)]),
-                        (None, Some(name)) => solidcraft_ui_text::format("sketch.dimension_applied_renamed", &[("name", name)]),
-                        (None, None) => solidcraft_ui_text::tr("sketch.dimension_applied").to_string(),
+                        (Some(name), _) => orbe_ui_text::format("sketch.dimension_applied_defined", &[("name", name)]),
+                        (None, Some(name)) => orbe_ui_text::format("sketch.dimension_applied_renamed", &[("name", name)]),
+                        (None, None) => orbe_ui_text::tr("sketch.dimension_applied").to_string(),
                     };
                     app.set_status(status, false);
                 }
@@ -1800,7 +1800,7 @@ fn finish_dimension(app: &mut SolveApp) {
 
 /// While a new dimension's value is typed: the design solved with that value (the last value
 /// that solved), so the open sketch is drawn as Enter would leave it. None otherwise.
-pub fn preview_world(app: &SolveApp) -> Option<Arc<solidcraft_engine::doc::ModelState>> {
+pub fn preview_world(app: &SolveApp) -> Option<Arc<orbe_engine::doc::ModelState>> {
     EDIT.with(|e| e.try_borrow().ok()?.as_ref().filter(|e| e.typed)?.draft.as_ref().filter(|d| !d.driven && d.valid(app)).map(|d| d.preview.clone()))
 }
 
@@ -1851,7 +1851,7 @@ pub fn resolve(app: &SolveApp, expr: &str) {
 
 /// The open draft: its expression, the dimension it adds and the sketch it previews (tests).
 #[cfg(test)]
-pub fn draft_preview() -> Option<(String, solidcraft_engine::sketch::Constraint, solidcraft_engine::sketch::Sketch)> {
+pub fn draft_preview() -> Option<(String, orbe_engine::sketch::Constraint, orbe_engine::sketch::Sketch)> {
     EDIT.with(|edit| {
         let edit = edit.borrow();
         let e = edit.as_ref()?;
@@ -1864,7 +1864,7 @@ pub fn draft_preview() -> Option<(String, solidcraft_engine::sketch::Constraint,
 
 /// A place-first draft, including a driven dimension, for creation tests.
 #[cfg(test)]
-pub fn placement_dimension_preview(app: &SolveApp) -> Option<solidcraft_engine::sketch::Constraint> {
+pub fn placement_dimension_preview(app: &SolveApp) -> Option<orbe_engine::sketch::Constraint> {
     let (id, draft) = placement_preview(app)?;
     draft
         .preview
@@ -1887,7 +1887,7 @@ mod tests {
 
     #[test]
     fn variable_creation_only_uses_free_parameter_names() {
-        let mut doc = solidcraft_engine::doc::Document::new("Test");
+        let mut doc = orbe_engine::doc::Document::new("Test");
         doc.add_user_param("width", "20 mm", Some("mm"), None).unwrap();
         let name = |typed: &str| dimension_value_or_definition(&doc, &doc, "width", typed, None);
         assert_eq!(name("breite"), "breite = 20 mm");
@@ -1895,7 +1895,7 @@ mod tests {
         assert_eq!(name("sin"), "sin", "reserved functions are not new variables");
         assert_eq!(name("12width"), "12width", "invalid names keep normal validation");
         assert_eq!(name("breite = 50 mm"), "breite = 50 mm", "explicit definitions are unchanged");
-        let mut inch = solidcraft_engine::doc::Document::new("Inch");
+        let mut inch = orbe_engine::doc::Document::new("Inch");
         inch.units = "in".into();
         let length = inch.new_model_param("30", "mm");
         assert_eq!(
@@ -2526,7 +2526,7 @@ mod tests {
         h.app.run("sketch.dimension", json!({"entities":["l2"],"text_at":[10,20]})).unwrap();
         h.call("ui.view", json!({"view":"top"}));
         h.app.cam.distance = 90.;
-        h.app.cam.target = solidcore_record::Vec3::new(10., 10., 0.);
+        h.app.cam.target = orbecore_record::Vec3::new(10., 10., 0.);
         h.settle();
         let rects = crate::dim_view::text_rects();
         assert_eq!(rects.len(), 2, "{rects:?}");
@@ -2547,7 +2547,7 @@ mod tests {
         let param = h.app.run("sketch.dimension", json!({"entities":["l1"],"text_at":[10,25]})).unwrap()["param"].as_str().unwrap().to_string();
         h.call("ui.view", json!({"view":"top"}));
         h.app.cam.distance = 120.;
-        h.app.cam.target = solidcore_record::Vec3::new(10., 12., 0.);
+        h.app.cam.target = orbecore_record::Vec3::new(10., 12., 0.);
         h.settle();
         h.app.run("parameters.change", json!({"name":param,"expression":"30"})).unwrap();
         h.settle();
@@ -2557,7 +2557,7 @@ mod tests {
         // The placed offset (15 above the measured line) is kept with the dimension.
         assert_eq!(c.text, Some(Vec2::new(0.0, 15.0)), "{c:?}");
         // And the text draws at that offset from the edited geometry, not at the default place.
-        let DimFrame::Linear { p0, p1, dir } = solidcraft_engine::sketch::dim_frame(&solved.sketch, &c.kind).unwrap() else {
+        let DimFrame::Linear { p0, p1, dir } = orbe_engine::sketch::dim_frame(&solved.sketch, &c.kind).unwrap() else {
             panic!("a length dimension is linear")
         };
         let t = c.text.unwrap();

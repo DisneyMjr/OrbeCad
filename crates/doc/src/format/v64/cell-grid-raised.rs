@@ -4,5 +4,5 @@
 //! makes one. Without it, and with `"mode": "cut"` (every older design), the feature cuts as it
 //! always did, so nothing in older designs is rewritten. The last release does not know the value:
 //! it opens a design that has it with a warning about the newer format, keeps the feature's place
-//! on the timeline with an error saying a newer SolidCraft is needed to build it, builds the rest
+//! on the timeline with an error saying a newer OrbeCad is needed to build it, builds the rest
 //! and keeps the feature as it came when saving.

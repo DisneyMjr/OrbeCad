@@ -14,20 +14,20 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use solidcraft_doc::{Document, drawing};
+use orbe_doc::{Document, drawing};
 
 use crate::{EngineError, Result, Session};
 
-/// The recovery folder: `SOLIDCRAFT_RECOVERY_DIR`, else the platform's per-user data folder.
+/// The recovery folder: `ORBE_RECOVERY_DIR`, else the platform's per-user data folder.
 /// Spelled with long names (`vfs::long_names`): an agent's commands reach it by this path, and
 /// short (8.3) names are refused there.
 pub fn default_dir() -> Option<PathBuf> {
-    use solidcraft_io::vfs::long_names;
+    use orbe_io::vfs::long_names;
     // Tests never touch the user's real recovery folder.
     if cfg!(test) {
-        return Some(solidcraft_io::vfs::temp_dir().join(format!("solidcraft-test-recovery-{}", std::process::id())));
+        return Some(orbe_io::vfs::temp_dir().join(format!("orbe-test-recovery-{}", std::process::id())));
     }
-    if let Some(d) = solidcraft_geom::env::var_os("RECOVERY_DIR").filter(|d| !d.is_empty()) {
+    if let Some(d) = orbe_geom::env::var_os("RECOVERY_DIR").filter(|d| !d.is_empty()) {
         return Some(long_names(Path::new(&d)));
     }
     let env = |k: &str| std::env::var_os(k).filter(|d| !d.is_empty()).map(PathBuf::from);
@@ -41,48 +41,48 @@ pub fn default_dir() -> Option<PathBuf> {
     let dir = dir_under(&long_names(&root), cfg!(windows) || cfg!(target_os = "macos"));
     // Compatibility shim (docs/compatibility.md): autosaves made in the Flatpak sandbox under an
     // earlier app id are copied to the new folder on first launch; the old folder is left as it was.
-    for old in solidcraft_io::legacy_flatpak_paths(&dir) {
-        if let Err(e) = solidcraft_io::adopt_legacy_dir(&dir, &old) {
+    for old in orbe_io::legacy_flatpak_paths(&dir) {
+        if let Err(e) = orbe_io::adopt_legacy_dir(&dir, &old) {
             log::warn!("recovery: could not copy {} to {}: {e}", old.display(), dir.display());
         }
     }
     Some(dir)
 }
 
-/// SolidCraft's per-user data folder (the recovery folder's parent unless
-/// `SOLIDCRAFT_RECOVERY_DIR` moves that): `%LOCALAPPDATA%\SolidCraft`,
-/// `~/Library/Application Support/SolidCraft`, or `$XDG_DATA_HOME/solidcraft`
-/// (`~/.local/share/solidcraft`).
+/// OrbeCad's per-user data folder (the recovery folder's parent unless
+/// `ORBE_RECOVERY_DIR` moves that): `%LOCALAPPDATA%\OrbeCad`,
+/// `~/Library/Application Support/OrbeCad`, or `$XDG_DATA_HOME/orbe`
+/// (`~/.local/share/orbe`).
 pub fn data_dir() -> Option<PathBuf> {
     let env = |k: &str| std::env::var_os(k).filter(|d| !d.is_empty()).map(PathBuf::from);
     if cfg!(windows) {
-        Some(env("LOCALAPPDATA")?.join("SolidCraft"))
+        Some(env("LOCALAPPDATA")?.join("OrbeCad"))
     } else if cfg!(target_os = "macos") {
-        Some(env("HOME")?.join("Library/Application Support/SolidCraft"))
+        Some(env("HOME")?.join("Library/Application Support/OrbeCad"))
     } else {
-        Some(env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share")))?.join("solidcraft"))
+        Some(env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share")))?.join("orbe"))
     }
 }
 
-/// SolidCraft's per-user cache folder, for files it can make again (Home's pictures, files sent to
-/// a slicer): `%LOCALAPPDATA%\SolidCraft`, `~/Library/Caches/SolidCraft`, or
-/// `$XDG_CACHE_HOME/solidcraft` (`~/.cache/solidcraft`). Unlike the system's temporary folder, it
+/// OrbeCad's per-user cache folder, for files it can make again (Home's pictures, files sent to
+/// a slicer): `%LOCALAPPDATA%\OrbeCad`, `~/Library/Caches/OrbeCad`, or
+/// `$XDG_CACHE_HOME/orbe` (`~/.cache/orbe`). Unlike the system's temporary folder, it
 /// is still there after a restart.
 pub fn cache_dir() -> Option<PathBuf> {
     let env = |k: &str| std::env::var_os(k).filter(|d| !d.is_empty()).map(PathBuf::from);
     if cfg!(windows) {
-        Some(env("LOCALAPPDATA")?.join("SolidCraft"))
+        Some(env("LOCALAPPDATA")?.join("OrbeCad"))
     } else if cfg!(target_os = "macos") {
-        Some(env("HOME")?.join("Library/Caches/SolidCraft"))
+        Some(env("HOME")?.join("Library/Caches/OrbeCad"))
     } else {
-        Some(env("XDG_CACHE_HOME").or_else(|| env("HOME").map(|h| h.join(".cache")))?.join("solidcraft"))
+        Some(env("XDG_CACHE_HOME").or_else(|| env("HOME").map(|h| h.join(".cache")))?.join("orbe"))
     }
 }
 
 /// The recovery folder under the per-user data `root`. Windows and macOS name the app's folder
 /// in title case, other systems in lower case.
 fn dir_under(root: &Path, title_case: bool) -> PathBuf {
-    root.join(if title_case { "SolidCraft" } else { "solidcraft" }).join("recovery")
+    root.join(if title_case { "OrbeCad" } else { "orbe" }).join("recovery")
 }
 
 /// What an entry's `<id>.json` holds.
@@ -127,9 +127,9 @@ fn read_entry(path: &Path) -> Option<Entry> {
     serde_json::from_slice(&bytes).ok()
 }
 
-/// An entry's design: `<id>.sc`, or `<id>.solidcraft` for an autosave an earlier release wrote (compatibility shim, docs/compatibility.md).
+/// An entry's design: `<id>.sc`, or `<id>.orbe` for an autosave an earlier release wrote (compatibility shim, docs/compatibility.md).
 fn design_file(dir: &Path, id: &str) -> PathBuf {
-    solidcraft_io::DESIGN_EXTS.iter().map(|ext| file(dir, id, ext)).find(|p| p.is_file()).unwrap_or_else(|| file(dir, id, solidcraft_io::DESIGN_EXT))
+    orbe_io::DESIGN_EXTS.iter().map(|ext| file(dir, id, ext)).find(|p| p.is_file()).unwrap_or_else(|| file(dir, id, orbe_io::DESIGN_EXT))
 }
 
 fn file(dir: &Path, id: &str, ext: &str) -> PathBuf {
@@ -174,9 +174,9 @@ pub fn load(dir: &Path, id: &str) -> Result<(Document, Entry)> {
     }
     let entry = read_entry(&file(dir, id, "json")).filter(|e| e.id == id).ok_or_else(|| EngineError::Other(format!("no recovered design `{id}`")))?;
     let path = design_file(dir, id);
-    let bytes = solidcraft_io::limits::read(&path.to_string_lossy(), solidcraft_io::limits::Kind::Design)
+    let bytes = orbe_io::limits::read(&path.to_string_lossy(), orbe_io::limits::Kind::Design)
         .map_err(|e| EngineError::Other(format!("recovered design `{id}`: {e}")))?;
-    Ok((solidcraft_io::read_design(&bytes)?, entry))
+    Ok((orbe_io::read_design(&bytes)?, entry))
 }
 
 /// Delete an entry. Only a real one: `<id>.json` must describe entry `id` and its design must
@@ -186,7 +186,7 @@ pub fn remove(dir: &Path, id: &str) -> Result<()> {
     if !is_entry {
         return Err(EngineError::Other(format!("no recovered design `{id}`")));
     }
-    for ext in ["json", "lock"].into_iter().chain(solidcraft_io::DESIGN_EXTS) {
+    for ext in ["json", "lock"].into_iter().chain(orbe_io::DESIGN_EXTS) {
         let _ = fs::remove_file(file(dir, id, ext));
     }
     Ok(())
@@ -298,8 +298,8 @@ impl Snapshot {
         if !self.linked_bodies {
             design.to_mut().linked_bodies_left_out = true;
         }
-        let bytes = solidcraft_io::write_design_container(&design)?;
-        solidcraft_io::write_atomic(&file(&self.dir, &self.id, solidcraft_io::DESIGN_EXT), &bytes, false).map_err(io)?;
+        let bytes = orbe_io::write_design_container(&design)?;
+        orbe_io::write_atomic(&file(&self.dir, &self.id, orbe_io::DESIGN_EXT), &bytes, false).map_err(io)?;
         let entry = Entry {
             id: self.id.clone(),
             path: self.path.clone(),
@@ -308,7 +308,7 @@ impl Snapshot {
             features: self.doc.features.len(),
         };
         let meta = serde_json::to_vec_pretty(&entry).map_err(|e| EngineError::Other(e.to_string()))?;
-        solidcraft_io::write_atomic(&file(&self.dir, &self.id, "json"), &meta, false).map_err(io)?;
+        orbe_io::write_atomic(&file(&self.dir, &self.id, "json"), &meta, false).map_err(io)?;
         Ok(left_out)
     }
 }
@@ -410,7 +410,7 @@ impl Autosaver {
         self.last_at = Instant::now();
         if !s.is_dirty() {
             if self.has_entry {
-                for ext in ["json"].into_iter().chain(solidcraft_io::DESIGN_EXTS) {
+                for ext in ["json"].into_iter().chain(orbe_io::DESIGN_EXTS) {
                     let _ = fs::remove_file(file(&self.dir, &self.id, ext));
                 }
                 self.has_entry = false;
@@ -462,7 +462,7 @@ impl Autosaver {
         // Crash replays start from this autosave from here, unless the design changed while it
         // was written: the journal then keeps the commands since its older start.
         if Arc::ptr_eq(&s.doc, &doc) {
-            crate::crash::rebased(s, Some(&file(&self.dir, &self.id, solidcraft_io::DESIGN_EXT)), true);
+            crate::crash::rebased(s, Some(&file(&self.dir, &self.id, orbe_io::DESIGN_EXT)), true);
         }
         self.last = Some((doc, visibility));
         if left_out.is_empty() { Ok(()) } else { Err(EngineError::Other(left_out.join("; "))) }
@@ -475,7 +475,7 @@ impl Autosaver {
         if let Some(w) = self.writing.take() {
             let _ = w.done.recv();
         }
-        for ext in ["json"].into_iter().chain(solidcraft_io::DESIGN_EXTS) {
+        for ext in ["json"].into_iter().chain(orbe_io::DESIGN_EXTS) {
             let _ = fs::remove_file(file(&self.dir, &self.id, ext));
         }
         self.lock = None;
@@ -497,14 +497,14 @@ impl Autosaver {
 mod tests {
     #[test]
     fn autosave_from_a_legacy_folder_is_listed_and_loads() {
-        // Autosaves written by earlier releases: `.solidcraft` (before designs were saved as `.sc`).
-        for ext in solidcraft_io::LEGACY_DESIGN_EXTS {
-            let d = std::env::temp_dir().join(format!("solidcraft-recovery-legacy-{ext}-{}", std::process::id()));
+        // Autosaves written by earlier releases: `.orbe` (before designs were saved as `.sc`).
+        for ext in orbe_io::LEGACY_DESIGN_EXTS {
+            let d = std::env::temp_dir().join(format!("orbe-recovery-legacy-{ext}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&d);
             fs::create_dir_all(&d).unwrap();
             let id = "1-2-3";
             let doc = Document::default();
-            fs::write(d.join(format!("{id}.{ext}")), solidcraft_io::write_design(&doc).unwrap()).unwrap();
+            fs::write(d.join(format!("{id}.{ext}")), orbe_io::write_design(&doc).unwrap()).unwrap();
             let entry = Entry { id: id.into(), path: Some(format!("/d/part.{ext}")), name: "part".into(), saved_at: 1, features: 0 };
             fs::write(d.join(format!("{id}.json")), serde_json::to_vec(&entry).unwrap()).unwrap();
             assert_eq!(orphans(&d).iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), [id], ".{ext}");
@@ -525,22 +525,22 @@ mod tests {
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         assert!(a.save(&s).unwrap());
         assert!(d.join(format!("{}.sc", a.id)).is_file());
-        assert!(!d.join(format!("{}.solidcraft", a.id)).exists());
+        assert!(!d.join(format!("{}.orbe", a.id)).exists());
         a.discard();
         let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
     fn recovery_dirs_are_named_per_platform() {
-        assert_eq!(super::dir_under(Path::new("/data"), false), Path::new("/data/solidcraft/recovery"));
-        assert_eq!(super::dir_under(Path::new("/data"), true), Path::new("/data/SolidCraft/recovery"));
+        assert_eq!(super::dir_under(Path::new("/data"), false), Path::new("/data/orbe/recovery"));
+        assert_eq!(super::dir_under(Path::new("/data"), true), Path::new("/data/OrbeCad/recovery"));
     }
 
     use super::*;
     use serde_json::json;
 
     fn dir(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("solidcraft-recovery-{tag}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("orbe-recovery-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         d
     }
@@ -661,8 +661,8 @@ mod tests {
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         s.execute("drawing.create", &json!({"name": "Kept"})).unwrap();
         let items = vec!["0"; 2_000_000].join(",");
-        let format = solidcraft_doc::format::DRAWING.format_string(1);
-        let huge = solidcraft_doc::drawing::Drawing::from_json(&format!(
+        let format = orbe_doc::format::DRAWING.format_string(1);
+        let huge = orbe_doc::drawing::Drawing::from_json(&format!(
             r#"{{"format":"{format}","id":"0000000000002","name":"Huge","sources":[],"language":"en","sheets":[{{"id":"0000000000003","name":"S","sheet":{{"size":{{"standard":"a4"}}}}}}],"properties":{{"com.example":{{"items":[{items}]}}}}}}"#
         ))
         .unwrap();
@@ -732,8 +732,8 @@ mod tests {
     fn discarding_refuses_what_is_not_a_recovery_entry() {
         let d = dir("discard");
         fs::create_dir_all(&d).unwrap();
-        let part = d.join("part.solidcraft");
-        fs::write(&part, solidcraft_io::write_design(&Document::default()).unwrap()).unwrap();
+        let part = d.join("part.orbe");
+        fs::write(&part, orbe_io::write_design(&Document::default()).unwrap()).unwrap();
         let mut s = Session::default();
         let discard = |s: &mut Session, id: &str| s.execute("doc.recovery_discard", &json!({"dir": d.to_string_lossy(), "id": id}));
         let e = discard(&mut s, "part").unwrap_err();
@@ -765,9 +765,9 @@ mod tests {
         let mut t = Session::default();
         let r = t.execute("doc.recover", &json!({"dir": d.to_string_lossy(), "id": id, "discard": true})).unwrap();
         assert_eq!(r["features"], 1, "{r}");
-        assert!(orphans(&d).is_empty() && !file(&d, &id, "json").exists() && !file(&d, &id, solidcraft_io::DESIGN_EXT).exists());
-        let part = d.join("part.solidcraft");
-        fs::write(&part, solidcraft_io::write_design(&Document::default()).unwrap()).unwrap();
+        assert!(orphans(&d).is_empty() && !file(&d, &id, "json").exists() && !file(&d, &id, orbe_io::DESIGN_EXT).exists());
+        let part = d.join("part.orbe");
+        fs::write(&part, orbe_io::write_design(&Document::default()).unwrap()).unwrap();
         assert!(t.execute("doc.recover", &json!({"dir": d.to_string_lossy(), "id": "part", "discard": true})).is_err());
         assert!(part.exists());
         let _ = fs::remove_dir_all(&d);
@@ -783,7 +783,7 @@ mod tests {
         tick_until_caught_up(&mut a, &s);
         s.mark_saved();
         a.tick(&s, false).unwrap();
-        assert!(!file(&d, &a.id, solidcraft_io::DESIGN_EXT).exists());
+        assert!(!file(&d, &a.id, orbe_io::DESIGN_EXT).exists());
         a.close(&s);
         assert_eq!(fs::read_dir(&d).unwrap().count(), 0);
         // Closing with unsaved changes keeps them for the next launch.
@@ -807,7 +807,7 @@ mod tests {
         boundary.name = "x".repeat((1 << 20) - base_len);
         let oversized = Entry { id: "oversized".into(), name: "x".repeat(1 << 20), ..good.clone() };
         for entry in [&good, &boundary, &oversized] {
-            fs::write(file(&d, &entry.id, solidcraft_io::DESIGN_EXT), solidcraft_io::write_design(&Document::default()).unwrap()).unwrap();
+            fs::write(file(&d, &entry.id, orbe_io::DESIGN_EXT), orbe_io::write_design(&Document::default()).unwrap()).unwrap();
             fs::write(file(&d, &entry.id, "json"), serde_json::to_vec(entry).unwrap()).unwrap();
         }
         assert_eq!(fs::metadata(file(&d, "boundary", "json")).unwrap().len(), 1 << 20);
@@ -828,15 +828,15 @@ mod tests {
     fn recovery_metadata_id_must_match_its_filename() {
         let d = dir("metadata-id");
         fs::create_dir_all(&d).unwrap();
-        let wrong = Entry { id: "other".into(), path: Some("/unrelated-design.solidcraft".into()), name: "wrong".into(), saved_at: 1, features: 0 };
+        let wrong = Entry { id: "other".into(), path: Some("/unrelated-design.orbe".into()), name: "wrong".into(), saved_at: 1, features: 0 };
         fs::write(file(&d, "actual", "json"), serde_json::to_vec(&wrong).unwrap()).unwrap();
         for id in ["actual", "other"] {
-            fs::write(file(&d, id, solidcraft_io::DESIGN_EXT), solidcraft_io::write_design(&Document::default()).unwrap()).unwrap();
+            fs::write(file(&d, id, orbe_io::DESIGN_EXT), orbe_io::write_design(&Document::default()).unwrap()).unwrap();
         }
         assert!(orphans(&d).is_empty(), "metadata under another ID must not be offered");
         assert!(load(&d, "actual").is_err(), "a mismatched path must not become the next save target");
         assert!(remove(&d, "actual").is_err());
-        assert!(file(&d, "actual", solidcraft_io::DESIGN_EXT).exists());
+        assert!(file(&d, "actual", orbe_io::DESIGN_EXT).exists());
         fs::remove_dir_all(&d).unwrap();
     }
 
@@ -865,24 +865,24 @@ mod tests {
         begin_reopen(&d, &[]);
         assert!(!d.join(REOPEN_MARKER).exists(), "nothing to reopen writes no marker");
 
-        let paths = vec!["/d/one.solidcraft".to_string(), "/d/two.solidcraft".to_string()];
+        let paths = vec!["/d/one.orbe".to_string(), "/d/two.orbe".to_string()];
         begin_reopen(&d, &paths);
         assert_eq!(stuck_reopen(&d), paths);
         // The first design opens; the session dies on the second.
-        reopen_finished(&d, "/d/one.solidcraft");
-        assert_eq!(stuck_reopen(&d), vec!["/d/two.solidcraft".to_string()]);
+        reopen_finished(&d, "/d/one.orbe");
+        assert_eq!(stuck_reopen(&d), vec!["/d/two.orbe".to_string()]);
         // The skip clears the marker so the launch after it reopens normally.
         clear_reopen(&d);
         assert!(stuck_reopen(&d).is_empty());
         // A healthy session: every design finishes and the marker goes with the last one.
         begin_reopen(&d, &paths);
-        reopen_finished(&d, "/d/one.solidcraft");
-        reopen_finished(&d, "/d/two.solidcraft");
+        reopen_finished(&d, "/d/one.orbe");
+        reopen_finished(&d, "/d/two.orbe");
         assert!(stuck_reopen(&d).is_empty() && !d.join(REOPEN_MARKER).exists());
         // A damaged marker is ignored, not fatal.
         fs::write(d.join(REOPEN_MARKER), b"not json").unwrap();
         assert!(stuck_reopen(&d).is_empty());
-        reopen_finished(&d, "/d/one.solidcraft");
+        reopen_finished(&d, "/d/one.orbe");
         fs::remove_dir_all(&d).unwrap();
     }
 }

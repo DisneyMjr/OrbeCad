@@ -1,14 +1,14 @@
 //! The Theme panel: pick any built-in theme (the theme crate's Light and Dark and the look's theme
-//! files), edit its main tokens live, reset them, and copy the result as a `solidcraft-theme/1`
-//! theme file, the format SolidCraft imports (Preferences › Appearance › Import theme file).
+//! files), edit its main tokens live, reset them, and copy the result as a `orbe-theme/1`
+//! theme file, the format OrbeCad imports (Preferences › Appearance › Import theme file).
 //!
-//! The edited tokens reach every example through `solidcraft_theme::scoped_tokens` (the gallery's
+//! The edited tokens reach every example through `orbe_theme::scoped_tokens` (the gallery's
 //! frame), the same override the kit's own tests draw other palettes with.
 
 use egui::{Color32, Ui};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_kit as ui_kit;
-use solidcraft_ui_kit::theme_files::{self, Base};
+use orbe_theme::Tokens;
+use orbe_ui_kit as ui_kit;
+use orbe_ui_kit::theme_files::{self, Base};
 
 /// A theme the panel offers: its name, base and resolved tokens and icon palette.
 pub struct Theme {
@@ -38,7 +38,7 @@ impl Default for ThemeEditor {
 }
 
 impl ThemeEditor {
-    /// Every built-in theme, starting on Dark (SolidCraft's default).
+    /// Every built-in theme, starting on Dark (OrbeCad's default).
     pub fn new() -> Self {
         let mut themes = vec![
             Theme { id: "light".into(), name: "Light".into(), base: Base::Light, tokens: Tokens::light(), icons: None },
@@ -94,11 +94,11 @@ impl ThemeEditor {
             ui_kit::icons::set_theme_palette(icons.map(|p| (self.dark, p)));
             ui_kit::icons::clear_texture_cache(ctx);
         }
-        solidcraft_theme::apply(ctx);
+        orbe_theme::apply(ctx);
         self.applied = Some(now);
     }
 
-    /// The edited theme as a `solidcraft-theme/1` file: every token, ready to import or to start
+    /// The edited theme as a `orbe-theme/1` file: every token, ready to import or to start
     /// a theme file from.
     pub fn export(&self) -> String {
         let (name, base, icons) = match self.themes.get(self.choice) {
@@ -260,7 +260,7 @@ impl ThemeEditor {
             }
         });
         if self.copied {
-            ui_kit::status_line(ui, "Copied. Import it in SolidCraft under Preferences › Appearance › Import theme file.", ui_kit::StatusTone::Dim);
+            ui_kit::status_line(ui, "Copied. Import it in OrbeCad under Preferences › Appearance › Import theme file.", ui_kit::StatusTone::Dim);
         }
         ui.add_space(t.space_8);
         ui_kit::section(ui, "theme_file", "Theme file", false, |ui| {

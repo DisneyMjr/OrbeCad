@@ -2,7 +2,7 @@
 //! Read again only when a plugin is installed, removed or switched, never per frame. When the
 //! chosen theme is no longer offered, the default theme is turned on with one status line.
 
-use solidcraft_ui_text::{format, tr};
+use orbe_ui_text::{format, tr};
 
 use crate::SolveApp;
 
@@ -78,8 +78,8 @@ fn read(folder: &str, source: &str) -> Result<String, String> {
     if !meta.is_file() {
         return Err(format!("{source}: not a file"));
     }
-    if meta.len() > solidcraft_engine::plugin::theme::MAX_THEME_BYTES as u64 {
-        return Err(format!("{source}: larger than {} KiB", solidcraft_engine::plugin::theme::MAX_THEME_BYTES / 1024));
+    if meta.len() > orbe_engine::plugin::theme::MAX_THEME_BYTES as u64 {
+        return Err(format!("{source}: larger than {} KiB", orbe_engine::plugin::theme::MAX_THEME_BYTES / 1024));
     }
     std::fs::read_to_string(&path).map_err(|e| format!("{source}: {e}"))
 }

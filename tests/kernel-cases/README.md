@@ -1,20 +1,20 @@
 # Kernel regression rig
 
 Every geometry case the old kernel (truck) got wrong, recorded in an issue, a pull request or a
-crash report, is a use case here with its own right answer. The kernel, solidcore, is held to all
+crash report, is a use case here with its own right answer. The kernel, orbecore, is held to all
 of them. `cargo xtask kernel-cases` runs them and writes
 [`docs/kernel-cases.md`](../../docs/kernel-cases.md).
 
-**This folder takes no new cases.** New kernel cases go to solidcore's corpus,
-`solidcore/crates/solidcore/tests/kernel_cases/<area>/` in this repository (the vendored
-kernel, mirrored to [tangency-labs/solidcore](https://github.com/tangency-labs/solidcore); see
-[Exporting to solidcore](#exporting-to-solidcore)). `CASES` lists every case here and only
+**This folder takes no new cases.** New kernel cases go to orbecore's corpus,
+`orbecore/crates/orbecore/tests/kernel_cases/<area>/` in this repository (the vendored
+kernel, mirrored to [tangency-labs/orbecore](https://github.com/tangency-labs/orbecore); see
+[Exporting to orbecore](#exporting-to-orbecore)). `CASES` lists every case here and only
 shrinks: `cargo xtask lists` fails on a case it does not list, and on a listed case that is gone.
 
 ```sh
 cargo xtask kernel-cases                                    # every case
-cargo xtask kernel-cases --cli target/release/solidcraft-cli --out /tmp/run   # with a CLI already built
-cargo run -p solidcraft-cli -- kernel-cases tests/kernel-cases/booleans/<id>   # one case
+cargo xtask kernel-cases --cli target/release/orbe-cli --out /tmp/run   # with a CLI already built
+cargo run -p orbe-cli -- kernel-cases tests/kernel-cases/booleans/<id>   # one case
 ```
 
 The run's output folder (`--out`, default `target/kernel-cases`)
@@ -31,9 +31,9 @@ once), `each_step` (after every sweep, boolean and blend, as before) or `off`; t
   kernel's. It comes from analysis or a hand calculation, or else from the invariants below.
 - **No user designs.** A crash report or a repro design becomes a small synthetic recipe that
   shows the same geometry. Check for private content before committing anything.
-- **No workaround on SolidCraft's side.** A case that fails stays failing until the kernel is
+- **No workaround on OrbeCad's side.** A case that fails stays failing until the kernel is
   fixed. File SMLib defects as issues here with the `area:kernel` label; the fix goes into
-  `solidcore`, and the mirror workflow pushes it to tangency-labs/solidcore.
+  `orbecore`, and the mirror workflow pushes it to tangency-labs/orbecore.
 
 ## Layout
 
@@ -64,12 +64,12 @@ covers a command with no source at all is `cov-<short-name>`.
 
 Each case has:
 
-- `recipe.json`: an engine command script (`{"commands": [...]}`, as `solidcraft-cli run`
+- `recipe.json`: an engine command script (`{"commands": [...]}`, as `orbe-cli run`
   takes) or an oracle recipe (`tests/oracle/*/recipe.json`). `$CASE` in a string is the case
   directory, for an input file such as `$CASE/input.step` (written by hand from the STEP or IGES
   specification, never a user's file), and `$OUT` a scratch directory outside the repository for
   files the case writes (an export).
-- `expected.json`: the right answer, graded by `solidcraft-cli kernel-cases`.
+- `expected.json`: the right answer, graded by `orbe-cli kernel-cases`.
 
 A script may start with `"base": "<case directory>"` (relative to its own directory): that case's
 commands, and its own base's, run first. The ladder's cases build on each other this way.
@@ -78,7 +78,7 @@ Each area also has `skipped.json` (or several, `skipped-<part>.json`, where an a
 parts): every issue and PR looked at that did not become a case, with one line each saying why.
 
 ```json
-[{"source": "tangency-labs/solidcraft#123", "why": "UI only: the selection highlight, no geometry"}]
+[{"source": "tangency-labs/orbe#123", "why": "UI only: the selection highlight, no geometry"}]
 ```
 
 `sources.json` says what kind each source number is (an open or closed issue, a merged PR, one of
@@ -88,7 +88,7 @@ the frozen truck-geometry PRs, a `kernel-paused` PR), for the report's coverage 
 
 ```json
 {
-  "sources": ["tangency-labs/solidcraft#1894", "tangency-labs/solidcraft#1629"],
+  "sources": ["tangency-labs/orbe#1894", "tangency-labs/orbe#1629"],
   "what": "a prism cut whose walls only touch the target's walls",
   "source": "analytic",
   "method": "box 40x30x20 minus the prism 10x30x5 flush with the side: V = 24000 - 1500",
@@ -125,7 +125,7 @@ the frozen truck-geometry PRs, a `kernel-paused` PR), for the report's coverage 
 | `files` | The files the case wrote to `$OUT`, each `{path, json \| csv \| dxf}`, matched as a part of what is there: every key the case gives, an array item by item and as long, a whole number exactly, any other number within `rel`. `json`: the file's JSON; `csv`: its rows, as objects keyed by the header row; `dxf`: per layer of its ENTITIES section, how many of each entity (`{"CUT": {"CIRCLE": 1, "ELLIPSE": 0, "length_mm": 31.416}}`; a count may be a range `[min, max]`) and `length_mm`, the total length of its lines, arcs, circles, ellipses and polylines. |
 | `results` | The commands' own answers, each `{step, pointer?, json, rel?, abs_mm?}`: the answer of the `step`th command (from 1, base commands included), or its part at the JSON `pointer` (RFC 6901), matched as `files` matches JSON: a whole number exactly (a count), another within `rel` (the case's relative tolerance unless given) or `abs_mm`, lists item by item. |
 | `construction` | `{name: spec}`, a spec being `{point: [x,y,z]}`, `{axis: {through, dir}}` or `{plane: {through, normal}}`: each named construction point, axis or plane as the timeline evaluated it. A point within the position tolerance (`tolerance.abs_mm`, else 1e-3 of the box diagonal, of 1 mm where there is no body); an axis whose direction is parallel to `dir` (either way, sine of the angle at most 1e-6) and whose line passes within it of `through`; a plane likewise with `normal`. An axis or plane is graded as the line or plane it is, not by the origin it keeps. |
-| `missing` | A capability SolidCraft has no command or parameter for yet (`"solid.thread has no start count"`): the case is reported **not supported yet** without running, so the gap stays visible. |
+| `missing` | A capability OrbeCad has no command or parameter for yet (`"solid.thread has no start count"`): the case is reported **not supported yet** without running, so the gap stays visible. |
 
 ## The kernel rig gate
 
@@ -133,20 +133,20 @@ Every area is a regression suite: each case is one small case of one issue, with
 answer. `.github/workflows/kernel-rig.yml` runs them, and the ladder, on pull requests (not
 drafts; once approved for CI) and merge groups: CI (`ci.yml`) calls it, and the required `ci`
 check fails when it does. A plan job (`scripts/ci/kernel_rig_plan.py`) picks the areas from the
-changed files, one job builds `solidcraft-cli` (release) and the rig's runner, and a matrix of
+changed files, one job builds `orbe-cli` (release) and the rig's runner, and a matrix of
 shards, one per selected area plus the ladder, runs them in parallel; the rig's summary job
 (`Kernel rig / kernel-rig`) passes when every selected shard does (and when none was selected).
 Pushes to main and develop, the release gate (`release-gate.yml`) and a run by hand run every
 area. Each area's shard runs:
 
 ```sh
-cargo xtask kernel-cases --area <area> --cli target/release/solidcraft-cli \
+cargo xtask kernel-cases --area <area> --cli target/release/orbe-cli \
   --known-failing tests/kernel-cases/<area>/KNOWN_FAILING
 ```
 
 `<area>/KNOWN_FAILING` lists the cases of that area that fail today, sorted, one a line with its
 cause (`<case> <why it fails today>`; `#` starts a comment; the header names the baseline: the
-SolidCore commit it was taken from). The gate fails on a **regression**, a
+OrbeCore commit it was taken from). The gate fails on a **regression**, a
 case that fails (or crashes, hangs, or is not supported yet) and is not listed, and on a
 **fixed** case, one listed that passes. With `--known-failing` the run writes no report;
 `docs/kernel-cases.md` stays the full run's.
@@ -154,15 +154,15 @@ case that fails (or crashes, hangs, or is not supported yet) and is not listed, 
 **Updating a list.** The pull request that changes an outcome changes the list in the same pull
 request, so the list only shrinks and never goes stale:
 
-- a fix (yours, or a SolidCore update): remove the line of each case the shard reports as
+- a fix (yours, or a OrbeCore update): remove the line of each case the shard reports as
   `FIXED`;
-- a case here that starts failing for a reason the kernel owns (a SolidCore update): add its
+- a case here that starts failing for a reason the kernel owns (a OrbeCore update): add its
   line, sorted, with the cause from its result (`results.json` in the shard's
   `kernel-rig-results-<area>` artifact, or a local run);
 - a regression: fix it in the same pull request.
 
 To check a list locally before pushing: `cargo xtask kernel-cases --area <area> --cli
-target/release/solidcraft-cli --known-failing tests/kernel-cases/<area>/KNOWN_FAILING`.
+target/release/orbe-cli --known-failing tests/kernel-cases/<area>/KNOWN_FAILING`.
 
 ### Which areas a pull request runs
 
@@ -185,19 +185,19 @@ starts no rig run; a pull request that reaches no area runs only the plan job an
 
 The plan finds the areas from the folders, so the workflow needs no edit when an area's `PATHS`
 changes (unless a glob lies outside the trigger paths, which the self-test reports). No new area
-joins: new kernel cases go to solidcore's corpus.
+joins: new kernel cases go to orbecore's corpus.
 
 ### Every command has a case
 
-`cargo xtask kernel-cases --coverage --cli target/release/solidcraft-cli` (run in the gate's
-build job) lists every registry command (`solidcraft-cli commands`, planned ones aside) that no
+`cargo xtask kernel-cases --coverage --cli target/release/orbe-cli` (run in the gate's
+build job) lists every registry command (`orbe-cli commands`, planned ones aside) that no
 `recipe.json` here runs, and fails unless `EXEMPT` lists it: one line a command, `<id>  <why it
 has no case>`, each section sorted. Lines before `[to cover]` have no geometry to grade (the
 view, rendering, appearance, files, component and parameter bookkeeping, ...). Lines after it
 make geometry and wait for a case: that section only shrinks. The check also fails on a listed
 command that a case now uses (remove its line in the same pull request) or that the registry no
 longer has. A new command gets an `EXEMPT` line before `[to cover]` whose reason names where it
-is tested: its kernel case in solidcore's corpus, or its test in its area's test file. The build
+is tested: its kernel case in orbecore's corpus, or its test in its area's test file. The build
 job runs for this check on any change to `crates/engine/src/cmd/`, a recipe or `EXEMPT`, even when no area does.
 
 ## The complexity ladder
@@ -217,9 +217,9 @@ running part grows one tier at a time through `base`), so the last case carries 
   `method` gives the derivation).
 
 ```sh
-cargo xtask kernel-cases --ladder --cli target/release/solidcraft-cli
-cargo xtask kernel-cases --ladder --cli target/release/solidcraft-cli --gate
-cargo xtask kernel-cases --ladder --cli target/release/solidcraft-cli --record "why"
+cargo xtask kernel-cases --ladder --cli target/release/orbe-cli
+cargo xtask kernel-cases --ladder --cli target/release/orbe-cli --gate
+cargo xtask kernel-cases --ladder --cli target/release/orbe-cli --record "why"
 ```
 
 The ladder needs no known-failing list: the golden is the reference. Its shard in the kernel rig
@@ -240,10 +240,10 @@ Per case: **pass**; **fail** with the numbers; **not supported yet** (the kernel
 so, or the case names a `missing` capability); **crash** (a panic caught by the guards, or the process died); **hang** (no result before
 the timeout).
 
-## Exporting to solidcore
+## Exporting to orbecore
 
-solidcore holds the kernel cases as a corpus of kernel operations,
-`solidcore/crates/solidcore/tests/kernel_cases/<area>/<case>.json`, described in that
+orbecore holds the kernel cases as a corpus of kernel operations,
+`orbecore/crates/orbecore/tests/kernel_cases/<area>/<case>.json`, described in that
 folder's README.
 `cargo xtask kernel-cases [--ladder] [--area AREA] --export DIR` writes each case here as such
 an entry: the kernel operations that made its result, their operand records
@@ -252,8 +252,8 @@ every case that is not expressible as kernel input and why.
 
 A new kernel case: draft it here as `<area>/<id>/recipe.json` and `expected.json` (the format
 above, answers in closed form or exact), export it with `--area <area> --export DIR`, add
-`DIR/<area>/<id>.json` and its `.bodies.json.gz` under `solidcore`, and delete the draft
+`DIR/<area>/<id>.json` and its `.bodies.json.gz` under `orbecore`, and delete the draft
 (it is not in `CASES`, so it cannot be committed here). An entry can also be written by hand as
-solidcore's README describes. The mirror workflow pushes the change to tangency-labs/solidcore. A
-case about a command, the UI or a product rule stays in SolidCraft as a test in its area's
+orbecore's README describes. The mirror workflow pushes the change to tangency-labs/orbecore. A
+case about a command, the UI or a product rule stays in OrbeCad as a test in its area's
 existing test file.

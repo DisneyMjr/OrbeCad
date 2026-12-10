@@ -2,9 +2,9 @@
 //! through the control channel (the toolbar's way) and measured as drawn.
 
 use serde_json::json;
-use solidcraft_ui_egui::frame::{DIALOG_MAX_W, DIALOG_MIN_W};
+use orbe_ui_egui::frame::{DIALOG_MAX_W, DIALOG_MIN_W};
 
-use solidcraft_ui_egui::scenario::Harness;
+use orbe_ui_egui::scenario::Harness;
 
 /// Widths of the windows on screen (their areas in the middle layer).
 fn window_widths(h: &Harness) -> Vec<(egui::Id, f32)> {
@@ -21,7 +21,7 @@ fn window_widths(h: &Harness) -> Vec<(egui::Id, f32)> {
 fn kit_table_limit(id: egui::Id) -> Option<f32> {
     // The accepted Preferences board has a page list and one control/preview pair at 880 pt.
     if id == egui::Id::unique("sc_prefs") {
-        return Some(solidcraft_theme::Tokens::get().form_card_width * 10.0 / 3.0);
+        return Some(orbe_theme::Tokens::get().form_card_width * 10.0 / 3.0);
     }
     [
         egui::Id::unique("sc_bom"),
@@ -33,7 +33,7 @@ fn kit_table_limit(id: egui::Id) -> Option<f32> {
         egui::Id::unique(("sc_dialog", "EDIT MOTION STUDY")),
     ]
     .contains(&id)
-    .then(|| solidcraft_theme::Tokens::get().form_card_width * 3.0)
+    .then(|| orbe_theme::Tokens::get().form_card_width * 3.0)
 }
 
 fn fresh() -> Harness {
@@ -71,7 +71,7 @@ fn render_strip_is_excluded_while_real_windows_are_still_measured() {
     assert!(windows.iter().any(|(id, _)| *id == egui::Id::unique("sc_about")), "real window remains measured with Shots hidden: {windows:?}");
     assert_eq!(h.call("ui.start", json!({"command":"file.export_view_dxf"}))["ok"], true);
     h.frames(6);
-    let dialog = solidcraft_ui_egui::scenario::rect_of("dialog:outer").expect("DXF dialog has an outer rectangle");
+    let dialog = orbe_ui_egui::scenario::rect_of("dialog:outer").expect("DXF dialog has an outer rectangle");
     assert!(dialog.width() >= DIALOG_MIN_W - 4.0, "actual DXF dialog remains at least the dialog minimum: {dialog:?}");
 }
 
@@ -81,7 +81,7 @@ fn command_dialogs_shrink_to_their_content_within_limits() {
     let mut bad = Vec::new();
     // The frame border and shadow add a little to the content limits.
     let slack = 4.0;
-    for spec in solidcraft_engine::command_specs() {
+    for spec in orbe_engine::command_specs() {
         h.call("ui.start", json!({"command": spec.id}));
         h.frames(4);
         for (layer, w) in window_widths(&h) {
@@ -89,14 +89,14 @@ fn command_dialogs_shrink_to_their_content_within_limits() {
             let limit = kit_table_limit(layer).unwrap_or(if h.app.dialog.is_some() {
                 DIALOG_MAX_W
             } else {
-                solidcraft_theme::Tokens::get().form_card_width * 3.0
+                orbe_theme::Tokens::get().form_card_width * 3.0
             });
             if w > limit + slack {
                 bad.push(format!("{} ({layer:?}): {w} px", spec.id));
             }
         }
         // The docked dialog shrinks to its content: most dialogs stay well under the maximum.
-        if let Some(rect) = solidcraft_ui_egui::scenario::rect_of("dialog:outer").filter(|_| h.app.dialog.is_some()) {
+        if let Some(rect) = orbe_ui_egui::scenario::rect_of("dialog:outer").filter(|_| h.app.dialog.is_some()) {
             let w = rect.width();
             if w < DIALOG_MIN_W - slack {
                 bad.push(format!("{}: active dialog {w} px is narrower than {DIALOG_MIN_W}", spec.id));
@@ -142,14 +142,14 @@ fn floating_windows_stay_within_limits() {
     h.app.keymap.open = true;
     h.app.help.about = true;
     h.app.ui.palette_open = true;
-    solidcraft_ui_egui::params_dialog::open(&mut h.app);
-    solidcraft_ui_egui::design_properties::open(&mut h.app);
+    orbe_ui_egui::params_dialog::open(&mut h.app);
+    orbe_ui_egui::design_properties::open(&mut h.app);
     h.frames(6);
     let ws = window_widths(&h);
     // Keyboard Shortcuts is a page of Preferences (one window, #36).
     assert!(ws.len() >= 3, "windows on screen: {ws:?}");
     for (layer, w) in ws {
-        let limit = kit_table_limit(layer).unwrap_or(solidcraft_theme::Tokens::get().form_card_width * 3.0);
+        let limit = kit_table_limit(layer).unwrap_or(orbe_theme::Tokens::get().form_card_width * 3.0);
         assert!(w <= limit + 4.0, "{layer:?} is {w} px wide");
     }
 }

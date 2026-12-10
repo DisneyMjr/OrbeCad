@@ -2,9 +2,9 @@
 //! arc slots.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{ConstraintKind, CurveKind, LinkKind, LinkSource, Shape, Sketch, TextAlign, TextExprs, TextStyle, TextVerticalAlign};
+use orbecore_record::Vec2;
+use orbe_geom::prelude::*;
+use orbe_sketch::{ConstraintKind, CurveKind, LinkKind, LinkSource, Shape, Sketch, TextAlign, TextExprs, TextStyle, TextVerticalAlign};
 
 /// The style parameters of `sketch.text` and `sketch.edit_text`.
 macro_rules! text_style_doc {
@@ -363,23 +363,23 @@ pub(crate) const AT_MUST: &str = "`at` must be the baseline start [x, y], each a
 /// it names a parameter, so that the text follows it; one that names none is the number it comes
 /// to. Returns the value (mm or radians) and the expression kept. Anything else is refused with
 /// `must`.
-pub(super) fn text_number(doc: &solidcraft_doc::Document, v: &Value, cmd: &str, key: &str, must: &str, angle: bool) -> Result<(f64, Option<String>)> {
-    use solidcraft_doc::expr::Kind;
+pub(super) fn text_number(doc: &orbe_doc::Document, v: &Value, cmd: &str, key: &str, must: &str, angle: bool) -> Result<(f64, Option<String>)> {
+    use orbe_doc::expr::Kind;
     text_number_in(doc, v, cmd, key, must, if angle { Kind::Angle } else { Kind::Length }, false)
 }
 
 /// Shared numeric parsing with explicit paper defaults. The source parameter
 /// evaluator still sees the original design and its own parameter units.
 pub(super) fn text_number_in(
-    doc: &solidcraft_doc::Document,
+    doc: &orbe_doc::Document,
     v: &Value,
     cmd: &str,
     key: &str,
     must: &str,
-    kind: solidcraft_doc::expr::Kind,
+    kind: orbe_doc::expr::Kind,
     paper: bool,
 ) -> Result<(f64, Option<String>)> {
-    use solidcraft_doc::expr::{self, Kind};
+    use orbe_doc::expr::{self, Kind};
     let angle = kind == Kind::Angle;
     match v {
         Value::Number(n) => {
@@ -404,16 +404,16 @@ pub(super) fn text_number_in(
 /// A text field's number and expression: [`text_number_in`], and a value typed as a definition
 /// (`gap = 2 mm`, #4071) is kept too, so the design stores that parameter and the text follows it.
 fn text_value(
-    doc: &solidcraft_doc::Document,
+    doc: &orbe_doc::Document,
     v: &Value,
     cmd: &str,
     key: &str,
     must: &str,
-    kind: solidcraft_doc::expr::Kind,
+    kind: orbe_doc::expr::Kind,
 ) -> Result<(f64, Option<String>)> {
     let (x, e) = text_number_in(doc, v, cmd, key, must, kind, false)?;
     let defined = match v {
-        Value::String(t) if solidcraft_doc::expr::definition(t.trim()).is_some() => Some(doc.with_design_unit(t.trim(), kind)),
+        Value::String(t) if orbe_doc::expr::definition(t.trim()).is_some() => Some(doc.with_design_unit(t.trim(), kind)),
         _ => None,
     };
     Ok((x, e.or(defined)))
@@ -426,7 +426,7 @@ type TextValues = (String, Vec2, f64, f64, Option<String>, TextStyle, TextExprs)
 /// A text's source from a command's parameters: what is given replaces what `old` has (the
 /// defaults, for a new text); what is left out stays, an expression with its number. A number
 /// replaces an expression. An input that is not understood is refused, not ignored.
-fn text_source(doc: &solidcraft_doc::Document, design: Option<&str>, p: &Value, cmd: &str, old: Option<TextValues>) -> Result<LinkSource> {
+fn text_source(doc: &orbe_doc::Document, design: Option<&str>, p: &Value, cmd: &str, old: Option<TextValues>) -> Result<LinkSource> {
     let (t0, mut at, mut height, mut angle, f0, s0, mut exprs) =
         old.unwrap_or((String::new(), Vec2::ZERO, 5.0, 0.0, None, TextStyle::default(), TextExprs::default()));
     let text = match (p.get("text").filter(|v| !v.is_null()), p.get("text_expression").filter(|v| !v.is_null())) {
@@ -447,15 +447,15 @@ fn text_source(doc: &solidcraft_doc::Document, design: Option<&str>, p: &Value, 
     if text.trim().is_empty() {
         return Err(bad(cmd, "`text` must not be empty"));
     }
-    if text.chars().count() > solidcraft_sketch::MAX_TEXT_CHARS {
+    if text.chars().count() > orbe_sketch::MAX_TEXT_CHARS {
         return Err(bad(cmd, "text too long"));
     }
     match p.get("at") {
         None | Some(Value::Null) => {}
         Some(Value::Array(a)) => {
             let [x, y] = a.as_slice() else { return Err(bad(cmd, AT_MUST)) };
-            (at.x, exprs.x) = text_value(doc, x, cmd, "`at` x", AT_MUST, solidcraft_doc::expr::Kind::Length)?;
-            (at.y, exprs.y) = text_value(doc, y, cmd, "`at` y", AT_MUST, solidcraft_doc::expr::Kind::Length)?;
+            (at.x, exprs.x) = text_value(doc, x, cmd, "`at` x", AT_MUST, orbe_doc::expr::Kind::Length)?;
+            (at.y, exprs.y) = text_value(doc, y, cmd, "`at` y", AT_MUST, orbe_doc::expr::Kind::Length)?;
         }
         Some(v) => {
             at = crate::params::vec2(v).ok_or_else(|| bad(cmd, AT_MUST))?;
@@ -464,14 +464,14 @@ fn text_source(doc: &solidcraft_doc::Document, design: Option<&str>, p: &Value, 
     }
     if let Some(v) = p.get("height").filter(|v| !v.is_null()) {
         (height, exprs.height) =
-            text_value(doc, v, cmd, "`height`", "`height` must be a length in mm, or an expression", solidcraft_doc::expr::Kind::Length)?;
+            text_value(doc, v, cmd, "`height`", "`height` must be a length in mm, or an expression", orbe_doc::expr::Kind::Length)?;
     }
     if !(height > 1e-6 && height < 1e5) {
         return Err(bad(cmd, "`height` must be positive"));
     }
     if let Some(v) = p.get("angle").filter(|v| !v.is_null()) {
         (angle, exprs.angle) =
-            text_value(doc, v, cmd, "`angle`", "`angle` must be an angle in degrees, or an expression", solidcraft_doc::expr::Kind::Angle)?;
+            text_value(doc, v, cmd, "`angle`", "`angle` must be an angle in degrees, or an expression", orbe_doc::expr::Kind::Angle)?;
     }
     let font = match p.get("font") {
         None | Some(Value::Null) => f0,
@@ -492,7 +492,7 @@ fn text_source(doc: &solidcraft_doc::Document, design: Option<&str>, p: &Value, 
                 cmd,
                 "`letter_spacing`",
                 "`letter_spacing` must be a length in mm, or an expression",
-                solidcraft_doc::expr::Kind::Length,
+                orbe_doc::expr::Kind::Length,
             )?;
         }
         Some(_) => exprs.letter_spacing = None,
@@ -506,7 +506,7 @@ fn text_source(doc: &solidcraft_doc::Document, design: Option<&str>, p: &Value, 
                 cmd,
                 "`line_spacing`",
                 "`line_spacing` must be a positive factor, or an expression",
-                solidcraft_doc::expr::Kind::Unitless,
+                orbe_doc::expr::Kind::Unitless,
             )?;
             if style.line_spacing <= 0.0 {
                 return Err(bad(cmd, "`line_spacing` must be a positive factor"));
@@ -516,7 +516,7 @@ fn text_source(doc: &solidcraft_doc::Document, design: Option<&str>, p: &Value, 
     }
     // An unknown font, an unreadable file or a style the font lacks is an error now, not a lost
     // link later; so is a font file outside an agent's folders (the font reader asks `vfs`).
-    solidcraft_sketch::font_data_styled(font.as_deref(), style.bold, style.italic).map_err(|e| bad(cmd, e.to_string()))?;
+    orbe_sketch::font_data_styled(font.as_deref(), style.bold, style.italic).map_err(|e| bad(cmd, e.to_string()))?;
     Ok(LinkSource::Text { text, at, height, angle, font, style, exprs: Box::new(exprs) })
 }
 
@@ -627,7 +627,7 @@ pub(super) fn transform_text(
         exprs.height = None;
     }
     let (at, height, angle) = (moved, height * factor, angle + rotation);
-    let geom = solidcraft_sketch::text_geometry_styled(font.as_deref(), &text, at, height, angle, &style, None)?;
+    let geom = orbe_sketch::text_geometry_styled(font.as_deref(), &text, at, height, angle, &style, None)?;
     let source = LinkSource::Text { text, at, height, angle, font, style, exprs };
     let link = if copy {
         sk.add_link(LinkKind::Text, source, &geom)?
@@ -663,7 +663,7 @@ fn edit_text_live(s: &mut Session, p: &Value) -> Result<(Value, Option<crate::Li
     let cmd = "sketch.edit_text";
     let id = sketch_store::active(s).ok_or_else(|| bad(cmd, "no sketch is being edited"))?;
     let design = s.path.clone();
-    let (out, report) = super::sketch::edit_solved(s, id, false, solidcraft_sketch::Analysis::Full, |sk, doc| {
+    let (out, report) = super::sketch::edit_solved(s, id, false, orbe_sketch::Analysis::Full, |sk, doc| {
         Ok((apply_text_edits(sk, doc, design.as_deref(), p)?, super::sketch::Left::Unsolved))
     })?;
     Ok((reply(out)?, report.map(|report| crate::LiveEdit { sketch: id, report })))
@@ -671,7 +671,7 @@ fn edit_text_live(s: &mut Session, p: &Value) -> Result<(Value, Option<crate::Li
 
 /// `sketch.edit_text`'s change: one text's (`link` or `entity`), or each of `edits` in turn.
 /// One command, so the features after the sketch are rebuilt once for all of them.
-fn apply_text_edits(sk: &mut Sketch, doc: &solidcraft_doc::Document, design: Option<&str>, p: &Value) -> Result<EditTextResult> {
+fn apply_text_edits(sk: &mut Sketch, doc: &orbe_doc::Document, design: Option<&str>, p: &Value) -> Result<EditTextResult> {
     let cmd = "sketch.edit_text";
     match p.get("edits") {
         None | Some(Value::Null) => {
@@ -691,7 +691,7 @@ fn apply_text_edits(sk: &mut Sketch, doc: &solidcraft_doc::Document, design: Opt
 
 /// `sketch.edit_text`'s change to its sketch: the text source's new values and its outlines
 /// regenerated from them.
-fn apply_text_edit(sk: &mut Sketch, doc: &solidcraft_doc::Document, design: Option<&str>, p: &Value) -> Result<TextChange> {
+fn apply_text_edit(sk: &mut Sketch, doc: &orbe_doc::Document, design: Option<&str>, p: &Value) -> Result<TextChange> {
     let cmd = "sketch.edit_text";
     let l = match (str_(p, "link"), str_(p, "entity")) {
         (Some(l), _) => l.to_string(),
@@ -726,7 +726,7 @@ fn blend_order(p: &Value, cmd: &str) -> Result<usize> {
     match p.get("continuity") {
         None | Some(Value::Null) => Ok(1),
         Some(Value::String(v)) if v.trim().is_empty() => Ok(1),
-        given => Ok(crate::params::continuity(cmd, given, "`continuity`", solidcraft_kernel::Construction::BlendCurve)?.order()),
+        given => Ok(crate::params::continuity(cmd, given, "`continuity`", orbe_kernel::Construction::BlendCurve)?.order()),
     }
 }
 
@@ -807,7 +807,7 @@ fn blend(s: &mut Session, p: &Value) -> Result<Value> {
             let da = joint_derivatives(sk, ca, pa, order, true, "a", cmd)?;
             let db = joint_derivatives(sk, cb, pb, order, false, "b", cmd)?;
             let mut pts: Vec<usize> = Vec::with_capacity(2 * order + 2);
-            let cps = solidcraft_geom::hermite_bezier(qa, qb, &da, &db)
+            let cps = orbe_geom::hermite_bezier(qa, qb, &da, &db)
                 .ok_or_else(|| bad(cmd, "the blend curve could not be built from the derivatives of `a` and `b`"))?;
             for (i, q) in cps.iter().enumerate() {
                 pts.push(if i == 0 {
@@ -926,7 +926,7 @@ fn ellipse(s: &mut Session, p: &Value) -> Result<Value> {
         mark_construction(sk, &[e], p);
         let mut cons = Vec::new();
         if let Some(expr) = &size {
-            let unit = solidcraft_doc::expr::length_unit_or_mm(&doc.units).to_string();
+            let unit = orbe_doc::expr::length_unit_or_mm(&doc.units).to_string();
             let pname = doc.new_model_param(expr, &unit);
             cons.push(sk.add_constraint(ConstraintKind::Radius { c: e, value: r }, Some(pname))?);
         }
@@ -956,9 +956,9 @@ fn ellipse(s: &mut Session, p: &Value) -> Result<Value> {
     drawn(out, info)
 }
 
-fn point_list(sk: &mut Sketch, doc: &solidcraft_doc::Document, p: &Value, cmd: &str, paper: bool) -> Result<Vec<usize>> {
+fn point_list(sk: &mut Sketch, doc: &orbe_doc::Document, p: &Value, cmd: &str, paper: bool) -> Result<Vec<usize>> {
     let list = p.get("points").and_then(Value::as_array).ok_or_else(|| bad(cmd, "`points` must be a list"))?;
-    if list.len() < 2 || list.len() > solidcraft_sketch::MAX_SPLINE_POINTS {
+    if list.len() < 2 || list.len() > orbe_sketch::MAX_SPLINE_POINTS {
         return Err(bad(cmd, "a spline needs 2 to 500 points"));
     }
     let mut out = Vec::new();
@@ -976,7 +976,7 @@ fn point_list(sk: &mut Sketch, doc: &solidcraft_doc::Document, p: &Value, cmd: &
     Ok(out)
 }
 
-fn spline(s: &mut Session, p: &Value, cmd: &str, control: bool, degree: u8, nurbs: Option<solidcraft_sketch::Nurbs>) -> Result<Value> {
+fn spline(s: &mut Session, p: &Value, cmd: &str, control: bool, degree: u8, nurbs: Option<orbe_sketch::Nurbs>) -> Result<Value> {
     let on_sheet = s.sheet_sketching();
     let periodic = match p.get("periodic") {
         None => false,
@@ -1035,7 +1035,7 @@ fn spline_fit_tolerance(s: &mut Session, p: &Value) -> Result<Value> {
     if given.len() < 2 {
         return Err(bad(cmd, "a contour needs 2 to 10000 points"));
     }
-    let fit = solidcraft_sketch::fit_within_tolerance(&given, tolerance, periodic)?;
+    let fit = orbe_sketch::fit_within_tolerance(&given, tolerance, periodic)?;
     let ((curves, _), info) = edit(s, p, cmd, false, |sk, _| {
         let mut pts = Vec::with_capacity(fit.chosen.len() + usize::from(periodic));
         for q in &fit.chosen {
@@ -1092,7 +1092,7 @@ fn spline_knots(s: &mut Session, p: &Value) -> Result<Value> {
         .get("degree")
         .and_then(Value::as_u64)
         .and_then(|d| u8::try_from(d).ok())
-        .filter(|d| (1..=solidcore_record::MAX_BEZIER_DEGREE as u8).contains(d))
+        .filter(|d| (1..=orbecore_record::MAX_BEZIER_DEGREE as u8).contains(d))
         .ok_or_else(|| bad(cmd, "`degree` must be a whole number from 1 to 9"))?;
     let knots = number_list(p, "knots", cmd)?;
     let weights = match p.get("weights") {
@@ -1105,7 +1105,7 @@ fn spline_knots(s: &mut Session, p: &Value) -> Result<Value> {
             "a weighted spline has an exact profile only at degree 2 (a rational quadratic); give equal weights or none at this degree",
         ));
     }
-    spline(s, p, cmd, true, degree, Some(solidcraft_sketch::Nurbs { knots, weights }))
+    spline(s, p, cmd, true, degree, Some(orbe_sketch::Nurbs { knots, weights }))
 }
 
 fn spline_insert_point(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1302,15 +1302,15 @@ pub(super) fn leaving_dir(sk: &Sketch, ci: usize, pi: usize) -> Option<Vec2> {
             let tangent_handles: Vec<Vec2> = handles.iter().filter_map(|i| sk.point(*i)).collect();
             if pts.last() == Some(&pi) {
                 if handles.is_empty() {
-                    solidcraft_sketch::spline_end_tangent_mode(&q, control, periodic, true)
+                    orbe_sketch::spline_end_tangent_mode(&q, control, periodic, true)
                 } else {
-                    solidcraft_sketch::spline_end_tangent_with_handles(&q, &tangent_handles, periodic, true)
+                    orbe_sketch::spline_end_tangent_with_handles(&q, &tangent_handles, periodic, true)
                 }
             } else if pts.first() == Some(&pi) {
                 if handles.is_empty() {
-                    solidcraft_sketch::spline_end_tangent_mode(&q, control, periodic, false).map(|t| -t)
+                    orbe_sketch::spline_end_tangent_mode(&q, control, periodic, false).map(|t| -t)
                 } else {
-                    solidcraft_sketch::spline_end_tangent_with_handles(&q, &tangent_handles, periodic, false).map(|t| -t)
+                    orbe_sketch::spline_end_tangent_with_handles(&q, &tangent_handles, periodic, false).map(|t| -t)
                 }
             } else {
                 None
@@ -1467,7 +1467,7 @@ fn tangent_centre(sk: &Sketch, a: usize, b: usize, r: f64, near: Vec2) -> Option
     let mut best: Option<Vec2> = None;
     for x in centre_paths(&sa, r) {
         for y in centre_paths(&sb, r) {
-            for q in solidcraft_sketch::intersections_within(&x, &y, 1e-9 * (1.0 + r)) {
+            for q in orbe_sketch::intersections_within(&x, &y, 1e-9 * (1.0 + r)) {
                 if q.x.is_finite() && q.y.is_finite() && best.is_none_or(|b| q.dist(near) < b.dist(near)) {
                     best = Some(q);
                 }
@@ -1492,7 +1492,7 @@ fn tangent_circle(s: &mut Session, p: &Value, cmd: &str, n: usize, radius: Optio
     let (out, info) = edit(s, p, cmd, true, |sk, doc| {
         let cs = tangent_curves(sk, p, cmd, n)?;
         let r0 = match &radius {
-            Some(e) => doc.eval(e, solidcraft_doc::expr::Kind::Length).map_err(|e| bad(cmd, format!("radius: {e}")))?,
+            Some(e) => doc.eval(e, orbe_doc::expr::Kind::Length).map_err(|e| bad(cmd, format!("radius: {e}")))?,
             None => guess_radius(sk, &cs, near),
         };
         if !(r0 > 1e-9 && r0 < 1e8) {
@@ -1528,7 +1528,7 @@ fn circle_tan_tan(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "sketch.circle.two_tangent";
     let r = match (crate::params::expr(p, "radius"), num(p, "diameter")) {
         // A bare number typed as text reads in the design's unit, as in `sketch.dimension`.
-        (Some(r), _) if p.get("radius").is_some_and(Value::is_string) => s.doc.with_design_unit(r.as_str(), solidcraft_doc::expr::Kind::Length),
+        (Some(r), _) if p.get("radius").is_some_and(Value::is_string) => s.doc.with_design_unit(r.as_str(), orbe_doc::expr::Kind::Length),
         (Some(r), _) => r.into_string(),
         (None, Some(d)) => format!("{}", d / 2.0),
         _ => return Err(bad(cmd, "needs `radius` or `diameter`")),
@@ -1651,7 +1651,7 @@ pub(super) fn solve_new_only(sk: &mut Sketch, first_new: usize) {
             p.fixed = true;
         }
     }
-    if solidcraft_sketch::solve(&mut trial).ok() {
+    if orbe_sketch::solve(&mut trial).ok() {
         for (p, t) in sk.points.iter_mut().zip(&trial.points).skip(first_new) {
             p.pos = t.pos;
         }
@@ -1666,9 +1666,9 @@ pub(super) fn solve_new_only(sk: &mut Sketch, first_new: usize) {
 #[cfg(test)]
 mod blend_tests {
     use serde_json::{Value, json};
-    use solidcore_record::{Seg2, Vec2};
-    use solidcraft_geom::prelude::*;
-    use solidcraft_sketch::CurveKind;
+    use orbecore_record::{Seg2, Vec2};
+    use orbe_geom::prelude::*;
+    use orbe_sketch::CurveKind;
 
     use crate::Session;
 
@@ -1689,7 +1689,7 @@ mod blend_tests {
         s
     }
 
-    fn sketch(s: &Session) -> solidcraft_sketch::Sketch {
+    fn sketch(s: &Session) -> orbe_sketch::Sketch {
         let id = s.active_sketch.unwrap();
         s.model.state().sketch(id).unwrap().sketch.clone()
     }
@@ -1725,7 +1725,7 @@ mod blend_tests {
         };
         check(&s, 20.0);
         run(&mut s, "sketch.finish", json!({}));
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         run(&mut reopened, "parameters.change", json!({"name":"leg","expression":"25 mm"}));
         check(&reopened, 25.0);
         run(&mut reopened, "sketch.edit", json!({"sketch":sketch_id}));
@@ -1856,7 +1856,7 @@ mod blend_tests {
             sketch
                 .constraints
                 .iter()
-                .any(|constraint| { matches!(constraint.kind, solidcraft_sketch::ConstraintKind::Angle { .. }) && constraint.param.is_some() })
+                .any(|constraint| { matches!(constraint.kind, orbe_sketch::ConstraintKind::Angle { .. }) && constraint.param.is_some() })
         );
     }
 
@@ -2015,10 +2015,10 @@ mod blend_tests {
                 let curve = |x: f64| piece.point_at(x.clamp(0.0, 1.0));
                 let line_f = |x: f64| Vec2::new(6.0 * x, 0.0);
                 let cubic_f = |x: f64| Seg2::Cubic { p0: bctrl[0], p1: bctrl[1], p2: bctrl[2], p3: bctrl[3] }.point_at(x);
-                let k0 = solidcraft_sketch::end_curvature(&curve, false);
-                let ka = solidcraft_sketch::end_curvature(&line_f, true);
-                let k1 = solidcraft_sketch::end_curvature(&curve, true);
-                let kb = solidcraft_sketch::end_curvature(&cubic_f, false);
+                let k0 = orbe_sketch::end_curvature(&curve, false);
+                let ka = orbe_sketch::end_curvature(&line_f, true);
+                let k1 = orbe_sketch::end_curvature(&curve, true);
+                let kb = orbe_sketch::end_curvature(&cubic_f, false);
                 assert!(k0.dist(ka) < 1e-3, "g{order} curvature at a: {k0:?} vs {ka:?}");
                 assert!(k1.dist(kb) < 1e-3, "g{order} curvature at b: {k1:?} vs {kb:?}");
             }
@@ -2146,7 +2146,7 @@ mod blend_tests {
         assert!(e.contains("ends must differ"), "{e}");
         // The helper behind the command refuses a corrupt (non-finite) reference and a reference
         // with no tangent at all, never guessing at them.
-        let mut broken = solidcraft_sketch::Sketch::new();
+        let mut broken = orbe_sketch::Sketch::new();
         let p0 = broken.add_point(Vec2::new(1.0, 1.0), None).unwrap();
         let p1 = broken.add_point(Vec2::ZERO, None).unwrap();
         let l = broken
@@ -2154,7 +2154,7 @@ mod blend_tests {
             .unwrap();
         broken.points[p0].pos = Vec2::new(f64::NAN, 4.0);
         assert!(super::joint_derivatives(&broken, l, p1, 2, true, "a", "sketch.blend_curve").is_err(), "non-finite geometry");
-        let mut flat = solidcraft_sketch::Sketch::new();
+        let mut flat = orbe_sketch::Sketch::new();
         let q0 = flat.add_point(Vec2::new(3.0, 3.0), None).unwrap();
         let q1 = flat.add_point(Vec2::new(3.0, 3.0), None).unwrap();
         let d = flat
@@ -2162,7 +2162,7 @@ mod blend_tests {
             .unwrap();
         let e = super::joint_derivatives(&flat, d, q0, 2, true, "a", "sketch.blend_curve").unwrap_err().to_string();
         assert!(e.contains("no tangent"), "{e}");
-        assert!(solidcraft_geom::hermite_bezier(Vec2::ZERO, Vec2::X, &[Vec2::Y; 5], &[Vec2::Y; 5]).is_none(), "no order above g4");
+        assert!(orbe_geom::hermite_bezier(Vec2::ZERO, Vec2::X, &[Vec2::Y; 5], &[Vec2::Y; 5]).is_none(), "no order above g4");
     }
 
     #[test]

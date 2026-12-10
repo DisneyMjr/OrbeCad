@@ -6,7 +6,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use egui_wgpu::wgpu;
-use solidcraft_engine::plugin::shader::{self, ShaderKind};
+use orbe_engine::plugin::shader::{self, ShaderKind};
 
 use crate::SolveApp;
 use crate::plugin_shaders::{Loaded, Pending};
@@ -69,7 +69,7 @@ fn fail(app: &mut SolveApp, key: &str, error: &str) {
     app.plugin_tint.failed = Some(key.to_owned());
     app.plugin_tint.active = None;
     app.plugin_tint.loading = None;
-    let message = format!("{} {key}: {error}", solidcraft_ui_text::tr(UNREADABLE));
+    let message = format!("{} {key}: {error}", orbe_ui_text::tr(UNREADABLE));
     log::warn!("{message}");
     app.set_status(message, true);
 }
@@ -118,7 +118,7 @@ pub(crate) fn begin(app: &mut SolveApp, ctx: &egui::Context) {
         tint::set_on(ctx, false);
         if app.plugin_tint.loading.as_ref().is_none_or(|(k, _)| *k != key) {
             let Some(folder) = crate::plugin_shaders::folder_of(app, &key) else {
-                fail(app, &key, solidcraft_ui_text::tr("prefs.background_shader_missing"));
+                fail(app, &key, orbe_ui_text::tr("prefs.background_shader_missing"));
                 return;
             };
             let pending: Pending = Arc::default();
@@ -160,7 +160,7 @@ pub(crate) fn begin(app: &mut SolveApp, ctx: &egui::Context) {
 pub(crate) fn end(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(rs) = app.plugin_tint.render.clone() else { return };
     let Some(active) = app.plugin_tint.active.as_ref() else { return };
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let settings = crate::plugin_shaders::settings(&app.preferences.shader_settings, &active.key, &active.shader);
     let mut texture = app.plugin_tint.panels.take();
     panels(ctx, &crate::ui_surfaces::fills(&t), &mut texture);
@@ -288,7 +288,7 @@ fn read(readback: &wgpu::Buffer, count: usize) -> Vec<[f32; 4]> {
 }
 
 /// `ScHost` for a tint: the window's size in pixels, no camera.
-fn host_uniforms(ctx: &egui::Context, time: f32, t: &solidcraft_theme::Tokens, settings: [f32; shader::MAX_SETTINGS]) -> Vec<u8> {
+fn host_uniforms(ctx: &egui::Context, time: f32, t: &orbe_theme::Tokens, settings: [f32; shader::MAX_SETTINGS]) -> Vec<u8> {
     let ppp = ctx.pixels_per_point();
     let size = ctx.content_rect().size() * ppp;
     let dark = egui::Rgba::from(t.panel).intensity() < 0.25;

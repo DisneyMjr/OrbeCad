@@ -2,9 +2,9 @@
 //! inference for interactive tools.
 
 use serde_json::Value;
-use solidcore_record::Vec2;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{ConstraintKind, CurveKind, Sketch};
+use orbecore_record::Vec2;
+use orbe_geom::prelude::*;
+use orbe_sketch::{ConstraintKind, CurveKind, Sketch};
 
 use super::sketch::{add_c, dof_now, edit, keep_redundant, listed, redundancy, residual_of};
 use super::sketch_store;
@@ -186,7 +186,7 @@ const MAX_TRIALS: usize = 2000;
 
 /// Add `k` if it removes a degree of freedom and the sketch still solves; else leave the
 /// sketch as it was. Returns the new dof when kept.
-fn try_add(sk: &mut Sketch, doc: &mut solidcraft_doc::Document, k: ConstraintKind, dof: usize, dim: bool) -> Option<usize> {
+fn try_add(sk: &mut Sketch, doc: &mut orbe_doc::Document, k: ConstraintKind, dof: usize, dim: bool) -> Option<usize> {
     let saved = sk.clone();
     let param = if dim {
         let v = k.value()?;
@@ -202,7 +202,7 @@ fn try_add(sk: &mut Sketch, doc: &mut solidcraft_doc::Document, k: ConstraintKin
         return None;
     }
     let mut trial = sk.clone();
-    let rep = solidcraft_sketch::solve_with(&mut trial, &solidcraft_sketch::Hold::default(), None, solidcraft_sketch::Analysis::Freedom, None);
+    let rep = orbe_sketch::solve_with(&mut trial, &orbe_sketch::Hold::default(), None, orbe_sketch::Analysis::Freedom, None);
     if rep.ok() && rep.dof < dof {
         *sk = trial;
         return Some(rep.dof);
@@ -214,14 +214,14 @@ fn try_add(sk: &mut Sketch, doc: &mut solidcraft_doc::Document, k: ConstraintKin
     None
 }
 
-fn run_auto(sk: &mut Sketch, doc: &mut solidcraft_doc::Document, p: &Value, datum: usize, mut dof: usize) -> (Vec<String>, usize) {
+fn run_auto(sk: &mut Sketch, doc: &mut orbe_doc::Document, p: &Value, datum: usize, mut dof: usize) -> (Vec<String>, usize) {
     use ConstraintKind::*;
     let tol = num(p, "tolerance").filter(|t| *t > 0.0).unwrap_or(0.01);
     let atol = num(p, "angle_tolerance").filter(|t| *t > 0.0).unwrap_or(1.0).to_radians();
     let dims = crate::params::bool_(p, "dimensions").unwrap_or(true);
     let n0 = sk.constraints.len();
     let mut trials = 0;
-    let mut attempt = |sk: &mut Sketch, doc: &mut solidcraft_doc::Document, k: ConstraintKind, dim: bool, dof: &mut usize| {
+    let mut attempt = |sk: &mut Sketch, doc: &mut orbe_doc::Document, k: ConstraintKind, dim: bool, dof: &mut usize| {
         if *dof == 0 || trials >= MAX_TRIALS {
             return;
         }
@@ -352,7 +352,7 @@ fn guess(sk: &Sketch, ents: &[String], cmd: &str) -> Result<ConstraintKind> {
         sk.resolve_point(r).map(|p| (Some(p), None)).ok_or_else(|| bad(cmd, format!("unknown sketch entity `{r}`")))
     };
     let line_dir = |c: usize| match sk.shape(c) {
-        Some(solidcraft_sketch::Shape::Line { a, b }) => (b - a).normalized(),
+        Some(orbe_sketch::Shape::Line { a, b }) => (b - a).normalized(),
         _ => None,
     };
     let round = |c: usize| matches!(sk.curves.get(c).map(|c| &c.kind), Some(CurveKind::Circle { .. } | CurveKind::Arc { .. }));
@@ -381,7 +381,7 @@ fn guess(sk: &Sketch, ents: &[String], cmd: &str) -> Result<ConstraintKind> {
                     if cross < 0.2 {
                         // Parallel; on one line → collinear.
                         let off = match (sk.shape(x), sk.shape(y)) {
-                            (Some(solidcraft_sketch::Shape::Line { a, .. }), Some(solidcraft_sketch::Shape::Line { a: b0, .. })) => {
+                            (Some(orbe_sketch::Shape::Line { a, .. }), Some(orbe_sketch::Shape::Line { a: b0, .. })) => {
                                 u.cross(b0 - a).abs()
                             }
                             _ => f64::INFINITY,
@@ -509,7 +509,7 @@ fn reference_line(sk: &Sketch, l: usize) -> bool {
             || c.link
                 .as_deref()
                 .and_then(|k| sk.link(k))
-                .is_some_and(|k| matches!(k.source, solidcraft_sketch::LinkSource::Axis { .. } | solidcraft_sketch::LinkSource::SketchAxis { .. })))
+                .is_some_and(|k| matches!(k.source, orbe_sketch::LinkSource::Axis { .. } | orbe_sketch::LinkSource::SketchAxis { .. })))
 }
 
 fn toggle_diameter(s: &mut Session, p: &Value) -> Result<Value> {
@@ -553,7 +553,7 @@ fn toggle_diameter(s: &mut Session, p: &Value) -> Result<Value> {
                 .param_users(name)
                 .into_iter()
                 .filter(
-                    |u| !matches!(u, solidcraft_doc::ParamUser::Dimension { feature, constraint, .. } if *feature == sketch && *constraint == cid),
+                    |u| !matches!(u, orbe_doc::ParamUser::Dimension { feature, constraint, .. } if *feature == sketch && *constraint == cid),
                 )
                 .map(|u| u.describe())
                 .collect();
@@ -561,7 +561,7 @@ fn toggle_diameter(s: &mut Session, p: &Value) -> Result<Value> {
                 return Err(bad(cmd, format!("`{name}` is also used by {}; switching `{cid}` would change them", others.join(", "))));
             }
             let e = doc.param(name).map(|p| p.expr.clone()).ok_or_else(|| bad(cmd, format!("no parameter `{name}`")))?;
-            let e = if solidcraft_doc::expr::references(&e).is_empty() {
+            let e = if orbe_doc::expr::references(&e).is_empty() {
                 doc.design_length(value).1
             } else if diameter {
                 format!("2 * ({e})")

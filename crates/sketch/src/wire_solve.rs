@@ -15,8 +15,8 @@
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 
 use crate::linalg::{self, Mat};
 use crate::model::{CEILING_CONSTRAINTS, Result, Sketch, SketchError, in_range3};
@@ -26,7 +26,7 @@ use crate::wire::{Wire, arc_from_3_points, arc_polyline};
 #[path = "wire_dual.rs"]
 mod dual;
 use dual::{Dual, Num, V};
-use solidcraft_kernel::services::constraint::{self, circle_points, circumcenter, circumradius, size, unit, weight};
+use orbe_kernel::services::constraint::{self, circle_points, circumcenter, circumradius, size, unit, weight};
 
 /// Every residual below this (mm) ends the solve.
 const TOL: f64 = 1e-10;
@@ -177,7 +177,7 @@ pub struct ModelPlane {
     pub face_name: Option<String>,
     /// Where it is now, in the 3D curves' component coordinates. Not saved.
     #[serde(skip)]
-    pub resolved: Option<solidcore_record::Plane>,
+    pub resolved: Option<orbecore_record::Plane>,
     /// Face index in the same current body as `resolved`, for duplicate-target checks. Not saved.
     #[serde(skip)]
     pub resolved_face: Option<usize>,
@@ -975,7 +975,7 @@ impl Sketch {
             };
         }
         if let Some(w) = ids.linked(id) {
-            use solidcore_record::brep::Curve;
+            use orbecore_record::brep::Curve;
             let v = |q: [f64; 3]| Vec3::new(q[0], q[1], q[2]);
             return match w.exact.as_slice() {
                 [c] => match &c.curve {

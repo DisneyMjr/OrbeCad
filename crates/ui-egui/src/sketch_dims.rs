@@ -8,16 +8,16 @@
 use crate::ui_kit::{Container, Surface};
 use egui::{Pos2, vec2};
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_engine::doc::Document;
-use solidcraft_engine::doc::expr::{Kind as ValueKind, definition};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_kernel::services::sketch_arc as arcs;
+use orbecore_record::Vec2;
+use orbe_engine::doc::Document;
+use orbe_engine::doc::expr::{Kind as ValueKind, definition};
+use orbe_engine::geom::prelude::*;
+use orbe_kernel::services::sketch_arc as arcs;
 
 use crate::SolveApp;
 use crate::tools::Tool;
 use crate::viewport::Proj;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// The placeholder an untyped construction line Length box shows: the line stays infinite.
 /// It is not a value in the box: the box holds the user's own expression, empty until they
@@ -91,14 +91,14 @@ fn locked(app: &SolveApp, t: &Tool, label: &str) -> Option<f64> {
 
 /// A box value's size. `name = expression` is the right-hand side's: the size the parameter
 /// `name` will hold once the shape is placed.
-fn eval(doc: &Document, text: &str, kind: ValueKind) -> solidcraft_engine::doc::Result<f64> {
+fn eval(doc: &Document, text: &str, kind: ValueKind) -> orbe_engine::doc::Result<f64> {
     crate::length_input::eval(doc, definition(text).map_or(text, |(_, rhs)| rhs), kind)
 }
 
 /// Whether a box becomes one of the shape's dimensions. A rounded rectangle's radius is its own
 /// parameter (sent with the shape); sides and rho are counts and shape factors.
 fn is_dimension(t: &Tool, label: &str) -> bool {
-    if solidcraft_engine::cmd::construction_line_mode(t.cmd).is_some() {
+    if orbe_engine::cmd::construction_line_mode(t.cmd).is_some() {
         return matches!(
             (t.cmd, label),
             ("sketch.construction_line.angle", "Angle")
@@ -259,7 +259,7 @@ pub fn placed(app: &SolveApp, t: &Tool, p: &(Vec2, Option<String>)) -> (Vec2, Op
 
 /// The Length box of a construction line tool, which is empty for an infinite line.
 fn construction_length(t: &Tool, b: &DimBox) -> bool {
-    b.label == "Length" && solidcraft_engine::cmd::construction_line_mode(t.cmd).is_some()
+    b.label == "Length" && orbe_engine::cmd::construction_line_mode(t.cmd).is_some()
 }
 
 /// The id of the `i`th value box of the tool being drawn.
@@ -290,9 +290,9 @@ fn on_curve_axis(app: &SolveApp, t: &Tool, p: &(Vec2, Option<String>)) -> Option
     let shape = sk.shape(sk.curve_index(curve)?)?;
     let dir = Vec2::from_angle(ang);
     let horizontal = dir.y.abs() < dir.x.abs();
-    let axis = solidcraft_engine::sketch::Shape::Line { a, b: a + dir };
+    let axis = orbe_engine::sketch::Shape::Line { a, b: a + dir };
     let tol = 1e-9 * (1.0 + v.len());
-    let q = solidcraft_engine::sketch::intersections(&axis, &shape)
+    let q = orbe_engine::sketch::intersections(&axis, &shape)
         .into_iter()
         // Exactly on the axis, so the command infers the horizontal/vertical constraint.
         .map(|q| if horizontal { Vec2::new(q.x, a.y) } else { Vec2::new(a.x, q.y) })
@@ -379,7 +379,7 @@ fn live(app: &SolveApp, t: &Tool, e: Vec2, px: f64) -> Vec<(f64, Vec2)> {
             .map(|b| if b.label == "Offset" { (distance, length_at + Vec2::new(6.0 * off, 0.0)) } else { (0.0, length_at) })
             .collect();
     }
-    if t.pts.is_empty() && solidcraft_engine::cmd::construction_line_mode(t.cmd).is_some() && t.dims.iter().any(|b| b.label == "Offset") {
+    if t.pts.is_empty() && orbe_engine::cmd::construction_line_mode(t.cmd).is_some() && t.dims.iter().any(|b| b.label == "Offset") {
         let distance = construction_offset_live(app, t, e, px).map(|v| v[0].0).unwrap_or(0.0);
         let along = if t.cmd == "sketch.construction_line.vertical" { e.y } else { e.x };
         return t.dims.iter().map(|b| (if b.label == "Along" { along } else { distance }, e + Vec2::new(2.5 * off, 1.5 * off))).collect();
@@ -542,7 +542,7 @@ fn reference_line(app: &SolveApp, id: &str) -> Option<(Vec2, Vec2)> {
     let state = crate::open_meshing::session_world(&app.session);
     let sketch = &state.sketch(app.session.active_sketch?)?.sketch;
     let index = sketch.curve_index(id)?;
-    let solidcraft_engine::sketch::CurveKind::Line { a, b } = sketch.curves.get(index)?.kind else { return None };
+    let orbe_engine::sketch::CurveKind::Line { a, b } = sketch.curves.get(index)?.kind else { return None };
     Some((sketch.point(a)?, sketch.point(b)?))
 }
 
@@ -604,7 +604,7 @@ fn boxes_now(t: &Tool) -> Vec<DimBox> {
     }
     // A construction line has a Length box only while a segment is drawn, after its first click:
     // the Sketch Palette says whether it is infinite (#15618).
-    if solidcraft_engine::cmd::construction_line_mode(t.cmd).is_some() && (t.pts.is_empty() || !crate::sketch_construction::segment(t)) {
+    if orbe_engine::cmd::construction_line_mode(t.cmd).is_some() && (t.pts.is_empty() || !crate::sketch_construction::segment(t)) {
         boxes.retain(|b| b.label != "Length");
     }
     // Where along the line it starts matters only to a segment, before its first click.
@@ -637,7 +637,7 @@ pub fn sync(t: &mut Tool) {
             t.dim_history.clear();
         }
         let before = std::mem::replace(&mut t.dims, want);
-        let construction = solidcraft_engine::cmd::construction_line_mode(t.cmd).is_some();
+        let construction = orbe_engine::cmd::construction_line_mode(t.cmd).is_some();
         if construction && (t.pts.len() == t.dims_stage.saturating_add(1) || before.iter().any(|b| b.locked)) {
             // A length or offset typed before the start click is still that value after it.
             for b in &mut t.dims {
@@ -897,7 +897,7 @@ fn boxes(app: &SolveApp, ui: &mut egui::Ui, proj: &Proj, t: &mut Tool) -> Option
     let view =
         layout.map(|l| l.drawable).filter(|r| r.is_finite() && r.is_positive()).map(|view| Room::new(view, layout.and_then(|l| l.usable.as_ref())));
     let field_frame = Container::popup_frame(ui.style()).inner_margin(egui::Margin::symmetric(tk.space_3 as i8, 1));
-    let construction = solidcraft_engine::cmd::construction_line_mode(t.cmd).is_some();
+    let construction = orbe_engine::cmd::construction_line_mode(t.cmd).is_some();
     // A construction line's untyped length is infinite, unless it is a segment drawn to the
     // pointer (#15066).
     let segment_length = if construction { hover.as_ref().and_then(|h| crate::sketch_construction::pointer_segment_length(app, t, h)) } else { None };
@@ -1116,7 +1116,7 @@ fn boxes(app: &SolveApp, ui: &mut egui::Ui, proj: &Proj, t: &mut Tool) -> Option
 /// earlier fields clear. Use the full free region, including space beside floating panels.
 fn rectangle_input_positions(anchors: &[Pos2], sizes: &[egui::Vec2], view: Option<Room>, pointer: Option<Pos2>) -> Vec<Pos2> {
     use crate::panel_runtime::{egui_rect, logical_rect, resolve_usable_region};
-    use solidcraft_engine::panels::{Point, Size};
+    use orbe_engine::panels::{Point, Size};
 
     let Some(view) = view else { return anchors.to_vec() };
     let domain = view.free.map_or_else(|| logical_rect(view.view), |free| free.domain);
@@ -1362,8 +1362,8 @@ impl<'a> Room<'a> {
         if self.fits(r) {
             return r;
         }
-        let size = solidcraft_engine::panels::Size { width: r.width(), height: r.height() };
-        let centre = solidcraft_engine::panels::Point { x: r.center().x, y: r.center().y };
+        let size = orbe_engine::panels::Size { width: r.width(), height: r.height() };
+        let centre = orbe_engine::panels::Point { x: r.center().x, y: r.center().y };
         if let Some(placed) = self.free.and_then(|free| free.place_footprint(size, centre, self.margin)) {
             // Already set in by the margin, at the box's own size.
             return crate::panel_runtime::egui_rect(placed);

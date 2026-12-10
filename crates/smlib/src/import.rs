@@ -1,5 +1,5 @@
-//! Schema 4 records (`solidcore_record::brep::Brep`) into SMLib: the record is laid out as the C
-//! API's flat arrays (`capi/include/smlib.h`, "Flat B-rep arrays"), which solidcore builds into
+//! Schema 4 records (`orbecore_record::brep::Brep`) into SMLib: the record is laid out as the C
+//! API's flat arrays (`capi/include/smlib.h`, "Flat B-rep arrays"), which orbecore builds into
 //! its B-rep ([`crate::core::from_arrays`]).
 //!
 //! The two models differ in four places, and the mapping takes care of each:
@@ -18,7 +18,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use solidcore_record::brep as b;
+use orbecore_record::brep as b;
 
 use crate::flat;
 
@@ -48,7 +48,7 @@ pub struct Arrays {
     pub ints: BTreeMap<i32, Vec<i64>>,
     pub reals: BTreeMap<i32, Vec<f64>>,
     /// The faces the laid-out record's open shells use backward
-    /// ([`solidcore_ops::backward_sheet_faces`]): the arrays give an open shell both uses of each
+    /// ([`orbecore_ops::backward_sheet_faces`]): the arrays give an open shell both uses of each
     /// face, so the body built from them takes these faces' sides by turning them over
     /// ([`crate::Brep::from_record`]).
     pub backward: Vec<u32>,
@@ -96,7 +96,7 @@ fn z_axis(f: &b::Frame) -> [f64; 3] {
 /// The record as flat arrays. `trusted`: the record comes from a modeller that keeps SMLib's
 /// rules (SMLib then skips its healer); otherwise SMLib heals it on import.
 pub fn arrays(brep: &b::Brep, trusted: bool) -> R<Arrays> {
-    solidcore_ops::record_check::validate_built(brep).map_err(|e| Unsupported::Invalid(e.0))?;
+    orbecore_ops::record_check::validate_built(brep).map_err(|e| Unsupported::Invalid(e.0))?;
     let brep = analytic::analytic(brep)?;
     laid_out(brep.as_ref(), trusted, true, &HashSet::new(), &[])
 }
@@ -109,7 +109,7 @@ pub fn arrays_touching(brep: &b::Brep, trusted: bool) -> R<Option<Arrays>> {
     if !touching::may_share(brep) {
         return Ok(None);
     }
-    solidcore_ops::record_check::validate_built(brep).map_err(|e| Unsupported::Invalid(e.0))?;
+    orbecore_ops::record_check::validate_built(brep).map_err(|e| Unsupported::Invalid(e.0))?;
     let brep = analytic::analytic(brep)?;
     let Some(glued) = touching::shared(brep.as_ref())? else { return Ok(None) };
     laid_out(&glued.brep, trusted, true, &HashSet::new(), &glued.joined).map(Some)
@@ -120,7 +120,7 @@ pub fn arrays_touching(brep: &b::Brep, trusted: bool) -> R<Option<Arrays>> {
 /// bilinear patch, to compare what SMLib makes of splines with what it makes of its own analytic
 /// surfaces. A revolution is still refused (SMLib has no such surface).
 pub fn arrays_keeping_splines(brep: &b::Brep, trusted: bool) -> R<Arrays> {
-    solidcore_ops::record_check::validate_built(brep).map_err(|e| Unsupported::Invalid(e.0))?;
+    orbecore_ops::record_check::validate_built(brep).map_err(|e| Unsupported::Invalid(e.0))?;
     laid_out(brep, trusted, false, &HashSet::new(), &[])
 }
 
@@ -164,7 +164,7 @@ fn runtime_shells(shells: &[u32], material: bool, joined: &[(u32, u32)]) -> Vec<
 /// orthogonal axes, as the bilinear patch it is). The uses in `bare` go without UV trims. The
 /// shells `joined` pairs are one runtime shell on their empty side ([`runtime_shells`]).
 fn laid_out(brep: &b::Brep, trusted: bool, analytic: bool, bare: &HashSet<(u32, u32, u32)>, joined: &[(u32, u32)]) -> R<Arrays> {
-    let mut a = Arrays { backward: solidcore_ops::backward_sheet_faces(brep), ..Arrays::default() };
+    let mut a = Arrays { backward: orbecore_ops::backward_sheet_faces(brep), ..Arrays::default() };
 
     // Regions and shells. Each region gets its own copy of each shell it lists.
     let enclosed_by: HashMap<u32, usize> =
@@ -742,10 +742,10 @@ impl crate::Brep {
     /// A body from flat arrays.
     /// A body built from `record` (its faces in the record's order, each blend face on its net),
     /// with its blend faces given their definitions back, rebuilt and their nets certified again
-    /// (`solidcore_ops::blend_definition::adopt`). A net its definition does not certify refuses
+    /// (`orbecore_ops::blend_definition::adopt`). A net its definition does not certify refuses
     /// the body.
     fn adopt(self, record: &b::Brep) -> crate::Result<crate::Brep> {
-        let faces: Vec<(usize, &solidcore_record::brep::blend::BlendDefinition)> = record
+        let faces: Vec<(usize, &orbecore_record::brep::blend::BlendDefinition)> = record
             .faces
             .iter()
             .enumerate()
@@ -767,7 +767,7 @@ impl crate::Brep {
     /// This body, built from `a` (and its blend faces given their definitions), with the faces its
     /// record uses backward in an open shell given that side (`Arrays::backward`): SMLib uses
     /// every face of an open shell forward and keeps a sheet face's side in its surface, so each
-    /// is turned over (`solidcore_ops::Body::turn_over_listed`). The arrays list the faces in the
+    /// is turned over (`orbecore_ops::Body::turn_over_listed`). The arrays list the faces in the
     /// record's order, which the body built from them keeps; a body whose healer changed its
     /// faces has no such order, and a backward face of it is refused rather than its side lost.
     fn sided(self, a: &Arrays) -> crate::Result<crate::Brep> {
@@ -778,7 +778,7 @@ impl crate::Brep {
         if crate::core::counts(self.core())?[0] != faces {
             return Err(crate::Error::Record(Unsupported::NotYet("a healed sheet with faces its record uses backward")));
         }
-        self.core().turn_over_listed(&a.backward).map_err(|e| crate::Error::Solidcore(e.to_string()))?;
+        self.core().turn_over_listed(&a.backward).map_err(|e| crate::Error::Orbecore(e.to_string()))?;
         Ok(self)
     }
 

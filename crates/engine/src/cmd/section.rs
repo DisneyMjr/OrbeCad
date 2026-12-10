@@ -3,15 +3,15 @@
 //! each other keep a quarter. It changes no geometry; each change is an undo step of its own.
 
 use serde_json::{Value, json};
-use solidcore_record::{Plane, Vec3};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Plane, Vec3};
+use orbe_geom::prelude::*;
 
 use super::CommandSpec;
 use crate::params::{bad, bool_, expr, str_};
 use crate::schema::{TypedContract, output_schema_for, section as contract};
 use crate::view::MAX_SECTION_PLANES;
 use crate::{Result, SectionPlane, Session};
-use solidcraft_doc::saved_sections::{MAX_SAVED_SECTIONS, SavedSection, SavedSectionPlane};
+use orbe_doc::saved_sections::{MAX_SAVED_SECTIONS, SavedSection, SavedSectionPlane};
 const SECTION: TypedContract<contract::SectionParams> = TypedContract::new();
 const SAVE: TypedContract<contract::SectionSaveParams> = TypedContract::new();
 const SHOW: TypedContract<contract::SectionNamedParams> = TypedContract::new();
@@ -181,7 +181,7 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
     let (origin, normal, axis) = plane(s, p, cmd)?;
     let length = |key: &str| -> Result<Option<f64>> {
         match expr(p, key) {
-            Some(e) => s.doc.eval(&e, solidcraft_doc::expr::Kind::Length).map(Some).map_err(|e| bad(cmd, format!("{key}: {e}"))),
+            Some(e) => s.doc.eval(&e, orbe_doc::expr::Kind::Length).map(Some).map_err(|e| bad(cmd, format!("{key}: {e}"))),
             None => Ok(None),
         }
     };
@@ -249,7 +249,7 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The lowest id no plane of the section has (a section with room for one more always has one):
 /// ids stay within 1 to [`MAX_SECTION_PLANES`], so no two planes share a hatch angle
-/// (`solidcraft_viewport::section_hatch_of`).
+/// (`orbe_viewport::section_hatch_of`).
 fn free_id(s: &Session) -> u64 {
     (1..=MAX_SECTION_PLANES as u64).find(|id| !s.section.iter().chain(&s.section_hidden).any(|c| c.id == *id)).unwrap_or(1)
 }
@@ -293,14 +293,14 @@ fn plane(s: &Session, p: &Value, cmd: &str) -> Result<(Vec3, Vec3, Option<usize>
         // as the viewport draws it. The cut and the reply are in the world.
         Some(v @ (Value::String(_) | Value::Number(_))) => {
             let r = super::features::plane_param(s, Some(v), cmd)?;
-            let solidcraft_doc::PlaneRef::Construction { feature, .. } = &r else { return Err(bad(cmd, "`plane` must be a plane")) };
+            let orbe_doc::PlaneRef::Construction { feature, .. } = &r else { return Err(bad(cmd, "`plane` must be a plane")) };
             let st = s.world_state()?;
             let c = st
                 .construct
                 .iter()
                 .find(|c| c.feature == feature.0)
                 .ok_or_else(|| bad(cmd, format!("construction plane `{feature}` is not built (rolled back, suppressed or failed)")))?;
-            let solidcraft_doc::construct::ConstructGeom::Plane(pl) = &c.geom else {
+            let orbe_doc::construct::ConstructGeom::Plane(pl) = &c.geom else {
                 return Err(bad(cmd, format!("construction plane `{}` is not built (rolled back, suppressed or failed)", c.name)));
             };
             (pl.origin, pl.normal(), None)

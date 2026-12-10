@@ -1,5 +1,5 @@
-//! `cargo xtask kernel-cases [--ladder] --export DIR`: the kernel rig as a corpus for solidcore's
-//! own rig. Each case's process writes its entry (`solidcraft-cli kernel-cases --export`,
+//! `cargo xtask kernel-cases [--ladder] --export DIR`: the kernel rig as a corpus for orbecore's
+//! own rig. Each case's process writes its entry (`orbe-cli kernel-cases --export`,
 //! `DIR/<area>/<case>.json`: the kernel operations that made its result, their operand records,
 //! the fix set, its expected values and the rig's result). This writes what that leaves out:
 //! an entry for each case whose process left none (a hang or a crash, so no trace), each ladder
@@ -18,12 +18,12 @@ use crate::root;
 
 /// The kind of reason a case is not expressible, for the counts per area.
 fn reason_kind(why: &str) -> &'static str {
-    if why.starts_with("SolidCraft has no command") {
-        "SolidCraft has no command for it yet"
-    } else if why.starts_with("no kernel operation ran before the failure") || why.starts_with("the failure is SolidCraft's") {
-        "refused or failed in SolidCraft, not in a kernel operation"
+    if why.starts_with("OrbeCad has no command") {
+        "OrbeCad has no command for it yet"
+    } else if why.starts_with("no kernel operation ran before the failure") || why.starts_with("the failure is OrbeCad's") {
+        "refused or failed in OrbeCad, not in a kernel operation"
     } else if why.contains("is no kernel operation's output nor an operand") {
-        "a final body built or changed by SolidCraft (its own geometry or a change to the kernel's record)"
+        "a final body built or changed by OrbeCad (its own geometry or a change to the kernel's record)"
     } else if why.starts_with("no kernel operation made a body") || why.starts_with("the case ends with no body") {
         "no kernel operation makes the result"
     } else if why.starts_with("the rig's run") {
@@ -75,16 +75,16 @@ fn git(args: &[&str]) -> String {
         .unwrap_or_default()
 }
 
-/// The SolidCore commit the vendored tree came from: the second parent of the latest subtree
-/// merge under `solidcore`. `git subtree add`/`pull` make that merge, and its second
-/// parent is the SolidCore commit whose tree the prefix holds. Empty outside a git checkout
+/// The OrbeCore commit the vendored tree came from: the second parent of the latest subtree
+/// merge under `orbecore`. `git subtree add`/`pull` make that merge, and its second
+/// parent is the OrbeCore commit whose tree the prefix holds. Empty outside a git checkout
 /// (a source tarball), where the manifest names no provenance instead of a wrong one.
-fn solidcore_pin() -> String {
-    solidcore_commit(&git(&["log", "--merges", "-1", "--format=%P", "--", "solidcore"])).unwrap_or_default().to_string()
+fn orbecore_pin() -> String {
+    orbecore_commit(&git(&["log", "--merges", "-1", "--format=%P", "--", "orbecore"])).unwrap_or_default().to_string()
 }
 
-/// The SolidCore commit in a `%P` parent list of a subtree merge, when the merge is one.
-fn solidcore_commit(parents: &str) -> Option<&str> {
+/// The OrbeCore commit in a `%P` parent list of a subtree merge, when the merge is one.
+fn orbecore_commit(parents: &str) -> Option<&str> {
     let mut parents = parents.split_whitespace();
     let _mainline = parents.next()?;
     parents.next()
@@ -173,8 +173,8 @@ pub(crate) fn manifest(dir: &Path, results: &[Value], golden: Option<&Value>) ->
     }
     let m = json!({
         // A copy without git (synced to a build machine) names no commit: say so, never "".
-        "solidcraft": Some(git(&["rev-parse", "HEAD"])).filter(|c| !c.is_empty()),
-        "solidcore": solidcore_pin(),
+        "orbe": Some(git(&["rev-parse", "HEAD"])).filter(|c| !c.is_empty()),
+        "orbecore": orbecore_pin(),
         // No per-area totals: the corpus test counts the case files, so a stored copy would
         // only make every pull request that adds a case edit the same lines. They are printed.
         "not_expressible": not,
@@ -194,24 +194,24 @@ mod tests {
 
     #[test]
     fn the_vendored_commit_is_a_subtree_merges_second_parent() {
-        assert_eq!(solidcore_commit("mainline solidcore"), Some("solidcore"));
-        assert_eq!(solidcore_commit("mainline"), None);
-        assert_eq!(solidcore_commit(""), None);
+        assert_eq!(orbecore_commit("mainline orbecore"), Some("orbecore"));
+        assert_eq!(orbecore_commit("mainline"), None);
+        assert_eq!(orbecore_commit(""), None);
     }
 
     #[test]
     fn the_export_names_the_commit_the_vendored_tree_came_from() {
         // A source tarball has no git history, so it names nothing (the manifest says so);
         // otherwise the vendored commit is a full object id.
-        let pin = solidcore_pin();
+        let pin = orbecore_pin();
         assert!(pin.is_empty() || (pin.len() == 40 && pin.bytes().all(|b| b.is_ascii_hexdigit())), "{pin}");
     }
 
     #[test]
     fn every_reason_the_export_gives_has_its_kind() {
         for (why, kind) in [
-            ("the failure is SolidCraft's, not a kernel operation's: x", "refused or failed in SolidCraft"),
-            ("body \"Body1\" is no kernel operation's output nor an operand: SolidCraft built it", "a final body built or changed"),
+            ("the failure is OrbeCad's, not a kernel operation's: x", "refused or failed in OrbeCad"),
+            ("body \"Body1\" is no kernel operation's output nor an operand: OrbeCad built it", "a final body built or changed"),
             ("the rig's run hang: no result", "the rig's run hung"),
         ] {
             assert!(reason_kind(why).starts_with(kind), "{why}: {}", reason_kind(why));

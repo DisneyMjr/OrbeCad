@@ -1,6 +1,6 @@
-# SolidCraft and AI agents (MCP)
+# OrbeCad and AI agents (MCP)
 
-SolidCraft speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio
+OrbeCad speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio
 (JSON-RPC 2.0, one message per line; protocol revisions 2025-06-18, 2025-03-26 and 2024-11-05).
 An agent models exactly like a person does: every tool runs engine commands, the same ones the
 toolbar, palette, scripts and control channel use, and never opens a dialog.
@@ -18,19 +18,19 @@ document remains the reference implementation today.
 
 ```sh
 # Headless: an in-process design session, no window (screenshots are drawn on the GPU).
-solidcraft-cli mcp
+orbe-cli mcp
 
 # Headless, starting from a design file or a command script.
-solidcraft-cli mcp --in part.sc
+orbe-cli mcp --in part.sc
 
 # Bridged to the running app, so you can watch the agent model. Turn on the app's control
 # channel first (see below); then no flag is needed on either side:
-solidcraft &
-solidcraft-cli mcp          # finds the running app; headless when none runs (--headless forces that)
+orbe &
+orbe-cli mcp          # finds the running app; headless when none runs (--headless forces that)
 
 # A fixed port, or a second app: name it.
-solidcraft --control 7878 &
-solidcraft-cli mcp --connect 127.0.0.1:7878
+orbe --control 7878 &
+orbe-cli mcp --connect 127.0.0.1:7878
 ```
 
 `execute` `view.pick` with `rays: [{origin, dir}…]` answers in every session, headless too:
@@ -38,7 +38,7 @@ for each world ray, the body, face index, world `point`, outward `normal` and `d
 first meets the design's shown bodies, decided on their exact faces (`null` where it meets
 nothing; `all: true` lists every body it meets, nearest first). With `--headless`, or when
 automatic discovery starts a headless session, the engine answers; connected, the app does.
-Picking screenshot `pixels` requires a connection to the running SolidCraft app; `frame:
+Picking screenshot `pixels` requires a connection to the running OrbeCad app; `frame:
 "model"` chooses the pixels of a rendered model image and does not enable headless pixel picks.
 See `ui.pick` in the [control protocol](control-protocol.md) for pixel and ray parameters.
 
@@ -49,20 +49,20 @@ one is taken) when Preferences > Assistant > Agents through MCP > "Let AI agents
 off for a new install; the setting and its port take effect at once. It is reachable from this
 computer only, and every connection must show the token made fresh for that launch, readable only
 by your user account ([control-protocol.md](control-protocol.md#token)). The app writes the port to
-`control/current.port` in the same folder as its token file; `solidcraft-cli mcp` with no
-arguments reads it. `--control PORT` and `SOLIDCRAFT_CONTROL_PORT` still choose the port and apply
+`control/current.port` in the same folder as its token file; `orbe-cli mcp` with no
+arguments reads it. `--control PORT` and `ORBE_CONTROL_PORT` still choose the port and apply
 even when the setting is off. With the setting off and no flag, the app listens on nothing.
 
 Bridged, the server finds the app's control token in the token file the app wrote for that port
-([control-protocol.md](control-protocol.md#token)); `--token T` or `SOLIDCRAFT_CONTROL_TOKEN` give
+([control-protocol.md](control-protocol.md#token)); `--token T` or `ORBE_CONTROL_TOKEN` give
 it explicitly when the app runs in a sandbox whose data folder the server can't see (prefer the
 variable: command-line arguments are visible to other users in the process list).
 
 A bridged server starts even when no app listens on that port yet, so an MCP client that
 launches it before the app (or after the app was closed) keeps its tools. The server's
 instructions then say the app was not running, and every tool call answers with an error that
-starts `no SolidCraft app is listening at HOST:PORT` and says how to start it
-(`solidcraft --control PORT`). The first call after the app starts connects to it, reading that
+starts `no OrbeCad app is listening at HOST:PORT` and says how to start it
+(`orbe --control PORT`). The first call after the app starts connects to it, reading that
 launch's token. When the app quits or crashes mid-session, the next call says the same; a call
 that was running when it went away says the app did not answer and may have quit or crashed,
 after running the call or not, so inspect the design before sending a change again.
@@ -113,9 +113,9 @@ Tool calls read, write and delete files only inside the server's folders:
   save-as elsewhere, the agent can still save beside the design it worked on. Such a call
   succeeded only because its folder was already one of the agent's, so no folder joins just
   because the agent names it;
-- SolidCraft's own recovery folder, so `doc.recovery_list`, `doc.recover` and
+- OrbeCad's own recovery folder, so `doc.recovery_list`, `doc.recover` and
   `doc.recovery_discard` work out of the box (discarding deletes only real recovery entries);
-- the server's own scratch folder (a new private `solidcraft-mcp-*` folder in the temporary
+- the server's own scratch folder (a new private `orbe-mcp-*` folder in the temporary
   folder), where `screenshot` without a `path` goes;
 - every `--allow-path DIR` (repeat it for more). A folder named here is reached in full,
   hidden files included. A folder that does not exist (or can't be resolved) is left out and
@@ -159,13 +159,13 @@ A hard link inside an allowed folder can't be told apart from an ordinary file, 
 to a file elsewhere is reachable through it; don't keep such links in a folder you allow.
 
 ```sh
-solidcraft-cli mcp --allow-path ~/designs --allow-path ~/exports
-solidcraft-cli mcp --allow-any-path   # no limit (the behaviour before this option existed)
+orbe-cli mcp --allow-path ~/designs --allow-path ~/exports
+orbe-cli mcp --allow-any-path   # no limit (the behaviour before this option existed)
 ```
 
 When a `save` (or any other call) is refused with `… outside the folders this agent may use …`,
 add the folder to the server's `args` in your MCP client's configuration (the `mcpServers`
-entries below, or what `solidcraft-cli mcp setup` wrote), for example
+entries below, or what `orbe-cli mcp setup` wrote), for example
 `"args": ["mcp", "--allow-path", "/Users/NAME/Documents/Designs"]`, and restart the client.
 An agent should ask you to do that rather than save through the app's control port, which
 knows nothing of these folders.
@@ -187,8 +187,8 @@ behaves as described below. Any one of these turns it on:
   the [control channel](control-protocol.md)) when the agent first lists or calls a tool, and
   keeps the answer for the session, so the tools it listed keep their shape: a change applies to
   agent sessions started after it. An app that is not running yet is asked again on the next call.
-- `solidcraft-cli mcp --compact`.
-- The environment variable `SOLIDCRAFT_MCP_COMPACT=1` (`true`, `yes` and `on` work too; `0`,
+- `orbe-cli mcp --compact`.
+- The environment variable `ORBE_MCP_COMPACT=1` (`true`, `yes` and `on` work too; `0`,
   `false`, `no`, `off` or empty leave it off; any other value is an error at start-up).
 
 The command line can only turn it on: with the preference on, a server started without
@@ -204,8 +204,8 @@ The command line can only turn it on: with the preference on, a server started w
 - Tool results that are JSON are compact, not pretty-printed.
 
 ```sh
-solidcraft-cli mcp --connect 127.0.0.1:7878 --compact
-SOLIDCRAFT_MCP_COMPACT=1 solidcraft-cli mcp --connect 127.0.0.1:7878
+orbe-cli mcp --connect 127.0.0.1:7878 --compact
+ORBE_MCP_COMPACT=1 orbe-cli mcp --connect 127.0.0.1:7878
 ```
 
 ### Desktop app management
@@ -241,18 +241,18 @@ not read-only, `destructiveHint` and `openWorldHint` are true.
 
 ### Client configuration
 
-`solidcraft-cli` is on `PATH` after every package install: the Windows installer adds its folder, the deb, rpm and FreeBSD packages install it in `/usr/bin`, the Homebrew cask links it, the AppImage writes a small `solidcraft-cli` launcher into `~/.local/bin` on its first run, and the macOS app links it into `/opt/homebrew/bin` or `/usr/local/bin` when it starts (Help > Install solidcraft-cli command does it with an administrator prompt when those are not writable). Two packages keep it out of `PATH` by design: Snap exposes it as `solidcraft.cli`, and Flatpak runs it as `flatpak run --command=solidcraft-cli io.tangencylabs.solidcraft`; use those as the client's `command` (with `mcp` as the arguments).
+`orbe-cli` is on `PATH` after every package install: the Windows installer adds its folder, the deb, rpm and FreeBSD packages install it in `/usr/bin`, the Homebrew cask links it, the AppImage writes a small `orbe-cli` launcher into `~/.local/bin` on its first run, and the macOS app links it into `/opt/homebrew/bin` or `/usr/local/bin` when it starts (Help > Install orbe-cli command does it with an administrator prompt when those are not writable). Two packages keep it out of `PATH` by design: Snap exposes it as `orbe.cli`, and Flatpak runs it as `flatpak run --command=orbe-cli io.tangencylabs.orbe`; use those as the client's `command` (with `mcp` as the arguments).
 
 The quickest way: **Help > Connect AI assistants…** in the app, or
 
 ```sh
-solidcraft-cli mcp setup            # every client found on this computer
-solidcraft-cli mcp setup --dry-run  # show what it would write, change nothing
-solidcraft-cli mcp setup --client opencode --live
+orbe-cli mcp setup            # every client found on this computer
+orbe-cli mcp setup --dry-run  # show what it would write, change nothing
+orbe-cli mcp setup --client opencode --live
 ```
 
-(`mcp install` is the same.) It adds a `solidcraft` server, using the full path of the
-`solidcraft-cli` that runs it, so nothing has to be on `PATH`. A client counts as installed when its
+(`mcp install` is the same.) It adds a `orbe` server, using the full path of the
+`orbe-cli` that runs it, so nothing has to be on `PATH`. A client counts as installed when its
 configuration folder exists, and no client program is started. Supported:
 
 | `--client` | Configuration file |
@@ -268,82 +268,82 @@ configuration folder exists, and no client program is started. Supported:
 | `zed` | Zed's `settings.json` (`context_servers`) |
 | `vscode` | VS Code's user `mcp.json` |
 
-Only the `solidcraft` entries change; everything else in the file (other servers, comments, order)
+Only the `orbe` entries change; everything else in the file (other servers, comments, order)
 stays as it was. Updates replace the file atomically and keep the previous version as `<name>.bak`.
 A failed write leaves the configuration intact. A file that does not parse is left alone.
 Setup also checks for changes since it read the file and refuses a stale edit. This check narrows
 the race with another program writing its settings; it cannot exclude a write after the check.
 After an update moves the program, running setup again only refreshes the path of an entry it wrote.
-An entry you changed (extra arguments, another program) is left as you have it. `--live` also adds `solidcraft-live`, which bridges to the open app (port
+An entry you changed (extra arguments, another program) is left as you have it. `--live` also adds `orbe-live`, which bridges to the open app (port
 7878, see below). Restart the client afterwards.
 
-SolidCraft also does this by itself: when the app starts it adds the `solidcraft` entry to each
+OrbeCad also does this by itself: when the app starts it adds the `orbe` entry to each
 installed client (and refreshes its path after an update), and says once which clients it
-connected. It never touches an entry you changed. **Settings > Assistant > Make SolidCraft
+connected. It never touches an entry you changed. **Settings > Assistant > Make OrbeCad
 available to AI apps on this computer** turns it off, which removes the entries it added. Runs
-with `--control` or `SOLIDCRAFT_CONTROL_PORT` (automation) leave your clients alone.
+with `--control` or `ORBE_CONTROL_PORT` (automation) leave your clients alone.
 
 To configure a client by hand instead, these are the entries. OpenCode (`opencode.json`):
 
 ```json
 {
   "mcp": {
-    "solidcraft": { "type": "local", "command": ["/path/to/solidcraft-cli", "mcp"], "enabled": true }
+    "orbe": { "type": "local", "command": ["/path/to/orbe-cli", "mcp"], "enabled": true }
   }
 }
 ```
 
-Claude Code (project `.mcp.json`, or `claude mcp add solidcraft -- solidcraft-cli mcp`; a setup
-added under the previous name keeps working, see the [compatibility notes](https://github.com/bherbruck/solidcraft/blob/main/docs/compatibility.md#mcp)):
+Claude Code (project `.mcp.json`, or `claude mcp add orbe -- orbe-cli mcp`; a setup
+added under the previous name keeps working, see the [compatibility notes](https://github.com/bherbruck/orbe/blob/main/docs/compatibility.md#mcp)):
 
 ```json
 {
   "mcpServers": {
-    "solidcraft": { "command": "solidcraft-cli", "args": ["mcp"] }
+    "orbe": { "command": "orbe-cli", "args": ["mcp"] }
   }
 }
 ```
 
-If a terminal doesn't find `solidcraft-cli` (older Windows installers don't put its folder on
+If a terminal doesn't find `orbe-cli` (older Windows installers don't put its folder on
 `PATH`; see below for where it is), give its full path (by default
-`C:\Program Files\SolidCraft\solidcraft-cli.exe`):
-`claude mcp add solidcraft -- "C:\Program Files\SolidCraft\solidcraft-cli.exe" mcp`.
+`C:\Program Files\OrbeCad\orbe-cli.exe`):
+`claude mcp add orbe -- "C:\Program Files\OrbeCad\orbe-cli.exe" mcp`.
 
 Claude Desktop (`claude_desktop_config.json`), bridged to a running app:
 
 ```json
 {
   "mcpServers": {
-    "solidcraft": { "command": "/path/to/solidcraft-cli", "args": ["mcp", "--connect", "127.0.0.1:7878"] }
+    "orbe": { "command": "/path/to/orbe-cli", "args": ["mcp", "--connect", "127.0.0.1:7878"] }
   }
 }
 ```
 
-On Windows the installer puts `solidcraft-cli.exe` next to `solidcraft.exe` in
-`C:\Program Files\SolidCraft` (the portable zip has both too). Give the full path, with each
-backslash doubled in JSON. This configuration declares two servers: `solidcraft` models
-headless (no window; steadier for timings), `solidcraft-live` drives the app you have open, so
+On Windows the installer puts `orbe-cli.exe` next to `orbe.exe` in
+`C:\Program Files\OrbeCad` (the portable zip has both too). Give the full path, with each
+backslash doubled in JSON. This configuration declares two servers: `orbe` models
+headless (no window; steadier for timings), `orbe-live` drives the app you have open, so
 you can watch the agent model. `--allow-path` names a folder where the agent may save and
 export; it must already exist.
 
 ```json
 {
   "mcpServers": {
-    "solidcraft": {
-      "command": "C:\\Program Files\\SolidCraft\\solidcraft-cli.exe",
-      "args": ["mcp", "--allow-path", "C:\\Users\\NAME\\SolidCraft-Agent"]
+    "orbe": {
+      "command": "C:\\Program Files\\OrbeCad\\orbe-cli.exe",
+      "args": ["mcp", "--allow-path", "C:\\Users\\NAME\\OrbeCad-Agent"]
     },
-    "solidcraft-live": {
-      "command": "C:\\Program Files\\SolidCraft\\solidcraft-cli.exe",
-      "args": ["mcp", "--connect", "127.0.0.1:7878", "--allow-path", "C:\\Users\\NAME\\SolidCraft-Agent"]
+    "orbe-live": {
+      "command": "C:\\Program Files\\OrbeCad\\orbe-cli.exe",
+      "args": ["mcp", "--connect", "127.0.0.1:7878", "--allow-path", "C:\\Users\\NAME\\OrbeCad-Agent"]
     }
   }
 }
 ```
 
-Start the app with its control channel for `solidcraft-live`, from PowerShell:
-`& "C:\Program Files\SolidCraft\solidcraft.exe" --control 7878`, or once for every launch:
-`setx SOLIDCRAFT_CONTROL_PORT 7878`.
+Start the app with its control channel for `orbe-live`, from PowerShell:
+`& "C:\Program Files\OrbeCad\orbe.exe" --control 7878`, or once for every launch:
+`setx ORBE_CONTROL_PORT 7878`.
 
 Open `claude_desktop_config.json` with Claude Desktop's **Settings > Developer > Edit Config**
 rather than by its path: the Microsoft Store (MSIX) build of Claude Desktop can keep its data in
@@ -354,22 +354,22 @@ Quit Claude Desktop completely (from the notification area) and start it again t
 
 ### Agent skills
 
-[`skills/`](https://github.com/bherbruck/solidcraft/tree/main/skills) holds five [Agent Skills](https://agentskills.io) for agents that model through this server:
-- `solidcraft-modeling` covers building a new part.
-- `solidcraft-editing` covers changing an existing design.
-- `solidcraft-checking` adds checks for errors SolidCraft does not report, regression tests and porting, next to the other two.
-- `solidcraft-mechanisms` covers assemblies: joints placed by world coordinates, motion links, closed loops such as actuators, contact sets and motion studies, checked against analytic values.
-- `solidcraft-reporting` turns a problem the user hit into a bug report: it reproduces it in a fresh design, shrinks it to a minimal command script, checks the numbers with `measure` and a screenshot, and searches existing issues first.
+[`skills/`](https://github.com/bherbruck/orbe/tree/main/skills) holds five [Agent Skills](https://agentskills.io) for agents that model through this server:
+- `orbe-modeling` covers building a new part.
+- `orbe-editing` covers changing an existing design.
+- `orbe-checking` adds checks for errors OrbeCad does not report, regression tests and porting, next to the other two.
+- `orbe-mechanisms` covers assemblies: joints placed by world coordinates, motion links, closed loops such as actuators, contact sets and motion studies, checked against analytic values.
+- `orbe-reporting` turns a problem the user hit into a bug report: it reproduces it in a fresh design, shrinks it to a minimal command script, checks the numbers with `measure` and a screenshot, and searches existing issues first.
 
-They cover the workflow, the command shapes, how to verify with `measure`, and the known traps. With them an agent builds a part in a few `batch` calls and reads far less output. To install them for Claude Code, copy the folders into `~/.claude/skills/`; [skills/README.md](https://github.com/bherbruck/solidcraft/blob/main/skills/README.md) has the details.
+They cover the workflow, the command shapes, how to verify with `measure`, and the known traps. With them an agent builds a part in a few `batch` calls and reads far less output. To install them for Claude Code, copy the folders into `~/.claude/skills/`; [skills/README.md](https://github.com/bherbruck/orbe/blob/main/skills/README.md) has the details.
 
-The `skill_reference` tool returns these documents from the copies built into SolidCraft, so an agent without file access can follow them: `{"skill": "solidcraft-modeling"}` returns its `reference.md`, the default file. Mechanisms also has `reference.md`, checking has `reference/porting.md`, and every skill has `SKILL.md` (editing uses modeling's reference). It never reads a path from disk, and an unknown skill or file is refused with the available choices. SolidCraft's own chat turns the agent's file tools off, so this is how its agent reads the skills there. The instructions the server sends at `initialize` point agents at `skill_reference` first, then say how to plan the numbers, build in a few `batch` calls and verify each stage with `measure`; the same pointer is in the system note SolidCraft's own chat gives its agent.
+The `skill_reference` tool returns these documents from the copies built into OrbeCad, so an agent without file access can follow them: `{"skill": "orbe-modeling"}` returns its `reference.md`, the default file. Mechanisms also has `reference.md`, checking has `reference/porting.md`, and every skill has `SKILL.md` (editing uses modeling's reference). It never reads a path from disk, and an unknown skill or file is refused with the available choices. OrbeCad's own chat turns the agent's file tools off, so this is how its agent reads the skills there. The instructions the server sends at `initialize` point agents at `skill_reference` first, then say how to plan the numbers, build in a few `batch` calls and verify each stage with `measure`; the same pointer is in the system note OrbeCad's own chat gives its agent.
 
 ## Tools
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `version` | none | The SolidCraft build answering the call: `{version, commit, mode}`. Connected sessions report the app's version and commit with `mode: "app"`; headless sessions report their own build with `mode: "headless"`. `commit` is `"unknown"` when unavailable, including builds without Git. This reads metadata without opening Help or returning diagnostics. Call it on its own, outside a batch. |
+| `version` | none | The OrbeCad build answering the call: `{version, commit, mode}`. Connected sessions report the app's version and commit with `mode: "app"`; headless sessions report their own build with `mode: "headless"`. `commit` is `"unknown"` when unavailable, including builds without Git. This reads metadata without opening Help or returning diagnostics. Call it on its own, outside a batch. |
 | `list_commands` | `filter?`, `prefix?`, `panel?`, `compact?`, `fields?`, `limit?`, `offset?` | The command catalog: id, label, tab/panel, shortcut, parameter docs, enabled now. `filter` matches id, label, tab and panel. `prefix` keeps the ids that start with it (`"sketch."`) and `panel` the commands of one whole toolbar panel or tab (`"Modify"`), both ignoring case. `compact: true` keeps only `id` and `label` of each entry, about an eighth of the size; `fields` keeps the keys it lists instead. `limit` and `offset` page the matches, and the reply becomes `{commands, total, offset, next_offset}` (`next_offset` is null on the last page). With none of these the reply is the whole catalog, about 350 KB. |
 | `describe_command` | `id` | One command's parameter docs (`params`) and, for commands with a typed contract (every new command, and more of the older ones as they are converted), the JSON Schemas (2020-12) of its parameters (`input`) and of a successful result (`output`); `null` for the others. The same as `execute` `engine.describe {command}`. |
 | `execute` | `command`, `params?`, `verbose?` (default true), `expect?` | Run any command with JSON parameters (`list_commands` shows them). Failures leave the design unchanged. A feature command replies with the feature (`feature`, `name`), every body (`bodies`) and the bodies it created, changed and removed (`created_bodies`, `changed_bodies`, `removed_bodies`). `verbose: false` uses the same compact reply as `batch`. `expect` checks the design after the command, as it does for `batch` (see below). |
@@ -391,7 +391,7 @@ Ordinary tool calls do not query plugin tools. A bridge queries `plugin.tools` o
 app advertises `plugin_tools: true` in `control.capabilities`; older apps keep their built-in
 tools without a plugin query. Plugin listings and plugin calls read the entries afresh.
 
-**The selection** goes with every tool reply (but `running` and `pending`, which only report on an earlier request, and a reply that says a request is still running): when the user has something selected, the reply ends with one more text block, `[Selected in SolidCraft right now: N item(s). ...]`, in the format the chat's Attach selection sends (faces and edges with the names and indices the tools take, features and bodies by name, at most 64 items and the rest counted). Nothing is added when nothing is selected. The server reads it with the app's `document.selection`; an app from before it adds nothing.
+**The selection** goes with every tool reply (but `running` and `pending`, which only report on an earlier request, and a reply that says a request is still running): when the user has something selected, the reply ends with one more text block, `[Selected in OrbeCad right now: N item(s). ...]`, in the format the chat's Attach selection sends (faces and edges with the names and indices the tools take, features and bodies by name, at most 64 items and the rest counted). Nothing is added when nothing is selected. The server reads it with the app's `document.selection`; an app from before it adds nothing.
 
 **`expect`** on `batch` and `execute` turns the verify step into part of the build. An agent
 computes the volume, body count or bounding box a stage should produce before building it;
@@ -417,17 +417,17 @@ builds it.
 | `body_topology` | `body`, `faces?` (`all`, `cylinders`; default `all`) | Edges (index, midpoint, length, ends) and faces (index, name, area, centroid, normal, `point`, and for a cylindrical face its `cylinder`: `origin`, `axis`, `radius`). An edge midpoint is the `[x,y,z]` that picks that edge for fillet and chamfer. A face's `point` lies on it and picks it (its centroid may not: that of a face with a hole is in the hole); a face's `name` picks it for the commands that take faces (`face.delete`, `solid.shell`, `solid.draft`, `solid.offset_face`, `solid.split_face`, `solid.replace_face`, and `face` of `sheet.convert`). `faces: "cylinders"` replies `cylinders` instead of `edges` and `faces`: one entry per cylinder, `{radius, origin, axis, extent, names}`, the halves the kernel splits a cylinder into merged (same radius, same axis line; `origin` and `axis` as the first half's `cylinder` gives them), `extent` the `[min, max]` distance along `axis` from `origin` that the body's points on the cylinder span (the faces' `point`s and the ends of the edges lying on it; left out when none were found), and `names` the merged faces' names, any of which picks the face. Enough to check where every hole and boss is, in a few lines instead of the whole topology. |
 | `set_parameter` | `name`, `value` or `expression` (number or expression), `unit?`, `comment?` | Create or change a user parameter and recompute. `expression` is another name for `value` (the one `parameters.change` uses): give one of them, or both only when they agree; neither, or two that differ, is an error. Reports `recomputed` (features rebuilt), `restored` (features whose earlier result for the same inputs was reused, e.g. a value set back) and features that now fail. An expression `new_name = expression` renames the parameter as it sets it; in any other tool's expression parameter it adds the user parameter `new_name` and the input uses it (`defined`, `definitions` in the reply). |
 | `check_parameters` | `set: {name: value}` (a number or an expression each, as `set_parameter`'s `value`), `report?` (`measure`, `cylinders`, `errors`; default all three), `bodies?` (a list of body names: only those are measured and their cylinders listed; default all), `summary?` (`measure` as the `measure` tool's `summary: true`; default false) | Try parameter values without keeping them: one `edit.checkpoint`, every value set in one `parameters.change {changes}` (one rebuild; an app without `changes` gets one change per name), the reports read, then `edit.restore_checkpoint`, so the design, its parameters and its undo history are exactly as before. The reply has `values` (each parameter's value with the tried expressions in), `recomputed`, `measure` (volume, bbox, bodies and faces per body, as the `measure` tool reports them), `errors` and `warnings` (the features that fail or warn: `{feature, name, error}`) with `parameter_errors` (the parameters that don't evaluate), `cylinders` (every cylindrical face of every body as `{body, radius, origin, axis, faces, name, area}`; the halves a kernel splits one cylinder into are one entry, `origin` is the axis point closest to the world origin and `axis` points so that its first non-zero component is positive) and `restored: true`. On a large design, `bodies` with the bodies a change touches and `summary: true` keep the reply small. A name the design has no parameter of, a value that is not a number or a string, an expression that does not evaluate, an unknown report item or a `bodies` that is not a list of names is an error, and nothing changes; a body name the design does not have after the change is an error after the design is put back. If the checkpoint cannot be restored the call is an error with `restored: false`, `restore_error` and a note that the tried values are still in the design: set them back before saving. Replaces the loop `set_parameter`, `measure`, `body_topology`, `set_parameter` back, which cost every agent session three to five calls and up to 16 s of rebuilds. Not a `batch` step. |
-| `screenshot` | `view?` (iso, top, front, back, bottom, left, right, home, fit, or a named view saved with `view.save`), `camera?` (`{target, yaw, pitch, distance, fov?}`, as `view.apply`), `path?`, `width?`, `height?`, `source?` (window, model), `grid?`, `axes?` | A PNG image content block. Headless: a render with the viewport's pipelines on a headless GPU device (see `solidcraft-cli gpu`; with no adapter, the CPU rasterizer, without analysis colours), fitted to the model, or from the named view or camera; the reply's `renderer` says which (`gpu`, `gpu-software`, `cpu`, with a `warning` for `cpu`). Bridged: the app window (default) or a model render with the app's camera; a named view or camera moves the app's viewport there first (`execute` `view.apply` does the same without a screenshot). `grid: false` and `axes: false` leave the ground grid (it lies on Z 0 and cuts through a part that straddles it) and the origin's axes out of a model render; axes hidden with `browser.visibility` stay out whatever `axes` says. Bridged, a screenshot that gives `grid` or `axes` is a model render, which follows the app's Grid and Origin switches for what it does not give; `source: "window"` with either is an error. A window that is minimised or on another macOS Space presents no frame: with no `source` the reply is a model render and says so (`fallback`); `source: "window"` is an error saying why, at once. Agents that don't need the app's chrome can ask for `source: "model"`. |
+| `screenshot` | `view?` (iso, top, front, back, bottom, left, right, home, fit, or a named view saved with `view.save`), `camera?` (`{target, yaw, pitch, distance, fov?}`, as `view.apply`), `path?`, `width?`, `height?`, `source?` (window, model), `grid?`, `axes?` | A PNG image content block. Headless: a render with the viewport's pipelines on a headless GPU device (see `orbe-cli gpu`; with no adapter, the CPU rasterizer, without analysis colours), fitted to the model, or from the named view or camera; the reply's `renderer` says which (`gpu`, `gpu-software`, `cpu`, with a `warning` for `cpu`). Bridged: the app window (default) or a model render with the app's camera; a named view or camera moves the app's viewport there first (`execute` `view.apply` does the same without a screenshot). `grid: false` and `axes: false` leave the ground grid (it lies on Z 0 and cuts through a part that straddles it) and the origin's axes out of a model render; axes hidden with `browser.visibility` stay out whatever `axes` says. Bridged, a screenshot that gives `grid` or `axes` is a model render, which follows the app's Grid and Origin switches for what it does not give; `source: "window"` with either is an error. A window that is minimised or on another macOS Space presents no frame: with no `source` the reply is a model render and says so (`fallback`); `source: "window"` is an error saying why, at once. Agents that don't need the app's chrome can ask for `source: "model"`. |
 | `compare_picture` | `reference`, `view?`, `camera?`, `bodies?`, `crop_px?`, `crop_fraction?`, `part_fills_crop?`, `fit?` (width, height, both; default width), `rows?` | Compare the model's outline with the part in a reference picture (a PNG or JPEG inside the server's folders, read through the same path rules as `screenshot`). A JPEG's EXIF orientation is applied, so a phone photo is measured as every viewer shows it (#19138). The compare is outline only: holes are not compared — both the picture's and the model's holes are filled. The model's outline is `inspect.silhouette` seen from `view` (default front) or `camera`; the picture's part is found by growing the background in from the border through small colour steps, filling holes and keeping the largest piece, so a backdrop's shading stays background and labels on a board drop out; a part touching the border, a white part on a light grey backdrop, and a part on a transparent background all separate. `crop_px` (`[x, y, w, h]` in pixels) or `crop_fraction` (the same as fractions 0..1) takes one view off a board; with `part_fills_crop: true` the crop box is the part itself and no background search runs, for a crop that tightly frames the part; `fit` names the dimension the one uniform scale comes from, never stretched per axis (`both` scales by width and reports `aspect_mismatch`). Returns an image content block (the overlay PNG: model red, picture blue) and text: `overlap` (0..1) and the model's top, bottom, left and right edges against the picture's in mm at nine stations, positive where the model reaches past the picture, null where a station misses one of the two. As a `batch` step it runs `inspect.compare_picture` without the overlay. |
-| `export` | `path`, `format?` (step, stp, iges, igs, 3mf, 3mf-tagged, stl, stla, obj, glb, usd, usda, usdc, usdz, 3dm, urdf, mjcf, sdf), `bodies?`, `quality?` (standard, fine, finest; default standard), `chord?` (mm, 0.001–1000; instead of quality), `writer?` (STEP and IGES: solidcraft, the default, or cadmpeg), `mesh_prefix?`, `place_meshes?`, `effort?`, `velocity?`, `hierarchy?`, `mimic?`, `physics?` (OpenUSD, default false), `render_setup?` (OpenUSD, default none), `images?` (URDF and OpenUSD, default false), `purpose?` (OpenUSD: interchange, the default, or distribution), `exact_brep?` (OpenUSD, default from `purpose`) | STEP, IGES, 3MF or mesh export; GLB writes binary glTF in metres with Y up, with each body's colours, metallic, roughness and opacity (alpha blended when not opaque) and the Glass a render setup gives it (glTF transmission, IOR and volume), and each occurrence a named node holding its part's bodies (`hierarchy: false`: every body flat in world coordinates, as 0.40 did); URDF writes the whole assembly with its meshes next to it, or where `mesh_prefix` points with `place_meshes` (`docs/urdf.md`), and MJCF (`format: mjcf`) the same assembly as a MuJoCo model (`docs/mjcf.md`); OpenUSD writes each body's exact shape beside its mesh, the assembly as prims; Rhino (`3dm`, Rhino 8) writes each body where the design shows it, as its exact shape when every face is planar and every edge straight, else as its mesh, with warnings for what the file leaves out. OpenUSD's `physics: true` also writes the joints, grounded parts and each component's mass as physics, for a simulator. `render_setup` names the saved render setup whose image textures a `.usdz` package holds. `images: true` also writes the pictures shown on the model (OpenUSD: in a `.usdz` package only). OpenUSD's `purpose: distribution` writes meshes only, with the pictures shown on the model (`images` then defaults to true and `exact_brep` to false); a given `images` or `exact_brep` overrides the purpose. `writer: cadmpeg` writes STEP and IGES through cadmpeg instead of SolidCraft's own writers. |
+| `export` | `path`, `format?` (step, stp, iges, igs, 3mf, 3mf-tagged, stl, stla, obj, glb, usd, usda, usdc, usdz, 3dm, urdf, mjcf, sdf), `bodies?`, `quality?` (standard, fine, finest; default standard), `chord?` (mm, 0.001–1000; instead of quality), `writer?` (STEP and IGES: orbe, the default, or cadmpeg), `mesh_prefix?`, `place_meshes?`, `effort?`, `velocity?`, `hierarchy?`, `mimic?`, `physics?` (OpenUSD, default false), `render_setup?` (OpenUSD, default none), `images?` (URDF and OpenUSD, default false), `purpose?` (OpenUSD: interchange, the default, or distribution), `exact_brep?` (OpenUSD, default from `purpose`) | STEP, IGES, 3MF or mesh export; GLB writes binary glTF in metres with Y up, with each body's colours, metallic, roughness and opacity (alpha blended when not opaque) and the Glass a render setup gives it (glTF transmission, IOR and volume), and each occurrence a named node holding its part's bodies (`hierarchy: false`: every body flat in world coordinates, as 0.40 did); URDF writes the whole assembly with its meshes next to it, or where `mesh_prefix` points with `place_meshes` (`docs/urdf.md`), and MJCF (`format: mjcf`) the same assembly as a MuJoCo model (`docs/mjcf.md`); OpenUSD writes each body's exact shape beside its mesh, the assembly as prims; Rhino (`3dm`, Rhino 8) writes each body where the design shows it, as its exact shape when every face is planar and every edge straight, else as its mesh, with warnings for what the file leaves out. OpenUSD's `physics: true` also writes the joints, grounded parts and each component's mass as physics, for a simulator. `render_setup` names the saved render setup whose image textures a `.usdz` package holds. `images: true` also writes the pictures shown on the model (OpenUSD: in a `.usdz` package only). OpenUSD's `purpose: distribution` writes meshes only, with the pictures shown on the model (`images` then defaults to true and `exact_brep` to false); a given `images` or `exact_brep` overrides the purpose. `writer: cadmpeg` writes STEP and IGES through cadmpeg instead of OrbeCad's own writers. |
 | `undo`, `redo` | — | Undo / redo one change. |
 | `pending` | — | Bridged: the result of a request that was still running when its call returned (an error starting `still running:`), waiting up to 60 s for it; `done: false` while it runs (call again), `pending: null` when nothing runs. See [Long-running requests](#long-running-requests). |
 | `crash_reports` | `id?`, `limit?` | The crash reports on this computer, newest first; with `id`, the whole report (backtrace, command, recent commands, `design_path`/`replay_path`). See [crash-reports.md](crash-reports.md). |
-| `skill_reference` | `skill`, `file?` (default `reference.md`) | Read a bundled skill document. Skills: `solidcraft-modeling`, `solidcraft-mechanisms`, `solidcraft-editing`, `solidcraft-checking`. |
+| `skill_reference` | `skill`, `file?` (default `reference.md`) | Read a bundled skill document. Skills: `orbe-modeling`, `orbe-mechanisms`, `orbe-editing`, `orbe-checking`. |
 | `running` | - | What the app is running or has queued, for every client (`control.running`, see [control-protocol.md](control-protocol.md#limits)): each request's connection and id, method, command id or a batch's step count, `running_s` and `queued`, never its parameters. Answers at once while the app is busy, also while another call from this client, such as a long `batch`, is still waiting for its reply: bridged, it is then asked on a connection of its own (its `self` marks no request) and its reply comes before that call's. Ask it when a call timed out before sending a change again. Headless: always `{"running": []}`. |
 | `new_design` | `name?`, `new_tab?` | Start an empty design. With `new_tab: true` in the desktop app it opens in a tab of its own and becomes the active design, and the design that was open stays open; the reply names it (`document_id`). Every later call acts on the active design. `execute` `document.list` lists the open designs and which is active, and `execute` `document.activate {document_id}` shows one ([design tabs](control-protocol.md#design-tabs-and-the-active-design)). |
 | `cancel` | — | Bridged: cancel this server's request that was still running in the app when its call returned (`control.cancel`, see [Cancelling a request](#cancelling-a-request)). Headless: an error, as nothing is ever left running. Not a `batch` step. |
-| `open` | `path`, `new_tab?`, `up?`, `names?`, `geometry?`, and for a KiCad board `thickness?`, `components?`, `copper?`, `silkscreen?`, `color?`, `representation?` | Open a `.sc` design (or a `.solidcraft` one from an earlier release), a STEP file (`.step`/`.stp`) as a new design holding its bodies (an Import base feature), a 3MF/STL file as mesh bodies, or a KiCad board (`.kicad_pcb`, or the project's `.kicad_pro`) with its copper, silkscreen and component models; the KiCad options are `doc.open`'s own, the same as `execute` with `doc.open` takes, and the reply's `warnings` name each component model that could not be read, and why. With `new_tab: true` in the desktop app the file opens in a tab of its own and the design that was open stays open. Unlike `new_design`, its reply does not name the design: `execute` `document.revision` gives the id of the design that is active, `document.list` shows which design is active (a person busy in a dialog or tool at the window gets the new tab behind the active one), and `execute` `document.activate {document_id}` shows it before you edit. |
+| `open` | `path`, `new_tab?`, `up?`, `names?`, `geometry?`, and for a KiCad board `thickness?`, `components?`, `copper?`, `silkscreen?`, `color?`, `representation?` | Open a `.sc` design (or a `.orbe` one from an earlier release), a STEP file (`.step`/`.stp`) as a new design holding its bodies (an Import base feature), a 3MF/STL file as mesh bodies, or a KiCad board (`.kicad_pcb`, or the project's `.kicad_pro`) with its copper, silkscreen and component models; the KiCad options are `doc.open`'s own, the same as `execute` with `doc.open` takes, and the reply's `warnings` name each component model that could not be read, and why. With `new_tab: true` in the desktop app the file opens in a tab of its own and the design that was open stays open. Unlike `new_design`, its reply does not name the design: `execute` `document.revision` gives the id of the design that is active, `document.list` shows which design is active (a person busy in a dialog or tool at the window gets the new tab behind the active one), and `execute` `document.activate {document_id}` shows it before you edit. |
 | `save` | `path?`, `format?` (container, json), `overwrite?` (default false) | Save the design (to its current file without `path`). A save over a design file that another program or computer changed since it was opened or saved is refused; `overwrite: true` replaces it. |
 
 The `export` tool and an `export` step in `batch` take the same mesh options:
@@ -502,7 +502,7 @@ volume, mass and body count; check `ok` and `diagnostics` before applying any ca
 Apply the selected values separately with `parameters.change {changes}` if you intend to
 edit the design. Use `describe_command` for the input and output schemas.
 
-Resources: `solidcraft://design` (inspect JSON with measurements) and `solidcraft://commands`
+Resources: `orbe://design` (inspect JSON with measurements) and `orbe://commands`
 (the catalog).
 
 Errors: an unknown tool or arguments that don't match the tool's schema are JSON-RPC
@@ -554,7 +554,7 @@ A checkpoint restores the design data across `file.new` in the same tab or a hea
 
 A long batch, such as a polyline of hundreds of points, can be written to a JSON file and run with
 `path` instead of `commands`, so the steps don't have to go through the chat. The file holds an array
-of steps or `{"commands": [...]}`, the format `solidcraft-cli run` takes and `solidcraft-cli script`
+of steps or `{"commands": [...]}`, the format `orbe-cli run` takes and `orbe-cli script`
 writes. The server reads it (at most 32 MB), within the folders the agent may use, and runs the steps
 as if they had been sent inline: the same tool steps, rollback and reply. `path` and `commands` can't
 both be given, and a file that can't be read, isn't JSON or has no steps fails before anything is sent.
@@ -580,11 +580,11 @@ cancelled; another client's requests are out of its reach.
 
 ## Camera and close-up recipe
 
-The `camera` of `screenshot` (the object `view.apply`, `view.save` and `solidcraft-cli snapshot --camera` take too) is an orbit camera, `{target, yaw, pitch, distance, fov?}`, in millimetres and **radians**. Unlike the `angle` of `solid.move`, a bare number is not degrees here. The eye is at `target + distance * (-sin(yaw) * cos(pitch), -cos(yaw) * cos(pitch), sin(pitch))`, looking at `target` with Z up on the screen. So `yaw: 0, pitch: 0` is the front view: the eye at -Y, looking along +Y, with +X to the right. A yaw of π/2 looks from -X, π from +Y and -π/2 from +X. The pitch is the elevation angle up from the XY plane, and π/2 looks straight down with +X to the right and +Y up; `view.apply` refuses a pitch past ±π/2. A positive `roll` turns the picture clockwise. The app's View angles readout (`view.angle_readout`) shows the same yaw, pitch and roll in degrees. `fov` is the vertical field of view in radians. `0`, or no `fov`, is an orthographic view whose visible half-height is 0.4 × `distance`; with a perspective `fov` the half-height at the target is `distance * tan(fov / 2)`. `inspect.section` removes what lies on the side its normal points to: it keeps the points `p` with `n · p < d`, where `d = n · origin` (`flip: true` keeps the other side, the plane staying put). `offset` moves the cut against the normal you give, so a positive offset cuts more away: from a face's outward normal it goes into the part. To look into the cut, put the eye on the removed side. With `add: true` the plane joins the section's others (up to six): each plane removes what lies beyond it, so the section keeps only what every plane keeps (a quarter for two planes square to each other), and a plane added on a face at offset 0 changes nothing; `replace: <id>` moves that plane to the new `plane` and keeps the others, `remove: <id>` takes one plane out, `hide` and `show` (an id or a list) keep a plane in the section without cutting, `folder: false` hides the browser's Analysis folder (the planes on show stop cutting until `folder: true`; meanwhile `hide` and `show` change only which come back), and the reply's `planes` lists every plane with its id and `hidden`, and `folder` the ids that come back with the hidden folder (null while it is shown). Each change is an undo step (`edit.undo` brings the section back), and none is saved with the design.
+The `camera` of `screenshot` (the object `view.apply`, `view.save` and `orbe-cli snapshot --camera` take too) is an orbit camera, `{target, yaw, pitch, distance, fov?}`, in millimetres and **radians**. Unlike the `angle` of `solid.move`, a bare number is not degrees here. The eye is at `target + distance * (-sin(yaw) * cos(pitch), -cos(yaw) * cos(pitch), sin(pitch))`, looking at `target` with Z up on the screen. So `yaw: 0, pitch: 0` is the front view: the eye at -Y, looking along +Y, with +X to the right. A yaw of π/2 looks from -X, π from +Y and -π/2 from +X. The pitch is the elevation angle up from the XY plane, and π/2 looks straight down with +X to the right and +Y up; `view.apply` refuses a pitch past ±π/2. A positive `roll` turns the picture clockwise. The app's View angles readout (`view.angle_readout`) shows the same yaw, pitch and roll in degrees. `fov` is the vertical field of view in radians. `0`, or no `fov`, is an orthographic view whose visible half-height is 0.4 × `distance`; with a perspective `fov` the half-height at the target is `distance * tan(fov / 2)`. `inspect.section` removes what lies on the side its normal points to: it keeps the points `p` with `n · p < d`, where `d = n · origin` (`flip: true` keeps the other side, the plane staying put). `offset` moves the cut against the normal you give, so a positive offset cuts more away: from a face's outward normal it goes into the part. To look into the cut, put the eye on the removed side. With `add: true` the plane joins the section's others (up to six): each plane removes what lies beyond it, so the section keeps only what every plane keeps (a quarter for two planes square to each other), and a plane added on a face at offset 0 changes nothing; `replace: <id>` moves that plane to the new `plane` and keeps the others, `remove: <id>` takes one plane out, `hide` and `show` (an id or a list) keep a plane in the section without cutting, `folder: false` hides the browser's Analysis folder (the planes on show stop cutting until `folder: true`; meanwhile `hide` and `show` change only which come back), and the reply's `planes` lists every plane with its id and `hidden`, and `folder` the ids that come back with the hidden folder (null while it is shown). Each change is an undo step (`edit.undo` brings the section back), and none is saved with the design.
 
 To look closely at one part of a large model, such as a STEP assembly, work in a headless session. These steps change only the open design in memory:
 
-1. Open the model with `solidcraft-cli mcp --in assembly.step` (or the `open` tool, which also takes `up` and `names`, see step 4 and [STEP import](step-import.md)). `inspect_design` lists the bodies with their names and bounding boxes.
+1. Open the model with `orbe-cli mcp --in assembly.step` (or the `open` tool, which also takes `up` and `names`, see step 4 and [STEP import](step-import.md)). `inspect_design` lists the bodies with their names and bounding boxes.
 2. Remove what is in the way with `solid.remove`, e.g. `{"bodies": ["Cover"]}`.
 3. Cut the region out of the rest with `solid.box`, e.g. `{"corner": [40, 0, -45], "length": 20, "width": 50, "height": 45, "operation": "intersect", "targets": ["Housing", "Plate"]}`. Each listed body is trimmed to the box, and one that lies wholly outside the box is removed. The box itself is not kept.
 4. If the model lies on its back (many STEP files have +Y up), open it with `up: "y"` (the `open` tool, `doc.open`, `file.insert_step`), which turns the file's bodies a quarter turn about X (Y becomes Z). One already open is stood Z up with `solid.move`, listing every body you keep, e.g. `{"bodies": ["Housing", "Plate"], "axis": [1, 0, 0], "angle": 90}`. It turns the bodies about the world origin, and a bare angle is in degrees. A turn of +90° about X takes +Y to +Z.
@@ -644,8 +644,8 @@ engine's reply directly, without an additional design-inspection request.
 
 ## Demo: an enclosure built over MCP
 
-`examples/demo/enclosure_mcp.py` is a small MCP client. It drives a running app (`solidcraft
---control PORT`) through `solidcraft-cli mcp --connect` and builds an electronics enclosure one
+`examples/demo/enclosure_mcp.py` is a small MCP client. It drives a running app (`orbe
+--control PORT`) through `orbe-cli mcp --connect` and builds an electronics enclosure one
 `execute` call at a time (`enclosure_steps.json`): a rounded box, shelled open at the top, a
 USB port cut through a side wall, four screw bosses, and then a change of the `width`
 parameter that the timeline rebuilds. `examples/demo/record.sh` records the run with ffmpeg,

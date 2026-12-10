@@ -2,10 +2,10 @@
 //! it is given, drawn and extruded exactly as given (#19524).
 
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_geom::MeshGeom;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{CurveKind, Sketch};
+use orbecore_record::Vec2;
+use orbe_geom::MeshGeom;
+use orbe_geom::prelude::*;
+use orbe_sketch::{CurveKind, Sketch};
 
 use crate::{EngineError, Session};
 
@@ -113,7 +113,7 @@ fn bodies(s: &Session) -> Vec<(String, f64)> {
         .state()
         .bodies
         .iter()
-        .map(|b| (b.name.clone(), b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap().measure().volume))
+        .map(|b| (b.name.clone(), b.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-3)).unwrap().measure().volume))
         .collect()
 }
 
@@ -161,7 +161,7 @@ fn a_quarter_circle_as_a_rational_quadratic_is_the_analytic_circle() {
     }
     assert!(poly[0].dist(Vec2::new(2.0, 0.0)) < 1e-12 && poly[poly.len() - 1].dist(Vec2::new(0.0, 2.0)) < 1e-12);
     let pieces = sk.exact_pieces(ci);
-    assert!(matches!(pieces[..], [solidcore_record::Seg2::Conic { .. }]), "{pieces:?}");
+    assert!(matches!(pieces[..], [orbecore_record::Seg2::Conic { .. }]), "{pieces:?}");
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn a_spline_with_knots_is_saved_and_read_back_bit_identically() {
     let knots = issue_knots();
     let s = closed_profile(&points, 3, &knots);
     let json = s.doc.to_json();
-    let back = Session::new(solidcraft_doc::Document::from_json(&json).unwrap());
+    let back = Session::new(orbe_doc::Document::from_json(&json).unwrap());
     let sk = sketch(&back);
     let ci = spline_index(&sk);
     let CurveKind::Spline { nurbs: Some(nurbs), .. } = &sk.curves[ci].kind else { panic!("{:?}", sk.curves[ci].kind) };

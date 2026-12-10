@@ -1,6 +1,6 @@
 {
   "schema": "w23a-drawing-update-acceptance/1",
-  "purpose": "Reviewable source-edit-to-Drawing acceptance contract; not an executable SolidCraft application document",
+  "purpose": "Reviewable source-edit-to-Drawing acceptance contract; not an executable OrbeCad application document",
   "coordinates": "Model: millimetres in XY; labels: paper millimetres in an A3 1:2 view.",
   "status": "DRAFT_CONTRACT_ONLY",
   "ui_workflow_policy": {
@@ -14,7 +14,7 @@
         "verify_views_dimensions_references_and_positions"
       ],
     "runtime_status": "NOT_RUN",
-    "source": "https://github.com/tangency-labs/solidcraft/pull/8288#issuecomment-6599897742",
+    "source": "https://github.com/tangency-labs/orbe/pull/8288#issuecomment-6599897742",
     "live_coediting": "future_only_not_current_acceptance"
   },
   "source_of_truth": "tests/oracle/W23a-workshop-acceptance.md",
@@ -215,7 +215,7 @@
         "implemented_rust_tests": [
           "changing_a_bores_diameter_keeps_its_dimension"
         ],
-        "last_passing_run": "https://github.com/Benny1496/solidcraft/actions/runs/41430987707",
+        "last_passing_run": "https://github.com/Benny1496/orbe/actions/runs/41430987707",
         "validation_note": "The full UI/paper runtime scenario is NOT RUN; the runnable Engine subset passed on the clean integration commit in Test #56."
       }
     },
@@ -331,7 +331,7 @@
         "implemented_rust_tests": [
           "deleting_a_bore_loses_its_dimension_and_never_moves_it"
         ],
-        "last_passing_run": "https://github.com/Benny1496/solidcraft/actions/runs/41430987707",
+        "last_passing_run": "https://github.com/Benny1496/orbe/actions/runs/41430987707",
         "validation_note": "The full UI/paper runtime scenario is NOT RUN; the runnable Engine subset passed on the clean integration commit in Test #56."
       }
     },
@@ -460,7 +460,7 @@
           "R1/R2 full sheet dimensions",
           "R5/U2 automatic rendered-view update and publication"
         ],
-        "last_passing_run": "https://github.com/Benny1496/solidcraft/actions/runs/41430987707",
+        "last_passing_run": "https://github.com/Benny1496/orbe/actions/runs/41430987707",
         "validation_note": "The native Engine subset passed on the clean integration commit in Test #56. The full UI test is NOT RUN."
       }
     },
@@ -582,7 +582,7 @@
           "full paper coordinate mapping and R1/R2 dimensions",
           "rendered U2 annotation refresh"
         ],
-        "last_passing_run": "https://github.com/Benny1496/solidcraft/actions/runs/41430987707",
+        "last_passing_run": "https://github.com/Benny1496/orbe/actions/runs/41430987707",
         "validation_note": "Native Engine subset passed on the clean integration commit in Test #56. Full UI/paper E2E stays NOT RUN."
       }
     }

@@ -81,7 +81,7 @@ impl ImportCache {
 
     /// Any absent, incompatible or damaged entry is a miss, before the caller changes a design.
     /// A write of the entry still pending ([`Self::write_after`]) is waited for first.
-    pub fn read(&self, key: &str) -> Option<(Document, solidcraft_doc::SavedModel, Value)> {
+    pub fn read(&self, key: &str) -> Option<(Document, orbe_doc::SavedModel, Value)> {
         let path = self.path(key)?;
         self.join_pending(Some(&path));
         if !std::fs::symlink_metadata(&path).ok()?.file_type().is_file() {
@@ -100,14 +100,14 @@ impl ImportCache {
         let model = reader.geometry()?;
         let doc = reader.read_document().ok()?;
         // No partial acceptance: feature fingerprints and every saved state must match too.
-        solidcraft_doc::Model::adopt(&doc, &model).ok()?;
+        orbe_doc::Model::adopt(&doc, &model).ok()?;
         let reply = binding.get("reply")?.as_object()?.clone();
         Some((doc, model, Value::Object(reply)))
     }
 
     /// Called only immediately after import, before any stand-up answer or subsequent edit.
     /// If the normal writer cannot keep a model, leave no entry that would re-import on a hit.
-    pub fn write(&self, key: &str, doc: &Document, model: &solidcraft_doc::SavedModel, reply: &Value) -> Result<()> {
+    pub fn write(&self, key: &str, doc: &Document, model: &orbe_doc::SavedModel, reply: &Value) -> Result<()> {
         let path = self.path(key).ok_or_else(|| invalid("import cache key"))?;
         let bytes = write_design_container_with_cache(doc, DesignCompression::Fast, None, Some(model))?;
         let mut reader = DesignContainerReader::new(Cursor::new(&bytes))?;
@@ -146,9 +146,9 @@ impl ImportCache {
         &self,
         key: String,
         doc: Document,
-        mut model: solidcraft_doc::SavedModel,
+        mut model: orbe_doc::SavedModel,
         reply: Value,
-        finish: impl FnOnce(&mut solidcraft_doc::SavedModel) -> bool + Send + 'static,
+        finish: impl FnOnce(&mut orbe_doc::SavedModel) -> bool + Send + 'static,
     ) {
         let Some(path) = self.path(&key) else { return };
         let cache = self.clone();

@@ -2,7 +2,7 @@ use super::*;
 
 /// A wedge 40 x 20, 15 high, its top front edge along x from 0 to 40.
 fn wedge_body() -> Body {
-    use solidcore_record::{Loop2, Plane, Region2, Vec2};
+    use orbecore_record::{Loop2, Plane, Region2, Vec2};
     let outer = Loop2::polygon(&[Vec2::new(0., 0.), Vec2::new(40., 0.), Vec2::new(0., 20.)]);
     crate::extrude(&Plane::XY, &[Region2 { outer, holes: vec![] }], 0., 15.).unwrap().pop().unwrap()
 }
@@ -17,7 +17,7 @@ fn wedge() -> Body {
     fillet_variable_spline(&body, at, t.start, &t.spline).unwrap()
 }
 
-/// The wedge's variable round takes off the union of its balls (smlib#78, solidcore#2262):
+/// The wedge's variable round takes off the union of its balls (smlib#78, orbecore#2262):
 /// `removed_by_balls` along the 40 mm edge, about 754.28, on whichever kernel the test runs.
 #[test]
 fn the_wedge_round_keeps_its_volume() {

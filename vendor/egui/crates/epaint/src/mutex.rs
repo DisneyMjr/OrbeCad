@@ -89,7 +89,7 @@ impl<T: ?Sized> RwLock<T> {
         parking_lot::RwLockReadGuard::map(guard, |v| v)
     }
 
-    /// SolidCraft: read-access for a thread that already holds read-access to this lock.
+    /// OrbeCad: read-access for a thread that already holds read-access to this lock.
     ///
     /// [`Self::read`] waits behind a waiting writer even while readers hold the lock, so a second
     /// read on a thread that already holds one waits on that writer, which waits on the thread:
@@ -116,7 +116,7 @@ impl<T: ?Sized> RwLock<T> {
         parking_lot::RwLockReadGuard::map(guard, |v| v)
     }
 
-    /// SolidCraft: whether a writer holds the lock, or has claimed it and waits for its readers
+    /// OrbeCad: whether a writer holds the lock, or has claimed it and waits for its readers
     /// to leave. While this thread holds read-access, `true` means a writer is waiting.
     #[inline(always)]
     pub fn is_locked_exclusive(&self) -> bool {

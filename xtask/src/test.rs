@@ -1,6 +1,6 @@
 //! `cargo xtask test`: build the workspace's tests once, then run every test binary.
 //! By default they all run at once, with sequential doc/wasm `side` jobs alongside.
-//! SOLIDCRAFT_TEST_JOBS opts into a shared bound for test binaries and those side jobs, and
+//! ORBE_TEST_JOBS opts into a shared bound for test binaries and those side jobs, and
 //! splits each binary's libtest threads and action-matrix workers across the binaries in flight.
 
 use std::ffi::OsStr;
@@ -14,16 +14,16 @@ use crate::{cargo, root};
 struct TestBin {
     label: String,
     /// nextest's binary id, which the known-failing and quarantine lists name tests by:
-    /// `solidcraft-kernel` for a library, `solidcraft-cli::naming_corpus` for an integration
-    /// test, `solidcraft::bin/solidcraft` for a binary.
+    /// `orbe-kernel` for a library, `orbe-cli::naming_corpus` for an integration
+    /// test, `orbe::bin/orbe` for a binary.
     id: String,
     exe: String,
     dir: String,
 }
 
 /// The kernel's boolean property tests draw new random inputs every run, so CI runs them only in
-/// its nightly property-tests job, and so does this unless `SOLIDCRAFT_PROPERTY_TESTS` is set.
-const PROPERTY_TESTS: &str = "solidcraft-kernel::boolean_props";
+/// its nightly property-tests job, and so does this unless `ORBE_PROPERTY_TESTS` is set.
+const PROPERTY_TESTS: &str = "orbe-kernel::boolean_props";
 
 /// The tests CI's gate (`cargo xtask known-failing`) lets fail: those known to fail today and
 /// the flaky ones in quarantine, by nextest's `<binary id>::<test name>`.
@@ -49,13 +49,13 @@ impl Allowed {
 /// the `side` jobs in order. A configured job bound includes the sequential side-job worker.
 /// Each prints a line when it ends; a failure prints its whole output and does not cancel work.
 pub fn run(cargo_args: &[&str], test_args: &[&str], side: Vec<(String, Command)>) -> Result<(), String> {
-    let limit = job_limit(std::env::var_os("SOLIDCRAFT_TEST_JOBS").as_deref())?;
+    let limit = job_limit(std::env::var_os("ORBE_TEST_JOBS").as_deref())?;
     let split = thread_split(limit, std::thread::available_parallelism().map_or(1, |n| n.get()));
     let allowed = Allowed::read(&root())?;
     let mut bins = build(cargo_args)?;
-    if std::env::var_os("SOLIDCRAFT_PROPERTY_TESTS").is_none() && bins.iter().any(|b| b.id == PROPERTY_TESTS) {
+    if std::env::var_os("ORBE_PROPERTY_TESTS").is_none() && bins.iter().any(|b| b.id == PROPERTY_TESTS) {
         bins.retain(|b| b.id != PROPERTY_TESTS);
-        eprintln!("test: {PROPERTY_TESTS} left out: it draws new random inputs every run (CI runs it nightly); SOLIDCRAFT_PROPERTY_TESTS=1 runs it");
+        eprintln!("test: {PROPERTY_TESTS} left out: it draws new random inputs every run (CI runs it nightly); ORBE_PROPERTY_TESTS=1 runs it");
     }
     let start = Instant::now();
     let side_count = side.len();
@@ -116,7 +116,7 @@ fn job_limit(value: Option<&OsStr>) -> Result<Option<usize>, String> {
         .and_then(|v| v.parse::<usize>().ok())
         .filter(|n| *n > 0)
         .map(Some)
-        .ok_or_else(|| "SOLIDCRAFT_TEST_JOBS must be a positive integer".into())
+        .ok_or_else(|| "ORBE_TEST_JOBS must be a positive integer".into())
 }
 
 /// The per-binary worker count that keeps the whole run inside the machine's parallelism:
@@ -296,8 +296,8 @@ fn binary_id(package: &str, kind: &str, name: &str) -> String {
     }
 }
 
-/// The package name in a cargo package id: `path+file:///…/crates/engine#solidcraft-engine@0.45.0`,
-/// or `path+file:///…/solidcraft-cli#0.45.0` where the folder has the package's name.
+/// The package name in a cargo package id: `path+file:///…/crates/engine#orbe-engine@0.45.0`,
+/// or `path+file:///…/orbe-cli#0.45.0` where the folder has the package's name.
 fn package_name(package_id: &str) -> String {
     let (url, fragment) = package_id.split_once('#').unwrap_or((package_id, ""));
     match fragment.split_once('@') {
@@ -469,8 +469,8 @@ mod tests {
         assert!(std::env::var_os("PATH").is_some());
         assert_eq!(budget_env("PATH", Some(4)), None);
         assert_eq!(budget_env("PATH", None), None);
-        assert_eq!(budget_env("SOLIDCRAFT_BUDGET_ENV_PROBE", Some(4)).as_deref(), Some("4"));
-        assert_eq!(budget_env("SOLIDCRAFT_BUDGET_ENV_PROBE", None), None);
+        assert_eq!(budget_env("ORBE_BUDGET_ENV_PROBE", Some(4)).as_deref(), Some("4"));
+        assert_eq!(budget_env("ORBE_BUDGET_ENV_PROBE", None), None);
     }
 
     #[test]
@@ -497,11 +497,11 @@ mod tests {
 
     #[test]
     fn binary_ids_match_nextest() {
-        assert_eq!(binary_id("solidcraft-kernel", "lib", "solidcraft_kernel"), "solidcraft-kernel");
-        assert_eq!(binary_id("solidcraft-cli", "test", "naming_corpus"), "solidcraft-cli::naming_corpus");
-        assert_eq!(binary_id("solidcraft", "bin", "solidcraft"), "solidcraft::bin/solidcraft");
-        assert_eq!(package_name("path+file:///w/crates/engine#solidcraft-engine@0.45.0"), "solidcraft-engine");
-        assert_eq!(package_name("path+file:///w/apps/solidcraft-cli#0.45.0"), "solidcraft-cli");
+        assert_eq!(binary_id("orbe-kernel", "lib", "orbe_kernel"), "orbe-kernel");
+        assert_eq!(binary_id("orbe-cli", "test", "naming_corpus"), "orbe-cli::naming_corpus");
+        assert_eq!(binary_id("orbe", "bin", "orbe"), "orbe::bin/orbe");
+        assert_eq!(package_name("path+file:///w/crates/engine#orbe-engine@0.45.0"), "orbe-engine");
+        assert_eq!(package_name("path+file:///w/apps/orbe-cli#0.45.0"), "orbe-cli");
     }
 
     /// libtest's pretty output for `results`, (name, passed), with each failure's captured

@@ -18,7 +18,7 @@ A changed file maps to the package whose directory holds it. The packages that d
 (directly or not, dev-dependencies included) are added. Test data under tests/ maps to the
 packages that read it, a vendored crates.io patch (vendor/, see VENDOR_USES) to the packages
 that use it, and a root file or folder a crate embeds to that crate. Anything that can change
-every package (the vendored kernel in `solidcore/`, a vendored tree no mapping names), or that no
+every package (the vendored kernel in `orbecore/`, a vendored tree no mapping names), or that no
 package owns,
 selects the full workspace. Documentation,
 packaging, the other workflows and the GitHub bots' scripts are ignored: when only those change,
@@ -40,17 +40,17 @@ IGNORED_PREFIXES = ("docs/", "packaging/", ".github/", "scripts/claim/", "script
 IGNORED_FILES = ("vendor/README.md",)
 # Root files that a crate embeds (include_str!), so they are not ignorable documentation.
 EMBEDDED = {
-    "ATTRIBUTION.md": "solidcraft-ui-egui",
-    "LICENSE-MIT": "solidcraft-engine",
-    "LICENSE-APACHE": "solidcraft-engine",
-    "NOTICE": "solidcraft-engine",
-    "THIRD-PARTY-LICENSES.txt": "solidcraft-engine",
+    "ATTRIBUTION.md": "orbe-ui-egui",
+    "LICENSE-MIT": "orbe-engine",
+    "LICENSE-APACHE": "orbe-engine",
+    "NOTICE": "orbe-engine",
+    "THIRD-PARTY-LICENSES.txt": "orbe-engine",
 }
 # Folders that only some packages read: the UI embeds the catalogs and xtask checks them; the MCP
 # server's tests read the in-app agent skills; xtask checks the dev skills and their link.
 EMBEDDED_PREFIXES = {
-    "assets/locales/": ("solidcraft-ui-egui", "xtask"),
-    "skills/": ("solidcraft-mcp",),
+    "assets/locales/": ("orbe-ui-egui", "xtask"),
+    "skills/": ("orbe-mcp",),
     ".agents/skills/": ("xtask",),
     ".claude/skills": ("xtask",),
 }
@@ -60,12 +60,12 @@ TEST_DATA = {
     "tests/hole_matrix/": ("crates/engine/",),
     "tests/projection/": ("crates/engine/",),
     "tests/taper/": ("crates/engine/",),
-    "tests/oracle/": ("apps/solidcraft-cli/", "xtask/"),
-    "tests/action_matrix/": ("apps/solidcraft-cli/", "crates/engine/", "xtask/"),
+    "tests/oracle/": ("apps/orbe-cli/", "xtask/"),
+    "tests/action_matrix/": ("apps/orbe-cli/", "crates/engine/", "xtask/"),
 }
 # Vendored crates.io patches (vendor/<tree>/) and the dependency names through which workspace
 # packages reach them: egui's tree (vendor/egui/, git subtree) through any of its crates. A vendored tree no entry names, such
-# as the kernel in `solidcore/`, selects the full workspace: a kernel change reaches every
+# as the kernel in `orbecore/`, selects the full workspace: a kernel change reaches every
 # package, so a change to it is not narrowed to the packages that depend on one crate.
 EGUI_CRATES = ("ecolor", "eframe", "egui", "egui-wgpu", "egui-winit", "egui_glow", "emath", "epaint",
                "epaint_default_fonts")

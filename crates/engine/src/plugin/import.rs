@@ -32,7 +32,7 @@ pub type Importer = FormatSlot;
 pub(super) fn read_manifest(folder: &str) -> Result<Manifest> {
     let dir = Path::new(folder);
     let id = dir.file_name().and_then(|s| s.to_str()).ok_or_else(|| error("package needs an id folder"))?;
-    let bytes = solidcraft_io::vfs::read(&dir.join("plugin.json").to_string_lossy(), MAX_MANIFEST_BYTES).map_err(|e| error(e.to_string()))?;
+    let bytes = orbe_io::vfs::read(&dir.join("plugin.json").to_string_lossy(), MAX_MANIFEST_BYTES).map_err(|e| error(e.to_string()))?;
     parse_manifest(&bytes, id)
 }
 
@@ -255,11 +255,11 @@ fn run_importer<R>(
     // The caller's file scope covers the file, and with input_folder, the folder it is in. The
     // folder is read only when the manifest asks for it and the user approved it at install, for
     // this exact package (the grant above).
-    solidcraft_io::vfs::check(path).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
+    orbe_io::vfs::check(path).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
     let granted = session.plugin_state.grants.get(&package.manifest.id).is_some_and(|grants| grants.input_folder);
     let input_folder = runtime.permissions.input_folder
         && granted
-        && Path::new(path).parent().is_some_and(|folder| solidcraft_io::vfs::check(&folder.to_string_lossy()).is_ok());
+        && Path::new(path).parent().is_some_and(|folder| orbe_io::vfs::check(&folder.to_string_lossy()).is_ok());
     #[cfg(all(feature = "plugins", any(target_arch = "x86_64", target_arch = "aarch64")))]
     {
         let request = craft_plugin_wasm::ImportRequest { path: PathBuf::from(path), input_folder };
@@ -269,7 +269,7 @@ fn run_importer<R>(
         scratch.plugin_state.user.user_storage_caller = user_storage.then(|| package.manifest.id.clone());
         scratch.plugin_state.user.defer_user_settings = session.plugin_state.user.defer_user_settings;
         scratch.plugin_state.user.pending_user_settings = session.plugin_state.user.pending_user_settings.clone();
-        let host = SolidCraftHost {
+        let host = OrbeCadHost {
             session: scratch,
             input_folders,
             transaction: None,
@@ -287,7 +287,7 @@ fn run_importer<R>(
         // The guest's stack is on this thread's: run it on a thread with room for the stack the
         // importer asks for (a real decoder needs about 16 MiB) and the host's own calls.
         let stack = runtime.limits.stack_kib.map_or(512 * 1024, |kib| kib as usize * 1024).saturating_add(8 << 20);
-        let progress = solidcraft_doc::progress::current();
+        let progress = orbe_doc::progress::current();
         let result = std::thread::scope(|scope| {
             std::thread::Builder::new()
                 .name("plugin-import".into())
@@ -296,7 +296,7 @@ fn run_importer<R>(
                     let import = || craft_plugin_wasm::run_import(host, &package.manifest, &package.component, &importer.entry, options, &request);
                     // The worker's progress card and Cancel follow the import onto this thread.
                     match progress {
-                        Some(progress) => solidcraft_doc::progress::watch(progress, import),
+                        Some(progress) => orbe_doc::progress::watch(progress, import),
                         None => import(),
                     }
                 })
@@ -308,12 +308,12 @@ fn run_importer<R>(
         // private host and its pending settings without publishing them.
         let (mut host, imported) = result?;
         let imported = imported?;
-        if solidcraft_doc::progress::cancelled() {
+        if orbe_doc::progress::cancelled() {
             return Err(HostError::Cancelled.into());
         }
         let checked = check(session, &imported)?;
         // Cancel pressed while the caller evaluated the output leaves everything alone.
-        if solidcraft_doc::progress::cancelled() {
+        if orbe_doc::progress::cancelled() {
             return Err(HostError::Cancelled.into());
         }
         if user_storage {
@@ -368,8 +368,8 @@ fn convert(
     let (imported, _, fresh) = run_importer(session, importer, path, options, consent, |session, imported| -> Result<Session> {
         #[cfg(all(feature = "plugins", any(target_arch = "x86_64", target_arch = "aarch64")))]
         {
-            let mut doc = solidcraft_io::read_design(&imported.design)
-                .map_err(|e| HostError::InvalidInput { field: "design".into(), reason: format!("it wrote a design SolidCraft can't read: {e}") })?;
+            let mut doc = orbe_io::read_design(&imported.design)
+                .map_err(|e| HostError::InvalidInput { field: "design".into(), reason: format!("it wrote a design OrbeCad can't read: {e}") })?;
             if let Some(stem) = Path::new(path).file_stem().map(|s| s.to_string_lossy().into_owned())
                 && doc.name.trim().is_empty()
             {
@@ -411,7 +411,7 @@ fn convert(
 
 /// Bounded facts about the selected file. Paths stay with the host; forms receive no parent path.
 pub fn file_facts(path: &str, format: &str, generation: u64) -> Result<dialog::FileFacts> {
-    solidcraft_io::vfs::check(path).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
+    orbe_io::vfs::check(path).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
     let path_ref = Path::new(path);
     let name = path_ref.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let extension = path_ref.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
@@ -428,7 +428,7 @@ pub fn file_facts(path: &str, format: &str, generation: u64) -> Result<dialog::F
     if !std::fs::symlink_metadata(path).map_err(|e| error(e.to_string()))?.is_file() {
         return Err(HostError::InvalidInput { field: "path".into(), reason: "choose a regular file, without a link".into() }.into());
     }
-    let size = solidcraft_io::vfs::len(path).map_err(|e| error(e.to_string()))?;
+    let size = orbe_io::vfs::len(path).map_err(|e| error(e.to_string()))?;
     if size > craft_plugin::MAX_IMPORT_INPUT_BYTES {
         return Err(HostError::LimitExceeded { limit: "source: the file is larger than 1 GiB".into() }.into());
     }
@@ -482,7 +482,7 @@ pub fn import_dialog(
         scratch.plugin_state.user.user_settings_dir = session.plugin_state.user_settings_dir();
         scratch.plugin_state.user.user_storage_caller =
             package.manifest.granted_capabilities().iter().any(|c| c.starts_with("user-storage@")).then(|| package.manifest.id.clone());
-        let host = SolidCraftHost {
+        let host = OrbeCadHost {
             session: scratch,
             input_folders: Vec::new(),
             transaction: None,

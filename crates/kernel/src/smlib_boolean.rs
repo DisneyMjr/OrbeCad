@@ -10,7 +10,7 @@
 pub(crate) use smlib::{boolean as smlib_boolean, union_all as smlib_union_all};
 
 mod smlib {
-    use solidcraft_smlib::{BooleanOp, CheckLevel};
+    use orbe_smlib::{BooleanOp, CheckLevel};
 
     use crate::body::Body;
     use crate::history::History;
@@ -25,10 +25,10 @@ mod smlib {
 
     /// An operand in SMLib, with where each of its faces and edges is in the body's order: the
     /// body's own form, shared, or one made for the operation. The operations only read it.
-    type Operand = (std::sync::Arc<solidcraft_smlib::Brep>, Option<solidcraft_smlib::history::Order>);
+    type Operand = (std::sync::Arc<orbe_smlib::Brep>, Option<orbe_smlib::history::Order>);
 
     /// A form made for the operation as an [`Operand`].
-    fn made((brep, order): (solidcraft_smlib::Brep, Option<solidcraft_smlib::history::Order>)) -> Operand {
+    fn made((brep, order): (orbe_smlib::Brep, Option<orbe_smlib::history::Order>)) -> Operand {
         (std::sync::Arc::new(brep), order)
     }
 
@@ -64,7 +64,7 @@ mod smlib {
             BoolOp::Cut => BooleanOp::Subtract,
             BoolOp::Intersect => BooleanOp::Intersect,
         };
-        // The operands tagged and combined, the tagged copies consumed (solidcore#3359). Where the
+        // The operands tagged and combined, the tagged copies consumed (orbecore#3359). Where the
         // step is not checked now, an operand made for this operation alone (not a body's kept
         // form) is handed over and tagged itself, not copied first: nothing reads it after.
         let step = if crate::validation::step() == Step::Check {
@@ -72,7 +72,7 @@ mod smlib {
             let step = checked(&r, &[&sa, &sb])?;
             (r, step)
         } else {
-            let taken = |s: &mut Option<std::sync::Arc<solidcraft_smlib::Brep>>| match s.take().map(std::sync::Arc::try_unwrap) {
+            let taken = |s: &mut Option<std::sync::Arc<orbe_smlib::Brep>>| match s.take().map(std::sync::Arc::try_unwrap) {
                 Some(Ok(owned)) => Some(Err(owned)),
                 Some(Err(shared)) => {
                     *s = Some(shared);
@@ -92,7 +92,7 @@ mod smlib {
                 (None, Some(shared)) => Ok(shared),
                 (None, None) => return Err(KernelError::Internal("SMLib boolean: an operand went missing".into())),
             };
-            let Some(r) = solidcraft_smlib::Brep::boolean_tagged_owned(a_in, b_in, kind).map_err(|e| failed("operation", e))? else {
+            let Some(r) = orbe_smlib::Brep::boolean_tagged_owned(a_in, b_in, kind).map_err(|e| failed("operation", e))? else {
                 return Ok(None);
             };
             let step = checked(&r, &[])?;
@@ -113,8 +113,8 @@ mod smlib {
     /// The union of `bodies` in one SMLib call, each tagged as its own operand, checked once:
     /// the result's history is over `bodies` in order. At least one body.
     pub(crate) fn union_all(bodies: &[&Body]) -> Result<Body> {
-        if bodies.len() > solidcraft_smlib::MAX_UNION_BREPS {
-            return Err(KernelError::Invalid(format!("a union takes at most {} bodies", solidcraft_smlib::MAX_UNION_BREPS)));
+        if bodies.len() > orbe_smlib::MAX_UNION_BREPS {
+            return Err(KernelError::Invalid(format!("a union takes at most {} bodies", orbe_smlib::MAX_UNION_BREPS)));
         }
         let mut shared = Vec::with_capacity(bodies.len());
         for body in bodies {
@@ -150,9 +150,9 @@ mod smlib {
                 v
             });
         }
-        let operand_refs: Vec<&solidcraft_smlib::Brep> = operands.iter().map(|s| &**s).collect();
-        // The operands tagged each as its own and united, the tagged copies consumed (solidcore#3359).
-        let r = solidcraft_smlib::Brep::union_all_tagged(&operand_refs).map_err(|e| failed("operation", e))?;
+        let operand_refs: Vec<&orbe_smlib::Brep> = operands.iter().map(|s| &**s).collect();
+        // The operands tagged each as its own and united, the tagged copies consumed (orbecore#3359).
+        let r = orbe_smlib::Brep::union_all_tagged(&operand_refs).map_err(|e| failed("operation", e))?;
         let step = checked(&r, &operand_refs)?;
         let (body, or) = body_from_smlib_ordered(&r)?;
         let history = match (orders, or) {
@@ -167,14 +167,14 @@ mod smlib {
 
     /// `body`, decoded from `r`, the result of combining `operands`, keeping `r` for the check at
     /// the end of its feature when the step left it there.
-    fn left(body: Body, step: Step, r: solidcraft_smlib::Brep, operands: &[&Body]) -> Body {
+    fn left(body: Body, step: Step, r: orbe_smlib::Brep, operands: &[&Body]) -> Body {
         if step == Step::Defer { body.left_unchecked("SMLib boolean", Checked::Combined, r, operands) } else { body }
     }
 
     /// An error when SMLib's check refuses `r`, the result of combining `operands`, where the
     /// evaluation's validation mode checks each step (left to the feature's end, or not checked,
     /// otherwise: `crate::validation`): what was done with the check.
-    fn checked(r: &solidcraft_smlib::Brep, operands: &[&solidcraft_smlib::Brep]) -> Result<Step> {
+    fn checked(r: &orbe_smlib::Brep, operands: &[&orbe_smlib::Brep]) -> Result<Step> {
         let step = crate::validation::step();
         if step != Step::Check {
             return Ok(step);

@@ -1,7 +1,7 @@
 use crate::scenario::Harness;
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::sketch::CurveKind;
+use orbe_engine::geom::prelude::*;
+use orbe_engine::sketch::CurveKind;
 
 fn sketch() -> Harness {
     let mut h = Harness::new();
@@ -75,7 +75,7 @@ fn construction_angle_accepts_inline_value_and_undo_is_one_step() {
     dim.locked = true;
     dim.value = "30 deg".into();
     let mut tool = h.app.tool.take().unwrap();
-    super::place_point(&mut h.app, &mut tool, (solidcore_record::Vec2::new(15., 15.), None));
+    super::place_point(&mut h.app, &mut tool, (orbecore_record::Vec2::new(15., 15.), None));
     let sid = h.app.session.active_sketch.unwrap();
     let sk = h.app.session.doc.sketch(sid).unwrap();
     let curve = sk.curves.last().unwrap();
@@ -122,7 +122,7 @@ fn typed_offset_places_the_line_and_its_dimension() {
     dim.locked = true;
     dim.value = "8".into();
     let mut tool = h.app.tool.take().unwrap();
-    super::place_point(&mut h.app, &mut tool, (solidcore_record::Vec2::new(5., 10.), None));
+    super::place_point(&mut h.app, &mut tool, (orbecore_record::Vec2::new(5., 10.), None));
     let sid = h.app.session.active_sketch.unwrap();
     let sk = h.app.session.doc.sketch(sid).unwrap();
     let curve = sk.curves.last().unwrap();
@@ -130,9 +130,9 @@ fn typed_offset_places_the_line_and_its_dimension() {
     let CurveKind::Line { a, b } = curve.kind else { panic!("line") };
     let (pa, pb) = (sk.point(a).unwrap(), sk.point(b).unwrap());
     assert!((pa.y - 8.).abs() < 1e-6 && (pb.y - 8.).abs() < 1e-6, "{pa:?} {pb:?}");
-    assert!(pa.dist(solidcore_record::Vec2::new(5., 10.)) > 1.0, "the click is not the segment start: {pa:?}");
-    assert!(!sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Length { .. })));
-    let distance = sk.constraints.iter().find(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::PointLineDistance { .. })).unwrap();
+    assert!(pa.dist(orbecore_record::Vec2::new(5., 10.)) > 1.0, "the click is not the segment start: {pa:?}");
+    assert!(!sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Length { .. })));
+    let distance = sk.constraints.iter().find(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::PointLineDistance { .. })).unwrap();
     assert!((distance.kind.value().unwrap() - 8.).abs() < 1e-6);
     assert_eq!(h.app.session.doc.param(distance.param.as_deref().unwrap()).unwrap().expr, "8");
     let count = sk.curves.len();
@@ -147,7 +147,7 @@ fn typed_offset_places_the_line_and_its_dimension() {
     dim.locked = true;
     dim.value = "6".into();
     let mut tool = h.app.tool.take().unwrap();
-    super::place_point(&mut h.app, &mut tool, (solidcore_record::Vec2::new(2., -4.), None));
+    super::place_point(&mut h.app, &mut tool, (orbecore_record::Vec2::new(2., -4.), None));
     let sid = h.app.session.active_sketch.unwrap();
     let sk = h.app.session.doc.sketch(sid).unwrap();
     let curve = sk.curves.last().unwrap();
@@ -155,9 +155,9 @@ fn typed_offset_places_the_line_and_its_dimension() {
     let CurveKind::Line { a, .. } = curve.kind else { panic!("line") };
     let start = sk.point(a).unwrap();
     assert!((start.y - 6.).abs() < 1e-6, "the typed Y, not the cursor's side: {start:?}");
-    assert!(start.dist(solidcore_record::Vec2::new(2., -4.)) > 1.0, "the click is not pinned as the line start: {start:?}");
-    assert!(sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::DistanceY { .. })));
-    assert!(!sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Length { .. })));
+    assert!(start.dist(orbecore_record::Vec2::new(2., -4.)) > 1.0, "the click is not pinned as the line start: {start:?}");
+    assert!(sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::DistanceY { .. })));
+    assert!(!sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Length { .. })));
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn an_empty_locked_offset_box_places_the_line_through_the_click() {
     dim.locked = true;
     dim.value.clear();
     let mut tool = h.app.tool.take().unwrap();
-    super::place_point(&mut h.app, &mut tool, (solidcore_record::Vec2::new(2., -4.), None));
+    super::place_point(&mut h.app, &mut tool, (orbecore_record::Vec2::new(2., -4.), None));
     let sid = h.app.session.active_sketch.unwrap();
     let sk = h.app.session.doc.sketch(sid).unwrap();
     let curve = sk.curves.last().unwrap();
@@ -178,7 +178,7 @@ fn an_empty_locked_offset_box_places_the_line_through_the_click() {
     let CurveKind::Line { a, .. } = curve.kind else { panic!("line") };
     let start = sk.point(a).unwrap();
     assert!((start.y + 4.).abs() < 1e-6, "an empty offset is through the click: {start:?}");
-    assert!(!sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::DistanceY { .. })));
+    assert!(!sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::DistanceY { .. })));
 }
 
 /// The Offset box is opt-in. Once it has the keyboard, a digit sets the distance and one click
@@ -208,7 +208,7 @@ fn a_focused_offset_box_places_an_infinite_line() {
         assert!(curve.infinite && curve.construction, "{id}: {curve:?}");
         let CurveKind::Line { a, b } = curve.kind else { panic!("{id}: a line") };
         let (pa, pb) = (sk.point(a).unwrap(), sk.point(b).unwrap());
-        let click = solidcore_record::Vec2::new(at[0], at[1]);
+        let click = orbecore_record::Vec2::new(at[0], at[1]);
         assert!(pa.dist(click) > 1.0 && pb.dist(click) > 1.0, "{id}: the click is not a segment end {pa:?} {pb:?}");
         match *id {
             // A horizontal or vertical line's value is its coordinate: Y = 8, X = 8 (#15618).
@@ -220,14 +220,14 @@ fn a_focused_offset_box_places_an_infinite_line() {
             sk.constraints.iter().any(|c| {
                 matches!(
                     c.kind,
-                    solidcraft_engine::sketch::ConstraintKind::PointLineDistance { .. }
-                        | solidcraft_engine::sketch::ConstraintKind::DistanceX { .. }
-                        | solidcraft_engine::sketch::ConstraintKind::DistanceY { .. }
+                    orbe_engine::sketch::ConstraintKind::PointLineDistance { .. }
+                        | orbe_engine::sketch::ConstraintKind::DistanceX { .. }
+                        | orbe_engine::sketch::ConstraintKind::DistanceY { .. }
                 )
             }),
             "{id}"
         );
-        assert!(!sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Length { .. })), "{id}");
+        assert!(!sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Length { .. })), "{id}");
         let tool = h.app.tool.as_ref().unwrap();
         assert!(tool.pts.is_empty(), "{id}: the click was not kept as a segment start");
         let count = sk.curves.len();
@@ -251,11 +251,11 @@ fn a_typed_length_and_offset_shift_a_segment() {
         dim.value = value.into();
     }
     let mut tool = h.app.tool.take().unwrap();
-    let click = solidcore_record::Vec2::new(2., -4.);
+    let click = orbecore_record::Vec2::new(2., -4.);
     super::place_point(&mut h.app, &mut tool, (click, None));
     assert_eq!(tool.pts.len(), 1, "a length still waits for the side");
     assert_eq!(h.app.session.doc.sketch(sid).unwrap().curves.len(), before);
-    super::place_point(&mut h.app, &mut tool, (solidcore_record::Vec2::new(12., -4.), None));
+    super::place_point(&mut h.app, &mut tool, (orbecore_record::Vec2::new(12., -4.), None));
     let sk = h.app.session.doc.sketch(sid).unwrap();
     assert_eq!(sk.curves.len(), before + 1, "{:?}", h.app.status);
     let curve = sk.curves.last().unwrap();
@@ -265,8 +265,8 @@ fn a_typed_length_and_offset_shift_a_segment() {
     assert!((pa.y - 6.0).abs() < 1e-6 && (pb.y - 6.0).abs() < 1e-6, "{pa:?} {pb:?}");
     assert!((pa.dist(pb) - 10.0).abs() < 1e-6, "{pa:?} {pb:?}");
     assert!(pa.dist(click) > 1.0, "the click is not the segment start: {pa:?}");
-    assert!(sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::DistanceY { .. })));
-    assert!(sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Length { .. })));
+    assert!(sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::DistanceY { .. })));
+    assert!(sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Length { .. })));
 }
 
 /// The text painted in the last frame: a value box draws its content as text.
@@ -423,7 +423,7 @@ fn a_segment_start_takes_typed_coordinates() {
     h.step(&json!({"click":{"sketch":[20,0]}})).unwrap();
     h.settle();
     let start = h.app.tool.as_ref().unwrap().pts.first().map(|p| p.0).expect("the start");
-    assert!(start.dist(solidcore_record::Vec2::new(3., 7.)) < 1e-9, "{start:?}");
+    assert!(start.dist(orbecore_record::Vec2::new(3., 7.)) < 1e-9, "{start:?}");
     h.step(&json!({"move":{"sketch":[13,2]}})).unwrap();
     h.settle();
     h.step(&json!({"click":{"sketch":[13,2]}})).unwrap();
@@ -432,7 +432,7 @@ fn a_segment_start_takes_typed_coordinates() {
     assert_eq!(sk.curves.len(), before + 1, "{:?}", h.app.status);
     let CurveKind::Line { a, b } = sk.curves.last().unwrap().kind else { panic!("a line") };
     let (a, b) = (sk.point(a).unwrap(), sk.point(b).unwrap());
-    assert!(a.dist(solidcore_record::Vec2::new(3., 7.)) < 1e-6 && (b.y - 7.).abs() < 1e-6 && (b.x - 13.).abs() < 1e-6, "{a:?} {b:?}");
+    assert!(a.dist(orbecore_record::Vec2::new(3., 7.)) < 1e-6 && (b.y - 7.).abs() < 1e-6 && (b.x - 13.).abs() < 1e-6, "{a:?} {b:?}");
 }
 
 /// A horizontal or vertical line's X and Y are coordinates, so zero and negative values place it;
@@ -441,7 +441,7 @@ fn a_segment_start_takes_typed_coordinates() {
 fn typed_coordinates_take_zero_and_negative_values() {
     let mut h = sketch();
     let sid = h.app.session.active_sketch.unwrap();
-    let pointer = (solidcore_record::Vec2::new(20., 3.), None);
+    let pointer = (orbecore_record::Vec2::new(20., 3.), None);
     let typed = |cmd: &str, line_type: u8, values: &[(&str, &str)]| {
         let mut tool = crate::sketch_tools::tool_for(cmd).unwrap();
         tool.line_type = line_type;
@@ -468,7 +468,7 @@ fn typed_coordinates_take_zero_and_negative_values() {
     let mut tool = typed("sketch.construction_line.horizontal", 0, &[("Along", "0"), ("Offset", "-4")]);
     super::place_point(&mut h.app, &mut tool, pointer.clone());
     let start = tool.pts.first().map(|p| p.0).expect("the start");
-    assert!(start.dist(solidcore_record::Vec2::new(0., -4.)) < 1e-9, "{start:?} {:?}", h.app.status);
+    assert!(start.dist(orbecore_record::Vec2::new(0., -4.)) < 1e-9, "{start:?} {:?}", h.app.status);
     // A vertical line left of the axis.
     let tool = typed("sketch.construction_line.vertical", 3, &[("Offset", "-6")]);
     assert_eq!(crate::sketch_dims::validate(&h.app, &tool), Ok(()));
@@ -530,11 +530,11 @@ fn a_typed_length_makes_two_clicks_draw_a_dimensioned_segment() {
         assert!(!curve.infinite && curve.construction, "{id}: {curve:?}");
         let CurveKind::Line { a, b } = curve.kind else { panic!("{id}: a line") };
         let (a, b) = (sk.point(a).unwrap(), sk.point(b).unwrap());
-        assert!(a.dist(solidcore_record::Vec2::new(start[0], start[1])) < 1e-6, "{id}: starts at the snapped point {a:?}");
+        assert!(a.dist(orbecore_record::Vec2::new(start[0], start[1])) < 1e-6, "{id}: starts at the snapped point {a:?}");
         assert!((a.dist(b) - 8.0).abs() < 1e-6, "{id}: {a:?} {b:?}");
-        let s = solidcore_record::Vec2::new(side[0], side[1]);
+        let s = orbecore_record::Vec2::new(side[0], side[1]);
         assert!((b - a).dot(s - a) > 0.0, "{id}: runs towards the side clicked");
-        assert!(sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Length { .. })), "{id}");
+        assert!(sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Length { .. })), "{id}");
         let tool = h.app.tool.as_ref().unwrap();
         assert!(tool.pts.is_empty() && tool.dims.iter().all(|b| !b.locked), "{id}: ready for the next line");
     }
@@ -738,7 +738,7 @@ fn a_typed_angle_without_a_length_draws_the_segment_its_length_box_shows() {
     angle.locked = true;
     angle.value = "30 deg".into();
     // 5 from the start, off the typed angle.
-    let pointer = (solidcore_record::Vec2::new(8., 14.), None);
+    let pointer = (orbecore_record::Vec2::new(8., 14.), None);
     let shown = super::pointer_segment_length(&h.app, &tool, &pointer).expect("a length to show");
     assert!((shown - 5.0).abs() < 1e-6, "the Length box shows the length drawn: {shown}");
     super::place_point(&mut h.app, &mut tool, pointer);
@@ -849,7 +849,7 @@ fn the_classic_preference_keeps_the_length_box_before_the_first_click() {
     dim.locked = true;
     dim.value = "6".into();
     let mut tool = h.app.tool.take().unwrap();
-    super::place_point(&mut h.app, &mut tool, (solidcore_record::Vec2::new(5., -10.), None));
+    super::place_point(&mut h.app, &mut tool, (orbecore_record::Vec2::new(5., -10.), None));
     let sk = h.app.session.doc.sketch(sid).unwrap();
     let curve = sk.curves.last().unwrap();
     let CurveKind::Line { a, .. } = curve.kind else { panic!("a line") };

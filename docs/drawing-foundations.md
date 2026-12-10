@@ -84,7 +84,7 @@ who have already agreed to an assignment.
 | --- | --- | --- | --- |
 | W00 | RFC and project rules | Bootstrap in W01a; full ledger/decision ownership remains open | Integration review: preserve sources, unresolved decisions and child-issue boundaries |
 | W01 | W00 immediate scope | `0xlillith`, [#2053][w01-issue]/[#2085][w01-pr], W01a only | Geometry/kernel and engine review: validate representation limits; finish source/provenance/outcome contracts before producer handoff |
-| W02 | Reviewed W01 producer contract and backend placement | Review overlap with NOWN-DEV's [#2068][section-pr] before another claim | Kernel/solidcore review: guarded live-body adapter, supported surfaces, complete source identity and no cache-byte authority |
+| W02 | Reviewed W01 producer contract and backend placement | Review overlap with NOWN-DEV's [#2068][section-pr] before another claim | Kernel/orbecore review: guarded live-body adapter, supported surfaces, complete source identity and no cache-byte authority |
 | W03 | W02 | Review/reuse producer proposal [#2068][section-pr]; exact supported subset remains to be agreed | Geometry/document review: analytic cuts, classified outcomes, winding/nesting/material checks and error evidence |
 | W04 | W03 and W10 geometry-only subset | NOWN-DEV's [#2068][section-pr] proposes Stage A command/output; not merged at the recorded review | Engine/IO review: explicit selection, request limits, no mutation, physical SVG/DXF, DTO adaptation and complete-or-error output |
 | W05 | Reviewed W01; W02 where extraction is needed | Coordinate with [SychPL's offer][visibility]; this is not an assignment | Geometry/kernel review: bounded HLR investigation and findings in the RFC before a substantial backend proposal |
@@ -119,7 +119,7 @@ affected contract revision and dependent child issues.
 | D01: representation placement | W01a uses existing `geom::Plane`, `Seg2`, `Loop2` and `Region2`; neutral section records live at L0 | W01a geometry review. This does not decide the section/HLR algorithm's kernel placement |
 | D02: identity/status scope | W01a has only indices within one value and per-curve accuracy metadata; no persistent source names, provenance or freshness record | W01 follow-up with kernel/document/engine reviewers before W02-W04 depend on source contracts |
 | D03: validity claim | W01a validates structure and preserves supplied orientation. It does not certify winding, nesting, self-intersections or a material section | W03 owns producer/geometric validity evidence; callers must not promote structure checks into manufacturing certification |
-| D04: shared producer/backend | One reusable section provider is the plan; guarded extraction and substantial HLR placement must be coordinated with [solidcore][solidcore] | Kernel/solidcore and integration review before W02/W05 expand into a substantial backend |
+| D04: shared producer/backend | One reusable section provider is the plan; guarded extraction and substantial HLR placement must be coordinated with [orbecore][orbecore] | Kernel/orbecore and integration review before W02/W05 expand into a substantial backend |
 | D05: supported geometry/accuracy | Representation support is documented; producer surface/curve coverage and defensible approximation bounds remain future | W02-W03 publish per-case capabilities and F05-F08 results; W05 does the same for visibility |
 | D06: public commands | [#2068][section-pr] proposes `inspect.section_curves`; transient `drawing.view` remains future. W01a registers neither | Review #2068's distinct output schema before W04 integration; live registry/claim check in W04/W07; preserve existing viewport commands |
 | D07: later Drawing choices | Storage/undo, PDF/fonts, standards/profile semantics and release rules remain in the RFC decision register | Their relevant later packages decide them; none blocks this representation slice or standalone section work |
@@ -137,16 +137,16 @@ need real app evidence when their effect can be shown. Keep generated reference
 documentation, assets and native-format changes outside this slice. Root project
 instructions govern any later change to those areas.
 
-[rfc]: https://github.com/tangency-labs/solidcraft/issues/860
-[plan]: https://github.com/tangency-labs/solidcraft/issues/860#issuecomment-6234779815
-[visibility]: https://github.com/tangency-labs/solidcraft/issues/860#issuecomment-6167030912
-[fabrication]: https://github.com/tangency-labs/solidcraft/issues/860#issuecomment-6231770565
-[study-comment]: https://github.com/tangency-labs/solidcraft/issues/860#issuecomment-6216908058
+[rfc]: https://github.com/tangency-labs/orbe/issues/860
+[plan]: https://github.com/tangency-labs/orbe/issues/860#issuecomment-6234779815
+[visibility]: https://github.com/tangency-labs/orbe/issues/860#issuecomment-6167030912
+[fabrication]: https://github.com/tangency-labs/orbe/issues/860#issuecomment-6231770565
+[study-comment]: https://github.com/tangency-labs/orbe/issues/860#issuecomment-6216908058
 [study]: https://github.com/user-attachments/files/33548772/inventor-drawings-research.md
 [study-current]: https://github.com/user-attachments/files/33742361/inventor-drawings-research.md
-[w01-issue]: https://github.com/tangency-labs/solidcraft/issues/2053
-[w01-pr]: https://github.com/tangency-labs/solidcraft/pull/2085
-[w09-issue]: https://github.com/tangency-labs/solidcraft/issues/2054
-[w09-pr]: https://github.com/tangency-labs/solidcraft/pull/2086
-[section-pr]: https://github.com/tangency-labs/solidcraft/pull/2068
-[solidcore]: https://github.com/tangency-labs/solidcraft/issues/1597
+[w01-issue]: https://github.com/tangency-labs/orbe/issues/2053
+[w01-pr]: https://github.com/tangency-labs/orbe/pull/2085
+[w09-issue]: https://github.com/tangency-labs/orbe/issues/2054
+[w09-pr]: https://github.com/tangency-labs/orbe/pull/2086
+[section-pr]: https://github.com/tangency-labs/orbe/pull/2068
+[orbecore]: https://github.com/tangency-labs/orbe/issues/1597

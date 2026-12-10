@@ -238,7 +238,7 @@
         "prefs.privacy.delete": "Видалити мої дані",
         "prefs.privacy.delete_done": "Вашу статистику використання видалено з сервера.",
         "prefs.privacy.delete_requested": "Запит на видалення надіслано. Новий ID інсталяції: {id}",
-        "prefs.privacy.env_off": "Вимкнено змінною DO_NOT_TRACK або SOLIDCRAFT_NO_TELEMETRY",
+        "prefs.privacy.env_off": "Вимкнено змінною DO_NOT_TRACK або ORBE_NO_TELEMETRY",
         "prefs.privacy.hide": "Сховати, що надсилається",
         "prefs.privacy.install_id": "ID інсталяції:",
         "prefs.privacy.no_id": "ще немає",

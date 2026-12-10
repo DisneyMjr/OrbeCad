@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use egui::{Color32, Mesh, Shape, TextureHandle, TextureId, pos2};
-use solidcraft_engine::doc::{blob::Blob, canvas::Canvas};
+use orbe_engine::doc::{blob::Blob, canvas::Canvas};
 
 use crate::SolveApp;
 use crate::gpu::GpuImage;
@@ -124,7 +124,7 @@ pub fn show(app: &SolveApp, ui: &egui::Ui, painter: &egui::Painter, proj: &Proj)
     for c in doc.canvases.iter().filter(|c| c.visible) {
         let Ok([bl, br, _, tl]) = doc.canvas_corners(&vals, c, &state) else { continue };
         let Some(tex) = texture(ui.ctx(), c) else { continue };
-        let arr = |p: solidcore_record::Vec3| [p.x, p.y, p.z];
+        let arr = |p: orbecore_record::Vec3| [p.x, p.y, p.z];
         let (corner, u, v) = (arr(bl), arr(br - bl), arr(tl - bl));
         let tint = Color32::from_white_alpha((c.opacity.clamp(0.0, 1.0) * 255.0) as u8);
         let mut mesh = Mesh::with_texture(tex);
@@ -133,8 +133,8 @@ pub fn show(app: &SolveApp, ui: &egui::Ui, painter: &egui::Painter, proj: &Proj)
             for i in 0..=CELLS {
                 let (s, t) = (i as f64 / CELLS as f64, j as f64 / CELLS as f64);
                 // The point on the image's quad, from the kernel.
-                let [x, y, z] = solidcraft_kernel::affine::parallelogram_point(corner, u, v, s, t);
-                let Some(q) = proj.to_screen(solidcore_record::Vec3::new(x, y, z)) else {
+                let [x, y, z] = orbe_kernel::affine::parallelogram_point(corner, u, v, s, t);
+                let Some(q) = proj.to_screen(orbecore_record::Vec3::new(x, y, z)) else {
                     ok = false;
                     continue;
                 };
@@ -179,7 +179,7 @@ mod codec_tests {
         assert_eq!(&first.rgba[..4], &[255, 0, 0, 255]);
         let first_texture = super::texture(&h.ctx, &h.app.session.doc.canvases[0]).unwrap();
 
-        crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+        crate::documents::open_tab(&mut h.app, orbe_engine::Session::default()).unwrap();
         h.app.run("canvas.insert", json!({"path": crate::scenario::image_file(&blue), "plane": "XY"})).unwrap();
         let second = super::gpu_images(&h.app).remove(0);
         assert_eq!(first.id, second.id, "each design starts with the same canvas id");

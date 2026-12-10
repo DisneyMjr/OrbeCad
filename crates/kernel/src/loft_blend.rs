@@ -40,10 +40,10 @@
 //! to 3 fuller, down to −0.9 flatter), exactly as a bridge's crown does. It shapes the middle of
 //! each end span and leaves every joint's conditions alone.
 
-use solidcore_record::Vec3;
-use solidcraft_geom::brep::eval::SurfaceEval;
-use solidcraft_geom::bspline::{CurveN, HPoint, MAX_SPLINE_DEGREE, NurbsSurface};
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::brep::eval::SurfaceEval;
+use orbe_geom::bspline::{CurveN, HPoint, MAX_SPLINE_DEGREE, NurbsSurface};
+use orbe_geom::prelude::*;
 
 use crate::body::Body;
 use crate::bridge::{Continuity, Frame};

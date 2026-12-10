@@ -10,13 +10,13 @@
 use std::path::Path;
 
 use serde_json::Value;
-use solidcraft_doc::drawing::DEFAULT_DPI;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::ids;
-use solidcraft_geom::paper::line::LineKind;
-use solidcraft_geom::paper::{GridReport, Pictures, Prepared};
-use solidcraft_io::MAX_DRAWING_BYTES;
-use solidcraft_io::paper::{DPI, PaperColour, PdfOptions, PdfPictures, PngColour, PngOptions};
+use orbe_doc::drawing::DEFAULT_DPI;
+use orbe_doc::drawing::Drawing;
+use orbe_doc::ids;
+use orbe_geom::paper::line::LineKind;
+use orbe_geom::paper::{GridReport, Pictures, Prepared};
+use orbe_io::MAX_DRAWING_BYTES;
+use orbe_io::paper::{DPI, PaperColour, PdfOptions, PdfPictures, PngColour, PngOptions};
 
 use super::CommandSpec;
 use crate::drawing_pictures::SheetPictures;
@@ -227,7 +227,7 @@ fn export_into(s: &mut Session, p: &Value, bytes_out: Option<&mut Vec<u8>>, actu
         if path.len() > MAX_PATH_BYTES || !named {
             return Err(bad(CMD, format!("path must be a .{extension} file")));
         }
-        solidcraft_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
+        orbe_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
     }
     let mut drawn = Vec::with_capacity(sheets.len());
     for &sheet in &sheets {
@@ -251,7 +251,7 @@ fn export_into(s: &mut Session, p: &Value, bytes_out: Option<&mut Vec<u8>>, actu
                 let group = d.resolve_view(object).map_or(sheet_group, |view| view.line_group.value);
                 LineKind::Visible.width_mm(group)
             };
-            let (dxf, report) = solidcraft_io::paper::paper_dxf(prepared, &wide).map_err(|e| bad(CMD, e.to_string()))?;
+            let (dxf, report) = orbe_io::paper::paper_dxf(prepared, &wide).map_err(|e| bad(CMD, e.to_string()))?;
             pictures_left_out = Some(report.pictures_left_out);
             (dxf.into_bytes(), GridReport::default(), None)
         }
@@ -265,7 +265,7 @@ fn export_into(s: &mut Session, p: &Value, bytes_out: Option<&mut Vec<u8>>, actu
                 text: request.text.unwrap_or_default().into(),
             };
             let (pdf, reports) =
-                solidcraft_io::paper::paper_pdf_pages_with(&scenes, &options, Some(PdfPictures { pages: &sources, dpi: DEFAULT_DPI }))
+                orbe_io::paper::paper_pdf_pages_with(&scenes, &options, Some(PdfPictures { pages: &sources, dpi: DEFAULT_DPI }))
                     .map_err(|e| bad(CMD, e.to_string()))?;
             let mut grid = GridReport::default();
             for report in reports {
@@ -275,14 +275,14 @@ fn export_into(s: &mut Session, p: &Value, bytes_out: Option<&mut Vec<u8>>, actu
             (pdf, grid, None)
         }
         (_, None) => {
-            let (svg, grid) = solidcraft_io::paper::paper_svg_on(prepared, paper, &pictures[0], DEFAULT_DPI).map_err(|e| bad(CMD, e.to_string()))?;
+            let (svg, grid) = orbe_io::paper::paper_svg_on(prepared, paper, &pictures[0], DEFAULT_DPI).map_err(|e| bad(CMD, e.to_string()))?;
             (svg, grid, None)
         }
         (_, Some(options)) => {
             // Bounded only for the reply: a file may be as large as the sheet needs.
             let limit = if request.path.is_some() { usize::MAX } else { MAX_DRAWING_BYTES };
             let mut held = Held { bytes: Vec::new(), limit };
-            let written = solidcraft_io::paper::paper_png(prepared, options, &pictures[0], &mut held).map_err(|e| bad(CMD, e.to_string()))?;
+            let written = orbe_io::paper::paper_png(prepared, options, &pictures[0], &mut held).map_err(|e| bad(CMD, e.to_string()))?;
             (held.bytes, written.grid, Some(written.pixels))
         }
     };
@@ -295,8 +295,8 @@ fn export_into(s: &mut Session, p: &Value, bytes_out: Option<&mut Vec<u8>>, actu
     let (path, svg) = match (request.path, bytes_out) {
         (Some(path), _) => {
             // Checked again just before writing, as the view DXF does.
-            solidcraft_io::vfs::check(&path).map_err(|e| EngineError::Other(e.to_string()))?;
-            solidcraft_io::write_atomic(Path::new(&path), &document, false).map_err(|e| EngineError::Other(e.to_string()))?;
+            orbe_io::vfs::check(&path).map_err(|e| EngineError::Other(e.to_string()))?;
+            orbe_io::write_atomic(Path::new(&path), &document, false).map_err(|e| EngineError::Other(e.to_string()))?;
             (Some(path), None)
         }
         (None, Some(out)) => {

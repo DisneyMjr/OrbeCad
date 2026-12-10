@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use solidcraft_engine::panels::*;
-use solidcraft_engine::plugin::{PanelSnapshot, ui as model};
+use orbe_engine::panels::*;
+use orbe_engine::plugin::{PanelSnapshot, ui as model};
 
 use super::*;
 
@@ -31,7 +31,7 @@ struct QueuedAction {
 pub(super) struct PluginState(Rc<RefCell<Snapshot>>);
 
 impl PluginState {
-    pub(super) fn initial(session: &solidcraft_engine::Session) -> PanelResult<Self> {
+    pub(super) fn initial(session: &orbe_engine::Session) -> PanelResult<Self> {
         let panels = session.plugin_panels().into_iter().map(|panel| Ok((instance(&panel)?.0, panel))).collect::<PanelResult<BTreeMap<_, _>>>()?;
         Ok(Self(Rc::new(RefCell::new(Snapshot { panels, document: session.document_id.clone(), ..Default::default() }))))
     }
@@ -122,7 +122,7 @@ pub(super) fn registration(panel: &PanelSnapshot) -> PanelResult<PanelSpec> {
         icon: crate::plugin_images::GENERIC.into(),
         allowed_zones,
         default_zone,
-        min_size: Size { width: 240.0, height: solidcraft_theme::Tokens::get().control_height },
+        min_size: Size { width: 240.0, height: orbe_theme::Tokens::get().control_height },
         default_size: Size { width: crate::prefs::DEFAULT_BROWSER_WIDTH, height: 320.0 },
         max_size: Size { width: MAX_LOGICAL, height: MAX_LOGICAL },
         edge_rule: EdgeRule::None,
@@ -279,7 +279,7 @@ impl PanelController for PluginController {
         if current && self.panel().is_ok() {
             Availability::Available
         } else {
-            Availability::Unavailable { reason: solidcraft_ui_text::tr("ui.plugin_dialog_disabled").into() }
+            Availability::Unavailable { reason: orbe_ui_text::tr("ui.plugin_dialog_disabled").into() }
         }
     }
     fn update(&mut self, _owner: &ContentOwner, _services: &mut ContentServices<'_>) -> PanelResult<()> {
@@ -291,7 +291,7 @@ impl PanelController for PluginController {
             title: panel
                 .as_ref()
                 .map(|panel| {
-                    let title = format!("{} · {} · {}", solidcraft_ui_text::tr("ui.plugin_panel_badge"), panel.plugin_name, panel.panel.title);
+                    let title = format!("{} · {} · {}", orbe_ui_text::tr("ui.plugin_panel_badge"), panel.plugin_name, panel.panel.title);
                     if title.len() <= 256 {
                         title
                     } else {
@@ -306,9 +306,9 @@ impl PanelController for PluginController {
                         short
                     }
                 })
-                .unwrap_or_else(|| solidcraft_ui_text::tr("ui.plugin_panel_badge").into()),
+                .unwrap_or_else(|| orbe_ui_text::tr("ui.plugin_panel_badge").into()),
             icon: crate::plugin_images::GENERIC.into(),
-            status: Some(solidcraft_ui_text::tr("ui.plugin_panel_badge").into()),
+            status: Some(orbe_ui_text::tr("ui.plugin_panel_badge").into()),
             attention: false,
             actions: Vec::new(),
         }
@@ -323,7 +323,7 @@ impl PanelController for PluginController {
         }
         let panel = self.panel()?;
         if panel.ui_version != model::UI_VERSION {
-            ui.label(solidcraft_ui_text::tr("ui.plugin_panel_newer"));
+            ui.label(orbe_ui_text::tr("ui.plugin_panel_newer"));
             return Ok(());
         }
         self.availability(&context.owner, services.models).require()?;
@@ -399,7 +399,7 @@ fn value_text(value: Option<&model::UiValue>, unit: Option<&str>, units: &str) -
 
 pub(super) fn draw(ui: &mut egui::Ui, panel: &PanelSnapshot, index: u32, actions: &mut Actions, units: &str, depth: usize) {
     if depth == 0 && panel.ui_version != model::UI_VERSION {
-        ui.label(solidcraft_ui_text::tr("ui.plugin_panel_newer"));
+        ui.label(orbe_ui_text::tr("ui.plugin_panel_newer"));
         return;
     }
     if depth >= model::MAX_WIDGETS {
@@ -450,7 +450,7 @@ pub(super) fn draw(ui: &mut egui::Ui, panel: &PanelSnapshot, index: u32, actions
         model::Widget::ItemList(spec) => {
             let rows = panel.data.rows(&spec.bind);
             if rows.is_empty() {
-                ui.label(solidcraft_ui_text::tr("ui.plugin_panel_empty"));
+                ui.label(orbe_ui_text::tr("ui.plugin_panel_empty"));
             }
             let selected_id = ui.scope_id().with("plugin-list-selection");
             let mut selected = ui.ctx().data_mut(|data| data.get_temp::<String>(selected_id));
@@ -489,7 +489,7 @@ pub(super) fn draw(ui: &mut egui::Ui, panel: &PanelSnapshot, index: u32, actions
             ui.label(format!("{:.0} %", fraction * 100.0));
         }
         model::Widget::ItemTree(_) | model::Widget::Chart(_) | model::Widget::Unknown => {
-            ui.label(solidcraft_ui_text::tr("ui.plugin_panel_newer"));
+            ui.label(orbe_ui_text::tr("ui.plugin_panel_newer"));
         }
     });
 }
@@ -505,7 +505,7 @@ fn table(ui: &mut egui::Ui, panel: &PanelSnapshot, spec: &model::TableSpec, acti
         ui,
         &format!("plugin:{}:{}:{}", panel.plugin, panel.panel.id, spec.bind),
         &columns,
-        solidcraft_ui_text::tr("ui.plugin_panel_empty"),
+        orbe_ui_text::tr("ui.plugin_panel_empty"),
         |ui, table| {
             table.headers(ui, |_, _| false);
             egui::ScrollArea::vertical().id_salt("plugin-table").show_rows(ui, crate::ui_kit::table_row_height(), rows.len(), |ui, range| {

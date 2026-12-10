@@ -13,11 +13,11 @@
 //! ([`FaceOrigin::Offset`]), and its edges as where its faces meet. A face SMLib makes new along
 //! a sheet's open edge (a thickened sheet's wall) is recorded as made in place of that edge.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcore_record::Vec3;
-use solidcraft_smlib::{Brep, CheckLevel, Error as SmError};
+use orbecore_record::Vec3;
+use orbe_smlib::{Brep, CheckLevel, Error as SmError};
 
 use crate::body::Body;
 use crate::history::{Change, EdgeOrigin, FaceOrigin, History};
@@ -46,7 +46,7 @@ fn refused(op: &str, wall: Option<f64>, e: SmError) -> KernelError {
             "{op}: a corner of a pad or hole touches the edge of its face at ({x:.4}, {y:.4}, {z:.4}), so the walls offset from them would meet at a point, \
              which the {op} does not build; move the feature clear of the edge"
         )),
-        // solidcore's one construction: a face curves tighter than the wall is thick.
+        // orbecore's one construction: a face curves tighter than the wall is thick.
         SmError::WallFolds { largest } => {
             let largest = largest.map(|w| format!("; the largest wall that works is {} mm", crate::blend::trimmed_mm(w))).unwrap_or_default();
             KernelError::Invalid(format!("{op}: the wall is thicker than a face curves, so the face's offset would fold{largest}"))
@@ -67,8 +67,8 @@ fn refused(op: &str, wall: Option<f64>, e: SmError) -> KernelError {
         SmError::Unsupported => KernelError::Failed(format!("not supported yet: SMLib {op} for this geometry")),
         // A face the operation cannot handle, named for what it is (a draft's face that is neither
         // a plane nor a cone or cylinder, #18541).
-        SmError::Refused(solidcore_ops::Error::Unsupported(why)) => KernelError::Failed(format!("not supported yet: {op}: {why}")),
-        // A tangent blend that cannot follow the moved faces, in solidcore's words (#18575).
+        SmError::Refused(orbecore_ops::Error::Unsupported(why)) => KernelError::Failed(format!("not supported yet: {op}: {why}")),
+        // A tangent blend that cannot follow the moved faces, in orbecore's words (#18575).
         SmError::BlendsNotFollowed { exact: false, why } => KernelError::Failed(format!("not supported yet: SMLib {op}: {why}")),
         SmError::BlendsNotFollowed { exact: true, why } => {
             KernelError::Failed(format!("SMLib {op}: SMLib cannot build this exactly in the input's geometry: {why}"))
@@ -101,13 +101,13 @@ pub(crate) fn run(
     run_ordered(name, b, wall, |tagged, _| op(tagged))
 }
 
-/// Like [`run`], also passing the operand's SMLib-to-record [`solidcraft_smlib::history::Order`]
+/// Like [`run`], also passing the operand's SMLib-to-record [`orbe_smlib::history::Order`]
 /// so the operation can name edges directly by SMLib index.
 pub(crate) fn run_ordered(
     name: &str,
     b: &Body,
     wall: Option<f64>,
-    op: impl FnOnce(&Brep, Option<&solidcraft_smlib::history::Order>) -> std::result::Result<Brep, SmError>,
+    op: impl FnOnce(&Brep, Option<&orbe_smlib::history::Order>) -> std::result::Result<Brep, SmError>,
 ) -> Result<(Body, Option<History>)> {
     use crate::validation::{Checked, Step};
     b.require_brep(name)?;
@@ -273,7 +273,7 @@ pub(crate) fn offset_solid(b: &Body, distance: f64, round: bool) -> Result<Body>
 /// around them extended or trimmed to meet them. A tilted face is the face itself (Modified).
 /// A face SMLib can't draft (neither flat nor a cone or cylinder about the pull, or a plane not
 /// parallel to it) is "not supported yet", naming which.
-pub(crate) fn draft(b: &Body, at: &[Vec3], neutral: &solidcore_record::Plane, pull: Vec3, angle: f64) -> Result<Body> {
+pub(crate) fn draft(b: &Body, at: &[Vec3], neutral: &orbecore_record::Plane, pull: Vec3, angle: f64) -> Result<Body> {
     if !angle.is_finite() || angle.abs() >= std::f64::consts::FRAC_PI_2 - 1e-3 {
         return Err(KernelError::Invalid("draft angle must be between −90° and 90°".into()));
     }
@@ -308,7 +308,7 @@ fn faces_under(b: &Body, at: &[Vec3]) -> Result<Vec<usize>> {
             .triangles
             .iter()
             .zip(&mesh.tri_face)
-            .filter_map(|(t, f)| mesh.tri(t).map(|[x, y, z]| (solidcraft_geom::compare::closest_on_triangle(*p, x, y, z).dist(*p), *f as usize)))
+            .filter_map(|(t, f)| mesh.tri(t).map(|[x, y, z]| (orbe_geom::compare::closest_on_triangle(*p, x, y, z).dist(*p), *f as usize)))
             .min_by(|x, y| x.0.total_cmp(&y.0));
         match near {
             Some((d, f)) if d < reach => {
@@ -352,7 +352,7 @@ fn with_offsets(result: &Body, input: &Body, mut h: History, distance: f64) -> O
     let chord = (input.size().max(result.size()) * 1e-3).min(distance / 8.0).max(1e-6);
     let source = input.mesh(&crate::MeshTolerance::chord(chord)).ok()?;
     let made = result.mesh(&crate::MeshTolerance::chord(chord)).ok()?;
-    let at = |mesh: &solidcraft_geom::Mesh, face: usize| -> Vec<[Vec3; 3]> {
+    let at = |mesh: &orbe_geom::Mesh, face: usize| -> Vec<[Vec3; 3]> {
         mesh.triangles.iter().zip(&mesh.tri_face).filter(|(_, t)| **t as usize == face).filter_map(|(t, _)| mesh.tri(t)).collect()
     };
     let mut offset = vec![false; h.faces.len()];
@@ -361,7 +361,7 @@ fn with_offsets(result: &Body, input: &Body, mut h: History, distance: f64) -> O
         let tris = at(&made, i);
         let p = tris.iter().max_by(|x, y| area(x).total_cmp(&area(y))).map(|[a, b, c]| (*a + *b + *c) * (1.0 / 3.0))?;
         let under = at(&source, face);
-        let d = under.iter().map(|[a, b, c]| solidcraft_geom::compare::closest_on_triangle(p, *a, *b, *c).dist(p)).fold(f64::INFINITY, f64::min);
+        let d = under.iter().map(|[a, b, c]| orbe_geom::compare::closest_on_triangle(p, *a, *b, *c).dist(p)).fold(f64::INFINITY, f64::min);
         if !d.is_finite() {
             return None;
         }

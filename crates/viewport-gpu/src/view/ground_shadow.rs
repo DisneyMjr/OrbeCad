@@ -1,9 +1,9 @@
 //! Cached ground coverage from the viewport's existing GPU geometry. The mask is independent
 //! of the viewing camera; a bounded separable Gaussian is recomputed only when casters change.
 
-use solidcore_record::Vec3;
-use solidcraft_viewport::vec::Bounds;
-use solidcraft_viewport::{Camera, UpAxis};
+use orbecore_record::Vec3;
+use orbe_viewport::vec::Bounds;
+use orbe_viewport::{Camera, UpAxis};
 use wgpu::util::DeviceExt;
 
 use super::{

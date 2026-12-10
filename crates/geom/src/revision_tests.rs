@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use solidcore_record::Vec2;
+use orbecore_record::Vec2;
 
 /// A fresh id, as the design's random ids are: never one handed out before in this run.
 fn fresh() -> u64 {
@@ -195,7 +195,7 @@ fn a_record_round_trips_through_json_and_damaged_ones_are_refused() {
     let mut record = RevisionRecord { numbering: Numbering { start: 0 }, ..RevisionRecord::default() };
     let a = add(&mut record, None).unwrap();
     let b = add(&mut record, None).unwrap();
-    let version = |change: &str| ModelVersion { path: "parts/bracket.solidcraft".into(), change: change.into() };
+    let version = |change: &str| ModelVersion { path: "parts/bracket.orbe".into(), change: change.into() };
     record.issue(a, None).unwrap();
     record.issue(b, Some(version("3f2a9c1e"))).unwrap();
     add_tag(&mut record, a).unwrap();

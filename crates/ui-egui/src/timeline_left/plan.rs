@@ -12,7 +12,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use solidcraft_engine::doc::TimelineGroup;
+use orbe_engine::doc::TimelineGroup;
 
 use super::{TimelineItem, group_path, sketches_key};
 use crate::SolveApp;
@@ -162,7 +162,7 @@ impl RowPlan {
                 .collect();
             crate::history_rows::rows(&listed, &groups, doc.marker, true)
         } else {
-            let sketch = |feature: &solidcraft_engine::doc::Feature| matches!(feature.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. });
+            let sketch = |feature: &orbe_engine::doc::Feature| matches!(feature.kind, orbe_engine::doc::FeatureKind::Sketch { .. });
             HistoryRows::in_order(doc.features.iter().map(|feature| (feature.id, sketch(feature))))
         };
         let mut index_of = HashMap::with_capacity(features.len());
@@ -187,7 +187,7 @@ impl RowPlan {
             .iter()
             .map(|feature| {
                 index_of.get(&feature.0).and_then(|index| doc.features.get(*index)).is_some_and(
-                    |feature| matches!(&feature.kind, solidcraft_engine::doc::FeatureKind::Sketch { sketch, .. } if !sketch.patterns.is_empty() || (app.ui.project_link_tools && sketch.links.iter().any(crate::sketch_link_tree::listed))),
+                    |feature| matches!(&feature.kind, orbe_engine::doc::FeatureKind::Sketch { sketch, .. } if !sketch.patterns.is_empty() || (app.ui.project_link_tools && sketch.links.iter().any(crate::sketch_link_tree::listed))),
                 )
             })
             .collect();

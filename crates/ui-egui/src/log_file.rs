@@ -1,6 +1,6 @@
 //! The app's log on disk: what OrbeCad's crates log at info and above, and other crates'
-//! warnings, one line each, in `<data folder>/logs/solidcraft.log`. Each start moves the last
-//! run's log to `solidcraft.previous.log`, so a report sent after a crash still has the lines of
+//! warnings, one line each, in `<data folder>/logs/orbe.log`. Each start moves the last
+//! run's log to `orbe.previous.log`, so a report sent after a crash still has the lines of
 //! the run that crashed. A problem report attaches the end of it ([`tail`]).
 //!
 //! Only the desktop app installs it ([`install`]); tests, the CLI and the web build never do,
@@ -15,9 +15,9 @@ use std::sync::{Mutex, OnceLock};
 use log::{Level, LevelFilter, Log, Metadata, Record};
 
 /// This run's log.
-pub const FILE: &str = "solidcraft.log";
+pub const FILE: &str = "orbe.log";
 /// The run before's.
-pub const PREVIOUS: &str = "solidcraft.previous.log";
+pub const PREVIOUS: &str = "orbe.previous.log";
 /// A log stops growing at this size; the line that reaches it says so.
 const MAX_BYTES: u64 = 4 << 20;
 /// The longest line written.
@@ -34,7 +34,7 @@ struct FileLog {
 }
 
 fn ours(target: &str) -> bool {
-    target.starts_with("solidcraft") || target.starts_with("craft_plugin_wasm")
+    target.starts_with("orbe") || target.starts_with("craft_plugin_wasm")
 }
 
 impl Log for FileLog {
@@ -47,7 +47,7 @@ impl Log for FileLog {
             return;
         }
         let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-        let mut line = format!("{} [{} {}] {}", solidcraft_engine::crash::utc(secs), r.level().as_str().to_ascii_lowercase(), r.target(), r.args());
+        let mut line = format!("{} [{} {}] {}", orbe_engine::crash::utc(secs), r.level().as_str().to_ascii_lowercase(), r.target(), r.args());
         if line.len() > MAX_LINE {
             let mut end = MAX_LINE;
             while !line.is_char_boundary(end) {

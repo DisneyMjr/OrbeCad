@@ -16,7 +16,7 @@ use crate::{SolveApp, plugins, ui_kit};
 #[cfg(not(target_arch = "wasm32"))]
 const WATCH_MS: u64 = 2000;
 #[cfg(not(target_arch = "wasm32"))]
-use solidcraft_engine::plugin::UiSlot;
+use orbe_engine::plugin::UiSlot;
 
 #[derive(Clone)]
 pub(crate) struct Item {
@@ -134,7 +134,7 @@ fn declared(plugin: &plugins::Plugin) -> Vec<Item> {
                 }
             };
             let command = format!("{}.{}", plugin.id, entry.name);
-            if solidcraft_engine::find_command(&command).is_some() {
+            if orbe_engine::find_command(&command).is_some() {
                 continue;
             }
             if items.iter().any(|item: &Item| item.command == command && item.slot == slot) {
@@ -152,7 +152,7 @@ fn declared(plugin: &plugins::Plugin) -> Vec<Item> {
                 button_label: button_label.clone(),
                 label: format!("{} · {}", plugin.name, button_label),
                 slot,
-                importer: entry.kind == solidcraft_engine::plugin::EntryKind::Importer,
+                importer: entry.kind == orbe_engine::plugin::EntryKind::Importer,
                 icon: crate::plugin_menu::command_icon(plugin, entry).to_owned(),
             });
         }
@@ -365,10 +365,10 @@ pub(crate) fn export_slots(app: &SolveApp) -> Vec<(String, String)> {
     let Some(inventory) = app.plugin_slots.inventory.as_ref() else { return Vec::new() };
     let mut rows = Vec::new();
     for plugin in inventory.plugins.iter().filter(|p| plugins::enabled(app, &p.id)) {
-        for entry in plugin.entries.iter().filter(|e| e.kind == solidcraft_engine::plugin::EntryKind::Exporter) {
+        for entry in plugin.entries.iter().filter(|e| e.kind == orbe_engine::plugin::EntryKind::Exporter) {
             let label = if entry.label.is_empty() { plugin.name.as_str() } else { entry.label.as_str() };
             let extensions = entry.extensions.iter().map(|e| format!(".{e}")).collect::<Vec<_>>().join(", ");
-            let label = solidcraft_ui_text::format("plugin_export.menu", &[("format", label), ("extensions", &extensions)]);
+            let label = orbe_ui_text::format("plugin_export.menu", &[("format", label), ("extensions", &extensions)]);
             rows.push((format!("{}.{}", plugin.id, entry.name), label));
         }
     }
@@ -377,7 +377,7 @@ pub(crate) fn export_slots(app: &SolveApp) -> Vec<(String, String)> {
 
 /// Open the same input-schema dialog as the Plugins menu, resolving the namespaced entry id.
 pub(crate) fn begin(app: &mut SolveApp, command: &str) {
-    if solidcraft_engine::find_command(command).is_some() {
+    if orbe_engine::find_command(command).is_some() {
         return;
     }
     app.plugin_menu.listed = crate::plugin_menu::list(app, app.session.plugin_state.plugins_dir().as_deref());

@@ -31,7 +31,7 @@ pub struct Progress {
     /// The latest such model and when it was offered.
     partial: std::sync::Mutex<(Option<Partial>, Option<web_time::Instant>)>,
     /// Over the kernel work of the watched evaluation ([`watch`]): stopped on Cancel.
-    stop: solidcraft_kernel::Stop,
+    stop: orbe_kernel::Stop,
 }
 
 /// The model as far as an evaluation has built it, placed in the world as the design places it.
@@ -58,7 +58,7 @@ impl Default for Progress {
             item: std::sync::Mutex::new(None),
             partial_wanted: AtomicBool::new(false),
             partial: std::sync::Mutex::new((None, None)),
-            stop: solidcraft_kernel::Stop::new(),
+            stop: orbe_kernel::Stop::new(),
         }
     }
 }
@@ -120,7 +120,7 @@ pub fn item(current: Option<(&str, usize, usize)>) {
 /// The kernel's long work (STEP import) reports to the same progress and stops on Cancel.
 struct KernelWatch(Arc<Progress>);
 
-impl solidcraft_kernel::watch::Watch for KernelWatch {
+impl orbe_kernel::watch::Watch for KernelWatch {
     fn cancelled(&self) -> bool {
         self.0.is_cancelled()
     }
@@ -159,9 +159,9 @@ pub fn watch<R>(progress: Arc<Progress>, f: impl FnOnce() -> R) -> R {
     let _restore = Restore(Some(previous));
     // The sketch solves of the watched work stop on Cancel too, those a command runs itself as
     // well as an evaluation's.
-    stop.within(|| match solidcraft_kernel::stop_token() {
-        Some(token) => solidcraft_sketch::cancel::within(&token, || solidcraft_kernel::watch::watching(kernel, f)),
-        None => solidcraft_kernel::watch::watching(kernel, f),
+    stop.within(|| match orbe_kernel::stop_token() {
+        Some(token) => orbe_sketch::cancel::within(&token, || orbe_kernel::watch::watching(kernel, f)),
+        None => orbe_kernel::watch::watching(kernel, f),
     })
 }
 
@@ -301,12 +301,12 @@ mod tests {
     /// running to its end.
     #[test]
     fn cancel_stops_the_kernel_work_under_the_watch() {
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
         // Two cylinders crossing at right angles: a boolean only the kernel answers.
-        let a = solidcraft_kernel::cylinder(Vec3::new(0.0, 0.0, -10.0), Vec3::Z, 3.0, 20.0).unwrap();
-        let b = solidcraft_kernel::cylinder(Vec3::new(-10.0, 0.0, 0.0), Vec3::X, 2.0, 20.0).unwrap();
-        let design = solidcraft_kernel::Stop::new();
-        let union = || design.within(|| solidcraft_kernel::boolean(&a, &b, solidcraft_kernel::BoolOp::Union));
+        let a = orbe_kernel::cylinder(Vec3::new(0.0, 0.0, -10.0), Vec3::Z, 3.0, 20.0).unwrap();
+        let b = orbe_kernel::cylinder(Vec3::new(-10.0, 0.0, 0.0), Vec3::X, 2.0, 20.0).unwrap();
+        let design = orbe_kernel::Stop::new();
+        let union = || design.within(|| orbe_kernel::boolean(&a, &b, orbe_kernel::BoolOp::Union));
         let p = Arc::new(Progress::default());
         assert!(watch(p.clone(), union).is_ok_and(|u| u.is_some()), "a watch alone stops nothing");
         p.cancel();
@@ -320,9 +320,9 @@ mod tests {
     /// no iteration and fails, the sketch as it was; outside the watch it iterates.
     #[test]
     fn cancel_stops_a_sketch_solve_under_the_watch() {
-        use solidcraft_sketch::{ConstraintKind, Sketch, SolveStatus};
+        use orbe_sketch::{ConstraintKind, Sketch, SolveStatus};
         let mut sk = Sketch::new();
-        let l = sk.add_line(solidcore_record::Vec2::new(0.0, 0.0), solidcore_record::Vec2::new(10.0, 1.0), None, None, None).unwrap();
+        let l = sk.add_line(orbecore_record::Vec2::new(0.0, 0.0), orbecore_record::Vec2::new(10.0, 1.0), None, None, None).unwrap();
         sk.add_constraint(ConstraintKind::Horizontal { l }, None).unwrap();
         sk.add_constraint(ConstraintKind::Vertical { l }, None).unwrap();
         sk.add_constraint(ConstraintKind::Length { l, value: 10.0 }, None).unwrap();
@@ -345,7 +345,7 @@ mod tests {
         let p = Arc::new(Progress::default());
         p.cancel();
         let mut direct = sk.clone();
-        let report = watch(p, || solidcraft_sketch::solve(&mut direct));
+        let report = watch(p, || orbe_sketch::solve(&mut direct));
         assert_eq!((report.status, report.iterations), (SolveStatus::Failed, 0), "{report:?}");
         assert_eq!(direct.points, sk.points);
     }
@@ -372,7 +372,7 @@ mod tests {
     fn partial_models_go_only_to_a_watcher_that_wants_them() {
         let mut doc = crate::Document::new("partial");
         let block = crate::FeatureKind::Box {
-            corner: crate::point_expr(solidcore_record::Vec3::ZERO),
+            corner: crate::point_expr(orbecore_record::Vec3::ZERO),
             length: "2 mm".into(),
             width: "3 mm".into(),
             height: "4 mm".into(),

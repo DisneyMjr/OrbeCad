@@ -19,8 +19,8 @@ mod send;
 use std::io::Cursor;
 
 use serde_json::{Value, json};
-use solidcraft_doc::Document;
-use solidcraft_io::{DesignContainerReader, Format};
+use orbe_doc::Document;
+use orbe_io::{DesignContainerReader, Format};
 
 use super::CommandSpec;
 use super::print_face;
@@ -70,7 +70,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         .contract(&OPEN_CONTRACT)
         .output(output_schema_for::<OpenResult>)
         .params(concat!(
-            "path: .sc design (or a .solidcraft design from an earlier release), .dxf/.svg drawing (opens as a new, unsaved design with an XY sketch, using sketch.insert_dxf/sketch.insert_svg units and defaults), or a .step/.stp/.igs/.fcstd/.3dm/.3mf/.stl/.obj/.glb/.gltf/.kicad_pro/.kicad_pcb file (STEP, IGES, FreeCAD, Rhino, 3MF, STL, OBJ, glTF or KiCad PCB; opens as a new design holding the file as a component named after it, as file.insert_step and file.insert_mesh make), or a .ply/.pcd/.e57/.xyz/.pts/.asc point cloud (opens as a new design holding it, as pointcloud.insert makes; its `units` and `max_points` as there); ",
+            "path: .sc design (or a .orbe design from an earlier release), .dxf/.svg drawing (opens as a new, unsaved design with an XY sketch, using sketch.insert_dxf/sketch.insert_svg units and defaults), or a .step/.stp/.igs/.fcstd/.3dm/.3mf/.stl/.obj/.glb/.gltf/.kicad_pro/.kicad_pcb file (STEP, IGES, FreeCAD, Rhino, 3MF, STL, OBJ, glTF or KiCad PCB; opens as a new design holding the file as a component named after it, as file.insert_step and file.insert_mesh make), or a .ply/.pcd/.e57/.xyz/.pts/.asc point cloud (opens as a new design holding it, as pointcloud.insert makes; its `units` and `max_points` as there); ",
             "new_tab?: bool (true opens the file in a tab of its own after the active one and shows it, even when the active design is empty, so the design that was open stays open; default false: a design that is not empty is kept in its tab and the file gets one, an empty one is replaced; a design already open in a tab is shown instead; a person in the middle of a dialog or tool at the window gets the tab behind the active one, so check document.list; the desktop window only); ",
             "tab?: whole number (the desktop app: open it as a design in a new tab at this place among the tabs, 0 the first, past the last at the end, never in place of the design shown; a design already open shows its tab instead; given with `new_tab`, the place wins; elsewhere ignored); ",
             "up?: z|y for a STEP, IGES, FreeCAD, Rhino or glTF file (see file.insert_step and file.insert_mesh); ",
@@ -80,7 +80,7 @@ pub static COMMANDS: &[CommandSpec] = &[
             "folder?: bool for a STEP, IGES, FreeCAD or Rhino file (see file.insert_step); ",
             "reuse_import?: bool (STEP/IGES: reuse an unchanged import from the local saved-model cache, default true; false recomputes without reading or writing the cache; → import_reused: bool, content_sha256: exact source digest); ",
             "history?: features|solids for a FreeCAD file (see file.insert_step); ",
-            "reader?: solidcraft|cadmpeg for a STEP, IGES, FreeCAD or Rhino file (see file.insert_step); ",
+            "reader?: orbe|cadmpeg for a STEP, IGES, FreeCAD or Rhino file (see file.insert_step); ",
             "geometry?: meshes|exact for an OpenUSD file (see file.insert_mesh); ",
             "for a KiCad PCB: thickness?: board thickness in mm (default from the board); ",
             "components?: bool (default true); ",
@@ -90,8 +90,8 @@ pub static COMMANDS: &[CommandSpec] = &[
             "representation?: mesh|brep (the board itself; default brep: a solid whose faces can be picked); ",
             "read_only?: bool (a design: saving to its own file is refused, file.save_as keeps the changes elsewhere); ",
             "linked_bodies?: all|folder (a design saved without the bodies of its linked designs and STEP files, file.save's `linked_bodies: false`: which linked files are read for them as it opens; default all; folder: only files in the design's own folder or below it, and the other links have no bodies until component.update_links reads them; warnings name each link not read); ",
-            "verify?: bool (default false: a design's signature is checked and reported, `signature`) → open_elsewhere: {host, user, app, opened} when another SolidCraft has the design open (its lock file is fresh); ",
-            "newer_file: {format, reads_up_to, unknown_changes, not_understood, notice} and warnings when a newer SolidCraft saved it: it opens all the same, and what this version can't read is named there and kept by saving",
+            "verify?: bool (default false: a design's signature is checked and reported, `signature`) → open_elsewhere: {host, user, app, opened} when another OrbeCad has the design open (its lock file is fresh); ",
+            "newer_file: {format, reads_up_to, unknown_changes, not_understood, notice} and warnings when a newer OrbeCad saved it: it opens all the same, and what this version can't read is named there and kept by saving",
         )),
     CommandSpec::new("file.revert_saved", "Revert to Saved", crate::checked!("file.revert_saved", revert_saved))
         .any_part()
@@ -117,7 +117,7 @@ pub static COMMANDS: &[CommandSpec] = &[
             "up?: z|y (default z: the file's axes are kept; y: the file has Y up, so the import's component is turned a quarter turn about X, Y becoming Z → stand_up: its occurrence); ",
             "names?: auto|solid|product|instance (default auto: keep meaningful solid names, replace placeholders with the nearest named product, else instance; solid: the solid's own name; product: the part's name; instance: the occurrence's name, else the product's); ",
             "history?: features|solids for a FreeCAD file (default features: its sketches and the Pad, Pocket, Revolution, Groove, Fillet, Chamfer and primitive features that use them are rebuilt as features in the new component, when every one can be and they build what the file holds → features_added, history: \"features\"; else, or with solids, the file's solids come in as an Import feature, and a warning says why the history was not rebuilt; with features, the file's sketches then come in beside the solids as editable sketches → features_added, history: \"sketches\"); ",
-            "reader?: solidcraft|cadmpeg for a .step/.stp, .igs/.iges, FreeCAD or Rhino file (default solidcraft: SolidCraft's own STEP or IGES reader, which keeps the STEP text (an IGES file restated as STEP), a FreeCAD or Rhino file's solids restated as STEP by cadmpeg's STEP writer first; cadmpeg: cadmpeg's model read straight into B-rep records, with no STEP text in between, a STEP or IGES file decoded by cadmpeg's STEP or IGES decoder, to compare the two; `flatten` works with either); ",
+            "reader?: orbe|cadmpeg for a .step/.stp, .igs/.iges, FreeCAD or Rhino file (default orbe: OrbeCad's own STEP or IGES reader, which keeps the STEP text (an IGES file restated as STEP), a FreeCAD or Rhino file's solids restated as STEP by cadmpeg's STEP writer first; cadmpeg: cadmpeg's model read straight into B-rep records, with no STEP text in between, a STEP or IGES file decoded by cadmpeg's STEP or IGES decoder, to compare the two; `flatten` works with either); ",
             "matrix?: [12 or 16 numbers] (where the new component's occurrence sits in the active component, after `up`: a rigid row-major 3x4 rotation-and-translation or 4x4 matrix, flat or as rows, as occurrence.move takes it, its translation column (entries 4, 8 and 12) numbers or length expressions: one that names a parameter is kept, and the import follows the parameter when it changes (a grounded one stays); a scale, shear or mirror is refused before the file is read); ",
             "tolerance? (see occurrence.move; envelope?: \"box\" (also add the import's envelope, a hidden box around every body it placed, in its component, as solid.bounding_solid with `component` makes it → envelope: the body; inspect.clearance and inspect.interference check it instead of the parts with `envelopes: true`)",
             "link?: bool (default true: keep a STEP source link for Update Links; false keeps an independent copy; without a disk path the web app keeps a copy); ",
@@ -203,7 +203,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         .noundo()
         .contract(&EXPORT_CONTRACT)
         .output(crate::schema::output_schema_for::<crate::schema::file::FileExportResult>)
-        .params("path; format?: stl|stla|obj|step|3mf|3mf-tagged|glb|usd|3dm|urdf|mjcf|sdf|json, or plugin_id.entry for an installed exporter plugin (plugin.list exporters), which writes the whole design with options?: the slot's declared options (default from extension; an extension SolidCraft doesn't write goes to the exporter plugin that claims it; mjcf: the whole assembly as a MuJoCo model, as file.export_mjcf, named by format (a `.xml` path alone is not MJCF); sdf: a Gazebo model folder, as file.export_sdf (the path is the folder, a `.sdf` ending dropped; name?, static?, model_uris?, quality?); docs/sdf.md; 3mf-tagged: 3MF whose triangles carry their B-rep face, at full precision, for meshing and analysis tools; docs/formats/3mf-face-tags.md; obj: the colours of the bodies go in a material library (`.mtl`) written next to the mesh file; glb: binary glTF in metres with Y up, each body placed and named, its colours, metallic, roughness and opacity as materials (a look that is not opaque is alpha blended), and the Glass a render setup gives a body as glTF transmission; Glass with subsurface scattering, Glass two setups give a body differently, or a body a render setup gives an image texture, is refused; urdf: the whole assembly as a robot, with STL meshes written next to it, or where mesh_prefix points with place_meshes; docs/urdf.md; 3dm: Rhino 8, written by cadmpeg: each body where the design shows it (no components), named and in its colour, as its exact shape when every face is planar and every edge straight, else as its mesh, with warnings for what the file leaves out; fcstd is refused, as cadmpeg cannot write a new FreeCAD file yet); bodies?: [names] (JSON, URDF and MJCF export the complete design); writer?: solidcraft|cadmpeg (STEP and IGES only, refused for the other formats; default solidcraft: SolidCraft's own writers; cadmpeg: written from the design by cadmpeg, STEP AP242 with the components and colours but no solid names, IGES 5.3 with each body where the design shows it, named and coloured; warnings say what the file leaves out); urdf only: mesh_prefix? (before each mesh file name, e.g. package://robot/meshes/), place_meshes? (default false: the meshes next to the .urdf whatever mesh_prefix says; true: written where mesh_prefix points, its folder made), effort? (default 1000), velocity? (default 10), mimic? (default false; true: motion links as <mimic>), images?: bool (URDF and OpenUSD, default false, true for OpenUSD with purpose: distribution; true: each shown canvas and decal is written as a textured quad, its image next to the URDF or, for OpenUSD, in the .usdz package, a .usda or .usdc file leaving them out with a warning; an OpenUSD export of chosen bodies writes none, with a warning); quality?: standard|fine|finest (STL, OBJ, 3MF, GLB, OpenUSD, Rhino, URDF and SDF: how closely the mesh follows curved faces, a chord tolerance of 2e-4, 5e-5 or 1e-5 of each body's size; default standard); chord?: mm, 0.001 to 1000 (instead of quality, for the same formats: one chord tolerance for every body; coarser gives fewer triangles); objects?: body|component (3MF only: one object per body, the default, or one object for each placed component with two or more bodies, with those bodies as its parts, so a slicer loads them as one object with parts); lay_on_print_faces?: bool (STL and 3MF only, default false: each body with a print face (body.print_face) is written laid on it, as a slicer export lays it → print_faces: the bodies laid, warnings: each body that has a print face but was written as it lies); solids?: body|face (ASCII STL, format stla only, default body: face writes one `solid <name>` block per B-rep face, named by the face's persistent name, for CFD meshers; docs/formats/stl-face-solids.md); physics?: bool (OpenUSD only, default false: true also writes the joints, gears and racks as PhysX couplings of their joints, the grounded placements, each placement as a rigid body and each component's mass as OpenUSD physics, for a simulator, for the whole design with its components only, else none with a warning; a jointed placement moved without capturing the move is written where its joints place it, with a warning); render_setup?: name (OpenUSD only, default none: the saved render setup whose image textures (base colour, roughness, metallic, and a normal map the file can show as the renderer does) a .usdz package holds on each body's mesh; a .usda or .usdc file is written without them, with a warning; and the optics it gives bodies, written as glass in every encoding: the index of refraction, and full transmission on the MaterialX OpenPBR shader); purpose?: interchange|distribution (OpenUSD only, default interchange: each body's exact shape beside its mesh, for another CAD program; distribution: meshes only, with the pictures shown on the model, for a viewer or a game engine); exact_brep?: bool (OpenUSD only, default true for interchange, false for distribution: each body's exact shape beside its mesh); a given images or exact_brep overrides the purpose's default"),
+        .params("path; format?: stl|stla|obj|step|3mf|3mf-tagged|glb|usd|3dm|urdf|mjcf|sdf|json, or plugin_id.entry for an installed exporter plugin (plugin.list exporters), which writes the whole design with options?: the slot's declared options (default from extension; an extension OrbeCad doesn't write goes to the exporter plugin that claims it; mjcf: the whole assembly as a MuJoCo model, as file.export_mjcf, named by format (a `.xml` path alone is not MJCF); sdf: a Gazebo model folder, as file.export_sdf (the path is the folder, a `.sdf` ending dropped; name?, static?, model_uris?, quality?); docs/sdf.md; 3mf-tagged: 3MF whose triangles carry their B-rep face, at full precision, for meshing and analysis tools; docs/formats/3mf-face-tags.md; obj: the colours of the bodies go in a material library (`.mtl`) written next to the mesh file; glb: binary glTF in metres with Y up, each body placed and named, its colours, metallic, roughness and opacity as materials (a look that is not opaque is alpha blended), and the Glass a render setup gives a body as glTF transmission; Glass with subsurface scattering, Glass two setups give a body differently, or a body a render setup gives an image texture, is refused; urdf: the whole assembly as a robot, with STL meshes written next to it, or where mesh_prefix points with place_meshes; docs/urdf.md; 3dm: Rhino 8, written by cadmpeg: each body where the design shows it (no components), named and in its colour, as its exact shape when every face is planar and every edge straight, else as its mesh, with warnings for what the file leaves out; fcstd is refused, as cadmpeg cannot write a new FreeCAD file yet); bodies?: [names] (JSON, URDF and MJCF export the complete design); writer?: orbe|cadmpeg (STEP and IGES only, refused for the other formats; default orbe: OrbeCad's own writers; cadmpeg: written from the design by cadmpeg, STEP AP242 with the components and colours but no solid names, IGES 5.3 with each body where the design shows it, named and coloured; warnings say what the file leaves out); urdf only: mesh_prefix? (before each mesh file name, e.g. package://robot/meshes/), place_meshes? (default false: the meshes next to the .urdf whatever mesh_prefix says; true: written where mesh_prefix points, its folder made), effort? (default 1000), velocity? (default 10), mimic? (default false; true: motion links as <mimic>), images?: bool (URDF and OpenUSD, default false, true for OpenUSD with purpose: distribution; true: each shown canvas and decal is written as a textured quad, its image next to the URDF or, for OpenUSD, in the .usdz package, a .usda or .usdc file leaving them out with a warning; an OpenUSD export of chosen bodies writes none, with a warning); quality?: standard|fine|finest (STL, OBJ, 3MF, GLB, OpenUSD, Rhino, URDF and SDF: how closely the mesh follows curved faces, a chord tolerance of 2e-4, 5e-5 or 1e-5 of each body's size; default standard); chord?: mm, 0.001 to 1000 (instead of quality, for the same formats: one chord tolerance for every body; coarser gives fewer triangles); objects?: body|component (3MF only: one object per body, the default, or one object for each placed component with two or more bodies, with those bodies as its parts, so a slicer loads them as one object with parts); lay_on_print_faces?: bool (STL and 3MF only, default false: each body with a print face (body.print_face) is written laid on it, as a slicer export lays it → print_faces: the bodies laid, warnings: each body that has a print face but was written as it lies); solids?: body|face (ASCII STL, format stla only, default body: face writes one `solid <name>` block per B-rep face, named by the face's persistent name, for CFD meshers; docs/formats/stl-face-solids.md); physics?: bool (OpenUSD only, default false: true also writes the joints, gears and racks as PhysX couplings of their joints, the grounded placements, each placement as a rigid body and each component's mass as OpenUSD physics, for a simulator, for the whole design with its components only, else none with a warning; a jointed placement moved without capturing the move is written where its joints place it, with a warning); render_setup?: name (OpenUSD only, default none: the saved render setup whose image textures (base colour, roughness, metallic, and a normal map the file can show as the renderer does) a .usdz package holds on each body's mesh; a .usda or .usdc file is written without them, with a warning; and the optics it gives bodies, written as glass in every encoding: the index of refraction, and full transmission on the MaterialX OpenPBR shader); purpose?: interchange|distribution (OpenUSD only, default interchange: each body's exact shape beside its mesh, for another CAD program; distribution: meshes only, with the pictures shown on the model, for a viewer or a game engine); exact_brep?: bool (OpenUSD only, default true for interchange, false for distribution: each body's exact shape beside its mesh); a given images or exact_brep overrides the purpose's default"),
     // One command per format, so each File › Export item can have a key of its own; started
     // from a key or command search, the app opens the save picker (the mesh dialog for STL and
     // 3MF). Each takes `file.export`'s parameters for its format, without `format`.
@@ -380,21 +380,21 @@ pub fn use_import_cache_dir(dir: std::path::PathBuf) {
     let _ = IMPORT_CACHE_DIR.set(dir);
 }
 
-pub(super) fn import_cache() -> Option<solidcraft_io::ImportCache> {
+pub(super) fn import_cache() -> Option<orbe_io::ImportCache> {
     if cfg!(target_arch = "wasm32") {
         return None;
     }
     if let Some(dir) = IMPORT_CACHE_DIR.get() {
-        return Some(solidcraft_io::ImportCache::new(dir.clone()));
+        return Some(orbe_io::ImportCache::new(dir.clone()));
     }
-    if let Some(dir) = solidcraft_geom::env::var_os("IMPORT_CACHE_DIR").filter(|dir| !dir.is_empty()) {
-        return Some(solidcraft_io::ImportCache::new(dir.into()));
+    if let Some(dir) = orbe_geom::env::var_os("IMPORT_CACHE_DIR").filter(|dir| !dir.is_empty()) {
+        return Some(orbe_io::ImportCache::new(dir.into()));
     }
     if cfg!(test) {
-        return Some(solidcraft_io::ImportCache::new(std::env::temp_dir().join(format!("solidcraft-test-imports-{}", std::process::id()))));
+        return Some(orbe_io::ImportCache::new(std::env::temp_dir().join(format!("orbe-test-imports-{}", std::process::id()))));
     }
     // The stable per-user data folder is adopted across app-id updates with the other data.
-    crate::recovery::data_dir().map(|dir| solidcraft_io::ImportCache::new(dir.join("imports")))
+    crate::recovery::data_dir().map(|dir| orbe_io::ImportCache::new(dir.join("imports")))
 }
 
 fn clear_import_cache(_: &mut Session, _: &Value) -> Result<Value> {
@@ -474,13 +474,13 @@ pub(crate) fn up_form(v: &Value) -> Option<bool> {
 }
 
 /// `names` as a STEP or IGES file is read with it, `None` for anything that is not a word of it.
-pub(crate) fn names_form(v: &Value) -> Option<solidcraft_io::StepNames> {
-    v.as_str().and_then(solidcraft_io::StepNames::parse)
+pub(crate) fn names_form(v: &Value) -> Option<orbe_io::StepNames> {
+    v.as_str().and_then(orbe_io::StepNames::parse)
 }
 
 /// What `reader` says when it is neither reader, as `step_options` and the command schemas have it.
 pub(crate) const READER_MESSAGE: &str =
-    "`reader` must be \"solidcraft\" (SolidCraft's own STEP and IGES readers) or \"cadmpeg\" (cadmpeg's model read into records)";
+    "`reader` must be \"orbe\" (OrbeCad's own STEP and IGES readers) or \"cadmpeg\" (cadmpeg's model read into records)";
 
 /// What `geometry` says when it is neither choice, as `usd_geometry` and the command schemas have it.
 pub(crate) const GEOMETRY_MESSAGE: &str =
@@ -489,11 +489,11 @@ pub(crate) const GEOMETRY_MESSAGE: &str =
 /// `geometry` for an OpenUSD file: `meshes` (the default, its meshes as mesh bodies) or `exact`
 /// (its B-reps as B-rep bodies and only its other meshes as mesh bodies). Any other file is
 /// refused it.
-fn usd_geometry(p: &Value, path: &str, cmd: &str) -> Result<solidcraft_io::UsdGeometry> {
+fn usd_geometry(p: &Value, path: &str, cmd: &str) -> Result<orbe_io::UsdGeometry> {
     match p.get("geometry") {
-        None | Some(Value::Null) => Ok(solidcraft_io::UsdGeometry::default()),
-        Some(_) if !solidcraft_io::is_usd_path(path) => Err(bad(cmd, "`geometry` applies to OpenUSD files only")),
-        Some(v) => v.as_str().and_then(solidcraft_io::UsdGeometry::parse).ok_or_else(|| bad(cmd, GEOMETRY_MESSAGE)),
+        None | Some(Value::Null) => Ok(orbe_io::UsdGeometry::default()),
+        Some(_) if !orbe_io::is_usd_path(path) => Err(bad(cmd, "`geometry` applies to OpenUSD files only")),
+        Some(v) => v.as_str().and_then(orbe_io::UsdGeometry::parse).ok_or_else(|| bad(cmd, GEOMETRY_MESSAGE)),
     }
 }
 
@@ -503,7 +503,7 @@ struct StepOptions {
     /// `up: "y"`: the file has Y up, so the bodies it brings are turned a quarter turn about X
     /// (Y becomes Z), as the app's "Stand it up" offer does. `z` (the default) keeps the file's axes.
     y_up: bool,
-    names: solidcraft_io::StepNames,
+    names: orbe_io::StepNames,
     /// `folder: true`: an import that brings more than one item gets a `Group #N` history folder
     /// (`import_folder`). `false` (the default) makes none, as before the option.
     folder: bool,
@@ -516,9 +516,9 @@ struct StepOptions {
     flatten: bool,
     /// `reader: "cadmpeg"`: the file is read by cadmpeg into records, a STEP or IGES file by
     /// cadmpeg's STEP or IGES decoder and a FreeCAD or Rhino file's solids straight from cadmpeg's
-    /// model; `solidcraft` (the default) is SolidCraft's own STEP or IGES reader (for FreeCAD and
+    /// model; `orbe` (the default) is OrbeCad's own STEP or IGES reader (for FreeCAD and
     /// Rhino, of the STEP that cadmpeg's writer restates them as).
-    reader: solidcraft_io::StepReader,
+    reader: orbe_io::StepReader,
 }
 
 fn step_options(p: &Value, cmd: &str) -> Result<StepOptions> {
@@ -527,7 +527,7 @@ fn step_options(p: &Value, cmd: &str) -> Result<StepOptions> {
         Some(v) => up_form(v).ok_or_else(|| bad(cmd, UP_MESSAGE))?,
     };
     let names = match p.get("names") {
-        None | Some(Value::Null) => solidcraft_io::StepNames::default(),
+        None | Some(Value::Null) => orbe_io::StepNames::default(),
         Some(v) => names_form(v).ok_or_else(|| bad(cmd, NAMES_MESSAGE))?,
     };
     let folder = match p.get("folder") {
@@ -555,8 +555,8 @@ fn step_options(p: &Value, cmd: &str) -> Result<StepOptions> {
         },
     };
     let reader = match p.get("reader") {
-        None | Some(Value::Null) => solidcraft_io::StepReader::default(),
-        Some(v) => v.as_str().and_then(solidcraft_io::StepReader::parse).ok_or_else(|| bad(cmd, READER_MESSAGE))?,
+        None | Some(Value::Null) => orbe_io::StepReader::default(),
+        Some(v) => v.as_str().and_then(orbe_io::StepReader::parse).ok_or_else(|| bad(cmd, READER_MESSAGE))?,
     };
     Ok(StepOptions { y_up, names, folder, history, flatten: false, reader })
 }
@@ -564,8 +564,8 @@ fn step_options(p: &Value, cmd: &str) -> Result<StepOptions> {
 /// The warning, logged, for a STEP file that may need more memory than the machine can spare,
 /// before it is read (#15588). The file is opened all the same: a valid file is never refused.
 fn memory_warning(path: &str) -> Option<String> {
-    let size = solidcraft_io::vfs::len(path).ok()?;
-    solidcraft_io::limits::memory_warning(path, size)
+    let size = orbe_io::vfs::len(path).ok()?;
+    orbe_io::limits::memory_warning(path, size)
 }
 
 /// Put a [`memory_warning`] first in a reply's `warnings`.
@@ -580,21 +580,21 @@ fn with_memory_warning(mut reply: Value, warning: Option<String>) -> Value {
 }
 
 /// Which way is up in a STEP or IGES file, from the program its header names: `("y", name)` for
-/// an exporter whose files have Y up, `("z", name)` for SolidCraft's own (its STEP and IGES exports both name it), else `None`. Only
+/// an exporter whose files have Y up, `("z", name)` for OrbeCad's own (its STEP and IGES exports both name it), else `None`. Only
 /// SolidWorks is listed as Y up: its STEP and IGES writers are well known to keep that program's
 /// Y-up front view, and its name is in FILE_NAME (originating system, preprocessor version) and
 /// often FILE_DESCRIPTION. Programs we aren't sure of stay unknown, so the file is only offered.
-fn exporter_up(import: &solidcraft_kernel::StepImport) -> Option<(&'static str, &'static str)> {
-    if import.system.trim().starts_with("SolidCraft") {
-        return Some(("z", "SolidCraft"));
+fn exporter_up(import: &orbe_kernel::StepImport) -> Option<(&'static str, &'static str)> {
+    if import.system.trim().starts_with("OrbeCad") {
+        return Some(("z", "OrbeCad"));
     }
     let named = [&import.system, &import.preprocessor, &import.description].iter().any(|h| h.to_ascii_lowercase().contains("solidworks"));
     named.then_some(("y", "SolidWorks"))
 }
 
 /// A quarter turn about X through the origin: a file's Y up becomes Z up.
-fn quarter_turn_x() -> solidcraft_doc::Mat {
-    solidcraft_doc::rigid(solidcore_record::Vec3::ZERO, solidcore_record::Vec3::ZERO, solidcore_record::Vec3::X, std::f64::consts::FRAC_PI_2)
+fn quarter_turn_x() -> orbe_doc::Mat {
+    orbe_doc::rigid(orbecore_record::Vec3::ZERO, orbecore_record::Vec3::ZERO, orbecore_record::Vec3::X, std::f64::consts::FRAC_PI_2)
 }
 
 /// The design state a rebuilt-history insert may change: the document, its evaluated model, and
@@ -602,7 +602,7 @@ fn quarter_turn_x() -> solidcraft_doc::Mat {
 /// the file's solids import into the design exactly as it was.
 struct DesignSnapshot {
     doc: std::sync::Arc<Document>,
-    model: solidcraft_doc::Model,
+    model: orbe_doc::Model,
     revision: u64,
     evaluations: usize,
     active_sketch: Option<u64>,
@@ -638,28 +638,28 @@ impl DesignSnapshot {
 /// building the solids in SMLib, placing, meshing and evaluating them), as
 /// `diagnostics.profile` reports it.
 fn add_step(s: &mut Session, path: &str, name: Option<&str>, options: &StepOptions, keep_link: bool) -> Result<Value> {
-    let profiled = solidcraft_profile::enabled().then(solidcraft_profile::mark);
+    let profiled = orbe_profile::enabled().then(orbe_profile::mark);
     let keep_link = keep_link && !cfg!(target_arch = "wasm32") && super::component_link::is_step_source(path);
     let warning = memory_warning(path);
-    let bytes = solidcraft_io::limits::read(path, solidcraft_io::limits::Kind::Step).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let bytes = orbe_io::limits::read(path, orbe_io::limits::Kind::Step).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let reply = add_step_bytes(s, path, name, options, &bytes, profiled)?;
     if keep_link {
         let (Some(component), Some(feature)) = (reply["component"].as_u64(), reply["feature"].as_u64()) else {
             return Err(EngineError::Other(format!("{path}: the import has no component to link")));
         };
         let names = match options.names {
-            solidcraft_io::StepNames::Auto => "auto",
-            solidcraft_io::StepNames::Solid => "solid",
-            solidcraft_io::StepNames::Product => "product",
-            solidcraft_io::StepNames::Instance => "instance",
+            orbe_io::StepNames::Auto => "auto",
+            orbe_io::StepNames::Solid => "solid",
+            orbe_io::StepNames::Product => "product",
+            orbe_io::StepNames::Instance => "instance",
         };
         s.doc_mut().links.insert(
             component,
-            solidcraft_doc::DesignLink {
+            orbe_doc::DesignLink {
                 path: super::design_link::absolute(std::path::Path::new(path)).to_string_lossy().into_owned(),
                 feature,
                 step_names: Some(names.into()),
-                file_sha256: Some(solidcraft_doc::DesignLink::file_digest(&bytes)),
+                file_sha256: Some(orbe_doc::DesignLink::file_digest(&bytes)),
                 ..Default::default()
             },
         );
@@ -675,11 +675,11 @@ fn add_step_bytes(
     name: Option<&str>,
     options: &StepOptions,
     bytes: &[u8],
-    profiled: Option<solidcraft_profile::Mark>,
+    profiled: Option<orbe_profile::Mark>,
 ) -> Result<Value> {
     let mut not_rebuilt = None;
-    if options.history && solidcraft_io::is_freecad_path(path) {
-        match solidcraft_io::native_cad_design(bytes, path) {
+    if options.history && orbe_io::is_freecad_path(path) {
+        match orbe_io::native_cad_design(bytes, path) {
             // Inserting the rebuilt design can still fail: the target design may be at its
             // feature limit, or a rebuilt feature may not build beside what it holds. The
             // file's solids then come in as before, with the reason, and the design stays as
@@ -697,7 +697,7 @@ fn add_step_bytes(
             Err(why) => not_rebuilt = Some(format!("the feature history was not rebuilt, so the file's solids were imported instead: {why}")),
         }
     }
-    let mut sf = solidcraft_io::step_import_feature_read(bytes, path, options.names, options.reader)
+    let mut sf = orbe_io::step_import_feature_read(bytes, path, options.names, options.reader)
         .map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let freecad_history = not_rebuilt.is_some();
     sf.warnings.splice(0..0, not_rebuilt);
@@ -715,7 +715,7 @@ fn add_step_bytes(
 /// the solids alone.
 fn add_freecad_sketches(s: &mut Session, path: &str, bytes: &[u8], reply: &mut Value) {
     let Some(component) = reply["component"].as_u64() else { return };
-    let warnings = match solidcraft_io::native_cad_sketches(bytes, path) {
+    let warnings = match orbe_io::native_cad_sketches(bytes, path) {
         Err(why) => vec![format!("the file's sketches were not imported: {why}")],
         Ok(design) => {
             let before = DesignSnapshot::of(s);
@@ -742,17 +742,17 @@ fn add_read_step(
     path: &str,
     name: Option<&str>,
     options: &StepOptions,
-    sf: solidcraft_io::StepFeature,
+    sf: orbe_io::StepFeature,
     bytes: &[u8],
-    profiled: Option<solidcraft_profile::Mark>,
+    profiled: Option<orbe_profile::Mark>,
 ) -> Result<Value> {
     // The evaluator already certifies the STEP payload with SHA-256. Reuse that digest only
     // when it is exactly the source bytes (IGES conversion and legacy encodings differ).
-    let unchanged = matches!(&sf.kind, solidcraft_doc::FeatureKind::Import { step, .. } if step.as_bytes() == bytes);
+    let unchanged = matches!(&sf.kind, orbe_doc::FeatureKind::Import { step, .. } if step.as_bytes() == bytes);
     let fname = name.filter(|n| !n.trim().is_empty()).unwrap_or(&sf.name).to_string();
     let cname = import::component_name(path, name);
     let (body_names, tree) = if options.flatten {
-        (solidcraft_io::flat_body_names(&sf.import, &sf.body_names), import::Tree::StepFlat(&sf.import))
+        (orbe_io::flat_body_names(&sf.import, &sf.body_names), import::Tree::StepFlat(&sf.import))
     } else {
         (sf.body_names, import::Tree::Step(&sf.import))
     };
@@ -761,7 +761,7 @@ fn add_read_step(
         .then(|| {
             s.model.state().bodies.iter().filter(|b| b.feature == id).find_map(|b| {
                 b.body.face_sources()?.iter().flatten().find_map(|source| match source {
-                    solidcraft_kernel::FaceSource::Imported { payload_sha256: Some(digest), producer: Some(producer), .. } if *producer == id => {
+                    orbe_kernel::FaceSource::Imported { payload_sha256: Some(digest), producer: Some(producer), .. } if *producer == id => {
                         Some(digest.clone())
                     }
                     _ => None,
@@ -828,11 +828,11 @@ fn next_group_name(doc: &Document) -> String {
 }
 
 /// The options of a STEP `doc.open` that change the imported design, as the import cache keys
-/// them ([`solidcraft_io::ImportCache::key`]).
+/// them ([`orbe_io::ImportCache::key`]).
 fn import_key_options(options: &StepOptions) -> Value {
     let mut key =
         json!({"y_up": options.y_up, "names": format!("{:?}", options.names), "folder": options.folder, "reader": format!("{:?}", options.reader)});
-    if !solidcraft_kernel::heals_tolerance_defects() {
+    if !orbe_kernel::heals_tolerance_defects() {
         key["tolerance_heal"] = json!(false);
     }
     key
@@ -843,23 +843,23 @@ fn import_key_options(options: &StepOptions) -> Value {
 fn open_step(
     path: &str,
     p: &Value,
-    cache: Option<&solidcraft_io::ImportCache>,
-    validation: solidcraft_kernel::Validation,
+    cache: Option<&orbe_io::ImportCache>,
+    validation: orbe_kernel::Validation,
 ) -> Result<(Session, Value)> {
-    let profiled = solidcraft_profile::enabled().then(solidcraft_profile::mark);
+    let profiled = orbe_profile::enabled().then(orbe_profile::mark);
     let options = step_options(p, "doc.open")?;
     let reuse = match p.get("reuse_import") {
         None | Some(Value::Null) => true,
         Some(Value::Bool(reuse)) => *reuse,
         _ => return Err(bad("doc.open", "`reuse_import` must be a boolean")),
     };
-    let cache = cache.filter(|_| reuse && !solidcraft_io::is_native_cad_path(path) && solidcraft_geom::env::var_os("NO_MODEL_CACHE").is_none());
+    let cache = cache.filter(|_| reuse && !orbe_io::is_native_cad_path(path) && orbe_geom::env::var_os("NO_MODEL_CACHE").is_none());
     let warning = memory_warning(path);
-    let bytes = solidcraft_io::limits::read(path, solidcraft_io::limits::Kind::Step).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let bytes = orbe_io::limits::read(path, orbe_io::limits::Kind::Step).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     // Every `doc.open` option that changes the imported design is in the key: a reused import is
     // the one this open asks for. The tolerance heal preference too, named only when it is off
     // (the default on keeps the keys written before it).
-    let key = solidcraft_io::ImportCache::key(&bytes, path, &import_key_options(&options));
+    let key = orbe_io::ImportCache::key(&bytes, path, &import_key_options(&options));
     let stem = std::path::Path::new(path).file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| "Untitled".into());
     if let Some((doc, saved, mut reply)) = cache.and_then(|cache| cache.read(&key)) {
         // The cache holds an import template. A fresh session owns its tracking
@@ -894,13 +894,13 @@ fn open_step(
 
 /// Cache an opened import. While SMLib's check of its parts runs on (after the design shows),
 /// the write waits for it on a thread of its own, so the cached import says what the check found
-/// ([`solidcraft_io::ImportCache::write_after`]).
+/// ([`orbe_io::ImportCache::write_after`]).
 pub(super) fn write_import_cache(
-    cache: &solidcraft_io::ImportCache,
+    cache: &orbe_io::ImportCache,
     key: String,
     doc: &Document,
-    saved: solidcraft_doc::SavedModel,
-    pending: solidcraft_doc::PendingChecks,
+    saved: orbe_doc::SavedModel,
+    pending: orbe_doc::PendingChecks,
     reply: &Value,
 ) {
     if pending.is_empty() {
@@ -918,7 +918,7 @@ fn add_rebuilt(
     path: &str,
     name: Option<&str>,
     options: &StepOptions,
-    design: &solidcraft_io::NativeDesign,
+    design: &orbe_io::NativeDesign,
     bytes: &[u8],
 ) -> Result<Value> {
     let cname = import::component_name(path, name);
@@ -976,37 +976,37 @@ fn add_mesh(
     origin: bool,
     crease_angle: Option<f64>,
 ) -> Result<Value> {
-    let err = |e: solidcraft_io::IoError| EngineError::Other(format!("{path}: {e}"));
-    let gltf = solidcraft_io::is_gltf_path(path);
-    let usd = solidcraft_io::is_usd_path(path);
+    let err = |e: orbe_io::IoError| EngineError::Other(format!("{path}: {e}"));
+    let gltf = orbe_io::is_gltf_path(path);
+    let usd = orbe_io::is_usd_path(path);
     // An OpenUSD file says which axis is up (Y when it says nothing).
     let mut file_y_up = gltf;
     // A mesh file is read up to the limit for STEP and import files, which Preferences raise
     // (#17446, #14548).
-    let bytes = solidcraft_io::limits::read(path, solidcraft_io::limits::Kind::Step).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let bytes = orbe_io::limits::read(path, orbe_io::limits::Kind::Step).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let (mut mf, plan, looks, mut prepared) = if gltf {
         let dir = std::path::Path::new(path).parent().map(std::path::Path::to_path_buf).unwrap_or_default();
         let mut load =
-            |name: &str| solidcraft_io::limits::read(&dir.join(name).to_string_lossy(), solidcraft_io::limits::Kind::Step).map_err(|e| e.to_string());
-        let mut g = solidcraft_io::read_gltf(&bytes, path, &mut load).map_err(err)?;
+            |name: &str| orbe_io::limits::read(&dir.join(name).to_string_lossy(), orbe_io::limits::Kind::Step).map_err(|e| e.to_string());
+        let mut g = orbe_io::read_gltf(&bytes, path, &mut load).map_err(err)?;
         if !import::mesh_plan_fits(&g.plan) {
             g.flatten();
         }
         (g.feature, Some(g.plan), g.looks, None)
     } else if usd {
-        let (mut g, y_up) = solidcraft_io::read_usd(&bytes, path).map_err(err)?;
+        let (mut g, y_up) = orbe_io::read_usd(&bytes, path).map_err(err)?;
         file_y_up = y_up;
         if !import::mesh_plan_fits(&g.plan) {
             g.flatten();
         }
         (g.feature, Some(g.plan), g.looks, None)
     } else {
-        let (feature, prepared) = solidcraft_io::mesh_import_feature_in_prepared(&bytes, path, unit.map_or(1.0, |(_, mm)| mm)).map_err(err)?;
+        let (feature, prepared) = orbe_io::mesh_import_feature_in_prepared(&bytes, path, unit.map_or(1.0, |(_, mm)| mm)).map_err(err)?;
         (feature, None, Vec::new(), prepared)
     };
     drop(bytes);
     if let Some(angle) = crease_angle
-        && let solidcraft_doc::FeatureKind::MeshImport { meshes, .. } = &mut mf.kind
+        && let orbe_doc::FeatureKind::MeshImport { meshes, .. } = &mut mf.kind
     {
         if angle != 0.0 || meshes.iter().any(|mesh| !mesh.corner_normals.is_empty()) {
             // Smoothing or removing authored normals changes the input to the evaluator.
@@ -1089,24 +1089,24 @@ struct ExactInserted {
     stand_up: Option<u64>,
 }
 
-/// Add an OpenUSD file's exact geometry ([`solidcraft_io::UsdGeometry::Exact`]) as an Import
+/// Add an OpenUSD file's exact geometry ([`orbe_io::UsdGeometry::Exact`]) as an Import
 /// feature keeping records, in a new component named after the file, as a FreeCAD or Rhino file
 /// read by cadmpeg comes in: its prims a product tree, a prim placed again another occurrence.
 /// The file says which axis is up (Y when it says nothing), and a Y-up file is turned to Z up
 /// unless `y_up` says otherwise, as its meshes are. With `origin`, the import is moved to the
 /// origin once stood up. Returns `file.insert_step`'s reply.
 fn add_usd_exact(s: &mut Session, path: &str, name: Option<&str>, y_up: Option<bool>, origin: bool) -> Result<Value> {
-    let profiled = solidcraft_profile::enabled().then(solidcraft_profile::mark);
-    let bytes = solidcraft_io::limits::read(path, solidcraft_io::limits::Kind::Step).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-    let (sf, file_y_up) = solidcraft_io::usd_import_feature(&bytes, path, solidcraft_io::StepNames::default())
+    let profiled = orbe_profile::enabled().then(orbe_profile::mark);
+    let bytes = orbe_io::limits::read(path, orbe_io::limits::Kind::Step).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let (sf, file_y_up) = orbe_io::usd_import_feature(&bytes, path, orbe_io::StepNames::default())
         .map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let options = StepOptions {
         y_up: y_up.unwrap_or(file_y_up),
-        names: solidcraft_io::StepNames::default(),
+        names: orbe_io::StepNames::default(),
         folder: false,
         history: false,
         flatten: false,
-        reader: solidcraft_io::StepReader::Cadmpeg,
+        reader: orbe_io::StepReader::Cadmpeg,
     };
     let mut out = add_read_step(s, path, name, &options, sf, &bytes, profiled)?;
     if origin {
@@ -1130,7 +1130,7 @@ fn add_usd_exact(s: &mut Session, path: &str, name: Option<&str>, y_up: Option<b
 fn turn_up(s: &mut Session, placed: &import::Placed) -> Result<Option<u64>> {
     let occ = placed.occurrence.ok_or_else(|| EngineError::Other("the import has no placement to turn".into()))?;
     if let Some(o) = s.doc_mut().occurrences.iter_mut().find(|o| o.id == occ) {
-        o.transform = solidcraft_doc::mat_mul(&quarter_turn_x(), &o.transform);
+        o.transform = orbe_doc::mat_mul(&quarter_turn_x(), &o.transform);
     }
     s.refresh();
     Ok(Some(occ))
@@ -1143,28 +1143,28 @@ fn mesh_up(p: &Value, path: &str, cmd: &str) -> Result<Option<bool>> {
     if p.get("up").is_none_or(Value::is_null) {
         return Ok(None);
     }
-    if !solidcraft_io::is_gltf_path(path) && !solidcraft_io::is_usd_path(path) {
+    if !orbe_io::is_gltf_path(path) && !orbe_io::is_usd_path(path) {
         return Err(bad(cmd, "`up` applies to STEP, IGES, glTF and OpenUSD files only"));
     }
     Ok(Some(step_options(p, cmd)?.y_up))
 }
 
 /// `units` for an STL, OBJ or PLY file: the unit its coordinates are in (one of
-/// `solidcraft_doc::point_cloud::UNITS`, the same as a point cloud's), which they are scaled from
+/// `orbe_doc::point_cloud::UNITS`, the same as a point cloud's), which they are scaled from
 /// to millimetres as the file is read. The design keeps the millimetre mesh and not the unit, so
 /// importing again is how a different unit is tried. A 3MF or glTF file states its own.
 fn mesh_units(p: &Value, path: &str, cmd: &str) -> Result<Option<(&'static str, f64)>> {
-    let names = || solidcraft_doc::point_cloud::UNITS.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", ");
+    let names = || orbe_doc::point_cloud::UNITS.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", ");
     let unit = match p.get("units") {
         None | Some(Value::Null) => return Ok(None),
-        Some(Value::String(u)) => solidcraft_doc::point_cloud::UNITS
+        Some(Value::String(u)) => orbe_doc::point_cloud::UNITS
             .iter()
             .find(|(name, _)| name.eq_ignore_ascii_case(u))
             .map(|(name, mm)| (*name, *mm))
             .ok_or_else(|| bad(cmd, format!("`units` must be one of {} (not `{u}`)", names())))?,
         Some(_) => return Err(bad(cmd, format!("`units` must be one of {}", names()))),
     };
-    if solidcraft_io::is_gltf_path(path) || solidcraft_io::is_usd_path(path) || path.to_ascii_lowercase().ends_with(".3mf") {
+    if orbe_io::is_gltf_path(path) || orbe_io::is_usd_path(path) || path.to_ascii_lowercase().ends_with(".3mf") {
         return Err(bad(cmd, "`units` applies to STL, OBJ and PLY files only: a 3MF, glTF or OpenUSD file states its own"));
     }
     Ok(Some(unit))
@@ -1173,7 +1173,7 @@ fn mesh_units(p: &Value, path: &str, cmd: &str) -> Result<Option<(&'static str, 
 fn insert_mesh(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "file.insert_mesh";
     let path = path_arg(p, cmd)?;
-    if !solidcraft_io::is_mesh_path(path) && !solidcraft_io::is_ply_path(path) {
+    if !orbe_io::is_mesh_path(path) && !orbe_io::is_ply_path(path) {
         return Err(bad(
             cmd,
             "only 3MF, STL, OBJ, PLY, glTF and OpenUSD files (.3mf, .stl, .obj, .ply, .glb, .gltf, .usd, .usda, .usdc, .usdz) can be inserted as meshes",
@@ -1182,7 +1182,7 @@ fn insert_mesh(s: &mut Session, p: &Value) -> Result<Value> {
     let up = mesh_up(p, path, cmd)?;
     let unit = mesh_units(p, path, cmd)?;
     let crease_angle = mesh_crease_angle(p.get("crease_angle_degrees")).map_err(|message| bad(cmd, message))?;
-    if usd_geometry(p, path, cmd)? == solidcraft_io::UsdGeometry::Exact {
+    if usd_geometry(p, path, cmd)? == orbe_io::UsdGeometry::Exact {
         if crease_angle.is_some() {
             return Err(bad(cmd, "`crease_angle_degrees` applies to meshes: with `geometry: \"exact\"` an OpenUSD file's B-reps come in exact"));
         }
@@ -1277,7 +1277,7 @@ fn mesh_origin(p: &Value, cmd: &str) -> Result<bool> {
 fn insert_step(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "file.insert_step";
     let path = path_arg(p, cmd)?;
-    if !solidcraft_io::is_step_path(path) {
+    if !orbe_io::is_step_path(path) {
         return Err(bad(cmd, "only STEP, IGES, FreeCAD and Rhino files (.step, .stp, .igs, .iges, .fcstd, .3dm) can be inserted"));
     }
     let mut options = step_options(p, cmd)?;
@@ -1293,7 +1293,7 @@ fn insert_step(s: &mut Session, p: &Value) -> Result<Value> {
         None | Some(Value::Null) => None,
         Some(m) => {
             let (numbers, names) =
-                super::component::matrix::with_exprs(m, |e| s.doc.eval(e, solidcraft_doc::expr::Kind::Length).map_err(|err| err.to_string()), cmd)?;
+                super::component::matrix::with_exprs(m, |e| s.doc.eval(e, orbe_doc::expr::Kind::Length).map_err(|err| err.to_string()), cmd)?;
             kept = names;
             Some(super::component::matrix::rigid(&numbers, super::component::matrix::tolerance(p, cmd)?, cmd)?)
         }
@@ -1315,21 +1315,21 @@ fn insert_step(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(m) = placement {
         let occ = out["occurrence"].as_u64().ok_or_else(|| EngineError::Other("the import has no placement to move".into()))?;
         if let Some(o) = s.doc_mut().occurrences.iter_mut().find(|o| o.id == occ) {
-            let placed = solidcraft_doc::mat_mul(&m, &o.transform);
-            if !solidcraft_doc::is_placement(&placed) {
+            let placed = orbe_doc::mat_mul(&m, &o.transform);
+            if !orbe_doc::is_placement(&placed) {
                 return Err(bad(cmd, "`matrix` moves the import out of a rigid placement within 1e9 mm"));
             }
             o.transform = placed;
             if kept.iter().any(Option::is_some) {
                 let at = [m[3][0], m[3][1], m[3][2]];
-                o.expressed_moves.push(solidcraft_doc::ExpressedMove {
+                o.expressed_moves.push(orbe_doc::ExpressedMove {
                     translate: kept,
                     at,
-                    frame: solidcraft_doc::IDENTITY,
+                    frame: orbe_doc::IDENTITY,
                     world: false,
                     origin: Default::default(),
                     origin_at: [0.0; 3],
-                    rotation: solidcraft_doc::IDENTITY,
+                    rotation: orbe_doc::IDENTITY,
                     grounded_ok: false,
                 });
             }
@@ -1356,8 +1356,8 @@ fn import_envelope(s: &mut Session, out: &Value) -> Result<String> {
 }
 
 /// The KiCad import options a command's parameters name.
-fn kicad_options(p: &Value, cmd: &str) -> Result<solidcraft_io::KicadOptions> {
-    let mut options = solidcraft_io::KicadOptions::default();
+fn kicad_options(p: &Value, cmd: &str) -> Result<orbe_io::KicadOptions> {
+    let mut options = orbe_io::KicadOptions::default();
     if let Some(v) = p.get("thickness").filter(|v| !v.is_null()) {
         let value = v.as_f64().ok_or_else(|| bad(cmd, "`thickness` must be a finite number"))?;
         if !value.is_finite() || value <= 0.0 || value > 1000.0 {
@@ -1372,11 +1372,11 @@ fn kicad_options(p: &Value, cmd: &str) -> Result<solidcraft_io::KicadOptions> {
     }
     if let Some(v) = p.get("copper").filter(|v| !v.is_null()) {
         options.copper = match v.as_bool() {
-            Some(true) => solidcraft_io::KicadCopper::Mesh,
-            Some(false) => solidcraft_io::KicadCopper::None,
+            Some(true) => orbe_io::KicadCopper::Mesh,
+            Some(false) => orbe_io::KicadCopper::None,
             None => {
                 let name = v.as_str().ok_or_else(|| bad(cmd, "`copper` must be true, false, \"none\", \"overlay\" or \"mesh\""))?;
-                solidcraft_io::KicadCopper::parse(name).ok_or_else(|| bad(cmd, "`copper` must be \"none\", \"overlay\" or \"mesh\""))?
+                orbe_io::KicadCopper::parse(name).ok_or_else(|| bad(cmd, "`copper` must be \"none\", \"overlay\" or \"mesh\""))?
             }
         };
     }
@@ -1385,8 +1385,8 @@ fn kicad_options(p: &Value, cmd: &str) -> Result<solidcraft_io::KicadOptions> {
     }
     if let Some(v) = p.get("representation").or(p.get("mode")).filter(|v| !v.is_null()) {
         let name = v.as_str().ok_or_else(|| bad(cmd, "`representation` must be \"mesh\""))?;
-        options.representation = solidcraft_io::KicadRepresentation::parse(name).ok_or_else(|| bad(cmd, "`representation` must be \"mesh\""))?;
-        if options.representation == solidcraft_io::KicadRepresentation::Brep {
+        options.representation = orbe_io::KicadRepresentation::parse(name).ok_or_else(|| bad(cmd, "`representation` must be \"mesh\""))?;
+        if options.representation == orbe_io::KicadRepresentation::Brep {
             return Err(EngineError::Other("not supported yet: B-rep KiCad imports (choose mesh)".into()));
         }
     }
@@ -1428,7 +1428,7 @@ fn parse_kicad_color(v: &Value) -> Option<[u8; 3]> {
 
 /// The options a KiCad link keeps, as `doc.open` takes them, so the board is read again with the
 /// same ones.
-fn kicad_options_record(options: &solidcraft_io::KicadOptions) -> Value {
+fn kicad_options_record(options: &orbe_io::KicadOptions) -> Value {
     let mut record = json!({
         "components": options.components,
         "copper": options.copper.as_str(),
@@ -1441,7 +1441,7 @@ fn kicad_options_record(options: &solidcraft_io::KicadOptions) -> Value {
         record["color"] = json!(color);
     }
     // The default (a solid board) is left out; a board opened as meshes is read again as meshes.
-    if options.representation == solidcraft_io::KicadRepresentation::Mesh {
+    if options.representation == orbe_io::KicadRepresentation::Mesh {
         record["representation"] = json!("mesh");
     }
     record
@@ -1450,23 +1450,23 @@ fn kicad_options_record(options: &solidcraft_io::KicadOptions) -> Value {
 /// A KiCad board read: its contents, the `.kicad_pcb` it came from, that file's bytes, and the
 /// folders of the models an agent's folders refused.
 struct KicadRead {
-    imported: solidcraft_io::KicadImport,
+    imported: orbe_io::KicadImport,
     board_path: String,
     bytes: Vec<u8>,
     refused: Vec<String>,
 }
 
-fn read_board(path: &str, options: &solidcraft_io::KicadOptions, paths: &KicadPaths) -> Result<KicadRead> {
-    let board_path = solidcraft_io::kicad_board_path(std::path::Path::new(path)).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+fn read_board(path: &str, options: &orbe_io::KicadOptions, paths: &KicadPaths) -> Result<KicadRead> {
+    let board_path = orbe_io::kicad_board_path(std::path::Path::new(path)).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let board_path = board_path.to_string_lossy().into_owned();
     let bytes =
-        solidcraft_io::vfs::read(&board_path, solidcraft_io::MAX_KICAD_BYTES).map_err(|e| EngineError::Other(format!("{board_path}: {e}")))?;
+        orbe_io::vfs::read(&board_path, orbe_io::MAX_KICAD_BYTES).map_err(|e| EngineError::Other(format!("{board_path}: {e}")))?;
     board_from_bytes(board_path, bytes, options, paths)
 }
 
 /// A KiCad board from the `bytes` of the `.kicad_pcb` at `board_path`, already read (and, for a
 /// link, already judged) by the caller: the board file is not opened again.
-fn board_from_bytes(board_path: String, bytes: Vec<u8>, options: &solidcraft_io::KicadOptions, paths: &KicadPaths) -> Result<KicadRead> {
+fn board_from_bytes(board_path: String, bytes: Vec<u8>, options: &orbe_io::KicadOptions, paths: &KicadPaths) -> Result<KicadRead> {
     let model_dir = std::path::Path::new(&board_path).parent().map(std::path::Path::to_path_buf).unwrap_or_default();
     let libraries = paths.libraries();
     let access = KicadModelAccess { board: board_path.as_str(), libraries: &libraries };
@@ -1492,11 +1492,11 @@ fn board_from_bytes(board_path: String, bytes: Vec<u8>, options: &solidcraft_io:
         })
     };
     let imported =
-        solidcraft_io::read_kicad(&bytes, &board_path, options, &mut load).map_err(|e| EngineError::Other(format!("{board_path}: {e}")))?;
+        orbe_io::read_kicad(&bytes, &board_path, options, &mut load).map_err(|e| EngineError::Other(format!("{board_path}: {e}")))?;
     Ok(KicadRead { imported, board_path, bytes, refused: refused_folders.take() })
 }
 
-fn add_kicad(s: &mut Session, path: &str, name: Option<&str>, options: &solidcraft_io::KicadOptions, keep_link: bool) -> Result<Value> {
+fn add_kicad(s: &mut Session, path: &str, name: Option<&str>, options: &orbe_io::KicadOptions, keep_link: bool) -> Result<Value> {
     add_kicad_with(s, path, name, options, keep_link, &KicadPaths::current())
 }
 
@@ -1507,7 +1507,7 @@ fn add_kicad_with(
     s: &mut Session,
     path: &str,
     name: Option<&str>,
-    options: &solidcraft_io::KicadOptions,
+    options: &orbe_io::KicadOptions,
     keep_link: bool,
     paths: &KicadPaths,
 ) -> Result<Value> {
@@ -1533,12 +1533,12 @@ fn add_kicad_with(
     if keep_link {
         s.doc_mut().links.insert(
             placed.component,
-            solidcraft_doc::DesignLink {
+            orbe_doc::DesignLink {
                 path: super::design_link::absolute(std::path::Path::new(&board_path)).to_string_lossy().into_owned(),
                 feature: id,
-                file_sha256: Some(solidcraft_doc::DesignLink::file_digest(&bytes)),
-                importer: Some(solidcraft_doc::LinkImporter {
-                    format: solidcraft_doc::LinkImporter::KICAD.into(),
+                file_sha256: Some(orbe_doc::DesignLink::file_digest(&bytes)),
+                importer: Some(orbe_doc::LinkImporter {
+                    format: orbe_doc::LinkImporter::KICAD.into(),
                     plugin: None,
                     version: None,
                     options: kicad_options_record(options),
@@ -1613,7 +1613,7 @@ pub(super) fn replace_kicad(s: &mut Session, comp: u64, board: &str, bytes: Vec<
                 let folders = refused.iter().map(|f| format!("`{f}`")).collect::<Vec<_>>().join(", ");
                 warnings.push(format!("component models in {folders} are outside the folders this agent may use, so those components have no model"));
             }
-            Ok(KicadReplaced { digest: solidcraft_doc::DesignLink::file_digest(&bytes), warnings })
+            Ok(KicadReplaced { digest: orbe_doc::DesignLink::file_digest(&bytes), warnings })
         }
         Err(e) => {
             before.restore(s);
@@ -1627,7 +1627,7 @@ pub(super) fn replace_kicad(s: &mut Session, comp: u64, board: &str, bytes: Vec<
 fn at_origin(s: &mut Session, placed: &import::Placed, corner: [f64; 2]) {
     let Some(occurrence) = placed.occurrence else { return };
     let shift =
-        solidcraft_doc::rigid(solidcore_record::Vec3::new(-corner[0], -corner[1], 0.0), solidcore_record::Vec3::ZERO, solidcore_record::Vec3::Z, 0.0);
+        orbe_doc::rigid(orbecore_record::Vec3::new(-corner[0], -corner[1], 0.0), orbecore_record::Vec3::ZERO, orbecore_record::Vec3::Z, 0.0);
     if let Some(o) = s.doc_mut().occurrences.iter_mut().find(|o| o.id == occurrence) {
         o.transform = shift;
     }
@@ -1777,7 +1777,7 @@ fn kicad_configured_variables() -> Vec<(String, String)> {
         versions.push((0, 0, root));
         let mut variables: Vec<(String, String)> = Vec::new();
         for (_, _, dir) in versions {
-            let Ok(bytes) = solidcraft_io::vfs::read(&dir.join("kicad_common.json").to_string_lossy(), 16 << 20) else { continue };
+            let Ok(bytes) = orbe_io::vfs::read(&dir.join("kicad_common.json").to_string_lossy(), 16 << 20) else { continue };
             for (key, value) in kicad_variables_of(&bytes) {
                 if !variables.iter().any(|(name, _)| name.eq_ignore_ascii_case(&key)) {
                     variables.push((key, value));
@@ -1808,10 +1808,10 @@ fn kicad_variables_of(bytes: &[u8]) -> Vec<(String, String)> {
 /// KiCad 10 packages have no VRML at all, while a board drawn with older footprints still names
 /// `….wrl` — so a reference to a file that is not here is answered by the model of the same name
 /// in another format we can read, which is what KiCad's own 3D viewer does.
-fn read_kicad_model(path: &str, access: &KicadModelAccess) -> std::io::Result<solidcraft_io::KicadModelFile> {
+fn read_kicad_model(path: &str, access: &KicadModelAccess) -> std::io::Result<orbe_io::KicadModelFile> {
     let named = std::path::Path::new(path);
     let missing = match read_kicad_model_file(named, access) {
-        Ok(bytes) => return Ok(solidcraft_io::KicadModelFile { path: path.to_string(), bytes }),
+        Ok(bytes) => return Ok(orbe_io::KicadModelFile { path: path.to_string(), bytes }),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => error,
         Err(error) => return Err(error),
     };
@@ -1830,7 +1830,7 @@ fn read_kicad_model(path: &str, access: &KicadModelAccess) -> std::io::Result<so
         name.push(other);
         let candidate = dir.join(name);
         if let Ok(bytes) = read_kicad_model_file(&candidate, access) {
-            return Ok(solidcraft_io::KicadModelFile { path: candidate.to_string_lossy().into_owned(), bytes });
+            return Ok(orbe_io::KicadModelFile { path: candidate.to_string_lossy().into_owned(), bytes });
         }
     }
     Err(missing)
@@ -1849,14 +1849,14 @@ const KICAD_MODEL_EXTENSIONS: &[&str] = &["wrl", "wrz", "step", "stp", "stpz"];
 
 fn read_kicad_model_file(path: &std::path::Path, access: &KicadModelAccess) -> std::io::Result<Vec<u8>> {
     let text = path.to_string_lossy();
-    let limit = if solidcraft_io::is_vrml_path(&text) { solidcraft_io::MAX_VRML_BYTES } else { solidcraft_io::MAX_STEP_BYTES };
+    let limit = if orbe_io::is_vrml_path(&text) { orbe_io::MAX_VRML_BYTES } else { orbe_io::MAX_STEP_BYTES };
     // A board names its models; they follow the same rule as any other path a document names,
     // except that a model of KiCad's own 3D library is readable when the agent opened the board:
     // the agent was handed the board, the library is public and read-only, and nothing but model
     // files can be reached that way. Any other folder stays refused (`--allow-path` adds it).
-    match solidcraft_io::vfs::check_design_path(&text, Some(access.board)) {
-        Ok(()) => solidcraft_io::vfs::read(&text, limit),
-        Err(refused) => solidcraft_io::vfs::read_in_library(&text, access.libraries, KICAD_MODEL_EXTENSIONS, limit).unwrap_or(Err(refused)),
+    match orbe_io::vfs::check_design_path(&text, Some(access.board)) {
+        Ok(()) => orbe_io::vfs::read(&text, limit),
+        Err(refused) => orbe_io::vfs::read_in_library(&text, access.libraries, KICAD_MODEL_EXTENSIONS, limit).unwrap_or(Err(refused)),
     }
 }
 
@@ -1928,8 +1928,8 @@ fn open(s: &mut Session, p: &Value) -> Result<Value> {
     if p.get("tab").is_some_and(|v| !v.is_null() && v.as_u64().is_none()) {
         return Err(bad("doc.open", "`tab` must be a whole number, 0 or more"));
     }
-    // A file SolidCraft does not read itself opens with the installed importer that claims its
-    // extension; `format` picks an importer even for a file SolidCraft reads.
+    // A file OrbeCad does not read itself opens with the installed importer that claims its
+    // extension; `format` picks an importer even for a file OrbeCad reads.
     let format = str_(p, "format");
     if format.is_some() || !reads_natively(path) {
         if let Some(importer) = crate::plugin::importer_for(s, path, format)? {
@@ -1939,14 +1939,14 @@ fn open(s: &mut Session, p: &Value) -> Result<Value> {
     } else if p.get("options").is_some_and(|v| !v.is_null()) {
         return Err(bad("doc.open", "`options` applies to files an importer plugin opens"));
     }
-    if !solidcraft_io::is_step_path(path) && p.get("names").is_some_and(|v| !v.is_null()) {
+    if !orbe_io::is_step_path(path) && p.get("names").is_some_and(|v| !v.is_null()) {
         return Err(bad("doc.open", "`names` applies to STEP and IGES files only"));
     }
-    let gltf_or_usd = solidcraft_io::is_gltf_path(path) || solidcraft_io::is_usd_path(path);
-    if !solidcraft_io::is_step_path(path) && !gltf_or_usd && p.get("up").is_some_and(|v| !v.is_null()) {
+    let gltf_or_usd = orbe_io::is_gltf_path(path) || orbe_io::is_usd_path(path);
+    if !orbe_io::is_step_path(path) && !gltf_or_usd && p.get("up").is_some_and(|v| !v.is_null()) {
         return Err(bad("doc.open", "`up` applies to STEP, IGES, glTF and OpenUSD files only"));
     }
-    if !solidcraft_io::is_mesh_path(path) && p.get("origin").is_some_and(|v| !v.is_null()) {
+    if !orbe_io::is_mesh_path(path) && p.get("origin").is_some_and(|v| !v.is_null()) {
         return Err(bad("doc.open", "`origin` applies to 3MF, STL, OBJ and glTF files only"));
     }
     let geometry = usd_geometry(p, path, "doc.open")?;
@@ -1970,7 +1970,7 @@ fn open(s: &mut Session, p: &Value) -> Result<Value> {
             param_warnings: Vec::new(),
         }));
     }
-    if solidcraft_io::is_point_cloud_path(path) {
+    if orbe_io::is_point_cloud_path(path) {
         // A new, unsaved design holding the points.
         let stem = std::path::Path::new(path).file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| "Untitled".into());
         let mut fresh = Session::new(Document::new(&stem));
@@ -1996,10 +1996,10 @@ fn open(s: &mut Session, p: &Value) -> Result<Value> {
             param_warnings: Vec::new(),
         }));
     }
-    if solidcraft_io::is_step_path(path) || solidcraft_io::is_mesh_path(path) || solidcraft_io::is_kicad_path(path) {
+    if orbe_io::is_step_path(path) || orbe_io::is_mesh_path(path) || orbe_io::is_kicad_path(path) {
         // A new, unsaved design holding the file's bodies.
         let stem = std::path::Path::new(path).file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| "Untitled".into());
-        let (mut fresh, r) = if solidcraft_io::is_kicad_path(path) {
+        let (mut fresh, r) = if orbe_io::is_kicad_path(path) {
             // KiCad is read into a fresh design here, as a mesh file is.
             let mut fresh = Session::new(Document::new(&stem));
             fresh.set_validation(s.validation());
@@ -2009,14 +2009,14 @@ fn open(s: &mut Session, p: &Value) -> Result<Value> {
                 super::component_link::allow_linked_file(s, std::path::Path::new(board));
             }
             (fresh, r)
-        } else if solidcraft_io::is_step_path(path) {
+        } else if orbe_io::is_step_path(path) {
             open_step(path, p, import_cache().as_ref(), s.validation())?
         } else {
             let mut fresh = Session::new(Document::new(&stem));
             fresh.set_validation(s.validation());
             // `units` is checked on either route: an OpenUSD file states its own.
             let units = mesh_units(p, path, "doc.open")?;
-            let r = if geometry == solidcraft_io::UsdGeometry::Exact {
+            let r = if geometry == orbe_io::UsdGeometry::Exact {
                 add_usd_exact(&mut fresh, path, None, mesh_up(p, path, "doc.open")?, mesh_origin(p, "doc.open")?)?
             } else {
                 add_mesh(&mut fresh, path, None, mesh_up(p, path, "doc.open")?, units, mesh_origin(p, "doc.open")?, None)?
@@ -2060,7 +2060,7 @@ fn open(s: &mut Session, p: &Value) -> Result<Value> {
     let read_only = bool_(p, "read_only").unwrap_or(false);
     let verify = bool_(p, "verify").unwrap_or(false);
     // Stamped before it is read: a write while it is being read is a change too.
-    let disk = solidcraft_io::design_lock::stamp(path);
+    let disk = orbe_io::design_lock::stamp(path);
     // One reading of the file gives the document, the model (none for a signed file: it is
     // evaluated from its timeline, never from a cache the signature does not cover), the
     // provenance records and the signature check.
@@ -2075,7 +2075,7 @@ fn open(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Whether running `command` with `params` runs an installed importer plugin's code:
 /// `file.import` always does; `doc.open` does for a file an installed, enabled importer opens
-/// (one SolidCraft doesn't read itself, or any file with `format`). Reads manifests only.
+/// (one OrbeCad doesn't read itself, or any file with `format`). Reads manifests only.
 pub fn runs_plugin_importer(s: &Session, command: &str, params: &Value) -> bool {
     if command.eq_ignore_ascii_case("file.import") {
         return true;
@@ -2112,23 +2112,23 @@ pub fn runs_plugin_exporter(s: &Session, command: &str, params: &Value) -> bool 
     }
 }
 
-/// SolidCraft opens this file with its own readers (a design, drawing, CAD, mesh or point cloud file).
+/// OrbeCad opens this file with its own readers (a design, drawing, CAD, mesh or point cloud file).
 fn reads_natively(path: &str) -> bool {
     let extension = std::path::Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
     super::drawing_import_command(path).is_some()
-        || solidcraft_io::is_kicad_path(path)
-        || solidcraft_io::formats::open_extensions(true).iter().any(|e| e.eq_ignore_ascii_case(&extension))
-        || matches!(extension.as_str(), "sc" | "solidcraft" | "json")
+        || orbe_io::is_kicad_path(path)
+        || orbe_io::formats::open_extensions(true).iter().any(|e| e.eq_ignore_ascii_case(&extension))
+        || matches!(extension.as_str(), "sc" | "orbe" | "json")
 }
 
 /// Why a file read as a design could not be: with a design's own extension, what the reader said;
-/// with any other, that SolidCraft does not open that kind of file (#18465). A file of another
+/// with any other, that OrbeCad does not open that kind of file (#18465). A file of another
 /// CAD program reaches the design reader because nothing else claims it, and its words about a
 /// "design container" or an environment resource say nothing of that. An importer plugin can add
 /// support for the format (Preferences › Plugins) (#19238).
 fn unreadable_design(path: &str, reason: &str) -> EngineError {
     let extension = std::path::Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or_default();
-    if matches!(extension.to_ascii_lowercase().as_str(), "sc" | "solidcraft" | "json") {
+    if matches!(extension.to_ascii_lowercase().as_str(), "sc" | "orbe" | "json") {
         return EngineError::Other(format!("{path}: {reason}"));
     }
     let kind = if extension.is_empty() { "this file".to_string() } else { format!(".{extension} files") };
@@ -2138,8 +2138,8 @@ fn unreadable_design(path: &str, reason: &str) -> EngineError {
 }
 
 /// Read the design file at `path` for `doc.open`, under its file's name if it has none of its own.
-fn read_design(s: &mut Session, path: &str, verify: bool) -> Result<solidcraft_io::DesignFile> {
-    let mut file = solidcraft_io::read_design_file_once(path, s.open_preview.take(), verify).map_err(|e| unreadable_design(path, &e.to_string()))?;
+fn read_design(s: &mut Session, path: &str, verify: bool) -> Result<orbe_io::DesignFile> {
+    let mut file = orbe_io::read_design_file_once(path, s.open_preview.take(), verify).map_err(|e| unreadable_design(path, &e.to_string()))?;
     if let Some(stem) = default_name_for(&file.doc.name, path) {
         file.doc.name = stem;
     }
@@ -2153,9 +2153,9 @@ fn opened_design(
     opened: Session,
     path: &str,
     read_only: bool,
-    disk: Option<solidcraft_io::design_lock::FileStamp>,
-    checked: Option<Option<solidcraft_io::ProvenanceReport>>,
-    chain: Option<solidcraft_io::ProvenanceChain>,
+    disk: Option<orbe_io::design_lock::FileStamp>,
+    checked: Option<Option<orbe_io::ProvenanceReport>>,
+    chain: Option<orbe_io::ProvenanceChain>,
     linked: Vec<String>,
 ) -> Result<Value> {
     s.replace_design(opened);
@@ -2173,8 +2173,8 @@ fn opened_design(
         s.mark_saved();
     }
     let errors = s.model.results.iter().filter(|r| r.error.is_some()).count();
-    let now = solidcraft_io::design_lock::now_secs();
-    let open_elsewhere = solidcraft_io::design_lock::held_elsewhere(std::path::Path::new(path), now).map(|lock| OpenElsewhere {
+    let now = orbe_io::design_lock::now_secs();
+    let open_elsewhere = orbe_io::design_lock::held_elsewhere(std::path::Path::new(path), now).map(|lock| OpenElsewhere {
         host: lock.host,
         user: lock.user,
         app: lock.app,
@@ -2324,7 +2324,7 @@ fn rename_design(s: &mut Session, from: &str, to: &str) {
     s.doc_mut().name = to.to_string();
     // An open sketch's entry finds its place in the history by these states' addresses
     // (Finish folds the edit, Cancel checks the history): it follows the renamed copies.
-    let mut renamed: Vec<(*const solidcraft_doc::Document, std::sync::Arc<solidcraft_doc::Document>)> = Vec::new();
+    let mut renamed: Vec<(*const orbe_doc::Document, std::sync::Arc<orbe_doc::Document>)> = Vec::new();
     for snap in s.undo.iter_mut().chain(s.redo.iter_mut()) {
         if snap.doc.name == from {
             let old = std::sync::Arc::as_ptr(&snap.doc);
@@ -2333,7 +2333,7 @@ fn rename_design(s: &mut Session, from: &str, to: &str) {
         }
     }
     if let Some(entry) = s.sketch_entry.as_mut() {
-        let follow = |doc: &mut std::sync::Arc<solidcraft_doc::Document>| match renamed.iter().find(|(old, _)| *old == std::sync::Arc::as_ptr(doc)) {
+        let follow = |doc: &mut std::sync::Arc<orbe_doc::Document>| match renamed.iter().find(|(old, _)| *old == std::sync::Arc::as_ptr(doc)) {
             Some((_, new)) => *doc = new.clone(),
             None if doc.name == from => std::sync::Arc::make_mut(doc).name = to.to_string(),
             None => {}
@@ -2357,16 +2357,16 @@ fn rename_design(s: &mut Session, from: &str, to: &str) {
 /// The kind of file `doc.open` reads `path` as when that is not a design, by its extension. A
 /// design saved under such a name would not open again as the design (#9745).
 fn other_file_kind(path: &str) -> Option<&'static str> {
-    if solidcraft_io::is_step_path(path) {
+    if orbe_io::is_step_path(path) {
         Some("a STEP or other CAD exchange file")
-    } else if solidcraft_io::is_mesh_path(path) {
+    } else if orbe_io::is_mesh_path(path) {
         Some("a mesh")
     } else if super::drawing_import_command(path).is_some() {
         Some("a 2D drawing")
-    } else if solidcraft_io::is_point_cloud_path(path) {
+    } else if orbe_io::is_point_cloud_path(path) {
         Some("a point cloud")
-    } else if solidcraft_io::is_drawing_path(path) {
-        Some("a SolidCraft drawing")
+    } else if orbe_io::is_drawing_path(path) {
+        Some("a OrbeCad drawing")
     } else {
         None
     }
@@ -2377,8 +2377,8 @@ fn other_file_kind(path: &str) -> Option<&'static str> {
 fn check_design_name(cmd: &str, path: &str) -> Result<()> {
     let Some(kind) = other_file_kind(path) else { return Ok(()) };
     let ext = std::path::Path::new(path).extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
-    let export = if solidcraft_io::Format::from_name(&ext).is_ok() { format!(", or write a .{ext} file with file.export") } else { String::new() };
-    Err(bad(cmd, format!("{path}: a .{ext} file opens as {kind}, not as a design; save the design as .{}{export}", solidcraft_io::DESIGN_EXT)))
+    let export = if orbe_io::Format::from_name(&ext).is_ok() { format!(", or write a .{ext} file with file.export") } else { String::new() };
+    Err(bad(cmd, format!("{path}: a .{ext} file opens as {kind}, not as a design; save the design as .{}{export}", orbe_io::DESIGN_EXT)))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2396,7 +2396,7 @@ fn write(
     signing_key: Option<&str>,
 ) -> Result<Value> {
     // A path outside the agent's folders says so first, whatever its name.
-    solidcraft_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
+    orbe_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
     check_design_name(cmd, path)?;
     // A move not captured yet isn't in the document a file holds: refuse, rather than write the
     // file without it and say nothing (#9736). The app asks the Capture Position question first.
@@ -2450,8 +2450,8 @@ fn write_file(
     signing_key: Option<&str>,
 ) -> Result<Value> {
     let compression = match compression {
-        "fast" => solidcraft_io::DesignCompression::Fast,
-        "compact" => solidcraft_io::DesignCompression::Compact,
+        "fast" => orbe_io::DesignCompression::Fast,
+        "compact" => orbe_io::DesignCompression::Compact,
         _ => return Err(bad("file.save", "compression must be fast or compact")),
     };
     write_bytes(s, path, format, compression, preview, cache, sign, signing_key)
@@ -2459,7 +2459,7 @@ fn write_file(
 
 /// Report a requested model cache missing from the file just written. Inspecting the
 /// container directory avoids decoding the large model a second time (#18815). `skip_reason`:
-/// why [`solidcraft_doc::Model::saved_if_checked`] skipped building a cache when the save began
+/// why [`orbe_doc::Model::saved_if_checked`] skipped building a cache when the save began
 /// (taken beforehand, since a background check may have ended since, #20133).
 fn missing_save_cache(
     s: &Session,
@@ -2479,7 +2479,7 @@ fn missing_save_cache(
         "temporary component placements are active (for example an exploded view)".into()
     } else if s.model.state().bodies.is_empty() {
         "there are no evaluated bodies to cache".into()
-    } else if let Some(refusal) = solidcraft_io::take_last_cache_refusal() {
+    } else if let Some(refusal) = orbe_io::take_last_cache_refusal() {
         refusal
     } else if let Some(reason) = skip_reason.or_else(|| s.model.cache_skip_reason(&s.doc)) {
         reason.into()
@@ -2491,7 +2491,7 @@ fn missing_save_cache(
 
 /// A successful save can exceed the opening limit on disk or when its contents are unpacked.
 fn save_limit_warning(bytes: usize, over_expanded_limit: bool) -> Option<String> {
-    let limit = solidcraft_io::limits::max_design_bytes();
+    let limit = orbe_io::limits::max_design_bytes();
     let reason = if bytes > limit {
         format!("Saved, but the design is {} MB, over the {} MB \"Largest file to open\" limit:", bytes >> 20, limit >> 20)
     } else if over_expanded_limit {
@@ -2499,14 +2499,14 @@ fn save_limit_warning(bytes: usize, over_expanded_limit: bool) -> Option<String>
     } else {
         return None;
     };
-    Some(format!("{reason} {}", solidcraft_io::limits::how_to_raise()))
+    Some(format!("{reason} {}", orbe_io::limits::how_to_raise()))
 }
 
 fn write_bytes(
     s: &mut Session,
     path: &str,
     format: &str,
-    compression: solidcraft_io::DesignCompression,
+    compression: orbe_io::DesignCompression,
     preview: bool,
     cache: bool,
     sign: bool,
@@ -2548,18 +2548,18 @@ fn write_bytes(
         // as covering an earlier version instead of the chain being destroyed.
         if format != "container" {
             match format {
-                "json" => solidcraft_io::write_design(&s.design_saved(Some(path))).map_err(|e| EngineError::Other(format!("{path}: {e}")))?,
+                "json" => orbe_io::write_design(&s.design_saved(Some(path))).map_err(|e| EngineError::Other(format!("{path}: {e}")))?,
                 _ => return Err(bad("file.save", "format must be container or json")),
             }
         } else {
             let save =
-                solidcraft_io::ProvenanceSave { source: None, chain: &chain, author: None, tool: Some("SolidCraft"), note: None, created: None };
+                orbe_io::ProvenanceSave { source: None, chain: &chain, author: None, tool: Some("OrbeCad"), note: None, created: None };
             s.design_container_signed(Some(path), compression, preview, cache, &save).map_err(|e| EngineError::Other(format!("{path}: {e}")))?
         }
     } else {
         match format {
             "container" => s.container_bytes(Some(path), compression, preview, cache, None, true)?,
-            "json" => solidcraft_io::write_design(&s.design_saved(Some(path))).map_err(|e| EngineError::Other(format!("{path}: {e}")))?,
+            "json" => orbe_io::write_design(&s.design_saved(Some(path))).map_err(|e| EngineError::Other(format!("{path}: {e}")))?,
             _ => return Err(bad("file.save", "format must be container or json")),
         }
     };
@@ -2569,16 +2569,16 @@ fn write_bytes(
         notes.extend(super::component_link::kept_linked_bodies(s));
     }
     // Cancelled while the design was being prepared (a watched save): nothing is written.
-    if solidcraft_kernel::watch::current().is_some_and(|w| w.cancelled()) {
+    if orbe_kernel::watch::current().is_some_and(|w| w.cancelled()) {
         return Err(EngineError::Other(format!("{path}: save cancelled")));
     }
     // Atomic, keeping the version being replaced as `<file>.bak`; a watched save reports how far
     // the write is and stops on Cancel until the file is replaced.
     let host_save = HOST_SAVE.with(|slot| slot.borrow().as_ref().is_some_and(|save| save.uid == s.uid));
     if !host_save {
-        solidcraft_io::write_atomic(std::path::Path::new(path), &bytes, true).map_err(|e| {
+        orbe_io::write_atomic(std::path::Path::new(path), &bytes, true).map_err(|e| {
             // A refused write already names the file.
-            if solidcraft_io::safe_write::is_write_denied(&e) {
+            if orbe_io::safe_write::is_write_denied(&e) {
                 EngineError::Other(e.to_string())
             } else {
                 EngineError::Other(format!("{path}: {e}"))
@@ -2587,7 +2587,7 @@ fn write_bytes(
     }
     super::component_link::forget_file_digests();
     s.path = Some(path.to_string());
-    s.disk = solidcraft_io::design_lock::stamp(path);
+    s.disk = orbe_io::design_lock::stamp(path);
     s.read_only = false;
     // Inspect the directory once. A save over the opening limit keeps its history for the next save.
     let reader = if format == "container" { DesignContainerReader::from_written_bytes(&bytes).ok() } else { None };
@@ -2607,10 +2607,10 @@ fn write_bytes(
         param_warnings: Vec::new(),
         signature,
     };
-    // A newer SolidCraft's file keeps what this version can't read, and its format number. What
+    // A newer OrbeCad's file keeps what this version can't read, and its format number. What
     // couldn't go back, because the design was changed around it, is said.
     if s.doc.newer_file.is_some() {
-        let mut lost = solidcraft_doc::newer_file::not_kept(&s.doc);
+        let mut lost = orbe_doc::newer_file::not_kept(&s.doc);
         if format == "json" && s.doc.newer_file.as_ref().is_some_and(|file| file.needs_container()) {
             lost.push("the parts of the file beside the design, which plain JSON has no room for: save as .sc to keep them".to_string());
         }
@@ -2646,22 +2646,22 @@ fn write_bytes(
 #[cfg(not(target_arch = "wasm32"))]
 fn write_signed_container(
     s: &Session,
-    chain: &solidcraft_io::ProvenanceChain,
+    chain: &orbe_io::ProvenanceChain,
     path: &str,
-    compression: solidcraft_io::DesignCompression,
+    compression: orbe_io::DesignCompression,
     preview: bool,
     cache: bool,
     signing_key: Option<&str>,
 ) -> Result<std::result::Result<(Vec<u8>, Option<SignedSave>), String>> {
     let Some(gpg) = crate::gpg::Gpg::find() else { return Ok(Err("GnuPG was not found on this computer".to_owned())) };
     let signer = crate::gpg::Signer::new(&gpg, signing_key.map(str::trim).filter(|key| !key.is_empty()));
-    let save = solidcraft_io::ProvenanceSave {
-        source: Some(solidcraft_io::SignatureSource::OpenPgp(&signer)),
+    let save = orbe_io::ProvenanceSave {
+        source: Some(orbe_io::SignatureSource::OpenPgp(&signer)),
         chain,
         author: None,
-        tool: Some("SolidCraft"),
+        tool: Some("OrbeCad"),
         note: None,
-        created: Some(solidcraft_io::design_lock::now_secs()),
+        created: Some(orbe_io::design_lock::now_secs()),
     };
     let bytes = s.design_container_signed(Some(path), compression, preview, cache, &save).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let info = signer.signing_info().ok_or_else(|| EngineError::Other(format!("{path}: GnuPG signed the design but named no key")))?;
@@ -2672,9 +2672,9 @@ fn write_signed_container(
 #[cfg(target_arch = "wasm32")]
 fn write_signed_container(
     _s: &Session,
-    _chain: &solidcraft_io::ProvenanceChain,
+    _chain: &orbe_io::ProvenanceChain,
     _path: &str,
-    _compression: solidcraft_io::DesignCompression,
+    _compression: orbe_io::DesignCompression,
     _preview: bool,
     _cache: bool,
     _signing_key: Option<&str>,
@@ -2688,7 +2688,7 @@ fn verify(s: &mut Session, p: &Value) -> Result<Value> {
         Some(path) if !path.trim().is_empty() => path.to_owned(),
         _ => s.path.clone().ok_or_else(|| bad("file.verify", "the design has no file yet: give a `path`"))?,
     };
-    let report = solidcraft_io::read_design_provenance_file_checked(&path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let report = orbe_io::read_design_provenance_file_checked(&path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     // An explicit file that is not the design in front is checked without replacing the active
     // design's report: a tab must not show another file's verification as its own.
     if s.path.as_deref().is_some_and(|own| super::design_link::same_file(std::path::Path::new(own), std::path::Path::new(&path))) {
@@ -2725,13 +2725,13 @@ fn gpg_keys_result() -> Result<Value> {
 }
 
 /// A provenance report as the UI and scripts read it.
-fn signature_report(report: &solidcraft_io::ProvenanceReport) -> SignatureReport {
+fn signature_report(report: &orbe_io::ProvenanceReport) -> SignatureReport {
     let (status, reason) = match &report.status {
-        solidcraft_io::ProvenanceStatus::Valid => ("valid", None),
-        solidcraft_io::ProvenanceStatus::NotCovered => ("not_covered", None),
-        solidcraft_io::ProvenanceStatus::Invalid(why) => ("invalid", Some(why.clone())),
-        solidcraft_io::ProvenanceStatus::Unsupported(version) => {
-            ("unsupported", Some(format!("a newer SolidCraft wrote this signature (format {version})")))
+        orbe_io::ProvenanceStatus::Valid => ("valid", None),
+        orbe_io::ProvenanceStatus::NotCovered => ("not_covered", None),
+        orbe_io::ProvenanceStatus::Invalid(why) => ("invalid", Some(why.clone())),
+        orbe_io::ProvenanceStatus::Unsupported(version) => {
+            ("unsupported", Some(format!("a newer OrbeCad wrote this signature (format {version})")))
         }
     };
     let records = report
@@ -2739,8 +2739,8 @@ fn signature_report(report: &solidcraft_io::ProvenanceReport) -> SignatureReport
         .iter()
         .map(|record| {
             let (method, key_id, user_id) = match &record.signer {
-                solidcraft_io::ProvenanceSigner::Ed25519 { key_id, .. } => ("ed25519", hex(key_id), None),
-                solidcraft_io::ProvenanceSigner::OpenPgp { fingerprint, user_id } => ("openpgp", fingerprint.clone(), user_id.clone()),
+                orbe_io::ProvenanceSigner::Ed25519 { key_id, .. } => ("ed25519", hex(key_id), None),
+                orbe_io::ProvenanceSigner::OpenPgp { fingerprint, user_id } => ("openpgp", fingerprint.clone(), user_id.clone()),
             };
             SignatureRecord {
                 method: method.to_owned(),
@@ -2798,16 +2798,16 @@ impl Session {
 
     /// Open a design with its file location, resolving component links before history keeps
     /// them. Absolute in-memory targets survive Save As, undo, redo and recovery unchanged.
-    pub fn opened_at(doc: Document, saved: Option<&solidcraft_doc::SavedModel>, path: Option<&str>) -> Self {
-        Self::opened_at_validating(doc, saved, path, solidcraft_kernel::Validation::default())
+    pub fn opened_at(doc: Document, saved: Option<&orbe_doc::SavedModel>, path: Option<&str>) -> Self {
+        Self::opened_at_validating(doc, saved, path, orbe_kernel::Validation::default())
     }
 
     /// [`Self::opened_at`], its features evaluated under `validation` ([`Session::set_validation`]).
     pub fn opened_at_validating(
         doc: Document,
-        saved: Option<&solidcraft_doc::SavedModel>,
+        saved: Option<&orbe_doc::SavedModel>,
         path: Option<&str>,
-        validation: solidcraft_kernel::Validation,
+        validation: orbe_kernel::Validation,
     ) -> Self {
         // A design saved without linked bodies: what could not be read is said by its feature.
         let (opened, warnings) = Self::opened_at_reading(doc, saved, path, validation, super::component_link::LinkedRead::All);
@@ -2822,9 +2822,9 @@ impl Session {
     /// user of the links not read.
     pub(crate) fn opened_at_reading(
         mut doc: Document,
-        saved: Option<&solidcraft_doc::SavedModel>,
+        saved: Option<&orbe_doc::SavedModel>,
         path: Option<&str>,
-        validation: solidcraft_kernel::Validation,
+        validation: orbe_kernel::Validation,
         which: super::component_link::LinkedRead,
     ) -> (Self, Vec<String>) {
         super::component_link::resolve_design_links(&mut doc, path);
@@ -2836,12 +2836,12 @@ impl Session {
     pub(crate) fn located(self, path: Option<&str>) -> Self {
         // A saved design keeps its provenance for the next save to append to, whichever path
         // opened it (the UI, the CLI, recovery, a linked design).
-        let chain = path.and_then(solidcraft_io::read_design_provenance_chain_file);
+        let chain = path.and_then(orbe_io::read_design_provenance_chain_file);
         self.located_with(path, chain)
     }
 
     /// [`Self::located`] with the provenance records `chain` already read with the design.
-    pub(crate) fn located_with(self, path: Option<&str>, chain: Option<solidcraft_io::ProvenanceChain>) -> Self {
+    pub(crate) fn located_with(self, path: Option<&str>, chain: Option<orbe_io::ProvenanceChain>) -> Self {
         let mut session = self;
         session.path = path.map(str::to_owned);
         session.provenance_chain = chain;
@@ -2884,7 +2884,7 @@ impl Session {
                 return true;
             }
             let skip: Option<&[u64]> = match &f.kind {
-                solidcraft_doc::FeatureKind::Import { skip, .. } if !skip.is_empty() => Some(skip.as_slice()),
+                orbe_doc::FeatureKind::Import { skip, .. } if !skip.is_empty() => Some(skip.as_slice()),
                 _ => None,
             };
             for (slot, name) in f.body_names.iter().enumerate() {
@@ -3051,24 +3051,24 @@ impl Session {
     /// saving to it would replace that work (#5467). A file that is gone has not changed.
     pub fn disk_changed(&self) -> bool {
         match (&self.path, &self.disk) {
-            (Some(path), Some(known)) => solidcraft_io::design_lock::changed_since(path, known),
+            (Some(path), Some(known)) => orbe_io::design_lock::changed_since(path, known),
             _ => false,
         }
     }
 
     /// Container bytes for desktop and browser saves. Only already evaluated bodies
     /// and warm meshes are eligible; saving never forces evaluation or tessellation.
-    pub fn design_container(&self, compression: solidcraft_io::DesignCompression, preview: bool, cache: bool) -> solidcraft_io::Result<Vec<u8>> {
+    pub fn design_container(&self, compression: orbe_io::DesignCompression, preview: bool, cache: bool) -> orbe_io::Result<Vec<u8>> {
         self.design_container_at(self.path.as_deref(), compression, preview, cache)
     }
 
     fn design_container_at(
         &self,
         path: Option<&str>,
-        compression: solidcraft_io::DesignCompression,
+        compression: orbe_io::DesignCompression,
         preview: bool,
         cache: bool,
-    ) -> solidcraft_io::Result<Vec<u8>> {
+    ) -> orbe_io::Result<Vec<u8>> {
         self.container_bytes(path, compression, preview, cache, None, false)
     }
 
@@ -3076,23 +3076,23 @@ impl Session {
     pub fn design_container_signed(
         &self,
         path: Option<&str>,
-        compression: solidcraft_io::DesignCompression,
+        compression: orbe_io::DesignCompression,
         preview: bool,
         cache: bool,
-        save: &solidcraft_io::ProvenanceSave<'_>,
-    ) -> solidcraft_io::Result<Vec<u8>> {
+        save: &orbe_io::ProvenanceSave<'_>,
+    ) -> orbe_io::Result<Vec<u8>> {
         self.container_bytes(path, compression, preview, cache, Some(save), true)
     }
 
     fn container_bytes(
         &self,
         path: Option<&str>,
-        compression: solidcraft_io::DesignCompression,
+        compression: orbe_io::DesignCompression,
         preview: bool,
         cache: bool,
-        provenance: Option<&solidcraft_io::ProvenanceSave<'_>>,
+        provenance: Option<&orbe_io::ProvenanceSave<'_>>,
         saving: bool,
-    ) -> solidcraft_io::Result<Vec<u8>> {
+    ) -> orbe_io::Result<Vec<u8>> {
         let design = if saving { self.design_saved(path) } else { self.design_at(path) };
         // The saved model and the thumbnail hold the linked bodies too: a file saved without
         // them has neither, and evaluates when it opens.
@@ -3101,7 +3101,7 @@ impl Session {
         let preview = preview.then(|| saved_preview(self)).flatten();
         let thumbnail = cache.then(|| thumbnail::saved(self)).flatten();
         match provenance {
-            Some(save) => solidcraft_io::write_design_container_with_provenance(
+            Some(save) => orbe_io::write_design_container_with_provenance(
                 &design,
                 compression,
                 preview.as_ref(),
@@ -3114,7 +3114,7 @@ impl Session {
             // copied only when its name (the SHA-256 of its content), length and CRC-32 match what
             // this save writes, so the file reads back the same either way.
             None => match self.reuse_container().as_deref() {
-                Some(bytes) => solidcraft_io::write_design_container_reusing(
+                Some(bytes) => orbe_io::write_design_container_reusing(
                     &design,
                     compression,
                     preview.as_ref(),
@@ -3122,7 +3122,7 @@ impl Session {
                     thumbnail.as_deref(),
                     bytes,
                 ),
-                None => solidcraft_io::write_design_container_with_thumbnail(
+                None => orbe_io::write_design_container_with_thumbnail(
                     &design,
                     compression,
                     preview.as_ref(),
@@ -3141,25 +3141,25 @@ impl Session {
     /// from either. Read here and dropped when the save returns, so nothing is kept between saves.
     fn reuse_container(&self) -> Option<Vec<u8>> {
         let path = self.path.as_deref()?;
-        let imported = self.doc.features.iter().any(|f| matches!(&f.kind, solidcraft_doc::FeatureKind::Import { .. }));
+        let imported = self.doc.features.iter().any(|f| matches!(&f.kind, orbe_doc::FeatureKind::Import { .. }));
         if !imported {
             return None;
         }
         let known = self.disk.as_ref()?;
-        if solidcraft_io::design_lock::changed_since(path, known) {
+        if orbe_io::design_lock::changed_since(path, known) {
             return None;
         }
-        solidcraft_io::read_container_bytes(path)
+        orbe_io::read_container_bytes(path)
     }
 }
 
 /// Whether `nodes` mentions any body slot in the file's product tree.
-fn step_nodes_have_bodies(nodes: &[solidcraft_kernel::StepNode]) -> bool {
+fn step_nodes_have_bodies(nodes: &[orbe_kernel::StepNode]) -> bool {
     nodes.iter().any(|node| !node.bodies.is_empty() || step_nodes_have_bodies(&node.children))
 }
 
 /// Whether any non-skipped body slot in `nodes` is missing or blank in `body_names`.
-fn step_node_has_unpinned_body(nodes: &[solidcraft_kernel::StepNode], skip: &[u64], body_names: &[String]) -> bool {
+fn step_node_has_unpinned_body(nodes: &[orbe_kernel::StepNode], skip: &[u64], body_names: &[String]) -> bool {
     nodes.iter().any(|node| {
         node.bodies.iter().any(|&slot| !skip.contains(&(slot as u64)) && body_names.get(slot).is_none_or(|n| n.trim().is_empty()))
             || step_node_has_unpinned_body(&node.children, skip, body_names)
@@ -3168,8 +3168,8 @@ fn step_node_has_unpinned_body(nodes: &[solidcraft_kernel::StepNode], skip: &[u6
 
 /// Whether a non-suppressed rolled-back feature past the history marker still lacks pinned
 /// `body_names` for bodies it produces (e.g. an import saved with empty `body_names`).
-fn rolled_back_feature_needs_body_names(f: &solidcraft_doc::Feature) -> bool {
-    use solidcraft_doc::{FeatureKind, Operation};
+fn rolled_back_feature_needs_body_names(f: &orbe_doc::Feature) -> bool {
+    use orbe_doc::{FeatureKind, Operation};
     let has_no_names = f.body_names.iter().all(|n| n.trim().is_empty());
     match &f.kind {
         FeatureKind::Import { step, components, skip, records, .. } => {
@@ -3216,16 +3216,16 @@ fn rolled_back_feature_needs_body_names(f: &solidcraft_doc::Feature) -> bool {
 /// The evaluated model a save keeps, so opening need not rebuild it: only the finished evaluation
 /// of `design`, the document saved (no sketch being edited, no uncaptured moves, no feature errors),
 /// and none while an import's SMLib check of its parts still runs: the save does not wait for it
-/// ([`solidcraft_doc::Model::saved_if_checked`], #20133).
-fn saved_geometry(s: &Session, design: &Document) -> Option<solidcraft_doc::SavedModel> {
+/// ([`orbe_doc::Model::saved_if_checked`], #20133).
+fn saved_geometry(s: &Session, design: &Document) -> Option<orbe_doc::SavedModel> {
     if s.active_sketch.is_some() || !s.pending_moves.is_empty() || s.model.state().bodies.is_empty() {
         return None;
     }
     s.model.saved_if_checked(design)
 }
 
-/// [`saved_geometry`] without waiting for the imports' checks ([`solidcraft_doc::Model::saved_now`]).
-pub(super) fn saved_geometry_now(s: &Session, design: &Document) -> Option<(solidcraft_doc::SavedModel, solidcraft_doc::PendingChecks)> {
+/// [`saved_geometry`] without waiting for the imports' checks ([`orbe_doc::Model::saved_now`]).
+pub(super) fn saved_geometry_now(s: &Session, design: &Document) -> Option<(orbe_doc::SavedModel, orbe_doc::PendingChecks)> {
     if s.active_sketch.is_some() || !s.pending_moves.is_empty() || s.model.state().bodies.is_empty() {
         return None;
     }
@@ -3233,7 +3233,7 @@ pub(super) fn saved_geometry_now(s: &Session, design: &Document) -> Option<(soli
 }
 
 /// Cache only warm display geometry. A save never waits for an unevaluated mesh.
-fn saved_preview(s: &Session) -> Option<solidcraft_io::DesignPreview> {
+fn saved_preview(s: &Session) -> Option<orbe_io::DesignPreview> {
     // Nor while a joint drag shows a frame: the world placed for it is not the design's.
     if s.active_sketch.is_some() || !s.pending_moves.is_empty() || !s.drag_moves().is_empty() || s.model.results.iter().any(|r| r.error.is_some()) {
         return None;
@@ -3242,7 +3242,7 @@ fn saved_preview(s: &Session) -> Option<solidcraft_io::DesignPreview> {
     if world.bodies.is_empty() || world.bodies.len() > 1024 {
         return None;
     }
-    let mut preview = solidcraft_io::DesignPreview::default();
+    let mut preview = orbe_io::DesignPreview::default();
     let mut bytes = 0usize;
     let mut triangles = 0usize;
     for body in &world.bodies {
@@ -3259,8 +3259,8 @@ fn saved_preview(s: &Session) -> Option<solidcraft_io::DesignPreview> {
 }
 
 /// `body`'s mesh `mesh`, in the design's coordinates, as mesh data with the body's name and colour.
-pub(super) fn mesh_data(doc: &Document, body: &solidcraft_doc::ModelBody, mesh: &solidcraft_geom::Mesh) -> solidcraft_doc::MeshData {
-    solidcraft_doc::MeshData {
+pub(super) fn mesh_data(doc: &Document, body: &orbe_doc::ModelBody, mesh: &orbe_geom::Mesh) -> orbe_doc::MeshData {
+    orbe_doc::MeshData {
         name: body.name.clone(),
         positions: mesh.positions.iter().flat_map(|p| [p.x, p.y, p.z]).collect(),
         triangles: mesh.triangles.iter().flatten().copied().collect(),
@@ -3312,20 +3312,20 @@ fn save_as(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// A mesh export's `quality`: standard (as every export was) unless asked for (#4747), or one
 /// chord tolerance in mm for every body when `chord` is given (#20393). Both given are refused.
-fn mesh_quality(p: &Value, cmd: &str) -> Result<solidcraft_io::MeshQuality> {
+fn mesh_quality(p: &Value, cmd: &str) -> Result<orbe_io::MeshQuality> {
     let chord = match p.get("chord") {
         None | Some(Value::Null) => None,
-        Some(v) => Some(v.as_f64().and_then(solidcraft_io::MeshQuality::from_chord).ok_or_else(|| {
-            bad(cmd, format!("`chord` must be a number of mm from {} to {}, not {v}", solidcraft_io::MIN_CHORD, solidcraft_io::MAX_CHORD))
+        Some(v) => Some(v.as_f64().and_then(orbe_io::MeshQuality::from_chord).ok_or_else(|| {
+            bad(cmd, format!("`chord` must be a number of mm from {} to {}, not {v}", orbe_io::MIN_CHORD, orbe_io::MAX_CHORD))
         })?),
     };
     match (p.get("quality"), chord) {
         (None | Some(Value::Null), Some(chord)) => Ok(chord),
-        (None | Some(Value::Null), None) => Ok(solidcraft_io::MeshQuality::default()),
+        (None | Some(Value::Null), None) => Ok(orbe_io::MeshQuality::default()),
         (Some(_), Some(_)) => Err(bad(cmd, "give `quality` or `chord`, not both: `chord` sets the tolerance `quality` would")),
         (Some(v), None) => v
             .as_str()
-            .and_then(solidcraft_io::MeshQuality::from_name)
+            .and_then(orbe_io::MeshQuality::from_name)
             .ok_or_else(|| bad(cmd, format!("`quality` must be standard, fine or finest, not {v}"))),
     }
 }
@@ -3355,7 +3355,7 @@ fn component_parts(s: &Session) -> Vec<(String, Vec<String>)> {
     }
     let st = s.model.state();
     let owners = doc.model_body_components(&st);
-    let names = solidcraft_doc::WorldNames::new(doc, &st);
+    let names = orbe_doc::WorldNames::new(doc, &st);
     doc.placements()
         .into_iter()
         .filter(|(comp, _, _)| *comp != 0)
@@ -3375,7 +3375,7 @@ fn export_to(
     format: Format,
     bodies: &[String],
     parts: &[(String, Vec<String>)],
-    quality: solidcraft_io::MeshQuality,
+    quality: orbe_io::MeshQuality,
     hierarchy: bool,
 ) -> Result<Value> {
     if format == Format::Obj {
@@ -3397,14 +3397,14 @@ fn export_to(
         if !bodies.is_empty() {
             return Err(bad(cmd, "design JSON exports the complete document; omit bodies"));
         }
-        solidcraft_io::write_design(&s.design()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?
+        orbe_io::write_design(&s.design()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?
     } else if format == Format::Step && bodies.is_empty() && !s.doc.occurrences.is_empty() {
-        solidcraft_io::step_assembly(&s.doc, &s.doc.painted(&s.model.state()), &name)?
+        orbe_io::step_assembly(&s.doc, &s.doc.painted(&s.model.state()), &name)?
     } else {
         // Bodies carry the colour they are shown in (appearance, material or imported), and the
         // file the design's properties where the format has a place for them.
         let bytes;
-        (bytes, warnings) = solidcraft_io::export_with_parts_noted(
+        (bytes, warnings) = orbe_io::export_with_parts_noted(
             &s.doc.painted(&*s.world_state()?),
             bodies,
             parts,
@@ -3416,7 +3416,7 @@ fn export_to(
         )?;
         bytes
     };
-    solidcraft_io::vfs::write(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    orbe_io::vfs::write(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let skipped = skipped_from_warnings(&warnings);
     let reply =
         ExportResult { path: path.to_string(), bytes: bytes.len(), format: format!("{format:?}"), skipped, warnings, ..ExportResult::default() };
@@ -3477,7 +3477,7 @@ fn write_laid(
     format: Format,
     bodies: &[String],
     parts: &[(String, Vec<String>)],
-    quality: solidcraft_io::MeshQuality,
+    quality: orbe_io::MeshQuality,
 ) -> Result<(usize, print_face::Laid)> {
     let name = std::path::Path::new(path).file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| s.doc.name.clone());
     let mut state = s.doc.painted(&*s.world_state()?);
@@ -3485,9 +3485,9 @@ fn write_laid(
     let thumbnail = export_thumbnail(s, format, bodies);
     let mut laid = laid;
     let (bytes, notes) =
-        solidcraft_io::export_with_parts_noted(&state, bodies, parts, format, &name, &s.doc.metadata, quality, thumbnail.as_deref())?;
+        orbe_io::export_with_parts_noted(&state, bodies, parts, format, &name, &s.doc.metadata, quality, thumbnail.as_deref())?;
     laid.warnings.extend(notes);
-    solidcraft_io::vfs::write(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    orbe_io::vfs::write(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     Ok((bytes.len(), laid))
 }
 
@@ -3499,7 +3499,7 @@ fn export_laid(
     format: Format,
     bodies: &[String],
     parts: &[(String, Vec<String>)],
-    quality: solidcraft_io::MeshQuality,
+    quality: orbe_io::MeshQuality,
 ) -> Result<Value> {
     let (bytes, laid) = write_laid(s, path, format, bodies, parts, quality)?;
     let skipped = skipped_from_warnings(&laid.warnings);
@@ -3523,7 +3523,7 @@ fn export_laid_to(
     format: Format,
     bodies: &[String],
     parts: &[(String, Vec<String>)],
-    quality: solidcraft_io::MeshQuality,
+    quality: orbe_io::MeshQuality,
 ) -> Result<Value> {
     let (bytes, laid) = write_laid(s, path, format, bodies, parts, quality)?;
     let reply = SaveMeshResult {
@@ -3543,7 +3543,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "file.export";
     let path = path_arg(p, cmd)?;
     // An installed exporter id takes precedence over native file-name formats such as `part.step`.
-    // Without a named format, only extensions SolidCraft does not write go to a plugin.
+    // Without a named format, only extensions OrbeCad does not write go to a plugin.
     let named = str_(p, "format");
     let exporter = match named {
         Some(format) if format.contains('.') => crate::plugin::exporters(s).into_iter().find(|e| e.id == format),
@@ -3562,7 +3562,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     if format == Format::Usd
         && let Some(f) = str_(p, "format")
         && !f.eq_ignore_ascii_case("usd")
-        && solidcraft_io::is_usd_path(path)
+        && orbe_io::is_usd_path(path)
         && usd_encoding(f) != usd_encoding(path)
     {
         return Err(bad("file.export", format!("`format: {f}` disagrees with the path's extension, which picks the OpenUSD encoding")));
@@ -3597,7 +3597,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         }
     };
     let exact_brep = usd_flag("exact_brep")?;
-    // STEP and IGES: SolidCraft's own writer unless `writer: cadmpeg` asks for cadmpeg's.
+    // STEP and IGES: OrbeCad's own writer unless `writer: cadmpeg` asks for cadmpeg's.
     let writer = crate::schema::file::export_writer(p.get("writer"), format).map_err(|e| bad(cmd, e))?;
     if writer == Some(crate::schema::file::ExportWriter::Cadmpeg) {
         lay_on_print_faces(p, cmd, format)?;
@@ -3641,7 +3641,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// `hierarchy` (GLB only, not read for the other formats): true, the default, writes each
 /// occurrence as a named node holding its part's bodies; false writes every body under the root
-/// in world coordinates, as SolidCraft 0.40 did.
+/// in world coordinates, as OrbeCad 0.40 did.
 fn hierarchy(p: &Value, cmd: &str, format: Format) -> Result<bool> {
     match p.get("hierarchy") {
         _ if format != Format::Glb => Ok(true),
@@ -3655,7 +3655,7 @@ fn hierarchy(p: &Value, cmd: &str, format: Format) -> Result<bool> {
 fn export_with_plugin(s: &mut Session, cmd: &str, path: &str, exporter: &crate::plugin::FormatSlot, p: &Value) -> Result<Value> {
     for key in ["bodies", "quality", "chord", "objects", "lay_on_print_faces", "mesh_prefix", "effort", "velocity"] {
         if p.get(key).is_some_and(|v| !v.is_null()) {
-            return Err(bad(cmd, format!("`{key}` is for SolidCraft's own formats; an exporter plugin writes the whole design with its `options`")));
+            return Err(bad(cmd, format!("`{key}` is for OrbeCad's own formats; an exporter plugin writes the whole design with its `options`")));
         }
     }
     let options = p.get("options").filter(|o| !o.is_null()).cloned().unwrap_or_else(|| json!({}));
@@ -3666,7 +3666,7 @@ fn export_with_plugin(s: &mut Session, cmd: &str, path: &str, exporter: &crate::
 fn export_step(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "file.export_step";
     let path = path_arg(p, cmd)?;
-    export_to(s, cmd, path, Format::Step, &string_list(cmd, p, "bodies")?, &[], solidcraft_io::MeshQuality::default(), true)
+    export_to(s, cmd, path, Format::Step, &string_list(cmd, p, "bodies")?, &[], orbe_io::MeshQuality::default(), true)
 }
 
 fn export_stl(s: &mut Session, p: &Value) -> Result<Value> {
@@ -3706,12 +3706,12 @@ fn stl_solids(p: &Value, cmd: &str, format: Format) -> Result<bool> {
 /// The ASCII STL export with `solids: face` (docs/formats/stl-face-solids.md): one named solid for
 /// each B-rep face, from the same mesh as the plain STL export. With `lay` each body with a print
 /// face is laid on it, as [`write_laid`] does.
-fn export_face_solids(s: &Session, path: &str, bodies: &[String], quality: solidcraft_io::MeshQuality, lay: bool) -> Result<Value> {
-    solidcraft_io::vfs::check(path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+fn export_face_solids(s: &Session, path: &str, bodies: &[String], quality: orbe_io::MeshQuality, lay: bool) -> Result<Value> {
+    orbe_io::vfs::check(path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let mut state = s.doc.painted(&*s.world_state()?);
     let laid = if lay { print_face::lay_on_print_faces(s, &mut state, bodies, &[]) } else { print_face::Laid::default() };
-    let (bytes, notes) = solidcraft_io::export_stl_face_solids(&state, bodies, quality)?;
-    solidcraft_io::vfs::write(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let (bytes, notes) = orbe_io::export_stl_face_solids(&state, bodies, quality)?;
+    orbe_io::vfs::write(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let mut warnings = laid.warnings;
     warnings.extend(notes);
     let skipped = skipped_from_warnings(&warnings);
@@ -3767,21 +3767,21 @@ fn export_sdf_cmd(s: &mut Session, p: &Value) -> Result<Value> {
 /// The OBJ export: the mesh file and the material library beside it, with the colours of the
 /// bodies. Every path is checked before anything is written; the library goes first and the
 /// mesh file last, so a mesh file never names a library that is not there.
-fn export_obj(s: &Session, path: &str, bodies: &[String], quality: solidcraft_io::MeshQuality) -> Result<Value> {
+fn export_obj(s: &Session, path: &str, bodies: &[String], quality: orbe_io::MeshQuality) -> Result<Value> {
     let mtl_path = std::path::Path::new(path).with_extension("mtl");
     let mtl_name = mtl_path.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| String::from("model.mtl"));
-    let files = solidcraft_io::export_obj(&s.doc.painted(&*s.world_state()?), bodies, &mtl_name, quality)?;
+    let files = orbe_io::export_obj(&s.doc.painted(&*s.world_state()?), bodies, &mtl_name, quality)?;
     let mut targets: Vec<(String, &[u8])> = Vec::new();
     if !files.mtl.is_empty() {
         targets.push((mtl_path.to_string_lossy().to_string(), files.mtl.as_bytes()));
     }
     targets.push((path.to_string(), files.obj.as_bytes()));
     for (t, _) in &targets {
-        solidcraft_io::vfs::check(t).map_err(|e| EngineError::Other(format!("{t}: {e}")))?;
+        orbe_io::vfs::check(t).map_err(|e| EngineError::Other(format!("{t}: {e}")))?;
     }
     let mut written: Vec<String> = Vec::new();
     for (t, bytes) in &targets {
-        if let Err(e) = solidcraft_io::vfs::write(t, bytes) {
+        if let Err(e) = orbe_io::vfs::write(t, bytes) {
             let before = if written.is_empty() { "none".to_string() } else { written.join(", ") };
             return Err(EngineError::Other(format!("{t}: {e} (this file may be incomplete; written before it: {before})")));
         }
@@ -3805,8 +3805,8 @@ fn export_obj(s: &Session, path: &str, bodies: &[String], quality: solidcraft_io
 /// a render setup gives a body is written as glTF transmission (#5296). A body a render setup
 /// gives an image texture is refused: the file has no place for it, and writing the body without
 /// it would show it wrongly.
-fn export_glb(s: &Session, cmd: &str, path: &str, bodies: &[String], quality: solidcraft_io::MeshQuality, hierarchy: bool) -> Result<Value> {
-    solidcraft_io::vfs::check(path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+fn export_glb(s: &Session, cmd: &str, path: &str, bodies: &[String], quality: orbe_io::MeshQuality, hierarchy: bool) -> Result<Value> {
+    orbe_io::vfs::check(path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let name = std::path::Path::new(path).file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| s.doc.name.clone());
     let world = s.world_state()?;
     let textured = super::render::textured_bodies(s, cmd)?;
@@ -3837,8 +3837,8 @@ fn export_glb(s: &Session, cmd: &str, path: &str, bodies: &[String], quality: so
         moved = d;
         &moved
     };
-    let bytes = solidcraft_io::export_glb(doc, &s.model.state(), &world, bodies, &name, &solidcraft_io::GlbOptions { quality, hierarchy, glass })?;
-    solidcraft_io::write_atomic(std::path::Path::new(path), &bytes, false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let bytes = orbe_io::export_glb(doc, &s.model.state(), &world, bodies, &name, &orbe_io::GlbOptions { quality, hierarchy, glass })?;
+    orbe_io::write_atomic(std::path::Path::new(path), &bytes, false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     Ok(json!({"path": path, "bytes": bytes.len(), "format": format!("{:?}", Format::Glb)}))
 }
 
@@ -3847,14 +3847,14 @@ fn export_glb(s: &Session, cmd: &str, path: &str, bodies: &[String], quality: so
 struct ShownDecal {
     name: String,
     component: u64,
-    corners: [solidcore_record::Vec3; 4],
+    corners: [orbecore_record::Vec3; 4],
     image: Vec<u8>,
 }
 
 /// The images the design shows, canvases and decals alike, for an export. A hidden image is left
 /// out; one that can't be placed or whose image is damaged is left out with a warning; one whose
 /// sketch can't place it is written where its own centre, width and angle do, with a warning.
-fn shown_decals(doc: &solidcraft_doc::Document, st: &solidcraft_doc::ModelState, warnings: &mut Vec<String>) -> Vec<ShownDecal> {
+fn shown_decals(doc: &orbe_doc::Document, st: &orbe_doc::ModelState, warnings: &mut Vec<String>) -> Vec<ShownDecal> {
     let (vals, _) = doc.param_values();
     let mut decals = Vec::new();
     for c in doc.canvases.iter().filter(|c| c.visible) {
@@ -3876,7 +3876,7 @@ fn shown_decals(doc: &solidcraft_doc::Document, st: &solidcraft_doc::ModelState,
             warnings.push(format!("decal `{}`: {e}: exported where its own centre, width and angle place it", c.name));
         }
         if c.opacity < 1.0 {
-            warnings.push(format!("decal `{}` is partly transparent in SolidCraft: exported opaque", c.name));
+            warnings.push(format!("decal `{}` is partly transparent in OrbeCad: exported opaque", c.name));
         }
         decals.push(ShownDecal { name: c.name.clone(), component: c.component, corners, image });
     }
@@ -3894,35 +3894,35 @@ struct CadmpegChoices<'a> {
 }
 
 /// The design's shown decals for an OpenUSD export, each in its component's frame and the world.
-fn usd_decals(doc: &solidcraft_doc::Document, st: &solidcraft_doc::ModelState, warnings: &mut Vec<String>) -> Vec<solidcraft_io::DecalPlan> {
+fn usd_decals(doc: &orbe_doc::Document, st: &orbe_doc::ModelState, warnings: &mut Vec<String>) -> Vec<orbe_io::DecalPlan> {
     let mut decals = Vec::new();
     for d in shown_decals(doc, st, warnings) {
-        let Ok(to_component) = solidcraft_kernel::affine::inverse(&doc.component_transform(d.component)) else {
+        let Ok(to_component) = orbe_kernel::affine::inverse(&doc.component_transform(d.component)) else {
             warnings.push(format!("decal `{}`: its component's placement is degenerate: left out", d.name));
             continue;
         };
         let world = d.corners.map(|p| [p.x, p.y, p.z]);
-        let local = world.map(|p| solidcraft_kernel::affine::apply_point(&to_component, p));
-        let sha256 = solidcraft_doc::render_resources::HdrId::of(&d.image).to_string();
-        let image = solidcraft_io::SurfaceMap { sha256, bytes: std::sync::Arc::from(d.image) };
-        decals.push(solidcraft_io::DecalPlan { name: d.name, component: d.component, local, world, image });
+        let local = world.map(|p| orbe_kernel::affine::apply_point(&to_component, p));
+        let sha256 = orbe_doc::render_resources::HdrId::of(&d.image).to_string();
+        let image = orbe_io::SurfaceMap { sha256, bytes: std::sync::Arc::from(d.image) };
+        decals.push(orbe_io::DecalPlan { name: d.name, component: d.component, local, world, image });
     }
     decals
 }
 
 /// The design's shown decals for a URDF export, each in its component's frame.
-fn urdf_decals(doc: &solidcraft_doc::Document, st: &solidcraft_doc::ModelState, warnings: &mut Vec<String>) -> Vec<solidcraft_io::urdf::UrdfDecal> {
+fn urdf_decals(doc: &orbe_doc::Document, st: &orbe_doc::ModelState, warnings: &mut Vec<String>) -> Vec<orbe_io::urdf::UrdfDecal> {
     let mut decals = Vec::new();
     for d in shown_decals(doc, st, warnings) {
-        let Ok(to_component) = solidcraft_kernel::affine::inverse(&doc.component_transform(d.component)) else {
+        let Ok(to_component) = orbe_kernel::affine::inverse(&doc.component_transform(d.component)) else {
             warnings.push(format!("decal `{}`: its component's placement is degenerate: left out", d.name));
             continue;
         };
         let corners = d.corners.map(|p| {
-            let [x, y, z] = solidcraft_kernel::affine::apply_point(&to_component, [p.x, p.y, p.z]);
-            solidcore_record::Vec3::new(x, y, z)
+            let [x, y, z] = orbe_kernel::affine::apply_point(&to_component, [p.x, p.y, p.z]);
+            orbecore_record::Vec3::new(x, y, z)
         });
-        decals.push(solidcraft_io::urdf::UrdfDecal { name: d.name, component: d.component, corners, image: d.image });
+        decals.push(orbe_io::urdf::UrdfDecal { name: d.name, component: d.component, corners, image: d.image });
     }
     decals
 }
@@ -3956,16 +3956,16 @@ fn export_sdf(s: &Session, cmd: &str, path: &str, p: &Value) -> Result<Value> {
     let quality = mesh_quality(p, cmd)?;
     let bodies = string_list(cmd, p, "bodies")?;
     let st = s.model.state();
-    let world = solidcraft_doc::world_state(&s.doc, &st)?;
+    let world = orbe_doc::world_state(&s.doc, &st)?;
     let mut warnings = Vec::new();
     if !s.uncaptured_moves().is_empty() {
         warnings.push("components moved but not captured are exported where the design places them".to_string());
     }
     let decals = shown_decals(&s.doc, &st, &mut warnings)
         .into_iter()
-        .map(|d| solidcraft_io::SdfDecal { name: d.name, corners: d.corners, image: d.image })
+        .map(|d| orbe_io::SdfDecal { name: d.name, corners: d.corners, image: d.image })
         .collect();
-    let options = solidcraft_io::SdfOptions {
+    let options = orbe_io::SdfOptions {
         name: name.clone(),
         is_static,
         model_uris,
@@ -3973,24 +3973,24 @@ fn export_sdf(s: &Session, cmd: &str, path: &str, p: &Value) -> Result<Value> {
         quality,
         bodies,
         decals,
-        description: format!("Exported by SolidCraft from the design {}", s.doc.name),
+        description: format!("Exported by OrbeCad from the design {}", s.doc.name),
     };
-    let pkg = solidcraft_io::sdf_model(&s.doc, &s.doc.painted(&world), &options)?;
+    let pkg = orbe_io::sdf_model(&s.doc, &s.doc.painted(&world), &options)?;
     warnings.extend(pkg.warnings);
     let dir = folder.to_string_lossy().to_string();
-    if solidcraft_io::vfs::is_file(&dir) {
+    if orbe_io::vfs::is_file(&dir) {
         return Err(bad(cmd, format!("{dir} is a file: the model is written as a folder")));
     }
     let targets: Vec<(String, &[u8])> = pkg.files.iter().map(|(n, b)| (folder.join(n).to_string_lossy().to_string(), b.as_slice())).collect();
     for t in std::iter::once(&dir).chain(targets.iter().map(|(t, _)| t)) {
-        solidcraft_io::vfs::check_new(t).map_err(|e| EngineError::Other(format!("{t}: {e}")))?;
+        orbe_io::vfs::check_new(t).map_err(|e| EngineError::Other(format!("{t}: {e}")))?;
     }
     // Missing folders above the model folder are made too: checked as a new destination, as the
     // files were above, so an allowed folder's new subfolders are in scope.
-    solidcraft_io::vfs::create_new_dir_all(&dir).map_err(|e| EngineError::Other(format!("{dir}: {e}")))?;
+    orbe_io::vfs::create_new_dir_all(&dir).map_err(|e| EngineError::Other(format!("{dir}: {e}")))?;
     let mut written: Vec<String> = Vec::new();
     for (t, bytes) in &targets {
-        if let Err(e) = solidcraft_io::vfs::write(t, bytes) {
+        if let Err(e) = orbe_io::vfs::write(t, bytes) {
             let before = if written.is_empty() { "none".to_string() } else { written.join(", ") };
             return Err(EngineError::Other(format!("{t}: {e} (this file may be incomplete; written before it: {before})")));
         }
@@ -4040,12 +4040,12 @@ fn export_cadmpeg(
     cmd: &str,
     path: &str,
     bodies: &[String],
-    quality: solidcraft_io::MeshQuality,
+    quality: orbe_io::MeshQuality,
     format: Format,
     choices: CadmpegChoices<'_>,
 ) -> Result<Value> {
     let CadmpegChoices { physics, setup, images, meshes_only } = choices;
-    solidcraft_io::vfs::check(path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    orbe_io::vfs::check(path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let world = s.world_state()?;
     // The placements the world has, uncaptured moves included, so the assembly is written where
     // the design shows it, as chosen bodies are; with physics written, as URDF has them, a
@@ -4054,10 +4054,10 @@ fn export_cadmpeg(
     // rigid) is written where the design shows it, and says nothing of joints.
     let jointed = if physics { Some(jointed_document(s)) } else { None };
     let (doc, held) = match jointed {
-        Some((doc, held)) if solidcraft_io::CadmpegOptions::physics_fits(&doc, bodies) => (doc, held),
+        Some((doc, held)) if orbe_io::CadmpegOptions::physics_fits(&doc, bodies) => (doc, held),
         _ => (s.placed_document(), Vec::new()),
     };
-    let hidden = solidcraft_io::Hidden {
+    let hidden = orbe_io::Hidden {
         bodies: world.bodies.iter().filter(|b| !s.body_visible(&b.name)).map(|b| b.name.clone()).collect(),
         placements: s.visibility.hidden_occurrences.clone(),
     };
@@ -4070,9 +4070,9 @@ fn export_cadmpeg(
         None => (Vec::new(), Vec::new()),
     };
     let decals = if images { usd_decals(&doc, &s.model.state(), &mut warnings) } else { Vec::new() };
-    let options = solidcraft_io::CadmpegOptions { hidden, physics, surfaces, decals, optics, meshes_only };
+    let options = orbe_io::CadmpegOptions { hidden, physics, surfaces, decals, optics, meshes_only };
     let (bytes, written) =
-        solidcraft_io::cadmpeg_export(&doc, &s.model.state(), &world, bodies, &options, path, quality, format).map_err(EngineError::Other)?;
+        orbe_io::cadmpeg_export(&doc, &s.model.state(), &world, bodies, &options, path, quality, format).map_err(EngineError::Other)?;
     warnings.extend(written);
     warnings.extend(held.iter().map(|name| held_warning(name)));
     let label = match format {
@@ -4096,7 +4096,7 @@ fn export_cadmpeg(
             }
         }
     }
-    solidcraft_io::write_atomic(std::path::Path::new(path), &bytes, false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    orbe_io::write_atomic(std::path::Path::new(path), &bytes, false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let reply = ExportResult { path: path.to_string(), bytes: bytes.len(), format: format!("{format:?}"), warnings, ..ExportResult::default() };
     serde_json::to_value(reply).map_err(|e| EngineError::Other(e.to_string()))
 }
@@ -4104,12 +4104,12 @@ fn export_cadmpeg(
 /// The design with its uncaptured moves (not the exploded view, which is shown only), except
 /// for the occurrences the joint solver places: it puts them back as soon as a joint moves, so
 /// they stay where their joints place them. With the names of those left so.
-fn jointed_document(s: &Session) -> (std::borrow::Cow<'_, solidcraft_doc::Document>, Vec<String>) {
+fn jointed_document(s: &Session) -> (std::borrow::Cow<'_, orbe_doc::Document>, Vec<String>) {
     let moves = s.uncaptured_moves();
     if moves.is_empty() {
         return (std::borrow::Cow::Borrowed(&*s.doc), Vec::new());
     }
-    let placed = solidcraft_doc::joints::solve(&s.doc, &s.model.state()).world;
+    let placed = orbe_doc::joints::solve(&s.doc, &s.model.state()).world;
     let mut held = Vec::new();
     let mut doc = (*s.doc).clone();
     for o in &mut doc.occurrences {
@@ -4129,11 +4129,11 @@ fn write_package(path: &str, meshes: &[(String, Vec<u8>)], main: &[u8]) -> Resul
     let mut targets: Vec<(String, &[u8])> = meshes.iter().map(|(n, b)| (dir.join(n).to_string_lossy().to_string(), b.as_slice())).collect();
     targets.push((path.to_string(), main));
     for (t, _) in &targets {
-        solidcraft_io::vfs::check(t).map_err(|e| EngineError::Other(format!("{t}: {e}")))?;
+        orbe_io::vfs::check(t).map_err(|e| EngineError::Other(format!("{t}: {e}")))?;
     }
     let mut written: Vec<String> = Vec::new();
     for (t, bytes) in &targets {
-        if let Err(e) = solidcraft_io::vfs::write(t, bytes) {
+        if let Err(e) = orbe_io::vfs::write(t, bytes) {
             let before = if written.is_empty() { "none".to_string() } else { written.join(", ") };
             return Err(EngineError::Other(format!("{t}: {e} (this file may be incomplete; written before it: {before})")));
         }
@@ -4215,7 +4215,7 @@ fn export_urdf(s: &Session, cmd: &str, path: &str, p: &Value) -> Result<Value> {
     };
     // `io::urdf` refuses a prefix XML cannot hold.
     let mesh_prefix = str_(p, "mesh_prefix").unwrap_or("").to_string();
-    let mut options = solidcraft_io::UrdfOptions {
+    let mut options = orbe_io::UrdfOptions {
         mesh_prefix,
         effort: positive("effort")?,
         velocity: positive("velocity")?,
@@ -4243,7 +4243,7 @@ fn export_urdf(s: &Session, cmd: &str, path: &str, p: &Value) -> Result<Value> {
     if images {
         options.decals = urdf_decals(&doc, &st, &mut decal_warnings);
     }
-    let mut pkg = solidcraft_io::urdf(&doc, &doc.painted(&st), &stem, &options)?;
+    let mut pkg = orbe_io::urdf(&doc, &doc.painted(&st), &stem, &options)?;
     pkg.warnings.extend(decal_warnings);
     pkg.warnings.extend(held.iter().map(|name| held_warning(name)));
     let dir = file.parent().unwrap_or(std::path::Path::new(""));
@@ -4259,15 +4259,15 @@ fn export_urdf(s: &Session, cmd: &str, path: &str, p: &Value) -> Result<Value> {
         pkg.meshes.iter().map(|(n, b)| (folder.join(format!("{name_start}{n}")).to_string_lossy().to_string(), b.as_slice())).collect();
     targets.push((path.to_string(), pkg.xml.as_bytes()));
     for (t, _) in &targets {
-        solidcraft_io::vfs::check(t).map_err(|e| EngineError::Other(format!("{t}: {e}")))?;
+        orbe_io::vfs::check(t).map_err(|e| EngineError::Other(format!("{t}: {e}")))?;
     }
     if folder != dir && !pkg.meshes.is_empty() {
         let at = folder.to_string_lossy();
-        solidcraft_io::vfs::create_dir_all(&at).map_err(|e| EngineError::Other(format!("{at}: {e}")))?;
+        orbe_io::vfs::create_dir_all(&at).map_err(|e| EngineError::Other(format!("{at}: {e}")))?;
     }
     let mut written: Vec<String> = Vec::new();
     for (t, bytes) in &targets {
-        if let Err(e) = solidcraft_io::vfs::write(t, bytes) {
+        if let Err(e) = orbe_io::vfs::write(t, bytes) {
             let before = if written.is_empty() { "none".to_string() } else { written.join(", ") };
             return Err(EngineError::Other(format!("{t}: {e} (this file may be incomplete; written before it: {before})")));
         }
@@ -4284,7 +4284,7 @@ fn export_mjcf(s: &Session, path: &str) -> Result<Value> {
     let stem = std::path::Path::new(path).file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| s.doc.name.clone());
     let st = s.model.state();
     let (doc, held) = jointed_document(s);
-    let mut pkg = solidcraft_io::mjcf(&doc, &doc.painted(&st), &stem)?;
+    let mut pkg = orbe_io::mjcf(&doc, &doc.painted(&st), &stem)?;
     pkg.warnings.extend(held.iter().map(|n| held_warning(n)));
     let written = write_package(path, &pkg.meshes, pkg.xml.as_bytes())?;
     Ok(json!({
@@ -4378,7 +4378,7 @@ fn send_to_slicer(s: &mut Session, p: &Value) -> Result<Value> {
             None => None,
             Some(dir) if dir.len() < 4096 => {
                 // It may not exist yet: its nearest folder that does is checked.
-                solidcraft_io::vfs::check_new(dir).map_err(|e| EngineError::Other(e.to_string()))?;
+                orbe_io::vfs::check_new(dir).map_err(|e| EngineError::Other(e.to_string()))?;
                 Some(send::Copy { dir: dir.into(), overwrite: bool_(p, "copy_overwrite").unwrap_or(false) })
             }
             Some(_) => return Err(bad(cmd, "`copy_to` is too long")),
@@ -4421,7 +4421,7 @@ fn recovery_dir(p: &Value, cmd: &str) -> Result<std::path::PathBuf> {
         None => crate::recovery::default_dir().ok_or_else(|| bad(cmd, "no recovery folder on this system (give `dir`)"))?,
     };
     // An agent's commands reach the recovery folder only when it is one of their folders.
-    solidcraft_io::vfs::check(&dir.to_string_lossy()).map_err(|e| EngineError::Other(e.to_string()))?;
+    orbe_io::vfs::check(&dir.to_string_lossy()).map_err(|e| EngineError::Other(e.to_string()))?;
     Ok(dir)
 }
 
@@ -4501,7 +4501,7 @@ mod tests {
         s.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
         let dir = std::env::temp_dir();
         let has_thumbnail = |s: &mut Session, name: &str| {
-            let path = dir.join(format!("solidcraft-3mf-thumbnail-{}-{name}", std::process::id()));
+            let path = dir.join(format!("orbe-3mf-thumbnail-{}-{name}", std::process::id()));
             s.execute("file.export", &json!({"path": path})).unwrap();
             let bytes = std::fs::read(&path).unwrap();
             std::fs::remove_file(&path).unwrap();
@@ -4516,7 +4516,7 @@ mod tests {
     /// refused with the design left as it was.
     #[test]
     fn revert_saved_reads_the_design_again_from_its_file() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-revert-saved-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-revert-saved-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("block.sc").to_string_lossy().to_string();
         let mut s = Session::default();
@@ -4544,8 +4544,8 @@ mod tests {
     #[cfg(all(unix, not(target_arch = "wasm32")))]
     #[test]
     fn an_agent_reads_the_models_of_kicads_library_beside_the_board_it_opened() {
-        use solidcraft_io::vfs::{PathScope, scoped};
-        let base = std::env::temp_dir().join(format!("solidcraft-kicad-library-{}", std::process::id()));
+        use orbe_io::vfs::{PathScope, scoped};
+        let base = std::env::temp_dir().join(format!("orbe-kicad-library-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let (project, library, elsewhere) = (base.join("project"), base.join("kicad").join("3dmodels"), base.join("elsewhere"));
         for dir in [&project, &library, &elsewhere] {
@@ -4572,7 +4572,7 @@ mod tests {
             let scope = PathScope::new([]).with_design_file(&board.to_string_lossy());
             let mut s = Session::default();
             let reply = scoped(Some(scope), || {
-                add_kicad_with(&mut s, &board.to_string_lossy(), None, &solidcraft_io::KicadOptions::default(), false, &paths).unwrap()
+                add_kicad_with(&mut s, &board.to_string_lossy(), None, &orbe_io::KicadOptions::default(), false, &paths).unwrap()
             });
             reply["warnings"].as_array().cloned().unwrap_or_default().iter().filter_map(|w| w.as_str().map(str::to_owned)).collect::<Vec<_>>()
         };
@@ -4598,7 +4598,7 @@ mod tests {
     /// The KiCad options of `doc.open`'s schema are the ones the format table offers for a board.
     #[test]
     fn the_open_schema_names_the_kicad_options_the_format_table_does() {
-        use solidcraft_io::formats;
+        use orbe_io::formats;
         let mut table: Vec<&str> = formats::FORMATS
             .iter()
             .filter_map(|f| f.import.as_ref())
@@ -4628,22 +4628,22 @@ mod tests {
     #[test]
     fn a_step_import_reports_its_profile_while_the_profiler_records() {
         let _serial = crate::schema::diagnostics::PROFILE_TESTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let dir = std::env::temp_dir().join(format!("solidcraft-import-profile-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-import-profile-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("block.step").to_string_lossy().to_string();
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length": 20, "width": 10, "height": 5})).unwrap();
         s.execute("file.export", &json!({"path": path})).unwrap();
         // The first read of the file (a second one finds it in the import cache).
-        solidcraft_profile::set_enabled(true);
+        orbe_profile::set_enabled(true);
         let out = Session::default().execute("file.insert_step", &json!({"path": path})).unwrap();
-        solidcraft_profile::set_enabled(false);
+        orbe_profile::set_enabled(false);
         let plain = Session::default().execute("file.insert_step", &json!({"path": path})).unwrap();
         assert!(plain.get("profile").is_none(), "nothing recorded, nothing reported: {plain}");
         let p = &out["profile"];
         let rows = p["rows"].as_array().unwrap();
         let has = |cat: &str| rows.iter().any(|r| r["category"] == cat);
-        assert!(has("import") && has("solidcore"), "{p}");
+        assert!(has("import") && has("orbecore"), "{p}");
         assert!(p["by_category"].as_array().is_some_and(|c| !c.is_empty()) && p["wall_ms"].as_f64().is_some_and(|w| w > 0.0), "{p}");
     }
 
@@ -4653,25 +4653,25 @@ mod tests {
     fn follow_file_rename_updates_path_and_borrowed_design_name() {
         let mut s = Session::default();
         s.doc_mut().name = "Plate".into();
-        s.path = Some("opfs://Plate.solidcraft".into());
+        s.path = Some("opfs://Plate.orbe".into());
         s.user_named = false;
-        s.follow_file_rename("opfs://Plate.solidcraft", "opfs://Bracket.solidcraft");
-        assert_eq!(s.path.as_deref(), Some("opfs://Bracket.solidcraft"));
+        s.follow_file_rename("opfs://Plate.orbe", "opfs://Bracket.orbe");
+        assert_eq!(s.path.as_deref(), Some("opfs://Bracket.orbe"));
         assert_eq!(s.doc.name, "Bracket");
 
         let mut kept = Session::default();
         kept.doc_mut().name = "My part".into();
-        kept.path = Some("opfs://Plate.solidcraft".into());
+        kept.path = Some("opfs://Plate.orbe".into());
         kept.user_named = true;
-        kept.follow_file_rename("opfs://Plate.solidcraft", "opfs://Bracket.solidcraft");
-        assert_eq!(kept.path.as_deref(), Some("opfs://Bracket.solidcraft"));
+        kept.follow_file_rename("opfs://Plate.orbe", "opfs://Bracket.orbe");
+        assert_eq!(kept.path.as_deref(), Some("opfs://Bracket.orbe"));
         assert_eq!(kept.doc.name, "My part");
 
         let mut other = Session::default();
         other.doc_mut().name = "Other".into();
-        other.path = Some("opfs://Other.solidcraft".into());
-        other.follow_file_rename("opfs://Plate.solidcraft", "opfs://Bracket.solidcraft");
-        assert_eq!(other.path.as_deref(), Some("opfs://Other.solidcraft"));
+        other.path = Some("opfs://Other.orbe".into());
+        other.follow_file_rename("opfs://Plate.orbe", "opfs://Bracket.orbe");
+        assert_eq!(other.path.as_deref(), Some("opfs://Other.orbe"));
         assert_eq!(other.doc.name, "Other");
     }
 
@@ -4679,7 +4679,7 @@ mod tests {
     /// persistent name, from the triangles the plain export writes; the default is unchanged.
     #[test]
     fn stl_with_one_solid_per_face_names_each_face_and_keeps_the_triangles() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-stl-faces-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-stl-faces-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let at = |n: &str| dir.join(n).to_string_lossy().to_string();
         let mut s = Session::default();
@@ -4706,7 +4706,7 @@ mod tests {
     /// Per-face solids need ASCII: binary STL, other formats and other values are refused.
     #[test]
     fn stl_solids_per_face_is_refused_for_binary_and_other_formats() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-stl-faces-refused-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-stl-faces-refused-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let at = |n: &str| dir.join(n).to_string_lossy().to_string();
         let mut s = Session::default();
@@ -4727,13 +4727,13 @@ mod tests {
 
     #[test]
     fn stl_to_step_exports_a_solid_without_changing_the_open_design() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-stl-to-step-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-stl-to-step-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let input = dir.join("box.stl");
         let output = dir.join("box.step");
         let mut s = crate::tests::mesh_convert::imported_box();
         let before = s.doc.to_json();
-        let mesh = solidcraft_io::export(&s.model.state(), &["Mesh".into()], Format::StlBinary, "Box").unwrap();
+        let mesh = orbe_io::export(&s.model.state(), &["Mesh".into()], Format::StlBinary, "Box").unwrap();
         std::fs::write(&input, mesh).unwrap();
 
         let result = s.execute("file.stl_to_step", &json!({"input":input,"output":output})).unwrap();
@@ -4747,13 +4747,13 @@ mod tests {
         let body = &state.bodies[0].body;
         assert!(!body.is_mesh());
         assert!(body.validity().is_empty());
-        assert!((solidcraft_kernel::measure(body).unwrap().volume - 6000.0).abs() < 1e-6);
+        assert!((orbe_kernel::measure(body).unwrap().volume - 6000.0).abs() < 1e-6);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn stl_to_step_failure_preserves_the_open_design_and_existing_output() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-stl-to-step-invalid-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-stl-to-step-invalid-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let input = dir.join("invalid.stl");
         let output = dir.join("invalid.step");
@@ -4784,8 +4784,8 @@ mod tests {
     /// writes full precision).
     #[test]
     fn every_placement_of_a_part_exports_its_first_placements_triangles_moved() {
-        use solidcraft_geom::prelude::*;
-        let dir = std::env::temp_dir().join(format!("solidcraft-placed-copies-{}", std::process::id()));
+        use orbe_geom::prelude::*;
+        let dir = std::env::temp_dir().join(format!("orbe-placed-copies-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("copies.3mf").to_string_lossy().to_string();
         let mut s = Session::default();
@@ -4797,24 +4797,24 @@ mod tests {
         let turned = s.execute("occurrence.copy", &json!({"component": "Part", "translate": [60, 0, 0]})).unwrap()["occurrence"].as_u64().unwrap();
         s.execute("occurrence.move", &json!({"occurrence": turned, "angle": "45 deg", "axis": [0, 0, 1], "origin": [60, 0, 0]})).unwrap();
         s.execute("file.export", &json!({"path": path, "format": "3mf-tagged"})).unwrap();
-        let (objects, _) = solidcraft_io::read_3mf(&std::fs::read(&path).unwrap()).unwrap();
+        let (objects, _) = orbe_io::read_3mf(&std::fs::read(&path).unwrap()).unwrap();
         let world = s.world_state().unwrap();
         for part in ["Base", "Boss"] {
             let placed: Vec<_> = world.bodies.iter().filter(|b| b.definition_name() == part).collect();
             assert_eq!(placed.len(), 3, "{part}: three placements");
             let object = |name: &str| objects.iter().find(|o| o.name == name).unwrap_or_else(|| panic!("no object {name}"));
             let first = object(&placed[0].name);
-            let inv = solidcraft_doc::mat_inverse(&placed[0].source_transform).unwrap();
+            let inv = orbe_doc::mat_inverse(&placed[0].source_transform).unwrap();
             for copy in &placed[1..] {
                 let o = object(&copy.name);
                 assert_eq!(o.triangles.len(), first.triangles.len(), "{}", copy.name);
                 assert_eq!(o.positions.len(), first.positions.len(), "{}", copy.name);
-                let rel = solidcraft_doc::mat_mul(&copy.source_transform, &inv);
+                let rel = orbe_doc::mat_mul(&copy.source_transform, &inv);
                 let far = first
                     .positions
                     .iter()
                     .map(|p| {
-                        let q = solidcraft_doc::apply_point(&rel, *p);
+                        let q = orbe_doc::apply_point(&rel, *p);
                         o.positions.iter().map(|r| r.dist(q)).fold(f64::INFINITY, f64::min)
                     })
                     .fold(0.0, f64::max);
@@ -4830,11 +4830,11 @@ mod tests {
     /// back, an object with parts is one mesh with all its parts' triangles.
     #[test]
     fn a_components_bodies_export_to_3mf_as_one_object_with_parts() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-3mf-parts-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-3mf-parts-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = |n: &str| dir.join(n).to_string_lossy().to_string();
         let read = |p: &str| -> Vec<(String, usize)> {
-            let (objects, warnings) = solidcraft_io::read_3mf(&std::fs::read(p).unwrap()).unwrap();
+            let (objects, warnings) = orbe_io::read_3mf(&std::fs::read(p).unwrap()).unwrap();
             assert!(warnings.is_empty(), "{warnings:?}");
             objects.iter().map(|o| (o.name.clone(), o.triangles.len())).collect()
         };
@@ -4905,7 +4905,7 @@ mod tests {
         assert_eq!(root["rotation"], json!([-half, 0.0, 0.0, half]));
         let v3 = |v: &Value| -> [f64; 3] { [0, 1, 2].map(|i| v[i].as_f64().unwrap()) };
         // A node's placement (`m[col][row]`): its `matrix`, else its translation and rotation.
-        let local = |n: &Value| -> solidcraft_doc::Mat {
+        let local = |n: &Value| -> orbe_doc::Mat {
             if let Some(m) = n.get("matrix").and_then(Value::as_array) {
                 return std::array::from_fn(|c| std::array::from_fn(|r| m[c * 4 + r].as_f64().unwrap()));
             }
@@ -4921,11 +4921,11 @@ mod tests {
         let kids = |n: &Value| -> Vec<usize> {
             n["children"].as_array().map(|c| c.iter().map(|i| i.as_u64().unwrap() as usize).collect()).unwrap_or_default()
         };
-        let mut stack: Vec<(usize, solidcraft_doc::Mat)> = kids(root).into_iter().map(|c| (c, solidcraft_doc::IDENTITY)).collect();
+        let mut stack: Vec<(usize, orbe_doc::Mat)> = kids(root).into_iter().map(|c| (c, orbe_doc::IDENTITY)).collect();
         let mut out = Vec::new();
         while let Some((i, above)) = stack.pop() {
             let node = &g["nodes"][i];
-            let m = solidcraft_doc::mat_mul(&above, &local(node));
+            let m = orbe_doc::mat_mul(&above, &local(node));
             stack.extend(kids(node).into_iter().map(|c| (c, m)));
             let Some(mesh) = node.get("mesh") else { continue };
             let mesh = &g["meshes"][mesh.as_u64().unwrap() as usize];
@@ -4934,7 +4934,7 @@ mod tests {
             let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
             for k in 0..8 {
                 let p = [0, 1, 2].map(|a| if k & (1 << a) == 0 { lo[a] } else { hi[a] });
-                let q = solidcraft_doc::apply_point(&m, solidcore_record::Vec3::new(p[0], p[1], p[2]));
+                let q = orbe_doc::apply_point(&m, orbecore_record::Vec3::new(p[0], p[1], p[2]));
                 for (a, v) in [q.x, q.y, q.z].into_iter().enumerate() {
                     min[a] = min[a].min(v);
                     max[a] = max[a].max(v);
@@ -4951,7 +4951,7 @@ mod tests {
     /// and `bodies` exports only those named.
     #[test]
     fn a_glb_export_holds_each_body_where_the_assembly_places_it() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-glb-placed-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-glb-placed-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = |n: &str| dir.join(n).to_string_lossy().to_string();
         let mut s = Session::default();
@@ -4994,7 +4994,7 @@ mod tests {
     /// the same mesh. `hierarchy: false` writes the bodies flat under the root, as 0.40 did.
     #[test]
     fn a_glb_export_places_a_moved_part_through_its_node() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-glb-moved-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-glb-moved-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = |n: &str| dir.join(n).to_string_lossy().to_string();
         let mut s = Session::default();
@@ -5056,7 +5056,7 @@ mod tests {
     /// stays as it was.
     #[test]
     fn a_glb_export_writes_looks_and_glass_and_refuses_what_it_cannot_hold() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-glb-looks-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-glb-looks-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("block.glb").to_string_lossy().to_string();
         let mut s = Session::default();
@@ -5145,7 +5145,7 @@ mod tests {
     /// whatever the path's extension, as `file.export` does with `format`, and says so.
     #[test]
     fn each_format_has_an_export_command_of_its_own() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-export-per-format-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-export-per-format-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let at = |n: &str| dir.join(n).to_string_lossy().to_string();
@@ -5188,17 +5188,17 @@ mod tests {
         let stl = std::fs::read(at("box.stl")).unwrap();
         assert_eq!(u32::from_le_bytes([stl[80], stl[81], stl[82], stl[83]]), u32::try_from(triangles).unwrap());
         assert_eq!(stl.len(), 84 + 50 * triangles);
-        use solidcraft_geom::prelude::*;
+        use orbe_geom::prelude::*;
         let (mut area, mut volume) = (0.0f64, 0.0f64);
-        for t in solidcraft_io::read_stl(&stl).unwrap() {
-            let p = |k: usize| solidcore_record::Vec3::new(t[k][0] as f64, t[k][1] as f64, t[k][2] as f64);
+        for t in orbe_io::read_stl(&stl).unwrap() {
+            let p = |k: usize| orbecore_record::Vec3::new(t[k][0] as f64, t[k][1] as f64, t[k][2] as f64);
             let (a, b, c) = (p(0), p(1), p(2));
-            let corner = |a: solidcore_record::Vec3, b: solidcore_record::Vec3, c: solidcore_record::Vec3| {
+            let corner = |a: orbecore_record::Vec3, b: orbecore_record::Vec3, c: orbecore_record::Vec3| {
                 (b - a).cross(c - a).len().atan2((b - a).dot(c - a)).to_degrees()
             };
             let smallest = corner(a, b, c).min(corner(b, c, a)).min(corner(c, a, b));
             // f32 coordinates move a corner by well under 1e-3 degrees on sides of a millimetre.
-            assert!(smallest >= solidcraft_kernel::MESH_MIN_ANGLE - 1e-3, "{smallest}°");
+            assert!(smallest >= orbe_kernel::MESH_MIN_ANGLE - 1e-3, "{smallest}°");
             area += (b - a).cross(c - a).len() / 2.0;
             volume += a.dot(b.cross(c)) / 6.0;
         }
@@ -5213,17 +5213,17 @@ mod tests {
 
     #[test]
     fn reopening_import_reuses_only_unchanged_untouched_results() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-reuse-import-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-reuse-import-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let cache_dir = dir.join("imports");
-        let cache = solidcraft_io::ImportCache::new(cache_dir.clone());
+        let cache = orbe_io::ImportCache::new(cache_dir.clone());
         let mut source = Session::default();
         source.execute("solid.box", &json!({"length": 10, "width": 40, "height": 5})).unwrap();
         let body = &source.model.state().bodies[0].body;
-        let iges = solidcraft_kernel::iges_export_bodies(
-            &[solidcraft_kernel::ExportBody { body, name: "Plate".into(), color: None }],
-            &solidcraft_kernel::StepHeader::default(),
+        let iges = orbe_kernel::iges_export_bodies(
+            &[orbe_kernel::ExportBody { body, name: "Plate".into(), color: None }],
+            &orbe_kernel::StepHeader::default(),
         )
         .unwrap();
         for extension in ["step", "igs"] {
@@ -5233,15 +5233,15 @@ mod tests {
             } else {
                 std::fs::write(&path, &iges).unwrap();
             }
-            let (mut first, cold) = open_step(&path, &json!({}), Some(&cache), solidcraft_kernel::Validation::default()).unwrap();
+            let (mut first, cold) = open_step(&path, &json!({}), Some(&cache), orbe_kernel::Validation::default()).unwrap();
             assert_eq!(cold["import_reused"], false);
             let before = first.doc.to_json();
             let first_token = first.design_token();
             let bounds = crate::view::bounds(&first).unwrap();
             assert!(first.is_dirty());
-            assert!((solidcraft_kernel::measure_mass(&first.model.state().bodies[0].body).unwrap().volume - 2000.0).abs() < 1e-6);
+            assert!((orbe_kernel::measure_mass(&first.model.state().bodies[0].body).unwrap().volume - 2000.0).abs() < 1e-6);
             first.execute("solid.box", &json!({"length": 1, "width": 2, "height": 3})).unwrap();
-            let (mut reopened, hit) = open_step(&path, &json!({}), Some(&cache), solidcraft_kernel::Validation::default()).unwrap();
+            let (mut reopened, hit) = open_step(&path, &json!({}), Some(&cache), orbe_kernel::Validation::default()).unwrap();
             assert_eq!(hit["import_reused"], true);
             assert_eq!(hit["content_sha256"], cold["content_sha256"]);
             assert_eq!(hit["warnings"], cold["warnings"]);
@@ -5250,20 +5250,20 @@ mod tests {
             assert_eq!(reopened.model.last_recomputed, 0, "cache hit adopts the model without importing");
             assert!(reopened.is_dirty());
             assert_eq!(crate::view::bounds(&reopened).unwrap(), bounds);
-            assert!((solidcraft_kernel::measure_mass(&reopened.model.state().bodies[0].body).unwrap().volume - 2000.0).abs() < 1e-6);
+            assert!((orbe_kernel::measure_mass(&reopened.model.state().bodies[0].body).unwrap().volume - 2000.0).abs() < 1e-6);
             reopened.execute("solid.box", &json!({"length": 1, "width": 2, "height": 3})).unwrap();
             assert!(reopened.model.results.iter().all(|r| r.error.is_none()), "cached import remains editable");
             assert_eq!(
-                open_step(&path, &json!({"reuse_import": false}), Some(&cache), solidcraft_kernel::Validation::default()).unwrap().1["import_reused"],
+                open_step(&path, &json!({"reuse_import": false}), Some(&cache), orbe_kernel::Validation::default()).unwrap().1["import_reused"],
                 false
             );
-            assert_eq!(open_step(&path, &json!({}), Some(&cache), solidcraft_kernel::Validation::default()).unwrap().1["import_reused"], true);
+            assert_eq!(open_step(&path, &json!({}), Some(&cache), orbe_kernel::Validation::default()).unwrap().1["import_reused"], true);
             assert_eq!(
-                open_step(&path, &json!({"up": "y", "names": "solid"}), Some(&cache), solidcraft_kernel::Validation::default()).unwrap().1["import_reused"],
+                open_step(&path, &json!({"up": "y", "names": "solid"}), Some(&cache), orbe_kernel::Validation::default()).unwrap().1["import_reused"],
                 false
             );
             assert_eq!(
-                open_step(&path, &json!({"up": "y", "names": "solid"}), Some(&cache), solidcraft_kernel::Validation::default()).unwrap().1["import_reused"],
+                open_step(&path, &json!({"up": "y", "names": "solid"}), Some(&cache), orbe_kernel::Validation::default()).unwrap().1["import_reused"],
                 true
             );
             // Changed bytes, even unchanged geometry, must miss. IGES has fixed-width records,
@@ -5272,7 +5272,7 @@ mod tests {
                 let mut bytes = std::fs::read(&path).unwrap();
                 bytes.extend_from_slice(b"\n/* changed */\n");
                 std::fs::write(&path, bytes).unwrap();
-                let changed = open_step(&path, &json!({}), Some(&cache), solidcraft_kernel::Validation::default()).unwrap().1;
+                let changed = open_step(&path, &json!({}), Some(&cache), orbe_kernel::Validation::default()).unwrap().1;
                 assert_eq!(changed["import_reused"], false);
                 assert_ne!(changed["content_sha256"], cold["content_sha256"]);
             }
@@ -5282,15 +5282,15 @@ mod tests {
             std::fs::write(entry.unwrap().path(), b"damaged").unwrap();
         }
         let path = dir.join("plate.step").to_string_lossy().to_string();
-        assert_eq!(open_step(&path, &json!({}), Some(&cache), solidcraft_kernel::Validation::default()).unwrap().1["import_reused"], false);
+        assert_eq!(open_step(&path, &json!({}), Some(&cache), orbe_kernel::Validation::default()).unwrap().1["import_reused"], false);
         assert!(cache.clear().unwrap() > 0);
         assert_eq!(cache.clear().unwrap(), 0);
         assert_eq!(
-            open_step(&path, &json!({"reuse_import": false}), Some(&cache), solidcraft_kernel::Validation::default()).unwrap().1["import_reused"],
+            open_step(&path, &json!({"reuse_import": false}), Some(&cache), orbe_kernel::Validation::default()).unwrap().1["import_reused"],
             false
         );
         assert_eq!(std::fs::read_dir(&cache_dir).unwrap().count(), 0, "disabled reuse never stores an import");
-        assert_eq!(open_step(&path, &json!({}), Some(&cache), solidcraft_kernel::Validation::default()).unwrap().1["import_reused"], false);
+        assert_eq!(open_step(&path, &json!({}), Some(&cache), orbe_kernel::Validation::default()).unwrap().1["import_reused"], false);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -5298,13 +5298,13 @@ mod tests {
     /// the import is fresh or reused from the cache, and whatever an earlier open asked for (#15870).
     #[test]
     fn a_reused_import_has_a_folder_exactly_when_asked() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-reuse-import-folder-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-reuse-import-folder-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let cache = solidcraft_io::ImportCache::new(dir.join("imports"));
+        let cache = orbe_io::ImportCache::new(dir.join("imports"));
         // One cylinder placed twice: an assembly, so `folder: true` makes a folder for its Import feature.
         let path = format!("{}/../../tests/step-conformance/cylinder_twice.step", env!("CARGO_MANIFEST_DIR"));
         let open = |folder: bool| {
-            let (s, reply) = open_step(&path, &json!({"folder": folder}), Some(&cache), solidcraft_kernel::Validation::default()).unwrap();
+            let (s, reply) = open_step(&path, &json!({"folder": folder}), Some(&cache), orbe_kernel::Validation::default()).unwrap();
             let folders: Vec<_> = s.doc.timeline_groups.iter().map(|f| (f.id, f.name.clone(), f.features.len(), f.joints.len())).collect();
             assert_eq!(reply.get("group").and_then(Value::as_u64), folders.first().map(|f| f.0), "the reply names the folder: {reply}");
             (folders.into_iter().map(|(_, name, features, joints)| (name, features, joints)).collect::<Vec<_>>(), reply["import_reused"].clone())
@@ -5320,7 +5320,7 @@ mod tests {
     #[test]
     fn import_digest_is_of_original_bytes_for_open_and_insert() {
         use sha2::{Digest, Sha256};
-        let dir = std::env::temp_dir().join(format!("solidcraft-import-digest-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-import-digest-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("part.step").to_string_lossy().to_string();
         let mut source = Session::default();
@@ -5347,7 +5347,7 @@ mod tests {
     /// (Save As Mesh too); standard is what the export always gave; anything else is refused.
     #[test]
     fn a_mesh_export_follows_round_faces_more_closely_at_a_finer_quality() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-mesh-quality-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-mesh-quality-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length": 200, "width": 100, "height": 5})).unwrap();
@@ -5392,7 +5392,7 @@ mod tests {
             assert_eq!(s.doc.features.len(), 1);
             let id = s.active_sketch.unwrap();
             let sketch = s.doc.sketch(id).unwrap();
-            assert_eq!(s.model.state().sketch(id).unwrap().plane, solidcore_record::Plane::XY);
+            assert_eq!(s.model.state().sketch(id).unwrap().plane, orbecore_record::Plane::XY);
             assert_eq!(sketch.curves.len(), 3);
             assert_eq!(s.doc.name, "outline");
             assert!(s.path.is_none(), "Save must ask for a design path");
@@ -5418,7 +5418,7 @@ mod tests {
         }
         crate::gpg::tests_without_gpg::set(true);
         let _present = Present;
-        let dir = std::env::temp_dir().join(format!("solidcraft-18686-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-18686-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("Unsigned.sc");
         let mut s = Session { signing_allowed: true, ..Session::default() };
@@ -5428,7 +5428,7 @@ mod tests {
         assert!(out["signature"].is_null(), "{out}");
         let warning = out["warnings"][0].as_str().unwrap_or_default();
         assert!(warning.contains("without a signature") && warning.contains("GnuPG was not found"), "{out}");
-        assert!(solidcraft_io::read_design_provenance_chain(&std::fs::read(&path).unwrap()).is_none_or(|chain| chain.records.is_empty()));
+        assert!(orbe_io::read_design_provenance_chain(&std::fs::read(&path).unwrap()).is_none_or(|chain| chain.records.is_empty()));
         let _ = std::fs::remove_file(&path);
     }
 
@@ -5437,14 +5437,14 @@ mod tests {
     /// the design named after its first file, its file, and nothing unsaved; undo keeps the name.
     #[test]
     fn a_save_run_on_a_copy_and_adopted_matches_saving_directly() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-adopt-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-adopt-save-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut direct = Session::default();
         direct.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         let mut adopted = Session::new((*direct.doc).clone());
         adopted.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
-        let a = dir.join("Bracket.solidcraft");
-        let b = dir.join("Bracket copy.solidcraft");
+        let a = dir.join("Bracket.orbe");
+        let b = dir.join("Bracket copy.orbe");
         direct.execute("file.save_as", &json!({"path": a.to_string_lossy()})).unwrap();
         let mut copy = adopted.scratch();
         copy.path.clone_from(&adopted.path);
@@ -5456,13 +5456,13 @@ mod tests {
         assert_eq!(adopted.doc.name, "Bracket copy");
         assert_eq!(direct.doc.name, "Bracket");
         assert_eq!(adopted.undo.iter().map(|u| u.doc.name.clone()).collect::<Vec<_>>(), vec!["Bracket copy".to_string(); adopted.undo.len()]);
-        assert_eq!(solidcraft_io::read_design(&std::fs::read(&b).unwrap()).unwrap(), *adopted.doc);
+        assert_eq!(orbe_io::read_design(&std::fs::read(&b).unwrap()).unwrap(), *adopted.doc);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn preparing_a_host_save_leaves_the_existing_file_and_backup_alone() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-prepare-host-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-prepare-host-save-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("Bracket.sc");
         let mut s = Session::default();
@@ -5474,9 +5474,9 @@ mod tests {
         copy.path.clone_from(&s.path);
         assert!(copy.prepare_host_save("file.save", &json!({"format": "other"})).is_err());
         let (_, bytes) = copy.prepare_host_save("file.save", &json!({})).unwrap();
-        assert_eq!(solidcraft_io::read_design(&bytes).unwrap().features.len(), 2);
+        assert_eq!(orbe_io::read_design(&bytes).unwrap().features.len(), 2);
         assert!(s.is_dirty() && std::fs::read(&path).unwrap() == old);
-        let backup = solidcraft_io::safe_write::backup_path(&path);
+        let backup = orbe_io::safe_write::backup_path(&path);
         assert!(!backup.exists());
         s.execute("file.save", &json!({})).unwrap();
         assert_eq!(std::fs::read(&backup).unwrap(), old, "the native save still writes its backup");
@@ -5488,9 +5488,9 @@ mod tests {
     /// leaves nothing unsaved again. A hidden body is a change too.
     #[test]
     fn a_change_made_while_a_copy_saves_stays_unsaved() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-adopt-changed-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-adopt-changed-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("Bracket.solidcraft");
+        let path = dir.join("Bracket.orbe");
         for hide in [false, true] {
             let mut s = Session::default();
             s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10, "body_name": "Block"})).unwrap();
@@ -5510,14 +5510,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// A `.solidcraft` design from an earlier release opens, takes its file's name, and `file.save`
+    /// A `.orbe` design from an earlier release opens, takes its file's name, and `file.save`
     /// writes it back to that same file (container format), never to a new `.sc` beside it.
     #[test]
     fn saving_an_opened_legacy_design_keeps_its_name() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-legacy-ext-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-legacy-ext-save-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let old = dir.join("Bracket.solidcraft");
+        let old = dir.join("Bracket.orbe");
         let mut first = Session::default();
         first.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         first.execute("file.save_as", &json!({"path": old.to_string_lossy()})).unwrap();
@@ -5533,17 +5533,17 @@ mod tests {
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .filter(|n| !n.ends_with(".bak") && !n.ends_with(".lock"))
             .collect();
-        assert_eq!(names, ["Bracket.solidcraft"]);
+        assert_eq!(names, ["Bracket.orbe"]);
         let bytes = std::fs::read(&old).unwrap();
-        assert!(solidcraft_io::is_design_container(&bytes));
-        assert_eq!(solidcraft_io::read_design(&bytes).unwrap().features.len(), 2);
+        assert!(orbe_io::is_design_container(&bytes));
+        assert_eq!(orbe_io::read_design(&bytes).unwrap().features.len(), 2);
         // Save As to the new extension leaves the old file as it was.
         s.execute("file.save_as", &json!({"path": dir.join("Bracket.sc").to_string_lossy()})).unwrap();
         assert!(old.is_file() && dir.join("Bracket.sc").is_file());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// A design a newer SolidCraft saved opens through the command agents and the app use: the
+    /// A design a newer OrbeCad saved opens through the command agents and the app use: the
     /// reply warns, what it can't read shows as that feature's error, work goes on around it, and
     /// saving keeps the feature and the file's number in both encodings.
     #[test]
@@ -5553,15 +5553,15 @@ mod tests {
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length": 2, "width": 3, "height": 4})).unwrap();
         let mut file: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
-        let newer = solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT + 1);
+        let newer = orbe_doc::format::format_string(orbe_doc::format::FORMAT + 1);
         file["format"] = json!(newer);
         let future = json!({"id": 900, "name": "Lattice1", "type": "gyroid_lattice", "cell": 2.5});
         file["features"].as_array_mut().unwrap().push(future.clone());
         file["future_section"] = json!([1, 2]);
         for name in ["newer.json", "newer.sc"] {
             let path = dir.join(name);
-            let source = solidcraft_doc::Document::from_json(&file.to_string()).unwrap();
-            let bytes = if name.ends_with(".sc") { solidcraft_io::write_design_container(&source).unwrap() } else { file.to_string().into_bytes() };
+            let source = orbe_doc::Document::from_json(&file.to_string()).unwrap();
+            let bytes = if name.ends_with(".sc") { orbe_io::write_design_container(&source).unwrap() } else { file.to_string().into_bytes() };
             std::fs::write(&path, bytes).unwrap();
             let path = path.to_string_lossy().to_string();
             let mut opened = Session::default();
@@ -5573,9 +5573,9 @@ mod tests {
             assert_eq!(
                 first,
                 format!(
-                    "Saved by a newer SolidCraft (format {}, this version reads up to {}). If something's missing, update.",
-                    solidcraft_doc::format::FORMAT + 1,
-                    solidcraft_doc::format::FORMAT
+                    "Saved by a newer OrbeCad (format {}, this version reads up to {}). If something's missing, update.",
+                    orbe_doc::format::FORMAT + 1,
+                    orbe_doc::format::FORMAT
                 )
             );
             assert_eq!(opened.model.state().bodies.len(), 1, "the box still builds");
@@ -5602,9 +5602,9 @@ mod tests {
     /// `overwrite`, which replaces it; a design opened read-only only saves to another file.
     #[test]
     fn a_save_over_a_file_changed_on_disk_or_opened_read_only_is_refused() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-changed-on-disk-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-changed-on-disk-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let a = dir.join("Bracket.solidcraft");
+        let a = dir.join("Bracket.orbe");
         let a_str = a.to_string_lossy().to_string();
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
@@ -5630,7 +5630,7 @@ mod tests {
         assert_eq!(r["read_only"], json!(true));
         let e = ro.execute("file.save", &json!({"overwrite": true})).unwrap_err().to_string();
         assert!(e.contains("read-only"), "{e}");
-        let b = dir.join("Bracket copy.solidcraft");
+        let b = dir.join("Bracket copy.orbe");
         ro.execute("file.save_as", &json!({"path": b.to_string_lossy()})).unwrap();
         assert!(!ro.read_only);
         ro.execute("file.save", &json!({})).unwrap();
@@ -5643,9 +5643,9 @@ mod tests {
     #[test]
     fn a_save_into_a_folder_that_refuses_it_says_so() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("solidcraft-save-refused-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-save-refused-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let a = dir.join("Bracket.solidcraft");
+        let a = dir.join("Bracket.orbe");
         let a_str = a.to_string_lossy().to_string();
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
@@ -5660,8 +5660,8 @@ mod tests {
             return;
         }
         let e = s.execute("file.save", &json!({"overwrite": true})).unwrap_err().to_string();
-        assert!(e.starts_with("can't write ") && e.contains("Bracket.solidcraft") && e.contains("permission"), "{e}");
-        assert_eq!(e.matches("Bracket.solidcraft").count(), 1, "the file is named once: {e}");
+        assert!(e.starts_with("can't write ") && e.contains("Bracket.orbe") && e.contains("permission"), "{e}");
+        assert_eq!(e.matches("Bracket.orbe").count(), 1, "the file is named once: {e}");
         assert_eq!(std::fs::read(&a).unwrap(), saved);
         assert!(s.is_dirty(), "nothing was saved");
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -5675,7 +5675,7 @@ mod tests {
     /// is captured (then the file has it) or reverted (then the design is as saved).
     #[test]
     fn a_move_not_captured_is_unsaved_and_saving_waits_for_it() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-pending-move-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-pending-move-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("two.sc").to_string_lossy().to_string();
         let mut s = Session::default();
@@ -5688,7 +5688,7 @@ mod tests {
         let arm_x = |s: &Session| {
             let world = s.world_state().unwrap();
             let body = world.bodies.iter().find(|b| b.name.starts_with("ArmB")).unwrap();
-            solidcraft_kernel::measure(&body.body).unwrap().centroid.x
+            orbe_kernel::measure(&body.body).unwrap().centroid.x
         };
         for answer in ["component.revert_position", "component.capture_position"] {
             s.execute("occurrence.move", &json!({"occurrence": arm, "translate": [7, 0, 0], "capture": false})).unwrap();
@@ -5728,7 +5728,7 @@ mod tests {
         // The mesh storage fixture intentionally does not evaluate geometry. Use
         // original valid STEP boxes for the engine/display-cache measurement.
         let input = target.join("issue303-step.json");
-        let doc = solidcraft_io::read_design(&std::fs::read(input).unwrap()).unwrap();
+        let doc = orbe_io::read_design(&std::fs::read(input).unwrap()).unwrap();
         let mut session = Session::new(doc);
         for body in &session.world_state().unwrap().bodies {
             body.mesh();
@@ -5736,7 +5736,7 @@ mod tests {
         let mut samples = [Vec::new(), Vec::new()];
         for round in 0..9 {
             for index in if round % 2 == 0 { [0, 1] } else { [1, 0] } {
-                let path = target.join(if index == 0 { "issue303-warm.json" } else { "issue303-warm.solidcraft" });
+                let path = target.join(if index == 0 { "issue303-warm.json" } else { "issue303-warm.orbe" });
                 let began = std::time::Instant::now();
                 session.execute("file.save", &json!({"path":path,"preview":true,"cache":false})).unwrap();
                 samples[index].push(began.elapsed().as_secs_f64() * 1000.0);
@@ -5745,13 +5745,13 @@ mod tests {
         for s in &mut samples {
             s.sort_by(f64::total_cmp);
         }
-        let bytes = std::fs::read(target.join("issue303-warm.solidcraft")).unwrap();
-        assert!(solidcraft_io::read_design_preview(&bytes).is_some());
-        assert_eq!(solidcraft_io::read_design(&bytes).unwrap(), *session.doc);
+        let bytes = std::fs::read(target.join("issue303-warm.orbe")).unwrap();
+        assert!(orbe_io::read_design_preview(&bytes).is_some());
+        assert_eq!(orbe_io::read_design(&bytes).unwrap(), *session.doc);
         let mut reads = Vec::new();
         for _ in 0..9 {
             let began = std::time::Instant::now();
-            assert!(solidcraft_io::read_design_preview(&bytes).is_some());
+            assert!(orbe_io::read_design_preview(&bytes).is_some());
             reads.push(began.elapsed().as_secs_f64() * 1000.0);
         }
         reads.sort_by(f64::total_cmp);
@@ -5773,13 +5773,13 @@ mod tests {
         for body in &state.bodies {
             body.mesh();
         }
-        let save_path = std::env::temp_dir().join(format!("solidcraft-preview-save-{}.solidcraft", std::process::id()));
+        let save_path = std::env::temp_dir().join(format!("orbe-preview-save-{}.orbe", std::process::id()));
         s.execute("file.save", &json!({"path":save_path})).unwrap();
         let saved = std::fs::read(&save_path).unwrap();
-        assert!(solidcraft_io::read_design_geometry(&saved).is_some(), "ordinary saves keep the evaluated model");
+        assert!(orbe_io::read_design_geometry(&saved).is_some(), "ordinary saves keep the evaluated model");
         assert!(!saved.windows(b"cache/preview.bin".len()).any(|s| s == b"cache/preview.bin"), "ordinary saves omit redundant display meshes");
         s.execute("file.save", &json!({"path":save_path,"preview":true})).unwrap();
-        assert!(solidcraft_io::read_design_preview(&std::fs::read(&save_path).unwrap()).is_some());
+        assert!(orbe_io::read_design_preview(&std::fs::read(&save_path).unwrap()).is_some());
         let _ = std::fs::remove_file(&save_path);
         let _ = std::fs::remove_file(format!("{}.bak", save_path.display()));
         let mut preview = saved_preview(&s).unwrap();
@@ -5787,8 +5787,8 @@ mod tests {
         for mesh in &mut preview.meshes {
             mesh.positions = mesh.positions.iter().map(|c| c * 10.0).collect();
         }
-        let bytes = solidcraft_io::write_design_container_with_preview(&s.doc, solidcraft_io::DesignCompression::Fast, Some(&preview)).unwrap();
-        let path = std::env::temp_dir().join(format!("solidcraft-preview-{}.solidcraft", std::process::id()));
+        let bytes = orbe_io::write_design_container_with_preview(&s.doc, orbe_io::DesignCompression::Fast, Some(&preview)).unwrap();
+        let path = std::env::temp_dir().join(format!("orbe-preview-{}.orbe", std::process::id()));
         std::fs::write(&path, bytes).unwrap();
         let seen = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let callback_seen = seen.clone();
@@ -5853,7 +5853,7 @@ mod tests {
     /// unchanged; an ordinary cache is still silent (#18815).
     #[test]
     fn saving_a_failed_feature_reports_missing_cache_without_losing_the_design() {
-        let path = std::env::temp_dir().join(format!("solidcraft-cache-error-{}.sc", std::process::id()));
+        let path = std::env::temp_dir().join(format!("orbe-cache-error-{}.sc", std::process::id()));
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length":20,"width":20,"height":20,"name":"Block"})).unwrap();
         s.execute("solid.box", &json!({"length":5,"width":5,"height":5,"corner":[0,0,15],"operation":"cut","name":"Pocket"})).unwrap();
@@ -5865,8 +5865,8 @@ mod tests {
         assert!(notice.contains("Round") && notice.contains("error"), "{notice}");
         assert_eq!(saved["warnings"][0], notice);
         let bytes = std::fs::read(&path).unwrap();
-        assert!(!solidcraft_io::DesignContainerReader::new(std::io::Cursor::new(&bytes)).unwrap().has_model_cache());
-        assert_eq!(solidcraft_io::read_design(&bytes).unwrap().to_json(), s.doc.to_json(), "the authoritative design is saved");
+        assert!(!orbe_io::DesignContainerReader::new(std::io::Cursor::new(&bytes)).unwrap().has_model_cache());
+        assert_eq!(orbe_io::read_design(&bytes).unwrap().to_json(), s.doc.to_json(), "the authoritative design is saved");
 
         let disabled = s.execute("file.save", &json!({"cache":false})).unwrap();
         assert!(disabled.get("cache_not_saved").is_none());
@@ -5886,7 +5886,7 @@ mod tests {
     fn saved_model_cache_presence_is_detected_without_recomputing_bodies() {
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length":10,"width":20,"height":5})).unwrap();
-        let omitted = s.design_container(solidcraft_io::DesignCompression::Fast, false, false).unwrap();
+        let omitted = s.design_container(orbe_io::DesignCompression::Fast, false, false).unwrap();
         let omitted = DesignContainerReader::new(Cursor::new(omitted.as_slice())).unwrap();
         let notice = missing_save_cache(&s, true, None, Some(&omitted)).unwrap();
         assert!(notice.contains("design file budget"), "{notice}");
@@ -5901,7 +5901,7 @@ mod tests {
         assert!(checking.contains("still being checked") && !checking.contains("budget"), "{checking}");
         assert!(missing_save_cache(&s, false, None, Some(&omitted)).is_none());
         assert!(missing_save_cache(&s, true, None, None).is_none());
-        let included = s.design_container(solidcraft_io::DesignCompression::Fast, false, true).unwrap();
+        let included = s.design_container(orbe_io::DesignCompression::Fast, false, true).unwrap();
         let included = DesignContainerReader::new(Cursor::new(included.as_slice())).unwrap();
         assert!(missing_save_cache(&s, true, None, Some(&included)).is_none());
         // Left out because the model is not up to date with the design: reports that instead of budget.
@@ -5912,15 +5912,15 @@ mod tests {
 
     #[test]
     fn save_limit_warning_covers_disk_and_expanded_limits() {
-        let limit = solidcraft_io::limits::max_design_bytes();
+        let limit = orbe_io::limits::max_design_bytes();
         assert!(save_limit_warning(limit, false).is_none());
         let expanded = save_limit_warning(1024, true).unwrap();
         assert!(
-            expanded.contains("Reopening") && expanded.contains("unpacked") && expanded.contains(solidcraft_io::limits::how_to_raise()),
+            expanded.contains("Reopening") && expanded.contains("unpacked") && expanded.contains(orbe_io::limits::how_to_raise()),
             "{expanded}"
         );
         let on_disk = save_limit_warning(limit + 1, false).unwrap();
-        assert!(on_disk.contains("Largest file to open") && on_disk.contains(solidcraft_io::limits::how_to_raise()), "{on_disk}");
+        assert!(on_disk.contains("Largest file to open") && on_disk.contains(orbe_io::limits::how_to_raise()), "{on_disk}");
     }
 
     /// When the model cache could not be saved due to an exact body round-trip failure or size refusal,
@@ -5929,24 +5929,24 @@ mod tests {
     fn missing_save_cache_reports_specific_refusal_when_available() -> Result<()> {
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length":10,"width":20,"height":5}))?;
-        let omitted = s.design_container(solidcraft_io::DesignCompression::Fast, false, false)?;
+        let omitted = s.design_container(orbe_io::DesignCompression::Fast, false, false)?;
         let omitted_reader = DesignContainerReader::new(Cursor::new(omitted.as_slice()))?;
 
         // Without an explicit refusal, it falls back to the default design file budget message.
-        assert!(solidcraft_io::take_last_cache_refusal().is_none());
+        assert!(orbe_io::take_last_cache_refusal().is_none());
         let default_notice =
             missing_save_cache(&s, true, None, Some(&omitted_reader)).ok_or_else(|| EngineError::Other("expected default notice".into()))?;
         assert!(default_notice.contains("the cache could not fit or be encoded within the design file budget"), "{default_notice}");
 
         // Now test that when an unencodable body refusal is recorded, missing_save_cache reports it:
-        let broken = solidcraft_kernel::box_solid(solidcore_record::Vec3::ZERO, solidcore_record::Vec3::new(10., 10., 10.))?.with_paint(Some(
-            solidcraft_kernel::Paint {
+        let broken = orbe_kernel::box_solid(orbecore_record::Vec3::ZERO, orbecore_record::Vec3::new(10., 10., 10.))?.with_paint(Some(
+            orbe_kernel::Paint {
                 opacity: 1.0,
-                faces: vec![solidcraft_kernel::FacePaint { face: usize::MAX, color: [1.0, 0.0, 0.0], opacity: 1.0, name: None }],
+                faces: vec![orbe_kernel::FacePaint { face: usize::MAX, color: [1.0, 0.0, 0.0], opacity: 1.0, name: None }],
                 name: None,
             },
         ));
-        let model = solidcraft_doc::SavedModel {
+        let model = orbe_doc::SavedModel {
             records: json!({
                 "features": [{"id": 1, "fingerprint": "0000000000000000", "ms": 0.0, "skipped": false, "state": 0}],
                 "states": [json!({"bodies": [[0, 1]], "sketches": [], "body_counter": 1, "sheets": [], "construct": [], "threads": [], "sketch_key_set": 0, "blend_edges": {}, "fitted": {}, "tapered": {}, "named_faces": []})],
@@ -5958,8 +5958,8 @@ mod tests {
         let mut doc = (*s.doc).clone();
         doc.features[0].id = 1;
         doc.features[0].name = "PCIe Board Import".into();
-        let bytes = solidcraft_io::write_design_container_with_cache(&doc, solidcraft_io::DesignCompression::Fast, None, Some(&model))?;
-        let reader = solidcraft_io::DesignContainerReader::new(std::io::Cursor::new(bytes.as_slice()))?;
+        let bytes = orbe_io::write_design_container_with_cache(&doc, orbe_io::DesignCompression::Fast, None, Some(&model))?;
+        let reader = orbe_io::DesignContainerReader::new(std::io::Cursor::new(bytes.as_slice()))?;
         assert!(!reader.has_model_cache());
 
         // Even if a background check was still running at the start of write_bytes and finished
@@ -5982,7 +5982,7 @@ mod tests {
         for body in &world.bodies {
             body.mesh();
         }
-        let path = std::env::temp_dir().join(format!("solidcraft-cache-opt-in-{}.solidcraft", std::process::id()));
+        let path = std::env::temp_dir().join(format!("orbe-cache-opt-in-{}.orbe", std::process::id()));
         for command in ["file.save", "file.save_as"] {
             for cache in [None, Some(true), Some(false), None] {
                 let mut params = json!({"path":path});
@@ -5991,13 +5991,13 @@ mod tests {
                 }
                 session.execute(command, &params).unwrap();
                 let bytes = std::fs::read(&path).unwrap();
-                assert_eq!(solidcraft_io::read_design_geometry(&bytes).is_some(), cache != Some(false), "{command}: {cache:?}");
-                assert_eq!(solidcraft_io::read_design_thumbnail(&bytes).is_some(), cache != Some(false), "{command}: {cache:?}");
+                assert_eq!(orbe_io::read_design_geometry(&bytes).is_some(), cache != Some(false), "{command}: {cache:?}");
+                assert_eq!(orbe_io::read_design_thumbnail(&bytes).is_some(), cache != Some(false), "{command}: {cache:?}");
                 assert!(
                     !bytes.windows(b"cache/preview.bin".len()).any(|entry| entry == b"cache/preview.bin"),
                     "display meshes require preview: true"
                 );
-                assert_eq!(solidcraft_io::read_design(&bytes).unwrap(), *session.doc);
+                assert_eq!(orbe_io::read_design(&bytes).unwrap(), *session.doc);
             }
         }
         std::fs::remove_file(&path).unwrap();
@@ -6082,8 +6082,8 @@ mod tests {
                 .map(|b| (b.name.clone(), b.body.face_count(), b.body.edge_count(), b.body.vertex_count()))
                 .collect::<Vec<_>>()
         };
-        let bytes = session.design_container(solidcraft_io::DesignCompression::Fast, false, true).unwrap();
-        let path = std::env::temp_dir().join(format!("solidcraft-roundtrip-{}.solidcraft", std::process::id()));
+        let bytes = session.design_container(orbe_io::DesignCompression::Fast, false, true).unwrap();
+        let path = std::env::temp_dir().join(format!("orbe-roundtrip-{}.orbe", std::process::id()));
         std::fs::write(&path, &bytes).unwrap();
         let mut reopened = Session::default();
         reopened.execute("doc.open", &json!({"path": path})).unwrap();
@@ -6097,13 +6097,13 @@ mod tests {
         session.execute("solid.box", &json!({"length":10,"width":20,"height":30})).unwrap();
         let world = session.world_state().unwrap();
         assert!(world.bodies.iter().all(|b| b.cached_mesh().is_none()));
-        let bytes = session.design_container(solidcraft_io::DesignCompression::Fast, false, true).unwrap();
+        let bytes = session.design_container(orbe_io::DesignCompression::Fast, false, true).unwrap();
         assert!(world.bodies.iter().all(|b| b.cached_mesh().is_none()), "saving the model must not triangulate");
-        assert!(solidcraft_io::read_design_geometry(&bytes).is_some());
+        assert!(orbe_io::read_design_geometry(&bytes).is_some());
         assert!(
-            solidcraft_io::read_design_geometry(&session.design_container(solidcraft_io::DesignCompression::Fast, false, false).unwrap()).is_none()
+            orbe_io::read_design_geometry(&session.design_container(orbe_io::DesignCompression::Fast, false, false).unwrap()).is_none()
         );
-        let path = std::env::temp_dir().join(format!("solidcraft-saved-model-{}.solidcraft", std::process::id()));
+        let path = std::env::temp_dir().join(format!("orbe-saved-model-{}.orbe", std::process::id()));
         std::fs::write(&path, &bytes).unwrap();
         let mut reopened = Session::default();
         reopened.execute("doc.open", &json!({"path":path})).unwrap();
@@ -6114,11 +6114,11 @@ mod tests {
         // The model of another document (a value edited in the file) is not taken: the design is
         // evaluated.
         let mut changed = (*session.doc).clone();
-        if let Some(solidcraft_doc::FeatureKind::Box { length, .. }) = changed.features.last_mut().map(|f| &mut f.kind) {
+        if let Some(orbe_doc::FeatureKind::Box { length, .. }) = changed.features.last_mut().map(|f| &mut f.kind) {
             *length = "20".into();
         }
         let saved = saved_geometry(&session, &session.doc).unwrap();
-        let other = solidcraft_io::write_design_container_with_cache(&changed, solidcraft_io::DesignCompression::Fast, None, Some(&saved)).unwrap();
+        let other = orbe_io::write_design_container_with_cache(&changed, orbe_io::DesignCompression::Fast, None, Some(&saved)).unwrap();
         std::fs::write(&path, other).unwrap();
         reopened.execute("doc.open", &json!({"path":path})).unwrap();
         let measured = reopened.execute("inspect.measure", &json!({})).unwrap();
@@ -6128,7 +6128,7 @@ mod tests {
 
     #[test]
     fn mesh_import_explicit_crease_normals_are_undoable_and_survive_cached_reopen() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-mesh-normals-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-mesh-normals-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("fold.obj");
         std::fs::write(&path, "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -0.8660254037844386 0.5\nf 1 2 3\nf 2 1 4\n").unwrap();
@@ -6147,15 +6147,15 @@ mod tests {
         assert!(session.model.state().bodies.is_empty());
         session.execute("edit.redo", &json!({})).unwrap();
         assert_eq!(normals(&session), expected);
-        let bytes = session.design_container(solidcraft_io::DesignCompression::Fast, false, true).unwrap();
-        let cached = solidcraft_io::read_design_geometry(&bytes).expect("shaded mesh retains native cache");
+        let bytes = session.design_container(orbe_io::DesignCompression::Fast, false, true).unwrap();
+        let cached = orbe_io::read_design_geometry(&bytes).expect("shaded mesh retains native cache");
         assert!(!cached.bodies[0].body.triangle_corner_normals().unwrap().is_empty());
         let saved_path = dir.join("shaded.sc");
         std::fs::write(&saved_path, &bytes).unwrap();
         let mut reopened = Session::default();
         reopened.execute("doc.open", &json!({"path":saved_path})).unwrap();
         assert_eq!(normals(&reopened), expected);
-        let doc = solidcraft_io::read_design(&bytes).unwrap();
+        let doc = orbe_io::read_design(&bytes).unwrap();
         let cold = Session::new(doc);
         assert_eq!(normals(&cold), expected);
         std::fs::remove_dir_all(dir).unwrap();
@@ -6163,7 +6163,7 @@ mod tests {
 
     #[test]
     fn mesh_import_zero_crease_restores_legacy_flat_shading_and_survives_reopen() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-obj-flat-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-obj-flat-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let vertices = "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -0.8660254037844386 0.5\n";
         let faces = "f 1 2 3\nf 2 1 4\n";
@@ -6192,7 +6192,7 @@ mod tests {
                 .features
                 .iter()
                 .find_map(|f| match &f.kind {
-                    solidcraft_doc::FeatureKind::MeshImport { meshes, .. } => Some(meshes),
+                    orbe_doc::FeatureKind::MeshImport { meshes, .. } => Some(meshes),
                     _ => None,
                 })
                 .unwrap();
@@ -6201,15 +6201,15 @@ mod tests {
             assert!(session.model.state().bodies.is_empty());
             session.execute("edit.redo", &json!({})).unwrap();
             assert_eq!(display(&session), expected);
-            let bytes = session.design_container(solidcraft_io::DesignCompression::Fast, false, true).unwrap();
-            let cached = solidcraft_io::read_design_geometry(&bytes).unwrap();
+            let bytes = session.design_container(orbe_io::DesignCompression::Fast, false, true).unwrap();
+            let cached = orbe_io::read_design_geometry(&bytes).unwrap();
             assert!(cached.bodies[0].body.triangle_corner_normals().unwrap().is_empty());
             let saved_path = dir.join(format!("{name}.sc"));
             std::fs::write(&saved_path, &bytes).unwrap();
             let mut reopened = Session::default();
             reopened.execute("doc.open", &json!({"path":saved_path})).unwrap();
             assert_eq!(display(&reopened), expected);
-            let cold = Session::new(solidcraft_io::read_design(&bytes).unwrap());
+            let cold = Session::new(orbe_io::read_design(&bytes).unwrap());
             assert_eq!(display(&cold), expected);
         }
         std::fs::remove_dir_all(dir).unwrap();
@@ -6222,15 +6222,15 @@ mod tests {
     #[test]
     fn a_model_saved_with_the_heal_preference_one_way_is_not_reused_the_other_way() {
         let saved_with = |on: bool| {
-            let _pref = solidcraft_kernel::heal_preference_for_tests(on);
+            let _pref = orbe_kernel::heal_preference_for_tests(on);
             let mut s = Session::new(Document::new("Heal preference"));
             s.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
             assert_eq!(s.model.heals(), on, "the model keeps the setting it was evaluated with");
             let (saved, _) = s.model.saved_now(&s.doc).unwrap();
             (s.doc.clone(), saved)
         };
-        let adopted = |doc: &std::sync::Arc<Document>, saved: &solidcraft_doc::SavedModel, on: bool| {
-            let _pref = solidcraft_kernel::heal_preference_for_tests(on);
+        let adopted = |doc: &std::sync::Arc<Document>, saved: &orbe_doc::SavedModel, on: bool| {
+            let _pref = orbe_kernel::heal_preference_for_tests(on);
             Session::saved_model(doc, Some(saved)).map(|m| m.heals())
         };
         let (off_doc, off) = saved_with(false);
@@ -6242,7 +6242,7 @@ mod tests {
 
         let options = step_options(&json!({}), "file.open").unwrap();
         let key = |on: bool| {
-            let _pref = solidcraft_kernel::heal_preference_for_tests(on);
+            let _pref = orbe_kernel::heal_preference_for_tests(on);
             import_key_options(&options)
         };
         assert!(key(true).get("tolerance_heal").is_none(), "on: the key as before the preference");
@@ -6255,7 +6255,7 @@ mod tests {
     /// too, was evaluated again on opening.
     #[test]
     fn a_design_with_a_mesh_body_keeps_its_saved_model() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-mesh-cache-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-mesh-cache-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let stl = dir.join("tetra.stl");
         let facets = [
@@ -6280,9 +6280,9 @@ mod tests {
         session.execute("file.insert_mesh", &json!({"path": stl})).unwrap();
         let triangles = |s: &Session| s.model.state().bodies.iter().filter_map(|b| b.body.triangle_mesh().map(|(_, t)| t.len())).collect::<Vec<_>>();
         assert_eq!(triangles(&session), [4], "one mesh body");
-        let bytes = session.design_container(solidcraft_io::DesignCompression::Fast, false, true).unwrap();
-        assert!(solidcraft_io::read_design_geometry(&bytes).is_some(), "the model is saved with the mesh body");
-        let path = dir.join("boxes-mesh.solidcraft");
+        let bytes = session.design_container(orbe_io::DesignCompression::Fast, false, true).unwrap();
+        assert!(orbe_io::read_design_geometry(&bytes).is_some(), "the model is saved with the mesh body");
+        let path = dir.join("boxes-mesh.orbe");
         std::fs::write(&path, &bytes).unwrap();
         let mut reopened = Session::default();
         reopened.execute("doc.open", &json!({"path": path})).unwrap();
@@ -6329,8 +6329,8 @@ mod tests {
         assert!(per_feature * 2 < sheet, "each later feature adds {per_feature} bytes, the sheet is {sheet}");
         // Taken from the file as saved: the sheet is the one evaluated.
         let sheets = many.model.state().surface_sheets.clone();
-        let path = std::env::temp_dir().join(format!("solidcraft-sheet-cache-{}.solidcraft", std::process::id()));
-        std::fs::write(&path, many.design_container(solidcraft_io::DesignCompression::Fast, false, true).unwrap()).unwrap();
+        let path = std::env::temp_dir().join(format!("orbe-sheet-cache-{}.orbe", std::process::id()));
+        std::fs::write(&path, many.design_container(orbe_io::DesignCompression::Fast, false, true).unwrap()).unwrap();
         let mut reopened = Session::default();
         reopened.execute("doc.open", &json!({"path":path})).unwrap();
         assert!(reopened.model.results.iter().zip(&many.model.results).all(|(a, b)| a.ms == b.ms), "taken from the file, not evaluated");
@@ -6376,8 +6376,8 @@ mod tests {
             2 + 10,
             "the last sketch, its extrude and every box share one set"
         );
-        let path = std::env::temp_dir().join(format!("solidcraft-sketch-key-cache-{}.solidcraft", std::process::id()));
-        let bytes = solidcraft_io::write_design_container_with_cache(&s.doc, solidcraft_io::DesignCompression::Fast, None, Some(&saved)).unwrap();
+        let path = std::env::temp_dir().join(format!("orbe-sketch-key-cache-{}.orbe", std::process::id()));
+        let bytes = orbe_io::write_design_container_with_cache(&s.doc, orbe_io::DesignCompression::Fast, None, Some(&saved)).unwrap();
         std::fs::write(&path, bytes).unwrap();
         let mut reopened = Session::default();
         reopened.execute("doc.open", &json!({"path": path})).unwrap();
@@ -6429,15 +6429,15 @@ mod tests {
             assert_eq!(Value::Array(named), serde_json::to_value(&r.state.threads).unwrap(), "{}: its own markings", r.name);
         }
         // Opened from the file as saved: nothing evaluated, every state as evaluated.
-        let bytes = solidcraft_io::write_design_container_with_cache(&s.doc, solidcraft_io::DesignCompression::Fast, None, Some(&saved)).unwrap();
-        let kept = solidcraft_io::DesignContainerReader::new(std::io::Cursor::new(&bytes)).unwrap().geometry().unwrap();
-        let reopened = Session::opened(solidcraft_io::read_design(&bytes).unwrap(), Some(&kept));
+        let bytes = orbe_io::write_design_container_with_cache(&s.doc, orbe_io::DesignCompression::Fast, None, Some(&saved)).unwrap();
+        let kept = orbe_io::DesignContainerReader::new(std::io::Cursor::new(&bytes)).unwrap().geometry().unwrap();
+        let reopened = Session::opened(orbe_io::read_design(&bytes).unwrap(), Some(&kept));
         assert_eq!(reopened.model.last_recomputed, 0, "taken from the file, not evaluated");
         assert_eq!(reopened.model.results.len(), s.model.results.len());
         for (a, b) in reopened.model.results.iter().zip(&s.model.results) {
             assert_eq!(a.ms, b.ms, "{}: taken from the file", b.name);
             assert_eq!(serde_json::to_string(&a.state.threads).unwrap(), serde_json::to_string(&b.state.threads).unwrap(), "{}", b.name);
-            let names = |r: &solidcraft_doc::FeatureResult| r.state.bodies.iter().map(|b| (b.name.clone(), b.feature)).collect::<Vec<_>>();
+            let names = |r: &orbe_doc::FeatureResult| r.state.bodies.iter().map(|b| (b.name.clone(), b.feature)).collect::<Vec<_>>();
             assert_eq!(names(a), names(b), "{}", b.name);
         }
     }
@@ -6450,13 +6450,13 @@ mod tests {
         s.execute("solid.cylinder", &json!({"radius":3,"height":6,"base":[0,0,0]})).unwrap();
         s.execute("solid.thread", &json!({"face":[3,0,2],"designation":"M6","length":4})).unwrap();
         let saved = saved_geometry(&s, &s.doc).unwrap();
-        assert!(solidcraft_doc::Model::adopt(&s.doc, &saved).is_ok());
-        let mut hostile = solidcraft_doc::SavedModel { records: saved.records.clone(), bodies: saved.bodies.clone() };
+        assert!(orbe_doc::Model::adopt(&s.doc, &saved).is_ok());
+        let mut hostile = orbe_doc::SavedModel { records: saved.records.clone(), bodies: saved.bodies.clone() };
         hostile.records["threads"][0]["designation"] = json!("M".repeat(1 << 20));
         let repeated: Vec<Value> = (0..4000).map(|_| json!([0, 1])).collect();
         let last = hostile.records["states"].as_array().unwrap().len() - 1;
         hostile.records["states"][last]["threads"] = Value::Array(repeated);
-        assert!(solidcraft_doc::Model::adopt(&s.doc, &hostile).is_err());
+        assert!(orbe_doc::Model::adopt(&s.doc, &hostile).is_err());
     }
 
     /// A saved model whose states name one large sheet made from surfaces over and over is refused,
@@ -6471,16 +6471,16 @@ mod tests {
         s.execute("sketch.finish", &json!({})).unwrap();
         s.execute("sheet.flange", &json!({"sketch": "Base"})).unwrap();
         let saved = saved_geometry(&s, &s.doc).unwrap();
-        assert!(solidcraft_doc::Model::adopt(&s.doc, &saved).is_ok());
+        assert!(orbe_doc::Model::adopt(&s.doc, &saved).is_ok());
         // A large sheet listed where it is held reads back.
-        let mut large = solidcraft_doc::SavedModel { records: saved.records.clone(), bodies: saved.bodies.clone() };
+        let mut large = orbe_doc::SavedModel { records: saved.records.clone(), bodies: saved.bodies.clone() };
         large.records["surface_sheets"][0]["body"] = json!("S".repeat(1 << 20));
-        assert!(solidcraft_doc::Model::adopt(&s.doc, &large).is_ok());
+        assert!(orbe_doc::Model::adopt(&s.doc, &large).is_ok());
         // Listed 4,000 times in one state, it is refused before any copy is made.
         let mut hostile = large;
         let last = hostile.records["states"].as_array().unwrap().len() - 1;
         hostile.records["states"][last]["surface_sheets"] = Value::Array(vec![json!(0); 4000]);
-        assert!(solidcraft_doc::Model::adopt(&s.doc, &hostile).is_err());
+        assert!(orbe_doc::Model::adopt(&s.doc, &hostile).is_err());
     }
 
     /// A saved model whose state holds a sheet of the flat model (one saved before every sheet was
@@ -6497,22 +6497,22 @@ mod tests {
         s.execute("sheet.flange", &json!({"sketch": "Base"})).unwrap();
         let saved = saved_geometry(&s, &s.doc).unwrap();
         let last = saved.records["states"].as_array().unwrap().len() - 1;
-        let mut empty = solidcraft_doc::SavedModel { records: saved.records.clone(), bodies: saved.bodies.clone() };
+        let mut empty = orbe_doc::SavedModel { records: saved.records.clone(), bodies: saved.bodies.clone() };
         empty.records["sheets"] = json!([]);
         empty.records["states"][last]["sheets"] = json!([]);
-        assert!(solidcraft_doc::Model::adopt(&s.doc, &empty).is_ok());
+        assert!(orbe_doc::Model::adopt(&s.doc, &empty).is_ok());
         let mut flat = empty;
         flat.records["sheets"] = json!([{}]);
         flat.records["states"][last]["sheets"] = json!([0]);
-        assert!(solidcraft_doc::Model::adopt(&s.doc, &flat).is_err());
+        assert!(orbe_doc::Model::adopt(&s.doc, &flat).is_err());
     }
 
     #[test]
     #[ignore = "manual native cache save benchmark; generate issue303-step.json first"]
     fn benchmark_native_cache_save() {
         let target = std::env::var_os("CARGO_TARGET_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from("target"));
-        let input = std::env::var_os("SOLIDCRAFT_BENCH_FILE").map(std::path::PathBuf::from).unwrap_or_else(|| target.join("issue303-step.json"));
-        let mut session = Session::new(solidcraft_io::read_design(&std::fs::read(input).unwrap()).unwrap());
+        let input = std::env::var_os("ORBE_BENCH_FILE").map(std::path::PathBuf::from).unwrap_or_else(|| target.join("issue303-step.json"));
+        let mut session = Session::new(orbe_io::read_design(&std::fs::read(input).unwrap()).unwrap());
         for body in &session.world_state().unwrap().bodies {
             body.mesh();
         }
@@ -6521,7 +6521,7 @@ mod tests {
         for round in 0..9 {
             for i in if round % 2 == 0 { [0, 1, 2, 3] } else { [3, 2, 1, 0] } {
                 let (format, cache, compression) = modes[i];
-                let path = target.join(format!("issue303-native-{i}.solidcraft"));
+                let path = target.join(format!("issue303-native-{i}.orbe"));
                 let start = std::time::Instant::now();
                 session.execute("file.save", &json!({"path":path,"format":format,"cache":cache,"compression":compression})).unwrap();
                 samples[i].push(start.elapsed().as_secs_f64() * 1000.);
@@ -6529,9 +6529,9 @@ mod tests {
         }
         for (i, times) in samples.iter_mut().enumerate() {
             times.sort_by(f64::total_cmp);
-            let bytes = std::fs::read(target.join(format!("issue303-native-{i}.solidcraft"))).unwrap();
-            assert_eq!(solidcraft_io::read_design(&bytes).unwrap(), *session.doc);
-            assert_eq!(solidcraft_io::read_design_geometry(&bytes).is_some(), modes[i].1);
+            let bytes = std::fs::read(target.join(format!("issue303-native-{i}.orbe"))).unwrap();
+            assert_eq!(orbe_io::read_design(&bytes).unwrap(), *session.doc);
+            assert_eq!(orbe_io::read_design_geometry(&bytes).is_some(), modes[i].1);
             eprintln!("native_save mode={i} median_ms={:.3} bytes={}", times[4], bytes.len());
         }
     }
@@ -6540,8 +6540,8 @@ mod tests {
     #[ignore = "manual fresh-process opening benchmark; one encoding per process"]
     fn benchmark_native_cache_open() {
         let target = std::env::var_os("CARGO_TARGET_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from("target"));
-        let mode = std::env::var("SOLIDCRAFT_BENCH_ENCODING").unwrap_or_else(|_| "2".into());
-        let path = target.join(format!("issue303-native-{mode}.solidcraft"));
+        let mode = std::env::var("ORBE_BENCH_ENCODING").unwrap_or_else(|_| "2".into());
+        let path = target.join(format!("issue303-native-{mode}.orbe"));
         let display = std::sync::Arc::new(std::sync::Mutex::new(None));
         let notify = display.clone();
         let start = std::time::Instant::now();
@@ -6568,7 +6568,7 @@ mod tests {
     }
 
     fn name_dir(tag: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("solidcraft-name-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-name-{tag}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -6576,7 +6576,7 @@ mod tests {
     #[test]
     fn save_as_names_an_untitled_design_after_its_file() {
         let dir = name_dir("untitled");
-        let path = dir.join("bracket.solidcraft");
+        let path = dir.join("bracket.orbe");
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length":10,"width":20,"height":30})).unwrap();
         assert_eq!(s.doc.name, "Untitled");
@@ -6584,13 +6584,13 @@ mod tests {
         assert_eq!(r["name"], "bracket");
         assert_eq!(s.doc.name, "bracket");
         assert!(!s.is_dirty(), "taking the file's name is part of the save");
-        assert_eq!(solidcraft_io::read_design(&std::fs::read(&path).unwrap()).unwrap().name, "bracket");
+        assert_eq!(orbe_io::read_design(&std::fs::read(&path).unwrap()).unwrap().name, "bracket");
         // Undoing the box does not bring the old name back.
         s.execute("edit.undo", &json!({})).unwrap();
         assert_eq!(s.doc.name, "bracket");
         // Saved under another file, a name taken from the old file follows it (#1710), in the
         // file too, so reopening shows it.
-        let copy = dir.join("copy.solidcraft");
+        let copy = dir.join("copy.orbe");
         s.execute("file.save_as", &json!({"path":copy})).unwrap();
         assert_eq!(s.doc.name, "copy");
         let mut reopened = Session::default();
@@ -6600,11 +6600,11 @@ mod tests {
         s.execute("file.save", &json!({})).unwrap();
         assert_eq!(s.doc.name, "copy");
         // As in the issue: a design opened from its file, then saved as another.
-        reopened.execute("file.save_as", &json!({"path":dir.join("third.solidcraft")})).unwrap();
+        reopened.execute("file.save_as", &json!({"path":dir.join("third.orbe")})).unwrap();
         assert_eq!(reopened.doc.name, "third");
         // A failed save leaves the name alone.
         let mut failed = Session::default();
-        assert!(failed.execute("file.save_as", &json!({"path":dir.join("missing-dir").join("plate.solidcraft")})).is_err());
+        assert!(failed.execute("file.save_as", &json!({"path":dir.join("missing-dir").join("plate.orbe")})).is_err());
         assert_eq!(failed.doc.name, "Untitled");
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -6644,30 +6644,30 @@ mod tests {
         let dir = name_dir("named");
         let mut s = Session::default();
         s.execute("file.new", &json!({"name":"Gearbox lid"})).unwrap();
-        s.execute("file.save_as", &json!({"path":dir.join("lid-v2.solidcraft")})).unwrap();
+        s.execute("file.save_as", &json!({"path":dir.join("lid-v2.orbe")})).unwrap();
         assert_eq!(s.doc.name, "Gearbox lid");
         let mut reopened = Session::default();
-        reopened.execute("doc.open", &json!({"path":dir.join("lid-v2.solidcraft")})).unwrap();
+        reopened.execute("doc.open", &json!({"path":dir.join("lid-v2.orbe")})).unwrap();
         assert_eq!(reopened.doc.name, "Gearbox lid");
         std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// #4907: after Save As the open design *is* the new file — tab, browser and the name stored
     /// in the file — whenever its name didn't come from its current file: a sample's name, or a
-    /// file renamed outside SolidCraft or named by someone else. A plain Save never renames.
+    /// file renamed outside OrbeCad or named by someone else. A plain Save never renames.
     #[test]
     fn save_as_names_a_borrowed_name_after_the_new_file() {
         let dir = name_dir("borrowed");
-        // The issue's steps: the sample "Sample Plate" saved as "Bracket v2.solidcraft".
+        // The issue's steps: the sample "Sample Plate" saved as "Bracket v2.orbe".
         let mut s = Session::default();
         s.doc_mut().name = "Sample Plate".into();
         s.execute("solid.box", &json!({"length":10,"width":20,"height":30})).unwrap();
-        let path = dir.join("Bracket v2.solidcraft");
+        let path = dir.join("Bracket v2.orbe");
         let r = s.execute("file.save_as", &json!({"path":path})).unwrap();
         assert_eq!(r["name"], "Bracket v2");
         assert_eq!(s.doc.name, "Bracket v2");
         assert!(!s.is_dirty(), "taking the new file's name is part of the save");
-        assert_eq!(solidcraft_io::read_design(&std::fs::read(&path).unwrap()).unwrap().name, "Bracket v2");
+        assert_eq!(orbe_io::read_design(&std::fs::read(&path).unwrap()).unwrap().name, "Bracket v2");
         // Undoing the box does not bring the sample's name back.
         s.execute("edit.undo", &json!({})).unwrap();
         assert_eq!(s.doc.name, "Bracket v2");
@@ -6675,17 +6675,17 @@ mod tests {
         let mut reopened = Session::default();
         reopened.execute("doc.open", &json!({"path":path})).unwrap();
         assert_eq!(reopened.doc.name, "Bracket v2");
-        // A file whose stored name is not its own (renamed outside SolidCraft, or saved by a
+        // A file whose stored name is not its own (renamed outside OrbeCad, or saved by a
         // version before #1710): Save As names the design after the new file, while a plain
         // Save to the file it has leaves the name alone.
-        let odd = dir.join("renamed.solidcraft");
-        std::fs::write(&odd, solidcraft_io::write_design(&Document::new("Sample Plate")).unwrap()).unwrap();
+        let odd = dir.join("renamed.orbe");
+        std::fs::write(&odd, orbe_io::write_design(&Document::new("Sample Plate")).unwrap()).unwrap();
         let mut s = Session::default();
         s.execute("doc.open", &json!({"path":odd})).unwrap();
         assert_eq!(s.doc.name, "Sample Plate");
         s.execute("file.save", &json!({})).unwrap();
         assert_eq!(s.doc.name, "Sample Plate", "a plain Save does not rename behind the user's back");
-        s.execute("file.save_as", &json!({"path":dir.join("Bracket v3.solidcraft")})).unwrap();
+        s.execute("file.save_as", &json!({"path":dir.join("Bracket v3.orbe")})).unwrap();
         assert_eq!(s.doc.name, "Bracket v3");
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -6693,9 +6693,9 @@ mod tests {
     #[test]
     fn opening_an_untitled_file_shows_its_file_name() {
         let dir = name_dir("open");
-        for (stored, file) in [("Untitled", "hinge.solidcraft"), ("", "spacer.json")] {
+        for (stored, file) in [("Untitled", "hinge.orbe"), ("", "spacer.json")] {
             let path = dir.join(file);
-            let bytes = solidcraft_io::write_design(&Document::new(stored)).unwrap();
+            let bytes = orbe_io::write_design(&Document::new(stored)).unwrap();
             std::fs::write(&path, bytes).unwrap();
             let mut s = Session::default();
             let r = s.execute("doc.open", &json!({"path":path})).unwrap();
@@ -6710,8 +6710,8 @@ mod tests {
     #[test]
     fn open_takes_a_tab_place_and_refuses_anything_but_a_whole_number() {
         let dir = name_dir("open-tab");
-        let path = dir.join("bracket.solidcraft");
-        std::fs::write(&path, solidcraft_io::write_design(&Document::new("Bracket")).unwrap()).unwrap();
+        let path = dir.join("bracket.orbe");
+        std::fs::write(&path, orbe_io::write_design(&Document::new("Bracket")).unwrap()).unwrap();
         // Headless there are no tabs: the place is checked and the design opens as without it.
         for tab in [json!(0), json!(3), json!(u64::MAX), Value::Null] {
             let mut s = Session::default();
@@ -6730,18 +6730,18 @@ mod tests {
 
     #[test]
     fn design_save_formats_reopen_and_preserve_atomic_backups() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-container-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-container-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let packaged = dir.join("design.solidcraft");
+        let packaged = dir.join("design.orbe");
         let plain = dir.join("design.json");
         let export = dir.join("export.json");
         let mut session = Session::default();
         session.execute("solid.box", &json!({"length":10,"width":20,"height":30})).unwrap();
         session.execute("file.save_as", &json!({"path":packaged})).unwrap();
         let original = std::fs::read(&packaged).unwrap();
-        assert!(solidcraft_io::is_design_container(&original));
+        assert!(orbe_io::is_design_container(&original));
         session.execute("file.save_as", &json!({"path":plain})).unwrap();
-        assert!(std::fs::read_to_string(&plain).unwrap().contains("solidcraft/"));
+        assert!(std::fs::read_to_string(&plain).unwrap().contains("orbe/"));
         let path = session.path.clone();
         session.execute("file.export", &json!({"path":export,"format":"json"})).unwrap();
         assert_eq!(session.path, path);
@@ -6754,23 +6754,23 @@ mod tests {
             assert!((measure["bodies"][0]["volume_mm3"].as_f64().unwrap() - 6000.0).abs() < 1e-6);
         }
         session.execute("file.save", &json!({"path":packaged})).unwrap();
-        assert_eq!(std::fs::read(solidcraft_io::backup_path(&packaged)).unwrap(), original);
+        assert_eq!(std::fs::read(orbe_io::backup_path(&packaged)).unwrap(), original);
         let before = std::fs::read(&packaged).unwrap();
         assert!(session.execute("file.save", &json!({"path":packaged,"format":"invalid"})).is_err());
         assert_eq!(std::fs::read(&packaged).unwrap(), before);
         session.execute("file.save", &json!({"path":packaged,"format":"json"})).unwrap();
-        assert!(std::fs::read_to_string(&packaged).unwrap().contains("solidcraft/"));
+        assert!(std::fs::read_to_string(&packaged).unwrap().contains("orbe/"));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// A watched open reports the timeline's progress; cancelled, it skips the rebuild.
     #[test]
     fn watched_open_reports_progress_and_stops_when_cancelled() {
-        use solidcraft_doc::progress::{Progress, watch};
+        use orbe_doc::progress::{Progress, watch};
         use std::sync::Arc;
-        let dir = std::env::temp_dir().join(format!("solidcraft-watched-open-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-watched-open-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("three.solidcraft").to_string_lossy().to_string();
+        let path = dir.join("three.orbe").to_string_lossy().to_string();
         let mut s = Session::default();
         for x in [0, 20, 40] {
             s.execute("solid.box", &json!({"length":10,"width":10,"height":10,"corner":[x,0,0]})).unwrap();
@@ -6799,7 +6799,7 @@ mod tests {
     #[test]
     fn a_design_opened_a_feature_at_a_time_is_the_one_doc_open_opens() {
         use super::open_steps::OpenSteps;
-        let dir = std::env::temp_dir().join(format!("solidcraft-open-steps-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-open-steps-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("steps.sc").to_string_lossy().to_string();
         let step = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/step-conformance/cylinder_seam.step");
@@ -6860,14 +6860,14 @@ mod tests {
     /// A design opened a feature at a time is evaluated under the session's check mode, as
     /// `doc.open` is. Started under another mode than the session's (the mode changed meanwhile),
     /// nothing evaluated under it stands: every feature is evaluated again. The bar's last round
-    /// is one the check refuses on solidcore (kernel case
+    /// is one the check refuses on orbecore (kernel case
     /// fillets/1207-fillet-bar-top-edge-after-boss-arc-round-r0-5), so there the modes differ in
     /// their errors too.
     #[test]
     fn a_design_opened_a_feature_at_a_time_is_checked_under_the_sessions_mode() {
         use super::open_steps::OpenSteps;
-        use solidcraft_kernel::Validation;
-        let dir = std::env::temp_dir().join(format!("solidcraft-open-steps-mode-{}", std::process::id()));
+        use orbe_kernel::Validation;
+        let dir = std::env::temp_dir().join(format!("orbe-open-steps-mode-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("steps.sc").to_string_lossy().to_string();
         let mut s = Session::default();
@@ -6914,7 +6914,7 @@ mod tests {
     /// so the registry and the commands can't drift apart.
     #[test]
     fn registry_options_name_documented_command_parameters() {
-        use solidcraft_io::formats;
+        use orbe_io::formats;
         let params_of = |id: &str| crate::find_command(id).map(|c| c.params).unwrap_or_else(|| panic!("registry names unknown command {id}"));
         for f in formats::FORMATS {
             if let Some(import) = &f.import {

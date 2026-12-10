@@ -1,41 +1,41 @@
-//! The router's placement maths ([`solidcraft_kernel_api::Affine`]), as `solidcraft_kernel::affine`:
+//! The router's placement maths ([`orbe_kernel_api::Affine`]), as `orbe_kernel::affine`:
 //! affine maps as row-vector matrices, points, axes and lines through them, reaches along a
 //! direction, parallelograms on a plane, and the planar angle and curve helpers placement reads.
 
-use solidcore_record::{Loop2, Seg2, Vec2};
-use solidcraft_kernel_api::{Affine, OpKind};
+use orbecore_record::{Loop2, Seg2, Vec2};
+use orbe_kernel_api::{Affine, OpKind};
 
-pub use solidcraft_kernel_api::affine::{AffineRefused, AxisRefusal, Matrix, OffsetQuad};
+pub use orbe_kernel_api::affine::{AffineRefused, AxisRefusal, Matrix, OffsetQuad};
 
 use super::{Which, which};
-use crate::backend::Solidcore;
+use crate::backend::Orbecore;
 
 /// The turn by `angle` radians, right-handed about `axis` (any length but none), about the
 /// line through `point` along it.
 pub fn rotation(point: [f64; 3], axis: [f64; 3], angle: f64) -> Result<Matrix, AffineRefused> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.rotation(point, axis, angle),
+        Which::Orbecore => Orbecore.rotation(point, axis, angle),
     }
 }
 
 /// `first`, then `second`: steps stacked into one map.
 pub fn then(first: &Matrix, second: &Matrix) -> Result<Matrix, AffineRefused> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.then(first, second),
+        Which::Orbecore => Orbecore.then(first, second),
     }
 }
 
 /// The map that undoes `matrix`.
 pub fn inverse(matrix: &Matrix) -> Result<Matrix, AffineRefused> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.inverse(matrix),
+        Which::Orbecore => Orbecore.inverse(matrix),
     }
 }
 
 /// `point` under `matrix`.
 pub fn apply_point(matrix: &Matrix, point: [f64; 3]) -> [f64; 3] {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.apply_point(matrix, point),
+        Which::Orbecore => Orbecore.apply_point(matrix, point),
     }
 }
 
@@ -43,7 +43,7 @@ pub fn apply_point(matrix: &Matrix, point: [f64; 3]) -> [f64; 3] {
 /// homogeneous-entry tolerances given. A map not finite, or a tolerance not valid, is not.
 pub fn is_rigid(matrix: &Matrix, axis_tol: f64, affine_tol: f64) -> bool {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.is_rigid(matrix, axis_tol, affine_tol),
+        Which::Orbecore => Orbecore.is_rigid(matrix, axis_tol, affine_tol),
     }
 }
 
@@ -52,7 +52,7 @@ pub fn is_rigid(matrix: &Matrix, axis_tol: f64, affine_tol: f64) -> bool {
 /// singular `seen`, a tilt or an in-plane reflection.
 pub fn projection_motion(seen: &Matrix, now: &Matrix, origin: [f64; 3], x: [f64; 3], y: [f64; 3]) -> Option<([[f64; 2]; 2], [f64; 2])> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.projection_motion(seen, now, origin, x, y),
+        Which::Orbecore => Orbecore.projection_motion(seen, now, origin, x, y),
     }
 }
 
@@ -60,7 +60,7 @@ pub fn projection_motion(seen: &Matrix, now: &Matrix, origin: [f64; 3], x: [f64;
 /// the kernel chooses when `y` runs along `x` or has no length).
 pub fn orthonormal_axes(x: [f64; 3], y: [f64; 3]) -> Result<[[f64; 3]; 2], AffineRefused> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.orthonormal_axes(x, y),
+        Which::Orbecore => Orbecore.orthonormal_axes(x, y),
     }
 }
 
@@ -68,7 +68,7 @@ pub fn orthonormal_axes(x: [f64; 3], y: [f64; 3]) -> Result<[[f64; 3]; 2], Affin
 /// when nothing sound is left; the caller keeps its own axes.
 pub fn axis_squared_axes(x: [f64; 3], y: [f64; 3], noise: f64) -> Option<[[f64; 3]; 2]> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.axis_squared_axes(x, y, noise),
+        Which::Orbecore => Orbecore.axis_squared_axes(x, y, noise),
     }
 }
 
@@ -76,21 +76,21 @@ pub fn axis_squared_axes(x: [f64; 3], y: [f64; 3], noise: f64) -> Option<[[f64; 
 /// turn is positive).
 pub fn signed_unit_angle(normal: [f64; 3], start: [f64; 3], end: [f64; 3]) -> Result<f64, AffineRefused> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.signed_unit_angle(normal, start, end),
+        Which::Orbecore => Orbecore.signed_unit_angle(normal, start, end),
     }
 }
 
 /// The line through `origin` along `direction`, carried by `frame`.
 pub fn line_in_frame(frame: &Matrix, origin: [f64; 3], direction: [f64; 3]) -> Result<([f64; 3], [f64; 3]), AffineRefused> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.line_in_frame(frame, origin, direction),
+        Which::Orbecore => Orbecore.line_in_frame(frame, origin, direction),
     }
 }
 
 /// An undirected axis oriented by its largest component.
 pub fn canonical_axis_direction(direction: [f64; 3]) -> [f64; 3] {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.canonical_axis_direction(direction),
+        Which::Orbecore => Orbecore.canonical_axis_direction(direction),
     }
 }
 
@@ -98,7 +98,7 @@ pub fn canonical_axis_direction(direction: [f64; 3]) -> [f64; 3] {
 /// than `min_length` or not finite.
 pub fn unit_axis_direction(direction: [f64; 3], min_length: f64) -> Option<[f64; 3]> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.unit_axis_direction(direction, min_length),
+        Which::Orbecore => Orbecore.unit_axis_direction(direction, min_length),
     }
 }
 
@@ -111,7 +111,7 @@ pub fn placed_axis(
     direction: [f64; 3],
 ) -> Result<([f64; 3], [f64; 3]), AffineRefused> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.placed_axis(definition_to_world, world_to_author, origin, direction),
+        Which::Orbecore => Orbecore.placed_axis(definition_to_world, world_to_author, origin, direction),
     }
 }
 
@@ -119,7 +119,7 @@ pub fn placed_axis(
 /// unit `direction` (a longer one scales it by its length); negative behind `origin`.
 pub fn distance_along(origin: [f64; 3], direction: [f64; 3], point: [f64; 3]) -> f64 {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.distance_along(origin, direction, point),
+        Which::Orbecore => Orbecore.distance_along(origin, direction, point),
     }
 }
 
@@ -127,7 +127,7 @@ pub fn distance_along(origin: [f64; 3], direction: [f64; 3], point: [f64; 3]) ->
 /// high]`.
 pub fn span_along(min: [f64; 3], max: [f64; 3], origin: [f64; 3], direction: [f64; 3]) -> Result<[f64; 2], AffineRefused> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.span_along(min, max, origin, direction),
+        Which::Orbecore => Orbecore.span_along(min, max, origin, direction),
     }
 }
 
@@ -135,7 +135,7 @@ pub fn span_along(min: [f64; 3], max: [f64; 3], origin: [f64; 3], direction: [f6
 /// to the turn about the origin to make it the turn about `pivot`.
 pub fn pivot_displacement(matrix: &Matrix, pivot: [f64; 3]) -> Result<[f64; 3], AffineRefused> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.pivot_displacement(matrix, pivot),
+        Which::Orbecore => Orbecore.pivot_displacement(matrix, pivot),
     }
 }
 
@@ -143,7 +143,7 @@ pub fn pivot_displacement(matrix: &Matrix, pivot: [f64; 3]) -> Result<[f64; 3], 
 /// when either has no length or a number not finite.
 pub fn same_sense(direction: [f64; 3], like: [f64; 3]) -> Option<[f64; 3]> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.same_sense(direction, like),
+        Which::Orbecore => Orbecore.same_sense(direction, like),
     }
 }
 
@@ -152,7 +152,7 @@ pub fn same_sense(direction: [f64; 3], like: [f64; 3]) -> Option<[f64; 3]> {
 /// `aspect` (height over width) times as high as wide. `None` for no area.
 pub fn rect_of_aspect(bl: [f64; 2], br: [f64; 2], top_left: Option<[f64; 2]>, aspect: f64) -> Option<[[f64; 2]; 4]> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.rect_of_aspect(bl, br, top_left, aspect),
+        Which::Orbecore => Orbecore.rect_of_aspect(bl, br, top_left, aspect),
     }
 }
 
@@ -160,7 +160,7 @@ pub fn rect_of_aspect(bl: [f64; 2], br: [f64; 2], top_left: Option<[f64; 2]>, as
 /// its width, and whether the frame stretches it. `None` for no area.
 pub fn fit_aspect(bl: [f64; 3], br: [f64; 3], tl: [f64; 3], aspect: f64) -> Option<(f64, bool)> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.fit_aspect(bl, br, tl, aspect),
+        Which::Orbecore => Orbecore.fit_aspect(bl, br, tl, aspect),
     }
 }
 
@@ -168,14 +168,14 @@ pub fn fit_aspect(bl: [f64; 3], br: [f64; 3], tl: [f64; 3], aspect: f64) -> Opti
 /// finite or no area.
 pub fn offset_quad(corners: [[f64; 3]; 4], lift: f64) -> Option<OffsetQuad> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.offset_quad(corners, lift),
+        Which::Orbecore => Orbecore.offset_quad(corners, lift),
     }
 }
 
 /// The point `s` along edge `u` and `t` along edge `v` of the parallelogram at `corner`.
 pub fn parallelogram_point(corner: [f64; 3], u: [f64; 3], v: [f64; 3], s: f64, t: f64) -> [f64; 3] {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.parallelogram_point(corner, u, v, s, t),
+        Which::Orbecore => Orbecore.parallelogram_point(corner, u, v, s, t),
     }
 }
 
@@ -183,7 +183,7 @@ pub fn parallelogram_point(corner: [f64; 3], u: [f64; 3], v: [f64; 3], s: f64, t
 /// nose at x = 0.
 pub fn chord_coordinates(point: Vec2, leading_x: f64, trailing_x: f64) -> Result<Vec2, AffineRefused> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.chord_coordinates(point, leading_x, trailing_x),
+        Which::Orbecore => Orbecore.chord_coordinates(point, leading_x, trailing_x),
     }
 }
 
@@ -191,7 +191,7 @@ pub fn chord_coordinates(point: Vec2, leading_x: f64, trailing_x: f64) -> Result
 /// modulo one turn. `None` for a ray not finite or of no length.
 pub fn counterclockwise_sweep(center: Vec2, start: Vec2, end: Vec2) -> Option<f64> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.counterclockwise_sweep(center, start, end),
+        Which::Orbecore => Orbecore.counterclockwise_sweep(center, start, end),
     }
 }
 
@@ -199,7 +199,7 @@ pub fn counterclockwise_sweep(center: Vec2, start: Vec2, end: Vec2) -> Option<f6
 /// Other segment kinds are not.
 pub fn cubic_contains(source: &Seg2, piece: &Seg2) -> bool {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.cubic_contains(source, piece),
+        Which::Orbecore => Orbecore.cubic_contains(source, piece),
     }
 }
 
@@ -207,7 +207,7 @@ pub fn cubic_contains(source: &Seg2, piece: &Seg2) -> bool {
 /// and radius.
 pub fn loop_circle(lp: &Loop2) -> Option<(Vec2, f64)> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.loop_circle(lp),
+        Which::Orbecore => Orbecore.loop_circle(lp),
     }
 }
 
@@ -215,7 +215,7 @@ pub fn loop_circle(lp: &Loop2) -> Option<(Vec2, f64)> {
 /// loop or within rounding of it.
 pub fn loop_holds(lp: &Loop2, p: Vec2) -> Option<bool> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.loop_holds(lp, p),
+        Which::Orbecore => Orbecore.loop_holds(lp, p),
     }
 }
 
@@ -224,7 +224,7 @@ pub fn loop_holds(lp: &Loop2, p: Vec2) -> Option<bool> {
 /// distance to the nearer end. `None` for a free-form segment or a point that is no number.
 pub fn segment_distance(seg: &Seg2, p: Vec2) -> Option<f64> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.segment_distance(seg, p),
+        Which::Orbecore => Orbecore.segment_distance(seg, p),
     }
 }
 
@@ -232,7 +232,7 @@ pub fn segment_distance(seg: &Seg2, p: Vec2) -> Option<f64> {
 /// radii each less than `tol` apart.
 pub fn same_circle(a: (Vec2, f64), b: (Vec2, f64), tol: f64) -> bool {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.same_circle(a, b, tol),
+        Which::Orbecore => Orbecore.same_circle(a, b, tol),
     }
 }
 
@@ -240,38 +240,38 @@ pub fn same_circle(a: (Vec2, f64), b: (Vec2, f64), tol: f64) -> bool {
 /// its centre and clear of its rim on the right: its lower left corner.
 pub fn note_beside(at: (Vec2, f64), height: f64) -> Vec2 {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.note_beside(at, height),
+        Which::Orbecore => Orbecore.note_beside(at, height),
     }
 }
 
 /// How far the box from `min` to `max` reaches along `axis` once placed by `placement`.
 pub fn extent_along(min: [f64; 3], max: [f64; 3], placement: &Matrix, axis: [f64; 3]) -> Result<f64, AxisRefusal> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.extent_along(min, max, placement, axis),
+        Which::Orbecore => Orbecore.extent_along(min, max, placement, axis),
     }
 }
 
 /// Whether `axis` runs along one of the own axes of a body placed by `placement`.
 pub fn along_own_axes(placement: &Matrix, axis: [f64; 3]) -> Result<bool, AxisRefusal> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.along_own_axes(placement, axis),
+        Which::Orbecore => Orbecore.along_own_axes(placement, axis),
     }
 }
 
 /// Where a flat face of a body placed by `placement` cuts the unit `axis`, if square to it.
 pub fn square_plane_offset(placement: &Matrix, origin: [f64; 3], normal: [f64; 3], axis: [f64; 3]) -> Result<Option<f64>, AxisRefusal> {
     match which(OpKind::Affine) {
-        Which::Solidcore => Solidcore.square_plane_offset(placement, origin, normal, axis),
+        Which::Orbecore => Orbecore.square_plane_offset(placement, origin, normal, axis),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_ops::{affine as ops, prism};
+    use orbecore_ops::{affine as ops, prism};
 
     #[test]
-    fn routed_placement_maths_is_solidcores() {
+    fn routed_placement_maths_is_orbecores() {
         let turn = rotation([1.0, 2.0, 3.0], [0.0, 0.0, 2.0], 0.7).unwrap();
         assert_eq!(turn, ops::rotation([1.0, 2.0, 3.0], [0.0, 0.0, 2.0], 0.7).unwrap());
         let back = inverse(&turn).unwrap();
@@ -284,7 +284,7 @@ mod tests {
         assert_eq!(span_along([0.0; 3], [1.0, 2.0, 3.0], [0.0; 3], [0.0, 0.0, 1.0]).unwrap(), [0.0, 3.0]);
         let (c, s, e) = (Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0));
         assert_eq!(counterclockwise_sweep(c, s, e), prism::counterclockwise_sweep(c, s, e));
-        // a refusal carries solidcore's words whole
+        // a refusal carries orbecore's words whole
         let words = ops::rotation([0.0; 3], [0.0; 3], 1.0).unwrap_err().to_string();
         assert_eq!(rotation([0.0; 3], [0.0; 3], 1.0), Err(AffineRefused(words)));
         let words = ops::chord_coordinates(Vec2::new(0.5, 0.0), 1.0, 1.0).unwrap_err().to_string();

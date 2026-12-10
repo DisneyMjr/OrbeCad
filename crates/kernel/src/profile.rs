@@ -77,7 +77,7 @@ pub fn credit(times: KernelTimes) {
 /// Time `f` as `kind` when a capture is running and no timed call is; it is also the
 /// profiler's span `name` (category `kernel`) whenever the profiler records.
 pub(crate) fn timed<T>(kind: Kind, name: &'static str, f: impl FnOnce() -> T) -> T {
-    let _span = solidcraft_profile::span("kernel", name);
+    let _span = orbe_profile::span("kernel", name);
     let st = STATE.with(Cell::get);
     if !st.on || st.busy {
         return f();
@@ -166,7 +166,7 @@ mod tests {
     #[test]
     fn a_faceted_boolean_is_boolean_time_and_a_reference_mesh_tessellation() {
         use crate::{BoolOp, box_solid, faceted_boolean};
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
         let a = box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 10.0)).unwrap();
         let tool = box_solid(Vec3::new(5.0, 5.0, 5.0), Vec3::new(15.0, 15.0, 15.0)).unwrap().mesh(&crate::MeshTolerance::chord(0.1)).unwrap();
         // The thread groove's route: the faceting it does first is the boolean's time too.
@@ -181,9 +181,9 @@ mod tests {
     #[test]
     fn kernel_operations_are_profiler_spans_with_smlib_calls_inside() {
         use crate::{BoolOp, boolean, box_solid};
-        use solidcore_record::Vec3;
-        solidcraft_profile::set_enabled(true);
-        let mark = solidcraft_profile::mark();
+        use orbecore_record::Vec3;
+        orbe_profile::set_enabled(true);
+        let mark = orbe_profile::mark();
         let a = box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 10.0)).unwrap();
         let b = box_solid(Vec3::new(5.0, 5.0, 5.0), Vec3::new(15.0, 15.0, 15.0)).unwrap();
         let r = boolean(&a, &b, BoolOp::Cut);
@@ -194,7 +194,7 @@ mod tests {
         if r.is_ok() {
             // The geometry kernel's calls are children of the boolean: their time is not its self
             // time.
-            let calls: std::time::Duration = rep.rows.iter().filter(|r| r.category == "solidcore").map(|r| r.total).sum();
+            let calls: std::time::Duration = rep.rows.iter().filter(|r| r.category == "orbecore").map(|r| r.total).sum();
             assert!(calls > std::time::Duration::ZERO && k.self_time < k.total, "{rep:?}");
         }
     }

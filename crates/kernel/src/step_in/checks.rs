@@ -159,7 +159,7 @@ impl Outcome {
 /// Check `job`'s body under the token and validation mode of this thread.
 pub(super) fn check(job: &Job) -> Outcome {
     // On a worker thread: the span says which part it checks (#22473).
-    let _span = solidcraft_profile::span("import", "step.check").arg("part", &job.label);
+    let _span = orbe_profile::span("import", "step.check").arg("part", &job.label);
     check_body(&job.body)
 }
 
@@ -168,7 +168,7 @@ fn check_body(body: &Body) -> Outcome {
     match crate::validation::failing_check(body) {
         Ok(None) => Outcome::Passes,
         Ok(Some(failure)) => Outcome::NeedsRepair(failure),
-        Err(_) if solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped()) => Outcome::Stopped,
+        Err(_) if orbe_smlib::stop::current().is_some_and(|s| s.is_stopped()) => Outcome::Stopped,
         Err(e) => Outcome::CouldNotRun(format!("SMLib's check could not run: {e}")),
     }
 }
@@ -217,7 +217,7 @@ fn to_heal(jobs: &[Job], outcomes: &[Outcome]) -> Vec<(u64, Vec<usize>)> {
 /// for display (the file's colours and names, a shared mesh: nothing the check reads); with no
 /// such job it is checked here, on `part.body`.
 fn heal_item(jobs: &[Job], outcomes: &[Outcome], item: u64, of: &[usize], heals: &Heals) -> ItemHeal {
-    let _span = solidcraft_profile::span("import", "step.heal");
+    let _span = orbe_profile::span("import", "step.heal");
     let Some(first) = of.first().and_then(|k| jobs.get(*k)) else { return ItemHeal::default() };
     let part = &first.source;
     let own = match of.iter().find(|k| jobs.get(**k).is_some_and(|j| j.m == IDENTITY)) {
@@ -245,13 +245,13 @@ fn heal_item(jobs: &[Job], outcomes: &[Outcome], item: u64, of: &[usize], heals:
             return ItemHeal::default();
         }
     };
-    let place = |m: &M4| solidcraft_smlib::stop::unstoppable(|| parallel::placed(&healed.body, m));
+    let place = |m: &M4| orbe_smlib::stop::unstoppable(|| parallel::placed(&healed.body, m));
     let mut bodies = Vec::new();
     // A part placed more than once shows its first instance's mesh, placed.
     let mut shown: Option<(Arc<crate::body::SharedDisplay>, M4)> = None;
     for (index, (_, m)) in heals.instances.iter().enumerate().filter(|(_, (i, _))| *i == item) {
         // each placement runs unstoppable: a stop met between them ends the item, nothing kept
-        if solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped()) {
+        if orbe_smlib::stop::current().is_some_and(|s| s.is_stopped()) {
             return ItemHeal { stopped: true, ..ItemHeal::default() };
         }
         let Ok(body) = place(m) else {
@@ -330,7 +330,7 @@ fn heal_parts(
     let mut notes = HashMap::new();
     let mut bodies = Vec::new();
     // A heal the token stopped may have ended as no heal: the run is stopped, whatever finished.
-    let mut stopped = solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped());
+    let mut stopped = orbe_smlib::stop::current().is_some_and(|s| s.is_stopped());
     for (done, (item, _)) in done.into_iter().zip(&items) {
         stopped |= done.stopped;
         for (k, outcome) in done.rechecked {
@@ -400,13 +400,13 @@ fn run(
     heals: &Heals,
     workers: usize,
     scope: Option<Arc<crate::validation::Scope>>,
-    over: Option<solidcraft_smlib::stop::Stop>,
+    over: Option<orbe_smlib::stop::Stop>,
 ) {
     let own = shared.stop.clone();
     // Whatever happens here, a waiter is woken: a panic outside the per-check guard ends the run
     // as stopped (its list incomplete) instead of leaving `wait` blocked.
     let settled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        solidcraft_smlib::stop::scoped(over, || {
+        orbe_smlib::stop::scoped(over, || {
             own.within(|| {
                 crate::validation::within(scope, || {
                     let outcomes = crate::par::map_on_threads(jobs, workers.max(1), check)
@@ -423,7 +423,7 @@ fn run(
 
 struct Shared {
     /// Stops the checks when nobody holds the import any more.
-    stop: solidcraft_smlib::stop::Stop,
+    stop: orbe_smlib::stop::Stop,
     settled: Mutex<Option<Settled>>,
     done: Condvar,
     /// Called once when the run ends ([`Shared::finish`]): a window's request for the frame its
@@ -507,7 +507,7 @@ impl PartialEq for ImportChecks {
 impl ImportChecks {
     fn shared(settled: Option<Settled>) -> (ImportChecks, Arc<Shared>) {
         let shared = Arc::new(Shared {
-            stop: solidcraft_smlib::stop::Stop::new(),
+            stop: orbe_smlib::stop::Stop::new(),
             settled: Mutex::new(settled),
             done: Condvar::new(),
             wake: Mutex::new(None),
@@ -545,7 +545,7 @@ impl ImportChecks {
     /// ([`Heals`]), under the calling thread's validation mode, and under `over` too when given
     /// (a token that stops them with the caller's work). With no threads (the browser, or none
     /// can start), they run here before this returns.
-    pub(super) fn start(jobs: Vec<Job>, heals: Heals, workers: usize, over: Option<solidcraft_smlib::stop::Stop>) -> ImportChecks {
+    pub(super) fn start(jobs: Vec<Job>, heals: Heals, workers: usize, over: Option<orbe_smlib::stop::Stop>) -> ImportChecks {
         if jobs.is_empty() {
             return ImportChecks::default();
         }

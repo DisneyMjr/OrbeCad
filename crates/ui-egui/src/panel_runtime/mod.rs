@@ -23,7 +23,7 @@ pub(crate) use production::report_content_composer_height;
 pub(crate) use production::report_content_extent;
 pub(crate) use production::shared_content_composer_height;
 pub(crate) use production::shared_content_measurement;
-pub use solidcraft_ui_kit::panel_runtime::*;
+pub use orbe_ui_kit::panel_runtime::*;
 pub use specimen::*;
 
 #[cfg(test)]

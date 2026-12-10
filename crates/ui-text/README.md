@@ -1,4 +1,4 @@
-# solidcraft-ui-text
+# orbe-ui-text
 
 Translated interface text: the message catalogs, lookup by stable id, label resolution,
 `{name}` substitution, the language choice and the per-thread language, plus right-to-left
@@ -41,14 +41,14 @@ carry into a worker thread.
 Each catalog is a `static`, and the list is a `'static` slice with English first:
 
 ```rust
-use solidcraft_ui_text::Catalog;
+use orbe_ui_text::Catalog;
 
 static ENGLISH: Catalog = Catalog::new("en", "English", include_str!("locales/en.json"));
 static GERMAN: Catalog = Catalog::new("de", "Deutsch", include_str!("locales/de.json"));
 pub const LOCALES: &[&Catalog] = &[&ENGLISH, &GERMAN];
 
 fn main() {
-    solidcraft_ui_text::install(LOCALES);
+    orbe_ui_text::install(LOCALES);
     // ...
 }
 ```
@@ -61,7 +61,7 @@ tests read English on every PC.
 ## Shared catalogues
 
 `locales/<language>.json` holds the messages the shared crates own: the Preferences window's
-words and the kit's Preferences pages (`prefs.*` ids, #17904). One file per language SolidCraft
+words and the kit's Preferences pages (`prefs.*` ids, #17904). One file per language OrbeCad
 ships, with the same language ids as the app's `assets/locales`. The app's build merges each of
 these files into the app's catalog for that language, so an id lives in one of the two places
 only (`cargo xtask lists` checks it). A host that installs its own

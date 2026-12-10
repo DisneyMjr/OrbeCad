@@ -3,7 +3,7 @@
 //! (#8326), the spec for the rebuild.
 
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 
 use crate::Session;
 
@@ -31,7 +31,7 @@ fn contains(s: &Session, p: [f64; 3]) -> bool {
         .state()
         .bodies
         .first()
-        .is_some_and(|b| b.body.classify_point(solidcore_record::Vec3::new(p[0], p[1], p[2])).ok() == Some(solidcraft_kernel::PointClass::Inside))
+        .is_some_and(|b| b.body.classify_point(orbecore_record::Vec3::new(p[0], p[1], p[2])).ok() == Some(orbe_kernel::PointClass::Inside))
 }
 
 /// A rectangle sketch named `name` on the face at `face`, from the corners `a` to `b` (on that
@@ -39,7 +39,7 @@ fn contains(s: &Session, p: [f64; 3]) -> bool {
 fn face_rectangle(s: &mut Session, name: &str, face: [f64; 3], a: [f64; 3], b: [f64; 3]) {
     run(s, "sketch.create", json!({"plane": {"face": face}, "name": name}));
     let plane = s.model.state().sketches.last().map(|ss| ss.plane).unwrap_or_else(|| panic!("no sketch"));
-    let local = |p: [f64; 3]| plane.to_local(solidcore_record::Vec3::new(p[0], p[1], p[2]));
+    let local = |p: [f64; 3]| plane.to_local(orbecore_record::Vec3::new(p[0], p[1], p[2]));
     let (p0, p1) = (local(a), local(b));
     run(s, "sketch.rectangle.two_point", json!({"p0": [p0.x, p0.y], "p1": [p1.x, p1.y]}));
     run(s, "sketch.finish", json!({}));
@@ -68,7 +68,7 @@ fn a_tab_joins_the_sheet_and_unfolds_with_it() {
     let mut s = Session::default();
     tab_sketch(&mut s);
     // Flange on that sketch still makes a sheet of its own.
-    let mut flange = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap_or_else(|e| panic!("{e}")));
+    let mut flange = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap_or_else(|e| panic!("{e}")));
     flange.refresh();
     assert_eq!(run(&mut flange, "sheet.flange", json!({"sketch": "Ear"}))["created_bodies"], json!(["Body2"]));
     // Tab: the 40 x 30 past the edge joins the same body.
@@ -81,7 +81,7 @@ fn a_tab_joins_the_sheet_and_unfolds_with_it() {
     assert_eq!(f["outline"].as_array().map(Vec::len), Some(1), "one piece");
     assert_eq!(f["outline"][0].as_array().map(Vec::len), Some(8), "{}", f["outline"]);
     let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap_or_default().to_string();
-    assert_eq!(solidcraft_io::read_dxf(&dxf).map(|g| g.len()).ok(), Some(8));
+    assert_eq!(orbe_io::read_dxf(&dxf).map(|g| g.len()).ok(), Some(8));
     // The tab's far edge takes a flange; the sheet still unfolds in one piece.
     run(&mut s, "sheet.flange", json!({"edges": [[50, 90, 2]], "height": 15}));
     assert_eq!(s.model.state().bodies.len(), 1);
@@ -91,7 +91,7 @@ fn a_tab_joins_the_sheet_and_unfolds_with_it() {
     run(&mut s, "edit.undo", json!({}));
     assert!((volume(&mut s) - 14400.0).abs() < 1e-6);
     run(&mut s, "edit.redo", json!({}));
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap_or_else(|e| panic!("{e}")));
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap_or_else(|e| panic!("{e}")));
     reopened.refresh();
     assert!(reopened.model.results.iter().all(|r| r.error.is_none()), "{:?}", reopened.model.results);
     assert!((volume(&mut reopened) - with_flange).abs() < 1e-6);
@@ -102,7 +102,7 @@ fn a_tab_on_a_folded_wall_and_tabs_that_are_refused() {
     let mut s = Session::default();
     tab_sketch(&mut s);
     // The base sketch lies on the bottom face: its profile is the base already.
-    refused(&mut s, json!({"sketch": "Base"}), solidcraft_doc::sheet::TAB_ADDS_NOTHING);
+    refused(&mut s, json!({"sketch": "Base"}), orbe_doc::sheet::TAB_ADDS_NOTHING);
     // A 20 mm wall up from the y = 0 edge.
     run(&mut s, "sheet.flange", json!({"edges": [[50, 0, 2]], "height": 20}));
     let before = volume(&mut s);
@@ -119,13 +119,13 @@ fn a_tab_on_a_folded_wall_and_tabs_that_are_refused() {
     assert!(contains(&s, [50.0, y0 + 1.0, top + 9.0]));
     // Refused: apart from the face's outline, into a bend, off the sheet, adding nothing.
     face_rectangle(&mut s, "Apart", [50.0, 30.0, 2.0], [30.0, 70.0, 2.0], [70.0, 90.0, 2.0]);
-    refused(&mut s, json!({"sketch": "Apart"}), solidcraft_doc::sheet::TAB_APART);
+    refused(&mut s, json!({"sketch": "Apart"}), orbe_doc::sheet::TAB_APART);
     face_rectangle(&mut s, "Bend", [50.0, 30.0, 2.0], [30.0, -2.0, 2.0], [70.0, 10.0, 2.0]);
-    refused(&mut s, json!({"sketch": "Bend"}), solidcraft_doc::sheet::TAB_IN_BEND);
+    refused(&mut s, json!({"sketch": "Bend"}), orbe_doc::sheet::TAB_IN_BEND);
     run(&mut s, "sketch.create", json!({"plane": {"origin": [0, 0, 10], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}, "name": "Above"}));
     run(&mut s, "sketch.rectangle.two_point", json!({"p0": [30, 50], "p1": [70, 90]}));
     run(&mut s, "sketch.finish", json!({}));
-    refused(&mut s, json!({"sketch": "Above"}), solidcraft_doc::sheet::TAB_OFF_SHEET);
+    refused(&mut s, json!({"sketch": "Above"}), orbe_doc::sheet::TAB_OFF_SHEET);
     refused(&mut s, json!({"sketch": "Apart", "body": "Nope"}), "not a sheet metal body");
     run(&mut s, "sheet.unfold", json!({}));
     refused(&mut s, json!({"sketch": "Ear"}), "refold the sheet");
@@ -149,7 +149,7 @@ fn a_tab_two_sheets_would_take_is_refused() {
     run(&mut s, "sketch.create", json!({"plane": {"origin": [0, 0, 2], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}, "name": "Both"}));
     run(&mut s, "sketch.rectangle.two_point", json!({"p0": [95, 20], "p1": [115, 40]}));
     run(&mut s, "sketch.finish", json!({}));
-    refused(&mut s, json!({"sketch": "Both"}), solidcraft_doc::sheet::TAB_SEVERAL);
+    refused(&mut s, json!({"sketch": "Both"}), orbe_doc::sheet::TAB_SEVERAL);
     run(&mut s, "sketch.create", json!({"plane": {"origin": [0, 0, 2], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}, "name": "One"}));
     run(&mut s, "sketch.rectangle.two_point", json!({"p0": [200, 20], "p1": [230, 40]}));
     run(&mut s, "sketch.finish", json!({}));
@@ -238,7 +238,7 @@ fn a_tab_fills_the_gap_a_cut_took_out_of_a_bend() {
     assert!((volume(&mut s) - cut).abs() < 1e-6);
     run(&mut s, "edit.redo", json!({}));
     assert!((volume(&mut s) - with).abs() < 1e-6);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap_or_else(|e| panic!("{e}")));
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap_or_else(|e| panic!("{e}")));
     reopened.refresh();
     assert!(reopened.model.results.iter().all(|r| r.error.is_none()), "{:?}", reopened.model.results);
     assert!((volume(&mut reopened) - with).abs() < 1e-6);
@@ -260,10 +260,10 @@ fn tabs_a_cut_bend_cannot_take_are_refused() {
     let mut s = Session::default();
     gap_part(&mut s, true);
     for (name, a, b, want) in [
-        ("Far", [45.0, 55.0], [55.0, 62.0], solidcraft_doc::sheet::TAB_PAST_BEND),
-        ("Wide", [40.0, 55.0], [60.0, 57.5], solidcraft_doc::sheet::TAB_IN_BEND),
-        ("Long", [45.0, 50.0], [55.0, 70.0], solidcraft_doc::sheet::TAB_PAST_BEND),
-        ("Apart", [45.0, 57.0], [55.0, 58.0], solidcraft_doc::sheet::TAB_APART),
+        ("Far", [45.0, 55.0], [55.0, 62.0], orbe_doc::sheet::TAB_PAST_BEND),
+        ("Wide", [40.0, 55.0], [60.0, 57.5], orbe_doc::sheet::TAB_IN_BEND),
+        ("Long", [45.0, 50.0], [55.0, 70.0], orbe_doc::sheet::TAB_PAST_BEND),
+        ("Apart", [45.0, 57.0], [55.0, 58.0], orbe_doc::sheet::TAB_APART),
     ] {
         top_rectangle(&mut s, name, a, b);
         refused(&mut s, json!({"sketch": name}), want);
@@ -271,7 +271,7 @@ fn tabs_a_cut_bend_cannot_take_are_refused() {
     let mut s = Session::default();
     gap_part(&mut s, false);
     top_rectangle(&mut s, "Gap", [45.0, 50.0], [55.0, 59.0]);
-    refused(&mut s, json!({"sketch": "Gap"}), solidcraft_doc::sheet::TAB_IN_BEND);
+    refused(&mut s, json!({"sketch": "Gap"}), orbe_doc::sheet::TAB_IN_BEND);
 }
 
 /// Where the bend of [`gap_part`]'s flange ends on the flange's side in the flat: its tangent line
@@ -336,13 +336,13 @@ fn a_gap_tab_to_the_bends_far_side_is_refused_as_past_it() {
     let mut s = Session::default();
     gap_part(&mut s, true);
     top_rectangle(&mut s, "OnFar", [45.0, 50.0], [55.0, GAP_FAR]);
-    refused(&mut s, json!({"sketch": "OnFar"}), solidcraft_doc::sheet::TAB_PAST_BEND);
+    refused(&mut s, json!({"sketch": "OnFar"}), orbe_doc::sheet::TAB_PAST_BEND);
     // A cut in the flat that takes the bend over x 40..60 and stops at its far side.
     let mut s = Session::default();
     gap_part(&mut s, false);
     flat_cut(&mut s, [40.0, 55.0], [60.0, GAP_FAR]);
     top_rectangle(&mut s, "Into", [45.0, 50.0], [55.0, 65.0]);
-    refused(&mut s, json!({"sketch": "Into"}), solidcraft_doc::sheet::TAB_PAST_BEND);
+    refused(&mut s, json!({"sketch": "Into"}), orbe_doc::sheet::TAB_PAST_BEND);
 }
 
 /// A tab over a cut across the bend at its end (#22259). Stopping short of the bend that is left,
@@ -368,7 +368,7 @@ fn a_tab_over_a_cut_at_a_bends_end_fills_it_or_is_refused() {
     gap_part(&mut s, false);
     flat_cut(&mut s, [-1.0, 55.0], [20.0, GAP_FAR + 2.0]);
     top_rectangle(&mut s, "Long", [-10.0, 50.0], [20.0, 57.5]);
-    refused(&mut s, json!({"sketch": "Long"}), solidcraft_doc::sheet::TAB_IN_BEND);
+    refused(&mut s, json!({"sketch": "Long"}), orbe_doc::sheet::TAB_IN_BEND);
 }
 
 /// A tab in the gap that touches the bend that is left is refused (#22259), also when it runs
@@ -379,7 +379,7 @@ fn a_gap_tab_that_cannot_fill_the_cut_is_refused_though_it_runs_off_the_base() {
     let mut s = Session::default();
     gap_part(&mut s, true);
     top_rectangle(&mut s, "Down", [45.0, -10.0], [60.0, 57.5]);
-    refused(&mut s, json!({"sketch": "Down"}), solidcraft_doc::sheet::TAB_IN_BEND);
+    refused(&mut s, json!({"sketch": "Down"}), orbe_doc::sheet::TAB_IN_BEND);
 }
 
 /// A gap tab that ends on the bend's far side is refused as running past the bend (#22259), also
@@ -393,6 +393,6 @@ fn a_gap_tab_to_the_far_side_past_the_bends_end_is_refused_as_past_it() {
         gap_part(&mut s, false);
         flat_cut(&mut s, [-1.0, 55.0], [20.0, GAP_FAR]);
         top_rectangle(&mut s, name, [from, 50.0], [10.0, GAP_FAR]);
-        refused(&mut s, json!({"sketch": name}), solidcraft_doc::sheet::TAB_PAST_BEND);
+        refused(&mut s, json!({"sketch": name}), orbe_doc::sheet::TAB_PAST_BEND);
     }
 }

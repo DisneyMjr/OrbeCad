@@ -43,7 +43,7 @@ impl Default for Ticks {
 }
 
 /// The operation that failed, as the command API took it: what a triager replays on the
-/// attached design (`solidcraft-cli run replay.json --in design.sc`).
+/// attached design (`orbe-cli run replay.json --in design.sc`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Failing {
     /// The command id (`solid.fillet`), when the failure came from one.
@@ -51,14 +51,14 @@ pub struct Failing {
     /// Its parameters exactly as the command API takes them.
     pub params: Option<Value>,
     pub error: String,
-    /// `solidcore-ops`, `solidcore-kernel` or `app`, from the error's type.
+    /// `orbecore-ops`, `orbecore-kernel` or `app`, from the error's type.
     pub origin: Option<String>,
     /// The kernel's error code or type name, when there is one.
     pub code: Option<String>,
     /// The stable code of the kernel call the failure was made from (`repro.failing.code`), by
     /// which the ticket server groups identical failures: present only when it was made from one.
     #[serde(default)]
-    pub failure_code: Option<solidcraft_engine::kernel::ErrorCode>,
+    pub failure_code: Option<orbe_engine::kernel::ErrorCode>,
 }
 
 /// What the dialog collected, shown to the user before anything is sent.
@@ -216,7 +216,7 @@ pub fn build_via(form: &Form, ticks: Ticks, evidence: &Evidence, client: &str, v
     .filter_map(|(on, k)| on.then_some(k))
     .collect();
     let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let mut consent = json!({ "kinds": kinds, "at": solidcraft_engine::crash::utc(now), "client": client });
+    let mut consent = json!({ "kinds": kinds, "at": orbe_engine::crash::utc(now), "client": client });
     match via {
         Via::Dialog => consent["via"] = json!("dialog"),
         Via::Agent { confirmed_by } => {

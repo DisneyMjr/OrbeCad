@@ -21,7 +21,7 @@ pub struct BalloonIdParam(pub u64);
 impl<'de> Deserialize<'de> for BalloonIdParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => solidcraft_doc::ids::decode(&s).map(BalloonIdParam).ok_or_else(|| D::Error::custom("must be a balloon's id")),
+            Value::String(s) => orbe_doc::ids::decode(&s).map(BalloonIdParam).ok_or_else(|| D::Error::custom("must be a balloon's id")),
             _ => Err(D::Error::custom("must be a balloon's id")),
         }
     }

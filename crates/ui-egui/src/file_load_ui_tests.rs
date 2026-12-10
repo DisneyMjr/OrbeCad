@@ -4,8 +4,8 @@
 
 use egui::{Event, PointerButton, Pos2, RawInput, Rect, ViewportCommand, ViewportId, pos2, vec2};
 use serde_json::json;
-use solidcraft_engine::Session;
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::Session;
+use orbe_engine::geom::prelude::*;
 
 use crate::SolveApp;
 
@@ -71,13 +71,13 @@ fn large_design(dir: &std::path::Path, n: usize) -> String {
         s.execute("solid.cylinder", &json!({"radius": 6, "height": 20, "base": [x, y, 5], "operation": "join"})).unwrap();
         s.execute("solid.cylinder", &json!({"radius": 2, "height": 40, "base": [x + 9.0, y + 9.0, -5], "operation": "cut"})).unwrap();
     }
-    let path = dir.join("large.solidcraft").to_string_lossy().to_string();
+    let path = dir.join("large.orbe").to_string_lossy().to_string();
     s.execute("file.save", &json!({"path": path})).unwrap();
     path
 }
 
 fn scratch(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("solidcraft-file-load-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("orbe-file-load-{name}-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&d);
     d
 }
@@ -87,7 +87,7 @@ fn fingerprint(s: &Session) -> serde_json::Value {
     let world = s.world_state().unwrap();
     let bodies: Vec<_> = world.bodies.iter().map(|b| (b.name.clone(), b.mesh().triangles.len())).collect();
     let errors = s.model.results.iter().filter(|r| r.error.is_some()).count();
-    let b = solidcraft_engine::view::bounds(s).unwrap();
+    let b = orbe_engine::view::bounds(s).unwrap();
     json!({
         "name": s.doc.name,
         "path": s.path,
@@ -198,8 +198,8 @@ fn cancel_stops_the_open_and_keeps_the_current_design() {
 #[test]
 fn update_links_names_the_design_it_reads_while_the_window_draws() {
     let dir = scratch("links");
-    let part = dir.join("plate.solidcraft");
-    let case = dir.join("case.solidcraft");
+    let part = dir.join("plate.orbe");
+    let case = dir.join("case.orbe");
     // A plate with two holes (three features: the read can be held at the third), saved without
     // its model so reading it rebuilds the features.
     let save_part = |height: f64| {
@@ -276,7 +276,7 @@ fn insert_design_reads_the_saved_design_while_the_window_draws() {
     h.app.home.open = false;
     // A plate with two holes (three features: the read can be held at the third), saved without
     // its model so inserting it rebuilds the features.
-    let part = h.dir.join("plate.solidcraft");
+    let part = h.dir.join("plate.orbe");
     let mut s = Session::default();
     s.execute("solid.box", &json!({"length": 40, "width": 20, "height": 5})).unwrap();
     for x in [10, 30] {
@@ -303,7 +303,7 @@ fn insert_design_reads_the_saved_design_while_the_window_draws() {
     };
     // Insert Design, and the plate picked in its file dialog.
     let insert = |h: &mut crate::scenario::Harness| {
-        h.step(&json!({"choose_file": "plate.solidcraft"})).unwrap();
+        h.step(&json!({"choose_file": "plate.orbe"})).unwrap();
         h.app.start("component.insert_design");
         h.frames(2);
     };
@@ -315,12 +315,12 @@ fn insert_design_reads_the_saved_design_while_the_window_draws() {
     assert!(h.app.file_load.busy(), "Insert Design reads the design off the window thread");
     until(&mut h, &|app| app.file_load.features().is_some_and(|(done, total)| done >= 2 && total == 3));
     assert!(h.app.file_load.busy(), "Insert Design is still reading the plate");
-    assert!(h.widget(solidcraft_ui_text::tr("file_load.inserting")).is_some(), "the overlay says a file is going in");
-    assert!(h.widget("plate.solidcraft…").is_some(), "and names the design being read");
+    assert!(h.widget(orbe_ui_text::tr("file_load.inserting")).is_some(), "the overlay says a file is going in");
+    assert!(h.widget("plate.orbe…").is_some(), "and names the design being read");
     assert_eq!(h.app.file_load.features(), Some((2, 3)), "and the plate's rebuild progress, held before its third feature");
     assert!(std::sync::Arc::ptr_eq(&h.app.session.doc, &design), "the design waits");
     // Cancel on the overlay keeps the design as it was.
-    let [x, y] = h.widget(solidcraft_ui_text::tr("ui.cancel")).expect("the overlay's Cancel");
+    let [x, y] = h.widget(orbe_ui_text::tr("ui.cancel")).expect("the overlay's Cancel");
     let at = pos2(x as f32, y as f32);
     let button = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Default::default() };
     for event in [Event::PointerMoved(at), button(true), button(false)] {
@@ -335,7 +335,7 @@ fn insert_design_reads_the_saved_design_while_the_window_draws() {
     // Run through, it brings the plate in as a linked component and says so.
     insert(&mut h);
     until(&mut h, &|app| app.file_load.idle());
-    assert!(h.widget(solidcraft_ui_text::tr("file_load.inserting")).is_none(), "the overlay goes once it is done");
+    assert!(h.widget(orbe_ui_text::tr("file_load.inserting")).is_none(), "the overlay goes once it is done");
     assert_eq!(links(&mut h.app), 1, "the plate is a linked component");
     near(&mut h.app, 1000.0 + plate);
     assert_eq!(h.app.status.as_ref().map(|s| s.0.as_str()), Some("Inserted plate"));
@@ -380,7 +380,7 @@ fn reloading_a_point_cloud_runs_off_the_window_thread() {
     let design = h.app.session.doc.clone();
     let (started, release) = hold(&mut h);
     // Frame by frame: a scenario step would wait for the file operation it starts.
-    let [x, y] = h.widget(solidcraft_ui_text::tr("ui.point_cloud_reload")).expect("the card offers a reload");
+    let [x, y] = h.widget(orbe_ui_text::tr("ui.point_cloud_reload")).expect("the card offers a reload");
     let at = pos2(x as f32, y as f32);
     let button = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Default::default() };
     for event in [Event::PointerMoved(at), button(true), button(false)] {
@@ -476,9 +476,9 @@ fn a_file_load_is_checked_at_the_requests_own_level() {
 fn update_links_and_open_linked_design_ask_before_a_network_location() {
     use crate::network_prompt::{Answer, NetworkPrompt, Then, answer};
     let dir = scratch("network");
-    let part = dir.join("plate.solidcraft");
-    let case = dir.join("case.solidcraft");
-    let crafted = r"\\evil.example\share\plate.solidcraft";
+    let part = dir.join("plate.orbe");
+    let case = dir.join("case.orbe");
+    let crafted = r"\\evil.example\share\plate.orbe";
     let save_part = |height: f64| {
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": height})).unwrap();
@@ -493,7 +493,7 @@ fn update_links_and_open_linked_design_ask_before_a_network_location() {
     let comp = h.app.run("component.insert_design", json!({"path": part})).unwrap()["component"].as_u64().unwrap();
     h.app.run("file.save", json!({"path": case})).unwrap();
     let feature = h.app.session.doc.links[&comp].feature;
-    h.app.session.doc_mut().links.insert(comp, solidcraft_engine::doc::DesignLink { path: crafted.into(), feature, ..Default::default() });
+    h.app.session.doc_mut().links.insert(comp, orbe_engine::doc::DesignLink { path: crafted.into(), feature, ..Default::default() });
     save_part(8.0);
     let until_idle = |h: &mut crate::scenario::Harness| {
         let began = std::time::Instant::now();
@@ -605,7 +605,7 @@ fn a_control_open_with_new_tab_lands_in_a_tab_of_its_own() {
         .map(|(name, side)| {
             let mut s = Session::default();
             s.execute("solid.box", &json!({"length": side, "width": side, "height": side})).unwrap();
-            let path = dir.join(format!("{name}.solidcraft")).to_string_lossy().into_owned();
+            let path = dir.join(format!("{name}.orbe")).to_string_lossy().into_owned();
             s.execute("file.save", &json!({"path": path})).unwrap();
             path
         })
@@ -639,7 +639,7 @@ fn a_control_open_with_new_tab_lands_in_a_tab_of_its_own() {
     assert_eq!(shown[0], (blank, None), "the design that was open is as it was");
     assert_eq!(shown[1].1.as_deref(), Some(paths[0].as_str()));
 
-    let missing = dir.join("missing.solidcraft").to_string_lossy().into_owned();
+    let missing = dir.join("missing.orbe").to_string_lossy().into_owned();
     let reply = open(&mut w, json!({"path": missing, "new_tab": true}));
     assert_eq!(reply["ok"], false, "{reply}");
     assert_eq!((w.app.docs.count(), w.app.docs.active), (3, 2), "a failed open opens no tab");
@@ -737,7 +737,7 @@ fn a_control_import_passes_up_and_names_on() {
         assert_eq!(reply["ok"], true, "{params}: {reply}");
         let mut sync = Session::default();
         assert_eq!(reply["result"], sync.execute("file.insert_step", &params).unwrap(), "the window's reply is the session's");
-        let b = solidcraft_engine::view::bounds(&w.app.session).unwrap();
+        let b = orbe_engine::view::bounds(&w.app.session).unwrap();
         (reply, [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z], w.app.stand_up.is_some())
     };
 
@@ -785,10 +785,10 @@ fn stand_up_memory_applies_after_an_off_thread_open() {
     open(&mut w);
     assert!(w.app.stand_up.is_some());
     crate::prefs::control(&mut w.app, &json!({"stand_up":true})).unwrap();
-    let stood = solidcraft_engine::view::bounds(&w.app.session).unwrap();
+    let stood = orbe_engine::view::bounds(&w.app.session).unwrap();
     open(&mut w);
     assert!(w.app.stand_up.is_none());
-    assert_eq!(solidcraft_engine::view::bounds(&w.app.session).unwrap(), stood);
+    assert_eq!(orbe_engine::view::bounds(&w.app.session).unwrap(), stood);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -819,7 +819,7 @@ fn a_control_import_passes_its_matrix_and_name_on() {
     assert_eq!(reply["ok"], true, "{reply}");
     let mut sync = Session::default();
     assert_eq!(reply["result"], sync.execute("file.insert_step", &params).unwrap(), "the window's reply is the session's");
-    let b = solidcraft_engine::view::bounds(&w.app.session).unwrap();
+    let b = orbe_engine::view::bounds(&w.app.session).unwrap();
     assert!((b.min.x - 100.0).abs() < 1e-6 && (b.max.x - 160.0).abs() < 1e-6, "moved by the matrix: {b:?}");
     assert!(w.app.session.doc.components.iter().any(|c| c.name == "Bracket"), "named as asked");
     let _ = std::fs::remove_dir_all(&dir);
@@ -885,7 +885,7 @@ fn an_opened_design_shows_its_bodies_as_they_are_meshed() {
     assert!(seen.windows(2).all(|p| p[0] <= p[1]), "the picture only grows: {seen:?}");
     let world = w.app.session.world_state().unwrap();
     // Then the whole design (in the order its bodies came, kept until the design changes).
-    let names = |st: &solidcraft_engine::doc::ModelState| {
+    let names = |st: &orbe_engine::doc::ModelState| {
         let mut n: Vec<String> = st.bodies.iter().map(|b| b.name.clone()).collect();
         n.sort();
         n
@@ -1011,7 +1011,7 @@ fn opening_a_large_design_never_stalls_the_window() {
     let (mut w, (ms, phase)) = open_timed(&step);
     assert!(ms < BUDGET_MS, "STEP import: a {ms:.0} ms frame while {phase}");
     assert!(w.app.session.world_state().unwrap().bodies.len() >= 200);
-    for (name, cache) in [("cached.solidcraft", true), ("plain.solidcraft", false)] {
+    for (name, cache) in [("cached.orbe", true), ("plain.orbe", false)] {
         let path = dir.join(name).to_string_lossy().to_string();
         w.app.session.execute("file.save_as", &json!({"path": path, "cache": cache})).unwrap();
         let (_, (ms, phase)) = open_timed(&path);
@@ -1080,11 +1080,11 @@ fn cancelling_a_step_open_releases_the_slot_before_the_worker_returns() {
 /// before (which left the design wherever the camera happened to be).
 #[test]
 fn an_opened_design_comes_up_at_the_home_view() {
-    use solidcraft_viewport::StandardView;
+    use orbe_viewport::StandardView;
     let dir = scratch("home-view");
     let path = large_design(&dir, 4);
     let home_angles = {
-        let mut cam = solidcraft_viewport::Camera::default();
+        let mut cam = orbe_viewport::Camera::default();
         cam.set_view(StandardView::Iso);
         (cam.yaw, cam.pitch, cam.roll)
     };
@@ -1092,7 +1092,7 @@ fn an_opened_design_comes_up_at_the_home_view() {
     // The view the design before it was left at: straight down, zoomed right in.
     w.app.cam.set_view(StandardView::Top);
     w.app.cam.distance = 12.0;
-    w.app.cam.target = solidcore_record::Vec3::new(50.0, -70.0, 3.0);
+    w.app.cam.target = orbecore_record::Vec3::new(50.0, -70.0, 3.0);
     // Opened from the Home screen, which covers the viewport while the design goes in: the
     // viewport is not drawn, so the layout a fit would be framed into is the one left over from
     // what was there before, which cannot frame anything.
@@ -1157,8 +1157,8 @@ fn a_newer_design_opens_with_a_notice_and_no_dialog() {
     let mut design = Session::default();
     design.execute("solid.box", &json!({"length": 2, "width": 3, "height": 4})).unwrap();
     let mut file: serde_json::Value = serde_json::from_str(&design.doc.to_json()).unwrap();
-    let (reads, newer) = (solidcraft_engine::doc::format::FORMAT, solidcraft_engine::doc::format::FORMAT + 1);
-    file["format"] = json!(solidcraft_engine::doc::format::format_string(newer));
+    let (reads, newer) = (orbe_engine::doc::format::FORMAT, orbe_engine::doc::format::FORMAT + 1);
+    file["format"] = json!(orbe_engine::doc::format::format_string(newer));
     file["features"].as_array_mut().unwrap().push(json!({"id": 900, "name": "Lattice1", "type": "gyroid_lattice"}));
     let path = dir.join("newer.json");
     std::fs::write(&path, file.to_string()).unwrap();
@@ -1179,7 +1179,7 @@ fn a_newer_design_opens_with_a_notice_and_no_dialog() {
 
 #[test]
 fn newer_drawing_notices_put_the_name_in_the_translated_sentence() {
-    use solidcraft_engine::doc::format::DRAWING;
+    use orbe_engine::doc::format::DRAWING;
 
     let dir = scratch("newer_drawing_notice");
     let mut design = Session::default();
@@ -1205,7 +1205,7 @@ fn newer_drawing_notices_put_the_name_in_the_translated_sentence() {
 
         let mut app = SolveApp::new(Session::default(), Default::default());
         app.preferences.language = "de".into();
-        let _lang = solidcraft_ui_text::scope("de");
+        let _lang = orbe_ui_text::scope("de");
         app.open_path_with(&path.to_string_lossy(), &Default::default()).unwrap();
 
         let (text, _, error) = app.status.as_ref().unwrap();
@@ -1234,7 +1234,7 @@ fn a_design_with_a_missing_plugins_data_opens_and_names_the_plugin() {
     data.plugin_data.insert("manufacture/meta.json".into(), meta.into());
     data.plugin_data.insert("manufacture/data.json".into(), br#"{"setups":[]}"#.into());
     let path = dir.join("with-data.sc");
-    std::fs::write(&path, solidcraft_engine::io::write_design_container(&design.doc).unwrap()).unwrap();
+    std::fs::write(&path, orbe_engine::io::write_design_container(&design.doc).unwrap()).unwrap();
 
     app.open_path(&path.to_string_lossy());
 
@@ -1254,7 +1254,7 @@ fn editing_an_imported_body_reports_nothing_to_edit() {
         let mut h = crate::scenario::Harness::new();
         h.app.open_path(&path);
         h.app.home.open = false;
-        let feature = h.app.session.doc.features.iter().find(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Import { .. })).unwrap();
+        let feature = h.app.session.doc.features.iter().find(|f| matches!(f.kind, orbe_engine::doc::FeatureKind::Import { .. })).unwrap();
         let (id, name) = (feature.id, feature.name.clone());
         h.app.run("solid.box", json!({"length": 2, "width": 3, "height": 4, "corner": [40,0,0]})).unwrap();
         h.settle();
@@ -1682,7 +1682,7 @@ fn importer_window(tag: &str, input: &[u8], message: &str) -> (crate::scenario::
     let dir = h.dir.join(tag);
     let plugin = dir.join("plugins/sample");
     std::fs::create_dir_all(&plugin).unwrap();
-    let (package, version) = solidcraft_engine::plugin::API.split_once('@').unwrap();
+    let (package, version) = orbe_engine::plugin::API.split_once('@').unwrap();
     let fixture = include_str!("../../engine/src/plugin/importer_fixture.wat")
         .replace("__PACKAGE__", package)
         .replace("__VERSION__", version)
@@ -1738,7 +1738,7 @@ fn importer_refusal_from_file_open_and_drop_shows_an_acknowledgeable_dialog() {
             let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/plugin-import-refusal");
             h.ctx = crate::fonts::test_context();
             h.ctx.enable_accesskit();
-            solidcraft_theme::apply(&h.ctx);
+            orbe_theme::apply(&h.ctx);
             let mut textures = std::collections::HashMap::new();
             let mut output = egui::FullOutput::default();
             let bounds = Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 720.0));
@@ -1869,7 +1869,7 @@ fn importer_refusal_renders_the_plugins_message_as_plain_text() {
 fn importer_with_expected_options(h: &mut crate::scenario::Harness, expected: serde_json::Value) -> String {
     let folder = h.dir.join("plugins/sample");
     std::fs::create_dir_all(&folder).unwrap();
-    let (package, version) = solidcraft_engine::plugin::API.split_once('@').unwrap();
+    let (package, version) = orbe_engine::plugin::API.split_once('@').unwrap();
     let fixture = include_str!("../../engine/src/plugin/importer_fixture.wat")
         .replace("\r\n", "\n")
         .replace("__PACKAGE__", package)
@@ -1896,7 +1896,7 @@ fn importer_with_expected_options(h: &mut crate::scenario::Harness, expected: se
         .plugin_importer_options
         .insert("sample".into(), [("convert".into(), crate::plugin_menu::ImporterMemory::new(json!({"size":7}), false))].into());
     let path = h.dir.join("bracket.smp");
-    std::fs::write(&path, solidcraft_engine::io::write_design(&Session::default().doc).unwrap()).unwrap();
+    std::fs::write(&path, orbe_engine::io::write_design(&Session::default().doc).unwrap()).unwrap();
     path.to_string_lossy().into_owned()
 }
 
@@ -2024,7 +2024,7 @@ fn programmatic_imports_use_only_explicit_options_and_schema_defaults() {
         let path = importer_with_expected_options(&mut h, json!({"size":3}));
         remember_importer(&mut h, true);
         let (request, _reply) =
-            solidcraft_control::ControlRequest::new("engine.execute", json!({"command":command,"params":{"path":path,"options":{"size":3}}}));
+            orbe_control::ControlRequest::new("engine.execute", json!({"command":command,"params":{"path":path,"options":{"size":3}}}));
         assert!(crate::file_load::control(&mut h.app, request).is_none());
         assert!(h.app.plugin_menu.dialogs.is_empty());
         assert_eq!(h.app.file_load.current_request().unwrap().options["options"], json!({"size":3}));

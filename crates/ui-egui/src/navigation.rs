@@ -12,10 +12,10 @@
 
 use egui::{Pos2, Rect, pos2, vec2};
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_kernel::points::{centroid_and_mean_radius, point_displacement, point_distance};
-use solidcraft_viewport::Camera;
+use orbecore_record::Vec3;
+use orbe_engine::geom::prelude::*;
+use orbe_kernel::points::{centroid_and_mean_radius, point_displacement, point_distance};
+use orbe_viewport::Camera;
 
 use crate::SolveApp;
 use crate::prefs::{OrbitAround, pivot_under};
@@ -1458,7 +1458,7 @@ pub(crate) fn device(app: &mut SolveApp, rect: Rect, caps: NavCaps) {
     let sketch_turns = app.preferences.space_mouse_sketch_orbit;
     let sketch_view_is_initial = !sketch_turns
         && crate::sketch_view::active_sketch(app).is_some()
-        && solidcraft_engine::view::open_sketch_plane(&app.session).ok().flatten().is_some_and(|plane| {
+        && orbe_engine::view::open_sketch_plane(&app.session).ok().flatten().is_some_and(|plane| {
             let normal = plane.normal();
             let mut initial = app.cam.looking_from(normal);
             if normal.z.abs() > 0.999 {
@@ -1904,7 +1904,7 @@ fn home_centre(app: &SolveApp) -> Option<Pos2> {
 /// of `bounds`, while the model's middle is there now: their camera (`SolveApp::navigator_fitted_bounds`)
 /// aims at the model's middle, at the view's centre unless the shared panel frame moves it. Fit still
 /// frames the plain way, so after Fit, a pan or a zoom the model's middle is elsewhere and this is `None`.
-fn navigator_home_centre(app: &SolveApp, bounds: &solidcraft_engine::geom::Aabb3, layout: &crate::viewport_layout::Layout) -> Option<Pos2> {
+fn navigator_home_centre(app: &SolveApp, bounds: &orbe_engine::geom::Aabb3, layout: &crate::viewport_layout::Layout) -> Option<Pos2> {
     if !app.preferences.navigator_fit {
         return None;
     }
@@ -1914,7 +1914,7 @@ fn navigator_home_centre(app: &SolveApp, bounds: &solidcraft_engine::geom::Aabb3
 }
 
 /// Where `cam` shows the middle of `bounds` in the laid-out view, at the angle the view draws with.
-fn screen_middle(app: &SolveApp, mut cam: Camera, bounds: &solidcraft_engine::geom::Aabb3, layout: &crate::viewport_layout::Layout) -> Option<Pos2> {
+fn screen_middle(app: &SolveApp, mut cam: Camera, bounds: &orbe_engine::geom::Aabb3, layout: &crate::viewport_layout::Layout) -> Option<Pos2> {
     cam.fov = app.view_fov();
     let vp = layout.viewport;
     // The depth range only clips; it moves no point across the screen.
@@ -2252,8 +2252,8 @@ fn orbit_camera_styled(app: &mut SolveApp, dx: f64, dy: f64, free_style: bool) {
 
 #[cfg(test)]
 mod tests {
-    use solidcraft_engine::geom::prelude::*;
-    use solidcraft_ui_kit::panel_scroll_offset;
+    use orbe_engine::geom::prelude::*;
+    use orbe_ui_kit::panel_scroll_offset;
 
     #[test]
     fn panel_wheel_consumes_only_axes_that_move_and_clamps_to_their_limits() {
@@ -2891,7 +2891,7 @@ mod tests {
     fn touchpad_free_orbit_setting_reaches_the_shared_command() {
         use super::*;
         for caps in [NavCaps::MODEL, NavCaps::RENDER, NavCaps { orbit: false, pick: false }] {
-            for up in [solidcraft_viewport::UpAxis::Y, solidcraft_viewport::UpAxis::Z] {
+            for up in [orbe_viewport::UpAxis::Y, orbe_viewport::UpAxis::Z] {
                 for free in [false, true] {
                     let ctx = egui::Context::default();
                     let mut app = crate::SolveApp::new(Default::default(), crate::Services::default());
@@ -2926,7 +2926,7 @@ mod tests {
     #[test]
     fn touchpad_free_orbit_keeps_the_rigid_pivot_in_both_projections() {
         use super::*;
-        for up in [solidcraft_viewport::UpAxis::Y, solidcraft_viewport::UpAxis::Z] {
+        for up in [orbe_viewport::UpAxis::Y, orbe_viewport::UpAxis::Z] {
             for fov in [0.0, 0.6] {
                 for around in [OrbitAround::Origin, OrbitAround::Cursor] {
                     let ctx = egui::Context::default();
@@ -2990,7 +2990,7 @@ mod tests {
     #[test]
     fn every_standard_direction_preserves_its_nearby_quarter_orientation() {
         use super::*;
-        use solidcraft_viewport::UpAxis;
+        use orbe_viewport::UpAxis;
         for up in [UpAxis::Z, UpAxis::Y] {
             for fov in [0.0, 0.6] {
                 for direction in snap_directions() {
@@ -3019,7 +3019,7 @@ mod tests {
     #[test]
     fn free_orbit_shift_snaps_direction_and_quarter_turn_roll() {
         use super::*;
-        use solidcraft_viewport::UpAxis;
+        use orbe_viewport::UpAxis;
         let rect = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0));
         for up in [UpAxis::Z, UpAxis::Y] {
             for fov in [0.0, 0.6] {
@@ -3049,7 +3049,7 @@ mod tests {
     #[test]
     fn free_orbit_shift_keeps_the_pivot_and_resumes_the_unsnapped_drag() {
         use super::*;
-        use solidcraft_viewport::UpAxis;
+        use orbe_viewport::UpAxis;
         let rect = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0));
         for up in [UpAxis::Z, UpAxis::Y] {
             for fov in [0.0, 0.6] {
@@ -3131,7 +3131,7 @@ mod tests {
     #[test]
     fn free_orbit_upright_turns_about_the_vertical_axis_past_the_pole() {
         use super::*;
-        for up in [solidcraft_viewport::UpAxis::Z, solidcraft_viewport::UpAxis::Y] {
+        for up in [orbe_viewport::UpAxis::Z, orbe_viewport::UpAxis::Y] {
             let mut h = crate::scenario::Harness::new();
             h.app.preferences.free_orbit = true;
             h.app.preferences.free_orbit_upright = true;
@@ -3176,7 +3176,7 @@ mod tests {
     fn horizon_lock_keeps_the_horizon_level_whatever_the_six_axes_do() {
         use super::*;
         use crate::space_mouse::Motion;
-        for up in [solidcraft_viewport::UpAxis::Z, solidcraft_viewport::UpAxis::Y] {
+        for up in [orbe_viewport::UpAxis::Z, orbe_viewport::UpAxis::Y] {
             for free_orbit in [false, true] {
                 let mut cam = Camera { yaw: 0.3, pitch: 0.4, up, ..Default::default() };
                 for i in 0..600 {
@@ -3202,7 +3202,7 @@ mod tests {
     fn horizon_lock_with_free_orbit_tilts_over_the_pole_and_keeps_the_horizon_level() {
         use super::*;
         use crate::space_mouse::Motion;
-        for up in [solidcraft_viewport::UpAxis::Z, solidcraft_viewport::UpAxis::Y] {
+        for up in [orbe_viewport::UpAxis::Z, orbe_viewport::UpAxis::Y] {
             for start_roll in [0.0, 0.7] {
                 let mut cam = Camera { yaw: 0.5, pitch: 0.3, roll: start_roll, up, ..Default::default() };
                 let seconds = 0.016;
@@ -3302,14 +3302,14 @@ mod tests {
     #[test]
     fn solidworks_mouse_orbit_passes_the_pole_and_shift_snaps() {
         use serde_json::json;
-        for up in [solidcraft_viewport::UpAxis::Z, solidcraft_viewport::UpAxis::Y] {
+        for up in [orbe_viewport::UpAxis::Z, orbe_viewport::UpAxis::Y] {
             for button in ["middle", "right"] {
                 let mut h = crate::scenario::Harness::new();
                 h.app.home.open = false;
                 h.app.preferences.nav = "solidworks".into();
                 h.app.preferences.free_orbit = true;
                 h.app.ui.up_axis = up;
-                h.app.cam = solidcraft_viewport::Camera { yaw: 0.0, pitch: 1.4, up, ..Default::default() };
+                h.app.cam = orbe_viewport::Camera { yaw: 0.0, pitch: 1.4, up, ..Default::default() };
                 let before = h.app.cam;
                 h.call("ui.drag", json!({"x0":800,"y0":400,"x1":800,"y1":480,"button":button,"steps":40}));
                 assert!((h.app.cam.back().dot(before.back()) - 0.64_f64.cos()).abs() < 1e-6, "{up:?} {button}: {:?}", h.app.cam);
@@ -3346,11 +3346,11 @@ mod tests {
         button: egui::PointerButton,
         mods: egui::Modifiers,
         release_after: Option<usize>,
-    ) -> (solidcraft_viewport::Camera, solidcraft_viewport::Camera) {
+    ) -> (orbe_viewport::Camera, orbe_viewport::Camera) {
         use egui::{Event, vec2};
         h.app.home.open = false;
         h.frames(2);
-        h.app.cam = solidcraft_viewport::Camera { yaw: 0.0, pitch: 1.4, ..Default::default() };
+        h.app.cam = orbe_viewport::Camera { yaw: 0.0, pitch: 1.4, ..Default::default() };
         let before = h.app.cam;
         let at = h.app.viewport.rect.map_or(egui::pos2(600.0, 400.0), |r| r.center());
         let press = |pressed, pos, modifiers| Event::PointerButton { pos, button, pressed, modifiers };
@@ -3373,7 +3373,7 @@ mod tests {
     }
 
     /// Two views are the same turn when their back directions agree.
-    fn same_view(a: &solidcraft_viewport::Camera, b: &solidcraft_viewport::Camera) -> bool {
+    fn same_view(a: &orbe_viewport::Camera, b: &orbe_viewport::Camera) -> bool {
         a.back().dist(b.back()) < 1e-9
     }
 
@@ -3456,7 +3456,7 @@ mod tests {
             h.app.preferences.free_orbit = free;
             h.app.viewport.orbit_flip = flip;
             let rect = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0));
-            h.app.cam = solidcraft_viewport::Camera { yaw: 0.0, pitch: 1.4, ..Default::default() };
+            h.app.cam = orbe_viewport::Camera { yaw: 0.0, pitch: 1.4, ..Default::default() };
             orbit(&mut h.app, rect, 0.0, 80.0, None);
             h.app.cam
         };
@@ -3768,7 +3768,7 @@ mod tests {
             "cam.rotate_in_view(",
         ];
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let dirs = [root.join("src"), root.join("../../apps/solidcraft/src"), root.join("../../apps/solidcraft-web/src")];
+        let dirs = [root.join("src"), root.join("../../apps/orbe/src"), root.join("../../apps/orbe-web/src")];
         // The kit's wheel.rs scrolls strips (a horizontal wheel over a hovered scroll area), not cameras.
         let allowed = ["navigation.rs", "wheel.rs"];
         let mut offenders = Vec::new();
@@ -3826,7 +3826,7 @@ mod tests {
                 for perspective in [false, true] {
                     for reverse in [false, true] {
                         for dy in [-80.0, 80.0] {
-                            let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+                            let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
                             crate::prefs::set(&mut app, &json!({"nav":preset, "zoom_reverse":reverse, "zoom_stop_at_model":false})).unwrap();
                             app.ui.perspective = perspective;
                             app.cam.fov = if perspective { 45.0_f64.to_radians() } else { 0.0 };
@@ -3884,7 +3884,7 @@ mod tests {
         for caps in [super::NavCaps::MODEL, super::NavCaps::RENDER, super::NavCaps { orbit: false, pick: false }] {
             for speed in [None, Some(0.25), Some(1.0), Some(4.0)] {
                 for reverse in [false, true] {
-                    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+                    let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
                     crate::prefs::set(&mut app, &json!({"smooth_wheel_zoom":false, "zoom_to_cursor":false, "zoom_reverse":reverse})).unwrap();
                     if let Some(speed) = speed {
                         crate::prefs::set(&mut app, &json!({"wheel_zoom_speed":speed})).unwrap();
@@ -3923,7 +3923,7 @@ mod tests {
     #[test]
     fn wheel_zoom_speed_persists_defaults_and_rejects_invalid_values() {
         use serde_json::json;
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         let old = crate::prefs::lenient(&json!({"zoom_reverse":true}));
         assert_eq!(serde_json::to_value(old).unwrap()["wheel_zoom_speed"], 1.0);
         crate::prefs::control(&mut app, &json!({"open":"Navigation", "wheel_zoom_speed":2.5, "button":"apply"})).unwrap();
@@ -3946,7 +3946,7 @@ mod tests {
         use crate::space_mouse::{DeviceMotion, Motion};
         let mut distances = Vec::new();
         for speed in [0.25, 1.0, 4.0] {
-            let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             crate::prefs::set(&mut app, &serde_json::json!({"wheel_zoom_speed":speed})).unwrap();
             let before = app.cam.distance;
             app.viewport.device_motion = Some(DeviceMotion { motion: Motion { translation: [0.0, 1.0, 0.0], rotation: [0.0; 3] }, seconds: 0.05 });
@@ -3966,7 +3966,7 @@ mod tests {
         use crate::prefs::OrbitAround;
         for fov in [0.0, 0.6] {
             for around in [OrbitAround::Cursor, OrbitAround::Origin, OrbitAround::ViewCentre] {
-                let mut s = solidcraft_engine::Session::default();
+                let mut s = orbe_engine::Session::default();
                 s.execute("solid.box", &serde_json::json!({"length":40,"width":30,"height":20})).unwrap();
                 let mut app = crate::SolveApp::new(s, crate::Services::default());
                 app.preferences.orbit_around = around;
@@ -4041,7 +4041,7 @@ mod tests {
         use egui::{Event, Modifiers, PointerButton, pos2, vec2};
         let flat = super::NavCaps { orbit: false, pick: false };
         for preset in crate::prefs::NAV_PRESETS.iter().map(|p| p.id) {
-            let mut s = solidcraft_engine::Session::default();
+            let mut s = orbe_engine::Session::default();
             s.execute("solid.box", &serde_json::json!({"length":40,"width":30,"height":20})).unwrap();
             let mut app = crate::SolveApp::new(s, crate::Services::default());
             app.preferences.nav = preset.into();
@@ -4126,7 +4126,7 @@ mod tests {
     #[test]
     fn native_ctrl_wheel_pinch_zooms_the_view() {
         use egui::{Event, Modifiers, MouseWheelUnit, TouchPhase, pos2, vec2};
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &serde_json::json!({"length":40,"width":30,"height":20})).unwrap();
         let mut app = crate::SolveApp::new(s, crate::Services::default());
         let ctx = crate::fonts::test_context();
@@ -4167,7 +4167,7 @@ mod tests {
         );
         assert!(app.cam.distance < before.distance, "a positive Ctrl+wheel pinch zooms in: {} -> {}", before.distance, app.cam.distance);
         // Pinch uses egui's zoom speed; the unmodified wheel still uses the wheel path.
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &serde_json::json!({"length":40,"width":30,"height":20})).unwrap();
         let mut plain = crate::SolveApp::new(s, crate::Services::default());
         frame(&mut plain, vec![Event::PointerMoved(at)]);
@@ -4282,7 +4282,7 @@ mod tests {
         let every_axis = DeviceMotion { motion: Motion { translation: [1.0, 1.0, 1.0], rotation: [1.0, 1.0, 1.0] }, seconds: 0.05 };
         let flat = super::NavCaps { orbit: false, pick: false };
         for (caps, turns) in [(flat, false), (super::NavCaps::MODEL, true), (super::NavCaps::RENDER, true)] {
-            let mut s = solidcraft_engine::Session::default();
+            let mut s = orbe_engine::Session::default();
             s.execute("solid.box", &serde_json::json!({"length":40,"width":30,"height":20})).unwrap();
             let mut app = crate::SolveApp::new(s, crate::Services::default());
             let ctx = crate::fonts::test_context();
@@ -4335,7 +4335,7 @@ mod tests {
     fn nx_middle_drag_pans_with_the_right_button_and_zooms_with_the_left() {
         use egui::{Event, Modifiers, PointerButton, pos2, vec2};
         let session = || {
-            let mut s = solidcraft_engine::Session::default();
+            let mut s = orbe_engine::Session::default();
             s.execute("solid.box", &serde_json::json!({"length":40,"width":30,"height":20})).unwrap();
             s
         };
@@ -4365,7 +4365,7 @@ mod tests {
             app: &mut crate::SolveApp,
             at: &mut egui::Pos2,
             by: egui::Vec2,
-        ) -> (solidcraft_viewport::Camera, solidcraft_viewport::Camera) {
+        ) -> (orbe_viewport::Camera, orbe_viewport::Camera) {
             let before = app.cam;
             for _ in 0..6 {
                 *at += by;
@@ -4419,7 +4419,7 @@ mod tests {
     fn an_orbit_drag_at_the_edge_moves_the_cursor_across_and_keeps_turning() {
         use crate::prefs::NavButton;
         use egui::{Event, Modifiers, PointerButton, ViewportCommand, pos2, vec2};
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &serde_json::json!({"length":40,"width":30,"height":20})).unwrap();
         let mut app = crate::SolveApp::new(s, crate::Services::default());
         let (button, mods) = [(PointerButton::Secondary, NavButton::Right), (PointerButton::Middle, NavButton::Middle)]
@@ -4498,17 +4498,17 @@ mod tests {
         let orbit = BridgeMotion { orbit: [30.0, 20.0], ..Default::default() };
         let page = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
         let flat = super::NavCaps { orbit: false, pick: false };
-        let mut sketching = solidcraft_engine::Session::default();
+        let mut sketching = orbe_engine::Session::default();
         sketching.execute("sketch.create", &serde_json::json!({"plane": "XY"})).unwrap();
         for (session, caps, turns) in [
-            (solidcraft_engine::Session::default(), super::NavCaps::MODEL, true),
-            (solidcraft_engine::Session::default(), flat, false),
+            (orbe_engine::Session::default(), super::NavCaps::MODEL, true),
+            (orbe_engine::Session::default(), flat, false),
             (sketching, super::NavCaps::MODEL, false),
         ] {
             let mut app = crate::SolveApp::new(session, crate::Services::default());
             if app.session.active_sketch.is_some() {
                 // Square to the sketch, as a sketch opens.
-                app.cam = solidcraft_viewport::Camera { yaw: 0.0, pitch: std::f64::consts::FRAC_PI_2, ..Default::default() };
+                app.cam = orbe_viewport::Camera { yaw: 0.0, pitch: std::f64::consts::FRAC_PI_2, ..Default::default() };
             }
             let before = app.cam;
             app.viewport.bridge_motion = Some(orbit);
@@ -4726,8 +4726,8 @@ mod tests {
     #[test]
     fn the_3d_mouse_turns_a_sketch_only_after_the_view_is_tilted() {
         use crate::space_mouse::{DeviceMotion, Motion};
-        use solidcraft_viewport::Camera;
-        let mut s = solidcraft_engine::Session::default();
+        use orbe_viewport::Camera;
+        let mut s = orbe_engine::Session::default();
         s.execute("sketch.create", &serde_json::json!({"plane": "XY"})).unwrap();
         let mut app = crate::SolveApp::new(s, crate::Services::default());
         assert!(app.session.active_sketch.is_some());
@@ -4763,8 +4763,8 @@ mod tests {
     #[test]
     fn the_3d_mouse_turns_a_square_on_sketch_when_the_preference_allows_it() {
         use crate::space_mouse::{BridgeMotion, DeviceMotion, Motion};
-        use solidcraft_viewport::Camera;
-        let mut s = solidcraft_engine::Session::default();
+        use orbe_viewport::Camera;
+        let mut s = orbe_engine::Session::default();
         s.execute("sketch.create", &serde_json::json!({"plane": "XY"})).unwrap();
         let mut app = crate::SolveApp::new(s, crate::Services::default());
         assert!(!app.preferences.space_mouse_sketch_orbit, "off by default");
@@ -5168,7 +5168,7 @@ mod tests {
         let legacy_centre = points.iter().fold(egui::Vec2::ZERO, |sum, point| sum + point.to_vec2()) / points.len() as f32;
         let legacy_mean = points.iter().map(|point| point.distance(legacy_centre.to_pos2())).sum::<f32>() / points.len() as f32;
         let kernel_points: Vec<_> = points.iter().map(|point| super::screen_point(*point)).collect();
-        let kernel_mean = solidcraft_kernel::points::centroid_and_mean_radius(&kernel_points).unwrap().mean_distance;
+        let kernel_mean = orbe_kernel::points::centroid_and_mean_radius(&kernel_points).unwrap().mean_distance;
         assert!(
             (f64::from(legacy_mean) - kernel_mean).abs() <= f64::from(f32::EPSILON) * kernel_mean.max(1.0),
             "legacy f32 {legacy_mean} vs f64 query {kernel_mean}"
@@ -5402,7 +5402,7 @@ mod tests {
 mod view_key_tests {
     use crate::scenario::Harness;
     use serde_json::json;
-    use solidcraft_engine::geom::prelude::*;
+    use orbe_engine::geom::prelude::*;
 
     fn turned(h: &mut Harness, key: serde_json::Value) -> (f64, f64) {
         let before = h.app.cam;
@@ -5738,7 +5738,7 @@ mod view_key_tests {
     /// do; the keys are ordinary shortcuts, so one can be moved to another command and back.
     #[test]
     fn ctrl_digits_turn_to_the_standard_views_and_can_be_rebound() {
-        use solidcraft_viewport::StandardView;
+        use orbe_viewport::StandardView;
         let mut h = Harness::new();
         h.app.preferences.look_at_anim = false;
         h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();

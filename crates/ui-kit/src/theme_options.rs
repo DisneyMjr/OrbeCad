@@ -1,6 +1,6 @@
 //! Standard behaviours are registered here; file declarations alone do not offer a control.
 use crate::theme_files::{OptionDef, OptionValue, ThemeFile};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -11,7 +11,7 @@ pub(crate) struct State {
     pub(crate) events: crate::plugin_events::State,
     /// Set by the desktop app ([`crate::SolveApp::share_plugin_grants`]): the approved plugin grants
     /// are kept in the plugins folder's grant store too, shared with the command line and headless MCP.
-    pub(crate) grant_store: Option<solidcraft_engine::plugin::grant_store::Synced>,
+    pub(crate) grant_store: Option<orbe_engine::plugin::grant_store::Synced>,
     /// Most recent completed inspection per session and package, ordered by request.
     pub(crate) inspection_versions: std::collections::BTreeMap<(u64, String), usize>,
 }

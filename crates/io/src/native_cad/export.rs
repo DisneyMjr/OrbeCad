@@ -9,8 +9,8 @@
 //!   line; any other body is written as its mesh, with a warning naming it. It writes no
 //!   assemblies, no looks (one colour a body), and meshes without a name or colour, so each body
 //!   is written where the design shows it, and each of those is a warning too.
-//! - STEP and IGES, when asked for (`file.export`'s `writer: cadmpeg`; SolidCraft's own writers
-//!   are the default): STEP AP242 edition 1, as SolidCraft's own writer declares, with the product
+//! - STEP and IGES, when asked for (`file.export`'s `writer: cadmpeg`; OrbeCad's own writers
+//!   are the default): STEP AP242 edition 1, as OrbeCad's own writer declares, with the product
 //!   structure and the looks as each face's colour (a face's own look on that face), but no solid
 //!   names (a warning says so); IGES 5.3 with each body's name and colour where the design shows
 //!   it, as cadmpeg's IGES writer writes no assemblies (a warning says so).
@@ -57,7 +57,7 @@ fn rhino_admits(ir: &CadIr) -> Result<(), String> {
 }
 
 /// STEP: the product structure, each body's exact shape (a mesh only for mesh bodies, as AP242
-/// tessellated geometry), looks as styled colours in sRGB, as SolidCraft's own STEP writer gives
+/// tessellated geometry), looks as styled colours in sRGB, as OrbeCad's own STEP writer gives
 /// them, a face's own look on its B-rep face.
 const STEP: Writes = Writes {
     label: "STEP",
@@ -73,7 +73,7 @@ const STEP: Writes = Writes {
     admit: None,
 };
 
-/// The STEP schema written: AP242 edition 1, the one SolidCraft's own STEP writer declares.
+/// The STEP schema written: AP242 edition 1, the one OrbeCad's own STEP writer declares.
 const STEP_TARGET: &str = "ap242e1";
 
 /// IGES: no product records (cadmpeg's IGES writer drops them), each body's exact shape, one
@@ -92,7 +92,7 @@ const IGES: Writes = Writes {
     admit: None,
 };
 
-/// The IGES version written: 5.3, as SolidCraft's own IGES writer writes.
+/// The IGES version written: 5.3, as OrbeCad's own IGES writer writes.
 const IGES_TARGET: &str = "5.3";
 
 /// Losses cadmpeg reports that say nothing to the person exporting: a USD mesh's points are
@@ -100,7 +100,7 @@ const IGES_TARGET: &str = "5.3";
 /// a mesh that is a body's only geometry is said when the rounding can matter,
 /// [`mesh_only_rounds`]); a Rhino mesh's normals are single precision, as every 3DM mesh's are; and
 /// STEP has no place for a pcurve's own parameter range or an edge's and a vertex's tolerance
-/// (micrometres or less from SolidCraft's records), which SolidCraft's own STEP writer does not
+/// (micrometres or less from OrbeCad's records), which OrbeCad's own STEP writer does not
 /// write either.
 const QUIET_LOSSES: [&str; 4] =
     [VERTEX_PRECISION, "rhino/mesh.normal-precision-reduced", "step/pcurve.use-native-metadata", "step/topology.metadata-not-represented"];
@@ -139,9 +139,9 @@ pub(super) fn mesh_only_rounds(ir: &CadIr) -> bool {
 /// `quality`, and what `options` asks for.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn from_design(
-    doc: &solidcraft_doc::Document,
-    model: &solidcraft_doc::ModelState,
-    world: &solidcraft_doc::ModelState,
+    doc: &orbe_doc::Document,
+    model: &orbe_doc::ModelState,
+    world: &orbe_doc::ModelState,
     bodies: &[String],
     options: &super::CadmpegOptions,
     file: &str,

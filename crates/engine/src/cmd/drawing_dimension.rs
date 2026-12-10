@@ -1,27 +1,27 @@
 //! `drawing.dimension.add`, `.edit`, `.repair` and `.inspect` (W19d, #4896; B5, #4892): a dimension
 //! on a saved view of the open drawing, its settings, a new name for a reference it lost, and what
 //! it reads now. What a dimension measures is picked (a point, or an edge's index) and saved by
-//! name, never by the point picked ([`solidcraft_doc::Document::edge_reference`]); its value comes
-//! from the model each time it is read ([`solidcraft_doc::Document::resolve_dimensions`]). Adding,
+//! name, never by the point picked ([`orbe_doc::Document::edge_reference`]); its value comes
+//! from the model each time it is read ([`orbe_doc::Document::resolve_dimensions`]). Adding,
 //! editing and repairing are one undo step of the drawing each, and none of the commands evaluates
 //! the model.
 
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_doc::drawing::dimension::{
+use orbecore_record::{Vec2, Vec3};
+use orbe_doc::drawing::dimension::{
     Candidate, Dimension, DimensionKind, ModelEdge, ModelFace, ModelPoint, Reference, Resolved, SetKind, Silhouette, Status, TextPlace,
     check_chain_length, check_set_targets,
 };
-use solidcraft_doc::drawing::line_maths::LineCoords;
-use solidcraft_doc::drawing::measure::{LinearDirection, Reading};
-use solidcraft_doc::drawing::{ByNumber, Drawing, kept_by_number};
-use solidcraft_doc::ids;
-use solidcraft_geom::prelude::*;
+use orbe_doc::drawing::line_maths::LineCoords;
+use orbe_doc::drawing::measure::{LinearDirection, Reading};
+use orbe_doc::drawing::{ByNumber, Drawing, kept_by_number};
+use orbe_doc::ids;
+use orbe_geom::prelude::*;
 
-use solidcraft_geom::paper::Scene;
-use solidcraft_sketch::PaperFonts;
+use orbe_geom::paper::Scene;
+use orbe_sketch::PaperFonts;
 
 use super::CommandSpec;
 use super::drawing_view::{check_drawn, drawn_warning};
@@ -234,7 +234,7 @@ fn added(s: &mut Session, request: AddParams) -> Result<Value> {
 }
 
 /// The kind of an overall width or height of `body` on view `view` of `record`: its two bounding flat
-/// faces ([`solidcraft_doc::Document::overall_kind`]), found on the session the view draws from.
+/// faces ([`orbe_doc::Document::overall_kind`]), found on the session the view draws from.
 fn overall_kind(s: &mut Session, record: &Drawing, view: u64, body: &str, path: &[u64], vertical: bool) -> Result<DimensionKind> {
     let basis = record.resolve_view(view).map_err(|why| bad(ADD, why.to_string()))?.basis;
     let mut sessions = crate::drawing_view::ViewSessions::new(s);
@@ -335,7 +335,7 @@ fn repair(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.drawing(REPAIR)?;
     let view = d.dimension(id).ok_or_else(unknown)?.view;
     let read = crate::drawing_view::ViewSessions::new(s)
-        .read_on(d, &[(id, view)], solidcraft_doc::Document::resolve_dimensions)
+        .read_on(d, &[(id, view)], orbe_doc::Document::resolve_dimensions)
         .map_err(|e| bad(REPAIR, e.to_string()))?;
     let now = read.into_iter().next().map(|r| r.status).ok_or_else(unknown)?;
     repair_reference(s, REPAIR, now, |s, copy| {
@@ -349,7 +349,7 @@ fn repair(s: &mut Session, p: &Value) -> Result<Value> {
         }
         // Read before it is kept, as add does: a reference its view can't measure would show nothing.
         let read = crate::drawing_view::ViewSessions::new(s)
-            .read_on(copy, &[(id, view)], solidcraft_doc::Document::resolve_dimensions)
+            .read_on(copy, &[(id, view)], orbe_doc::Document::resolve_dimensions)
             .map_err(|e| bad(REPAIR, e.to_string()))?;
         match read.first().map(|r| &r.status) {
             Some(Status::Unmeasurable(why)) => Err(bad(REPAIR, why.clone())),
@@ -380,7 +380,7 @@ impl Slot<'_> {
         if doc.finds_one(model, reference) {
             return Err(bad(cmd, "this reference still finds what it names: only a lost or ambiguous one is repaired"));
         }
-        let named = |why: solidcraft_doc::DocError| bad(cmd, why.to_string());
+        let named = |why: orbe_doc::DocError| bad(cmd, why.to_string());
         match (self, pick) {
             (Slot::Edge(edge), PickParam::Edge(p)) => *edge = doc.edge_reference(model, p, &edge.path).map_err(named)?,
             (Slot::Point(point), PickParam::Corner(p)) => *point = doc.corner_reference(model, p, &point.path).map_err(named)?,
@@ -500,7 +500,7 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
             let dimension = staged.dimension(id).ok_or_else(|| no_dimension(EDIT, id))?;
             check_drawn(&staged, dimension.view, dimension.kind.paths(), EDIT)?;
             let read = crate::drawing_view::ViewSessions::new(s)
-                .read_on(&staged, &[(id, dimension.view)], solidcraft_doc::Document::resolve_dimensions)
+                .read_on(&staged, &[(id, dimension.view)], orbe_doc::Document::resolve_dimensions)
                 .map_err(|e| bad(EDIT, e.to_string()))?;
             if let Some(Status::Unmeasurable(why)) = read.first().map(|r| &r.status) {
                 return Err(bad(EDIT, why.clone()));
@@ -536,7 +536,7 @@ fn drag_asked(set: &DimensionSet) -> Result<Option<Drag>> {
 fn drag_on_sheet(s: &Session, d: &Drawing, id: u64, drag: Drag, cmd: &str) -> Result<(f64, TextPlace)> {
     let dimension = d.dimension(id).ok_or_else(|| no_dimension(cmd, id))?;
     let read = crate::drawing_view::ViewSessions::new(s)
-        .read_on(d, &[(id, dimension.view)], solidcraft_doc::Document::resolve_dimensions)
+        .read_on(d, &[(id, dimension.view)], orbe_doc::Document::resolve_dimensions)
         .map_err(|e| bad(cmd, e.to_string()))?;
     let r = read.into_iter().next().ok_or_else(|| bad(cmd, format!("dimension {} wasn't read", ids::encode(id))))?;
     let on = crate::drawing_view::dimension_view_on_sheet(s, d, dimension, cmd).map_err(|why| bad(cmd, why))?;
@@ -581,7 +581,7 @@ fn side_by_default(s: &Session, drawing: &Drawing, view: u64, direction: LinearD
     let beside = (basis.x * n.x + basis.y * n.y) * (LOOK_PAST_MM / resolved.scale.value.factor());
     let at = (*first + *last) * 0.5;
     let material = |p: Vec3| {
-        let class = |body: &solidcraft_doc::ModelBody| body.body.classify_point(p).is_ok_and(|c| c != solidcraft_kernel::PointClass::Outside);
+        let class = |body: &orbe_doc::ModelBody| body.body.classify_point(p).is_ok_and(|c| c != orbe_kernel::PointClass::Outside);
         shown.bodies.iter().filter_map(|b| shown.body(b)).any(class)
     };
     match (material(at + beside), material(at - beside)) {
@@ -751,7 +751,7 @@ fn answer(s: &mut Session, cmd: &str, id: u64) -> Result<Value> {
     let d = s.drawing(cmd)?.clone();
     let dimension = d.dimension(id).ok_or_else(|| no_dimension(cmd, id))?;
     let resolved = crate::drawing_view::ViewSessions::new(s)
-        .read_on(&d, &[(id, dimension.view)], solidcraft_doc::Document::resolve_dimensions)
+        .read_on(&d, &[(id, dimension.view)], orbe_doc::Document::resolve_dimensions)
         .map_err(|e| bad(cmd, e.to_string()))?;
     let r = resolved.into_iter().next().ok_or_else(|| bad(cmd, format!("dimension {} wasn't read", ids::encode(id))))?;
     let last_good = match r.measured {
@@ -793,7 +793,7 @@ fn answer(s: &mut Session, cmd: &str, id: u64) -> Result<Value> {
 
 /// A message when a length dimension reads less than its body reaches the same way: its edge stops
 /// where a rounded or chamfered corner begins, so it isn't the part's width or height. The body's
-/// reach is read from its exact box ([`solidcraft_doc::Document::body_extent_along`]).
+/// reach is read from its exact box ([`orbe_doc::Document::body_extent_along`]).
 fn short_edge_warning(s: &mut Session, d: &Drawing, dimension: &Dimension, r: &Resolved) -> Option<String> {
     let DimensionKind::Length { edge, direction, .. } = &dimension.kind else { return None };
     let value = r.measured?.value;
@@ -894,7 +894,7 @@ pub fn preview_scene(s: &Session, params: &Value) -> Result<Scene> {
     let d = copy.drawing(ADD)?.clone();
     let dimension = d.dimension(id).ok_or_else(|| bad(ADD, "the dimension wasn't added"))?;
     let resolved = crate::drawing_view::ViewSessions::new(&copy)
-        .read_on(&d, &[(id, dimension.view)], solidcraft_doc::Document::resolve_dimensions)
+        .read_on(&d, &[(id, dimension.view)], orbe_doc::Document::resolve_dimensions)
         .map_err(|e| bad(ADD, e.to_string()))?;
     let r = resolved.into_iter().next().ok_or_else(|| bad(ADD, "the dimension wasn't read"))?;
     alone_on_sheet(&copy, &d, dimension, &r).map(|(.., scene)| scene).map_err(|why| bad(ADD, why.unwrap_or_else(|| NO_PLACE.to_string())))

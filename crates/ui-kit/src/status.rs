@@ -2,7 +2,7 @@
 use crate::BackingTooltipExt as _;
 use crate::type_face::RichTextExt as _;
 use egui::{RichText, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// Status content for a named card. `key` is the scenario namespace, `fraction` is clamped.
 pub struct StatusHeader<'a> {
@@ -38,12 +38,12 @@ pub fn status_header(ui: &mut egui::Ui, key: &str, name: &str, status: StatusHea
             if fraction > 0.0 {
                 ui.painter().rect_filled(egui::Rect::from_min_size(meter.min, vec2(meter.width() * fraction, meter.height())), t.space_3, t.form_ink);
             }
-            solidcraft_ui_registry::publish_rect(&format!("{key}:meter"), meter);
-            solidcraft_ui_registry::publish_count(&format!("{key}:constrained_fraction"), f64::from(fraction));
+            orbe_ui_registry::publish_rect(&format!("{key}:meter"), meter);
+            orbe_ui_registry::publish_count(&format!("{key}:constrained_fraction"), f64::from(fraction));
         })
         .response;
     t.secondary_hline(ui.painter(), ui.max_rect().x_range(), ui.cursor().top(), t.dialog_rule);
-    solidcraft_ui_registry::publish_target(&format!("{key}:status_header"), response.rect);
+    orbe_ui_registry::publish_target(&format!("{key}:status_header"), response.rect);
     response
 }
 
@@ -59,7 +59,7 @@ pub fn progress(ui: &mut egui::Ui, key: &str, fraction: f32) -> egui::Response {
         ui.painter().rect_filled(egui::Rect::from_min_size(bar.min, vec2(bar.width() * fraction, bar.height())), t.space_3, t.form_primary);
     }
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ProgressIndicator, ui.is_enabled(), format!("{:.0}%", fraction * 100.0)));
-    solidcraft_ui_registry::publish_rect(&format!("dialog:progress:{key}"), bar);
+    orbe_ui_registry::publish_rect(&format!("dialog:progress:{key}"), bar);
     response
 }
 
@@ -133,8 +133,8 @@ pub fn steps(ui: &mut egui::Ui, key: &str, labels: &[&str], current: usize, deta
             std::cmp::Ordering::Greater => "next",
         };
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), *label));
-        solidcraft_ui_registry::publish_rect(&format!("dialog:step:{key}:{i}:{state}"), row);
-        solidcraft_ui_registry::publish_rect(&format!("dialog:step_mark:{key}:{i}"), slot);
+        orbe_ui_registry::publish_rect(&format!("dialog:step:{key}:{i}:{state}"), row);
+        orbe_ui_registry::publish_rect(&format!("dialog:step_mark:{key}:{i}"), slot);
     }
 }
 
@@ -211,7 +211,7 @@ pub fn check_status_line(ui: &mut egui::Ui, key: &str, label: &str, status: Chec
             super::text(ui, label, super::Text::Report(key, false));
         })
         .response;
-    solidcraft_ui_registry::publish_rect(key, response.rect);
+    orbe_ui_registry::publish_rect(key, response.rect);
     response
 }
 
@@ -241,14 +241,14 @@ pub fn progress_action(ui: &mut egui::Ui, key: &str, name: &str, status: &str, f
         };
         let shown = fixed(ui, name_width, &|ui| super::text(ui, name, super::Text::Inline));
         let cut = name_natural > name_width + 0.5;
-        solidcraft_ui_registry::publish_rect(&format!("{key}:name"), shown.rect);
-        solidcraft_ui_registry::publish_count(&format!("{key}:name:cut"), f64::from(u8::from(cut)));
+        orbe_ui_registry::publish_rect(&format!("{key}:name"), shown.rect);
+        orbe_ui_registry::publish_count(&format!("{key}:name:cut"), f64::from(u8::from(cut)));
         fixed(ui, status_width, &|ui| super::text(ui, status, super::Text::Inline));
         fixed(ui, meter, &|ui| progress(ui, key, fraction));
         // Cancel keeps its whole label whatever room the row has left.
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
         let response = super::button(ui, cancel, super::Button::Normal);
-        solidcraft_ui_registry::publish_rect(&format!("{key}:cancel"), response.rect);
+        orbe_ui_registry::publish_rect(&format!("{key}:cancel"), response.rect);
         response
     })
     .inner

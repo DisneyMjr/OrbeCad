@@ -6,7 +6,7 @@ and selected when the active body is a sheet), and builds parts from a sheet of 
 
 - [**Flange**](../reference/commands.md#command-sheet.flange): a base flange from a sketch profile, a contour flange from an open
   sketch of lines and circular arcs, or an edge flange from a part edge. A contour flange along an ellipse, a conic or a
-  spline is not supported yet ([#15743](https://github.com/tangency-labs/solidcraft/issues/15743)): the free-form panel it
+  spline is not supported yet ([#15743](https://github.com/tangency-labs/orbe/issues/15743)): the free-form panel it
   would make has no closed-form flat, so the flange is refused, naming the curve.
 - **Tab** (`sheet.tab`) adds a flat piece of material to a sheet from a closed sketch on one of
   its flat faces.
@@ -31,7 +31,7 @@ and selected when the active body is a sheet), and builds parts from a sheet of 
   sheet's surface, with the rule's thickness on the side `direction` says. Panels whose material
   would overlap (a thin block's two sides, each the rule's thickness in) are refused, naming them.
   A free-form (B-spline) face is not supported yet
-  ([#15743](https://github.com/tangency-labs/solidcraft/issues/15743)): its flat has no closed
+  ([#15743](https://github.com/tangency-labs/orbe/issues/15743)): its flat has no closed
   form, so it is refused, naming where it is. Skip it to leave it out.
 - **Recognize Sheet Metal** (`sheet.recognize`) takes a body that is sheet metal already (a
   shelled part, a plate, a part from another system, of one even thickness) as one sheet, read
@@ -539,7 +539,7 @@ profile itself:
 ```json
 {"command":"sheet.export_dxf","params":{"path":"bracket-flat.dxf","profile":"example-laser.json"}}
 {"command":"sheet.export_dxf","params":{"path":"bracket-flat.dxf","profile":{
-  "format":"solidcraft-dxf-profile",
+  "format":"orbe-dxf-profile",
   "roles":{
     "outline":{"layer":"CUT","color":7},
     "cut":{"layer":"CUT","color":7},

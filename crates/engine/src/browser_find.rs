@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use schemars::JsonSchema;
 use serde::Serialize;
-use solidcraft_doc::{Feature, FeatureKind};
+use orbe_doc::{Feature, FeatureKind};
 
 use crate::occurrences::OccurrencePlacement;
 use crate::{Sel, Session};

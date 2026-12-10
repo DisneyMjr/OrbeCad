@@ -1,15 +1,15 @@
 //! The flat of a sheet made from surfaces (#6748). The sheet, its panels on their surfaces where
 //! they lie folded and the joints between them, is the master; its flat is derived from it by
-//! `solidcraft_develop::develop`. Here are the pieces the development lays out (each placed panel
+//! `orbe_develop::develop`. Here are the pieces the development lays out (each placed panel
 //! less its trims, the bend zones, and the tabs cuts leave), and the planar booleans they are cut
 //! and joined by. The flat pattern is made of these pieces, and the folded solid of the same
 //! pieces carried back onto the panels' surfaces, edge for edge.
 
-use solidcore_record::{Loop2, Region2, Seg2, Vec2};
-use solidcraft_develop::{Development, crossings};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{Aabb2, Ring};
-use solidcraft_kernel::BoolOp;
+use orbecore_record::{Loop2, Region2, Seg2, Vec2};
+use orbe_develop::{Development, crossings};
+use orbe_geom::prelude::*;
+use orbe_geom::{Aabb2, Ring};
+use orbe_kernel::BoolOp;
 
 use crate::sheet::FlatWork;
 use crate::sheet_surface_cuts::{holds, near_each_other, region_holds};
@@ -85,7 +85,7 @@ pub(crate) fn pieces(dev: &Development, work: &mut FlatWork) -> Result<Vec<(Piec
 
 /// The pieces with each arc of more than three quarters of a turn (a hole's whole circle) halved
 /// at the middle of its own sweep: two arcs of its circle that meet where the one did. Until the
-/// kernel (solidcore, #1597) takes a circular edge round any sweep, and a whole circle on one
+/// kernel (orbecore, #1597) takes a circular edge round any sweep, and a whole circle on one
 /// vertex, the folded solid's wall along such an arc is two faces, one on each half (see
 /// `sheet_surface_fold::cells`, which takes these pieces' arcs as they are). The flat keeps the
 /// same two edges: an edge of the flat is an edge of the folded sheet.
@@ -315,7 +315,7 @@ pub(crate) fn planar_boolean(a: &[Region2], b: &[Region2], op: BoolOp, work: &mu
         |rs: &[Region2]| rs.iter().flat_map(|r| std::iter::once(&r.outer).chain(&r.holes)).fold(0usize, |n, l| n.saturating_add(l.segs.len()));
     let n = edges(a).saturating_add(edges(b));
     work.charge(n.saturating_mul(n).saturating_mul(16))?;
-    Ok(solidcraft_kernel::planar_regions_boolean(a, b, op, CLOSE)?)
+    Ok(orbe_kernel::planar_regions_boolean(a, b, op, CLOSE)?)
 }
 
 /// The union of `regions` ([`planar_boolean`]), in balanced rounds: many pieces side by side do

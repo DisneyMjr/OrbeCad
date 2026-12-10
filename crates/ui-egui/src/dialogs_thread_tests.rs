@@ -1,12 +1,12 @@
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::geom::MeshGeom as _;
+use orbecore_record::Vec3;
+use orbe_engine::geom::MeshGeom as _;
 
 use super::*;
 use crate::dialogs::{Kind, apply_commands, edge_sel};
 use crate::preselect_tests::thread_face;
 use crate::scenario::{self, Harness};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// A thread dialog on an 8 mm shaft 10 mm long, the face picked, in a window tall enough for
 /// every row without scrolling the fields.

@@ -15,8 +15,8 @@ fn bar(steps: usize, marker: usize) -> Bar<'static> {
     let t = Tokens::get();
     Bar {
         marker_tip: "Drag me",
-        accent: solidcraft_theme::TabAccent::for_ramp(&t, solidcraft_theme::AccentRamp::Main),
-        drag_accent: solidcraft_theme::TabAccent::for_ramp(&t, solidcraft_theme::AccentRamp::Sketch),
+        accent: orbe_theme::TabAccent::for_ramp(&t, orbe_theme::AccentRamp::Main),
+        drag_accent: orbe_theme::TabAccent::for_ramp(&t, orbe_theme::AccentRamp::Sketch),
         marker,
         steps,
         floating: false,
@@ -59,7 +59,7 @@ impl Contents for Steps {
         while let Some(label) = self.labels.get(slot).copied() {
             if let Some((start, end)) = self.folded.filter(|(start, _)| *start == slot) {
                 strip.chip(start, end, false, 0, |ui, _, at| {
-                    solidcraft_ui_registry::publish_handle("test:folded", at + vec2(20.0, 14.0));
+                    orbe_ui_registry::publish_handle("test:folded", at + vec2(20.0, 14.0));
                     let _ = ui;
                     40.0
                 });
@@ -140,7 +140,7 @@ impl Rig {
 
     /// A frame's actions and what it painted.
     fn output(&self, events: Vec<Event>, modifiers: Modifiers) -> (Vec<Action>, egui::FullOutput) {
-        solidcraft_ui_registry::clear_handles();
+        orbe_ui_registry::clear_handles();
         self.time.set(self.time.get() + 1.0 / 60.0);
         let mut actions = Vec::new();
         let events = std::iter::once(Event::ModifiersChanged(modifiers)).chain(events).collect();
@@ -168,12 +168,12 @@ impl Rig {
     }
 
     fn at(&self, name: &str) -> Pos2 {
-        solidcraft_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} is drawn"))
+        orbe_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} is drawn"))
     }
 
     /// The marker's centre (it is published as a rect).
     fn marker(&self) -> Pos2 {
-        solidcraft_ui_registry::rect_of("test:marker").map(|r| r.center()).unwrap_or_else(|| panic!("the marker is drawn"))
+        orbe_ui_registry::rect_of("test:marker").map(|r| r.center()).unwrap_or_else(|| panic!("the marker is drawn"))
     }
 
     fn press(&self, at: Pos2, button: PointerButton, pressed: bool, modifiers: Modifiers) -> Vec<Action> {
@@ -235,12 +235,12 @@ fn moving_the_marker_keeps_flat_and_folded_steps_at_the_same_click_targets() {
         let mut rig = Rig::new(&["A", "B", "C", "D"], 4);
         rig.folded = folded;
         rig.frame(Vec::new());
-        let original = solidcraft_ui_registry::handles("test:");
+        let original = orbe_ui_registry::handles("test:");
         let d = rig.at("test:D");
         for marker in 0..=4 {
             rig.bar.marker = marker;
             rig.frame(Vec::new());
-            assert_eq!(solidcraft_ui_registry::handles("test:"), original, "marker {marker}, folded {folded:?}");
+            assert_eq!(orbe_ui_registry::handles("test:"), original, "marker {marker}, folded {folded:?}");
             for (name, at) in &original {
                 if name == "test:folded" {
                     continue;
@@ -326,7 +326,7 @@ fn dropping_the_marker_before_a_wide_open_group_keeps_its_slot() {
         actions
     };
     frame(Vec::new());
-    let marker = solidcraft_ui_registry::rect_of("test:marker").expect("marker is drawn").center();
+    let marker = orbe_ui_registry::rect_of("test:marker").expect("marker is drawn").center();
     frame(vec![Event::PointerMoved(marker)]);
     frame(vec![Event::PointerButton { pos: marker, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE }]);
     frame(vec![Event::PointerMoved(marker + vec2(0.0, 10.0))]);
@@ -346,11 +346,11 @@ fn the_marker_after_a_folded_group_stays_with_its_slot_past_empty_content() {
         rig.frame(Vec::new());
         let marker = rig.marker();
         assert_eq!(rig.drag(marker, marker), vec![Action::Seek { slot: 2, before: false }], "{between:?}");
-        let original = solidcraft_ui_registry::handles("test:");
+        let original = orbe_ui_registry::handles("test:");
         for slot in 0..=3 {
             rig.bar.marker = slot;
             rig.frame(Vec::new());
-            assert_eq!(solidcraft_ui_registry::handles("test:"), original, "{between:?}, marker {slot}");
+            assert_eq!(orbe_ui_registry::handles("test:"), original, "{between:?}, marker {slot}");
         }
     }
 }
@@ -486,7 +486,7 @@ fn a_folded_chip_of_the_apps_own_takes_its_slots_and_the_marker_inside_it_goes_a
     rig.folded = Some((1, 3));
     rig.frame(Vec::new());
     let (a, folded, d) = (rig.at("test:A"), rig.at("test:folded"), rig.at("test:D"));
-    assert!(solidcraft_ui_registry::handle_at("test:B").is_none(), "folded steps have no chip");
+    assert!(orbe_ui_registry::handle_at("test:B").is_none(), "folded steps have no chip");
     let marker = rig.marker();
     assert!(folded.x < marker.x && marker.x < d.x, "the marker inside a folded chip is drawn after it");
     assert_eq!(rig.drag(a, folded), vec![Action::Reorder { step: 1, slot: 1, before: true }], "a drop on a folded chip lands before it");
@@ -630,22 +630,22 @@ fn chips_painted(rig: &Rig, output: &egui::FullOutput) -> Vec<&'static str> {
 #[test]
 fn steps_that_bring_their_handles_publish_those_names_shared_at_the_same_points() {
     let mut rig = Rig::new(&many(40), 20);
-    let built = solidcraft_ui_registry::handles("test:");
+    let built = orbe_ui_registry::handles("test:");
     assert_eq!(built.len(), 40, "every step publishes its handle");
     assert!(built.iter().any(|(_, at)| at.x > rig.rect.right()), "steps out of view among them");
     // A spelling the bar never builds itself, so only the names brought can publish it.
     rig.ready = rig.labels.iter().map(|label| Arc::from(format!("ready:{label}"))).collect();
     let before: Vec<usize> = rig.ready.iter().map(Arc::strong_count).collect();
     rig.frame(Vec::new());
-    let ready = solidcraft_ui_registry::handles("ready:");
+    let ready = orbe_ui_registry::handles("ready:");
     let expected: Vec<(String, Pos2)> = built.iter().map(|(name, at)| (name.replacen("test:", "ready:", 1), *at)).collect();
     assert_eq!(ready, expected, "the names brought, in the same order and at the same points");
-    assert!(solidcraft_ui_registry::handles("test:").is_empty(), "no name is built");
+    assert!(orbe_ui_registry::handles("test:").is_empty(), "no name is built");
     let after: Vec<usize> = rig.ready.iter().map(Arc::strong_count).collect();
     assert_eq!(after, before.iter().map(|n| n + 1).collect::<Vec<_>>(), "the registry holds the names brought, not copies");
     rig.ready = Vec::new();
     rig.frame(Vec::new());
-    assert_eq!(solidcraft_ui_registry::handles("test:"), built, "built again as before");
+    assert_eq!(orbe_ui_registry::handles("test:"), built, "built again as before");
 }
 
 /// Hovers `at` and holds the pointer still long enough for a tip to show; returns how many tips
@@ -793,7 +793,7 @@ fn scrolled_to_its_end_the_strip_shows_the_marker_after_the_last_step() {
         rig.frame(vec![Event::PointerMoved(over), wheel]);
     }
     rig.frame(Vec::new());
-    let marker = solidcraft_ui_registry::rect_of("test:marker").expect("the marker is drawn");
+    let marker = orbe_ui_registry::rect_of("test:marker").expect("the marker is drawn");
     let last = rig.at("test:Step 39");
     assert!(rig.rect.contains(last), "scrolled to the end: the last step {last:?} shows in {:?}", rig.rect);
     assert!(marker.left() >= rig.rect.left() && marker.right() <= rig.rect.right(), "the marker {marker:?} lies inside the strip {:?}", rig.rect);

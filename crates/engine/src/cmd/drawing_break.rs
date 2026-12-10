@@ -1,8 +1,8 @@
 //! Read-only W36 geometry preview, independent of the pending persistent view/session APIs.
 use serde_json::Value;
-use solidcore_record::Vec2;
-use solidcraft_geom::drawing_break::{Band, BreakMap, MAX_BREAKS};
-use solidcraft_geom::drawing_view::Scale;
+use orbecore_record::Vec2;
+use orbe_geom::drawing_break::{Band, BreakMap, MAX_BREAKS};
+use orbe_geom::drawing_view::Scale;
 
 use super::CommandSpec;
 use crate::params::bad;
@@ -41,7 +41,7 @@ fn run(session: &mut Session, value: &Value) -> Result<Value> {
 
 fn preview(_session: &mut Session, value: &Value) -> Result<Value> {
     let p: PreviewParams = serde_json::from_value(value.clone()).map_err(|e| bad(ID, e.to_string()))?;
-    let scale: Scale = p.scale.parse().map_err(|e: solidcraft_geom::drawing_view::Invalid| bad(ID, e.to_string()))?;
+    let scale: Scale = p.scale.parse().map_err(|e: orbe_geom::drawing_view::Invalid| bad(ID, e.to_string()))?;
     let bands: Vec<_> = p.breaks.iter().map(|b| Band { start: b.start, end: b.end, gap_mm: b.gap_mm }).collect();
     let map = BreakMap::new(p.angle_rad, Vec2::new(p.shortening_axis[0], p.shortening_axis[1]), scale, &bands).map_err(|e| bad(ID, e.to_string()))?;
     let mut lines = Vec::new();

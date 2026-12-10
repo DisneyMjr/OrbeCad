@@ -4,10 +4,10 @@
 //! face on the sheet's surface; a cut through a pocket takes it with the material; what the
 //! sheet can't keep is refused, and the sheet stays as it was.
 
-use solidcraft_develop::prelude::*;
+use orbe_develop::prelude::*;
 use std::f64::consts::{PI, SQRT_2};
 
-use solidcore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
+use orbecore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
 
 use super::*;
 
@@ -16,7 +16,7 @@ const T: f64 = 2.0;
 /// A session checking each step: each cut is also weighed against what the sheet reads of it.
 fn session() -> Session {
     let mut s = Session::default();
-    s.set_validation(solidcraft_kernel::Validation::EachStep);
+    s.set_validation(orbe_kernel::Validation::EachStep);
     s
 }
 
@@ -49,7 +49,7 @@ fn exact_volume(s: &Session) -> f64 {
         .bodies
         .iter()
         .find(|b| b.name == "Plate")
-        .map_or(f64::NAN, |b| solidcraft_kernel::measure_mass(&b.body).map_or(f64::NAN, |m| m.volume))
+        .map_or(f64::NAN, |b| orbe_kernel::measure_mass(&b.body).map_or(f64::NAN, |m| m.volume))
 }
 
 /// A hole drilled through a folded sheet, in its base or in a flange, is a cut-out of the flat
@@ -507,7 +507,7 @@ fn shadows_a_sheet_cannot_keep_are_refused_with_the_reason() {
 /// the flat (the plate's chart): where the plate's tangent line starts, the unit vectors along the
 /// bend and across it toward the flange, and the zone's width and length.
 struct Flanged {
-    sheet: solidcraft_doc::SurfaceSheet,
+    sheet: orbe_doc::SurfaceSheet,
     start: Vec2,
     along: Vec2,
     across: Vec2,
@@ -544,15 +544,15 @@ impl Flanged {
     }
 
     /// The sheet with `cuts` drawn on `panel` built: its volume, and the sheet.
-    fn cut_on(&self, panel: usize, cuts: Vec<Region2>) -> solidcraft_doc::Result<(f64, solidcraft_doc::SurfaceSheet)> {
+    fn cut_on(&self, panel: usize, cuts: Vec<Region2>) -> orbe_doc::Result<(f64, orbe_doc::SurfaceSheet)> {
         let mut sheet = self.sheet.clone();
-        sheet.sheet.cuts.extend(cuts.into_iter().map(|region| solidcraft_develop::Cut { panel, region }));
+        sheet.sheet.cuts.extend(cuts.into_iter().map(|region| orbe_develop::Cut { panel, region }));
         let body = sheet.build()?;
-        Ok((solidcraft_kernel::measure_mass(&body).map_or(f64::NAN, |m| m.volume), sheet))
+        Ok((orbe_kernel::measure_mass(&body).map_or(f64::NAN, |m| m.volume), sheet))
     }
 
     /// The sheet with `cuts` drawn on the plate, whose chart is the flat's frame.
-    fn cut(&self, cuts: Vec<Region2>) -> (f64, solidcraft_doc::SurfaceSheet) {
+    fn cut(&self, cuts: Vec<Region2>) -> (f64, orbe_doc::SurfaceSheet) {
         match self.cut_on(0, cuts) {
             Ok(out) => out,
             Err(e) => panic!("{e}"),
@@ -1163,7 +1163,7 @@ fn blade_holes_across_a_webs_tangent_line_into_its_bend_go_through() {
     let contour = json!({"type": "contour", "sketch": "Section", "curves": ["l1", "l2", "l3"], "distance": 440, "reverse": true, "body_name": "SM1"});
     run(&mut s, "sheet.flange", contour);
     let volume =
-        |s: &Session| s.model.state().bodies.first().map_or(f64::NAN, |b| solidcraft_kernel::measure_mass(&b.body).map_or(f64::NAN, |m| m.volume));
+        |s: &Session| s.model.state().bodies.first().map_or(f64::NAN, |b| orbe_kernel::measure_mass(&b.body).map_or(f64::NAN, |m| m.volume));
     let v0 = volume(&s);
     let across = json!({"origin": [0, 0, 0], "x_dir": [0, 0, 1], "y_dir": [1, 0, 0]});
     run(&mut s, "sketch.create", json!({"plane": across, "name": "Blades"}));
@@ -1245,7 +1245,7 @@ fn press_in_hardware_cuts_its_mounting_hole_and_records_the_hardware() {
     assert!(dxf.contains("CIRCLE") || dxf.contains("ARC"), "the hole is in the DXF");
     // The record: the hole has no thread of its own.
     let id = reply["feature"].as_u64().unwrap();
-    let Some(solidcraft_doc::FeatureKind::Hole { hardware: Some(h), thread, diameter, .. }) = s.doc.feature(id).map(|f| f.kind.clone()) else {
+    let Some(orbe_doc::FeatureKind::Hole { hardware: Some(h), thread, diameter, .. }) = s.doc.feature(id).map(|f| f.kind.clone()) else {
         panic!("not a hardware hole");
     };
     assert_eq!((h.thread.as_str(), h.part.as_str(), h.length.is_none()), ("M3", "nut.m3", true));
@@ -1324,7 +1324,7 @@ fn press_in_hardware_in_an_inch_design_reads_bare_numbers_as_inches() {
     let reply = run(&mut s, "sheet.hardware", on(json!({"kind": "stud", "thread": "M4", "length": "10"})));
     assert_eq!(reply["hardware"]["length"].as_f64(), Some(254.0), "{reply}");
     let id = reply["feature"].as_u64().unwrap();
-    let Some(solidcraft_doc::FeatureKind::Hole { hardware: Some(h), .. }) = s.doc.feature(id).map(|f| f.kind.clone()) else {
+    let Some(orbe_doc::FeatureKind::Hole { hardware: Some(h), .. }) = s.doc.feature(id).map(|f| f.kind.clone()) else {
         panic!("not a hardware hole");
     };
     assert_eq!(h.length.map(|e| e.to_string()), Some("10 in".to_string()), "stored in the design's unit, as the check read it");
@@ -1374,7 +1374,7 @@ fn a_hardware_hole_is_redefined_by_sheet_hardware() {
         "timeline.redefine",
         json!({"feature": id, "command": "sheet.hardware", "params": {"kind": "flush_nut", "thread": "M5", "position": [40, 30, T]}}),
     );
-    let Some(solidcraft_doc::FeatureKind::Hole { hardware: Some(h), .. }) = s.doc.feature(id).map(|f| f.kind.clone()) else {
+    let Some(orbe_doc::FeatureKind::Hole { hardware: Some(h), .. }) = s.doc.feature(id).map(|f| f.kind.clone()) else {
         panic!("the hardware is gone");
     };
     assert_eq!((h.thread.as_str(), h.part.as_str()), ("M5", "flush-nut.m5"));
@@ -1729,8 +1729,8 @@ fn a_countersunk_hole_deeper_than_the_sheet_and_from_the_far_face_stay_exact() {
     // near the near face (z = T) at radius 3 mm (between bore radius 2 mm and outer radius 3.5 mm).
     let st = s.model.state();
     let body = &st.bodies.iter().find(|b| b.name == "Plate").expect("Plate").body;
-    assert_eq!(body.classify_point(Vec3::new(73.0, 30.0, 0.25)).expect("classify far"), solidcraft_kernel::PointClass::Outside);
-    assert_eq!(body.classify_point(Vec3::new(73.0, 30.0, 1.75)).expect("classify near"), solidcraft_kernel::PointClass::Inside);
+    assert_eq!(body.classify_point(Vec3::new(73.0, 30.0, 0.25)).expect("classify far"), orbe_kernel::PointClass::Outside);
+    assert_eq!(body.classify_point(Vec3::new(73.0, 30.0, 1.75)).expect("classify near"), orbe_kernel::PointClass::Inside);
 }
 
 /// A countersunk hole drilled into a flange while the sheet is unfolded folds cleanly with its
@@ -1793,7 +1793,7 @@ fn a_flange_whose_bend_zone_reaches_an_existing_countersink_is_refused() {
 /// overlap does not break through and around each single cone.
 #[test]
 fn overlapping_countersinks_from_opposite_faces_open_the_flat_where_they_break_through() {
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
     let mut s = plate();
     // Two 90 deg countersinks (bore r = 2.0, outer R = 3.5, depth = 1.5) 4.8 mm apart from opposite
     // faces of a 2.0 mm sheet: at the midpoint (50, 30) each removes 1.1 mm (combined 2.2 > 2.0);
@@ -1807,8 +1807,8 @@ fn overlapping_countersinks_from_opposite_faces_open_the_flat_where_they_break_t
     let v = exact_volume(&s);
     let st = s.model.state();
     let body = &st.bodies.iter().find(|b| b.name == "Plate").expect("Plate").body;
-    assert_eq!(body.classify_point(Vec3::new(50.0, 30.0, 1.0)).expect("classify midpoint"), solidcraft_kernel::PointClass::Outside);
-    assert_eq!(body.classify_point(Vec3::new(50.0, 31.0, 1.0)).expect("classify web"), solidcraft_kernel::PointClass::Inside);
+    assert_eq!(body.classify_point(Vec3::new(50.0, 30.0, 1.0)).expect("classify midpoint"), orbe_kernel::PointClass::Outside);
+    assert_eq!(body.classify_point(Vec3::new(50.0, 31.0, 1.0)).expect("classify web"), orbe_kernel::PointClass::Inside);
     let sk = &s.model.state().surface_sheets[0];
     let in_flat = |x: f64, y: f64| {
         let q = sk.flat.inverse().point(Vec3::new(x, y, T));

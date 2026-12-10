@@ -17,7 +17,7 @@ python3 tools/oracle-analytic/cases_frames.py       # 96: frame members butted t
 python3 tools/oracle-analytic/cases_workshop.py     # W23 (#4950): parameterized plates, round corners and top chamfer
 ```
 
-Where a value depends on a SolidCraft convention rather than on geometry alone (a shell's sharp
+Where a value depends on a OrbeCad convention rather than on geometry alone (a shell's sharp
 inner corner, a sheet-metal corner relief, where a flange height is measured), `method` or
-`note` says which convention is used. Never change a value to match SolidCraft's output: if they
+`note` says which convention is used. Never change a value to match OrbeCad's output: if they
 disagree, find out which one is wrong.

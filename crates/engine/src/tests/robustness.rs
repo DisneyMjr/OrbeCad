@@ -1,8 +1,8 @@
-//! Cases found by the robustness runs (`solidcraft-cli fuzz`, docs/robustness.md), cut down to
+//! Cases found by the robustness runs (`orbe-cli fuzz`, docs/robustness.md), cut down to
 //! the steps that matter, and a fixed set of seeds that must keep running clean.
 
-use solidcraft_geom::MeshGeom;
-use solidcraft_geom::tess::EvaluateMesh as _;
+use orbe_geom::MeshGeom;
+use orbe_geom::tess::EvaluateMesh as _;
 use std::f64::consts::PI;
 
 use serde_json::{Value, json};
@@ -63,7 +63,7 @@ fn cut_whose_end_touches_an_arc_side_leaves_no_sliver() {
         ]))
     };
     let (touching, clear) = (plate(-10.0), plate(-10.1));
-    let area = |s: &Session| s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).map(|m| m.area).unwrap_or(0.0)).sum::<f64>();
+    let area = |s: &Session| s.model.state().bodies.iter().map(|b| orbe_kernel::measure(&b.body).map(|m| m.area).unwrap_or(0.0)).sum::<f64>();
     let dv = total_volume(&clear) - total_volume(&touching);
     assert!((dv - PI * 25.0 * 0.1).abs() < 1e-4, "volume: clear − touching = {dv}, not π 5² 0.1");
     let da = area(&touching) - area(&clear);
@@ -182,12 +182,12 @@ fn shell_thicker_than_half_a_step_keeps_the_step_solid() {
     assert!((total_volume(&s) - (body - cavity)).abs() < 1e-6, "{}", total_volume(&s));
     let bodies = &s.model.state().bodies;
     assert_eq!(bodies.len(), 1);
-    let v = solidcraft_kernel::validity(&bodies[0].body);
-    assert!(v.ok() && matches!(v.smlib, Some(solidcraft_kernel::SmlibCheck::Valid)), "{v:?}");
+    let v = orbe_kernel::validity(&bodies[0].body);
+    assert!(v.ok() && matches!(v.smlib, Some(orbe_kernel::SmlibCheck::Valid)), "{v:?}");
 }
 
 fn total_volume(s: &Session) -> f64 {
-    s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).map(|m| m.volume).unwrap_or(0.0)).sum()
+    s.model.state().bodies.iter().map(|b| orbe_kernel::measure(&b.body).map(|m| m.volume).unwrap_or(0.0)).sum()
 }
 
 /// Volume of a box L×W×H with its vertical edges rounded (R) and its bottom loop filleted
@@ -401,7 +401,7 @@ fn planned_volume(s: &Session) -> f64 {
         .state()
         .bodies
         .iter()
-        .map(|b| b.body.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(2e-4)).unwrap().evaluate_mesh().measure().volume)
+        .map(|b| b.body.mesh_plan(&orbe_kernel::MeshTolerance::chord(2e-4)).unwrap().evaluate_mesh().measure().volume)
         .sum()
 }
 
@@ -517,8 +517,8 @@ fn a_closed_hollow_of_a_tiny_lens_builds_and_measures() {
         let state = s.model.state();
         let base = state.bodies.iter().find(|b| b.name == "Base").unwrap();
         assert!(base.body.validity().is_empty(), "{wall}: {:?}", base.body.validity());
-        solidcraft_kernel::check_kept(&base.body).unwrap_or_else(|e| panic!("{wall}: {e}"));
-        let m = solidcraft_kernel::measure(&base.body).unwrap();
+        orbe_kernel::check_kept(&base.body).unwrap_or_else(|e| panic!("{wall}: {e}"));
+        let m = orbe_kernel::measure(&base.body).unwrap();
         assert_eq!(m.shells, 2, "{wall}: the lens's wall and its cavity");
         let want = lens_volume(0.5, 0.6) - lens_volume(0.5 - wall, 0.6 - wall);
         assert!((m.volume - want).abs() < 1e-9 * want, "{wall}: {} mm3, the lens less its offset {want}", m.volume);

@@ -8,14 +8,14 @@
 //! the design gives them (`Feature::link_faces`), so a joint on a linked face stays on that face
 //! when the design changes, as it would inside the design, and reports it when the face is gone.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
-use solidcraft_doc::config::RowKey;
-use solidcraft_doc::{DesignLink, Document, FeatureKind, LinkedBodyProperties, MeshData, UserMaterial};
+use orbe_doc::config::RowKey;
+use orbe_doc::{DesignLink, Document, FeatureKind, LinkedBodyProperties, MeshData, UserMaterial};
 
 use super::CommandSpec;
 use super::design_link::{
@@ -74,7 +74,7 @@ pub static COMMANDS: &[CommandSpec] = &[
          files in this design's folder or the linked design's own, and a linked design reaching further is not read) — reads the linked design or STEP files again and replaces \
          their bodies where they changed, and their part properties (part number, revision…) where the design changed them and this \
          design did not, as one undo step; → updated, unchanged, failed ([{component, name, error}]), warnings (also \
-         joints whose faces are gone or that no longer solve); a file an importer plugin read is read again by that plugin when its bytes changed, not when they did not, and not at all, with no plugin run, while it is outside the design's folder and its folder is not allowed (Preferences, General); a plugin that is gone, turned off or not the one named keeps the bodies and is named in failed; a KiCad board opened from a .kicad_pcb is read again by SolidCraft with the options it was opened with, replacing the component's bodies, under the same folder rule",
+         joints whose faces are gone or that no longer solve); a file an importer plugin read is read again by that plugin when its bytes changed, not when they did not, and not at all, with no plugin run, while it is outside the design's folder and its folder is not allowed (Preferences, General); a plugin that is gone, turned off or not the one named keeps the bodies and is named in failed; a KiCad board opened from a .kicad_pcb is read again by OrbeCad with the options it was opened with, replacing the component's bodies, under the same folder rule",
     ),
     CommandSpec::new("component.relink", "Relink Source", crate::checked!("component.relink", relink))
         .icon("update")
@@ -120,7 +120,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         .contract(&LINKS_CONTRACT)
         .output(output_schema_for::<LinksResult>)
         .params(
-        "→ linked components: component, name, path, importer? ({format, plugin?, version?}: `step`, `kicad` (a board SolidCraft read, with no plugin) or the importer plugin that read the file; for a plugin also available (it is installed and on), installed_version (when it differs or it can't be used) and needs (which plugin and version the link needs and why it can't be used)), configuration (selected row id, omitted when following the saved source state), file (resolved), found (null when the file is on a network location not allowed, \
+        "→ linked components: component, name, path, importer? ({format, plugin?, version?}: `step`, `kicad` (a board OrbeCad read, with no plugin) or the importer plugin that read the file; for a plugin also available (it is installed and on), installed_version (when it differs or it can't be used) and needs (which plugin and version the link needs and why it can't be used)), configuration (selected row id, omitted when following the saved source state), file (resolved), found (null when the file is on a network location not allowed, \
          or names a device: it is not looked for), changed (whether the file is no longer what this design last read: Update Links \
          reads it again; null when not found or the link is older than this record), then host (the network location); state (missing, \
          unreadable, not_allowed: a network location not allowed or outside the folders this agent may use) and reason when the file \
@@ -131,16 +131,16 @@ pub static COMMANDS: &[CommandSpec] = &[
 /// Why the file a stored link names may not be reached, from its text alone (`None`: it may): a
 /// device, or a network location not allowed (`vfs::design_path_refusal`). Both the link as
 /// stored and the file it resolves to are judged, before anything asks the disk or the network.
-fn link_refusal(design: Option<&str>, link: &str) -> Option<solidcraft_io::vfs::Remote> {
+fn link_refusal(design: Option<&str>, link: &str) -> Option<orbe_io::vfs::Remote> {
     let file = resolve(design, link);
-    solidcraft_io::vfs::design_path_refusal(link, design).or_else(|| solidcraft_io::vfs::design_path_refusal(&file.to_string_lossy(), design))
+    orbe_io::vfs::design_path_refusal(link, design).or_else(|| orbe_io::vfs::design_path_refusal(&file.to_string_lossy(), design))
 }
 
 /// The error for a link [`link_refusal`] refuses.
 fn link_refused(design: Option<&str>, link: &str) -> Result<()> {
-    solidcraft_io::vfs::check_design_path(link, design).map_err(|e| EngineError::Other(e.to_string()))?;
+    orbe_io::vfs::check_design_path(link, design).map_err(|e| EngineError::Other(e.to_string()))?;
     let file = resolve(design, link);
-    solidcraft_io::vfs::check_design_path(&file.to_string_lossy(), design).map_err(|e| EngineError::Other(e.to_string()))
+    orbe_io::vfs::check_design_path(&file.to_string_lossy(), design).map_err(|e| EngineError::Other(e.to_string()))
 }
 
 /// Compare an old link with an allowed replacement without probing a refused old source.
@@ -183,7 +183,7 @@ fn mesh_feature_of(doc: &Document, comp: u64, link: &DesignLink) -> Option<u64> 
             f.component == comp
                 && f.id != link.feature
                 && matches!(&f.kind, FeatureKind::MeshImport { file, .. }
-                    if solidcraft_io::is_design_path(file) && Path::new(file).file_name() == Some(name))
+                    if orbe_io::is_design_path(file) && Path::new(file).file_name() == Some(name))
         })
         .map(|f| f.id)
 }
@@ -240,7 +240,7 @@ fn link_file_problem(doc: &Document, comp: u64, link: &DesignLink, from: Option<
         Some(FeatureKind::Import { records, .. }) => records.is_some(),
         _ => return None,
     };
-    // A STEP file read into records (`reader: cadmpeg`) is read again by SolidCraft's own
+    // A STEP file read into records (`reader: cadmpeg`) is read again by OrbeCad's own
     // reader, which gives STEP text, not those records.
     if records && link.step_names.is_some() {
         return Some("its STEP file was read into B-rep records, which reading the file again does not give back".into());
@@ -283,7 +283,7 @@ type ReadOnce = std::result::Result<
         Vec<String>,
         Vec<bool>,
         Vec<String>,
-        std::sync::Arc<solidcraft_kernel::StepImport>,
+        std::sync::Arc<orbe_kernel::StepImport>,
         Vec<Vec<String>>,
         String,
         Vec<MeshData>,
@@ -294,7 +294,7 @@ type ReadOnce = std::result::Result<
 /// What [`left_out_bodies`] gives for one link: its Import feature as the file gives it now,
 /// the face names, whether the file changed since the link read it, and the mesh bodies of a
 /// linked design (none for a STEP file).
-type LeftOut = (solidcraft_io::StepFeature, Vec<Vec<String>>, bool, Vec<MeshData>);
+type LeftOut = (orbe_io::StepFeature, Vec<Vec<String>>, bool, Vec<MeshData>);
 
 /// The reads of linked designs saved without bodies that one open, or one Update Links, makes
 /// on this thread.
@@ -427,7 +427,7 @@ impl LinkedRead {
 pub(super) fn read_left_out_bodies(
     doc: &mut Document,
     from: Option<&str>,
-    validation: solidcraft_kernel::Validation,
+    validation: orbe_kernel::Validation,
     which: LinkedRead,
 ) -> Vec<String> {
     let links: Vec<(u64, DesignLink)> = doc.links.iter().filter(|(comp, link)| left_out(doc, **comp, link)).map(|(c, l)| (*c, l.clone())).collect();
@@ -488,7 +488,7 @@ pub(super) fn read_left_out_bodies(
                             let (next_names, next_inherited, removed) = realign_changed_body_count(
                                 "",
                                 "",
-                                solidcraft_io::StepNames::default(),
+                                orbe_io::StepNames::default(),
                                 &f.body_names,
                                 &link.inherited,
                                 &feature.body_names,
@@ -531,7 +531,7 @@ pub(super) fn read_left_out_bodies(
 
 /// The Import feature and face names the file of `link` gives now, and whether that file
 /// changed since the link last read it, for a design opened from `from`; `flat` as in [`source_bodies`].
-fn left_out_bodies(link: &DesignLink, from: Option<&str>, flat: bool, validation: solidcraft_kernel::Validation) -> Result<LeftOut> {
+fn left_out_bodies(link: &DesignLink, from: Option<&str>, flat: bool, validation: orbe_kernel::Validation) -> Result<LeftOut> {
     link_refused(from, &link.path)?;
     let file = resolve(from, &link.path);
     if link.step_names.is_some() {
@@ -589,12 +589,12 @@ fn left_out_bodies(link: &DesignLink, from: Option<&str>, flat: bool, validation
     };
     let (name, kind, body_names, invisible, warnings, import, faces, digest, meshes) = read.map_err(EngineError::Other)?;
     let changed = link.file_sha256.as_deref().is_some_and(|kept| kept != digest);
-    Ok((solidcraft_io::StepFeature { name, kind, body_names, invisible, warnings, import }, faces, changed, meshes))
+    Ok((orbe_io::StepFeature { name, kind, body_names, invisible, warnings, import }, faces, changed, meshes))
 }
 
 /// [`left_out_bodies`] for a linked STEP file at `file`: read again as Update Links reads it
 /// ([`source_bodies`]), with the link's naming rule; `flat` as there.
-fn left_out_step(link: &DesignLink, file: &Path, from: Option<&str>, flat: bool, validation: solidcraft_kernel::Validation) -> Result<LeftOut> {
+fn left_out_step(link: &DesignLink, file: &Path, from: Option<&str>, flat: bool, validation: orbe_kernel::Validation) -> Result<LeftOut> {
     let bytes = read_link(file, from, false)?;
     let ((_, feature, ..), _) = source_bodies(file, &bytes, link, flat, validation)?;
     let changed = link.file_sha256.as_deref().is_some_and(|kept| kept != DesignLink::file_digest(&bytes));
@@ -602,31 +602,31 @@ fn left_out_step(link: &DesignLink, file: &Path, from: Option<&str>, flat: bool,
 }
 
 /// [`left_out_bodies`]' read of the design at `file`, for a design opened from `from`.
-fn read_once(file: &Path, from: Option<&str>, configuration: Option<SelectedConfiguration>, validation: solidcraft_kernel::Validation) -> ReadOnce {
+fn read_once(file: &Path, from: Option<&str>, configuration: Option<SelectedConfiguration>, validation: orbe_kernel::Validation) -> ReadOnce {
     let bytes = read_link(file, from, false).map_err(|e| e.to_string())?;
     let ((_, feature, faces, _, _, meshes), _) =
         design_bodies_reusing(&Source::File(file.to_path_buf()), &bytes, configuration, validation, true).map_err(|e| e.to_string())?;
-    let solidcraft_io::StepFeature { name, kind, body_names, invisible, warnings, import } = feature;
+    let orbe_io::StepFeature { name, kind, body_names, invisible, warnings, import } = feature;
     Ok((name, kind, body_names, invisible, warnings, import, faces, DesignLink::file_digest(&bytes), meshes))
 }
 
 /// The bodies of a linked design: its name, the Import feature that holds its solids and the
 /// names the design gives their faces (`Feature::link_faces`), with the source's design
 /// properties, and its mesh bodies as placed in it.
-type Linked = (String, solidcraft_io::StepFeature, Vec<Vec<String>>, solidcraft_doc::Metadata, Vec<SourceProperties>, Vec<MeshData>);
+type Linked = (String, orbe_io::StepFeature, Vec<Vec<String>>, orbe_doc::Metadata, Vec<SourceProperties>, Vec<MeshData>);
 
 /// A linked design's canvases and decals, each on a plane in the design's own coordinates (the
 /// frame its linked bodies come in), with what could not be carried as it is.
-type LinkedImages = (Vec<solidcraft_doc::canvas::Canvas>, Vec<String>);
+type LinkedImages = (Vec<orbe_doc::canvas::Canvas>, Vec<String>);
 
 #[derive(Clone)]
 struct SourceProperties {
     material: String,
     definition: Option<UserMaterial>,
-    appearance: Option<solidcraft_doc::appearance::Look>,
+    appearance: Option<orbe_doc::appearance::Look>,
     /// Resolved authored overrides, by the face index in this imported body.
-    faces: Vec<(usize, solidcraft_doc::appearance::Look)>,
-    threads: Vec<solidcraft_doc::ThreadInfo>,
+    faces: Vec<(usize, orbe_doc::appearance::Look)>,
+    threads: Vec<orbe_doc::ThreadInfo>,
 }
 
 /// What a linked file last gave, by the file: digests of its bytes, of the STEP text it gave and
@@ -653,7 +653,7 @@ struct LinkRead {
     faces: u64,
     warnings: Vec<String>,
     properties: Vec<SourceProperties>,
-    metadata: solidcraft_doc::Metadata,
+    metadata: orbe_doc::Metadata,
     /// The mesh bodies it gave. They share their arrays with the link that took them, so the
     /// check that the link still holds them is cheap.
     meshes: Vec<MeshData>,
@@ -683,7 +683,7 @@ fn unchanged_read(
     step: u64,
     faces: u64,
     meshes: &[MeshData],
-) -> Option<(Vec<String>, Vec<SourceProperties>, solidcraft_doc::Metadata)> {
+) -> Option<(Vec<String>, Vec<SourceProperties>, orbe_doc::Metadata)> {
     let file = absolute(file);
     let reads = READS.lock().ok()?;
     reads
@@ -696,10 +696,10 @@ fn remember_read(
     file: &Path,
     configuration: Option<SelectedConfiguration>,
     bytes: u64,
-    feature: &solidcraft_io::StepFeature,
+    feature: &orbe_io::StepFeature,
     faces: &[Vec<String>],
     properties: &[SourceProperties],
-    metadata: &solidcraft_doc::Metadata,
+    metadata: &orbe_doc::Metadata,
     meshes: &[MeshData],
 ) {
     let FeatureKind::Import { step, .. } = &feature.kind else { return };
@@ -730,7 +730,7 @@ fn read_link(file: &Path, own: Option<&str>, any: bool) -> Result<Vec<u8>> {
     // before anything is asked of the disk (on Windows, resolving or reading `\\host\share\x`
     // connects to the host), so a refused path skips the self-link check, which resolves it, and
     // `read_linked_file` says why it is refused.
-    let reachable = solidcraft_io::vfs::design_path_refusal(&shown, own).is_none();
+    let reachable = orbe_io::vfs::design_path_refusal(&shown, own).is_none();
     if reachable && own.is_some_and(|o| same_file(Path::new(o), file)) {
         return Err(EngineError::Other(format!("{shown}: a design can't be linked into itself")));
     }
@@ -749,7 +749,7 @@ fn configuration_key<'a>(p: &'a Value, default: Option<u64>, cmd: &str) -> Resul
 /// Resolve a name once. Links keep the row's stable id through source row renames.
 fn configuration_id(bytes: &[u8], key: Option<RowKey<'_>>) -> Result<Option<SelectedConfiguration>> {
     let Some(key) = key else { return Ok(None) };
-    let doc = solidcraft_io::read_design(bytes).map_err(|e| EngineError::Other(e.to_string()))?;
+    let doc = orbe_io::read_design(bytes).map_err(|e| EngineError::Other(e.to_string()))?;
     doc.configs
         .row(key)
         .map(|row| Some(SelectedConfiguration { row: row.id, identity: doc.configs.row_identity(row.id) }))
@@ -770,7 +770,7 @@ pub(super) fn file_sha256(file: &Path, own: Option<&str>, any: bool) -> Option<S
     let generation = {
         let digests = DIGESTS.lock().ok()?;
         let generation = digests.0;
-        let stamp = solidcraft_io::vfs::design_path_stamp(&file.to_string_lossy(), own);
+        let stamp = orbe_io::vfs::design_path_stamp(&file.to_string_lossy(), own);
         if let Some(stamp) = stamp
             && let Some(known) = digests.1.iter().find(|(f, s, _)| *f == file && *s == stamp).map(|(_, _, d)| d.clone())
         {
@@ -792,7 +792,7 @@ pub(super) fn file_sha256(file: &Path, own: Option<&str>, any: bool) -> Option<S
     Some(digest)
 }
 
-/// Drop cached file digests after SolidCraft writes a file, invalidating any path aliases and
+/// Drop cached file digests after OrbeCad writes a file, invalidating any path aliases and
 /// preventing an overlapping [`file_sha256`] read from publishing a stale digest under the same
 /// timestamp tick and size.
 pub(super) fn forget_file_digests() {
@@ -814,14 +814,14 @@ fn source_bodies(
     bytes: &[u8],
     link: &DesignLink,
     flat: bool,
-    validation: solidcraft_kernel::Validation,
+    validation: orbe_kernel::Validation,
 ) -> Result<(Linked, LinkedImages)> {
     let Some(names) = &link.step_names else {
         return design_bodies(&Source::File(file.to_path_buf()), bytes, selected_configuration(link), validation);
     };
-    let names = solidcraft_io::StepNames::parse(names).ok_or_else(|| EngineError::Other("invalid linked STEP naming policy".into()))?;
+    let names = orbe_io::StepNames::parse(names).ok_or_else(|| EngineError::Other("invalid linked STEP naming policy".into()))?;
     let shown = file.to_string_lossy();
-    let mut feature = solidcraft_io::step_import_feature_named(bytes, &shown, names).map_err(|e| EngineError::Other(format!("{shown}: {e}")))?;
+    let mut feature = orbe_io::step_import_feature_named(bytes, &shown, names).map_err(|e| EngineError::Other(format!("{shown}: {e}")))?;
     // Assembly body slots and offsets are retained by the Import feature, like body names.
     // Repeated placements must remain skipped rather than being imported a second time, where
     // components below the link's show them; a flattened import has none, and builds them all.
@@ -865,7 +865,7 @@ fn linked_bodies(s: &mut Session, comp: u64, file: &Path, bytes: &[u8], link: &D
 
 /// The installed, enabled importer a link names, to read its file again: one of the plugin the
 /// record names. A record that names no plugin is not one this build reads, and runs nothing.
-fn linked_importer(s: &Session, importer: &solidcraft_doc::LinkImporter) -> Result<crate::plugin::Importer> {
+fn linked_importer(s: &Session, importer: &orbe_doc::LinkImporter) -> Result<crate::plugin::Importer> {
     let Some(plugin) = importer.plugin.as_deref() else {
         return Err(EngineError::Other(format!(
             "this link's record names no importer plugin for `{}`, so nothing can read its file again; break the link and insert the file again; the component keeps its last bodies",
@@ -892,16 +892,16 @@ fn update_kicad_link(
     s: &mut Session,
     comp: u64,
     link: &DesignLink,
-    importer: &solidcraft_doc::LinkImporter,
+    importer: &orbe_doc::LinkImporter,
 ) -> std::result::Result<(bool, Vec<String>), String> {
     link_refused(s.path.as_deref(), &link.path).map_err(|e| e.to_string())?;
     let file = resolve(s.path.as_deref(), &link.path);
     // The board the import reads: a `.kicad_pro` stands for its same-stem `.kicad_pcb`. That file,
     // not the one the link names, is judged (its place and every link in its path) and read, once,
     // and the import builds from those bytes.
-    let board = solidcraft_io::kicad_board_path(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let board = orbe_io::kicad_board_path(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     let shown = board.to_string_lossy().into_owned();
-    solidcraft_io::vfs::check_design_path(&shown, s.path.as_deref()).map_err(|e| e.to_string())?;
+    orbe_io::vfs::check_design_path(&shown, s.path.as_deref()).map_err(|e| e.to_string())?;
     if let Some(why) = importer_file_refusal(s, &file).or_else(|| importer_file_refusal(s, &board)) {
         return Err(why);
     }
@@ -933,7 +933,7 @@ fn importer_file_refusal(s: &Session, file: &Path) -> Option<String> {
     let allowed = s.plugin_state.linked_files.contains(&target) || (consented(&target) && consented(&real));
     (!allowed).then(|| {
         format!(
-            "{}: this file is outside the design's folder and its folder is not allowed yet; allow it (Preferences, General, linked file folders) and SolidCraft reads it with the importer",
+            "{}: this file is outside the design's folder and its folder is not allowed yet; allow it (Preferences, General, linked file folders) and OrbeCad reads it with the importer",
             file.display()
         )
     })
@@ -972,7 +972,7 @@ impl Source {
             Source::File(file) => read_link(file, own, false),
             Source::Session { text, .. } => {
                 let bytes = text.as_bytes().to_vec();
-                let limit = solidcraft_io::limits::max_design_bytes();
+                let limit = orbe_io::limits::max_design_bytes();
                 if bytes.len() > limit {
                     return Err(bad("component.insert_design", format!("the design is larger than the design size limit ({limit} bytes)")));
                 }
@@ -989,7 +989,7 @@ fn design_bodies(
     source: &Source,
     bytes: &[u8],
     configuration: Option<SelectedConfiguration>,
-    validation: solidcraft_kernel::Validation,
+    validation: orbe_kernel::Validation,
 ) -> Result<(Linked, LinkedImages)> {
     design_bodies_reusing(source, bytes, configuration, validation, false)
 }
@@ -997,16 +997,16 @@ fn design_bodies(
 /// The local store's key for the evaluation of `bytes`, the linked design at `file`
 /// ([`design_bodies_reusing`]), and the store. The file's whole path is part of the key: a design
 /// may read files beside it (a font), so the same bytes elsewhere are another evaluation.
-fn linked_evaluation(file: &Path, bytes: &[u8]) -> Option<(solidcraft_io::ImportCache, String)> {
-    let cache = super::file::import_cache().filter(|_| solidcraft_geom::env::var_os("NO_MODEL_CACHE").is_none())?;
+fn linked_evaluation(file: &Path, bytes: &[u8]) -> Option<(orbe_io::ImportCache, String)> {
+    let cache = super::file::import_cache().filter(|_| orbe_geom::env::var_os("NO_MODEL_CACHE").is_none())?;
     let shown = file.display().to_string();
-    let key = solidcraft_io::ImportCache::key(bytes, &shown, &json!({"linked_design": absolute(file).to_string_lossy()}));
+    let key = orbe_io::ImportCache::key(bytes, &shown, &json!({"linked_design": absolute(file).to_string_lossy()}));
     Some((cache, key))
 }
 
 /// [`design_bodies`], with `reuse` taking the design's evaluation from the local store of reused
 /// imports when it holds one for these bytes, and keeping it there otherwise
-/// (`solidcraft_io::ImportCache`, with its trust rules: only this build's evaluation of exactly
+/// (`orbe_io::ImportCache`, with its trust rules: only this build's evaluation of exactly
 /// this design is adopted). A design saved without linked bodies reads every link as it opens,
 /// and a plain JSON part keeps no model of its own, so each open would evaluate each part's whole
 /// timeline again. Only a design whose model depends on its bytes alone is kept: one with links
@@ -1015,19 +1015,19 @@ fn design_bodies_reusing(
     source: &Source,
     bytes: &[u8],
     configuration: Option<SelectedConfiguration>,
-    validation: solidcraft_kernel::Validation,
+    validation: orbe_kernel::Validation,
     reuse: bool,
 ) -> Result<(Linked, LinkedImages)> {
     #[cfg(test)]
     EVALUATED.with(|n| n.set(n.get() + 1));
     let shown = source.shown();
-    let fail = |e: solidcraft_io::IoError| EngineError::Other(format!("{shown}: {e}"));
-    let (doc, saved) = if solidcraft_io::is_design_container(bytes) {
-        let mut reader = solidcraft_io::DesignContainerReader::new(std::io::Cursor::new(bytes)).map_err(fail)?;
+    let fail = |e: orbe_io::IoError| EngineError::Other(format!("{shown}: {e}"));
+    let (doc, saved) = if orbe_io::is_design_container(bytes) {
+        let mut reader = orbe_io::DesignContainerReader::new(std::io::Cursor::new(bytes)).map_err(fail)?;
         let saved = reader.geometry();
         (reader.read_document().map_err(fail)?, saved)
     } else {
-        (solidcraft_io::read_design(bytes).map_err(fail)?, None)
+        (orbe_io::read_design(bytes).map_err(fail)?, None)
     };
     if let Some(selected) = configuration
         && doc.configs.row_identity(selected.row) != selected.identity
@@ -1086,7 +1086,7 @@ fn design_bodies_reusing(
 /// follows them; one those points stretch keeps its image's own shape, and is named in the
 /// warnings. Hidden ones come in hidden.
 fn design_images(part: &Session, shown: &str) -> LinkedImages {
-    use solidcore_record::{Plane, Vec2};
+    use orbecore_record::{Plane, Vec2};
     let (vals, _) = part.doc.param_values();
     let state = part.model.state();
     let (mut images, mut warnings) = (Vec::new(), Vec::new());
@@ -1100,14 +1100,14 @@ fn design_images(part: &Session, shown: &str) -> LinkedImages {
                 let (bl, br, tl) = if c.flip { (k[1], k[0], k[2]) } else { (k[0], k[1], k[3]) };
                 let [w, h] = c.pixels;
                 let aspect = if w == 0 { 1.0 } else { f64::from(h) / f64::from(w) };
-                let at = |p: solidcore_record::Vec3| [p.x, p.y, p.z];
+                let at = |p: orbecore_record::Vec3| [p.x, p.y, p.z];
                 let (Some(plane), Some((width, stretched))) =
-                    (Plane::new(bl, br - bl, tl - bl), solidcraft_kernel::affine::fit_aspect(at(bl), at(br), at(tl), aspect))
+                    (Plane::new(bl, br - bl, tl - bl), orbe_kernel::affine::fit_aspect(at(bl), at(br), at(tl), aspect))
                 else {
                     warnings.push(format!("{shown}: image `{}` has no area where its sketch puts it: left out", c.name));
                     continue;
                 };
-                image.plane = solidcraft_doc::PlaneRef::Custom { plane };
+                image.plane = orbe_doc::PlaneRef::Custom { plane };
                 image.width = width;
                 image.angle = 0.0;
                 let height = image.height();
@@ -1117,7 +1117,7 @@ fn design_images(part: &Session, shown: &str) -> LinkedImages {
                 }
             }
             None => match part.doc.canvas_plane(&vals, c, &state) {
-                Ok(plane) => image.plane = solidcraft_doc::PlaneRef::Custom { plane },
+                Ok(plane) => image.plane = orbe_doc::PlaneRef::Custom { plane },
                 Err(e) => {
                     warnings.push(format!("{shown}: image `{}`: {e}: left out", c.name));
                     continue;
@@ -1141,13 +1141,13 @@ fn session_bodies(part: &Session, shown: &str) -> Result<Linked> {
     if solids.is_empty() {
         return Err(EngineError::Other(format!("{shown}: the design has no solid bodies to link")));
     }
-    let step = solidcraft_io::export(&part.doc.painted_for_link(&world), &solids, solidcraft_io::Format::Step, &name)
+    let step = orbe_io::export(&part.doc.painted_for_link(&world), &solids, orbe_io::Format::Step, &name)
         .map_err(|e| EngineError::Other(format!("{shown}: {e}")))?;
-    let mut feature = solidcraft_io::step_import_feature(&step, shown).map_err(|e| EngineError::Other(format!("{shown}: {e}")))?;
+    let mut feature = orbe_io::step_import_feature(&step, shown).map_err(|e| EngineError::Other(format!("{shown}: {e}")))?;
     let meshes: Vec<MeshData> = world.bodies.iter().filter(|b| b.body.is_mesh()).map(|b| super::file::mesh_data(&part.doc, b, &b.mesh())).collect();
     // The STEP text keeps no face names: carry the design's own, so references into the linked
     // bodies follow them as they do inside the design (#3330).
-    let faces = solidcraft_doc::naming::carried_face_names(&world, &feature.import.bodies);
+    let faces = orbe_doc::naming::carried_face_names(&world, &feature.import.bodies);
     let mut sources = Vec::new();
     let mut properties = feature
         .import
@@ -1167,7 +1167,7 @@ fn session_bodies(part: &Session, shown: &str) -> Result<Linked> {
                         .iter()
                         .filter(|b| !b.body.is_mesh())
                         .filter_map(|b| {
-                            let names = solidcraft_doc::naming::face_names(b);
+                            let names = orbe_doc::naming::face_names(b);
                             let count = carried.iter().filter(|n| !n.is_empty() && names.contains(n)).count();
                             (count > 0).then_some((count, b))
                         })
@@ -1178,7 +1178,7 @@ fn session_bodies(part: &Session, shown: &str) -> Result<Linked> {
             sources.push(source);
             let key = source.definition_name();
             let material = part.doc.body_material(key);
-            let definition = if solidcraft_doc::material_density(&material).is_none() { part.doc.user_material(&material).cloned() } else { None };
+            let definition = if orbe_doc::material_density(&material).is_none() { part.doc.user_material(&material).cloned() } else { None };
             let appearance = part
                 .doc
                 .appearances
@@ -1186,7 +1186,7 @@ fn session_bodies(part: &Session, shown: &str) -> Result<Linked> {
                 .get(key)
                 .cloned()
                 .or_else(|| part.doc.appearances.components.get(&part.doc.model_body_component(source)).cloned());
-            let names = solidcraft_doc::naming::face_names(source);
+            let names = orbe_doc::naming::face_names(source);
             let authored: std::collections::BTreeMap<_, _> = part
                 .doc
                 .authored_face_colors(source)
@@ -1201,7 +1201,7 @@ fn session_bodies(part: &Session, shown: &str) -> Result<Linked> {
     for source in &sources {
         counts.entry(source.name.as_str()).and_modify(|n: &mut usize| *n = n.saturating_add(1)).or_insert(1);
     }
-    let mut threads: std::collections::HashMap<&str, Vec<solidcraft_doc::ThreadInfo>> = std::collections::HashMap::new();
+    let mut threads: std::collections::HashMap<&str, Vec<orbe_doc::ThreadInfo>> = std::collections::HashMap::new();
     for thread in &world.threads {
         threads.entry(&thread.body).or_default().push(thread.clone());
     }
@@ -1221,7 +1221,7 @@ fn session_bodies(part: &Session, shown: &str) -> Result<Linked> {
 }
 
 fn material_fingerprint(doc: &Document, material: &str) -> Result<Option<String>> {
-    if solidcraft_doc::material_density(material).is_some() {
+    if orbe_doc::material_density(material).is_some() {
         return Ok(None);
     }
     doc.user_material(material).map(LinkedBodyProperties::fingerprint).transpose().map_err(|e| EngineError::Other(e.to_string()))
@@ -1260,7 +1260,7 @@ fn referenced_materials(doc: &Document) -> std::collections::HashSet<String> {
         }
     }
     let material_cols: Vec<usize> =
-        doc.configs.columns.iter().enumerate().filter_map(|(i, c)| matches!(c, solidcraft_doc::config::Column::Material(_)).then_some(i)).collect();
+        doc.configs.columns.iter().enumerate().filter_map(|(i, c)| matches!(c, orbe_doc::config::Column::Material(_)).then_some(i)).collect();
     for row in &doc.configs.rows {
         for &ci in &material_cols {
             if let Some(cell) = row.cells.get(ci) {
@@ -1367,7 +1367,7 @@ fn consolidate_and_prune_linked_materials(doc: &mut Document, prune_candidates: 
             .columns
             .iter()
             .enumerate()
-            .filter_map(|(i, c)| matches!(c, solidcraft_doc::config::Column::Material(_)).then_some(i))
+            .filter_map(|(i, c)| matches!(c, orbe_doc::config::Column::Material(_)).then_some(i))
             .collect();
         for row in &mut doc.configs.rows {
             for &ci in &material_cols {
@@ -1415,19 +1415,19 @@ fn inherit_material(
             }
         }
     }
-    if doc.user_materials.len() >= solidcraft_doc::MAX_USER_MATERIALS {
+    if doc.user_materials.len() >= orbe_doc::MAX_USER_MATERIALS {
         prune_unused_linked_materials(doc, prune_candidates);
     }
-    if doc.user_materials.len() >= solidcraft_doc::MAX_USER_MATERIALS {
+    if doc.user_materials.len() >= orbe_doc::MAX_USER_MATERIALS {
         return Err(EngineError::Other(format!(
             "cannot inherit linked material: this design already has {} custom materials",
-            solidcraft_doc::MAX_USER_MATERIALS
+            orbe_doc::MAX_USER_MATERIALS
         )));
     }
     let mut copy = definition.clone();
     if doc.material_name(&copy.name).is_some() {
         let base: String = copy.name.chars().take(64).collect();
-        let name = (1..=solidcraft_doc::MAX_USER_MATERIALS + 1)
+        let name = (1..=orbe_doc::MAX_USER_MATERIALS + 1)
             .map(|i| format!("{base} (linked {i})"))
             .find(|name| doc.material_name(name).is_none())
             .ok_or_else(|| EngineError::Other("cannot name the linked material".into()))?;
@@ -1446,15 +1446,15 @@ fn inherit_faces(
     name: &str,
     source: &SourceProperties,
     previous: Option<&LinkedBodyProperties>,
-) -> (Vec<solidcraft_doc::appearance::FaceLook>, bool) {
-    use solidcraft_doc::appearance::FaceLook;
+) -> (Vec<orbe_doc::appearance::FaceLook>, bool) {
+    use orbe_doc::appearance::FaceLook;
     let previous = previous.and_then(|p| p.faces.as_deref()).unwrap_or_default();
     if source.faces.is_empty() && previous.is_empty() {
         return (Vec::new(), false);
     }
     let state = s.model.state();
     let Some(body) = state.body(name) else { return (Vec::new(), false) };
-    let names = solidcraft_doc::naming::face_names(body);
+    let names = orbe_doc::naming::face_names(body);
     // A stable named assignment needs no new geometric point. Keep its position in
     // the appearance list and avoid tessellating on unchanged cached reads.
     if previous.len() == source.faces.len()
@@ -1478,7 +1478,7 @@ fn inherit_faces(
             replaced.push(old);
         } else {
             if let Some(name) = &old.name {
-                blocked.extend(solidcraft_doc::naming::faces_with_stem(body, name));
+                blocked.extend(orbe_doc::naming::faces_with_stem(body, name));
             }
             // Remember an explicit local removal too, including after save/reopen.
             inherited.push(old);
@@ -1486,7 +1486,7 @@ fn inherit_faces(
     }
     s.doc_mut().appearances.faces = local;
     blocked.extend(s.doc.authored_face_colors(body).into_iter().map(|(index, _)| index));
-    let spots = if source.faces.is_empty() { Vec::new() } else { solidcraft_doc::naming::face_spots(body) };
+    let spots = if source.faces.is_empty() { Vec::new() } else { orbe_doc::naming::face_spots(body) };
     let mut assignments = Vec::new();
     for (index, look) in &source.faces {
         if blocked.contains(index) {
@@ -1577,7 +1577,7 @@ fn inherit_properties(s: &mut Session, component: u64, sources: &[SourceProperti
         let current_definition = material_fingerprint(&s.doc, &s.doc.body_material(name))?;
         let may_change_material = match old_material {
             Some(old) => {
-                s.doc.materials.get(name).map_or(solidcraft_doc::DEFAULT_MATERIAL, String::as_str) == old.material
+                s.doc.materials.get(name).map_or(orbe_doc::DEFAULT_MATERIAL, String::as_str) == old.material
                     && current_definition == old.material_fingerprint
             }
             None => !s.doc.materials.contains_key(name),
@@ -1585,7 +1585,7 @@ fn inherit_properties(s: &mut Session, component: u64, sources: &[SourceProperti
         let mut next = old.cloned().unwrap_or_default();
         if may_change_material {
             let material = inherit_material(s.doc_mut(), source, old_material.map(|old| old.material.as_str()), &prune_candidates)?;
-            changed |= s.doc.materials.get(name).map_or(solidcraft_doc::DEFAULT_MATERIAL, String::as_str) != material;
+            changed |= s.doc.materials.get(name).map_or(orbe_doc::DEFAULT_MATERIAL, String::as_str) != material;
             s.doc_mut().materials.insert(name.clone(), material.clone());
             next.material_fingerprint = material_fingerprint(&s.doc, &material)?;
             next.material = material;
@@ -1621,7 +1621,7 @@ fn inherit_properties(s: &mut Session, component: u64, sources: &[SourceProperti
 /// follows the design; one changed in this design stays, and the returned warnings name it when
 /// the design's value has moved. A link that took none (made before it kept them) adds only the
 /// properties the component lacks. Session::execute makes this part of the command's undo step.
-fn inherit_metadata(s: &mut Session, component: u64, source: &solidcraft_doc::Metadata) -> (bool, Vec<String>) {
+fn inherit_metadata(s: &mut Session, component: u64, source: &orbe_doc::Metadata) -> (bool, Vec<String>) {
     let Some(taken) = s.doc.links.get(&component).map(|l| l.inherited_metadata.clone()) else { return (false, Vec::new()) };
     let Some(c) = s.doc.components.iter().find(|c| c.id == component) else { return (false, Vec::new()) };
     let (name, before) = (c.name.clone(), c.metadata.clone());
@@ -1674,7 +1674,7 @@ fn reply(cmd: &str, reply: impl serde::Serialize) -> Result<Value> {
 /// Placement transform for `component.insert_design`: accepts `to_matrix` or `matrix` (row-major
 /// 3x4 or 4x4, with length expressions in the translation column), or `translate`, `axis`, `angle`,
 /// and `origin`.
-fn placement_transform(s: &Session, p: &Value, cmd: &str) -> Result<(solidcraft_doc::Mat, Option<solidcraft_doc::ExpressedMove>)> {
+fn placement_transform(s: &Session, p: &Value, cmd: &str) -> Result<(orbe_doc::Mat, Option<orbe_doc::ExpressedMove>)> {
     let matrix = p.get("matrix");
     let to_matrix = p.get("to_matrix");
     if matrix.is_some() && to_matrix.is_some() {
@@ -1686,21 +1686,21 @@ fn placement_transform(s: &Session, p: &Value, cmd: &str) -> Result<(solidcraft_
         }
         let m = matrix.or(to_matrix).ok_or_else(|| bad(cmd, "matrix"))?;
         let (numbers, kept) =
-            super::component::matrix::with_exprs(m, |e| s.doc.eval(e, solidcraft_doc::expr::Kind::Length).map_err(|err| err.to_string()), cmd)?;
+            super::component::matrix::with_exprs(m, |e| s.doc.eval(e, orbe_doc::expr::Kind::Length).map_err(|err| err.to_string()), cmd)?;
         let tolerance = super::component::matrix::tolerance(p, cmd)?;
         let transform = super::component::matrix::rigid(&numbers, tolerance, cmd)?;
-        if !solidcraft_doc::is_placement(&transform) {
+        if !orbe_doc::is_placement(&transform) {
             return Err(bad(cmd, "placement transform exceeds supported numeric range"));
         }
         let expressed = if kept.iter().any(Option::is_some) {
-            Some(solidcraft_doc::ExpressedMove {
+            Some(orbe_doc::ExpressedMove {
                 translate: kept,
                 at: [transform[3][0], transform[3][1], transform[3][2]],
-                frame: solidcraft_doc::IDENTITY,
+                frame: orbe_doc::IDENTITY,
                 world: false,
                 origin: Default::default(),
                 origin_at: [0.0; 3],
-                rotation: solidcraft_doc::IDENTITY,
+                rotation: orbe_doc::IDENTITY,
                 grounded_ok: false,
             })
         } else {
@@ -1710,24 +1710,24 @@ fn placement_transform(s: &Session, p: &Value, cmd: &str) -> Result<(solidcraft_
     }
 
     let translate = match p.get("translate") {
-        None => solidcore_record::Vec3::ZERO,
+        None => orbecore_record::Vec3::ZERO,
         Some(v) => vec3(v).filter(|t| t.is_finite() && t.len() < 1e9).ok_or_else(|| bad(cmd, "`translate` must be [x, y, z] in mm"))?,
     };
-    let axis = super::component::move_vector(p, "axis", solidcore_record::Vec3::Z, false, cmd)?;
+    let axis = super::component::move_vector(p, "axis", orbecore_record::Vec3::Z, false, cmd)?;
     let angle = match p.get("angle") {
-        Some(Value::String(e)) => s.doc.eval(e, solidcraft_doc::expr::Kind::Angle).map_err(|e| bad(cmd, e.to_string()))?,
+        Some(Value::String(e)) => s.doc.eval(e, orbe_doc::expr::Kind::Angle).map_err(|e| bad(cmd, e.to_string()))?,
         None => 0.0,
         Some(value) => value.as_f64().ok_or_else(|| bad(cmd, "angle must be a number or angle expression"))?,
     };
-    let origin = super::component::move_vector(p, "origin", solidcore_record::Vec3::ZERO, true, cmd)?;
+    let origin = super::component::move_vector(p, "origin", orbecore_record::Vec3::ZERO, true, cmd)?;
     if !(translate.is_finite() && axis.is_finite() && angle.is_finite() && origin.is_finite()) {
         return Err(bad(cmd, "non-finite placement"));
     }
     if angle != 0.0 && axis.normalized().is_none() {
         return Err(bad(cmd, "rotation axis must have a finite nonzero length"));
     }
-    let transform = solidcraft_doc::rigid(translate, origin, axis, angle);
-    if !solidcraft_doc::is_placement(&transform) {
+    let transform = orbe_doc::rigid(translate, origin, axis, angle);
+    if !orbe_doc::is_placement(&transform) {
         return Err(bad(cmd, "placement transform exceeds supported numeric range"));
     }
     Ok((transform, None))
@@ -1845,7 +1845,7 @@ fn insert_design(s: &mut Session, p: &Value) -> Result<Value> {
             if DesignLink::file_digest(&again) != DesignLink::file_digest(&bytes) {
                 return Err(bad(cmd, format!("{}: the file changed while it was being read; insert it again", file.display())));
             }
-            let record = solidcraft_doc::LinkImporter {
+            let record = orbe_doc::LinkImporter {
                 format: importer.id.clone(),
                 plugin: Some(importer.plugin_id.clone()),
                 version: Some(made.version),
@@ -1944,7 +1944,7 @@ fn insert_design(s: &mut Session, p: &Value) -> Result<Value> {
 pub(super) fn insert_importer(s: &Session, p: &Value, given: &str) -> Result<Option<crate::plugin::Importer>> {
     let format = str_(p, "format");
     let design =
-        Path::new(given).extension().and_then(|x| x.to_str()).is_some_and(|x| ["sc", "solidcraft", "json"].iter().any(|d| x.eq_ignore_ascii_case(d)));
+        Path::new(given).extension().and_then(|x| x.to_str()).is_some_and(|x| ["sc", "orbe", "json"].iter().any(|d| x.eq_ignore_ascii_case(d)));
     if format.is_none() && design {
         return Ok(None);
     }
@@ -1959,7 +1959,7 @@ fn linked_options(options: &Value) -> &Value {
 /// The linked design's canvases and decals ([`design_images`]) added to its new component
 /// `comp`, so its images come into the assembly on its bodies. Each gets an id of this design and
 /// keeps its name, or takes `<name> (<component>)` when this design already has an image so named.
-fn add_design_images(s: &mut Session, comp: u64, component: &str, images: Vec<solidcraft_doc::canvas::Canvas>) -> Result<()> {
+fn add_design_images(s: &mut Session, comp: u64, component: &str, images: Vec<orbe_doc::canvas::Canvas>) -> Result<()> {
     for mut image in images {
         let doc = s.doc_mut();
         image.id = doc.allocate_id()?;
@@ -2011,14 +2011,14 @@ fn update_links(s: &mut Session, p: &Value) -> Result<Value> {
             continue;
         };
         // A window running this off its thread names the design being read again (#5329).
-        solidcraft_doc::progress::item(Some((&cname, index, count)));
+        orbe_doc::progress::item(Some((&cname, index, count)));
         if link.path.is_empty() {
             // A design that came from this session has no file to read: it keeps its bodies,
             // and says so.
             warnings.push(format!("{cname} keeps its bodies: its design came from this session and has no file yet"));
             continue;
         }
-        // A KiCad board is read by SolidCraft itself, with the options it was opened with.
+        // A KiCad board is read by OrbeCad itself, with the options it was opened with.
         if let Some(importer) = link.importer.as_ref().filter(|i| i.is_kicad()) {
             match update_kicad_link(s, comp, &link, importer) {
                 Ok((true, notes)) => {
@@ -2133,7 +2133,7 @@ fn update_links(s: &mut Session, p: &Value) -> Result<Value> {
         let mut moved = None;
         let mut realigned = None;
         // The old names are read as the new ones were: a STEP link's own naming (source_bodies).
-        let naming = link.step_names.as_deref().and_then(solidcraft_io::StepNames::parse).unwrap_or_default();
+        let naming = link.step_names.as_deref().and_then(orbe_io::StepNames::parse).unwrap_or_default();
         let before = s.model.result(link.feature).map(|r| r.state.clone());
         let (old_names, other_bodies) = feature_body_context(s, link.feature);
         let mut unpinned_inherited = if old_names.is_empty() && link.step_names.is_none() {
@@ -2205,7 +2205,7 @@ fn update_links(s: &mut Session, p: &Value) -> Result<Value> {
         }
         read_components.push(comp);
     }
-    solidcraft_doc::progress::item(None);
+    orbe_doc::progress::item(None);
     // None could be read: nothing to take back either.
     if updated.is_empty() && unchanged.is_empty() && !failed.is_empty() {
         return Err(bad(cmd, format!("{}: {}", failed[0].name, failed[0].error)));
@@ -2216,7 +2216,7 @@ fn update_links(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // A reference whose face the design no longer has says so here, not only in the joint list.
     if !updated.is_empty() {
-        let sol = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+        let sol = orbe_doc::joints::solve(&s.doc, &s.model.state());
         warnings.extend(sol.errors.iter().chain(&sol.conflicts).map(|(_, name, why)| format!("joint {name}: {why}")));
     }
     crate::plugin::record_link_reads(s, &read_components);
@@ -2241,7 +2241,7 @@ fn read_linked(s: &Session, comp: u64, link: &DesignLink) -> std::result::Result
 }
 
 /// What an Import feature's bodies are made from: its STEP text and its records.
-type ImportSource = (std::sync::Arc<str>, Option<std::sync::Arc<solidcraft_doc::kernel::ImportRecords>>);
+type ImportSource = (std::sync::Arc<str>, Option<std::sync::Arc<orbe_doc::kernel::ImportRecords>>);
 
 /// Whether two Import features make their bodies from the same source.
 fn same_import_source(a: &FeatureKind, b: &FeatureKind) -> bool {
@@ -2301,9 +2301,9 @@ fn set_link_meshes(s: &mut Session, comp: u64, link: u64, name: &str, file: &str
 /// an update can give to another face.
 fn numbered_references(s: &Session, comp: u64, feature: u64) -> Vec<String> {
     let numbered = format!("F{feature}:face:");
-    let on = |o: &solidcraft_doc::joints::JointOrigin| {
+    let on = |o: &orbe_doc::joints::JointOrigin| {
         s.doc.occurrences.iter().any(|x| x.id == o.part() && s.doc.component_within(x.component, comp))
-            && o.snap.face_names().iter().any(|n| n.trim_start_matches(solidcraft_doc::naming::LEGACY_MARK).starts_with(&numbered))
+            && o.snap.face_names().iter().any(|n| n.trim_start_matches(orbe_doc::naming::LEGACY_MARK).starts_with(&numbered))
     };
     let joints = s.doc.assembly.joints.iter().filter(|j| on(&j.a) || on(&j.b)).map(|j| format!("joint {}", j.name));
     let origins = s.doc.assembly.origins.iter().filter(|o| on(&o.origin)).map(|o| format!("joint origin {}", o.name));
@@ -2317,24 +2317,24 @@ struct TieNumberedJointSide {
     joint_name: String,
     is_a: bool,
     face_name: String,
-    before: Option<solidcraft_doc::Mat>,
+    before: Option<orbe_doc::Mat>,
 }
 
 /// Snapshot every joint side on occurrences of `comp` that references a positional tie-numbered
 /// linked face of `feature`, together with its resolved origin frame before the update.
 fn snapshot_tie_numbered_joints(s: &Session, comp: u64, feature: u64) -> Vec<TieNumberedJointSide> {
     let st = s.model.state();
-    let tie_face = |o: &solidcraft_doc::joints::JointOrigin| -> Option<String> {
+    let tie_face = |o: &orbe_doc::joints::JointOrigin| -> Option<String> {
         if !s.doc.occurrences.iter().any(|x| x.id == o.part() && s.doc.component_within(x.component, comp)) {
             return None;
         }
-        o.snap.face_names().into_iter().find(|n| solidcraft_doc::naming::has_tie_numbered_link_face(n.as_str(), feature)).cloned()
+        o.snap.face_names().into_iter().find(|n| orbe_doc::naming::has_tie_numbered_link_face(n.as_str(), feature)).cloned()
     };
     let mut out = Vec::new();
     for j in &s.doc.assembly.joints {
         for (is_a, side) in [(true, &j.a), (false, &j.b)] {
             if let Some(face_name) = tie_face(side) {
-                let before = solidcraft_doc::joints::resolve_origin(&s.doc, &st, side).ok();
+                let before = orbe_doc::joints::resolve_origin(&s.doc, &st, side).ok();
                 out.push(TieNumberedJointSide { joint_id: j.id, joint_name: j.name.clone(), is_a, face_name, before });
             }
         }
@@ -2351,7 +2351,7 @@ fn tie_numbered_origin_references(s: &Session, comp: u64, feature: u64) -> Vec<S
         .iter()
         .filter(|o| {
             s.doc.occurrences.iter().any(|x| x.id == o.origin.part() && s.doc.component_within(x.component, comp))
-                && o.origin.snap.face_names().iter().any(|n| solidcraft_doc::naming::has_tie_numbered_link_face(n.as_str(), feature))
+                && o.origin.snap.face_names().iter().any(|n| orbe_doc::naming::has_tie_numbered_link_face(n.as_str(), feature))
         })
         .map(|o| format!("joint origin {}", o.name))
         .collect()
@@ -2366,7 +2366,7 @@ fn tie_numbered_joint_warnings(s: &Session, cname: &str, sides: &[TieNumberedJoi
     for entry in sides {
         let Some(j) = s.doc.assembly.joints.iter().find(|j| j.id == entry.joint_id) else { continue };
         let side = if entry.is_a { &j.a } else { &j.b };
-        let Ok(after) = solidcraft_doc::joints::resolve_origin(&s.doc, &st, side) else { continue };
+        let Ok(after) = orbe_doc::joints::resolve_origin(&s.doc, &st, side) else { continue };
         let moved = entry.before.and_then(|before| {
             let (dx, dy, dz) = (after[3][0] - before[3][0], after[3][1] - before[3][1], after[3][2] - before[3][2]);
             let dist = (dx * dx + dy * dy + dz * dz).sqrt();
@@ -2405,12 +2405,12 @@ fn tie_numbered_joint_warnings(s: &Session, cname: &str, sides: &[TieNumberedJoi
 /// design still has is found by its name; the bodies it has new take the places of the ones it no
 /// longer has, in order. `None` when nothing moved, and when the old STEP can't be read or its
 /// names, or the new ones, can't tell the bodies apart: the bodies then keep their places.
-fn moved_bodies(step: &str, file: &str, names: solidcraft_io::StepNames, now: &[String]) -> Option<Vec<usize>> {
+fn moved_bodies(step: &str, file: &str, names: orbe_io::StepNames, now: &[String]) -> Option<Vec<usize>> {
     if step.is_empty() {
         return None;
     }
     // A second read of the STEP text: the link keeps no other record of the old names.
-    let was = solidcraft_io::step_import_feature_named(step.as_bytes(), file, names).ok()?.body_names;
+    let was = orbe_io::step_import_feature_named(step.as_bytes(), file, names).ok()?.body_names;
     let places: std::collections::HashMap<&str, usize> = was.iter().enumerate().map(|(k, n)| (n.as_str(), k)).collect();
     let distinct = now.iter().collect::<std::collections::HashSet<_>>().len() == now.len();
     if was.len() != now.len() || places.len() != was.len() || !distinct {
@@ -2499,14 +2499,14 @@ fn realign_unpinned_inherited(doc: &Document, old_inherited: &[LinkedBodyPropert
 fn realign_changed_body_count(
     old_step: &str,
     file: &str,
-    naming: solidcraft_io::StepNames,
+    naming: orbe_io::StepNames,
     old_names: &[String],
     old_inherited: &[LinkedBodyProperties],
     new_names: &[String],
     other_bodies: &std::collections::HashSet<String>,
 ) -> (Vec<String>, Vec<LinkedBodyProperties>, Vec<String>) {
     let old_source: Option<Vec<String>> = (!old_step.is_empty())
-        .then(|| solidcraft_io::step_import_feature_named(old_step.as_bytes(), file, naming).ok().map(|f| f.body_names))
+        .then(|| orbe_io::step_import_feature_named(old_step.as_bytes(), file, naming).ok().map(|f| f.body_names))
         .flatten()
         .filter(|was| was.len() == old_names.len());
     let places = old_source.as_deref().map_or_else(|| unique_name_slots(old_names), unique_name_slots);
@@ -2627,7 +2627,7 @@ fn relink(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let file = absolute(Path::new(given));
     // Any design Insert Design takes: a .sc container (or a legacy one) or a plain JSON design.
-    if !solidcraft_io::is_design_path(given) {
+    if !orbe_io::is_design_path(given) {
         return Err(bad(cmd, "choose a saved design (.sc or .json)"));
     }
     // A network or device path is judged from its text before the disk is asked anything.
@@ -2686,7 +2686,7 @@ fn relink(s: &mut Session, p: &Value) -> Result<Value> {
                 let (next_names, next_inherited, gone) = realign_changed_body_count(
                     old_step,
                     &file.display().to_string(),
-                    solidcraft_io::StepNames::default(),
+                    orbe_io::StepNames::default(),
                     &old_names,
                     &inherited,
                     &sf.body_names,
@@ -2698,7 +2698,7 @@ fn relink(s: &mut Session, p: &Value) -> Result<Value> {
             }
         } else if let FeatureKind::Import { step, .. } = &f.kind
             && !same_import_source(&f.kind, &sf.kind)
-            && let Some(order) = moved_bodies(step, &file.display().to_string(), solidcraft_io::StepNames::default(), &sf.body_names)
+            && let Some(order) = moved_bodies(step, &file.display().to_string(), orbe_io::StepNames::default(), &sf.body_names)
         {
             // The names, and what the link last took from each body, stay with their bodies (#21371).
             f.body_names = reordered(&old_names, &order);
@@ -2801,7 +2801,7 @@ fn sync_names(s: &mut Session, comp: u64, feature: u64, source_name: &str, sourc
 
 /// The solver's joint errors and conflicts after a relink: added to `warnings`, and as rows.
 fn joint_diagnostics(s: &Session, warnings: &mut Vec<String>) -> (Vec<JointDiagnostic>, Vec<JointDiagnostic>) {
-    let sol = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+    let sol = orbe_doc::joints::solve(&s.doc, &s.model.state());
     for (_, name, why) in sol.errors.iter().chain(&sol.conflicts) {
         warnings.push(format!("joint {name}: {why}"));
     }
@@ -2940,7 +2940,7 @@ fn link_source(s: &Session, link: &DesignLink) -> Option<LinkSource> {
 
 /// What a link needs when the importer plugin it names can't read its file: which plugin and
 /// version, and why it can't. `None` when it can.
-fn importer_needs(importer: &solidcraft_doc::LinkImporter, status: &crate::plugin::ImporterStatus) -> Option<String> {
+fn importer_needs(importer: &orbe_doc::LinkImporter, status: &crate::plugin::ImporterStatus) -> Option<String> {
     let problem = status.problem?;
     let plugin = importer.plugin.as_deref().unwrap_or(&importer.format);
     let version = importer.version.as_deref().map_or_else(String::new, |v| format!(" version {v}"));
@@ -2998,7 +2998,7 @@ fn list_links(s: &mut Session, _p: &Value) -> Result<Value> {
                     }
                 }
                 None => {
-                    let found = solidcraft_io::vfs::design_path_is_file(&shown, s.path.as_deref());
+                    let found = orbe_io::vfs::design_path_is_file(&shown, s.path.as_deref());
                     // Whether the file is no longer what this design last read (#9739): `null`
                     // when it isn't found, or the link keeps no digest (made before they were).
                     let current = l
@@ -3032,7 +3032,7 @@ fn list_links(s: &mut Session, _p: &Value) -> Result<Value> {
                         reason,
                     }
                 }
-                Some(solidcraft_io::vfs::Remote::Network(host)) => LinkInfo::Network {
+                Some(orbe_io::vfs::Remote::Network(host)) => LinkInfo::Network {
                     component: *c,
                     configuration: l.configuration,
                     importer,
@@ -3044,7 +3044,7 @@ fn list_links(s: &mut Session, _p: &Value) -> Result<Value> {
                     reason: format!("on the network location \\\\{host}, which is not allowed"),
                     host,
                 },
-                Some(solidcraft_io::vfs::Remote::Device) => LinkInfo::Device {
+                Some(orbe_io::vfs::Remote::Device) => LinkInfo::Device {
                     component: *c,
                     configuration: l.configuration,
                     importer,
@@ -3087,7 +3087,7 @@ mod tests {
     #[test]
     fn save_as_through_directory_alias_keeps_links_after_reopening_and_moving() {
         for format in ["json", "container"] {
-            let dir = std::env::temp_dir().join(format!("solidcraft-link-directory-alias-{format}-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("orbe-link-directory-alias-{format}-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             let dir = dir.canonicalize().unwrap();
             let project = dir.join("projects/example");
@@ -3105,7 +3105,7 @@ mod tests {
             run(&mut s, "doc.open", json!({"path": assembly}));
             let saved = alias.join("assembly.sc");
             run(&mut s, "file.save_as", json!({"path": saved, "format": format}));
-            let disk = solidcraft_io::read_design(&std::fs::read(&saved).unwrap()).unwrap();
+            let disk = orbe_io::read_design(&std::fs::read(&saved).unwrap()).unwrap();
             assert_eq!(disk.links.len(), 1);
             let link = &disk.links.values().next().unwrap().path;
             assert_eq!(link, "../part.sc");
@@ -3131,11 +3131,11 @@ mod tests {
     #[test]
     fn save_as_keeps_link_targets_through_undo_redo_and_checkpoints() {
         for on_copy in [false, true] {
-            let dir = std::env::temp_dir().join(format!("solidcraft-link-save-as-{}-{on_copy}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("orbe-link-save-as-{}-{on_copy}", std::process::id()));
             std::fs::create_dir_all(dir.join("parts")).unwrap();
             std::fs::create_dir_all(dir.join("asm/sub/deeper")).unwrap();
-            let part = dir.join("parts/plate.solidcraft");
-            let case = dir.join("asm/case.solidcraft");
+            let part = dir.join("parts/plate.orbe");
+            let case = dir.join("asm/case.orbe");
             save_box(&part, 30.0);
             let mut s = Session::default();
             run(&mut s, "component.insert_design", json!({"path": part}));
@@ -3148,11 +3148,11 @@ mod tests {
             run(&mut s, "edit.undo", json!({}));
             let before = s.doc.clone();
             let undo_before = s.undo.last().unwrap().doc.clone();
-            let missing = dir.join("missing/case.solidcraft");
+            let missing = dir.join("missing/case.orbe");
             assert!(s.execute("file.save_as", &json!({"path": missing})).is_err());
             assert_eq!(s.path.as_deref(), case.to_str());
             for folder in ["asm/sub", "asm/sub/deeper"] {
-                let path = dir.join(folder).join("case.solidcraft");
+                let path = dir.join(folder).join("case.orbe");
                 if on_copy {
                     let mut copy = s.scratch();
                     run(&mut copy, "file.save_as", json!({"path": path}));
@@ -3175,8 +3175,8 @@ mod tests {
             let path = s.path.clone().unwrap();
             for format in ["json", "container"] {
                 run(&mut s, "file.save", json!({"format": format}));
-                let disk = solidcraft_io::read_design(&std::fs::read(&path).unwrap()).unwrap();
-                assert_eq!(disk.links.values().next().unwrap().path, "../../../parts/plate.solidcraft");
+                let disk = orbe_io::read_design(&std::fs::read(&path).unwrap()).unwrap();
+                assert_eq!(disk.links.values().next().unwrap().path, "../../../parts/plate.orbe");
                 run(&mut s, "doc.open", json!({"path": path}));
                 assert!(!s.is_dirty());
                 assert_eq!(run(&mut s, "component.links", json!({}))["links"][0]["found"], true);
@@ -3190,14 +3190,14 @@ mod tests {
 
     #[test]
     fn recovered_relative_links_keep_their_targets_after_save_as() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-recovery-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-recovery-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("parts")).unwrap();
         std::fs::create_dir_all(dir.join("asm/sub")).unwrap();
-        let part = dir.join("parts/plate.solidcraft");
+        let part = dir.join("parts/plate.orbe");
         save_box(&part, 30.0);
         let mut s = Session::default();
         run(&mut s, "component.insert_design", json!({"path": part}));
-        run(&mut s, "file.save", json!({"path": dir.join("asm/case.solidcraft")}));
+        run(&mut s, "file.save", json!({"path": dir.join("asm/case.orbe")}));
         run(&mut s, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [60, 0, 0]}));
         let recovery = dir.join("recovery");
         let mut autosaver = crate::recovery::Autosaver::new(&recovery, std::time::Duration::ZERO).unwrap();
@@ -3205,12 +3205,12 @@ mod tests {
         drop(autosaver);
         let entry = crate::recovery::orphans(&recovery).pop().unwrap();
         // Older autosaves hold paths relative to the design, not the recovery folder.
-        std::fs::write(recovery.join(format!("{}.solidcraft", entry.id)), solidcraft_io::write_design(&s.design()).unwrap()).unwrap();
+        std::fs::write(recovery.join(format!("{}.orbe", entry.id)), orbe_io::write_design(&s.design()).unwrap()).unwrap();
         let mut recovered = Session::default();
         run(&mut recovered, "doc.recover", json!({"dir": recovery, "id": entry.id}));
         assert_eq!(run(&mut recovered, "component.links", json!({}))["links"][0]["found"], true);
         run(&mut recovered, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [80, 0, 0]}));
-        run(&mut recovered, "file.save_as", json!({"path": dir.join("asm/sub/case.solidcraft")}));
+        run(&mut recovered, "file.save_as", json!({"path": dir.join("asm/sub/case.orbe")}));
         run(&mut recovered, "edit.undo", json!({}));
         assert_eq!(run(&mut recovered, "component.links", json!({}))["links"][0]["found"], true);
         let _ = std::fs::remove_dir_all(&dir);
@@ -3218,11 +3218,11 @@ mod tests {
 
     #[test]
     fn a_saved_assembly_reopens_with_its_link_updates_it_and_breaks_it() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-reopen-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-reopen-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("parts")).unwrap();
         std::fs::create_dir_all(dir.join("asm")).unwrap();
-        let part = dir.join("parts").join("plate.solidcraft");
-        let case = dir.join("asm").join("case.solidcraft");
+        let part = dir.join("parts").join("plate.orbe");
+        let case = dir.join("asm").join("case.orbe");
         save_box(&part, 30.0);
         // Given an assembly holding the part, saved in a folder beside the part's.
         let mut a = Session::default();
@@ -3234,7 +3234,7 @@ mod tests {
         let mut b = Session::default();
         run(&mut b, "doc.open", json!({"path": case}));
         let links = run(&mut b, "component.links", json!({}));
-        assert_eq!(links["links"][0]["path"], "../parts/plate.solidcraft", "{links}");
+        assert_eq!(links["links"][0]["path"], "../parts/plate.orbe", "{links}");
         assert_eq!(links["links"][0]["found"], true, "{links}");
         assert!((volume(&mut b) - 6000.0).abs() < 1e-6);
         // An unchanged part leaves the assembly as it is; an edited one comes in on update.
@@ -3259,9 +3259,9 @@ mod tests {
 
     #[test]
     fn update_links_reads_again_only_the_designs_that_changed() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-reads-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-reads-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let (plate, block) = (dir.join("plate.solidcraft"), dir.join("block.solidcraft"));
+        let (plate, block) = (dir.join("plate.orbe"), dir.join("block.orbe"));
         save_box(&plate, 30.0);
         save_box(&block, 10.0);
         let mut a = Session::default();
@@ -3298,7 +3298,7 @@ mod tests {
     /// linked designs changed while it was closed; Update Links takes the change and the record.
     #[test]
     fn a_link_says_its_file_changed_while_the_design_was_closed() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-changed-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-changed-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (part, assembly) = (dir.join("p.sc"), dir.join("a.sc"));
         save_box(&part, 10.0);
@@ -3332,9 +3332,9 @@ mod tests {
     /// #9743: a list of links is read in one step that goes on past a design it can't read.
     #[test]
     fn update_links_given_a_list_reads_them_in_one_step_past_a_design_it_cannot_read() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-list-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-list-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let (plate, block) = (dir.join("plate.solidcraft"), dir.join("block.solidcraft"));
+        let (plate, block) = (dir.join("plate.orbe"), dir.join("block.orbe"));
         save_box(&plate, 30.0);
         save_box(&block, 10.0);
         let mut a = Session::default();
@@ -3375,10 +3375,10 @@ mod tests {
     #[test]
     fn inserting_a_missing_file_or_bad_parameters_changes_nothing() {
         let mut s = Session::default();
-        let missing = std::env::temp_dir().join(format!("solidcraft-no-such-part-{}.solidcraft", std::process::id()));
+        let missing = std::env::temp_dir().join(format!("orbe-no-such-part-{}.orbe", std::process::id()));
         assert!(s.execute("component.insert_design", &json!({"path": missing})).is_err());
         assert!(s.execute("component.insert_design", &json!({})).is_err());
-        assert!(s.execute("component.insert_design", &json!({"path": "x.solidcraft", "translate": [1, "a", 2]})).is_err());
+        assert!(s.execute("component.insert_design", &json!({"path": "x.orbe", "translate": [1, "a", 2]})).is_err());
         assert!(s.doc.components.is_empty() && s.doc.links.is_empty() && s.doc.features.is_empty());
     }
 
@@ -3431,9 +3431,9 @@ mod tests {
     /// size that takes the first one's place in the file.
     #[test]
     fn joints_on_a_linked_part_follow_its_faces_through_update_links() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-names-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-names-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("plate.solidcraft");
+        let path = dir.join("plate.orbe");
         let hx = |part: &mut Session, x: &str| {
             run(part, "parameters.change", json!({"name": "hx", "expression": x}));
         };
@@ -3478,12 +3478,12 @@ mod tests {
     /// boundary.
     #[test]
     fn mate_joint_on_a_linked_planar_face_survives_adjacent_cut_shortening() {
-        use solidcraft_doc::joints::{Snap, occurrence_world};
+        use orbe_doc::joints::{Snap, occurrence_world};
 
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-neighbour-rename-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-neighbour-rename-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("side_plate.solidcraft");
+        let path = dir.join("side_plate.orbe");
 
         // Linked part: a block whose +x face (x = 100) is split by a lower slot into two pieces so
         // the upper mating piece carries a neighbour qualifier including its two pin holes and an
@@ -3607,9 +3607,9 @@ mod tests {
     /// part gives it, not by the imported file's digest, which any edit of the part changes.
     #[test]
     fn a_sketch_on_a_linked_face_follows_it_through_update_links() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-sketch-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-sketch-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("plate.solidcraft");
+        let path = dir.join("plate.orbe");
         let edits: [(&str, &dyn Fn(&mut Session)); 3] = [
             ("a body added far from the plate", &|p: &mut Session| {
                 run(p, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [100, 0, 0], "body_name": "Spacer"}));
@@ -3637,9 +3637,9 @@ mod tests {
     /// not moved to another face.
     #[test]
     fn a_sketch_whose_linked_face_is_gone_still_fails() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-sketch-gone-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-sketch-gone-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("plate.solidcraft");
+        let path = dir.join("plate.orbe");
         let mut part = plate(&path);
         let mut s = Session::default();
         let (sketch, _) = sketched_on_plate(&mut s, &path);
@@ -3657,9 +3657,9 @@ mod tests {
     /// say so instead of moving the joint to another hole of the same size.
     #[test]
     fn a_joint_whose_linked_face_is_gone_is_reported_not_moved() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-gone-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-gone-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("plate.solidcraft");
+        let path = dir.join("plate.orbe");
         let mut part = plate(&path);
         let mut s = pinned(&path, false);
         hole(&mut part, -10.0, "Hole0");
@@ -3676,7 +3676,7 @@ mod tests {
 
     #[test]
     fn step_links_keep_resolving_joint_faces_and_report_a_removed_hole() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-step-link-joints-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-step-link-joints-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut part = plate(&dir.join("plate.sc"));
         let path = dir.join("plate.step");
@@ -3717,9 +3717,9 @@ mod tests {
     #[test]
     fn jointed_linked_arms_stay_together_through_update_links() {
         use crate::cmd::joints::face_tests::{ARM_EDITS, ARM_FORMS, arm_pairs, arm_part, arm_size, arms_apart, joint_arms};
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-arms-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-arms-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("arm.solidcraft");
+        let path = dir.join("arm.orbe");
         let mut apart = Vec::new();
         for form in ARM_FORMS {
             let mut part = Session::default();
@@ -3747,9 +3747,9 @@ mod tests {
     /// place in the file: Update Links says it can't vouch for it, and keeps the names from then on.
     #[test]
     fn update_links_warns_about_joints_on_faces_named_by_their_place() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-numbered-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-numbered-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("plate.solidcraft");
+        let path = dir.join("plate.orbe");
         let mut part = plate(&path);
         let mut s = pinned(&path, true);
         let feature = s.doc.links.values().next().unwrap().feature;
@@ -3771,33 +3771,33 @@ mod tests {
     /// refuses with the server's name, and nothing in the design changes.
     #[test]
     fn links_to_network_locations_or_devices_touch_nothing_until_allowed() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-network-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-network-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("parts")).unwrap();
-        let part = dir.join("parts").join("plate.solidcraft");
+        let part = dir.join("parts").join("plate.orbe");
         save_box(&part, 30.0);
-        let case = dir.join("case.solidcraft");
+        let case = dir.join("case.orbe");
         let mut a = Session::default();
         let comp = run(&mut a, "component.insert_design", json!({"path": part}))["component"].as_u64().unwrap();
         run(&mut a, "file.save", json!({"path": case}));
         let feature = a.doc.links[&comp].feature;
         // On Unix these names are plain files beside the design, so a check that was skipped would
         // find them: the refusal below comes from the text alone.
-        let crafted = [r"\\evil.example\share\plate.solidcraft", "//evil.example/share/plate.solidcraft", r"\\?\UNC\evil.example\share\p.solidcraft"];
+        let crafted = [r"\\evil.example\share\plate.orbe", "//evil.example/share/plate.orbe", r"\\?\UNC\evil.example\share\p.orbe"];
         if cfg!(unix) {
             std::fs::copy(&part, dir.join(crafted[0])).unwrap();
         }
-        let devices = [r"\\.\pipe\plate.solidcraft", r"\\.\COM1", "parts/NUL.solidcraft", "parts/com1.solidcraft", r"parts\CON.part.solidcraft"];
-        std::fs::copy(&part, dir.join("parts").join("NUL.solidcraft")).unwrap();
+        let devices = [r"\\.\pipe\plate.orbe", r"\\.\COM1", "parts/NUL.orbe", "parts/com1.orbe", r"parts\CON.part.orbe"];
+        std::fs::copy(&part, dir.join("parts").join("NUL.orbe")).unwrap();
         let before = volume(&mut a);
         for link in crafted.iter().chain(&devices) {
             a.doc_mut().links.insert(comp, DesignLink { path: link.to_string(), feature, ..Default::default() });
-            let calls = solidcraft_io::vfs::file_calls();
+            let calls = orbe_io::vfs::file_calls();
             let listed = run(&mut a, "component.links", json!({}));
             let entry = &listed["links"][0];
             assert!(entry["found"].is_null() && entry["reason"].is_string(), "{link}: {listed}");
             let err = a.execute("component.update_links", &json!({})).unwrap_err().to_string();
-            assert_eq!(solidcraft_io::vfs::file_calls(), calls, "{link}: a file call was made");
+            assert_eq!(orbe_io::vfs::file_calls(), calls, "{link}: a file call was made");
             if devices.contains(link) {
                 assert!(entry["host"].is_null() && err.contains("names a device"), "{link}: {listed} {err}");
             } else {
@@ -3810,7 +3810,7 @@ mod tests {
         #[cfg(unix)]
         {
             a.doc_mut().links.insert(comp, DesignLink { path: crafted[0].to_string(), feature, ..Default::default() });
-            solidcraft_io::vfs::allowing_hosts(&["EVIL.example".to_string()], || {
+            orbe_io::vfs::allowing_hosts(&["EVIL.example".to_string()], || {
                 let listed = run(&mut a, "component.links", json!({}));
                 assert_eq!(listed["links"][0]["found"], true, "{listed}");
                 assert_eq!(run(&mut a, "component.update_links", json!({}))["unchanged"], json!(["plate"]));
@@ -3818,7 +3818,7 @@ mod tests {
             assert!(run(&mut a, "component.links", json!({}))["links"][0]["found"].is_null(), "allowed for that action only");
         }
         // A local link, relative or absolute, is found and read as before.
-        for local in ["parts/plate.solidcraft".to_string(), part.to_string_lossy().to_string()] {
+        for local in ["parts/plate.orbe".to_string(), part.to_string_lossy().to_string()] {
             a.doc_mut().links.insert(comp, DesignLink { path: local.clone(), feature, ..Default::default() });
             assert_eq!(run(&mut a, "component.links", json!({}))["links"][0]["found"], true, "{local}");
             assert_eq!(run(&mut a, "component.update_links", json!({}))["unchanged"], json!(["plate"]), "{local}");
@@ -3826,10 +3826,10 @@ mod tests {
         // Changing a link to a network path is refused before normalization or file access.
         for command in ["component.relink", "component.replace_with_link"] {
             for path in crafted {
-                let calls = solidcraft_io::vfs::file_calls();
+                let calls = orbe_io::vfs::file_calls();
                 let err = a.execute(command, &json!({"component": comp, "path": path})).unwrap_err().to_string();
                 assert!(err.contains("network location"), "{command} {path}: {err}");
-                assert_eq!(solidcraft_io::vfs::file_calls(), calls);
+                assert_eq!(orbe_io::vfs::file_calls(), calls);
             }
         }
         let _ = std::fs::remove_dir_all(&dir);
@@ -3973,9 +3973,9 @@ mod tests {
     /// its own accuracy, and the block comes back as the design holds it.
     #[test]
     fn insert_design_reads_each_body_at_its_own_accuracy_beside_a_loose_sheet() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-accuracy-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-accuracy-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let (sheet, part) = (dir.join("sheet.step"), dir.join("part.solidcraft"));
+        let (sheet, part) = (dir.join("sheet.step"), dir.join("part.orbe"));
         std::fs::write(&sheet, loose_sheet_step()).unwrap();
         let mut own = Session::default();
         bored_and_slotted_block(&mut own);
@@ -4011,10 +4011,10 @@ mod tests {
     /// loses them, also for a link that holds none yet with the file unchanged.
     #[test]
     fn a_linked_design_brings_its_mesh_bodies_and_update_links_follows_them() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-meshes-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-meshes-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let (part, stl) = (dir.join("board.solidcraft"), dir.join("Chip.stl"));
+        let (part, stl) = (dir.join("board.orbe"), dir.join("Chip.stl"));
         std::fs::write(&stl, tetra_stl()).unwrap();
         let meshes = |s: &Session| -> Vec<String> { s.model.state().bodies.iter().filter(|b| b.body.is_mesh()).map(|b| b.name.clone()).collect() };
         let save_board = |with_mesh: bool| {
@@ -4061,10 +4061,10 @@ mod tests {
     /// sliding onto another location.
     #[test]
     fn tie_numbered_linked_face_shift_emits_warning_with_distance() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-tie-warn-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-tie-warn-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("plate.solidcraft");
+        let path = dir.join("plate.orbe");
         let mut part = plate(&path);
         let mut s = pinned(&path, false);
         let (&comp, link) = s.doc.links.iter().next().unwrap();
@@ -4084,13 +4084,13 @@ mod tests {
         let tie_name = {
             let st = s.model.state();
             let b = st.bodies.iter().find(|b| b.feature == feature).unwrap();
-            solidcraft_doc::naming::face_names(b)
+            orbe_doc::naming::face_names(b)
                 .iter()
-                .find(|n| solidcraft_doc::naming::is_tie_numbered_link_face(n.as_str(), feature))
+                .find(|n| orbe_doc::naming::is_tie_numbered_link_face(n.as_str(), feature))
                 .cloned()
                 .unwrap()
         };
-        if let solidcraft_doc::joints::Snap::CircleCenter { face, .. } = &mut s.doc_mut().assembly.joints[0].a.snap {
+        if let orbe_doc::joints::Snap::CircleCenter { face, .. } = &mut s.doc_mut().assembly.joints[0].a.snap {
             *face = Some(tie_name);
         }
         s.refresh();
@@ -4165,10 +4165,10 @@ mod tests {
     /// world shows: the session, the linked component, the part's file, its folder and one pin's
     /// volume.
     fn patterned_pin(case: &str, patterns: &[Value]) -> (Session, u64, PathBuf, PathBuf, f64) {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-reuse-{case}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-reuse-{case}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let part = dir.join("pin.solidcraft");
+        let part = dir.join("pin.orbe");
         save_pin(&part);
         let mut s = Session::default();
         let inserted = run(&mut s, "component.insert_design", json!({"path": part, "reuse": true}));
@@ -4259,7 +4259,7 @@ mod tests {
     /// linked components, either in-session or on the first edit after opening a saved assembly.
     #[test]
     fn deleting_or_updating_early_linked_component_keeps_later_links_cached() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-cache-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-cache-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let save_part = |path: &Path, body_name: &str, height: f64| {
@@ -4319,7 +4319,7 @@ mod tests {
         let mut part = Session::default();
         for &(name, x, material) in items {
             run(&mut part, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [x, 0, 0], "body_name": name}));
-            if material != solidcraft_doc::DEFAULT_MATERIAL {
+            if material != orbe_doc::DEFAULT_MATERIAL {
                 run(&mut part, "material.assign", json!({"bodies": [name], "material": material}));
             }
         }
@@ -4333,7 +4333,7 @@ mod tests {
 
     #[test]
     fn update_links_and_relink_inherit_materials_after_body_count_and_name_rewrite() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-rewrite-mat-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-rewrite-mat-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let part = dir.join("part.sc");
@@ -4399,7 +4399,7 @@ mod tests {
 
     #[test]
     fn open_without_linked_bodies_then_update_links_inherits_new_body_materials() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-leftout-mat-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-leftout-mat-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let (part, assembly) = (dir.join("part.sc"), dir.join("assembly.sc"));
@@ -4431,7 +4431,7 @@ mod tests {
 
     #[test]
     fn material_only_change_from_default_to_custom_material_updates_linked_component() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-mat-only-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-mat-only-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let part = dir.join("part.sc");
@@ -4480,7 +4480,7 @@ mod tests {
 
     #[test]
     fn component_delete_clears_body_materials_so_reinsert_inherits_updated_material() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-delete-reinsert-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-delete-reinsert-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let part = dir.join("part.sc");
@@ -4489,14 +4489,14 @@ mod tests {
         let mut s = Session::default();
         let first = run(&mut s, "component.insert_design", json!({"path": part}))["component"].as_u64().unwrap();
         assert_eq!(s.doc.materials.get("Block").map(String::as_str), Some("Default"));
-        s.doc_mut().appearances.bodies.insert("Block".into(), solidcraft_doc::appearance::Look::custom([10, 20, 30], 1.0));
+        s.doc_mut().appearances.bodies.insert("Block".into(), orbe_doc::appearance::Look::custom([10, 20, 30], 1.0));
 
         // Rewrite the child with a custom material and a new appearance.
         let mut updated = Session::default();
         run(&mut updated, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [0, 0, 0], "body_name": "Block"}));
         updated.doc_mut().user_materials.push(UserMaterial { name: "CustomMat".into(), density: 3.4, appearance: None, physical_card: None });
         run(&mut updated, "material.assign", json!({"bodies": ["Block"], "material": "CustomMat"}));
-        updated.doc_mut().appearances.bodies.insert("Block".into(), solidcraft_doc::appearance::Look::custom([20, 40, 60], 1.0));
+        updated.doc_mut().appearances.bodies.insert("Block".into(), orbe_doc::appearance::Look::custom([20, 40, 60], 1.0));
         run(&mut updated, "file.save", json!({"path": part}));
 
         // Delete the linked component, verify cleanup and undo/redo, then re-insert in the same session.
@@ -4523,7 +4523,7 @@ mod tests {
 
     #[test]
     fn realign_changed_body_count_preserves_survivor_name_when_new_body_collides() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-survivor-collision-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-survivor-collision-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let part = dir.join("part.sc");
@@ -4560,7 +4560,7 @@ mod tests {
 
     #[test]
     fn relink_nested_subassembly_preserves_materials_across_two_levels() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-nested-relink-mat-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-nested-relink-mat-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
 
@@ -4583,7 +4583,7 @@ mod tests {
         run(&mut sa1_doc, "component.relink", json!({"component": p1_comp, "path": p2}));
         run(&mut sa1_doc, "file.save_as", json!({"path": sa1_v2}));
         assert!(
-            sa1_doc.model.state().bodies.iter().all(|b| sa1_doc.doc.body_material(&b.name) != solidcraft_doc::DEFAULT_MATERIAL),
+            sa1_doc.model.state().bodies.iter().all(|b| sa1_doc.doc.body_material(&b.name) != orbe_doc::DEFAULT_MATERIAL),
             "sa1_v2 must have no Default materials"
         );
 
@@ -4598,7 +4598,7 @@ mod tests {
         run(&mut sa0_doc, "material.assign", json!({"bodies": ["AddedPart"], "material": "Oak"}));
         run(&mut sa0_doc, "file.save_as", json!({"path": sa0_v2}));
         assert!(
-            sa0_doc.model.state().bodies.iter().all(|b| sa0_doc.doc.body_material(&b.name) != solidcraft_doc::DEFAULT_MATERIAL),
+            sa0_doc.model.state().bodies.iter().all(|b| sa0_doc.doc.body_material(&b.name) != orbe_doc::DEFAULT_MATERIAL),
             "sa0_v2 must have no Default materials"
         );
 
@@ -4619,9 +4619,9 @@ mod tests {
         assert!(!top.doc.materials.contains_key("InnerPart"), "removed grandchild body material must be pruned");
 
         let props = run(&mut top, "component.properties", json!({"component": sa0_comp}));
-        let expected_mass: f64 = expected.values().map(|m| solidcraft_doc::material_density(m).unwrap()).sum();
+        let expected_mass: f64 = expected.values().map(|m| orbe_doc::material_density(m).unwrap()).sum();
         assert!(
-            props["bodies"].as_array().unwrap().iter().all(|b| b["material"] != solidcraft_doc::DEFAULT_MATERIAL),
+            props["bodies"].as_array().unwrap().iter().all(|b| b["material"] != orbe_doc::DEFAULT_MATERIAL),
             "top assembly must have zero Default materials after nested relink: {props}"
         );
         assert!((props["total"]["mass_g"].as_f64().unwrap() - expected_mass).abs() < 1e-6, "mass mismatch: {props}");
@@ -4630,7 +4630,7 @@ mod tests {
 
     #[test]
     fn relink_nested_subassembly_preserves_materials_with_disambiguated_and_duplicate_names() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-nested-disambig-mat-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-nested-disambig-mat-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("v1")).unwrap();
         std::fs::create_dir_all(dir.join("v2")).unwrap();
@@ -4688,7 +4688,7 @@ mod tests {
             ])
         );
         let props = run(&mut top, "component.properties", json!({"component": sa0_comp}));
-        let expected_mass: f64 = mats.values().map(|m| solidcraft_doc::material_density(m).unwrap()).sum();
+        let expected_mass: f64 = mats.values().map(|m| orbe_doc::material_density(m).unwrap()).sum();
         assert!((props["total"]["mass_g"].as_f64().unwrap() - expected_mass).abs() < 1e-6, "{props}");
 
         // Case 2: duplicate generic body names ("Body1", "Body2" -> "dup", "dup (2)") relinked to a
@@ -4728,7 +4728,7 @@ mod tests {
 
     #[test]
     fn empty_stored_body_names_keep_inherited_baseline_on_open_update_and_relink() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-link-empty-names-baseline-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-link-empty-names-baseline-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("inside")).unwrap();
         std::fs::create_dir_all(dir.join("outside")).unwrap();
@@ -4747,9 +4747,9 @@ mod tests {
         run(&mut s, "file.save", json!({"path": assembly, "linked_bodies": false}));
 
         // Simulate a saved document whose link kept its inherited baseline but has empty stored `body_names`.
-        let mut disk = solidcraft_io::read_design(&std::fs::read(&assembly).unwrap()).unwrap();
+        let mut disk = orbe_io::read_design(&std::fs::read(&assembly).unwrap()).unwrap();
         disk.feature_mut(feat).unwrap().body_names.clear();
-        std::fs::write(&assembly, solidcraft_io::write_design(&disk).unwrap()).unwrap();
+        std::fs::write(&assembly, orbe_io::write_design(&disk).unwrap()).unwrap();
 
         // Update source material Aluminum -> Steel while Block is locally overridden to Copper.
         save_material_boxes(&part, &[("Plate", 0.0, "Steel"), ("Block", 30.0, "Oak")]);

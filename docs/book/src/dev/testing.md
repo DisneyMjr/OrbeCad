@@ -15,10 +15,10 @@ committed, uncommitted and untracked files, and:
   `cargo xtask ci`, so a change that breaks another crate still fails;
 - tests only the packages whose files changed, as `scripts/ci/affected.py --owners` maps them,
   with nextest's `ci` profile (no heavy tests);
-- when code in `solidcore/` changed, checks its own workspace as solidcore/AGENTS.md §4 asks:
-  `cargo clippy --workspace --all-targets -- -D warnings`; the tests of every solidcore crate
-  except `goldens` and `solidcore-ops`, which are tested only when the change touches them (a
-  break often shows in a crate the change did not touch); and the `solidcore` wasm check;
+- when code in `orbecore/` changed, checks its own workspace as orbecore/AGENTS.md §4 asks:
+  `cargo clippy --workspace --all-targets -- -D warnings`; the tests of every orbecore crate
+  except `goldens` and `orbecore-ops`, which are tested only when the change touches them (a
+  break often shows in a crate the change did not touch); and the `orbecore` wasm check;
 - for a kernel change, runs the goldens of the units named with `--units` (the ids on your pull
   request's `Units:` line, separated by commas: `cargo xtask fast --units <id,...>`); without
   `--units` it prints a reminder instead. The kernel rig and the publish dry run are left to CI.
@@ -43,8 +43,8 @@ not show that those pass.
 | Sketch fuzz | `crates/engine/src/cmd/sketch_fuzz_tests.rs` | random sketches through the solver and profile finder |
 | UI scenarios | `crates/ui-egui/tests/scenarios/*.json` | the real app, headless: clicks, keys, drags, assertions |
 | Layout tests | `crates/ui-egui/tests/ui_layout.rs`, `window_widths.rs` | panels and dialogs at every window width |
-| Design-file corpus | `apps/solidcraft-cli/tests/corpus` | every saved file version still opens and evaluates the same |
-| Kill mid-save | `apps/solidcraft-cli/tests/kill_mid_save.rs` | a save killed at any moment leaves a readable file |
+| Design-file corpus | `apps/orbe-cli/tests/corpus` | every saved file version still opens and evaluates the same |
+| Kill mid-save | `apps/orbe-cli/tests/kill_mid_save.rs` | a save killed at any moment leaves a readable file |
 | Reference tests | `cargo xtask oracle` → [docs/oracle.md](oracle.md) | parts rebuilt from `tests/oracle/*/recipe.json`, compared with analytic or FreeCAD expected values |
 
 ## Dependency advisories
@@ -68,7 +68,7 @@ than adding broad ignores. The first scan prompted an update to quick-xml 0.41.0
 [RUSTSEC-2026-0195](https://rustsec.org/advisories/RUSTSEC-2026-0195).
 
 Coverage excludes the version matching of local path patches: `egui-wgpu` and `winit` in
-`vendor/`, and the vendored kernel in `solidcore/`. Their checked-in
+`vendor/`, and the vendored kernel in `orbecore/`. Their checked-in
 code and patches still need comparison with their permissively licensed upstreams; a green
 scan does not establish their security or incorporate an upstream fix automatically.
 
@@ -100,20 +100,20 @@ debug build, say so in the PR.
 Run `cargo xtask test` to build with this profile and run the test binaries concurrently,
 with doc tests alongside. Arguments after `--` go to each test binary, for example
 `cargo xtask test -- shell`. To run the test binaries sequentially instead, use
-`cargo test --workspace --profile ci`. On a loaded machine set `SOLIDCRAFT_TEST_JOBS=N` to
+`cargo test --workspace --profile ci`. On a loaded machine set `ORBE_TEST_JOBS=N` to
 bound how many test binaries and side commands run at once; each binary then gets
 `RUST_TEST_THREADS` and `ACTION_MATRIX_JOBS` of `max(1, cpus / N)` so the binaries in flight
 share the machine instead of each defaulting to one worker per CPU. Setting
 `RUST_TEST_THREADS` or `ACTION_MATRIX_JOBS` yourself overrides that split, and leaving
-`SOLIDCRAFT_TEST_JOBS` unset keeps the original all-at-once behaviour.
+`ORBE_TEST_JOBS` unset keeps the original all-at-once behaviour.
 
 ## Test-level scheduling for full local CI
 
 Install [cargo-nextest](https://nexte.st/docs/installation/pre-built-binaries/), then set
-`SOLIDCRAFT_TEST_RUNNER=nextest` when running `cargo xtask ci`. For example, on PowerShell:
+`ORBE_TEST_RUNNER=nextest` when running `cargo xtask ci`. For example, on PowerShell:
 
 ```powershell
-$env:SOLIDCRAFT_TEST_RUNNER = 'nextest'
+$env:ORBE_TEST_RUNNER = 'nextest'
 cargo xtask ci
 ```
 
@@ -127,12 +127,12 @@ The default concurrency is at most four tests; `NEXTEST_TEST_THREADS` overrides 
 matrix's child workers default to the smaller of that budget and the host CPU count;
 `ACTION_MATRIX_JOBS` explicitly overrides this worker count. The local profile reserves CPU
 slots for the matrix and keeps its scheduling changes separate from GitHub CI. On Windows,
-the `solidcraft-gpu` and app packages, plus UI offscreen/GPU tests, use a serial group. The Wasm check and doc tests still run alongside,
+the `orbe-gpu` and app packages, plus UI offscreen/GPU tests, use a serial group. The Wasm check and doc tests still run alongside,
 and the web-offline gate still follows a successful native/Wasm/doc run.
 
 The backend keeps Cargo and binary metadata under `target/xtask-nextest/` and reuses it for the
 native run, freeing Cargo to run the side gates. Nextest prints each test's result and duration
-as it finishes. `SOLIDCRAFT_TEST_RUNNER=libtest` (or leaving it unset) retains the original runner;
+as it finishes. `ORBE_TEST_RUNNER=libtest` (or leaving it unset) retains the original runner;
 `cargo xtask test` and its Cargo/libtest argument forwarding are unchanged. Unknown runner names
 fail explicitly.
 
@@ -144,22 +144,22 @@ settings in `.config/nextest.toml`), the slowest tests first; doc tests run in t
 Pull requests skip a few heavy tests (each takes one to twelve minutes); they run on every push to
 `main`, nightly, and in `cargo xtask test`:
 
-- `solidcraft-engine`: `tests::hostile_params_never_panic`, everything in `tests::robustness`,
+- `orbe-engine`: `tests::hostile_params_never_panic`, everything in `tests::robustness`,
   `pattern_suppress_tests::enclosure_arc_extinction_keeps_a_real_sharp_inner_lip_after_resize_and_reopen`,
   `pattern_suppress_tests::enclosure_datums_follow_wall_height_and_board_depth_with_material_proofs`,
   `cmd::plastic::tests::enclosure_snap_fit_follows_resized_front_wall`, the `atomic_commands` contract tests
-- `solidcraft-kernel`: `tests::boolean_identity_on_tangent_primitives`,
+- `orbe-kernel`: `tests::boolean_identity_on_tangent_primitives`,
   `tspline::tests::hostile_tsplines_never_panic`, and the `boolean_props` property tests
   (these run only in the nightly "Property tests" job: their inputs are random, so main skips them too)
-- `solidcraft-ui-egui` scenarios: `acceptance_sensor_enclosure`
+- `orbe-ui-egui` scenarios: `acceptance_sensor_enclosure`
 
-The **action matrix** (`apps/solidcraft-cli/tests/action_matrix.rs`) tries every ordinary action
+The **action matrix** (`apps/orbe-cli/tests/action_matrix.rs`) tries every ordinary action
 (sketch, offset plane, press pull, hole, draft, shell, fillet, chamfer, construction geometry, move,
 mirror, pattern) on every face, edge, vertex and body of a corpus of designs and compares with a
 checked-in baseline: an action that passed there and fails now fails the test. Every run checks a
 fixed sample; the nightly "Action matrix" job runs it all. After a fix, record what passes now with
 `cargo xtask action-matrix --bless`. The results and the causes of the failures are in
-[the action matrix page](https://github.com/bherbruck/solidcraft/blob/main/docs/action-matrix.md).
+[the action matrix page](https://github.com/bherbruck/orbe/blob/main/docs/action-matrix.md).
 
 To run exactly what a pull request runs: `cargo nextest run --cargo-profile ci --profile ci`;
 add `--ignore-default-filter` for the full set. A new test that takes over a minute on CI can

@@ -1,7 +1,7 @@
 //! Sketch patterns are children of their sketch, rather than separate timeline features.
 
 use serde_json::json;
-use solidcraft_engine::{Sel, sketch::SketchPatternKind};
+use orbe_engine::{Sel, sketch::SketchPatternKind};
 
 use crate::{
     SolveApp,
@@ -36,7 +36,7 @@ fn patterns(app: &SolveApp, sketch: u64) -> Vec<Pattern> {
                 SketchPatternKind::Circular { .. } => ("Circular Pattern", "sketch_circ_pattern"),
             };
             let suffix = pattern.id.strip_prefix("pat").unwrap_or(&pattern.id);
-            let label = format!("{} {suffix}", solidcraft_ui_text::tr_label(name));
+            let label = format!("{} {suffix}", orbe_ui_text::tr_label(name));
             // The sources are inputs to the pattern: selecting its row must only delete copies.
             // Select point copies when the point itself is a source; curve endpoints go with curves.
             let sources: std::collections::BTreeSet<_> = pattern.entities.iter().collect();
@@ -253,7 +253,7 @@ mod tests {
     #[test]
     fn left_history_patterns_step_in_from_their_sketch_like_the_browser() {
         let (mut h, sketch, rectangular, _) = harness(true);
-        let label = format!("{} {}", solidcraft_ui_text::tr_label("Rectangular Pattern"), rectangular.strip_prefix("pat").unwrap_or(&rectangular));
+        let label = format!("{} {}", orbe_ui_text::tr_label("Rectangular Pattern"), rectangular.strip_prefix("pat").unwrap_or(&rectangular));
         h.frame();
         let browser = crate::scenario::rect_of("browser:card").unwrap();
         let in_browser = text_left(&h, &label, browser) - text_left(&h, "Patterned Sketch", browser);

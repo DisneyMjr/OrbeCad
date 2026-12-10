@@ -17,13 +17,13 @@
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::Seg2;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::cell::{Content, HAlign, Part, Source};
-use solidcraft_geom::drawing_view::is_paper_coordinate;
-use solidcraft_geom::paper::line::LineKind;
-use solidcraft_geom::paper::{self, MAX_SIDE_MM};
-use solidcraft_geom::prelude::*;
+use orbecore_record::Seg2;
+use orbe_geom::Aabb2;
+use orbe_geom::cell::{Content, HAlign, Part, Source};
+use orbe_geom::drawing_view::is_paper_coordinate;
+use orbe_geom::paper::line::LineKind;
+use orbe_geom::paper::{self, MAX_SIDE_MM};
+use orbe_geom::prelude::*;
 
 use super::by_id::Record;
 use super::note::CAP_MM;

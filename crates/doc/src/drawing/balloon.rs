@@ -29,10 +29,10 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::Vec3;
-use solidcraft_geom::drawing_view::is_paper_coordinate;
-use solidcraft_geom::paper::MAX_SIDE_MM;
-use solidcraft_geom::table::Ballooned;
+use orbecore_record::Vec3;
+use orbe_geom::drawing_view::is_paper_coordinate;
+use orbe_geom::paper::MAX_SIDE_MM;
+use orbe_geom::table::Ballooned;
 
 use super::by_id::Record;
 use super::dimension::{Lookup, ModelEdge, Status, check_edge};

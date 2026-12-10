@@ -112,8 +112,8 @@ fn device(app: &mut SolveApp, ui: &mut egui::Ui) {
             );
         });
         crate::scenario::publish_rect("prefs:space_mouse_device_card", card.response.rect);
-        setting::space_mouse_enabled(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("ui.3d_mouse_hint"));
-        setting::space_mouse_in_view(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("ui.3d_mouse_show_in_view_tip"));
+        setting::space_mouse_enabled(app, ui).backing_on_hover_text(orbe_ui_text::tr("ui.3d_mouse_hint"));
+        setting::space_mouse_in_view(app, ui).backing_on_hover_text(orbe_ui_text::tr("ui.3d_mouse_show_in_view_tip"));
         let names = [
             (SpaceMouseGhost::LeftViewport, app.tr("ui.3d_mouse_ghost_left_viewport").to_owned()),
             (SpaceMouseGhost::RightViewport, app.tr("ui.3d_mouse_ghost_right_viewport").to_owned()),
@@ -195,8 +195,8 @@ fn orbit(app: &mut SolveApp, ui: &mut egui::Ui) {
             });
         });
         ui.add_enabled_ui(app.preferences.space_mouse_enabled, |ui| {
-            setting::space_mouse_sketch_orbit(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("ui.3d_mouse_sketch_orbit_tip"));
-            setting::space_mouse_horizon_lock(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("ui.3d_mouse_horizon_lock_tip"));
+            setting::space_mouse_sketch_orbit(app, ui).backing_on_hover_text(orbe_ui_text::tr("ui.3d_mouse_sketch_orbit_tip"));
+            setting::space_mouse_horizon_lock(app, ui).backing_on_hover_text(orbe_ui_text::tr("ui.3d_mouse_horizon_lock_tip"));
         });
     });
 }
@@ -243,7 +243,7 @@ fn axes(app: &mut SolveApp, ui: &mut egui::Ui) {
         let rows: Vec<(String, bool)> = (0..6)
             .map(|row| {
                 let label = crate::space_mouse::row_label(mapping, row);
-                let text = solidcraft_ui_text::Locale::for_language(&app.preferences.language).format(label, &[("n", &(row + 1).to_string())]);
+                let text = orbe_ui_text::Locale::for_language(&app.preferences.language).format(label, &[("n", &(row + 1).to_string())]);
                 (text, label == "ui.3d_mouse_view_off")
             })
             .collect();
@@ -264,10 +264,10 @@ fn axes(app: &mut SolveApp, ui: &mut egui::Ui) {
         let calibration = app.space_mouse.device.as_ref().and_then(|device| app.preferences.space_mouse_calibrations.get(device));
         let meters: [_; 6] = std::array::from_fn(|axis| axis_meter(calibration, raw, app.preferences.space_mouse_axis_source, axis));
         let columns = ui_kit::AxisColumns {
-            axis: solidcraft_ui_text::tr("prefs.axis"),
-            live_input: solidcraft_ui_text::tr("prefs.live_input"),
-            speed: solidcraft_ui_text::tr("prefs.speed"),
-            source: solidcraft_ui_text::tr("prefs.source"),
+            axis: orbe_ui_text::tr("prefs.axis"),
+            live_input: orbe_ui_text::tr("prefs.live_input"),
+            speed: orbe_ui_text::tr("prefs.speed"),
+            source: orbe_ui_text::tr("prefs.source"),
         };
         ui_kit::settings_axis_header(ui, &columns);
         for (axis, (name, off)) in rows.iter().enumerate() {
@@ -287,7 +287,7 @@ fn axes(app: &mut SolveApp, ui: &mut egui::Ui) {
                     |ui| {
                         ui.add_enabled_ui(enabled && !off, |ui| {
                             if let Some(reverse) = reverse {
-                                ui_kit::checkbox(ui, solidcraft_ui_text::tr_label("Invert"), reverse);
+                                ui_kit::checkbox(ui, orbe_ui_text::tr_label("Invert"), reverse);
                             }
                         });
                     },
@@ -401,7 +401,7 @@ fn advanced(app: &mut SolveApp, ui: &mut egui::Ui) {
                         ui_kit::slider(
                             ui,
                             &mut calibration.dead_zone_share,
-                            0.0..=solidcraft_space_mouse::MAX_DEAD_ZONE_SHARE,
+                            0.0..=orbe_space_mouse::MAX_DEAD_ZONE_SHARE,
                             ui_kit::Slider { step: Some(0.01), format: |v| format!("{:.0} %", v * 100.0), ..Default::default() },
                         )
                         .backing_on_hover_text(tip);
@@ -444,7 +444,7 @@ fn advanced(app: &mut SolveApp, ui: &mut egui::Ui) {
             ui_kit::divider(ui, "space_mouse_picture");
             // Under each circle's axes, what the view does with them: the rows' own labels.
             let stories = crate::space_mouse::stories(&app.preferences.language, app.space_mouse.mapping, app.preferences.space_mouse_axis_source);
-            let help = solidcraft_ui_text::tr("ui.3d_mouse_circles_help").to_string();
+            let help = orbe_ui_text::tr("ui.3d_mouse_circles_help").to_string();
             let pads = |ui: &mut egui::Ui| {
                 crate::space_mouse_calibration::dead_zone_pads(ui, calibration, raw, false, &stories);
                 ui_kit::text(ui, &help, ui_kit::Text::Hint("space_mouse_circles_help"));

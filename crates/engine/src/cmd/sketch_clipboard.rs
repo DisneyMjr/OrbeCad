@@ -11,10 +11,10 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_doc::Document;
-use solidcraft_geom::Aabb2;
-use solidcraft_sketch::{ConstraintKind, CurveKind, LinkKind, LinkSource, Sketch};
+use orbecore_record::Vec2;
+use orbe_doc::Document;
+use orbe_geom::Aabb2;
+use orbe_sketch::{ConstraintKind, CurveKind, LinkKind, LinkSource, Sketch};
 
 use super::sketch::edit;
 use super::sketch_store;
@@ -141,15 +141,15 @@ impl SketchClip {
         clip.pastes = 0;
         for c in &mut clip.constraints {
             let Some((expr, unit)) = c.param.as_mut() else { continue };
-            if solidcraft_doc::expr::references(expr).is_empty() {
+            if orbe_doc::expr::references(expr).is_empty() {
                 continue;
             }
             let v = c.kind.value().unwrap_or_default();
-            if solidcraft_doc::expr::unit_info(unit).is_none() {
+            if orbe_doc::expr::unit_info(unit).is_none() {
                 *unit = if c.kind.is_angle() { "rad" } else { "mm" }.into();
             }
-            let value = if c.kind.is_angle() { solidcraft_doc::expr::Value::angle(v) } else { solidcraft_doc::expr::Value::length(v) };
-            let shown = solidcraft_doc::expr::value_in_unit(value, unit);
+            let value = if c.kind.is_angle() { orbe_doc::expr::Value::angle(v) } else { orbe_doc::expr::Value::length(v) };
+            let shown = orbe_doc::expr::value_in_unit(value, unit);
             *expr = format!("{}", if shown.is_finite() { shown } else { 0.0 });
         }
         for (src, _) in &mut clip.texts {
@@ -423,7 +423,7 @@ fn sketch_in(doc: &Document, key: &Value, cmd: &str) -> Result<u64> {
         _ => return Err(bad(cmd, "`from` must be a sketch id or name")),
     };
     let f = found.ok_or_else(|| bad(cmd, format!("no sketch `{name}`")))?;
-    if !matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. }) {
+    if !matches!(f.kind, orbe_doc::FeatureKind::Sketch { .. }) {
         return Err(bad(cmd, format!("`{name}` is not a sketch")));
     }
     Ok(f.id)
@@ -462,7 +462,7 @@ fn replace(s: &mut Session, p: &Value) -> Result<Value> {
     let clip = match &file {
         Some(path) => {
             let (other, _) =
-                solidcraft_io::read_design_file(path, None::<fn(solidcraft_io::DesignPreview)>).map_err(|e| bad(cmd, format!("{path}: {e}")))?;
+                orbe_io::read_design_file(path, None::<fn(orbe_io::DesignPreview)>).map_err(|e| bad(cmd, format!("{path}: {e}")))?;
             let source = sketch_in(&other, from, cmd)?;
             whole_clip(&other, source, cmd)?.for_another_design()
         }
@@ -521,8 +521,8 @@ type PastedIds = (Vec<String>, Vec<String>, Vec<String>, BTreeMap<String, String
 /// curves still exist by id. When `keep_ids` is `true`, each copied curve and point takes its
 /// source id where `sk` has no entity of that id yet (a fresh id otherwise).
 fn paste_clip(sk: &mut Sketch, doc: &mut Document, clip: &SketchClip, t: Vec2, same_sketch: bool, keep_ids: bool) -> Result<PastedIds> {
-    if sk.curves.len().saturating_add(clip.curves.len()) > solidcraft_sketch::limits::max_curves() {
-        return Err(solidcraft_sketch::SketchError::TooLarge.into());
+    if sk.curves.len().saturating_add(clip.curves.len()) > orbe_sketch::limits::max_curves() {
+        return Err(orbe_sketch::SketchError::TooLarge.into());
     }
     let mut pts = Vec::with_capacity(clip.points.len());
     let origin = sk.points.iter().position(|q| q.id == ORIGIN);
@@ -532,7 +532,7 @@ fn paste_clip(sk: &mut Sketch, doc: &mut Document, clip: &SketchClip, t: Vec2, s
             None => {
                 let wanted = clip.point_ids.get(i).filter(|_| keep_ids).map(String::as_str).filter(|x| !x.is_empty());
                 let n = match sk.add_point(*q + t, wanted) {
-                    Err(solidcraft_sketch::SketchError::Duplicate(_)) => sk.add_point(*q + t, None)?,
+                    Err(orbe_sketch::SketchError::Duplicate(_)) => sk.add_point(*q + t, None)?,
                     other => other?,
                 };
                 pts.push(n);
@@ -545,7 +545,7 @@ fn paste_clip(sk: &mut Sketch, doc: &mut Document, clip: &SketchClip, t: Vec2, s
         kind.map_points(&|q| pts.get(q).copied().unwrap_or(usize::MAX));
         let wanted = Some(c.id.as_str()).filter(|x| keep_ids && !x.is_empty());
         let i = match sk.add_curve(kind.clone(), wanted) {
-            Err(solidcraft_sketch::SketchError::Duplicate(_)) => sk.add_curve(kind, None)?,
+            Err(orbe_sketch::SketchError::Duplicate(_)) => sk.add_curve(kind, None)?,
             other => other?,
         };
         if let Some(cu) = sk.curves.get_mut(i) {

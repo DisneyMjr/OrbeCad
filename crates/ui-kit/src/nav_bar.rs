@@ -4,7 +4,7 @@
 //! and context item publishes its rect to the widget registry while it is drawn.
 use crate::{BackingTooltipExt as _, Container, NavigationEdge, NavigationIdle, NavigationKind, NavigationSize, Surface};
 use egui::{Align2, Rect, pos2, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// One slot as the bar draws it.
 #[derive(Clone, Debug)]
@@ -227,7 +227,7 @@ pub fn show(ui: &mut egui::Ui, bar: &Bar<'_>, menu: impl FnOnce(&str) -> Menu) -
     if !bar.rect.is_positive() {
         return None;
     }
-    solidcraft_ui_registry::publish_rect("nav:outer", bar.rect);
+    orbe_ui_registry::publish_rect("nav:outer", bar.rect);
     let menu_id = ui.scope_id().with("navigation_bar_menu");
     let mut open = ui.data(|d| d.get_temp::<String>(menu_id)).unwrap_or_default();
     let mut action = None;
@@ -244,9 +244,9 @@ pub fn show(ui: &mut egui::Ui, bar: &Bar<'_>, menu: impl FnOnce(&str) -> Menu) -
         ui.set_opacity(opacity);
         let shown: Vec<_> = bar.slots.iter().map(|s| SlotView { selected: s.selected || open == s.id, ..s.clone() }).collect();
         for (slot, response) in shown.iter().zip(paint_slots(ui, bar.rect, bar.size, bar.edge, &shown, None)) {
-            solidcraft_ui_registry::publish_target(&format!("nav:slot:{}", slot.id), response.rect);
+            orbe_ui_registry::publish_target(&format!("nav:slot:{}", slot.id), response.rect);
             if let Some(alias) = slot.alias {
-                solidcraft_ui_registry::publish_handle(alias, response.rect.center());
+                orbe_ui_registry::publish_handle(alias, response.rect.center());
             }
             context_menu(&response, (slot.index != usize::MAX).then_some(slot.index), Some((slot.id, &slot.context)), &bar.labels, &mut action);
             if response.clicked() && slot.kind != NavigationKind::Separator {
@@ -275,7 +275,7 @@ pub fn show(ui: &mut egui::Ui, bar: &Bar<'_>, menu: impl FnOnce(&str) -> Menu) -
                 },
             );
             crate::navigation_tooltip(&response, bar.rect, bar.edge, &bar.labels.more, None);
-            solidcraft_ui_registry::publish_target("nav:more", response.rect);
+            orbe_ui_registry::publish_target("nav:more", response.rect);
             context_menu(&response, None, None, &bar.labels, &mut action);
             if response.clicked() {
                 open = if open == "more" { String::new() } else { "more".to_owned() };
@@ -336,7 +336,7 @@ fn context_menu(
                 let mut row = crate::NavigationMenuRow::new(id, label, "");
                 row.selected = *selected;
                 let row = row.show(ui);
-                solidcraft_ui_registry::publish_target(&format!("nav:context:{menu}:{id}"), row.rect);
+                orbe_ui_registry::publish_target(&format!("nav:context:{menu}:{id}"), row.rect);
                 if row.clicked() {
                     *action = Some(NavAction::Item { menu: menu.to_owned(), item: id.clone() });
                     ui.close();
@@ -354,7 +354,7 @@ fn context_menu(
         };
         for (id, label, item) in items {
             let row = crate::NavigationMenuRow::new(id, label, "").show(ui);
-            solidcraft_ui_registry::publish_target(&format!("nav:context:{id}"), row.rect);
+            orbe_ui_registry::publish_target(&format!("nav:context:{id}"), row.rect);
             if row.clicked() {
                 *action = Some(NavAction::Context(item));
                 ui.close();
@@ -370,7 +370,7 @@ fn overflow_menu(ui: &mut egui::Ui, bar: &Bar<'_>, open: &mut String, action: &m
             let start = ui.next_widget_position();
             crate::navigation_menu_separator(ui);
             let bounds = Rect::from_min_max(start, pos2(start.x + ui.available_width(), ui.next_widget_position().y));
-            solidcraft_ui_registry::publish_target(&format!("nav:slot:{}", slot.id), bounds);
+            orbe_ui_registry::publish_target(&format!("nav:slot:{}", slot.id), bounds);
             continue;
         }
         let mut item = crate::NavigationMenuRow::new(slot.id, &slot.name, slot.icon);
@@ -379,9 +379,9 @@ fn overflow_menu(ui: &mut egui::Ui, bar: &Bar<'_>, open: &mut String, action: &m
         }
         let response = item.show(ui);
         context_menu(&response, (slot.index != usize::MAX).then_some(slot.index), Some((slot.id, &slot.context)), &bar.labels, action);
-        solidcraft_ui_registry::publish_target(&format!("nav:slot:{}", slot.id), response.rect);
+        orbe_ui_registry::publish_target(&format!("nav:slot:{}", slot.id), response.rect);
         if let Some(alias) = slot.alias {
-            solidcraft_ui_registry::publish_handle(alias, response.rect.center());
+            orbe_ui_registry::publish_handle(alias, response.rect.center());
         }
         crate::navigation_tooltip(&response, response.rect, NavigationEdge::Bottom, &slot.tip, slot.key.as_deref());
         if response.clicked() {
@@ -406,7 +406,7 @@ fn menu_rows(ui: &mut egui::Ui, menu: &str, entries: &[MenuEntry], keep_open: bo
             MenuEntry::Percent { value, label, target } => {
                 let mut percent = *value as f32 / 10.0;
                 let response = crate::number_field(ui, &mut percent, 5.0..=3200.0, 1.0, " %").backing_on_hover_text(label);
-                solidcraft_ui_registry::publish_target(target, response.rect);
+                orbe_ui_registry::publish_target(target, response.rect);
                 if response.changed() {
                     picked = Some((NavAction::Percent { menu: menu.to_owned(), tenths: (percent * 10.0).round() as u32 }, !keep_open));
                 }
@@ -469,7 +469,7 @@ fn menu_row(ui: &mut egui::Ui, row: &MenuRow) -> egui::Response {
         None => response,
     };
     if !row.target.is_empty() {
-        solidcraft_ui_registry::publish_target(&row.target, response.rect);
+        orbe_ui_registry::publish_target(&row.target, response.rect);
     }
     response
 }

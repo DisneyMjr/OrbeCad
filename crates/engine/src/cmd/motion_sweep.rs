@@ -9,9 +9,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_doc::Document;
-use solidcraft_doc::joints::JointKind;
+use orbecore_record::Vec3;
+use orbe_doc::Document;
+use orbe_doc::joints::JointKind;
 
 use super::analysis::{MAX_BUDGET_S, checked_pairs, part_place};
 use super::contact_sweep::{ContactGeometry, Gap, ran_out};

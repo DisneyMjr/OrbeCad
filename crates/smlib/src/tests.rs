@@ -55,12 +55,12 @@ fn bad_arguments_are_errors() {
     assert_eq!(b.volume(f64::INFINITY).unwrap_err(), Error::Argument);
 }
 
-/// `.smb` files on solidcore, in both forms and with a curved body, and a missing or corrupt file
+/// `.smb` files on orbecore, in both forms and with a curved body, and a missing or corrupt file
 /// is an error, not a panic.
 #[test]
-fn solidcore_reads_back_the_files_it_writes() {
+fn orbecore_reads_back_the_files_it_writes() {
     use std::f64::consts::PI;
-    let dir = std::env::temp_dir().join(format!("solidcraft-smlib-core-file-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-smlib-core-file-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let cylinder = core::make_cylinder([1.0, 2.0, 3.0], 2.0, 5.0).map(Brep::made_core).unwrap();
     for ascii in [false, true] {
@@ -81,11 +81,11 @@ fn solidcore_reads_back_the_files_it_writes() {
 }
 
 /// ASCII that is no B-rep file is refused like binary. It comes back as an empty body today:
-/// default-solidcore/bugs/ascii-junk-reads-as-empty.md.
+/// default-orbecore/bugs/ascii-junk-reads-as-empty.md.
 #[test]
-#[ignore = "solidcore: an ASCII file of junk reads as an empty B-rep instead of an error"]
-fn solidcore_refuses_an_ascii_file_of_junk() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-smlib-core-junk-{}", std::process::id()));
+#[ignore = "orbecore: an ASCII file of junk reads as an empty B-rep instead of an error"]
+fn orbecore_refuses_an_ascii_file_of_junk() {
+    let dir = std::env::temp_dir().join(format!("orbe-smlib-core-junk-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let junk = dir.join("junk.smb");
     std::fs::write(&junk, b"not a B-rep file").unwrap();
@@ -114,7 +114,7 @@ static DUMP_DIR_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// `current_call` may return no snapshot while another test changes its process-wide registry.
 /// Tests that require a snapshot run alone, with only the worker calls they control.
 fn in_own_process(test: &str, f: impl FnOnce()) {
-    const CHILD: &str = "SOLIDCRAFT_SMLIB_TEST_CHILD";
+    const CHILD: &str = "ORBE_SMLIB_TEST_CHILD";
     if std::env::var(CHILD).as_deref() == Ok(test) {
         f();
         return;
@@ -230,22 +230,22 @@ const ANSWERING: &[&str] = &[
     "screw_sweep_with_options",
 ];
 
-/// solidcore-ops' session runs with this crate's fix set once the crate has started: every fix
+/// orbecore-ops' session runs with this crate's fix set once the crate has started: every fix
 /// this crate's kernels run with, and no other. (Before, it ran with every fix off.)
 #[test]
-fn starting_names_this_crates_fixes_to_solidcore_ops() {
+fn starting_names_this_crates_fixes_to_orbecore_ops() {
     crate::start();
-    assert_eq!(solidcore_ops::session::fixes(), crate::trace::fixes());
+    assert_eq!(orbecore_ops::session::fixes(), crate::trace::fixes());
     assert!(!crate::trace::fixes().is_empty());
 }
 
 /// This crate's first kernel call starts it: an application that never called [`crate::start`]
-/// has solidcore-ops on the same fixes by the time a body exists.
+/// has orbecore-ops on the same fixes by the time a body exists.
 #[test]
-fn a_kernel_call_names_the_fixes_to_solidcore_ops() {
+fn a_kernel_call_names_the_fixes_to_orbecore_ops() {
     let made = crate::Brep::make_box([0.0; 3], [1.0; 3]);
     assert!(made.is_ok());
-    assert_eq!(solidcore_ops::session::fixes(), crate::trace::fixes());
+    assert_eq!(orbecore_ops::session::fixes(), crate::trace::fixes());
 }
 
 /// Every `pub fn` of the files that hold the crate's kernel entry points is accounted for.
@@ -283,7 +283,7 @@ fn every_entry_point_answers() {
     fn says<T>(_name: &str, r: Result<T>) -> Option<T> {
         r.ok()
     }
-    let dir = std::env::temp_dir().join(format!("solidcraft-smlib-guard-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-smlib-guard-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     {
         let _dumps = DUMP_DIR_TESTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -347,7 +347,7 @@ fn every_entry_point_answers() {
     says("mass_properties", a.mass_properties(1e-6));
     says("bounds", a.bounds());
     says("edge_face_distance", a.edge_face_distance(0, 0));
-    let spline = solidcore_record::brep::Curve::Spline { knots: vec![0.0, 0.0, 1.0, 1.0], points: vec![[0.0; 3], [1.0; 3]] };
+    let spline = orbecore_record::brep::Curve::Spline { knots: vec![0.0, 0.0, 1.0, 1.0], points: vec![[0.0; 3], [1.0; 3]] };
     says("curve_face_gap_bound", a.curve_face_gap_bound(&spline, [0.0, 1.0], 0, 1e-3));
     says("area", a.area(1e-6));
     says("is_manifold_solid", a.is_manifold_solid());
@@ -399,7 +399,7 @@ fn every_entry_point_answers() {
 #[test]
 fn only_a_failing_call_serialises_its_inputs() {
     let _dumps = DUMP_DIR_TESTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let dir = std::env::temp_dir().join(format!("solidcraft-smlib-core-dump-lazy-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-smlib-core-dump-lazy-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     core::dump::set_dir(Some(dir.clone()));
     let serialised = || core::dump::SERIALISED.with(std::cell::Cell::get);
@@ -409,7 +409,7 @@ fn only_a_failing_call_serialises_its_inputs() {
     let v = core::volume(&a, 1e-8);
     let u = core::boolean::boolean(&a, &b, BooleanOp::Union);
     let answered = serialised() - before;
-    let r: Result<()> = core::with_body("smlib_test_failure", &a, |_, _| Err(solidcore::SolidError::invalid_input("test", "refused")));
+    let r: Result<()> = core::with_body("smlib_test_failure", &a, |_, _| Err(orbecore::SolidError::invalid_input("test", "refused")));
     let failed = serialised() - before - answered;
     core::dump::set_dir(None);
     let _ = std::fs::remove_dir_all(&dir);
@@ -417,20 +417,20 @@ fn only_a_failing_call_serialises_its_inputs() {
     assert_eq!((answered, failed), (0, 1));
 }
 
-/// A failing solidcore call leaves its inputs and what failed, and an answered one leaves nothing;
+/// A failing orbecore call leaves its inputs and what failed, and an answered one leaves nothing;
 /// the call in flight is named, and gone after. Its process has no unrelated registry writers.
 #[test]
-fn a_failing_solidcore_call_leaves_a_dump_and_names_itself() {
-    in_own_process("tests::a_failing_solidcore_call_leaves_a_dump_and_names_itself", || {
+fn a_failing_orbecore_call_leaves_a_dump_and_names_itself() {
+    in_own_process("tests::a_failing_orbecore_call_leaves_a_dump_and_names_itself", || {
         let _dumps = DUMP_DIR_TESTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let dir = std::env::temp_dir().join(format!("solidcraft-smlib-core-dump-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-smlib-core-dump-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         core::dump::set_dir(Some(dir.clone()));
         let a = core::make_box([0.0; 3], [10.0; 3]).unwrap();
         let seen: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
         let r: Result<()> = core::with_body("smlib_test_failure", &a, |_, _| {
             *seen.lock().unwrap() = core::dump::current();
-            Err(solidcore::SolidError::invalid_input("test", "refused"))
+            Err(orbecore::SolidError::invalid_input("test", "refused"))
         });
         core::dump::set_dir(None);
         assert!(r.is_err());
@@ -453,15 +453,15 @@ fn a_failing_solidcore_call_leaves_a_dump_and_names_itself() {
 /// ending them 0.1 um short) is held at that tolerance.
 #[test]
 fn a_pcurve_smlib_ends_within_the_edges_tolerance_is_mapped_onto_our_interval() {
-    use solidcore_ops::pcurve::TrimEdge;
-    use solidcore_record::brep::{Curve, Curve2};
+    use orbecore_ops::pcurve::TrimEdge;
+    use orbecore_record::brep::{Curve, Curve2};
     let line = Curve::Line { start: [0.0, 0.0, 0.0], end: [2.0, 0.0, 0.0] };
     let edge = TrimEdge { curve: &line, nurbs: None, interval: [0.0, 1.0], vertices: [0, 1], tolerance: 1e-5 };
     let theirs = [0.0, 1.0 - 2e-8];
     let pc = Curve2::Spline { knots: vec![0.0, 0.0, theirs[1], theirs[1]], points: vec![[0.0, 0.0], [1.0, 0.0]] };
     let mapped = crate::pcurves::on_our_interval(pc.clone(), &edge, theirs, edge.tolerance, [0.0; 2]).unwrap();
     assert_eq!(mapped.interval(), Some([0.0, 1.0]));
-    assert_eq!(solidcore_ops::pcurve::eval(&mapped, 1.0), Some([1.0, 0.0]));
+    assert_eq!(orbecore_ops::pcurve::eval(&mapped, 1.0), Some([1.0, 0.0]));
     // 0.02 mm along the edge is past its 1e-5 mm.
     let err = crate::pcurves::on_our_interval(pc, &edge, [0.0, 0.99], edge.tolerance, [0.0; 2]).unwrap_err();
     assert!(err.contains("SMLib moved an edge's interval") && err.contains("tolerance"), "{err}");
@@ -469,7 +469,7 @@ fn a_pcurve_smlib_ends_within_the_edges_tolerance_is_mapped_onto_our_interval() 
     let short = Curve2::Spline { knots: vec![0.0, 0.0, 0.99, 0.99], points: vec![[0.0, 0.0], [1.0, 0.0]] };
     let held = crate::pcurves::on_our_interval(short.clone(), &edge, [0.0, 0.99], 0.03, [0.0; 2]).unwrap();
     assert_eq!(held.interval(), Some([0.0, 1.0]));
-    assert_eq!(solidcore_ops::pcurve::eval(&held, 1.0), Some([1.0, 0.0]));
+    assert_eq!(orbecore_ops::pcurve::eval(&held, 1.0), Some([1.0, 0.0]));
     // Within the tolerance of the vertex at that end (the caller covering the gap), the move is
     // mapped too; that of the vertex at the other end does not reach it.
     let reached = crate::pcurves::on_our_interval(short.clone(), &edge, [0.0, 0.99], edge.tolerance, [0.0, 0.03]).unwrap();
@@ -488,8 +488,8 @@ fn a_pcurve_smlib_ends_within_the_edges_tolerance_is_mapped_onto_our_interval() 
 /// onto the edge's own interval.
 #[test]
 fn an_edge_starting_a_hair_across_a_closed_patchs_seam_keeps_its_interval() {
-    use solidcore_ops::pcurve::{TrimEdge, TrimFace, TrimUse, Trims};
-    use solidcore_record::brep::{Curve, Curve2, Surface};
+    use orbecore_ops::pcurve::{TrimEdge, TrimFace, TrimUse, Trims};
+    use orbecore_record::brep::{Curve, Curve2, Surface};
     let ring = [[5.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0], [0.0, 0.0], [5.0, 0.0]];
     let u_knots = vec![0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 5.0];
     let surface = Surface::Spline {
@@ -537,7 +537,7 @@ fn an_edge_starting_a_hair_across_a_closed_patchs_seam_keeps_its_interval() {
     let pc = &pcs[0][3];
     assert_eq!(pc.interval(), Some([0.0, 1.0]));
     // It starts on the seam, at the vertex's height.
-    let [u, v] = solidcore_ops::pcurve::eval(pc, 0.0).unwrap();
+    let [u, v] = orbecore_ops::pcurve::eval(pc, 0.0).unwrap();
     assert!(u.abs() < 1e-9 && (v - h).abs() < 1e-4, "{u} {v}");
 }
 
@@ -548,8 +548,8 @@ fn an_edge_starting_a_hair_across_a_closed_patchs_seam_keeps_its_interval() {
 /// own interval, ending at the patch's corner.
 #[test]
 fn an_edge_a_few_um_past_its_patch_keeps_its_interval() {
-    use solidcore_ops::pcurve::{TrimEdge, TrimFace, TrimUse, Trims};
-    use solidcore_record::brep::{Curve, Surface};
+    use orbecore_ops::pcurve::{TrimEdge, TrimFace, TrimUse, Trims};
+    use orbecore_record::brep::{Curve, Surface};
     // S(u, v) = (10u, 10v, 2v^2), bicubic
     let g = [0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0];
     let z = [0.0, 0.0, 2.0 / 3.0, 2.0];
@@ -581,11 +581,11 @@ fn an_edge_a_few_um_past_its_patch_keeps_its_interval() {
     let pcs = crate::pcurves::SmlibTrims.trims(&face).unwrap();
     let pc = &pcs[0][0];
     assert_eq!(pc.interval(), Some([0.0, 1.0]));
-    let [u, v] = solidcore_ops::pcurve::eval(pc, 1.0).unwrap();
+    let [u, v] = orbecore_ops::pcurve::eval(pc, 1.0).unwrap();
     assert!((u - 1.0).abs() < 1e-9 && v.abs() < 1e-9, "{u} {v}");
 }
 
-/// A solidcore call blocked on a channel until `release`, on its own thread: a call that runs long
+/// A orbecore call blocked on a channel until `release`, on its own thread: a call that runs long
 /// or never returns, as one design's slow operation does.
 fn call_held_open(body: &str) -> (std::sync::mpsc::Sender<()>, std::thread::JoinHandle<Result<()>>) {
     let call: &'static str = Box::leak(body.to_owned().into_boxed_str());
@@ -607,7 +607,7 @@ fn call_held_open(body: &str) -> (std::sync::mpsc::Sender<()>, std::thread::Join
 #[test]
 fn the_dump_test_is_independent_of_other_running_calls() {
     let (release, held) = call_held_open("smlib_test_failure");
-    let result = std::panic::catch_unwind(a_failing_solidcore_call_leaves_a_dump_and_names_itself);
+    let result = std::panic::catch_unwind(a_failing_orbecore_call_leaves_a_dump_and_names_itself);
     release.send(()).unwrap();
     held.join().unwrap().unwrap();
     if let Err(panic) = result {
@@ -728,7 +728,7 @@ fn the_kernel_pool_stays_bounded_when_calls_stick() {
     assert_eq!(pool.idle, [1]);
 }
 
-/// A stop reaches a running call at solidcore's next check and later calls before they start;
+/// A stop reaches a running call at orbecore's next check and later calls before they start;
 /// the kernel it ran on is not used again; calls of other work and answers from a body go on.
 #[test]
 fn a_stopped_call_ends_at_its_next_check_and_holds_up_nothing() {
@@ -740,7 +740,7 @@ fn a_stopped_call_ends_at_its_next_check_and_holds_up_nothing() {
             stop.within(|| {
                 let first: Result<()> = core::run("stopped_call", |k| {
                     let _ = started.send(());
-                    // A long solidcore loop, until it is stopped.
+                    // A long orbecore loop, until it is stopped.
                     loop {
                         k.check_cancelled("stopped_call")?;
                         std::thread::yield_now();
@@ -852,8 +852,8 @@ fn a_work_limit_stops_a_call_at_its_count_and_says_so() {
 /// dithered by a random draw, after the call has sampled the box's other faces.)
 #[test]
 fn every_call_starts_clean_on_any_kernel() {
-    use solidcore::topology::brep::p3::brep_copy;
-    use solidcore::topology::face::p2::points_in_face;
+    use orbecore::topology::brep::p3::brep_copy;
+    use orbecore::topology::face::p2::points_in_face;
     let body = core::make_box([0.0; 3], [1.0, 2.0, 3.0]).unwrap();
     let draw = |k: &mut _| {
         brep_copy(k, &body.kernel())
@@ -875,7 +875,7 @@ fn every_call_starts_clean_on_any_kernel() {
 }
 
 /// The sites in this crate that still make a bare status ([`Error::Status`], "SMLib failed (status
-/// n)") for a failure that has no type yet: a set that only shrinks. A failure solidcore-ops types
+/// n)") for a failure that has no type yet: a set that only shrinks. A failure orbecore-ops types
 /// travels as its refusal ([`Error::Refused`]), never as a new status; a site that goes lowers its
 /// file's count here (a file that reaches none drops its line). Counted in the crate's code: every
 /// use of `Error::Status`, called or point-free (`.map_err(Error::Status)`), but not in comments,
@@ -957,7 +957,7 @@ fn status_sites_only_shrink() {
     assert_eq!(found, expected, "fewer bare statuses than listed: lower the counts in SITES");
 }
 
-/// Each operand of a boolean tagged as it is and combined (solidcore#3359): the same record, the
+/// Each operand of a boolean tagged as it is and combined (orbecore#3359): the same record, the
 /// same numbering and the same history as tagging copies of them and combining those, which
 /// copied each operand once more. A cut by a box and by a cylinder, a union and an intersection.
 #[test]
@@ -1018,7 +1018,7 @@ fn a_boolean_of_handed_over_operands_is_the_boolean_of_tagged_copies() {
     }
 }
 
-/// A union of operands each tagged as it is (solidcore#3359): the same record, numbering and
+/// A union of operands each tagged as it is (orbecore#3359): the same record, numbering and
 /// history as the union of tagged copies.
 #[test]
 fn a_tagged_union_is_the_union_of_tagged_copies() {

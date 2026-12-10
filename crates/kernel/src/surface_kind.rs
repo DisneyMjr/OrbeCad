@@ -1,14 +1,14 @@
 //! What surface a face lies on (plane, cylinder, cone, sphere, torus), for construction
 //! geometry: axes through round faces, centres of spheres and tori.
 
-pub use solidcore_ops::axial_section::AxialPiece;
-use solidcore_ops::axial_section::Revolved;
-use solidcore_ops::face_surface::{Exact, FaceSurface as ExactSurface};
-use solidcore_record::Vec3;
-use solidcore_record::brep::{Brep, Curve, Surface};
-use solidcraft_geom::UnitVec3;
-use solidcraft_geom::brep::eval::{CurveEval, SurfaceEval};
-use solidcraft_geom::prelude::*;
+pub use orbecore_ops::axial_section::AxialPiece;
+use orbecore_ops::axial_section::Revolved;
+use orbecore_ops::face_surface::{Exact, FaceSurface as ExactSurface};
+use orbecore_record::Vec3;
+use orbecore_record::brep::{Brep, Curve, Surface};
+use orbe_geom::UnitVec3;
+use orbe_geom::brep::eval::{CurveEval, SurfaceEval};
+use orbe_geom::prelude::*;
 
 use crate::offset::{Surf, surf_of};
 use crate::{Body, KernelError, Result};
@@ -54,10 +54,10 @@ pub fn face_surface(b: &Body, face: usize) -> Option<FaceSurface> {
 }
 
 /// Whether `a` and `b` are one surface within `tol` inside `region`, the box of the faces
-/// compared ([`solidcore_ops::face_surface::same_surface`]). A surface or box the kernel
+/// compared ([`orbecore_ops::face_surface::same_surface`]). A surface or box the kernel
 /// refuses (a number that is not finite, an empty box) is not one surface with any.
-pub fn same_surface(a: &FaceSurface, b: &FaceSurface, tol: f64, region: &solidcraft_geom::Aabb3) -> bool {
-    use solidcore_ops::face_surface::{Analytic, same_surface};
+pub fn same_surface(a: &FaceSurface, b: &FaceSurface, tol: f64, region: &orbe_geom::Aabb3) -> bool {
+    use orbecore_ops::face_surface::{Analytic, same_surface};
     let arr = |v: Vec3| [v.x, v.y, v.z];
     let ops = |s: &FaceSurface| match *s {
         FaceSurface::Plane { normal, point } => Analytic::Plane { point: arr(point), normal: arr(normal.vec()) },
@@ -75,7 +75,7 @@ fn torus_of_face(b: &Body, face: usize) -> Option<FaceSurface> {
     let rec = b.record();
     let f = rec.faces.get(face)?;
     match &f.surface {
-        solidcore_record::brep::Surface::RationalSpline { .. } | solidcore_record::brep::Surface::Spline { .. } => {}
+        orbecore_record::brep::Surface::RationalSpline { .. } | orbecore_record::brep::Surface::Spline { .. } => {}
         _ => return None,
     }
     let eval = SurfaceEval::new(f.parameters()).ok()?;
@@ -167,11 +167,11 @@ pub(crate) fn surface_of(b: &Brep, face: usize) -> Option<FaceSurface> {
 /// The section of face `face` of `b` by `plane` when the face's surface is one of revolution
 /// as the record holds it (an analytic cylinder, cone, sphere or torus, not a spline that only
 /// follows one) and the plane holds its axis wherever the axis passes the body's exact box
-/// ([`solidcore_ops::axial_section::holds_axis`]): the surface's meridians in closed form
+/// ([`orbecore_ops::axial_section::holds_axis`]): the surface's meridians in closed form
 /// (lines, arcs and circles), cut where the face's edges cross the plane
-/// ([`solidcore_ops::curve::plane_crossings`]) and kept where they lie on the face
+/// ([`orbecore_ops::curve::plane_crossings`]) and kept where they lie on the face
 /// ([`Body::point_lies_on_face`]), all at the body's model tolerance
-/// ([`solidcore_ops::axial_section::axial_section`]). `Ok(None)` for any other face or plane, a
+/// ([`orbecore_ops::axial_section::axial_section`]). `Ok(None)` for any other face or plane, a
 /// face with an edge held as the intersection of two surfaces (whose crossings are not exact),
 /// a mesh body or an index out of range; `Ok(Some(vec![]))` when the plane misses the face.
 ///
@@ -179,7 +179,7 @@ pub(crate) fn surface_of(b: &Brep, face: usize) -> Option<FaceSurface> {
 ///
 /// The kernel's failure to box the body, to cross an edge with the plane or to place a point on
 /// the face.
-pub fn axial_face_section(b: &Body, face: usize, plane: &solidcore_record::Plane) -> Result<Option<Vec<AxialPiece>>> {
+pub fn axial_face_section(b: &Body, face: usize, plane: &orbecore_record::Plane) -> Result<Option<Vec<AxialPiece>>> {
     let arr = |v: Vec3| [v.x, v.y, v.z];
     if b.is_mesh() {
         return Ok(None);
@@ -198,21 +198,21 @@ pub fn axial_face_section(b: &Body, face: usize, plane: &solidcore_record::Plane
     let (lo, hi) = (bounds.min, bounds.max);
     let corners: Vec<[f64; 3]> =
         [lo.x, hi.x].into_iter().flat_map(|x| [lo.y, hi.y].into_iter().flat_map(move |y| [lo.z, hi.z].into_iter().map(move |z| [x, y, z]))).collect();
-    if !solidcore_ops::axial_section::holds_axis(&on, origin, normal, &corners, tol) {
+    if !orbecore_ops::axial_section::holds_axis(&on, origin, normal, &corners, tol) {
         return Ok(None);
     }
-    let edges: Vec<&solidcore_record::brep::Edge> = face_edge_indices(b, face).into_iter().filter_map(|e| record.edges.get(e)).collect();
+    let edges: Vec<&orbecore_record::brep::Edge> = face_edge_indices(b, face).into_iter().filter_map(|e| record.edges.get(e)).collect();
     if edges.iter().any(|edge| matches!(edge.curve, Curve::SurfaceIntersection { .. })) {
         return Ok(None);
     }
     let mut cuts = Vec::new();
     for edge in edges {
-        let hits = solidcore_ops::curve::plane_crossings(edge.parameters(), edge.interval, plane)
+        let hits = orbecore_ops::curve::plane_crossings(edge.parameters(), edge.interval, plane)
             .map_err(|err| KernelError::Failed(format!("where an edge of face {face} crosses the sketch plane: {err}")))?;
         cuts.extend(hits.into_iter().map(|p| arr(plane.to_world(p))));
     }
     let on_face = |[x, y, z]: [f64; 3]| b.point_lies_on_face(face, Vec3::new(x, y, z), tol).map(|found| found.is_some());
-    solidcore_ops::axial_section::axial_section(&on, origin, normal, &corners, tol, &cuts, on_face)
+    orbecore_ops::axial_section::axial_section(&on, origin, normal, &corners, tol, &cuts, on_face)
 }
 
 /// The circle (or arc of one) an edge's curve lies on, from its exact curve.
@@ -252,7 +252,7 @@ pub fn edge_circle(b: &Body, edge: usize) -> Option<EdgeCircle> {
         // angles of its interval on the circle itself (a NURBS form is parameterised otherwise).
         let axis = Vec3::from(frame.x_axis).cross(Vec3::from(frame.y_axis)).unit()?;
         let closed = e.vertices[0] == e.vertices[1];
-        let [a0, a1] = solidcore_ops::label::edge_curve_interval(e)?;
+        let [a0, a1] = orbecore_ops::label::edge_curve_interval(e)?;
         let angle = if closed { std::f64::consts::TAU } else { (a1 - a0).min(std::f64::consts::TAU) };
         return Some(EdgeCircle { center: Vec3::from(frame.origin), axis, radius: *radius, start, end, angle });
     }

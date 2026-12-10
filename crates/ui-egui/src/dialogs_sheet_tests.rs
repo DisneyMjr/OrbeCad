@@ -1,6 +1,6 @@
 use crate::test_support::run_all;
 use serde_json::json;
-use solidcraft_engine::Session;
+use orbe_engine::Session;
 
 use super::*;
 use crate::Services;
@@ -107,10 +107,10 @@ fn flange_window_says_where_the_rule_values_are_changed() {
     let note = crate::scenario::rect_of("dialog:note:sheet_flange_rule_values");
     assert!(note.is_some_and(|r| r.width() > 0.0), "the note under the Rule box is shown");
     // The whole sentence is shown: it wraps over lines rather than being cut to one.
-    let line = solidcraft_theme::Tokens::get().font_small * 1.5;
-    assert!(note.is_some_and(|r| r.height() > line + solidcraft_theme::Tokens::get().space_4 * 2.0), "{note:?}");
-    let text = solidcraft_ui_text::tr("ui.sheet_flange_rule_values");
-    assert!(text.contains(solidcraft_ui_text::tr("cmd.sheet_manage_rules")), "{text}");
+    let line = orbe_theme::Tokens::get().font_small * 1.5;
+    assert!(note.is_some_and(|r| r.height() > line + orbe_theme::Tokens::get().space_4 * 2.0), "{note:?}");
+    let text = orbe_ui_text::tr("ui.sheet_flange_rule_values");
+    assert!(text.contains(orbe_ui_text::tr("cmd.sheet_manage_rules")), "{text}");
 }
 
 /// egui wraps a right-to-left note as one string, so the lines of a wrapped Arabic or Hebrew
@@ -129,15 +129,15 @@ fn flange_rule_note_in_arabic_and_hebrew_keeps_its_lines_unwrapped() {
         h.app.start("sheet.flange");
         h.frames(4);
         let lines = {
-            let _language = solidcraft_ui_text::scope(language);
-            solidcraft_ui_text::tr("ui.sheet_flange_rule_values").lines().count()
+            let _language = orbe_ui_text::scope(language);
+            orbe_ui_text::tr("ui.sheet_flange_rule_values").lines().count()
         };
         assert!(lines > 1, "{language}: the note is split at a clause");
         let rows = h
             .shapes
             .iter()
             .find_map(|shape| match &shape.shape {
-                egui::Shape::Text(text) if solidcraft_ui_text::bidi::has_rtl(&text.galley.job.text) && text.galley.job.text.contains('K') => {
+                egui::Shape::Text(text) if orbe_ui_text::bidi::has_rtl(&text.galley.job.text) && text.galley.job.text.contains('K') => {
                     Some(text.galley.rows.len())
                 }
                 _ => None,
@@ -191,10 +191,10 @@ fn an_older_other_side_contour_flange_stays_put_through_editing() {
     app.run("sketch.finish", json!({})).unwrap();
     app.run("sheet.flange", json!({"type": "contour", "sketch": "Contour", "curves": ["l1", "l2"], "distance": "20 mm", "reverse": true})).unwrap();
     let feature = app.session.doc.features.last().unwrap().clone();
-    assert!(matches!(&feature.kind, solidcraft_engine::doc::FeatureKind::SheetContour { orientation: None, reverse: true, flip: false, .. }));
+    assert!(matches!(&feature.kind, orbe_engine::doc::FeatureKind::SheetContour { orientation: None, reverse: true, flip: false, .. }));
     let bounds = |app: &SolveApp| {
         let body = app.session.model.state().bodies.last().map(|b| b.body.clone()).unwrap();
-        solidcraft_engine::kernel::measure(&body).unwrap().bbox
+        orbe_engine::kernel::measure(&body).unwrap().bbox
     };
     let before = bounds(&app);
 
@@ -487,7 +487,7 @@ fn bend_table_picker_writes_the_current_body() {
         app.run("sheet.flange", json!({"sketch": "Base"})).unwrap();
         app.run("sheet.flange", json!({"edges": [[50, 0, 2.5]], "height": 20})).unwrap();
         let body = app.session.model.state().surface_sheets[0].body.clone();
-        let path = std::env::temp_dir().join(format!("solidcraft-bend-table-{}.csv", std::process::id()));
+        let path = std::env::temp_dir().join(format!("orbe-bend-table-{}.csv", std::process::id()));
         let output = path.to_string_lossy().into_owned();
         let chosen = output.clone();
         app.services.pick_save = Some(Box::new(move |_, extensions| {
@@ -510,7 +510,7 @@ fn bend_table_picker_writes_the_current_body() {
 /// made with it, and the dialog shows it the next time.
 #[test]
 fn rules_dialog_picks_the_corner_relief_shape() {
-    use solidcraft_engine::doc::develop::{CornerRelief, JointKind, Relief};
+    use orbe_engine::doc::develop::{CornerRelief, JointKind, Relief};
     for mode in [crate::ui_kit::LayoutMode::Floating, crate::ui_kit::LayoutMode::Docked] {
         let mut h = crate::scenario::Harness::new();
         h.call("ui.set", json!({"layout":mode}));
@@ -618,7 +618,7 @@ fn rules_dialog_sets_how_bend_angles_read() {
 /// the size the dialog shows reach the part, the bends and the flat pattern.
 #[test]
 fn the_rule_manager_relieves_a_corner_that_is_not_square() {
-    use solidcraft_engine::doc::develop::CornerRelief;
+    use orbe_engine::doc::develop::CornerRelief;
     let mut h = crate::scenario::Harness::new();
     h.app
         .run(
@@ -755,7 +755,7 @@ fn flange_dialog_picks_a_corner_relief_of_its_own() {
                 .state()
                 .surface_sheets
                 .last()
-                .map(|s| s.sheet.corners.iter().filter(|c| c.relief == solidcraft_engine::doc::develop::CornerRelief::Round).count())
+                .map(|s| s.sheet.corners.iter().filter(|c| c.relief == orbe_engine::doc::develop::CornerRelief::Round).count())
         };
         assert_eq!(arcs(&h.app), Some(1), "the round is cut at the one corner the two flanges make");
         // Edit Feature shows both again; Rule and an empty size take the feature back to the rule's relief.
@@ -1279,16 +1279,16 @@ fn tab_dialog_joins_the_profile_to_the_sheet() {
         app.run("sheet.flange", json!({"sketch": "Base"})).unwrap();
         app.run("sketch.create", json!({"plane": {"face": [50, 30, 2.5]}, "name": "Ear"})).unwrap();
         // From (30, 50) to (70, 90) on the top face: over its y = 60 edge by 30 mm.
-        use solidcraft_engine::geom::prelude::*;
+        use orbe_engine::geom::prelude::*;
         let plane = app.session.model.state().sketches.last().map(|ss| ss.plane).unwrap();
-        let (p0, p1) = (plane.to_local(solidcore_record::Vec3::new(30.0, 50.0, 2.5)), plane.to_local(solidcore_record::Vec3::new(70.0, 90.0, 2.5)));
+        let (p0, p1) = (plane.to_local(orbecore_record::Vec3::new(30.0, 50.0, 2.5)), plane.to_local(orbecore_record::Vec3::new(70.0, 90.0, 2.5)));
         app.run("sketch.rectangle.two_point", json!({"p0": [p0.x, p0.y], "p1": [p1.x, p1.y]})).unwrap();
         app.run("sketch.finish", json!({})).unwrap();
         let ear = app.session.model.state().sketches.last().map(|ss| ss.feature).unwrap();
         // The face's projected outline parts the profile: the region past the y = 60 edge.
-        let past = plane.to_local(solidcore_record::Vec3::new(50.0, 80.0, 2.5));
+        let past = plane.to_local(orbecore_record::Vec3::new(50.0, 80.0, 2.5));
         let ss = crate::open_meshing::session_world(&app.session).sketch(ear).unwrap().clone();
-        let index = ss.profiles.iter().position(|p| p.region.contains(solidcore_record::Vec2::new(past.x, past.y))).unwrap();
+        let index = ss.profiles.iter().position(|p| p.region.contains(orbecore_record::Vec2::new(past.x, past.y))).unwrap();
         app.start("sheet.tab");
         let mut d = app.dialog.clone().unwrap();
         assert!(matches!(&d.kind, Kind::Sheet(Sm::Tab {})));
@@ -1316,9 +1316,9 @@ fn an_unchanged_tab_edit_keeps_every_profile() {
     let mut app = plate(crate::ui_kit::LayoutMode::Floating);
     app.run("sheet.flange", json!({"sketch": "Base"})).unwrap();
     app.run("sketch.create", json!({"plane": {"face": [50, 30, 2.5]}, "name": "Ear"})).unwrap();
-    use solidcraft_engine::geom::prelude::*;
+    use orbe_engine::geom::prelude::*;
     let plane = app.session.model.state().sketches.last().map(|ss| ss.plane).unwrap();
-    let (p0, p1) = (plane.to_local(solidcore_record::Vec3::new(30.0, 50.0, 2.5)), plane.to_local(solidcore_record::Vec3::new(70.0, 90.0, 2.5)));
+    let (p0, p1) = (plane.to_local(orbecore_record::Vec3::new(30.0, 50.0, 2.5)), plane.to_local(orbecore_record::Vec3::new(70.0, 90.0, 2.5)));
     app.run("sketch.rectangle.two_point", json!({"p0": [p0.x, p0.y], "p1": [p1.x, p1.y]})).unwrap();
     app.run("sketch.finish", json!({})).unwrap();
     app.run("sheet.tab", json!({"sketch": "Ear"})).unwrap();
@@ -1348,7 +1348,7 @@ fn flat_app(preset: &str, mode: crate::ui_kit::LayoutMode) -> SolveApp {
 
 /// Same view in the flat plane: the Design viewport may anchor a zoom on the model's surface
 /// (a little out of the plane), the flat view anchors on its plane.
-fn same_view(a: &solidcraft_viewport::Camera, b: &solidcraft_viewport::Camera) -> bool {
+fn same_view(a: &orbe_viewport::Camera, b: &orbe_viewport::Camera) -> bool {
     (a.target.x - b.target.x).abs() < 1e-3
         && (a.target.y - b.target.y).abs() < 1e-3
         && (a.distance - b.distance).abs() < 1e-9
@@ -2165,7 +2165,7 @@ fn then_with_segments_is_refused_with_a_message() {
     );
     // The guide says the same, so an agent meets the words here and there.
     assert!(
-        include_str!("../../../skills/solidcraft-sheetmetal/reference.md")
+        include_str!("../../../skills/orbe-sheetmetal/reference.md")
             .contains("a split edge takes no `then`; bend each segment's far edge in its own feature"),
         "the guide carries the refusal"
     );
@@ -2424,7 +2424,7 @@ fn hardware_dialog_on(place: Option<[f64; 3]>) -> (SolveApp, Dialog) {
     (app, dialog)
 }
 
-fn the_hardware_of(app: &SolveApp, id: u64) -> solidcraft_engine::doc::Hardware {
+fn the_hardware_of(app: &SolveApp, id: u64) -> orbe_engine::doc::Hardware {
     match app.session.doc.feature(id).map(|f| f.kind.clone()) {
         Some(FeatureKind::Hole { hardware: Some(h), .. }) => h,
         other => panic!("not a hardware hole: {other:?}"),

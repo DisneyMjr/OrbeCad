@@ -26,7 +26,7 @@ fn swatches_validate_package_paths_sizes_types_and_images_without_refusing_the_m
         json!("bad.png"),
         json!(7),
     ];
-    let options: Vec<_> = paths.iter().enumerate().map(|(i, path)| json!({"const":i.to_string(),"x-solidcraft-swatch":path})).collect();
+    let options: Vec<_> = paths.iter().enumerate().map(|(i, path)| json!({"const":i.to_string(),"x-orbe-swatch":path})).collect();
     value["runtime"]["entries"] = json!([{"name":"make","input_schema":{"type":"object","properties":{"finish":{"type":"string","oneOf":options}}}}]);
     let parsed = parse(&value).expect("bad artwork never refuses a plugin");
     let entries = &parsed.runtime.unwrap().entries;
@@ -73,7 +73,7 @@ fn option_images_allow_larger_files_and_refuse_oversized_or_escaping_ones() {
     let options: Vec<_> = ["parts/elbow.png", "../outside.png", "/abs.png", "huge.png", "wide.png", "heavy.png"]
         .iter()
         .enumerate()
-        .map(|(i, path)| json!({"const":i.to_string(),"x-solidcraft-image":path}))
+        .map(|(i, path)| json!({"const":i.to_string(),"x-orbe-image":path}))
         .collect();
     value["runtime"]["entries"] = json!([{"name":"make","input_schema":{"type":"object","properties":{"part":{"type":"string","oneOf":options}}}}]);
     let parsed = parse(&value).expect("bad artwork never refuses a plugin");
@@ -110,7 +110,7 @@ fn option_images_allow_larger_files_and_refuse_oversized_or_escaping_ones() {
 fn a_file_named_as_swatch_and_picture_keeps_a_result_for_each_annotation() {
     let mut value = manifest();
     value["runtime"]["entries"] = json!([{"name":"make","input_schema":{"type":"object","properties":{"part":{"type":"string","oneOf":[
-        {"const":"a","x-solidcraft-swatch":"big.png","x-solidcraft-image":"big.png"}
+        {"const":"a","x-orbe-swatch":"big.png","x-orbe-image":"big.png"}
     ]}}}}]);
     let parsed = parse(&value).expect("manifest");
     let entries = &parsed.runtime.unwrap().entries;
@@ -127,7 +127,7 @@ fn a_file_named_as_swatch_and_picture_keeps_a_result_for_each_annotation() {
 
 #[test]
 fn artwork_files_stay_inside_the_package_up_to_the_picture_size() {
-    let root = std::env::temp_dir().join(format!("solidcraft-image-paths-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orbe-image-paths-{}", std::process::id()));
     std::fs::create_dir_all(root.join("package")).unwrap();
     let dir = root.join("package");
     std::fs::write(root.join("outside.png"), b"outside").unwrap();
@@ -147,7 +147,7 @@ fn artwork_files_stay_inside_the_package_up_to_the_picture_size() {
 
 #[test]
 fn swatch_files_stay_inside_the_resolved_package() {
-    let root = std::env::temp_dir().join(format!("solidcraft-swatch-paths-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orbe-swatch-paths-{}", std::process::id()));
     std::fs::create_dir_all(root.join("package")).unwrap();
     std::fs::write(root.join("outside.png"), b"outside").unwrap();
     let dir = root.join("package");
@@ -168,8 +168,8 @@ fn swatch_files_stay_inside_the_resolved_package() {
 fn conditional_selection_items_keep_shared_pick_objects() {
     let schema = json!({"type":"object","properties":{
         "has_pick":{"type":"boolean"},
-        "faces":{"type":"array","items":{"type":"object"},"x-solidcraft-selection":{"version":1,"accept":["face"]},
-            "x-solidcraft-visible-when":{"field":"has_pick","eq":true}}
+        "faces":{"type":"array","items":{"type":"object"},"x-orbe-selection":{"version":1,"accept":["face"]},
+            "x-orbe-visible-when":{"field":"has_pick","eq":true}}
     }});
     let values = json!({"has_pick":true,"faces":[{"type":"face","body":"Box","index":0,"point":[0,0,0]}]});
     assert_eq!(prepare_input(&schema, &values).unwrap(), values);
@@ -185,7 +185,7 @@ fn selection_alternatives_preserve_strict_schema_parity() {
         for (key, annotated, selection) in [("targets", false, true), ("faces", true, true), ("records", false, false)] {
             let mut property = json!({alternative:[{"type":"array","items":{"type":"object"}}]});
             if annotated {
-                property["x-solidcraft-selection"] = json!({"version":1,"accept":["face"]});
+                property["x-orbe-selection"] = json!({"version":1,"accept":["face"]});
             }
             let schema = json!({"type":"object","properties":{key:property}});
             let value = json!({key:[{"type":"face","body":"Box","index":0,"point":[0,0,0]}]});
@@ -205,8 +205,8 @@ fn selection_alternatives_preserve_strict_schema_parity() {
 fn filtered_selection_options_keep_the_enclosing_annotation() {
     let schema = json!({"type":"object","properties":{
         "enabled":{"type":"boolean"},
-        "picks":{"x-solidcraft-selection":{"version":1,"accept":["body"]},"oneOf":[{
-            "type":"array","items":{"type":"object"},"x-solidcraft-when":{"field":"enabled","eq":true}
+        "picks":{"x-orbe-selection":{"version":1,"accept":["body"]},"oneOf":[{
+            "type":"array","items":{"type":"object"},"x-orbe-when":{"field":"enabled","eq":true}
         }]}
     }});
     assert!(check_input(&schema, &json!({"enabled":true,"picks":[{"type":"body","name":"Box"}]})).is_ok());
@@ -222,16 +222,16 @@ fn conditional_composition_preserves_selection_context_across_scopes() {
         for (key, annotated, selection) in [("targets", false, true), ("faces", true, true), ("records", false, false)] {
             let mut picks = json!({alternative:[{"type":"array","items":{"type":"object"}}]});
             if annotated {
-                picks["x-solidcraft-selection"] = json!({"version":1,"accept":["face"]});
+                picks["x-orbe-selection"] = json!({"version":1,"accept":["face"]});
             }
             let mut schema = json!({"type":"object","additionalProperties":true,"properties":{
                 "gate":{"type":"boolean"},
-                "mode":{"type":"boolean","x-solidcraft-visible-when":{"field":"gate","eq":true}},
+                "mode":{"type":"boolean","x-orbe-visible-when":{"field":"gate","eq":true}},
                 key:picks
             }});
             schema[alternative] = json!([{"additionalProperties":true,"required":["secret"],"properties":{
                 "mode":{"type":"boolean"},
-                "secret":{"type":"integer","x-solidcraft-visible-when":{"field":"mode","eq":true}}
+                "secret":{"type":"integer","x-orbe-visible-when":{"field":"mode","eq":true}}
             }}]);
             let values = json!({"gate":false,"mode":true,"secret":"hidden",key:[{"type":"face","body":"Box","index":0,"point":[0,0,0]}]});
             assert_eq!(check_input(&schema, &values).is_ok(), selection, "{key}/{alternative}");
@@ -275,8 +275,8 @@ fn metadata_normalization_and_legacy_entries() {
 
 #[test]
 fn entry_images_share_bounded_paths_and_sources() {
-    let schema = json!({"type":"object", "x-solidcraft-icon":"entry.svg", "properties":{
-        "series":{"oneOf":[{"const":"a","x-solidcraft-icon":"icons/a.svg"},{"const":"b","x-solidcraft-icon":7}]}
+    let schema = json!({"type":"object", "x-orbe-icon":"entry.svg", "properties":{
+        "series":{"oneOf":[{"const":"a","x-orbe-icon":"icons/a.svg"},{"const":"b","x-orbe-icon":7}]}
     }});
     assert_eq!(images::referenced(&schema), ["entry.svg", "icons/a.svg"]);
     assert_eq!(images::annotations(&schema).len(), 3, "lint also sees non-string annotations");
@@ -383,9 +383,9 @@ fn ribbon_groups_refuse_hostile_labels_icons_and_malformed_fields() {
 fn declared_property_order_survives_manifest_and_entry_round_trips() {
     let bytes = br#"{"id":"sample","name":"Sample","version":"1","capabilities":["commands@0.1"],"runtime":{
         "module":"plugin.wasm","commands":[],"entries":[{"name":"make","input_schema":{
-            "type":"object","x-solidcraft-field-order":"declared","required":["alpha","zeta"],"properties":{
+            "type":"object","x-orbe-field-order":"declared","required":["alpha","zeta"],"properties":{
                 "zeta":{"type":"number","default":1.5},
-                "extra":{"type":"number","default":2,"x-solidcraft-visible-when":{"field":"mode","eq":true}},
+                "extra":{"type":"number","default":2,"x-orbe-visible-when":{"field":"mode","eq":true}},
                 "mode":{"type":"boolean","default":false},
                 "alpha":{"type":"object","properties":{
                     "z/n~":{"type":"array","items":{"type":"object","properties":{
@@ -428,8 +428,8 @@ fn hook_schema() -> Value {
     json!({"type":"object","required":["width"],"properties":{
         "mode":{"type":"boolean","default":false},
         "width":{"type":"number","minimum":1},
-        "locked":{"type":"number","x-solidcraft-visible-when":{"field":"mode","eq":false},"x-solidcraft-enabled-when":{"field":"mode","eq":false}},
-        "size":{"type":"string","oneOf":[{"const":"small","x-solidcraft-when":{"field":"mode","eq":false}},{"const":"large"}]}
+        "locked":{"type":"number","x-orbe-visible-when":{"field":"mode","eq":false},"x-orbe-enabled-when":{"field":"mode","eq":false}},
+        "size":{"type":"string","oneOf":[{"const":"small","x-orbe-when":{"field":"mode","eq":false}},{"const":"large"}]}
     }})
 }
 
@@ -473,7 +473,7 @@ fn dialog_hook_defaults_and_narrowed_choices_share_input_validation() {
 fn dialog_hook_computed_controllers_recheck_declarative_defaults() {
     let schema = json!({"type":"object","properties":{
         "mode":{"type":"boolean","default":false},
-        "width":{"type":"number","default":3,"x-solidcraft-defaults":[{"when":{"field":"mode","eq":true},"value":6}]}
+        "width":{"type":"number","default":3,"x-orbe-defaults":[{"when":{"field":"mode","eq":true},"value":6}]}
     }});
     let reply = r#"{"mode":{"value":true}}"#;
     let update = dialog::apply(&schema, &json!({}), &BTreeSet::new(), Some(reply), true).unwrap();
@@ -624,13 +624,13 @@ fn field_order_annotation_only_accepts_declared() {
     let mut value = manifest();
     value["runtime"]["entries"] = json!([{"name":"make","input_schema":{"type":"object"}}]);
     assert!(parse(&value).is_ok(), "the annotation is optional");
-    value["runtime"]["entries"][0]["input_schema"]["x-solidcraft-field-order"] = json!("declared");
+    value["runtime"]["entries"][0]["input_schema"]["x-orbe-field-order"] = json!("declared");
     assert!(parse(&value).is_ok(), "declared order is an explicit opt-in");
     for order in [json!("alphabetical"), json!("Declared"), json!(""), json!(true), json!(3), Value::Null, json!(["declared"]), json!({})] {
-        value["runtime"]["entries"][0]["input_schema"]["x-solidcraft-field-order"] = order.clone();
+        value["runtime"]["entries"][0]["input_schema"]["x-orbe-field-order"] = order.clone();
         assert!(
             matches!(parse(&value), Err(HostError::InvalidManifest { field, reason })
-                if field == "runtime.entries.make.input_schema.x-solidcraft-field-order" && reason.contains("\"declared\"")),
+                if field == "runtime.entries.make.input_schema.x-orbe-field-order" && reason.contains("\"declared\"")),
             "invalid field-order annotation: {order}"
         );
     }
@@ -823,17 +823,17 @@ fn dialog_layout_annotations_are_checked_at_load() {
         value["runtime"]["entries"] = json!([{"name":"make","input_schema":schema}]);
         parse(&value)
     };
-    let ok = json!({"x-solidcraft-section":"Size","x-solidcraft-unit-from":"units","x-solidcraft-help":"https://example.com/size"});
-    let entry = with(json!({"x-solidcraft-sections":"collapsible"}), ok).unwrap().runtime.unwrap().entries.remove(0);
-    assert_eq!(entry.input_schema["properties"]["width"]["x-solidcraft-unit-from"], "units", "annotations reach the dialog unchanged");
-    assert!(with(json!({}), json!({"x-solidcraft-section":""})).is_ok(), "an empty heading is a divider");
+    let ok = json!({"x-orbe-section":"Size","x-orbe-unit-from":"units","x-orbe-help":"https://example.com/size"});
+    let entry = with(json!({"x-orbe-sections":"collapsible"}), ok).unwrap().runtime.unwrap().entries.remove(0);
+    assert_eq!(entry.input_schema["properties"]["width"]["x-orbe-unit-from"], "units", "annotations reach the dialog unchanged");
+    assert!(with(json!({}), json!({"x-orbe-section":""})).is_ok(), "an empty heading is a divider");
     let refused =
         |root: Value, extra: Value, key: &str| matches!(with(root, extra), Err(HostError::InvalidManifest { field, .. }) if field.ends_with(key));
-    assert!(refused(json!({"x-solidcraft-sections":"tabs"}), json!({}), "x-solidcraft-sections"));
-    assert!(refused(json!({}), json!({"x-solidcraft-section":7}), "x-solidcraft-section"));
-    assert!(refused(json!({}), json!({"x-solidcraft-section":"x".repeat(81)}), "x-solidcraft-section"));
+    assert!(refused(json!({"x-orbe-sections":"tabs"}), json!({}), "x-orbe-sections"));
+    assert!(refused(json!({}), json!({"x-orbe-section":7}), "x-orbe-section"));
+    assert!(refused(json!({}), json!({"x-orbe-section":"x".repeat(81)}), "x-orbe-section"));
     for source in [json!("missing"), json!("width"), json!(1)] {
-        assert!(refused(json!({}), json!({"x-solidcraft-unit-from":source}), "x-solidcraft-unit-from"), "{source}");
+        assert!(refused(json!({}), json!({"x-orbe-unit-from":source}), "x-orbe-unit-from"), "{source}");
     }
     for url in ["https://example.com/docs#x", "https://docs.example.com:8443/a?b=1"] {
         assert!(layout::help_url(url), "{url}");
@@ -851,7 +851,7 @@ fn dialog_layout_annotations_are_checked_at_load() {
         "https://example.com/a b",
         "javascript:alert(1)",
     ] {
-        assert!(refused(json!({}), json!({"x-solidcraft-help":url}), "x-solidcraft-help"), "{url}");
+        assert!(refused(json!({}), json!({"x-orbe-help":url}), "x-orbe-help"), "{url}");
     }
 }
 
@@ -1160,9 +1160,9 @@ fn capabilities_are_checked_at_load_with_plain_refusals() {
     assert!(parse_manifest(br#"{"id":"sample","name":"Sample","version":"1"}"#, "sample").is_ok());
     // A plugin from before capabilities is told what it was built for, not a parse error.
     let mut old = manifest();
-    old["runtime"]["api"] = json!("solidcraft:plugin@1.0.0");
+    old["runtime"]["api"] = json!("orbe:plugin@1.0.0");
     let refusal = parse_manifest(old.to_string().as_bytes(), "sample").unwrap_err().to_string();
-    assert!(refusal.contains("was built for solidcraft:plugin@1.0.0") && refusal.contains("craft:plugin@0.2.0"), "{refusal}");
+    assert!(refusal.contains("was built for orbe:plugin@1.0.0") && refusal.contains("craft:plugin@0.2.0"), "{refusal}");
     // Sensitive command groups are named, bounded requests.
     let mut groups = manifest();
     groups["runtime"]["permissions"] = json!({"command_groups":["file","doc"]});
@@ -1182,13 +1182,13 @@ fn minimum_host_version_is_checked_before_fields_capabilities_and_legacy_api() {
     ] {
         let mut future = value.clone();
         change(&mut future);
-        let refusal = parse_manifest_for_version(future.to_string().as_bytes(), "sample", "SolidCraft", "2.0.9").unwrap_err();
+        let refusal = parse_manifest_for_version(future.to_string().as_bytes(), "sample", "OrbeCad", "2.0.9").unwrap_err();
         assert!(matches!(&refusal, HostError::InvalidManifest { field, .. } if field == "min_host_version"));
         let message = refusal.to_string();
-        assert!(message.contains("SolidCraft 2.1.0") && message.contains("SolidCraft is 2.0.9"), "{message}");
+        assert!(message.contains("OrbeCad 2.1.0") && message.contains("OrbeCad is 2.0.9"), "{message}");
         assert!(!message.contains("future_field") && !message.contains("future@") && !message.contains("future:plugin"), "{message}");
     }
-    assert!(parse_manifest_for_version(value.to_string().as_bytes(), "sample", "SolidCraft", "2.1.0").is_ok());
+    assert!(parse_manifest_for_version(value.to_string().as_bytes(), "sample", "OrbeCad", "2.1.0").is_ok());
     value["min_host_version"] = json!(env!("CARGO_PKG_VERSION"));
     assert!(parse(&value).is_ok(), "the default parser uses the crate's host version");
 }
@@ -1210,7 +1210,7 @@ fn minimum_host_versions_use_semantic_version_precedence() {
     ] {
         let mut value = manifest();
         value["min_host_version"] = json!(minimum);
-        let parsed = parse_manifest_for_version(value.to_string().as_bytes(), "sample", "SolidCraft", current);
+        let parsed = parse_manifest_for_version(value.to_string().as_bytes(), "sample", "OrbeCad", current);
         assert_eq!(parsed.is_ok(), supported, "minimum {minimum}, current {current}: {parsed:?}");
         if supported {
             assert_eq!(parsed.unwrap().min_host_version.as_deref(), Some(minimum));
@@ -1241,7 +1241,7 @@ fn minimum_host_version_requires_a_complete_semantic_version_string() {
         let mut value = manifest();
         value["min_host_version"] = minimum.clone();
         value["unknown_field"] = json!(true);
-        let parsed = parse_manifest_for_version(value.to_string().as_bytes(), "sample", "SolidCraft", "2.0.0");
+        let parsed = parse_manifest_for_version(value.to_string().as_bytes(), "sample", "OrbeCad", "2.0.0");
         assert!(matches!(parsed, Err(HostError::InvalidManifest { field, .. }) if field == "min_host_version"), "{minimum}");
     }
 }
@@ -1582,7 +1582,7 @@ fn a_loss_report_is_bounded_printable_text() {
 
 #[test]
 fn font_annotation_is_a_string_hint_and_does_not_restrict_input() {
-    let property = json!({"type":"string","x-solidcraft-font":true});
+    let property = json!({"type":"string","x-orbe-font":true});
     let mut value = manifest();
     value["runtime"]["entries"] = json!([{"name":"make","input_schema":{"type":"object","properties":{"font":property}}}]);
     let entry = parse(&value).unwrap().runtime.unwrap().entries.remove(0);
@@ -1592,10 +1592,10 @@ fn font_annotation_is_a_string_hint_and_does_not_restrict_input() {
     }
     assert!(check_input(&entry.input_schema, &json!({"font":17})).is_err());
     for property in [
-        json!({"type":"number","x-solidcraft-font":true}),
-        json!({"type":"string","x-solidcraft-font":"true"}),
-        json!({"type":"string","x-solidcraft-font":false}),
-        json!({"type":"string","x-solidcraft-font":{}}),
+        json!({"type":"number","x-orbe-font":true}),
+        json!({"type":"string","x-orbe-font":"true"}),
+        json!({"type":"string","x-orbe-font":false}),
+        json!({"type":"string","x-orbe-font":{}}),
     ] {
         value["runtime"]["entries"][0]["input_schema"]["properties"]["font"] = property;
         assert!(parse(&value).is_err(), "malformed font hint must be rejected");
@@ -1650,10 +1650,10 @@ fn entry_arguments_are_checked_as_strictly_as_app_commands() {
 fn conditional_inputs_hide_required_fields_and_reject_filtered_choices() {
     let schema = json!({"type":"object","required":["shelves"],"properties":{
         "storage":{"type":"string","enum":["shelves","drawers"]},
-        "shelves":{"type":"integer","x-solidcraft-visible-when":{"field":"storage","eq":"shelves"}},
+        "shelves":{"type":"integer","x-orbe-visible-when":{"field":"storage","eq":"shelves"}},
         "size":{"type":"string","oneOf":[
-            {"const":"small","x-solidcraft-when":{"field":"storage","eq":"shelves"}},
-            {"const":"large","x-solidcraft-when":{"not":{"field":"storage","in":["shelves"]}}}]}
+            {"const":"small","x-orbe-when":{"field":"storage","eq":"shelves"}},
+            {"const":"large","x-orbe-when":{"not":{"field":"storage","in":["shelves"]}}}]}
     }});
     assert_eq!(check_input(&schema, &json!({"storage":"drawers","size":"large"})), Ok(()));
     assert!(matches!(check_input(&schema, &json!({"storage":"shelves"})), Err(HostError::InvalidInput { field, .. }) if field == "params.shelves"));
@@ -1669,11 +1669,11 @@ fn plain_object_scopes_skip_the_conditional_property_limit() {
     value["runtime"]["entries"] = json!([{"name":"make","input_schema":{"type":"object","properties":properties}}]);
     assert!(parse(&value).is_ok(), "plain schemas keep their existing limits");
     properties["p2"] = json!({"type":"object","properties":{
-        "mode":{"type":"boolean"},"count":{"type":"integer","x-solidcraft-visible-when":{"field":"mode","eq":true}}
+        "mode":{"type":"boolean"},"count":{"type":"integer","x-orbe-visible-when":{"field":"mode","eq":true}}
     }});
     value["runtime"]["entries"][0]["input_schema"]["properties"] = json!(properties);
     assert!(parse(&value).is_ok(), "nested annotations do not limit the unannotated parent scope");
-    properties["p1"]["x-solidcraft-visible-when"] = json!({"field":"p0","eq":true});
+    properties["p1"]["x-orbe-visible-when"] = json!({"field":"p0","eq":true});
     value["runtime"]["entries"][0]["input_schema"]["properties"] = json!(properties);
     assert!(matches!(parse(&value), Err(HostError::InvalidManifest { field, .. }) if field == "input_schema.properties"));
     properties.remove("p1024");
@@ -1685,13 +1685,13 @@ fn plain_object_scopes_skip_the_conditional_property_limit() {
 fn conditional_preparation_projects_applicable_composition_branches() {
     let branch = json!({"properties":{
         "mode":{"type":"boolean"},
-        "secret":{"type":"integer","x-solidcraft-visible-when":{"field":"mode","eq":true}},
-        "kept":{"type":"integer","x-solidcraft-enabled-when":{"field":"mode","eq":true}},
+        "secret":{"type":"integer","x-orbe-visible-when":{"field":"mode","eq":true}},
+        "kept":{"type":"integer","x-orbe-enabled-when":{"field":"mode","eq":true}},
         "rows":{"type":"array","items":{"type":"object","properties":{
-            "mode":{"type":"boolean"},"secret":{"type":"integer","x-solidcraft-visible-when":{"field":"mode","eq":true}}
+            "mode":{"type":"boolean"},"secret":{"type":"integer","x-orbe-visible-when":{"field":"mode","eq":true}}
         }}},
         "nested":{"type":"object","properties":{
-            "mode":{"type":"boolean"},"secret":{"type":"integer","x-solidcraft-visible-when":{"field":"mode","eq":true}}
+            "mode":{"type":"boolean"},"secret":{"type":"integer","x-orbe-visible-when":{"field":"mode","eq":true}}
         }}
     }});
     for keyword in ["oneOf", "anyOf"] {
@@ -1711,7 +1711,7 @@ fn conditional_preparation_projects_applicable_composition_branches() {
         assert_eq!(prepare_input(&schema, &json!({"kind":"private","mode":false,"secret":"hidden"})), Ok(json!({"kind":"private","mode":false})));
         assert_eq!(prepare_input(&schema, &json!({"kind":"public","secret":"kept"})), Ok(json!({"kind":"public","secret":"kept"})));
         // Choose the branch before an enclosing scope hides its discriminator.
-        schema["properties"] = json!({"mode":{"type":"boolean"},"kind":{"type":"string","x-solidcraft-visible-when":{"field":"mode","eq":true}}});
+        schema["properties"] = json!({"mode":{"type":"boolean"},"kind":{"type":"string","x-orbe-visible-when":{"field":"mode","eq":true}}});
         assert_eq!(prepare_input(&schema, &json!({"kind":"private","mode":false,"secret":"hidden"})), Ok(json!({"mode":false})));
     }
 }
@@ -1720,8 +1720,8 @@ fn conditional_preparation_projects_applicable_composition_branches() {
 fn conditional_composition_shares_hidden_controllers_across_scopes() {
     for keyword in ["oneOf", "anyOf"] {
         for reverse in [false, true] {
-            let controller = json!({"gate":{"type":"boolean"},"mode":{"type":"boolean","x-solidcraft-visible-when":{"field":"gate","eq":true}}});
-            let dependent = json!({"mode":{"type":"boolean"},"secret":{"type":"integer","x-solidcraft-visible-when":{"field":"mode","eq":true}}});
+            let controller = json!({"gate":{"type":"boolean"},"mode":{"type":"boolean","x-orbe-visible-when":{"field":"gate","eq":true}}});
+            let dependent = json!({"mode":{"type":"boolean"},"secret":{"type":"integer","x-orbe-visible-when":{"field":"mode","eq":true}}});
             let (outer, inner) = if reverse { (dependent, controller) } else { (controller, dependent) };
             let mut schema = json!({"type":"object","additionalProperties":true,"properties":outer});
             schema[keyword] = json!([{"additionalProperties":true,"properties":inner}]);
@@ -1738,10 +1738,10 @@ fn conditional_composition_shares_hidden_controllers_across_scopes() {
             assert!(check_input(&schema, &json!({"gate":true,"mode":true})).is_err());
             let properties = if reverse { &mut schema["properties"] } else { &mut schema[keyword][0]["properties"] };
             properties["choice"] = json!({"type":"string","oneOf":[
-                {"const":"shown","x-solidcraft-when":{"field":"mode","eq":true}},
-                {"const":"hidden","x-solidcraft-when":{"not":{"field":"mode","eq":true}}}
+                {"const":"shown","x-orbe-when":{"field":"mode","eq":true}},
+                {"const":"hidden","x-orbe-when":{"not":{"field":"mode","eq":true}}}
             ]});
-            properties["inverted"] = json!({"type":"integer","x-solidcraft-visible-when":{"not":{"field":"mode","eq":true}}});
+            properties["inverted"] = json!({"type":"integer","x-orbe-visible-when":{"not":{"field":"mode","eq":true}}});
             assert!(
                 matches!(check_input(&schema, &json!({"gate":false,"mode":true,"choice":"shown"})), Err(HostError::InvalidInput { field, .. }) if field == "params.choice")
             );
@@ -1770,10 +1770,10 @@ fn conditional_composition_shares_hidden_controllers_across_scopes() {
 #[test]
 fn conditional_composition_rejects_cross_scope_visibility_cycles_at_load() {
     let outer = json!({"type":"object","properties":{
-        "a":{"type":"boolean","x-solidcraft-visible-when":{"field":"b","eq":true}},"b":{"type":"boolean"}
+        "a":{"type":"boolean","x-orbe-visible-when":{"field":"b","eq":true}},"b":{"type":"boolean"}
     }});
     let inner = json!({"type":"object","properties":{
-        "a":{"type":"boolean"},"b":{"type":"boolean","x-solidcraft-visible-when":{"field":"a","eq":true}}
+        "a":{"type":"boolean"},"b":{"type":"boolean","x-orbe-visible-when":{"field":"a","eq":true}}
     }});
     for keyword in ["oneOf", "anyOf"] {
         let mut schema = outer.clone();
@@ -1806,7 +1806,7 @@ fn conditional_composition_keeps_exclusive_visibility_graphs_separate() {
             let mut branch = json!({"type":"object","required":["kind"],"properties":{
                 "kind":{"type":"string","const":kind},"a":{"type":"boolean"},"b":{"type":"boolean"}
             }});
-            branch["properties"][dependent]["x-solidcraft-visible-when"] = json!({"field":controller,"eq":true});
+            branch["properties"][dependent]["x-orbe-visible-when"] = json!({"field":controller,"eq":true});
             branch
         })
         .collect();
@@ -1821,7 +1821,7 @@ fn conditional_composition_keeps_exclusive_visibility_graphs_separate() {
 
 #[test]
 fn conditional_composition_rejects_ambiguous_branches_at_their_manifest_location() {
-    let branch = json!({"properties":{"mode":{"type":"boolean"},"secret":{"type":"integer","x-solidcraft-visible-when":{"field":"mode","eq":true}}}});
+    let branch = json!({"properties":{"mode":{"type":"boolean"},"secret":{"type":"integer","x-orbe-visible-when":{"field":"mode","eq":true}}}});
     for keyword in ["oneOf", "anyOf", "allOf"] {
         let mut nested = json!({"type":"object"});
         nested[keyword] = if keyword == "allOf" { json!([branch]) } else { json!([branch, {}]) };
@@ -1861,12 +1861,12 @@ fn conditional_composition_rejects_ambiguous_branches_at_their_manifest_location
 #[test]
 fn conditional_schemas_reject_missing_non_scalar_impossible_and_cyclic_references() {
     for properties in [
-        json!({"a":{"type":"number","x-solidcraft-visible-when":{"field":"missing","eq":true}}}),
-        json!({"a":{"type":"array"},"b":{"type":"number","x-solidcraft-enabled-when":{"field":"a","eq":[]}}}),
-        json!({"a":{"type":"string","enum":["yes"]},"b":{"type":"number","x-solidcraft-defaults":[{"when":{"field":"a","eq":"no"},"value":1}]}}),
-        json!({"a":{"type":"string","oneOf":[{"const":"yes"}]},"b":{"type":"string","oneOf":[{"const":"ok","x-solidcraft-when":{"field":"a","eq":"no"}}]}}),
-        json!({"a":{"type":"boolean"},"b":{"type":"number","x-solidcraft-visible-when":{"field":"a","eq":"true"}}}),
-        json!({"a":{"type":"boolean","x-solidcraft-visible-when":{"field":"b","eq":true}},"b":{"type":"boolean","x-solidcraft-enabled-when":{"field":"a","eq":true}}}),
+        json!({"a":{"type":"number","x-orbe-visible-when":{"field":"missing","eq":true}}}),
+        json!({"a":{"type":"array"},"b":{"type":"number","x-orbe-enabled-when":{"field":"a","eq":[]}}}),
+        json!({"a":{"type":"string","enum":["yes"]},"b":{"type":"number","x-orbe-defaults":[{"when":{"field":"a","eq":"no"},"value":1}]}}),
+        json!({"a":{"type":"string","oneOf":[{"const":"yes"}]},"b":{"type":"string","oneOf":[{"const":"ok","x-orbe-when":{"field":"a","eq":"no"}}]}}),
+        json!({"a":{"type":"boolean"},"b":{"type":"number","x-orbe-visible-when":{"field":"a","eq":"true"}}}),
+        json!({"a":{"type":"boolean","x-orbe-visible-when":{"field":"b","eq":true}},"b":{"type":"boolean","x-orbe-enabled-when":{"field":"a","eq":true}}}),
     ] {
         let mut manifest = manifest();
         manifest["runtime"]["entries"] = json!([{"name":"make","input_schema":{"type":"object","properties":properties}}]);
@@ -1878,9 +1878,9 @@ fn conditional_schemas_reject_missing_non_scalar_impossible_and_cyclic_reference
 fn conditional_inputs_omit_hidden_values_and_keep_disabled_values_in_dependency_order() {
     let schema = json!({"type":"object","required":["count"],"properties":{
         "mode":{"type":"string","enum":["a","b"]},
-        "child":{"type":"boolean","x-solidcraft-visible-when":{"field":"mode","eq":"a"}},
-        "count":{"type":"integer","x-solidcraft-visible-when":{"all":[{"field":"child","eq":true},{"any":[{"field":"mode","in":["a"]}]}]}},
-        "disabled":{"type":"integer","x-solidcraft-enabled-when":{"field":"mode","eq":"a"}}
+        "child":{"type":"boolean","x-orbe-visible-when":{"field":"mode","eq":"a"}},
+        "count":{"type":"integer","x-orbe-visible-when":{"all":[{"field":"child","eq":true},{"any":[{"field":"mode","in":["a"]}]}]}},
+        "disabled":{"type":"integer","x-orbe-enabled-when":{"field":"mode","eq":"a"}}
     }});
     assert_eq!(prepare_input(&schema, &json!({"mode":"b","child":true,"count":"ignored","disabled":6})), Ok(json!({"mode":"b","disabled":6})));
     assert!(matches!(check_input(&schema, &json!({"mode":"a","child":true})), Err(HostError::InvalidInput { field, .. }) if field == "params.count"));
@@ -1900,21 +1900,21 @@ fn conditional_schema_grammar_literals_defaults_and_work_are_bounded() {
         json!({"field":"control","eq":1,"in":[1]}),
         json!({"unknown":[]}),
     ] {
-        let schema = json!({"type":"object","properties":{"control":property,"value":{"type":"number","x-solidcraft-visible-when":condition}}});
+        let schema = json!({"type":"object","properties":{"control":property,"value":{"type":"number","x-orbe-visible-when":condition}}});
         assert!(conditions::validate_conditions(&schema).is_err(), "{condition}");
     }
     for defaults in [json!({}), json!([{"when":{"field":"control","eq":1},"value":"bad"}]), json!([{"when":{"field":"control","eq":1}}])] {
-        let schema = json!({"type":"object","properties":{"control":property,"value":{"type":"number","x-solidcraft-defaults":defaults}}});
+        let schema = json!({"type":"object","properties":{"control":property,"value":{"type":"number","x-orbe-defaults":defaults}}});
         assert!(conditions::validate_conditions(&schema).is_err());
     }
     let mut condition = json!({"field":"control","eq":1});
     for _ in 0..40 {
         condition = json!({"not":condition});
     }
-    let schema = json!({"type":"object","properties":{"control":property,"value":{"type":"number","x-solidcraft-visible-when":condition}}});
+    let schema = json!({"type":"object","properties":{"control":property,"value":{"type":"number","x-orbe-visible-when":condition}}});
     assert!(conditions::validate_conditions(&schema).is_err());
     let condition = json!({"all":vec![json!({"field":"control","eq":1});4097]});
-    let schema = json!({"type":"object","properties":{"control":property,"value":{"type":"number","x-solidcraft-visible-when":condition}}});
+    let schema = json!({"type":"object","properties":{"control":property,"value":{"type":"number","x-orbe-visible-when":condition}}});
     assert!(conditions::validate_conditions(&schema).is_err());
 }
 
@@ -1922,7 +1922,7 @@ fn conditional_schema_grammar_literals_defaults_and_work_are_bounded() {
 fn conditional_numeric_values_match_gui_numbers_without_rounding_large_integers() {
     let schema = json!({"type":"object","required":["count"],"properties":{
         "mode":{"type":"number","enum":[1,9007199254740992_u64,9007199254740993_u64]},
-        "count":{"type":"integer","x-solidcraft-visible-when":{"field":"mode","in":[1,9007199254740993_u64]}}
+        "count":{"type":"integer","x-orbe-visible-when":{"field":"mode","in":[1,9007199254740993_u64]}}
     }});
     assert!(matches!(check_input(&schema, &json!({"mode":1.0})), Err(HostError::InvalidInput { field, .. }) if field == "params.count"));
     assert_eq!(check_input(&schema, &json!({"mode":9007199254740992.0_f64})), Ok(()));
@@ -1935,7 +1935,7 @@ fn conditional_numeric_values_match_gui_numbers_without_rounding_large_integers(
 fn conditional_preparation_preserves_nested_objects_and_bounds_unconstrained_input_depth() {
     let schema = json!({"type":"object","properties":{
         "nested":{"type":"object","required":["count"],"properties":{
-            "enabled":{"type":"boolean"},"count":{"type":"number","x-solidcraft-visible-when":{"field":"enabled","eq":true}}
+            "enabled":{"type":"boolean"},"count":{"type":"number","x-orbe-visible-when":{"field":"enabled","eq":true}}
         }},
         "composition":{"type":"object","properties":{"a":{},"b":{}},"oneOf":[{"properties":{"a":{"type":"integer"}}}]}
     }});
@@ -2015,14 +2015,14 @@ fn slot_declarations_support_custom_labels_and_model_group_flags() {
 fn file_conditions_are_typed_host_facts_and_cannot_be_spoofed_by_options() {
     let schema = json!({"type":"object","required":["parts"],"properties":{
         "extension":{"type":"string"},
-        "parts":{"type":"integer","minimum":1,"x-solidcraft-visible-when":{"all":[
+        "parts":{"type":"integer","minimum":1,"x-orbe-visible-when":{"all":[
             {"file":"extension","in":["asm","assembly"]},
             {"file":"format","eq":"sample.convert"},
             {"not":{"file":"size","eq":0}}
         ]}},
         "mode":{"type":"string","oneOf":[
-            {"const":"part"}, {"const":"assembly","x-solidcraft-when":{"file":"extension","eq":"asm"}}
-        ],"x-solidcraft-defaults":[{"when":{"file":"name","eq":"parts.asm"},"value":"assembly"}]}
+            {"const":"part"}, {"const":"assembly","x-orbe-when":{"file":"extension","eq":"asm"}}
+        ],"x-orbe-defaults":[{"when":{"file":"name","eq":"parts.asm"},"value":"assembly"}]}
     }});
     let mut file = dialog::FileFacts { name: "parts.asm".into(), extension: "asm".into(), size: 24, format: "sample.convert".into(), generation: 1 };
     conditions::validate_conditions(&schema).unwrap();
@@ -2041,7 +2041,7 @@ fn file_conditions_are_typed_host_facts_and_cannot_be_spoofed_by_options() {
         json!({"file":"generation","eq":1}),
         json!({"file":"name","eq":"x","field":"parts"}),
     ] {
-        let bad = json!({"type":"object","properties":{"part":{"type":"string","x-solidcraft-visible-when":condition}}});
+        let bad = json!({"type":"object","properties":{"part":{"type":"string","x-orbe-visible-when":condition}}});
         assert!(conditions::validate_conditions(&bad).is_err());
     }
 }
@@ -2063,7 +2063,7 @@ fn dialog_field_updates_are_bounded_and_preserve_types_conditions_and_directory_
         json!({"folder":{"format":"text"}}),
         json!({"folder":{"enum":["/etc"]}}),
         json!({"count":{"default":0}}),
-        json!({"part":{"oneOf":[{"const":"plate","x-solidcraft-when":{"all":[]}}]}}),
+        json!({"part":{"oneOf":[{"const":"plate","x-orbe-when":{"all":[]}}]}}),
         json!({"part":{"enum":[]}}),
         json!({"part":{"enum":[4]}}),
         json!({"part":{"description":"x".repeat(dialog::MAX_UPDATE_BYTES)}}),
@@ -2083,7 +2083,7 @@ fn dialog_field_updates_are_bounded_and_preserve_types_conditions_and_directory_
 
 #[test]
 fn folder_read_annotations_are_explicit_bounded_and_only_on_top_level_directories() {
-    let directory = json!({"type":"string","format":"directory","x-solidcraft-grant":"read"});
+    let directory = json!({"type":"string","format":"directory","x-orbe-grant":"read"});
     let schema = json!({"type":"object","properties":{"library":directory}});
     assert_eq!(directory_read_fields(&schema).unwrap(), BTreeSet::from(["library".into()]));
     let mut value = manifest();
@@ -2091,10 +2091,10 @@ fn folder_read_annotations_are_explicit_bounded_and_only_on_top_level_directorie
     value["runtime"]["entries"] = json!([{"name":"make","input_schema":schema}]);
     assert!(parse(&value).is_ok());
     for property in [
-        json!({"type":"string","format":"directory","x-solidcraft-grant":"write"}),
-        json!({"type":"string","x-solidcraft-grant":"read"}),
-        json!({"type":"integer","format":"directory","x-solidcraft-grant":"read"}),
-        json!({"type":"string","format":"directory","x-solidcraft-grant":true}),
+        json!({"type":"string","format":"directory","x-orbe-grant":"write"}),
+        json!({"type":"string","x-orbe-grant":"read"}),
+        json!({"type":"integer","format":"directory","x-orbe-grant":"read"}),
+        json!({"type":"string","format":"directory","x-orbe-grant":true}),
         json!({"type":"object","properties":{"nested":directory}}),
         json!({"type":"array","items":directory}),
     ] {
@@ -2109,7 +2109,7 @@ fn folder_read_annotations_are_explicit_bounded_and_only_on_top_level_directorie
 
 #[test]
 fn folder_read_annotations_under_other_schema_keywords_are_rejected_at_manifest_load() {
-    let directory = json!({"type":"string","format":"directory","x-solidcraft-grant":"read"});
+    let directory = json!({"type":"string","format":"directory","x-orbe-grant":"read"});
     let plain_directory = json!({"type":"string","format":"directory"});
     for keyword in ["additionalItems", "contains", "contentSchema", "dependencies", "propertyNames", "unevaluatedItems", "unevaluatedProperties"] {
         for top_level_grant in [false, true] {
@@ -2172,7 +2172,7 @@ fn declared_property_order_follows_shared_definitions_at_the_reference() {
             "size":{"type":"number","default":1}
         },
         "runtime":{"module":"plugin.wasm","commands":[],"entries":[{"name":"make","input_schema":{
-            "type":"object","x-solidcraft-field-order":"declared","properties":{
+            "type":"object","x-orbe-field-order":"declared","properties":{
                 "zeta":{"$ref":"#/$defs/size"},
                 "mid":{"$ref":"#/$defs/pair"},
                 "own":{"$ref":"#/$defs/pair","properties":{"y":{"type":"number"},"b":{"type":"number"}}},
@@ -2227,13 +2227,13 @@ fn theme_manifests_are_checked() {
 
 #[test]
 fn theme_files_must_be_theme_json() {
-    let good = br#"{"format":"solidcraft-theme/1","name":"Night","base":"dark"}"#;
+    let good = br#"{"format":"orbe-theme/1","name":"Night","base":"dark"}"#;
     assert!(theme::check_file("night", good).is_ok());
-    assert!(theme::check_file("night", br#"{"format":"solidcraft-theme/2","name":"Night"}"#).is_err());
-    assert!(theme::check_file("night", br#"{"format":"solidcraft-theme/1"}"#).is_err());
-    assert!(theme::check_file("night", br#"["solidcraft-theme/1"]"#).is_err());
+    assert!(theme::check_file("night", br#"{"format":"orbe-theme/2","name":"Night"}"#).is_err());
+    assert!(theme::check_file("night", br#"{"format":"orbe-theme/1"}"#).is_err());
+    assert!(theme::check_file("night", br#"["orbe-theme/1"]"#).is_err());
     assert!(theme::check_file("night", b"not json").is_err());
-    let big = format!(r#"{{"format":"solidcraft-theme/1","name":"N","pad":"{}"}}"#, "x".repeat(theme::MAX_THEME_BYTES));
+    let big = format!(r#"{{"format":"orbe-theme/1","name":"N","pad":"{}"}}"#, "x".repeat(theme::MAX_THEME_BYTES));
     assert!(matches!(theme::check_file("night", big.as_bytes()), Err(HostError::LimitExceeded { .. })));
 }
 

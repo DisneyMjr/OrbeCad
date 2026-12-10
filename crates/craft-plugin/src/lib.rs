@@ -256,7 +256,7 @@ pub fn capability_version(text: &str) -> Option<(u32, u32)> {
 }
 
 /// Checks a manifest's `capabilities` against [`CAPABILITIES`]. `app` names the host in the
-/// refusal ("update SolidCraft or the plugin").
+/// refusal ("update OrbeCad or the plugin").
 pub fn check_capabilities(requested: &[String], app: &str) -> Result<()> {
     check_capability_declarations(requested, &[])?;
     for capability in requested {
@@ -878,7 +878,7 @@ pub struct Manifest {
     /// Colour themes for the theme picker (`themes@0.1`); a plugin may ship themes and no runtime.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub themes: Vec<theme::ThemeDecl>,
-    /// Where newer versions are published. SolidCraft before 0.49 refuses the field.
+    /// Where newer versions are published. OrbeCad before 0.49 refuses the field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updates: Option<Updates>,
 }
@@ -1019,10 +1019,10 @@ impl RuntimeManifest {
             if !entry.input_schema.is_object() || entry.input_schema.get("type").and_then(Value::as_str) != Some("object") {
                 return Err(invalid(&field, "entry inputs must be an object schema"));
             }
-            if let Some(order) = entry.input_schema.get("x-solidcraft-field-order")
+            if let Some(order) = entry.input_schema.get("x-orbe-field-order")
                 && order.as_str() != Some("declared")
             {
-                return Err(invalid(format!("{field}.x-solidcraft-field-order"), "must be \"declared\" when present"));
+                return Err(invalid(format!("{field}.x-orbe-field-order"), "must be \"declared\" when present"));
             }
             layout::validate(&entry.input_schema, &field)?;
             validate_list_inputs(&entry.input_schema, &field)?;
@@ -1274,7 +1274,7 @@ pub fn directory_read_fields(schema: &Value) -> Result<BTreeSet<String>> {
     let mut pending = vec![schema];
     let mut annotated = false;
     while let Some(node) = pending.pop() {
-        if node.get("x-solidcraft-grant").is_some() {
+        if node.get("x-orbe-grant").is_some() {
             annotated = true;
             break;
         }
@@ -1301,13 +1301,13 @@ pub fn directory_read_fields(schema: &Value) -> Result<BTreeSet<String>> {
         if depth > 32 || *steps > 16384 {
             return Err(invalid(field, "folder annotations are nested too deeply or too numerous"));
         }
-        if let Some(grant) = schema.get("x-solidcraft-grant")
+        if let Some(grant) = schema.get("x-orbe-grant")
             && (!allowed
                 || grant.as_str() != Some("read")
                 || schema.get("type").and_then(Value::as_str) != Some("string")
                 || schema.get("format").and_then(Value::as_str) != Some("directory"))
         {
-            return Err(invalid(field, "x-solidcraft-grant must be read on a top-level string property with format directory"));
+            return Err(invalid(field, "x-orbe-grant must be read on a top-level string property with format directory"));
         }
         for &key in SCHEMA_MAPS {
             if let Some(properties) = schema.get(key).and_then(Value::as_object) {
@@ -1335,7 +1335,7 @@ pub fn directory_read_fields(schema: &Value) -> Result<BTreeSet<String>> {
         .and_then(Value::as_object)
         .into_iter()
         .flatten()
-        .filter(|(_, property)| property.get("x-solidcraft-grant").is_some())
+        .filter(|(_, property)| property.get("x-orbe-grant").is_some())
         .map(|(key, _)| key.clone())
         .collect();
     if fields.len() > 32 || fields.iter().any(|key| !plain(key, 128)) {
@@ -1548,7 +1548,7 @@ pub fn parse_manifest_for_version(text: &[u8], folder: &str, app: &str, host_ver
         if newer && !manifest.capabilities.iter().any(|capability| capability == "shaders@0.2") {
             return Err(invalid(
                 "capabilities",
-                "tints, shader settings, chosen pictures and state grids need \"shaders@0.2\"; update SolidCraft or the plugin",
+                "tints, shader settings, chosen pictures and state grids need \"shaders@0.2\"; update OrbeCad or the plugin",
             ));
         }
         shader::validate(&manifest.shaders)?;

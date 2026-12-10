@@ -1,5 +1,5 @@
 //! A trace of the operations a run makes on this crate's bodies, for the kernel rig's corpus
-//! (`solidcraft-cli kernel-cases --export`): each body taken from a record (its record), each
+//! (`orbe-cli kernel-cases --export`): each body taken from a record (its record), each
 //! operation (its name, its operand bodies, its parameters with every pick by points also given
 //! as the topology index it picked, and the bodies it made or why it failed), and each body
 //! written back as a record. A failed operation's event keeps its kernel call's stable code
@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
-use solidcore_record::brep as b;
+use orbecore_record::brep as b;
 
 use crate::sweeps::{Affine, Curve};
 use crate::{Brep, Result};
@@ -130,7 +130,7 @@ pub fn finish() -> Vec<Event> {
     CURRENT.try_with(|c| c.borrow_mut().take()).ok().flatten().map(|r| r.take()).unwrap_or_default()
 }
 
-/// The names of solidcore's upstream fixes this crate turns on: the fix set every traced
+/// The names of orbecore's upstream fixes this crate turns on: the fix set every traced
 /// operation ran with.
 pub fn fixes() -> Vec<&'static str> {
     crate::core::fixes().flags().filter(|&(_, on)| on).map(|(name, _)| name).collect()

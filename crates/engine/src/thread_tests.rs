@@ -1,11 +1,11 @@
 //! Modelled threads: the ISO metric profile cut along a helix, inside and outside,
 //! including fine pitches on large shafts and the sample flange.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::PI;
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 use crate::Session;
 
@@ -20,14 +20,14 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 /// measurement of its thousands of faces.
 fn volume(s: &mut Session, b: &str) -> f64 {
     let st = s.model.state();
-    st.body(b).map(|mb| mb.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap().measure().volume).unwrap_or(0.0)
+    st.body(b).map(|mb| mb.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-3)).unwrap().measure().volume).unwrap_or(0.0)
 }
 
 /// Inch fastener threads use the same command path as scripts/MCP, retain their callout and
 /// class, and round-trip the new form. All geometry is synthetic cylindrical stock.
 #[test]
 fn unified_shaft_threads_keep_their_size_class_and_form_after_reopen() {
-    use solidcraft_doc::thread_forms::ThreadForm;
+    use orbe_doc::thread_forms::ThreadForm;
     for check in [crate::schema::ParamCheck::Off, crate::schema::ParamCheck::Strict] {
         for (text, major, tpi) in
             [("1/4-20 UNC-2A", 6.35, 20.0), ("#10-32 UNF", 4.826, 32.0), ("0.25-32 UNEF-3A", 6.35, 32.0), ("3/8-20 UN-1A", 9.525, 20.0)]
@@ -52,7 +52,7 @@ fn unified_shaft_threads_keep_their_size_class_and_form_after_reopen() {
             let saved = s.doc.to_json();
             let value: Value = serde_json::from_str(&saved).unwrap();
             assert_eq!(value["features"].as_array().unwrap().last().unwrap()["form"], "unified");
-            assert_size(&Session::new(solidcraft_doc::Document::from_json(&saved).unwrap()));
+            assert_size(&Session::new(orbe_doc::Document::from_json(&saved).unwrap()));
         }
     }
 }
@@ -61,7 +61,7 @@ fn unified_shaft_threads_keep_their_size_class_and_form_after_reopen() {
 /// Opening it must not opt in; creating or explicitly editing that Thread records Unified.
 #[test]
 fn unified_threads_require_a_saved_form_but_new_and_edited_threads_record_it() {
-    use solidcraft_doc::thread_forms::ThreadForm;
+    use orbe_doc::thread_forms::ThreadForm;
     let mut s = Session::default();
     run(&mut s, "solid.cylinder", json!({"radius":3.175,"height":10}));
     let params = json!({"face":[3.175,0,5],"designation":"1/4-20 UNC"});
@@ -77,7 +77,7 @@ fn unified_threads_require_a_saved_form_but_new_and_edited_threads_record_it() {
         assert_eq!(state.threads[0].designation, "1/4-20 UNC");
         assert_eq!((state.threads[0].major_diameter, state.threads[0].pitch), (6.35, 1.27));
     };
-    assert_unified(&Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap()));
+    assert_unified(&Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap()));
 
     // Match the file before this change: no Thread form and no Unified pending-format marker.
     let mut legacy = saved;
@@ -87,7 +87,7 @@ fn unified_threads_require_a_saved_form_but_new_and_edited_threads_record_it() {
     if let Some(pending) = legacy.get_mut("format_pending").and_then(Value::as_array_mut) {
         pending.retain(|change| change.as_str() != Some("unified-thread-form"));
     }
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&legacy.to_string()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&legacy.to_string()).unwrap());
     let error = reopened.model.results.last().unwrap().error.as_deref().unwrap();
     assert!(error.contains("`1/4-20 UNC` is a unified designation, not metric"), "{error}");
     assert!(reopened.model.state().threads.is_empty());
@@ -95,7 +95,7 @@ fn unified_threads_require_a_saved_form_but_new_and_edited_threads_record_it() {
     // Other forms keep their historical inference from a designation with no stored form.
     let mut trapezoidal = legacy;
     trapezoidal["features"].as_array_mut().unwrap().last_mut().unwrap()["designation"] = json!("Tr6.35x1");
-    let trapezoidal = Session::new(solidcraft_doc::Document::from_json(&trapezoidal.to_string()).unwrap());
+    let trapezoidal = Session::new(orbe_doc::Document::from_json(&trapezoidal.to_string()).unwrap());
     assert!(trapezoidal.model.results.last().unwrap().error.is_none());
     assert_eq!(trapezoidal.model.state().threads[0].form, ThreadForm::Trapezoidal);
 
@@ -104,7 +104,7 @@ fn unified_threads_require_a_saved_form_but_new_and_edited_threads_record_it() {
     let saved = reopened.doc.to_json();
     let value: Value = serde_json::from_str(&saved).unwrap();
     assert_eq!(value["features"].as_array().unwrap().last().unwrap()["form"], "unified");
-    assert_unified(&Session::new(solidcraft_doc::Document::from_json(&saved).unwrap()));
+    assert_unified(&Session::new(orbe_doc::Document::from_json(&saved).unwrap()));
 }
 
 #[test]
@@ -122,7 +122,7 @@ fn unified_thread_takes_a_drilled_hole_and_refuses_the_wrong_side_class() {
     }
     for designation in ["1/4-20 UNC", "1/4-20 UNC-2B"] {
         for modeled in [false, true] {
-            let mut trial = Session::new(solidcraft_doc::Document::from_json(&before).unwrap());
+            let mut trial = Session::new(orbe_doc::Document::from_json(&before).unwrap());
             run(&mut trial, "solid.thread", json!({"face":[12.5527,10,5],"designation":designation,"modeled":modeled}));
             let state = trial.model.state();
             if modeled {
@@ -178,7 +178,7 @@ fn automatic_thread_sizing_stays_metric_until_unified_is_selected() {
 
 const SIZES: [(f64, f64); 9] = [(3.0, 0.5), (4.0, 0.7), (5.0, 0.8), (6.0, 1.0), (8.0, 1.25), (10.0, 1.5), (12.0, 1.75), (16.0, 2.0), (20.0, 2.5)];
 
-fn assert_tapped_depth(state: &solidcraft_doc::ModelState, entry: Vec3, inward: Vec3, offset: f64, depth: f64) {
+fn assert_tapped_depth(state: &orbe_doc::ModelState, entry: Vec3, inward: Vec3, offset: f64, depth: f64) {
     assert_eq!(state.threads.len(), 1);
     let thread = &state.threads[0];
     assert!(thread.internal);
@@ -201,14 +201,14 @@ fn tapped_thread_depth_keeps_reference_edge_placement_after_reopen() {
     let inward = Vec3::new(0.0, 0.0, -1.0);
     let entry = Vec3::new(10.0, 12.0, 12.0);
     assert_tapped_depth(&s.model.state(), entry, inward, 0.0, 3.0);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_tapped_depth(&reopened.model.state(), entry, inward, 0.0, 3.0);
-    let solidcraft_doc::FeatureKind::Hole { references, thread_depth, .. } = &reopened.doc.features.last().unwrap().kind else {
+    let orbe_doc::FeatureKind::Hole { references, thread_depth, .. } = &reopened.doc.features.last().unwrap().kind else {
         panic!("expected a referenced tapped hole");
     };
     assert_eq!(references.len(), 2);
     assert_eq!(thread_depth.as_ref().unwrap().to_string(), "3");
-    assert_eq!(reopened.model.state().bodies[0].body.classify_point(Vec3::new(10.0, 12.0, 10.0)).unwrap(), solidcraft_kernel::PointClass::Outside);
+    assert_eq!(reopened.model.state().bodies[0].body.classify_point(Vec3::new(10.0, 12.0, 10.0)).unwrap(), orbe_kernel::PointClass::Outside);
 }
 
 #[test]
@@ -230,8 +230,8 @@ fn tapped_thread_depth_is_independent_through_preview_redefine_undo_and_reload()
 
         // Version 29 never saved this field: its default remains the full wall.
         let mut legacy: Value = serde_json::from_str(&before).unwrap();
-        legacy["format"] = json!("solidcraft/29");
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&legacy.to_string()).unwrap());
+        legacy["format"] = json!("orbe/29");
+        let reopened = Session::new(orbe_doc::Document::from_json(&legacy.to_string()).unwrap());
         assert_tapped_depth(&reopened.model.state(), entry, inward, 0.0, full);
 
         params["thread_depth"] = json!(4);
@@ -243,7 +243,7 @@ fn tapped_thread_depth_is_independent_through_preview_redefine_undo_and_reload()
         assert_tapped_depth(&s.model.state(), entry, inward, 0.0, 4.0);
         assert!((volume(&mut s, "Plate") - physical_volume).abs() < 1e-6, "thread depth must not change the drill geometry");
         let saved = s.doc.to_json();
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
         assert_tapped_depth(&reopened.model.state(), entry, inward, 0.0, 4.0);
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(s.doc.to_json(), before);
@@ -309,7 +309,7 @@ fn tapped_thread_depth_rejects_invalid_or_excessive_values_atomically() {
 #[test]
 fn faceted_flange_thread_preserves_thin_crest_boundaries() {
     use crate::kernel;
-    use solidcore_record::{Plane, Vec2, Vec3};
+    use orbecore_record::{Plane, Vec2, Vec3};
 
     let mut s = Session::default();
     let sample = crate::sample::samples().into_iter().find(|s| s.name == "Bolted Flange").unwrap();
@@ -330,8 +330,8 @@ fn faceted_flange_thread_preserves_thin_crest_boundaries() {
     let groove = kernel::sweep_helix_mesh(&plane, &section, base, *cylinder.axis, pitch, (end - start) / pitch, 48).unwrap();
     let cut = kernel::faceted_boolean(body, &groove, kernel::BoolOp::Cut, pitch * 0.005).unwrap().unwrap();
     assert!(cut.validity().is_empty(), "{:?}", cut.validity());
-    let before = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap().measure().volume;
-    let after = cut.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap().measure().volume;
+    let before = body.mesh(&orbe_kernel::MeshTolerance::chord(0.001)).unwrap().measure().volume;
+    let after = cut.mesh(&orbe_kernel::MeshTolerance::chord(0.001)).unwrap().measure().volume;
     assert!(before - after > 700.0 && before - after < 1800.0, "removed {}", before - after);
 }
 
@@ -665,7 +665,7 @@ fn fillet_beside_a_modelled_thread_finishes() {
 /// The SMLib volume of a body (exact surfaces), for closed-form checks.
 fn exact_volume(s: &Session, b: &str) -> f64 {
     let st = s.model.state();
-    st.body(b).map(|mb| solidcraft_kernel::measure(&mb.body).unwrap().volume).unwrap_or(0.0)
+    st.body(b).map(|mb| orbe_kernel::measure(&mb.body).unwrap().volume).unwrap_or(0.0)
 }
 
 /// One turn of the ISO 68-1 external groove inside a shaft of radius `rs` (its section clipped at
@@ -710,7 +710,7 @@ fn a_thread_runs_down_to_a_shoulder_and_leaves_it_whole() {
 fn volume_between(s: &Session, b: &str, (z0, z1): (f64, f64), quadrant: Option<(bool, bool)>) -> f64 {
     let st = s.model.state();
     let mut part = st.body(b).unwrap().body.clone();
-    let on = |origin: Vec3, normal: Vec3| solidcore_record::Plane::from_normal(origin, normal.normalized().unwrap()).unwrap();
+    let on = |origin: Vec3, normal: Vec3| orbecore_record::Plane::from_normal(origin, normal.normalized().unwrap()).unwrap();
     let z = Vec3::new(0.0, 0.0, 1.0);
     let mut cuts = vec![(on(Vec3::new(0.0, 0.0, z0), z), true), (on(Vec3::new(0.0, 0.0, z1), z), false)];
     if let Some((x, y)) = quadrant {
@@ -718,9 +718,9 @@ fn volume_between(s: &Session, b: &str, (z0, z1): (f64, f64), quadrant: Option<(
         cuts.push((on(Vec3::ZERO, Vec3::new(0.0, 1.0, 0.0)), y));
     }
     for (plane, positive) in cuts {
-        part = solidcraft_kernel::half_space(&part, &plane, positive).unwrap().0.unwrap();
+        part = orbe_kernel::half_space(&part, &plane, positive).unwrap().0.unwrap();
     }
-    solidcraft_kernel::measure(&part).unwrap().volume
+    orbe_kernel::measure(&part).unwrap().volume
 }
 
 /// #11610: a boss standing on a flat plate. The groove reaches the plate at every angle of the
@@ -906,9 +906,9 @@ fn a_mid_face_pick_between_two_free_ends_needs_from() {
     let body = &st.body("Part").unwrap().body;
     let ring = |z: f64| (0..36).map(|i| (i as f64 * 10.0).to_radians()).map(move |a| Vec3::new(4.9 * a.cos(), 4.9 * a.sin(), z));
     let rings = |z0: f64, z1: f64| (0..=40).map(move |i| z0 + (z1 - z0) * i as f64 / 40.0).flat_map(ring);
-    assert!(rings(0.5, 14.0).all(|q| body.classify_point(q).unwrap() == solidcraft_kernel::PointClass::Inside), "the bottom half is cut");
+    assert!(rings(0.5, 14.0).all(|q| body.classify_point(q).unwrap() == orbe_kernel::PointClass::Inside), "the bottom half is cut");
     assert!(
-        rings(16.0, 29.5).filter(|q| body.classify_point(*q).unwrap() == solidcraft_kernel::PointClass::Outside).count() > 100,
+        rings(16.0, 29.5).filter(|q| body.classify_point(*q).unwrap() == orbe_kernel::PointClass::Outside).count() > 100,
         "the top half is not threaded"
     );
 }
@@ -1042,8 +1042,8 @@ fn a_left_handed_thread_turns_the_other_way() {
                 let a0 = *i as f64 * 10f64.to_radians();
                 let z0 = 4.5;
                 let probe = |a: f64| Vec3::new(r * (a0 + a).cos(), r * (a0 + a).sin(), z0 + sign * p * a / std::f64::consts::TAU);
-                body.classify_point(probe(0.0)).unwrap() == solidcraft_kernel::PointClass::Outside
-                    && (1..12).all(|k| body.classify_point(probe(k as f64 * 0.5)).unwrap() == solidcraft_kernel::PointClass::Outside)
+                body.classify_point(probe(0.0)).unwrap() == orbe_kernel::PointClass::Outside
+                    && (1..12).all(|k| body.classify_point(probe(k as f64 * 0.5)).unwrap() == orbe_kernel::PointClass::Outside)
             })
             .count()
     };
@@ -1077,19 +1077,19 @@ fn a_format_39_left_hand_thread_and_tapped_hole_open_left_handed() {
     run(&mut s, "solid.hole", json!({"position": [20, 30, 12], "thread": "M6", "depth": 8, "hand": "left"}));
     run(&mut s, "solid.cylinder", json!({"radius": 5, "height": 9, "base": [80, 0, 0], "body_name": "Shaft", "operation": "new"}));
     run(&mut s, "solid.thread", json!({"face": [85, 0, 4.5], "designation": "M10", "hand": "left"}));
-    let hands = |s: &Session| -> Vec<solidcraft_doc::thread_forms::ThreadHand> { s.model.state().threads.iter().map(|t| t.hand).collect() };
-    let left = solidcraft_doc::thread_forms::ThreadHand::Left;
+    let hands = |s: &Session| -> Vec<orbe_doc::thread_forms::ThreadHand> { s.model.state().threads.iter().map(|t| t.hand).collect() };
+    let left = orbe_doc::thread_forms::ThreadHand::Left;
     assert_eq!(hands(&s), [left, left]);
     // What format 39 wrote: the direction as `handedness`, no pending changes.
     let mut v: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
-    v["format"] = json!("solidcraft/39");
+    v["format"] = json!("orbe/39");
     v.as_object_mut().unwrap().remove("format_pending");
     for f in v["features"].as_array_mut().unwrap() {
         if let Some(h) = f.as_object_mut().unwrap().remove("hand") {
             f["handedness"] = h;
         }
     }
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&v.to_string()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&v.to_string()).unwrap());
     assert_eq!(hands(&reopened), [left, left]);
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 60, "width": 60, "height": 12}));
@@ -1109,7 +1109,7 @@ fn a_format_39_left_hand_thread_and_tapped_hole_open_left_handed() {
 #[test]
 fn a_tapped_holes_class_is_saved_and_kept_through_an_edit() {
     let class_of = |s: &Session, id: u64| match &s.doc.feature(id).unwrap().kind {
-        solidcraft_doc::FeatureKind::Hole { thread_class, .. } => thread_class.clone(),
+        orbe_doc::FeatureKind::Hole { thread_class, .. } => thread_class.clone(),
         _ => panic!("expected a hole"),
     };
     let mut s = Session::default();
@@ -1130,7 +1130,7 @@ fn a_tapped_holes_class_is_saved_and_kept_through_an_edit() {
     let unified = json!({"position": [20, 30, 12], "thread": "1/4-20 UNC", "depth": 11});
     run(&mut s, "timeline.redefine", json!({"feature": hole, "command": "solid.hole", "params": unified}));
     assert_eq!(class_of(&s, hole), None, "a 1/4-20 UNC hole doesn't take 6H: dropped with the size");
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.model.results.iter().all(|r| r.error.is_none()));
     for (params, why) in [
         (json!({"position": [40, 30, 12], "depth": 10, "diameter": 6, "thread_class": "6H"}), "`thread_class` needs `thread` (a tapped hole)"),
@@ -1145,7 +1145,7 @@ fn a_tapped_holes_class_is_saved_and_kept_through_an_edit() {
     let mut v: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     let saved = v["features"].as_array_mut().unwrap().iter_mut().find(|f| f["id"] == json!(hole)).unwrap();
     saved["thread_class"] = json!("6H");
-    let edited = Session::new(solidcraft_doc::Document::from_json(&v.to_string()).unwrap());
+    let edited = Session::new(orbe_doc::Document::from_json(&v.to_string()).unwrap());
     let failed: Vec<&String> = edited.model.results.iter().filter_map(|r| r.error.as_ref()).collect();
     assert!(failed.iter().any(|e| e.contains("a Unified tapped hole's class is 1B, 2B or 3B")), "{failed:?}");
 }
@@ -1373,7 +1373,7 @@ fn a_runout_fades_the_groove_out_before_the_shoulder() {
 
 #[test]
 fn a_saved_segmented_thread_flank_pick_does_not_select_a_different_face() {
-    use solidcore_record::brep::Surface;
+    use orbecore_record::brep::Surface;
 
     // Captured from the segmented build before continuous_flanks existed, including the old
     // groove-before-chamfer construction. Picks near both chamfered ends exercise its order.
@@ -1396,7 +1396,7 @@ fn a_saved_segmented_thread_flank_pick_does_not_select_a_different_face() {
         if tip != "none" {
             thread["tip"] = json!(tip);
         }
-        let mut saved: Value = serde_json::from_str(&solidcraft_doc::Document::default().to_json()).unwrap();
+        let mut saved: Value = serde_json::from_str(&orbe_doc::Document::default().to_json()).unwrap();
         saved["features"] = json!([
             {
                 "axis": [0, 0, 1], "base": [0, 0, 0], "body_names": ["Shaft"], "height": "12",
@@ -1406,12 +1406,12 @@ fn a_saved_segmented_thread_flank_pick_does_not_select_a_different_face() {
         ]);
         saved["next_id"] = json!(3);
         saved["params"] = json!([]);
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
         let check_picks = |session: &Session| {
             let rebuilt = session.model.state();
             let shaft = rebuilt.body("Shaft").unwrap();
             for (name, pick) in &picks {
-                let (face, point) = solidcraft_doc::naming::face_on_body(shaft, name, *pick).unwrap();
+                let (face, point) = orbe_doc::naming::face_on_body(shaft, name, *pick).unwrap();
                 assert!(point.dist(*pick) < 0.01, "{tip}: {name} must stay on its original flank: {point:?}");
                 assert!(
                     matches!(shaft.body.record().faces[face].surface, Surface::Spline { .. } | Surface::RationalSpline { .. }),
@@ -1428,10 +1428,10 @@ fn a_saved_segmented_thread_flank_pick_does_not_select_a_different_face() {
                 "params": {"face": [5, 0, 6], "designation": "M10x1.5", "modeled": true, "tip": tip}
             }),
         );
-        assert!(matches!(reopened.doc.feature(2).unwrap().kind, solidcraft_doc::FeatureKind::Thread { continuous_flanks: false, .. }));
+        assert!(matches!(reopened.doc.feature(2).unwrap().kind, orbe_doc::FeatureKind::Thread { continuous_flanks: false, .. }));
         check_picks(&reopened);
-        let saved_again = solidcraft_doc::Document::from_json(&reopened.doc.to_json()).unwrap();
-        assert!(matches!(saved_again.feature(2).unwrap().kind, solidcraft_doc::FeatureKind::Thread { continuous_flanks: false, .. }));
+        let saved_again = orbe_doc::Document::from_json(&reopened.doc.to_json()).unwrap();
+        assert!(matches!(saved_again.feature(2).unwrap().kind, orbe_doc::FeatureKind::Thread { continuous_flanks: false, .. }));
     }
 }
 
@@ -1439,7 +1439,7 @@ fn a_saved_segmented_thread_flank_pick_does_not_select_a_different_face() {
 /// must not split either flank into separate faces for selection, meshing or STEP export.
 #[test]
 fn a_modelled_thread_keeps_each_flank_as_one_face() {
-    use solidcore_record::brep::Surface;
+    use orbecore_record::brep::Surface;
     // Include a partial final turn and a chamfered stock: neither may fragment the flanks.
     for (height, tip) in [(12.0, "none"), (12.345, "none"), (12.345, "both")] {
         let mut s = Session::default();
@@ -1448,7 +1448,7 @@ fn a_modelled_thread_keeps_each_flank_as_one_face() {
         let st = s.model.state();
         let shaft = st.body("Shaft").unwrap();
         let body = &shaft.body;
-        let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+        let mesh = body.mesh(&orbe_kernel::MeshTolerance::chord(0.01)).unwrap();
         let record = body.record();
         let flanks: Vec<usize> = record
             .faces
@@ -1458,21 +1458,21 @@ fn a_modelled_thread_keeps_each_flank_as_one_face() {
             .map(|(i, _)| i)
             .collect();
         assert_eq!(flanks.len(), 2, "one selectable face per flank, independent of the turn count");
-        let names = solidcraft_doc::naming::face_names(shaft);
+        let names = orbe_doc::naming::face_names(shaft);
         let picks: Vec<_> = flanks
             .iter()
             .map(|&flank| {
                 assert!(mesh.tri_face.iter().any(|f| *f as usize == flank), "flank {flank} must tessellate");
-                (names[flank].clone(), solidcraft_doc::naming::face_spot(shaft, flank).unwrap().point)
+                (names[flank].clone(), orbe_doc::naming::face_spot(shaft, flank).unwrap().point)
             })
             .collect();
         // The named picks downstream face commands store must still find the same kind of face
         // after the history is serialized and rebuilt, including the reordered chamfer cuts.
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         let rebuilt = reopened.model.state();
         let shaft = rebuilt.body("Shaft").unwrap();
         for (name, point) in picks {
-            let (face, found) = solidcraft_doc::naming::face_on_body(shaft, &name, point).unwrap();
+            let (face, found) = orbe_doc::naming::face_on_body(shaft, &name, point).unwrap();
             assert!(found.dist(point) < 1e-6, "the saved flank pick must remain on its named face: {name}");
             assert!(matches!(shaft.body.record().faces[face].surface, Surface::Spline { .. } | Surface::RationalSpline { .. }));
         }
@@ -1651,7 +1651,7 @@ fn a_modelled_tapped_hole_stops_clear_of_its_bottom_or_fades_out_before_it() {
     assert!(v1 < v2 && v2 < v0, "drilled {v0}, square {v1}, fade {v2}");
     // The groove never reaches the drill point: the bottom's cone is the drilled one.
     assert!(square.model.state().threads.is_empty(), "a modelled thread is cut, not listed");
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&fade.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&fade.doc.to_json()).unwrap());
     assert!((exact_volume(&reopened, "Plate") - v2).abs() < 1e-6);
 
     let mut s = Session::default();
@@ -1692,7 +1692,7 @@ fn a_tapped_hole_given_no_diameter_drills_the_tap_makers_drill() {
     let mut drilled = |p: Value| {
         let id = run(&mut s, "solid.hole", p)["feature"].as_u64().unwrap();
         match &s.doc.feature(id).unwrap().kind {
-            solidcraft_doc::FeatureKind::Hole { diameter, .. } => diameter.to_string(),
+            orbe_doc::FeatureKind::Hole { diameter, .. } => diameter.to_string(),
             k => panic!("{k:?}"),
         }
     };
@@ -1843,9 +1843,9 @@ fn a_saved_automatic_thread_keeps_its_old_size() {
     assert_eq!(designations(&s), ["M12"]);
     // As the release before saved it: the last folded format, none of today's pending changes.
     let mut v: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
-    v["format"] = json!("solidcraft/49");
+    v["format"] = json!("orbe/49");
     v.as_object_mut().unwrap().remove("format_pending");
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&v.to_string()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&v.to_string()).unwrap());
     assert_eq!(designations(&reopened), ["M14"]);
     let saved: Value = serde_json::from_str(&reopened.doc.to_json()).unwrap();
     let thread = saved["features"].as_array().unwrap().iter().find(|f| f["type"] == json!("thread")).unwrap();
@@ -1858,9 +1858,9 @@ fn editing_a_saved_automatic_thread_keeps_its_old_size() {
     let mut s = block_with_bore(12.0);
     let made = run(&mut s, "solid.thread", json!({"face": [6, 0, 10]}));
     let mut v: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
-    v["format"] = json!("solidcraft/49");
+    v["format"] = json!("orbe/49");
     v.as_object_mut().unwrap().remove("format_pending");
-    let mut s = Session::new(solidcraft_doc::Document::from_json(&v.to_string()).unwrap());
+    let mut s = Session::new(orbe_doc::Document::from_json(&v.to_string()).unwrap());
     let designations = |s: &Session| -> Vec<String> { s.model.state().threads.iter().map(|t| t.designation.clone()).collect() };
     assert_eq!(designations(&s), ["M14"]);
     run(&mut s, "timeline.redefine", json!({"feature": made["feature"], "command": "solid.thread", "params": {"face": [6, 0, 10], "hand": "left"}}));
@@ -1907,7 +1907,7 @@ fn grouped_thread_faces_keep_automatic_sizes_in_one_feature_through_reopen_and_u
             assert_eq!(st.threads.len(), 2);
             assert_eq!(st.threads.iter().map(|t| (t.body.as_str(), t.designation.as_str())).collect::<Vec<_>>(), [("Small", "M8"), ("Large", "M20")]);
             assert!(st.threads.iter().all(|t| t.feature == feature));
-            let solidcraft_doc::FeatureKind::Thread { face, additional_faces, target_bodies, .. } = &session.doc.feature(feature).unwrap().kind
+            let orbe_doc::FeatureKind::Thread { face, additional_faces, target_bodies, .. } = &session.doc.feature(feature).unwrap().kind
             else {
                 panic!("expected one grouped Thread feature");
             };
@@ -1916,7 +1916,7 @@ fn grouped_thread_faces_keep_automatic_sizes_in_one_feature_through_reopen_and_u
             assert_eq!(target_bodies.iter().map(|n| n.as_ref()).collect::<Vec<&str>>(), ["Small", "Large"]);
         };
         check(&s);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+        check(&Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap()));
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(s.doc.to_json(), before);
         assert!(s.model.state().threads.is_empty());
@@ -1979,7 +1979,7 @@ fn a_single_thread_keeps_the_legacy_command_and_serialized_face() {
     assert!(thread.get("additional_faces").is_none());
     assert!(thread.get("target_bodies").is_none());
     assert!(thread.get("single_face_selection").is_none());
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&value.to_string()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&value.to_string()).unwrap());
     assert_eq!(reopened.model.state().threads.len(), 1);
 }
 
@@ -2005,7 +2005,7 @@ fn grouped_thread_faces_map_all_picks_in_a_placed_component() {
             json!({"faces":[{"body":"First","point":[34,10,10]},{"body":"Second","point":[54,10,10]}],"designation":"M8"}),
         );
         let feature = made["feature"].as_u64().unwrap();
-        let solidcraft_doc::FeatureKind::Thread { face, additional_faces, .. } = &s.doc.feature(feature).unwrap().kind else {
+        let orbe_doc::FeatureKind::Thread { face, additional_faces, .. } = &s.doc.feature(feature).unwrap().kind else {
             panic!("expected grouped Thread");
         };
         assert!(face.0.dist(Vec3::new(4.0, 0.0, 10.0)) < 1e-8);
@@ -2016,7 +2016,7 @@ fn grouped_thread_faces_map_all_picks_in_a_placed_component() {
         for t in &world.threads {
             assert!(t.axis.dist(Vec3::new(0.0, -1.0, 0.0)) < 1e-8, "{:?}", t.axis);
         }
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         let after = reopened.world_state().unwrap();
         assert_eq!(after.threads.len(), 2);
         for (a, b) in world.threads.iter().zip(&after.threads) {
@@ -2100,7 +2100,7 @@ fn grouped_thread_redefinition_checks_owners_before_later_body_removals() {
             if same_component {
                 reply.unwrap();
                 assert_eq!(s.doc.features.len(), features);
-                let solidcraft_doc::FeatureKind::Thread { additional_faces, .. } = &s.doc.feature(id).unwrap().kind else { panic!("Thread") };
+                let orbe_doc::FeatureKind::Thread { additional_faces, .. } = &s.doc.feature(id).unwrap().kind else { panic!("Thread") };
                 assert_eq!(additional_faces.len(), 1);
                 let input_to_removal = s.model.state_before(removed);
                 assert_eq!(input_to_removal.threads.len(), 2);
@@ -2133,7 +2133,7 @@ fn grouped_thread_keeps_ordered_body_identities_on_coincident_shafts() {
     run(&mut s, "body.rename", json!({"body":"B","name":"Renamed"}));
     assert_eq!(s.doc.feature(id).unwrap().kind.input_bodies(), ["Renamed", "A"]);
     let saved = s.doc.to_json();
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     assert!(reopened.model.results.iter().all(|r| r.error.is_none()));
     assert_eq!(reopened.model.state().threads.iter().map(|t| t.body.as_str()).collect::<Vec<_>>(), ["Renamed", "A"]);
     run(
@@ -2184,7 +2184,7 @@ fn grouped_thread_without_saved_body_identities_keeps_legacy_behavior() {
     let thread = old["features"].as_array_mut().unwrap().last_mut().unwrap().as_object_mut().unwrap();
     thread.remove("target_bodies");
     thread.insert("participants".into(), json!(["A"]));
-    let old = Session::new(solidcraft_doc::Document::from_json(&old.to_string()).unwrap());
+    let old = Session::new(orbe_doc::Document::from_json(&old.to_string()).unwrap());
     assert_eq!(old.model.state().threads.iter().map(|t| t.body.as_str()).collect::<Vec<_>>(), ["A", "B"]);
     assert!(old.doc.features.last().unwrap().kind.input_bodies().is_empty());
     let saved: Value = serde_json::from_str(&old.doc.to_json()).unwrap();
@@ -2200,7 +2200,7 @@ fn saved_grouped_thread_rejects_missing_or_misaligned_body_identities() {
     for targets in [json!(["A"]), json!(["A", "missing"])] {
         let mut broken = saved.clone();
         broken["features"].as_array_mut().unwrap().last_mut().unwrap()["target_bodies"] = targets;
-        let broken = Session::new(solidcraft_doc::Document::from_json(&broken.to_string()).unwrap());
+        let broken = Session::new(orbe_doc::Document::from_json(&broken.to_string()).unwrap());
         assert!(broken.model.results.last().unwrap().error.is_some());
         assert!(broken.model.state().threads.is_empty());
     }

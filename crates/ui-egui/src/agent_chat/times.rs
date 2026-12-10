@@ -4,7 +4,7 @@
 //! read the way the Messages window reads its own: "3 min ago", with the exact time (UTC) on hover.
 //! They live with the conversation in memory only; a conversation is not saved.
 
-use solidcraft_ui_text::format as trf;
+use orbe_ui_text::format as trf;
 
 /// One item's time, kept beside it in [`super::AgentChat`]'s `times`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -54,7 +54,7 @@ pub(crate) fn exact(stamp: &Stamp) -> Option<String> {
     }
     // Whole seconds, far inside what `utc` can write.
     let secs = (stamp.at / 1000.0).floor().min(253_402_300_799.0) as u64;
-    let iso = solidcraft_engine::crash::utc(secs);
+    let iso = orbe_engine::crash::utc(secs);
     Some(format!("{} UTC", iso.trim_end_matches('Z').replacen('T', " ", 1)))
 }
 

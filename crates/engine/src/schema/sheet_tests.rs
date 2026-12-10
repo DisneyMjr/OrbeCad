@@ -582,10 +582,10 @@ fn rule_replies_match_the_output_schemas_without_warnings() {
         }
     }
     // Saved rules whose expressions no longer evaluate are still listed, with null values.
-    warn.doc_mut().sheet.rules.push(solidcraft_doc::sheet::SheetRule {
+    warn.doc_mut().sheet.rules.push(orbe_doc::sheet::SheetRule {
         name: "Invalid".into(),
         thickness: "Missing".into(),
-        ..solidcraft_doc::sheet::SheetRule::steel()
+        ..orbe_doc::sheet::SheetRule::steel()
     });
     let reply = warn.execute("sheet.rules", &json!({})).unwrap();
     assert_eq!(reply["rules"][0]["values"], Value::Null);
@@ -764,7 +764,7 @@ fn bend_table_replies_match_the_output_schema() {
     assert_eq!(json["format"], "json");
     assert_eq!(serde_json::from_str::<Value>(json["text"].as_str().unwrap_or_default()).ok(), Some(flat));
     // To a file: the reply names it, and the file holds the text.
-    let path = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-bend-table-{}.csv", std::process::id()));
+    let path = orbe_io::vfs::temp_dir().join(format!("orbe-bend-table-{}.csv", std::process::id()));
     let path = path.to_string_lossy().to_string();
     let written = table(&mut s, json!({"format": null, "path": path}));
     assert_eq!((written.get("text"), &written["path"], &written["format"]), (None, &json!(path), &json!("csv")), "{written}");
@@ -805,7 +805,7 @@ fn export_dxf_replies_match_the_output_schema() {
         assert!(drawing.contains("SECTION") && drawing.contains("ENDSEC"), "{p}: {drawing}");
     }
     // To a file: the reply names it, and the file holds the drawing.
-    let path = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-export-dxf-{}.dxf", std::process::id()));
+    let path = orbe_io::vfs::temp_dir().join(format!("orbe-export-dxf-{}.dxf", std::process::id()));
     let path = path.to_string_lossy().to_string();
     let r = quiet(&mut s, "sheet.export_dxf", json!({"path": path}));
     assert!(conforms(schema, schema, &r), "{r} doesn't match {schema}");
@@ -817,7 +817,7 @@ fn export_dxf_replies_match_the_output_schema() {
     assert!(conforms(schema, schema, &r), "{r} doesn't match {schema}");
     let files = r["files"].as_array().cloned().unwrap_or_default();
     assert_eq!(files.as_slice(), &[json!({"body": body, "dxf": text.clone(), "bends": rows})], "{r}");
-    let stem = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-export-dxf-{}-all", std::process::id()));
+    let stem = orbe_io::vfs::temp_dir().join(format!("orbe-export-dxf-{}-all", std::process::id()));
     let stem = stem.to_string_lossy().to_string();
     let r = quiet(&mut s, "sheet.export_dxf", json!({"per_body": true, "path": stem}));
     assert!(conforms(schema, schema, &r), "{r} doesn't match {schema}");
@@ -874,14 +874,14 @@ fn tab_strict_keeps_todays_errors() {
 /// [`sheet`] and a 40 x 40 profile `Ear` on its top face, from (30, 50) to (70, 90): over its
 /// long edge by 30 mm.
 fn sheet_with_tab_sketch(param_check: ParamCheck) -> Session {
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
     let mut s = sheet();
     s.param_check = param_check;
     if let Err(e) = s.execute("sketch.create", &json!({"plane": {"face": [50, 30, 2.5]}, "name": "Ear"})) {
         panic!("{e}");
     }
     let plane = s.model.state().sketches.last().map(|ss| ss.plane).unwrap_or_else(|| panic!("no sketch"));
-    let (p0, p1) = (plane.to_local(solidcore_record::Vec3::new(30.0, 50.0, 2.5)), plane.to_local(solidcore_record::Vec3::new(70.0, 90.0, 2.5)));
+    let (p0, p1) = (plane.to_local(orbecore_record::Vec3::new(30.0, 50.0, 2.5)), plane.to_local(orbecore_record::Vec3::new(70.0, 90.0, 2.5)));
     for (id, p) in [("sketch.rectangle.two_point", json!({"p0": [p0.x, p0.y], "p1": [p1.x, p1.y]})), ("sketch.finish", json!({}))] {
         if let Err(e) = s.execute(id, &p) {
             panic!("{id}: {e}");
@@ -898,10 +898,10 @@ fn tab_replies_with_feature_result() {
     // The face's projected outline parts the drawn profile into regions: the exact region past the
     // face's y = 60 edge, picked by a point in it (an index would be the regions' order).
     let past = {
-        use solidcraft_geom::prelude::*;
+        use orbe_geom::prelude::*;
         let s = sheet_with_tab_sketch(ParamCheck::Warn);
         let plane = s.model.state().sketches.last().map(|ss| ss.plane).unwrap_or_else(|| panic!("no sketch"));
-        let q = plane.to_local(solidcore_record::Vec3::new(50.0, 80.0, 2.5));
+        let q = plane.to_local(orbecore_record::Vec3::new(50.0, 80.0, 2.5));
         [q.x, q.y]
     };
     for p in [

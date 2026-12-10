@@ -1,11 +1,11 @@
-//! The record evaluator's tests (`solidcraft_geom::brep`), with solidcore's checks as the oracle,
+//! The record evaluator's tests (`orbe_geom::brep`), with orbecore's checks as the oracle,
 //! and the record motions' ([`crate::placement`]) and face flux's ([`crate::face_flux`]).
 use crate::placement;
-use solidcore_ops::{label, pcurve, record_check as check};
-use solidcore_record::Vec3;
-use solidcore_record::brep::*;
-use solidcraft_geom::brep::{eval, form};
-use solidcraft_geom::prelude::*;
+use orbecore_ops::{label, pcurve, record_check as check};
+use orbecore_record::Vec3;
+use orbecore_record::brep::*;
+use orbe_geom::brep::{eval, form};
+use orbe_geom::prelude::*;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 fn segment(a: f64, b: f64) -> Curve2 {
@@ -293,7 +293,7 @@ fn every_form_validates_and_round_trips_without_a_kernel() {
         ("lower forms", sheet_with_lower_forms()),
     ] {
         check::validate(&body).unwrap_or_else(|e| panic!("{name}: {e}"));
-        solidcore_ops::record_check::agreement(&body).unwrap_or_else(|e| panic!("{name}: {e}"));
+        orbecore_ops::record_check::agreement(&body).unwrap_or_else(|e| panic!("{name}: {e}"));
         let bytes = serde_json::to_vec(&body).unwrap();
         let restored: Brep = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body, restored, "{name}");
@@ -371,13 +371,13 @@ fn a_pcurve_a_rounding_short_of_its_edge_is_read_at_its_end() {
         *k = short;
     }
     check::validate(&b).unwrap();
-    solidcore_ops::record_check::agreement(&b).unwrap();
+    orbecore_ops::record_check::agreement(&b).unwrap();
 }
 
 /// One geometric defect each, structurally valid: every one is refused, naming the record.
 #[test]
 fn geometric_defects_are_refused_by_record() {
-    use solidcore_ops::record_check::{Problem, Record};
+    use orbecore_ops::record_check::{Problem, Record};
     let off = |what| move |p: &Problem| matches!(p, Problem::Off { what: w, .. } if *w == what);
     let cases: Vec<(&str, Record, Box<dyn Fn(&Problem) -> bool>, Brep)> = vec![
         ("vertex off its curve's start", Record::Edge(0), Box::new(off("curve start misses its start vertex")), {
@@ -467,7 +467,7 @@ fn geometric_defects_are_refused_by_record() {
     ];
     for (name, record, problem, body) in cases {
         check::validate(&body).unwrap_or_else(|e| panic!("{name}: structurally valid: {e}"));
-        let error = solidcore_ops::record_check::agreement(&body).err().unwrap_or_else(|| panic!("{name} was accepted"));
+        let error = orbecore_ops::record_check::agreement(&body).err().unwrap_or_else(|| panic!("{name} was accepted"));
         assert_eq!(error.record, record, "{name}: {error}");
         assert!(problem(&error.problem), "{name}: {error}");
     }
@@ -514,7 +514,7 @@ fn hostile_records_never_panic_the_geometry_check() {
     b.faces[0].surface = Surface::PlacedRevolution { profile: circle, origin: [0.; 3], axis: [0., 0., 1.], matrix: identity, forward: true };
     cases.push(b);
     for (i, b) in cases.iter().enumerate() {
-        let checked = std::panic::catch_unwind(|| solidcore_ops::record_check::agreement(b));
+        let checked = std::panic::catch_unwind(|| orbecore_ops::record_check::agreement(b));
         assert!(matches!(checked, Ok(Err(_))), "case {i}: {checked:?}");
     }
 }
@@ -631,7 +631,7 @@ fn a_point_beside_a_pole_is_one_within_its_reach() {
 /// derivatives and are each the derivative of the order below (central differences).
 #[test]
 fn analytic_partials_are_the_derivatives_of_the_order_below() {
-    use solidcraft_geom::tess::partials::MAX_PARTIAL_ORDER;
+    use orbe_geom::tess::partials::MAX_PARTIAL_ORDER;
     let f = Frame { origin: [1., 2., 3.], x_axis: [0.6, 0.8, 0.], y_axis: [0., 0., 1.] };
     let surfaces = [
         Surface::Cylinder { frame: f.clone(), radius: 3. },
@@ -640,7 +640,7 @@ fn analytic_partials_are_the_derivatives_of_the_order_below() {
         Surface::Torus { frame: f.clone(), major_radius: 5., minor_radius: 1.5, tube_start: 0.0 },
     ];
     let (u, v, h) = (0.8, 0.4, 1e-4);
-    let close = |a: solidcore_record::Vec3, b: solidcore_record::Vec3, tol: f64| a.dist(b) <= tol * (1.0 + a.len().max(b.len()));
+    let close = |a: orbecore_record::Vec3, b: orbecore_record::Vec3, tol: f64| a.dist(b) <= tol * (1.0 + a.len().max(b.len()));
     for s in &surfaces {
         let e = eval::SurfaceEval::new(s).unwrap();
         let d = e.partials(u, v).unwrap();
@@ -666,7 +666,7 @@ fn analytic_partials_are_the_derivatives_of_the_order_below() {
 /// sphere of radius 5 about the origin, traced from a rough leader, has radius 4.
 #[test]
 fn curve_jets_are_exact_on_every_record() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let near = |a: Vec3, b: Vec3| a.dist(b) <= 1e-9 * (1.0 + b.len());
     let jet = |c: &Curve, t: f64| eval::CurveEval::new(c).unwrap().jet(t).unwrap();
     let flat = Frame { origin: [1., 2., 3.], x_axis: [0.6, 0.8, 0.], y_axis: [-0.8, 0.6, 0.] };
@@ -733,7 +733,7 @@ fn a_form_on_arcs_of_its_own_is_the_surface_and_does_not_close_around_an_open_fa
     for i in 0..=8 {
         for j in 0..=12 {
             let uv = [domain[0][0] + (domain[0][1] - domain[0][0]) * i as f64 / 8., v0 + (v1 - v0) * j as f64 / 12.];
-            let p = own_at.point(uv).unwrap() - solidcore_record::Vec3::new(1., 2., 3.);
+            let p = own_at.point(uv).unwrap() - orbecore_record::Vec3::new(1., 2., 3.);
             let off = ((p.x.hypot(p.y) - 5.).powi(2) + p.z.powi(2)).sqrt() - 1.5;
             assert!(off.abs() < 1e-12, "{uv:?}: {off}");
         }
@@ -800,7 +800,7 @@ fn a_whole_turn_a_rounding_short_of_a_quarter_line_has_its_form_from_it() {
 /// with its parameter lies on the ellipse labelling it, and a reflection is left to the kernel.
 #[test]
 fn a_disc_scaled_and_sheared_is_a_plane_bounded_by_an_ellipse() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let disc = one_face(
         Surface::Plane { origin: [1., 2., 3.], u_axis: [1., 0., 0.], v_axis: [0., 1., 0.] },
         [[-3., 3.], [-3., 3.]],
@@ -812,7 +812,7 @@ fn a_disc_scaled_and_sheared_is_a_plane_bounded_by_an_ellipse() {
     let m = [[2., 0., 0., 0.], [0.7, 3., 0., 0.], [0.3, 0., 0.5, 0.], [4., -1., 2., 1.]];
     let mapped = placement::mapped(&disc, &m).unwrap();
     check::validate(&mapped).unwrap();
-    solidcore_ops::record_check::agreement(&mapped).unwrap();
+    orbecore_ops::record_check::agreement(&mapped).unwrap();
     assert!(matches!(mapped.faces[0].surface, Surface::Plane { .. }));
     let edge = &mapped.edges[0];
     let Curve::Ellipse { frame, radii } = &edge.curve else { panic!("{:?}", edge.curve) };
@@ -839,13 +839,13 @@ fn a_plane_through_points_stays_importable_after_successive_rigid_turns() {
         &[[3., 2., 3.]],
         &[(0, true)],
     );
-    let tilt = solidcore_ops::affine::rotation([0.; 3], [1., 0., 0.], 1.5e-6).unwrap();
+    let tilt = orbecore_ops::affine::rotation([0.; 3], [1., 0., 0.], 1.5e-6).unwrap();
     disc = placement::moved(&disc, &placement::Rigid::of_matrix(&tilt).unwrap()).unwrap();
-    let step = solidcore_ops::affine::rotation([0.; 3], [0., 0., 1.], 1_f64.to_radians()).unwrap();
+    let step = orbecore_ops::affine::rotation([0.; 3], [0., 0., 1.], 1_f64.to_radians()).unwrap();
     let step = placement::Rigid::of_matrix(&step).unwrap();
     for deg in 1..=80 {
         disc = placement::moved(&disc, &step).unwrap();
-        assert!(solidcore_ops::Body::from_record(&disc, true).is_ok(), "{deg} degrees");
+        assert!(orbecore_ops::Body::from_record(&disc, true).is_ok(), "{deg} degrees");
         assert_eq!(disc.faces[0].domain, [[-3., 3.], [-3., 3.]]);
     }
 }
@@ -855,7 +855,7 @@ fn a_plane_through_points_stays_importable_after_successive_rigid_turns() {
 /// natural normal unchanged; non-coaxial or planar surfaces return `None`.
 #[test]
 fn aligned_to_frame_turns_coaxial_surfaces_onto_one_quarter_grid() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let ref_frame = Frame { origin: [0., 0., 0.], x_axis: [1., 0., 0.], y_axis: [0., 1., 0.] };
     // Cone turned 100° about Z with anti-parallel axis (-Z) — as a cone roll's rim wall has.
     let a = 100_f64.to_radians();
@@ -908,7 +908,7 @@ fn a_curved_revolution_face_is_not_a_sketch_plane() {
 /// sense is the disc's plane's normal: the convention, not a guessed direction.
 #[test]
 fn a_disc_written_as_a_flat_revolution_takes_its_sense_from_forward() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let identity = [[1., 0., 0., 0.], [0., 1., 0., 0.], [0., 0., 1., 0.], [0., 0., 0., 1.]];
     let disc = |surface| {
         one_face(

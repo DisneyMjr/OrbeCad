@@ -1,7 +1,7 @@
-//! SolidCraft native, versioned binary geometry. No STEP conversion or display meshes.
+//! OrbeCad native, versioned binary geometry. No STEP conversion or display meshes.
 //! Exact: a decoded body is the encoded one, number for number, for the same producer.
 use crate::{Body, KernelError, Result, guard};
-use solidcore_record::native::{self as file, Runtime, Saved};
+use orbecore_record::native::{self as file, Runtime, Saved};
 
 mod metadata;
 mod preview;
@@ -19,7 +19,7 @@ fn refused(e: file::Error) -> KernelError {
 /// body's own record and what it carries. Failure is a cache miss at the IO boundary, never a
 /// failed document save.
 pub fn encode_native_body(body: &Body) -> Result<Vec<u8>> {
-    let _span = solidcraft_profile::span("kernel", "encode_native_body");
+    let _span = orbe_profile::span("kernel", "encode_native_body");
     guard("encode native B-rep", || {
         for source in body.face_sources.iter().flat_map(|s| s.iter()).flatten() {
             let mut at = source;
@@ -48,8 +48,8 @@ pub fn encode_native_body(body: &Body) -> Result<Vec<u8>> {
 
 /// The schema 4 record of a solid body, in canonical order with its pcurves: the body itself.
 /// Mesh bodies have none.
-pub fn brep_record(body: &Body) -> Result<solidcore_record::brep::Brep> {
-    let _span = solidcraft_profile::span("kernel", "brep_record");
+pub fn brep_record(body: &Body) -> Result<orbecore_record::brep::Brep> {
+    let _span = orbe_profile::span("kernel", "brep_record");
     if body.mesh.is_some() {
         return Err(invalid("mesh bodies are source blobs, not B-rep"));
     }
@@ -57,15 +57,15 @@ pub fn brep_record(body: &Body) -> Result<solidcore_record::brep::Brep> {
 }
 
 /// The body in SMLib (see [`Body::smlib`]), as an owned copy.
-pub fn smlib_body(body: &Body) -> Result<solidcraft_smlib::Brep> {
-    let _span = solidcraft_profile::span("kernel", "smlib_body");
+pub fn smlib_body(body: &Body) -> Result<orbe_smlib::Brep> {
+    let _span = orbe_profile::span("kernel", "smlib_body");
     body.smlib()?.try_clone().map_err(|e| KernelError::smlib("SMLib", e))
 }
 
 /// Decode bounded untrusted data. Validate indices before topology extraction.
 /// Only a caller that has checked who produced the data may treat it as evaluated geometry.
 pub fn decode_native_body(bytes: &[u8]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "decode_native_body");
+    let _span = orbe_profile::span("kernel", "decode_native_body");
     guard("decode native B-rep", || {
         let saved = file::decode(bytes).map_err(refused)?;
         check(&saved)?;
@@ -79,24 +79,24 @@ pub fn decode_native_body(bytes: &[u8]) -> Result<Body> {
     })
 }
 
-/// An SMLib body as a kernel body: SMLib's export mapped by `solidcraft_smlib` (canonical order,
+/// An SMLib body as a kernel body: SMLib's export mapped by `orbe_smlib` (canonical order,
 /// radians, pcurves) is the body's record ([`Body::from_smlib_record`]).
-pub fn body_from_smlib(brep: &solidcraft_smlib::Brep) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "body_from_smlib");
+pub fn body_from_smlib(brep: &orbe_smlib::Brep) -> Result<Body> {
+    let _span = orbe_profile::span("kernel", "body_from_smlib");
     body_from_smlib_ordered(brep).map(|(body, _)| body)
 }
 
 /// [`body_from_smlib`], with where each of SMLib's faces and edges is in the body's face and
 /// edge order ([`crate::history`]).
-pub(crate) fn body_from_smlib_ordered(brep: &solidcraft_smlib::Brep) -> Result<(Body, Option<solidcraft_smlib::history::Order>)> {
-    let _span = solidcraft_profile::span("kernel", "body_from_smlib_ordered");
+pub(crate) fn body_from_smlib_ordered(brep: &orbe_smlib::Brep) -> Result<(Body, Option<orbe_smlib::history::Order>)> {
+    let _span = orbe_profile::span("kernel", "body_from_smlib_ordered");
     let (record, order) = brep.to_native_ordered().map_err(|e| KernelError::Failed(e.to_string()))?;
     Ok((Body::from_smlib_record(record)?, Some(order)))
 }
 
 /// With healing off, a complete trusted import (or its copy) keeps the record's
 /// face and edge order. A form that re-shares touching edges is numbered separately.
-fn complete_record_import(record: &solidcore_record::brep::Brep, brep: &solidcraft_smlib::Brep) -> bool {
+fn complete_record_import(record: &orbecore_record::brep::Brep, brep: &orbe_smlib::Brep) -> bool {
     brep.counts().ok() == Some([record.faces.len(), record.edges.len(), record.vertices.len()])
 }
 
@@ -105,11 +105,11 @@ fn complete_record_import(record: &solidcore_record::brep::Brep, brep: &solidcra
 /// that order with the healer off, and SmApiBrepCopy walks and appends those same lists.
 /// A complete copy therefore has identity numbering, including when a canonical *export*
 /// would visit edges in another order. Exporting just to number it builds missing UV trims.
-pub(crate) fn smlib_body_ordered(body: &Body) -> Result<(solidcraft_smlib::Brep, Option<solidcraft_smlib::history::Order>)> {
+pub(crate) fn smlib_body_ordered(body: &Body) -> Result<(orbe_smlib::Brep, Option<orbe_smlib::history::Order>)> {
     let brep = smlib_body(body)?;
     let record = body.record();
     if complete_record_import(record, &brep) {
-        return Ok((brep, Some(solidcraft_smlib::history::Order::default())));
+        return Ok((brep, Some(orbe_smlib::history::Order::default())));
     }
     // Keep the operand separate from the export that checks an unexpected copy's numbering:
     // filling in its trims can raise local tolerances.
@@ -117,28 +117,28 @@ pub(crate) fn smlib_body_ordered(body: &Body) -> Result<(solidcraft_smlib::Brep,
 }
 
 /// The shared trusted import for an ordinary boolean, with its record numbering.
-/// [`solidcraft_smlib::Brep::boolean_tagged`] reads the operand to make the tagged copy it
-/// consumes (solidcore#3359). An export or a failed-boolean check can edit its argument:
+/// [`orbe_smlib::Brep::boolean_tagged`] reads the operand to make the tagged copy it
+/// consumes (orbecore#3359). An export or a failed-boolean check can edit its argument:
 /// run either on a disposable copy, including the numbering fallback for an incomplete import.
-pub(crate) fn smlib_operand_ordered(body: &Body) -> Result<(std::sync::Arc<solidcraft_smlib::Brep>, Option<solidcraft_smlib::history::Order>)> {
+pub(crate) fn smlib_operand_ordered(body: &Body) -> Result<(std::sync::Arc<orbe_smlib::Brep>, Option<orbe_smlib::history::Order>)> {
     operand_ordered(body, body.smlib()?)
 }
 
 /// [`smlib_operand_ordered`] for a boolean that consumes its operands: where the body keeps no
 /// SMLib form yet, the one made for the operation is not kept, so the boolean takes it over
 /// rather than copying it ([`Body::smlib_to_consume`]).
-pub(crate) fn smlib_operand_to_consume(body: &Body) -> Result<(std::sync::Arc<solidcraft_smlib::Brep>, Option<solidcraft_smlib::history::Order>)> {
+pub(crate) fn smlib_operand_to_consume(body: &Body) -> Result<(std::sync::Arc<orbe_smlib::Brep>, Option<orbe_smlib::history::Order>)> {
     operand_ordered(body, body.smlib_to_consume()?)
 }
 
 fn operand_ordered(
     body: &Body,
-    brep: std::sync::Arc<solidcraft_smlib::Brep>,
-) -> Result<(std::sync::Arc<solidcraft_smlib::Brep>, Option<solidcraft_smlib::history::Order>)> {
-    let _span = solidcraft_profile::span("kernel", "smlib_body");
+    brep: std::sync::Arc<orbe_smlib::Brep>,
+) -> Result<(std::sync::Arc<orbe_smlib::Brep>, Option<orbe_smlib::history::Order>)> {
+    let _span = orbe_profile::span("kernel", "smlib_body");
     let record = body.record();
     if complete_record_import(record, &brep) {
-        return Ok((brep, Some(solidcraft_smlib::history::Order::default())));
+        return Ok((brep, Some(orbe_smlib::history::Order::default())));
     }
     let probe = brep.try_clone().map_err(|e| KernelError::smlib("SMLib", e))?;
     let order = numbering(record, &probe);
@@ -148,13 +148,13 @@ fn operand_ordered(
 /// `body` in SMLib as a boolean's operand with the solids it keeps apart where they touch along
 /// an edge sharing that edge again. Its numbering comes from the export, which maps each shared
 /// edge to its record pieces. The record keeps one copy of such an edge and its vertices per
-/// solid; SMLib gets them shared, as its own boolean made them (`solidcraft_smlib::Brep::from_record_touching`). As copies, a third
+/// solid; SMLib gets them shared, as its own boolean made them (`orbe_smlib::Brep::from_record_touching`). As copies, a third
 /// body's one edge or vertex there could not be related to both, and the boolean failed
 /// (#14419). `None` where the record has no such copies, or SMLib refuses them shared (logged):
 /// [`smlib_body_ordered`] is then the operand.
-pub(crate) fn smlib_shared_operand_ordered(body: &Body) -> Result<Option<(solidcraft_smlib::Brep, Option<solidcraft_smlib::history::Order>)>> {
+pub(crate) fn smlib_shared_operand_ordered(body: &Body) -> Result<Option<(orbe_smlib::Brep, Option<orbe_smlib::history::Order>)>> {
     body.require_brep("a boolean")?;
-    match solidcraft_smlib::Brep::from_record_touching(body.record(), true) {
+    match orbe_smlib::Brep::from_record_touching(body.record(), true) {
         Ok(Some(brep)) => {
             let order = numbering(body.record(), &brep);
             Ok(Some((brep, order)))
@@ -170,10 +170,10 @@ pub(crate) fn smlib_shared_operand_ordered(body: &Body) -> Result<Option<(solidc
 /// `record` in SMLib, imported as given (SMLib's own form; a record it refuses is an error that
 /// names why), with where each of SMLib's faces and edges is in the record's order.
 pub(crate) fn smlib_record_ordered(
-    record: &solidcore_record::brep::Brep,
-) -> Result<(solidcraft_smlib::Brep, Option<solidcraft_smlib::history::Order>)> {
-    let _span = solidcraft_profile::span("kernel", "smlib_record_ordered");
-    let brep = solidcraft_smlib::Brep::from_record(record, true).map_err(|e| KernelError::smlib("SMLib", e))?;
+    record: &orbecore_record::brep::Brep,
+) -> Result<(orbe_smlib::Brep, Option<orbe_smlib::history::Order>)> {
+    let _span = orbe_profile::span("kernel", "smlib_record_ordered");
+    let brep = orbe_smlib::Brep::from_record(record, true).map_err(|e| KernelError::smlib("SMLib", e))?;
     let order = numbering(record, &brep);
     Ok((brep, order))
 }
@@ -187,14 +187,14 @@ pub(crate) fn smlib_record_ordered(
 /// SMLib's faces and edges in the record's order, and canonical order can list them otherwise,
 /// a tube's seam edges among them): the export put back in SMLib's order then numbers them as
 /// `record` does, and SMLib's face and edge `i` are the record's `i`.
-fn numbering(record: &solidcore_record::brep::Brep, brep: &solidcraft_smlib::Brep) -> Option<solidcraft_smlib::history::Order> {
+fn numbering(record: &orbecore_record::brep::Brep, brep: &orbe_smlib::Brep) -> Option<orbe_smlib::history::Order> {
     match brep.to_native_ordered() {
         Ok((back, order)) => {
             if same_numbering(record, &back) {
                 return Some(order);
             }
             let in_smlib_order = in_smlib_order(&back, &order)?;
-            same_numbering(record, &in_smlib_order).then(solidcraft_smlib::history::Order::default)
+            same_numbering(record, &in_smlib_order).then(orbe_smlib::history::Order::default)
         }
         Err(e) => {
             log::debug!(target: "smlib", "no order for an operand: {e}");
@@ -207,8 +207,8 @@ fn numbering(record: &solidcore_record::brep::Brep, brep: &solidcraft_smlib::Bre
 /// SMLib's face and edge `i` are in `back`), each loop naming its edges by SMLib's numbers.
 /// `None` where `order` is not a renumbering of `back`'s faces and edges (an edge split into
 /// pieces where solids touch along it is more than one record edge).
-fn in_smlib_order(back: &solidcore_record::brep::Brep, order: &solidcraft_smlib::history::Order) -> Option<solidcore_record::brep::Brep> {
-    use solidcore_record::brep::Loop;
+fn in_smlib_order(back: &orbecore_record::brep::Brep, order: &orbe_smlib::history::Order) -> Option<orbecore_record::brep::Brep> {
+    use orbecore_record::brep::Loop;
     let permutation = |to: &[usize], n: usize| -> Option<Vec<usize>> {
         if to.is_empty() {
             return Some((0..n).collect());
@@ -249,8 +249,8 @@ fn in_smlib_order(back: &solidcore_record::brep::Brep, order: &solidcraft_smlib:
 
 /// Whether two records of one body number its faces, edges and vertices alike: the same loops of
 /// the same edges, the same edge ends, and each vertex where the other's is.
-fn same_numbering(a: &solidcore_record::brep::Brep, b: &solidcore_record::brep::Brep) -> bool {
-    use solidcore_record::brep::Loop;
+fn same_numbering(a: &orbecore_record::brep::Brep, b: &orbecore_record::brep::Brep) -> bool {
+    use orbecore_record::brep::Loop;
     if a.faces.len() != b.faces.len() || a.edges.len() != b.edges.len() || a.vertices.len() != b.vertices.len() {
         return false;
     }
@@ -274,7 +274,7 @@ fn same_numbering(a: &solidcore_record::brep::Brep, b: &solidcore_record::brep::
 /// opposite order with each edge the other way round. SMLib walks a face whose surface it turned
 /// (a hole's wall) the other way, starting where it likes; its faces and edges are numbered
 /// alike all the same.
-fn same_cycle(x: &[solidcore_record::brep::OrientedEdge], y: &[solidcore_record::brep::OrientedEdge]) -> bool {
+fn same_cycle(x: &[orbecore_record::brep::OrientedEdge], y: &[orbecore_record::brep::OrientedEdge]) -> bool {
     let n = x.len();
     if n != y.len() {
         return false;
@@ -289,9 +289,9 @@ fn same_cycle(x: &[solidcore_record::brep::OrientedEdge], y: &[solidcore_record:
 }
 
 /// The kernel's checks of a saved body's record that the file's own structural checks leave to
-/// it ([`solidcore_ops::record_check::geometry`]: frames, planes, placements).
+/// it ([`orbecore_ops::record_check::geometry`]: frames, planes, placements).
 fn check(saved: &Saved) -> Result<()> {
-    solidcore_ops::record_check::geometry(&saved.solid).map_err(invalid)
+    orbecore_ops::record_check::geometry(&saved.solid).map_err(invalid)
 }
 
 /// How many values `v` is (a collection and each of its items): [`file::MAX_VALUES`] at most.
@@ -311,8 +311,8 @@ mod smlib_import_tests;
 mod tests {
     use super::*;
     use serde_json::Value;
-    use solidcore_record::Vec3;
-    use solidcraft_geom::prelude::*;
+    use orbecore_record::Vec3;
+    use orbe_geom::prelude::*;
     use std::sync::Arc;
     fn equal(a: &Body, b: &Body) {
         assert_eq!(a.face_count(), b.face_count());
@@ -384,7 +384,7 @@ mod tests {
     /// along lines, round (spline forms), open, and placed far off.
     #[test]
     fn the_encoding_is_the_bytes_of_the_record_as_a_json_value() {
-        use solidcore_record::{Loop2, Plane, Region2, Vec2};
+        use orbecore_record::{Loop2, Plane, Region2, Vec2};
         let cube = crate::box_solid(Vec3::ZERO, Vec3::new(40., 30., 10.)).unwrap();
         let rounded = crate::fillet(&cube, &[Vec3::new(20., 0., 10.)], 2.).unwrap();
         let bore = crate::cylinder(Vec3::new(10., 10., -1.), Vec3::Z, 3., 12.).unwrap();
@@ -511,9 +511,9 @@ mod tests {
         let body = crate::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
         let mut record = body.record().clone();
         let [t0, t1] = record.edges[0].interval;
-        let n = solidcore_record::brep::MAX_ITEMS;
+        let n = orbecore_record::brep::MAX_ITEMS;
         let points = (0..n).map(|i| [i as f64 * 1e-6, 0., 0.]).collect();
-        record.edges[0].curve = solidcore_record::brep::Curve::Polyline { points };
+        record.edges[0].curve = orbecore_record::brep::Curve::Polyline { points };
         assert!(t0 >= 0.0 && t1 <= (n - 1) as f64);
         Body::from_record(record.clone()).unwrap();
         let saved = Saved { solid: record, metadata: metadata::encode(&body).unwrap(), runtime: Runtime { size: 0.0, coarse_missing: None } };

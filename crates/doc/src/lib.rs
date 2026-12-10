@@ -1,4 +1,4 @@
-//! The SolidCraft document: user and model parameters, and a parametric timeline of features
+//! The OrbeCad document: user and model parameters, and a parametric timeline of features
 //! (sketches, extrudes, revolves, fillets, primitives, combines…). Evaluating the timeline with
 //! the kernel produces the model (bodies and solved sketches). Evaluation is incremental: a
 //! feature is recomputed only when it, a parameter it uses, or an earlier feature changed.
@@ -274,9 +274,9 @@ pub use shaft_spline::SplineMaster;
 pub use shaft_spline::SplineNumbers;
 pub use shaft_spline::SplinePlan;
 pub use shaft_spline::SplineRefusal;
-pub use solidcraft_develop as develop;
-pub use solidcraft_kernel as kernel;
-pub use solidcraft_sketch as sketch;
+pub use orbe_develop as develop;
+pub use orbe_kernel as kernel;
+pub use orbe_sketch as sketch;
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum DocError {
@@ -287,9 +287,9 @@ pub enum DocError {
     #[error("unknown {0}")]
     Unknown(String),
     #[error(transparent)]
-    Sketch(#[from] solidcraft_sketch::SketchError),
+    Sketch(#[from] orbe_sketch::SketchError),
     #[error(transparent)]
-    Kernel(#[from] solidcraft_kernel::KernelError),
+    Kernel(#[from] orbe_kernel::KernelError),
     /// A stored reference (a face or edge name, a piece of a split face) no longer finds exactly
     /// what it named: the feature using it fails, and the user picks it again. `feature` is
     /// empty until the evaluation of the feature fills it in ([`DocError::in_feature`]).

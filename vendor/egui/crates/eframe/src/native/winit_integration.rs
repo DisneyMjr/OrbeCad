@@ -182,7 +182,7 @@ pub enum UserEvent {
     #[cfg(feature = "accesskit")]
     AccessKitActionRequest(accesskit_winit::Event),
 
-    /// SolidCraft: run this viewport's logic pass now, without waiting for a compositor frame
+    /// OrbeCad: run this viewport's logic pass now, without waiting for a compositor frame
     /// callback and without the GPU paint (the compositor's next frame presents the result).
     ///
     /// The app may send this through [`EventLoopProxy`](winit::event_loop::EventLoopProxy)

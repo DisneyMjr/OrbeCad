@@ -1,11 +1,11 @@
 //! The browser's search box lists only the items whose names contain the text (#1413).
-use solidcraft_ui_egui::scenario::{Harness, handle_at};
+use orbe_ui_egui::scenario::{Harness, handle_at};
 
 /// The sample plate: body Plate, sketches Base, Holes, Boss and Bore.
 fn sample() -> Harness {
     let mut h = Harness::new();
     h.app.home.open = false;
-    h.app.session.run_script(&solidcraft_engine::sample::script()).unwrap();
+    h.app.session.run_script(&orbe_engine::sample::script()).unwrap();
     h.frames(3);
     h
 }

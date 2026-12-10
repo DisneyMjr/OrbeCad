@@ -2,7 +2,7 @@
 
 use crate::window_options_menu::{CardHeaders, TopBar, WindowMenu};
 use egui::{Color32, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// The miniature window, in its own units.
 const WINDOW: egui::Vec2 = egui::Vec2::new(900.0, 560.0);
@@ -77,7 +77,7 @@ fn miniature(painter: &Painter, window: Rect, scale: f32, menu: &WindowMenu<'_>,
             painter.text(
                 tab.center(),
                 egui::Align2::CENTER_CENTER,
-                solidcraft_ui_text::tr(label),
+                orbe_ui_text::tr(label),
                 crate::type_face::semibold(t.font_body * scale),
                 t.app_bar_text,
             );

@@ -1,8 +1,8 @@
 //! Helpers to read hostile JSON parameters.
 
 use serde_json::Value;
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_doc::Expr;
+use orbecore_record::{Vec2, Vec3};
+use orbe_doc::Expr;
 
 use crate::{EngineError, Result, kernel};
 
@@ -217,7 +217,7 @@ pub fn has_definition(p: &Value) -> bool {
         }
         *budget -= 1;
         match v {
-            Value::String(s) => s.len() <= 4096 && s.contains('=') && solidcraft_doc::expr::definition(s).is_some(),
+            Value::String(s) => s.len() <= 4096 && s.contains('=') && orbe_doc::expr::definition(s).is_some(),
             Value::Array(a) => a.iter().any(|x| walk(x, budget)),
             Value::Object(o) => o.values().any(|x| walk(x, budget)),
             _ => false,

@@ -2,7 +2,7 @@ use smol_str::SmolStr;
 use windows_sys::Win32::Foundation::{HANDLE, HWND};
 use windows_sys::Win32::UI::WindowsAndMessaging::{HMENU, WINDOW_LONG_PTR_INDEX};
 
-// SolidCraft: `set_quiet_window_move` and `set_touchpad_wheels` (`platform::windows`).
+// OrbeCad: `set_quiet_window_move` and `set_touchpad_wheels` (`platform::windows`).
 pub(crate) use self::event_loop::{
     set_quiet_window_move, set_touchpad_wheels, ActiveEventLoop, EventLoop, EventLoopProxy,
     OwnedDisplayHandle, PlatformSpecificEventLoopAttributes,

@@ -15,7 +15,7 @@ pub(crate) struct Surface {
 }
 
 /// The theme's surface colours.
-pub(crate) fn fills(t: &solidcraft_theme::Tokens) -> [egui::Color32; 8] {
+pub(crate) fn fills(t: &orbe_theme::Tokens) -> [egui::Color32; 8] {
     [t.panel, t.panel_header, t.toolbar, t.timeline, t.dialog_bg, t.dialog_body, t.app_bar, t.overlay]
 }
 

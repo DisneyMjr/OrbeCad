@@ -5,9 +5,9 @@
 //! two planar faces the band a radius law takes from the faces is checked against the faces
 //! first, which also gives a [`taper`] its room along the edge.
 
-use solidcore_record::Vec3;
-use solidcraft_geom::brep::eval::CurveEval;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::brep::eval::CurveEval;
+use orbe_geom::prelude::*;
 
 use crate::blend::{Faces, too_large, unsupported};
 use crate::body::Body;
@@ -49,7 +49,7 @@ fn edge_frame(rec: &Faces, e: usize) -> Result<EdgeFrame> {
 
 /// Fillet one straight edge with radius `r0` at its end nearest `start` and `r1` at the other.
 pub fn fillet_variable(body: &Body, edge_at: Vec3, start: Vec3, r0: f64, r1: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_variable");
+    let _span = orbe_profile::span("kernel", "fillet_variable");
     fillet_variable_points(body, edge_at, start, &[(0.0, r0), (1.0, r1)], false)
 }
 
@@ -97,7 +97,7 @@ impl RadiusSpline {
 
     /// The radius at position `t`.
     pub fn eval(&self, t: f64) -> f64 {
-        use solidcraft_geom::bspline::{Side, local_basis};
+        use orbe_geom::bspline::{Side, local_basis};
         let t = t.clamp(0.0, 1.0);
         // At the end of the domain the closing span's left limit holds.
         let side = if t >= 1.0 { Side::Left } else { Side::Right };
@@ -184,7 +184,7 @@ impl RadiusSpline {
 /// positions 0 (the end nearest `start`) to 1 (the other end) and any between, the radius
 /// straight between them or `smooth`. One end's radius may be zero.
 pub fn fillet_variable_points(body: &Body, edge_at: Vec3, start: Vec3, points: &[(f64, f64)], smooth: bool) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_variable_points");
+    let _span = orbe_profile::span("kernel", "fillet_variable_points");
     if points.len() < 2 || points.len() > 100 {
         return Err(KernelError::Invalid("a variable radius needs 2…100 points".into()));
     }
@@ -204,7 +204,7 @@ pub fn fillet_variable_points(body: &Body, edge_at: Vec3, start: Vec3, points: &
 /// `start`. One end's radius may be zero. A law whose round would leave the faces beside the
 /// edge is SMLib's refusal ([`KernelError::TooLarge`]).
 pub fn fillet_variable_spline(body: &Body, edge_at: Vec3, start: Vec3, spline: &RadiusSpline) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_variable_spline");
+    let _span = orbe_profile::span("kernel", "fillet_variable_spline");
     body.require_brep("fillet")?;
     spline.check()?;
     if !(edge_at.is_finite() && start.is_finite()) {
@@ -442,7 +442,7 @@ pub fn taper(body: &Body, edge_at: Vec3, radius: f64) -> Result<Taper> {
 /// on alone gets a [`taper`], and the rest the constant radius. The result and the taper of each
 /// edge (in `edges`' order; None where the radius is constant).
 pub fn fillet_tapered(body: &Body, edges: &[Vec3], radius: f64) -> Result<(Body, Vec<Option<Taper>>)> {
-    let _span = solidcraft_profile::span("kernel", "fillet_tapered");
+    let _span = orbe_profile::span("kernel", "fillet_tapered");
     let why = match crate::fillet(body, edges, radius) {
         Err(KernelError::TooLarge(why)) => why,
         other => return other.map(|b| (b, vec![None; edges.len()])),
@@ -479,7 +479,7 @@ pub fn fillet_tapered(body: &Body, edges: &[Vec3], radius: f64) -> Result<(Body,
 /// angle along the edge. The chord round of a single concave edge whose contact line runs off
 /// the flat face it rolls on is built by carrying that face on ([`crate::blend::or_carried_on`]).
 pub fn fillet_chord(body: &Body, edges: &[Vec3], chord: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_chord");
+    let _span = orbe_profile::span("kernel", "fillet_chord");
     body.require_brep("fillet")?;
     if !(chord.is_finite() && chord > 1e-6 && chord < 1e6) {
         return Err(KernelError::Invalid("the chord length must be positive".into()));
@@ -507,8 +507,8 @@ mod tests {
                 f.loops
                     .iter()
                     .map(|l| match l {
-                        solidcore_record::brep::Loop::Edges { edges } => edges.len(),
-                        solidcore_record::brep::Loop::Vertex { .. } => 0,
+                        orbecore_record::brep::Loop::Edges { edges } => edges.len(),
+                        orbecore_record::brep::Loop::Vertex { .. } => 0,
                     })
                     .sum()
             })
@@ -663,7 +663,7 @@ mod tests {
 
     /// A prism of the polygon `pts` (in xy) from z = `z0` to `z1`.
     fn prism_between(pts: &[(f64, f64)], z0: f64, z1: f64) -> Body {
-        use solidcore_record::{Loop2, Plane, Region2, Vec2};
+        use orbecore_record::{Loop2, Plane, Region2, Vec2};
         let outer = Loop2::polygon(&pts.iter().map(|(x, y)| Vec2::new(*x, *y)).collect::<Vec<_>>());
         crate::extrude(&Plane::XY, &[Region2 { outer, holes: vec![] }], z0, z1).unwrap().pop().unwrap()
     }

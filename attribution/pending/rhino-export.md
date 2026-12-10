@@ -1,3 +1,3 @@
 | File | Author | Source | Licence |
 |---|---|---|---|
-| assets/locales/pending/rhino-export.json | SolidCraft contributors | Original Rhino export label and translations | MIT OR Apache-2.0 |
+| assets/locales/pending/rhino-export.json | OrbeCad contributors | Original Rhino export label and translations | MIT OR Apache-2.0 |

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const info = require('./needs-info.js');
 const screenshot = require('./needs-screenshot.js');
 
-const repo = { owner: 'tangency-labs', repo: 'solidcraft' };
+const repo = { owner: 'tangency-labs', repo: 'orbe' };
 const NOW = Date.parse('2026-10-18T12:00:00Z');
 const DAY = 24 * 3600 * 1000;
 const ago = (ms) => new Date(NOW - ms).toISOString();
@@ -60,14 +60,14 @@ test('missing: empty app reports are asked to paste the copied report', () => {
 test('missing: reproducible, long, app-filed and non-bug issues are left alone', () => {
   assert.deepEqual(info.missing('Loft fails', '## Reproduction\n1. sketch two circles\n2. loft them'), []);
   assert.deepEqual(info.missing('Loft fails', 'see design.sc attached'), []);
-  assert.deepEqual(info.missing('Loft fails', 'see design.solidcraft attached'), []);
+  assert.deepEqual(info.missing('Loft fails', 'see design.orbe attached'), []);
   assert.deepEqual(info.missing('Loft fails', 'runs `solid.loft` and fails'), []);
   assert.deepEqual(info.missing('Loft fails', long), []);
   assert.deepEqual(info.missing('FILLET: operation failed', '## Settings and selection\n[["solid.fillet"]]'), []);
   assert.deepEqual(info.missing('Feature request: dark mode', 'please'), []);
   assert.deepEqual(info.missing('[FEAT] threads', 'please'), []);
   assert.deepEqual(info.missing('How do I draw a polygon?', ''), []);
-  assert.deepEqual(info.missing('Crash: SolidCraft 0.15.0 ended without a clean exit', ''), []);
+  assert.deepEqual(info.missing('Crash: OrbeCad 0.15.0 ended without a clean exit', ''), []);
 });
 
 const opened = (title, body, login = 'reporter') => ({
@@ -81,7 +81,7 @@ test('an opened thin report is labelled and asked once', async () => {
   assert.deepEqual(find(calls, 'addLabels')[1].labels, ['needs-info']);
   const body = find(calls, 'comment')[1].body;
   assert.match(body, /Steps to reproduce/);
-  assert.match(body, /SolidCraft version/);
+  assert.match(body, /OrbeCad version/);
   assert.match(body, /14 days/);
 });
 
@@ -169,7 +169,7 @@ test('app reports without images are asked for a screenshot once, including work
     '![Screenshot][image]\n[image]: https://example.org/image.png',
     '<img src="https://example.org/image.png">',
     'https://github.com/user-attachments/assets/1234',
-    'https://github.com/tangency-labs/solidcraft/assets/1234/5678',
+    'https://github.com/tangency-labs/orbe/assets/1234/5678',
     'https://user-images.githubusercontent.com/1234/image.png',
   ]) {
     const attached = fake();

@@ -1,7 +1,7 @@
 # .deb and .rpm packages (nfpm: https://nfpm.goreleaser.com). Run by package.sh, which stages
 # the file tree, substitutes its path for ${STAGE} (nfpm doesn't expand env vars in `src`) and
 # exports VERSION and NFPM_ARCH. Adapted from PhotoCraft's (storytold/photocraft, Apache-2.0).
-name: solidcraft
+name: orbe
 arch: ${NFPM_ARCH}
 platform: linux
 version: ${VERSION}
@@ -10,14 +10,14 @@ version_schema: semver
 release: 1
 section: graphics
 priority: optional
-maintainer: ${SOLIDCRAFT_MAINTAINER}
-vendor: SolidCraft contributors
-homepage: https://docs.solidcraft.io/
+maintainer: ${ORBE_MAINTAINER}
+vendor: OrbeCad contributors
+homepage: https://docs.orbe.io/
 license: MIT OR Apache-2.0
 description: |-
   Open-source, independent parametric 3D CAD
   Sketches with a constraint solver, a parametric feature timeline, components and
-  joints, sheet metal; STEP, IGES, 3MF, STL and OBJ. Includes solidcraft-cli, a
+  joints, sheet metal; STEP, IGES, 3MF, STL and OBJ. Includes orbe-cli, a
   headless command runner and MCP server for AI agents.
 
 # The binaries link only glibc and libgcc_s directly. Windowing (X11/Wayland, xkbcommon) and the
@@ -59,11 +59,11 @@ overrides:
       - xdg-desktop-portal
 
 contents:
-  - src: ${STAGE}/usr/bin/solidcraft
-    dst: /usr/bin/solidcraft
+  - src: ${STAGE}/usr/bin/orbe
+    dst: /usr/bin/orbe
     file_info: { mode: 0755 }
-  - src: ${STAGE}/usr/bin/solidcraft-cli
-    dst: /usr/bin/solidcraft-cli
+  - src: ${STAGE}/usr/bin/orbe-cli
+    dst: /usr/bin/orbe-cli
     file_info: { mode: 0755 }
   - src: ${STAGE}/usr/share/
     dst: /usr/share/

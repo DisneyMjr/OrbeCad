@@ -7,14 +7,14 @@
 //! (butt joints), planar faces or planes, with the end that moves and a weld gap.
 
 use serde_json::{Map, Value, json};
-use solidcore_record::Vec2;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::frame::{self, Anchor, CornerType, MemberProfile, SectionView, TrimEnd, TrimMemberRef, TrimTarget};
-use solidcraft_engine::doc::frame_corners::CORNER_TOL;
-use solidcraft_engine::doc::{FeatureKind, PlaneRef, ProfileSel};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::sketch::CurveKind;
-use solidcraft_engine::{Sel, Session};
+use orbecore_record::Vec2;
+use orbe_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::doc::frame::{self, Anchor, CornerType, MemberProfile, SectionView, TrimEnd, TrimMemberRef, TrimTarget};
+use orbe_engine::doc::frame_corners::CORNER_TOL;
+use orbe_engine::doc::{FeatureKind, PlaneRef, ProfileSel};
+use orbe_engine::geom::prelude::*;
+use orbe_engine::sketch::CurveKind;
+use orbe_engine::{Sel, Session};
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind, check, curves_sketch, form_row, input_rows_range, profile_indices, put, shown_expr};
@@ -238,8 +238,8 @@ pub struct Centreline {
     pub id: String,
     pub pair: Option<usize>,
     pub sketch: Option<u64>,
-    pub a: solidcore_record::Vec3,
-    pub b: solidcore_record::Vec3,
+    pub a: orbecore_record::Vec3,
+    pub b: orbecore_record::Vec3,
 }
 
 /// How near the pointer a centreline lights up and takes a click, in points.
@@ -247,13 +247,13 @@ const TUBE_PX: f32 = 8.0;
 
 /// The centrelines of the Frame Members a preview's commands made or changed (the features its
 /// replies name).
-pub(crate) fn centrelines(p: &solidcraft_engine::Preview) -> Vec<Centreline> {
+pub(crate) fn centrelines(p: &orbe_engine::Preview) -> Vec<Centreline> {
     p.replies.iter().filter_map(|r| r.get("feature").and_then(Value::as_u64)).flat_map(|id| feature_centrelines(p, id)).collect()
 }
 
 /// The centrelines of Frame Member feature `id` among a preview's features, in member order:
 /// its lines', then its pairs', as the document's own segments place them.
-fn feature_centrelines(p: &solidcraft_engine::Preview, id: u64) -> Vec<Centreline> {
+fn feature_centrelines(p: &orbe_engine::Preview, id: u64) -> Vec<Centreline> {
     let Some(f) = p.doc.feature(id) else { return Vec::new() };
     let FeatureKind::FrameMember { path_sketch, pairs, .. } = &f.kind else { return Vec::new() };
     let Ok(segments) = frame::member_segments(&p.doc, &p.model.state_before(id), f) else { return Vec::new() };
@@ -352,7 +352,7 @@ pub(crate) fn menu_items(app: &SolveApp) -> Vec<crate::ui_kit::Item> {
 /// "Remove Tube", or "Remove N Tubes" for `n` of them.
 pub(crate) fn remove_tubes_label(n: usize) -> String {
     let key = if n == 1 { "frame.remove_tubes_one" } else { "frame.remove_tubes_other" };
-    solidcraft_ui_text::format(key, &[("count", &n.to_string())])
+    orbe_ui_text::format(key, &[("count", &n.to_string())])
 }
 
 /// Remove Tube on the picked tubes (the menu's item, the Delete key). False with none picked.
@@ -447,7 +447,7 @@ fn drop_at<T>(v: &mut Vec<T>, gone: &std::collections::BTreeSet<usize>) {
 
 /// The previewed members' centrelines, lit when hovered and when picked for Remove Tube.
 pub(crate) fn draw_tubes(app: &SolveApp, painter: &egui::Painter, proj: &crate::viewport::Proj) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let picked = match app.dialog.as_ref().map(|d| &d.kind) {
         Some(Kind::Frame(m)) => &m.picked_tubes[..],
         _ => &[],
@@ -701,7 +701,7 @@ pub(crate) fn row_labels(s: &Session, names: crate::prefs::OriginPlaneNames, d: 
     let labels = rows.iter().map(|r| match r.as_slice() {
         [a, b] => {
             n += 1;
-            solidcraft_ui_text::format("frame.path_pair_row", &[("n", &n.to_string()), ("a", &label(a)), ("b", &label(b))])
+            orbe_ui_text::format("frame.path_pair_row", &[("n", &n.to_string()), ("a", &label(a)), ("b", &label(b))])
         }
         r => r.first().map(label).unwrap_or_default(),
     });
@@ -778,7 +778,7 @@ fn take_back(d: &mut Dialog, (items, path, refs, pair_ids): Back, why: &str) {
     if let Kind::Frame(m) = &mut d.kind {
         (m.path, m.refs, m.pair_ids) = (path, refs, pair_ids);
     }
-    d.error = Some(solidcraft_ui_text::format("frame.pick_refused", &[("reason", tr(why))]));
+    d.error = Some(orbe_ui_text::format("frame.pick_refused", &[("reason", tr(why))]));
 }
 
 /// After the live preview is updated: the pick that completed a tube ([`refusal`]) is taken back
@@ -919,7 +919,7 @@ pub(crate) fn take_out(app: &mut SolveApp, sel: &Sel) -> bool {
 
 /// Is this the dialog's word that it took a pick back? Guidance, not a failure to report.
 pub(crate) fn refused_pick(error: &str) -> bool {
-    error.starts_with(&solidcraft_ui_text::format("frame.pick_refused", &[("reason", "")]))
+    error.starts_with(&orbe_ui_text::format("frame.pick_refused", &[("reason", "")]))
 }
 
 /// After the path changed: a last point waiting for its partner asks for it.
@@ -966,7 +966,7 @@ fn refusal(app: &SolveApp, d: &Dialog, before: &[Sel]) -> Result<Option<Vec<(Str
 }
 
 fn tr(text: &str) -> &str {
-    solidcraft_ui_text::tr_label(text)
+    orbe_ui_text::tr_label(text)
 }
 
 /// The dialog's own rows (after the Lines and Section inputs), then under a separator the corner
@@ -1019,7 +1019,7 @@ fn lit_rows(ui: &mut egui::Ui, name: &str, lit: bool, add: impl FnOnce(&mut egui
     let top = ui.cursor().top();
     add(ui);
     if lit {
-        let t = solidcraft_theme::Tokens::get();
+        let t = orbe_theme::Tokens::get();
         let rect = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
         ui.painter().set(behind, egui::Shape::rect_filled(rect, t.radius_sm, t.hover));
         crate::scenario::publish_rect(&format!("dialog:lit:{name}"), rect);
@@ -1067,7 +1067,7 @@ fn read_override(o: &Value) -> Option<frame::CornerOverride> {
 }
 
 fn corner_label(n: usize) -> String {
-    solidcraft_ui_text::format("ui.frame_corner_number", &[("n", &n.to_string())])
+    orbe_ui_text::format("ui.frame_corner_number", &[("n", &n.to_string())])
 }
 
 /// Under Corner Overrides, one row for each picked corner, "Corner n" in pick order: its type (as it
@@ -1109,11 +1109,11 @@ fn corner_rows(ui: &mut egui::Ui, d: &mut Dialog, lit: Option<usize>, crossings:
             lit_rows(ui, &label, lit == Some(n), |ui| {
                 form_row(ui, &label, |ui| {
                     // What is left beside Flip (box, gap, label) and the bin.
-                    let t = solidcraft_theme::Tokens::get();
+                    let t = orbe_theme::Tokens::get();
                     let beside = t.space_14 + t.space_6 + crate::ui_kit::ContentWidth::label(ui, tr("Flip")) + t.control_height;
                     let room = ui.available_width() - beside - 2.0 * ui.spacing().item_spacing.x;
                     // The type takes the width its longest label needs (never what Flip and the bin need).
-                    let translated: Vec<&str> = labels.iter().map(|l| solidcraft_ui_text::tr_label(l)).collect();
+                    let translated: Vec<&str> = labels.iter().map(|l| orbe_ui_text::tr_label(l)).collect();
                     let width = crate::ui_kit::ContentWidth::dropdown(ui, &translated).min(room);
                     if crossed {
                         // A crossing has no type to choose, only which tube stays whole.
@@ -1162,7 +1162,7 @@ fn corner_rows(ui: &mut egui::Ui, d: &mut Dialog, lit: Option<usize>, crossings:
         ui.scope_builder(egui::UiBuilder::new().id_salt(("frame_missing_corner", k)), |ui| {
             form_row(ui, &label, |ui| {
                 ui.label(kept_corner_text(o, crossings.get(picks.len() + k).copied().unwrap_or(false)));
-                let t = solidcraft_theme::Tokens::get();
+                let t = orbe_theme::Tokens::get();
                 ui.add_space((ui.available_width() - t.control_height).max(0.0));
                 if crate::ui_kit::bin_button(ui, tr("Remove this corner")).clicked() {
                     gone = Some(k);
@@ -1245,10 +1245,10 @@ fn group_rows(ui: &mut egui::Ui, m: &mut Member, inputs: &mut [SelInput]) {
     // paint and click targets stay inside the row at the default dialog width.
     let lines = count + 1 + usize::from(count > 1);
     let height = row_height() * lines as f32 + ui.spacing().item_spacing.y * (lines - 1) as f32;
-    sized_row(ui, solidcraft_ui_text::tr("ui.frame_member.groups"), height, |ui| {
+    sized_row(ui, orbe_ui_text::tr("ui.frame_member.groups"), height, |ui| {
         ui.vertical(|ui| {
             for k in 0..count {
-                let label = solidcraft_ui_text::format("ui.frame_member.group", &[("number", &(k + 1).to_string())]);
+                let label = orbe_ui_text::format("ui.frame_member.group", &[("number", &(k + 1).to_string())]);
                 let style = if k == m.current { Button::SmallSelected } else { Button::Small };
                 ui.horizontal(|ui| {
                     if button(ui, label, style).clicked() && k != m.current {
@@ -1256,9 +1256,9 @@ fn group_rows(ui: &mut egui::Ui, m: &mut Member, inputs: &mut [SelInput]) {
                     }
                 });
             }
-            ui.horizontal(|ui| add = button(ui, solidcraft_ui_text::tr("ui.frame_member.new_group"), Button::Small).clicked());
+            ui.horizontal(|ui| add = button(ui, orbe_ui_text::tr("ui.frame_member.new_group"), Button::Small).clicked());
             if count > 1 {
-                ui.horizontal(|ui| remove = button(ui, solidcraft_ui_text::tr("ui.frame_member.remove_group"), Button::Small).clicked());
+                ui.horizontal(|ui| remove = button(ui, orbe_ui_text::tr("ui.frame_member.remove_group"), Button::Small).clicked());
             }
         });
     });
@@ -1734,20 +1734,20 @@ fn flat_commands(app: &SolveApp, m: &Member, inputs: &[SelInput], extra: &Map<St
 
 /// Whether a weld gap typed as `g` is none: empty, or a plain 0 (`0`, `0 mm`; a parameter that is 0 now is kept).
 fn no_gap(s: &Session, g: &str) -> bool {
-    g.trim().is_empty() || (solidcraft_engine::doc::expr::is_literal(g) && s.doc.eval(g, ValueKind::Length).is_ok_and(|v| v == 0.0))
+    g.trim().is_empty() || (orbe_engine::doc::expr::is_literal(g) && s.doc.eval(g, ValueKind::Length).is_ok_and(|v| v == 0.0))
 }
 
 /// Where a point picked into the path is in the world, as the view shows it: a sketch point picked across sketches
 /// (`<sketch>:<point>`) where its sketch puts it, a construction point where it is built, any other pick as
 /// [`crate::primitive_placement::world_point`] finds it.
-fn path_point(s: &Session, sel: &Sel) -> Option<solidcore_record::Vec3> {
+fn path_point(s: &Session, sel: &Sel) -> Option<orbecore_record::Vec3> {
     match sel {
         Sel::SketchPoint { id } if id.contains(':') => {
             let (sketch, point) = id.split_once(':')?;
             crate::primitive_placement::world_point(s, &Sel::ExternalSketchPoint { sketch: sketch.parse().ok()?, id: point.to_string() })
         }
         Sel::ConstructionPoint { name } => match s.world_state().ok()?.construct.iter().find(|c| c.name == *name)?.geom {
-            solidcraft_engine::doc::construct::ConstructGeom::Point(p) => Some(p),
+            orbe_engine::doc::construct::ConstructGeom::Point(p) => Some(p),
             _ => None,
         },
         _ => crate::primitive_placement::world_point(s, sel),
@@ -1768,7 +1768,7 @@ fn point_ref(app: &SolveApp, sel: &Sel) -> Result<Value, String> {
 
 /// The dialog editing a frame member feature, filled from it: the path holds its lines, then each
 /// pair's two points, each point keeping the reference it was saved as.
-pub fn for_feature(app: &SolveApp, feature: &solidcraft_engine::doc::Feature) -> Option<(Kind, Vec<SelInput>, Map<String, Value>)> {
+pub fn for_feature(app: &SolveApp, feature: &orbe_engine::doc::Feature) -> Option<(Kind, Vec<SelInput>, Map<String, Value>)> {
     let kind = &feature.kind;
     let FeatureKind::FrameMember {
         path_sketch,
@@ -1950,7 +1950,7 @@ pub fn trim_rows(ui: &mut egui::Ui, t: &mut Trim) -> bool {
     choice_row(ui, "ui.frame_trim.end", "frame_trim_end", &mut t.end, &ends);
     let enter = hint_row(ui, "Gap", &mut t.gap, "0 mm");
     if !t.kept.is_empty() {
-        let label = solidcraft_ui_text::format("ui.frame_trim.more_targets", &[("count", &t.kept.len().to_string())]);
+        let label = orbe_ui_text::format("ui.frame_trim.more_targets", &[("count", &t.kept.len().to_string())]);
         form_row(ui, "ui.frame_trim.keep", |ui| crate::ui_kit::checkbox(ui, &label, &mut t.keep));
     }
     enter
@@ -1970,13 +1970,13 @@ fn member_body(app: &SolveApp, pick: &Sel) -> Option<String> {
 pub fn trim_commands(app: &SolveApp, t: &Trim, inputs: &[SelInput], extra: &Map<String, Value>) -> Result<Vec<(String, Value)>, String> {
     let mut members: Vec<String> = Vec::new();
     for pick in crate::selection::items(inputs, 0) {
-        let body = member_body(app, pick).ok_or_else(|| solidcraft_ui_text::tr("ui.frame_trim.pick_members").to_string())?;
+        let body = member_body(app, pick).ok_or_else(|| orbe_ui_text::tr("ui.frame_trim.pick_members").to_string())?;
         if !members.contains(&body) {
             members.push(body);
         }
     }
     if members.is_empty() {
-        return Err(solidcraft_ui_text::tr("ui.frame_trim.pick_members_first").to_string());
+        return Err(orbe_ui_text::tr("ui.frame_trim.pick_members_first").to_string());
     }
     let mut to: Vec<Value> = Vec::new();
     for pick in crate::selection::items(inputs, 1) {
@@ -1997,7 +1997,7 @@ pub fn trim_commands(app: &SolveApp, t: &Trim, inputs: &[SelInput], extra: &Map<
                 "plane": crate::sketch_attachment_ui::face_plane(app, face).unwrap_or_else(|| json!({"face": [point.x, point.y, point.z]}))
             }),
             (None, Sel::Plane { name }) => json!({"plane": name}),
-            _ => return Err(solidcraft_ui_text::tr("ui.frame_trim.target_kinds").to_string()),
+            _ => return Err(orbe_ui_text::tr("ui.frame_trim.target_kinds").to_string()),
         };
         if !to.contains(&target) {
             to.push(target);
@@ -2007,7 +2007,7 @@ pub fn trim_commands(app: &SolveApp, t: &Trim, inputs: &[SelInput], extra: &Map<
         to.extend(t.kept.iter().cloned());
     }
     if to.is_empty() {
-        return Err(solidcraft_ui_text::tr("ui.frame_trim.pick_targets").to_string());
+        return Err(orbe_ui_text::tr("ui.frame_trim.pick_targets").to_string());
     }
     let mut p = json!({"members": members, "to": to});
     if let Some((end, _)) = ENDS.get(t.end).filter(|_| t.end != 0) {

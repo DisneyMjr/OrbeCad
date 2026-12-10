@@ -1,8 +1,8 @@
 //! Extrude's automatic To Object: with profiles picked, a pick off their plane is the object to
 //! extrude to, and the extent turns to To Object without the Extent Type choice.
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::Sel;
+use orbecore_record::Vec3;
+use orbe_engine::Sel;
 
 use crate::dialogs::{Dialog, Kind, apply_commands, face_sel};
 use crate::scenario::Harness;
@@ -87,13 +87,13 @@ fn face_off_the_profile_plane_turns_the_extent_to_that_face() {
     let commands = apply_commands(&h.app, d).unwrap();
     let params = &commands[0].1;
     assert!(params.get("to").is_some());
-    let reach = solidcraft_engine::extrude_reach(&h.app.session, params).unwrap();
+    let reach = orbe_engine::extrude_reach(&h.app.session, params).unwrap();
     assert!((reach - 20.0).abs() < 1e-9, "{reach}");
     // OK builds the extrude up to the face.
     h.step(&json!({"widget": "OK"})).unwrap();
     h.frames(4);
     let state = crate::open_meshing::session_world(&h.app.session);
-    let volume: f64 = state.bodies.iter().filter_map(|b| solidcraft_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume).sum();
+    let volume: f64 = state.bodies.iter().filter_map(|b| orbe_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume).sum();
     // The box, the cylinder and the 10 x 10 x 20 extrude.
     let expected = 8000.0 + std::f64::consts::PI * 25.0 * 30.0 + 2000.0;
     assert!((volume - expected).abs() < 1.0, "{volume}");
@@ -213,7 +213,7 @@ fn manual_to_object_accepts_a_parallel_plane_with_automatic_switching_off() {
     assert!(click(&mut h, |_| Hit::Plane { name: "Lid".into(), point: Vec3::new(5.0, 5.0, 25.0) }));
     let commands = apply_commands(&h.app, dialog(&h)).unwrap();
     assert_eq!(commands[0].1["to"], json!([0.0, 0.0, 25.0]));
-    assert!((solidcraft_engine::extrude_reach(&h.app.session, &commands[0].1).unwrap() - 25.0).abs() < 1e-9);
+    assert!((orbe_engine::extrude_reach(&h.app.session, &commands[0].1).unwrap() - 25.0).abs() < 1e-9);
 }
 
 #[test]
@@ -226,7 +226,7 @@ fn manual_to_object_accepts_a_parallel_plane_when_thin_extrude_is_on() {
     assert!(click(&mut h, |_| Hit::Plane { name: "Lid".into(), point: Vec3::new(5.0, 5.0, 25.0) }));
     let commands = apply_commands(&h.app, dialog(&h)).unwrap();
     assert_eq!(commands[0].1["to"], json!([0.0, 0.0, 25.0]));
-    assert!((solidcraft_engine::extrude_reach(&h.app.session, &commands[0].1).unwrap() - 25.0).abs() < 1e-9);
+    assert!((orbe_engine::extrude_reach(&h.app.session, &commands[0].1).unwrap() - 25.0).abs() < 1e-9);
 }
 
 /// A thin wall picked by its curves rather than a profile: To Object still takes a parallel plane
@@ -257,7 +257,7 @@ fn thin_extrude_picked_by_curves_takes_a_parallel_plane_as_its_to_object() {
     h.frames(4);
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
     let state = crate::open_meshing::session_world(&h.app.session);
-    let volume: f64 = state.bodies.iter().map(|b| solidcraft_engine::doc::kernel::measure(&b.body).unwrap().volume).sum();
+    let volume: f64 = state.bodies.iter().map(|b| orbe_engine::doc::kernel::measure(&b.body).unwrap().volume).sum();
     // The box (8000), the cylinder (750 pi) and a 2 mm wall centred on the 10 x 10 outline,
     // 12.345678 mm deep ((12^2 - 8^2) x 12.345678): a fixed reference, mm^3.
     assert!((volume - 11343.848730).abs() < 1.0, "{volume}");
@@ -295,7 +295,7 @@ fn to_and_from_object_take_a_snap_point() {
     assert_eq!(to_object(dialog(&h)), Some(&Sel::Vertex { body: String::new(), point: end }));
     let commands = apply_commands(&h.app, dialog(&h)).unwrap();
     assert_eq!(commands[0].1["to"], json!([5.0, 5.0, 30.0]));
-    assert!((solidcraft_engine::extrude_reach(&h.app.session, &commands[0].1).unwrap() - 30.0).abs() < 1e-9);
+    assert!((orbe_engine::extrude_reach(&h.app.session, &commands[0].1).unwrap() - 30.0).abs() < 1e-9);
 
     h.step(&json!({"click": {"handle": "dialog:section:Advanced"}})).unwrap();
     h.step(&json!({"click": {"handle": "dialog:Start"}})).unwrap();
@@ -381,7 +381,7 @@ fn face_profile_then_the_opposite_face_is_the_target() {
     assert_eq!(d.inputs[0].items.len(), 1, "the top face stays the only profile");
     let commands = apply_commands(&h.app, d).unwrap();
     assert!(commands[0].1.get("to").is_some());
-    let reach = solidcraft_engine::extrude_reach(&h.app.session, &commands[0].1).unwrap();
+    let reach = orbe_engine::extrude_reach(&h.app.session, &commands[0].1).unwrap();
     assert!((reach + 20.0).abs() < 1e-9, "{reach}: 20 mm down through the body");
 }
 

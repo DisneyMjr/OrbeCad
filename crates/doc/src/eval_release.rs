@@ -2,7 +2,7 @@
 //!
 //! The evaluation cache keeps the results of earlier evaluations so that a value set back finds
 //! its result again, and counts each body by its record. A body's kernel forms (the SMLib form
-//! its operations work on and the solidcore-ops form its faces are measured on) are several
+//! its operations work on and the orbecore-ops form its faces are measured on) are several
 //! times its record once operations have measured and checked it, and the cache does not count
 //! them: every result kept held those forms too, so a session that tried many parameter values
 //! held several times what the cache's budget allows. The record gives each form again on its
@@ -112,7 +112,7 @@ impl Model {
     /// forms go made one again. Then the bodies of each state the model holds are looked at,
     /// state by state (features times bodies), and every noted body once.
     pub fn release_left(&self) {
-        let _span = solidcraft_profile::span("doc", "release");
+        let _span = orbe_profile::span("doc", "release");
         let held_now = self.held_now();
         let Ok(mut cache) = self.cache.lock() else { return };
         let noted = &mut cache.noted;

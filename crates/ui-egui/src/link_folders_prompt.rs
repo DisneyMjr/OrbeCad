@@ -15,7 +15,7 @@ use crate::ui_kit;
 /// The question waiting for its answer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LinkFoldersPrompt {
-    /// The design it is about ([`solidcraft_engine::Session::uid`]).
+    /// The design it is about ([`orbe_engine::Session::uid`]).
     pub session: u64,
     /// The folders, as they are shown and remembered, each once.
     pub folders: Vec<String>,
@@ -92,12 +92,12 @@ pub fn answer(app: &mut SolveApp, answer: Answer) {
 /// for its tab to come back).
 pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(prompt) = app.link_folders_prompt.iter().find(|p| p.session == app.session.uid) else { return };
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = orbe_ui_text::scope(&app.preferences.language);
     let folders = prompt.folders.join(", ");
-    let detail = solidcraft_ui_text::format("linked_files.other_folders_detail", &[("folders", &folders)]);
+    let detail = orbe_ui_text::format("linked_files.other_folders_detail", &[("folders", &folders)]);
     let (closed, action) =
-        ui_kit::Confirm::new(egui::Id::unique("sc_link_folders_prompt"), "help", solidcraft_ui_text::tr("linked_files.other_folders_title"))
-            .actions(solidcraft_ui_text::tr("linked_files.other_folders_load"), solidcraft_ui_text::tr("linked_files.other_folders_not_now"), None)
+        ui_kit::Confirm::new(egui::Id::unique("sc_link_folders_prompt"), "help", orbe_ui_text::tr("linked_files.other_folders_title"))
+            .actions(orbe_ui_text::tr("linked_files.other_folders_load"), orbe_ui_text::tr("linked_files.other_folders_not_now"), None)
             .selected(ui_kit::Action::Cancel)
             .show(ctx, true, |ui| {
                 ui_kit::text(ui, &detail, ui_kit::Text::Report("link_folders_prompt", false));

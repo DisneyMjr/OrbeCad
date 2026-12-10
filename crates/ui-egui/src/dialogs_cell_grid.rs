@@ -8,11 +8,11 @@ use crate::{
     ui_kit::{choice_row, expr_row, row},
 };
 use serde_json::{Map, Value, json};
-use solidcore_record::{
+use orbecore_record::{
     Vec3,
     cell_grid::{CellShape, Clip, DotGrid},
 };
-use solidcraft_engine::{
+use orbe_engine::{
     Sel,
     doc::{CellGridMode, Direction, FeatureKind, expr::Kind as ValueKind},
     geom::Vec3Geom as _,
@@ -294,7 +294,7 @@ pub fn for_feature(app: &SolveApp, kind: &FeatureKind) -> Option<(Kind, Vec<SelI
     else {
         return None;
     };
-    let length = |e: &solidcraft_engine::doc::Expr| shown_expr(e, ValueKind::Length);
+    let length = |e: &orbe_engine::doc::Expr| shown_expr(e, ValueKind::Length);
     let defaults = CellGrid::default();
     let c = CellGrid {
         mode: match mode {
@@ -366,7 +366,7 @@ fn anchor_point(app: &SolveApp, pick: &Sel) -> Option<Vec3> {
         Sel::SketchPoint { id } => crate::canvas::sketch_point_at(app, &world, id),
         Sel::ConstructionPoint { name } => {
             // The session's world already has a component's construction where it is placed.
-            let solidcraft_engine::doc::construct::ConstructGeom::Point(p) = world.construct.iter().find(|c| c.name == *name)?.geom else {
+            let orbe_engine::doc::construct::ConstructGeom::Point(p) = world.construct.iter().find(|c| c.name == *name)?.geom else {
                 return None;
             };
             Some(p)

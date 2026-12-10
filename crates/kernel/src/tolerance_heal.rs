@@ -1,11 +1,11 @@
 //! Healing a part's tolerance-scale defects, the ones SMLib's full check fails on an imported
 //! part (edges shorter than their tolerance, the sliver faces between two edges that lie
-//! within tolerance of each other, curve pieces of no length): solidcore-ops' heal, which
+//! within tolerance of each other, curve pieces of no length): orbecore-ops' heal, which
 //! decides every edit on a certified bound, grows no tolerance, and keeps its result only
-//! when the check of it fails fewer tests and no new kind ([`solidcore_ops::heal`]). Run when
+//! when the check of it fails fewer tests and no new kind ([`orbecore_ops::heal`]). Run when
 //! a STEP part is read and by Repair.
 //!
-//! solidcore-ops decides on its check of the healed body it holds; what the part becomes is
+//! orbecore-ops decides on its check of the healed body it holds; what the part becomes is
 //! that body's record brought into SMLib ([`Body::from_record`]), which is not the same body
 //! bit for bit. So the body kept is checked again as it is kept, by SMLib
 //! ([`crate::validation::failing_check`]), and stands only when SMLib takes it, and its check
@@ -139,7 +139,7 @@ impl ToleranceHeal {
 /// stands as it was: a heal that did not finish says nothing about the body.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum HealFailure {
-    /// The token over this thread's work ([`solidcraft_smlib::stop`]) stopped it.
+    /// The token over this thread's work ([`orbe_smlib::stop`]) stopped it.
     #[error("the heal was stopped")]
     Stopped,
     /// The heal, or the check it runs, failed, and this is why.
@@ -149,12 +149,12 @@ pub enum HealFailure {
 
 /// `body` healed of its tolerance-scale defects (module docs) and what was done, or `None`
 /// when there is nothing the heal can prove or its result would not be better (the body as it
-/// is then stands). A mesh body, or one solidcore cannot convert, is `None`. So is a healed
+/// is then stands). A mesh body, or one orbecore cannot convert, is `None`. So is a healed
 /// body SMLib refuses, or whose SMLib check (module docs) fails as many tests as the check
 /// that decided the heal, or some kind of test more often.
 ///
-/// The heal runs under the token over this thread's work ([`solidcraft_smlib::stop::token`]),
-/// which solidcore-ops polls in its kernel's long loops, as SMLib's own calls do: work stopped
+/// The heal runs under the token over this thread's work ([`orbe_smlib::stop::token`]),
+/// which orbecore-ops polls in its kernel's long loops, as SMLib's own calls do: work stopped
 /// part way stops in the heal too.
 ///
 /// # Errors
@@ -180,15 +180,15 @@ pub(crate) fn heal_given_check(body: &Body, own: Option<&CheckFailure>) -> Resul
         return Ok(None);
     };
     let (ops, order) = &*form;
-    let heal = || solidcore_ops::heal::heal_tolerance_defects(ops, order);
-    let healed = match solidcraft_smlib::stop::token() {
-        Some(token) => solidcore_ops::cancel::within(&token, heal),
+    let heal = || orbecore_ops::heal::heal_tolerance_defects(ops, order);
+    let healed = match orbe_smlib::stop::token() {
+        Some(token) => orbecore_ops::cancel::within(&token, heal),
         None => heal(),
     };
     let (healed, report) = healed.map_err(|e| match e {
-        solidcore_ops::Error::Cancelled => KernelError::Heal(HealFailure::Stopped),
+        orbecore_ops::Error::Cancelled => KernelError::Heal(HealFailure::Stopped),
         // a panic the session caught stays the kernel's internal error, as SMLib's do
-        solidcore_ops::Error::Internal(m) => KernelError::Internal(format!("heal: {m}")),
+        orbecore_ops::Error::Internal(m) => KernelError::Internal(format!("heal: {m}")),
         _ if stopped() => KernelError::Heal(HealFailure::Stopped),
         e => KernelError::Heal(HealFailure::CouldNotRun(e.to_string())),
     })?;
@@ -196,7 +196,7 @@ pub(crate) fn heal_given_check(body: &Body, own: Option<&CheckFailure>) -> Resul
         log::debug!(target: "repair", "tolerance heal not kept: {:?}", report.why_not);
         return Ok(None);
     };
-    // A healed body comes with the check that decided it (solidcore-ops checks the body only
+    // A healed body comes with the check that decided it (orbecore-ops checks the body only
     // when its heal proved an edit, and always then).
     let Some(before) = report.before.as_ref() else {
         log::debug!(target: "repair", "tolerance heal not kept: no check of the body decided it");
@@ -204,7 +204,7 @@ pub(crate) fn heal_given_check(body: &Body, own: Option<&CheckFailure>) -> Resul
     };
     // the healed part keeps the part's sticky veto on regularizing its faces
     let out = Body::from_record(healed.record)?.with_color(body.color()).inherit_regularization_protection(body);
-    // The body kept is SMLib's of the healed record, not the body solidcore-ops checked: it
+    // The body kept is SMLib's of the healed record, not the body orbecore-ops checked: it
     // stands only on its own check.
     if let Some(refused) = out.smlib_refusal() {
         log::debug!(target: "repair", "tolerance heal not kept: SMLib refuses the healed body: {}", refused.why);
@@ -219,7 +219,7 @@ pub(crate) fn heal_given_check(body: &Body, own: Option<&CheckFailure>) -> Resul
         log::debug!(target: "repair", "tolerance heal not kept: {why}");
         return Ok(None);
     }
-    // The deciding check above is solidcore-ops' of the body it converted. SMLib's own check of
+    // The deciding check above is orbecore-ops' of the body it converted. SMLib's own check of
     // the body as it is must be bettered as well: a heal is kept only when both say so. A
     // caller that already checked the body gave that check (`own`); else it is run now.
     if check.is_some() {
@@ -255,13 +255,13 @@ pub(crate) fn heal_given_check(body: &Body, own: Option<&CheckFailure>) -> Resul
 
 /// Whether the token over this thread's work is stopped.
 fn stopped() -> bool {
-    solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped())
+    orbe_smlib::stop::current().is_some_and(|s| s.is_stopped())
 }
 
 /// Why the check of the body kept (`after`, `None` when it passes) is not better than the
 /// check that decided the heal (`before`), or `None` when it is: it fails fewer tests, and no
 /// kind of test (its owner's class and number, `SmEdge::Test #7`) more often.
-fn worse(before: &solidcore_ops::check::CheckReport, after: Option<&CheckFailure>) -> Option<String> {
+fn worse(before: &orbecore_ops::check::CheckReport, after: Option<&CheckFailure>) -> Option<String> {
     let mut was: BTreeMap<String, usize> = BTreeMap::new();
     for line in before.text.lines() {
         if let Some(k) = kind(line) {
@@ -324,7 +324,7 @@ mod tests {
     /// check that decided the heal and no kind of test more often.
     #[test]
     fn a_healed_body_is_kept_only_when_its_check_is_better_at_every_kind() {
-        let before = solidcore_ops::check::CheckReport {
+        let before = orbecore_ops::check::CheckReport {
             failures: 3,
             text: "SmEdge::Test #7 Bad Edge Length: less than edge tolerance (len=1e-4) [owner SmEdge]\n\
                    SmEdge::Test #7 Bad Edge Length: less than edge tolerance (len=2e-4) [owner SmEdge]\n\

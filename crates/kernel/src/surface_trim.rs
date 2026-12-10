@@ -3,9 +3,9 @@
 //! of a point or the regions points pick; and Mutual Trim: two surfaces cut by each other, each
 //! keeping its picked side, extended to meet first when one stops short of the other.
 
-use solidcore_record::{Plane, Seg2, Vec3};
-use solidcraft_geom::brep::eval::CurveEval;
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Plane, Seg2, Vec3};
+use orbe_geom::brep::eval::CurveEval;
+use orbe_geom::prelude::*;
 
 use crate::body::Body;
 use crate::splitface::{SplitTool, ToolSide};
@@ -121,7 +121,7 @@ pub fn trim_keep(body: &Body, tool: &SplitTool, keep: TrimKeep) -> Result<Body> 
 }
 
 /// The walls of a surface extrude (`walls`, swept along `along`) cut where they first run into
-/// `bodies`, as solidcore-ops does it ([`solidcore_ops::stop::stop_at_bodies`]): each body's
+/// `bodies`, as orbecore-ops does it ([`orbecore_ops::stop::stop_at_bodies`]): each body's
 /// faces exactly as they are, bounded where they end and never extended, imprinted on the walls
 /// in turn. The pieces kept are those joined to the walls' start, without crossing an edge a
 /// body cut: `starts` are corners of the walls at their start, one on each chain. Mesh bodies
@@ -137,10 +137,10 @@ pub fn trim_keep(body: &Body, tool: &SplitTool, keep: TrimKeep) -> Result<Body> 
 /// [`trim_keep`]'s.
 pub fn stop_at_bodies(walls: &Body, bodies: &[&Body], starts: &[Vec3], along: Vec3) -> Result<(Body, bool)> {
     const NAME: &str = "the imprint of the bodies in the walls' way";
-    let _span = solidcraft_profile::span("kernel", "stop_at_bodies");
+    let _span = orbe_profile::span("kernel", "stop_at_bodies");
     walls.require_brep("trim")?;
     TrimKeep::Regions(starts).check()?;
-    let no_form = || KernelError::Failed(format!("{NAME}: a body has no solidcore form"));
+    let no_form = || KernelError::Failed(format!("{NAME}: a body has no orbecore form"));
     let form = walls.ops_body().ok_or_else(no_form)?;
     let (ops, order) = (&form.0, &form.1);
     let mut forms = Vec::new();
@@ -150,12 +150,12 @@ pub fn stop_at_bodies(walls: &Body, bodies: &[&Body], starts: &[Vec3], along: Ve
         }
         forms.push(b.ops_body().ok_or_else(no_form)?);
     }
-    let tools: Vec<&solidcore_ops::Body> = forms.iter().map(|f| &f.0).collect();
+    let tools: Vec<&orbecore_ops::Body> = forms.iter().map(|f| &f.0).collect();
     if tools.is_empty() {
         return Ok((walls.clone(), false));
     }
     let starts: Vec<[f64; 3]> = starts.iter().map(|s| [s.x, s.y, s.z]).collect();
-    let stopped = stopped(NAME, || solidcore_ops::stop::stop_at_bodies(ops, order, &tools, &starts, [along.x, along.y, along.z]))?;
+    let stopped = stopped(NAME, || orbecore_ops::stop::stop_at_bodies(ops, order, &tools, &starts, [along.x, along.y, along.z]))?;
     match stopped {
         Some(stopped) => Ok((pieces(stopped, walls)?, true)),
         None => Ok((walls.clone(), false)),
@@ -163,13 +163,13 @@ pub fn stop_at_bodies(walls: &Body, bodies: &[&Body], starts: &[Vec3], along: Ve
 }
 
 /// `long`, the surface body `original` extended past some of its edges, cut where it first runs
-/// into `target`, as solidcore-ops does it ([`solidcore_ops::stop::stop_extension`]): the target's
+/// into `target`, as orbecore-ops does it ([`orbecore_ops::stop::stop_extension`]): the target's
 /// faces exactly as they are, never extended. The pieces kept are those joined to `inside`, points
 /// inside the original's faces. An extension part of which never meets the target, or that runs on
 /// past a side of it, is refused. The history is over `[long]`, as [`stop_at_bodies`]'s.
 pub(crate) fn stop_extension(long: &Body, original: &Body, inside: &[Vec3], target: &Body) -> Result<Body> {
     const NAME: &str = "the imprint of the body the surface extends up to";
-    let _span = solidcraft_profile::span("kernel", "stop_extension");
+    let _span = orbe_profile::span("kernel", "stop_extension");
     if target.is_mesh() {
         return Err(KernelError::Invalid("not supported yet: extending a surface up to a mesh body (pick a solid or surface body)".into()));
     }
@@ -177,30 +177,30 @@ pub(crate) fn stop_extension(long: &Body, original: &Body, inside: &[Vec3], targ
     if crate::apart(long, target)? {
         return Err(missed());
     }
-    let no_form = || KernelError::Failed(format!("{NAME}: a body has no solidcore form"));
+    let no_form = || KernelError::Failed(format!("{NAME}: a body has no orbecore form"));
     let (form, before, tool) =
         (long.ops_body().ok_or_else(no_form)?, original.ops_body().ok_or_else(no_form)?, target.ops_body().ok_or_else(no_form)?);
     let inside: Vec<[f64; 3]> = inside.iter().map(|p| [p.x, p.y, p.z]).collect();
-    let stopped = stopped(NAME, || solidcore_ops::stop::stop_extension(&form.0, &form.1, &before.0, &inside, &tool.0))?;
+    let stopped = stopped(NAME, || orbecore_ops::stop::stop_extension(&form.0, &form.1, &before.0, &inside, &tool.0))?;
     pieces(stopped.ok_or_else(missed)?, long)
 }
 
-/// A solidcore-ops stop run under this call's cancellation, its errors as this crate's.
-fn stopped<T>(name: &str, stop: impl FnOnce() -> solidcore_ops::Result<T>) -> Result<T> {
-    match solidcraft_smlib::stop::token() {
-        Some(token) => solidcore_ops::cancel::within(&token, stop),
+/// A orbecore-ops stop run under this call's cancellation, its errors as this crate's.
+fn stopped<T>(name: &str, stop: impl FnOnce() -> orbecore_ops::Result<T>) -> Result<T> {
+    match orbe_smlib::stop::token() {
+        Some(token) => orbecore_ops::cancel::within(&token, stop),
         None => stop(),
     }
     .map_err(|e| match e {
-        solidcore_ops::Error::Unsupported(_) | solidcore_ops::Error::Argument => KernelError::Invalid(e.to_string()),
+        orbecore_ops::Error::Unsupported(_) | orbecore_ops::Error::Argument => KernelError::Invalid(e.to_string()),
         // a panic the session caught stays the kernel's internal error, as SMLib's do
-        solidcore_ops::Error::Internal(m) => KernelError::Internal(format!("{name}: {m}")),
+        orbecore_ops::Error::Internal(m) => KernelError::Internal(format!("{name}: {m}")),
         e => KernelError::Failed(format!("{name}: {e}")),
     })
 }
 
 /// What a stop kept of `walls`: each face the face of `walls` it is a piece of.
-fn pieces(stopped: solidcore_ops::stop::Stopped, walls: &Body) -> Result<Body> {
+fn pieces(stopped: orbecore_ops::stop::Stopped, walls: &Body) -> Result<Body> {
     let kept = Body::from_record(stopped.record)?.with_color(walls.color());
     let faces = stopped.from.iter().map(|f| crate::record::from_face(0, *f, crate::history::Change::Kept)).collect();
     Ok(crate::record::attach(kept, &crate::record::counts(&[walls]), Some(faces), &[]))
@@ -209,7 +209,7 @@ fn pieces(stopped: solidcore_ops::stop::Stopped, walls: &Body) -> Result<Body> {
 /// A surface body trimmed along sketch curves (chains of segments in `plane`) dropped square
 /// onto it: each point of a curve goes to its foot on a face's surface (the nearest point of
 /// that surface, along its normal there), wherever the sketch lies, and each chain cuts the
-/// faces it bounds a region on (solidcore's `trim::trim_by_dropped_curves`); a chain that bounds
+/// faces it bounds a region on (orbecore's `trim::trim_by_dropped_curves`); a chain that bounds
 /// no region on any face is refused, never left out. Dropped
 /// curves have no one side, so every point of `keep` picks the region of the face nearest it,
 /// as it does for a tool of several sketch curves. Each kept face is the face it is a piece of
@@ -242,16 +242,16 @@ pub fn trim_dropped_keep(body: &Body, plane: &Plane, curves: &[Vec<Seg2>], keep:
 }
 
 /// A dropped-curve trim's refusal in the user's words: curves that divide no face, and what
-/// solidcore refuses with a reason of its own (a curve that lands on no face, a point to keep
+/// orbecore refuses with a reason of its own (a curve that lands on no face, a point to keep
 /// on a cut line); anything else as SMLib's failure.
-fn dropped_refusal(e: solidcraft_smlib::Error) -> KernelError {
-    use solidcore_ops::Error as Ops;
+fn dropped_refusal(e: orbe_smlib::Error) -> KernelError {
+    use orbecore_ops::Error as Ops;
     match e {
-        solidcraft_smlib::Error::Refused(Ops::CurveDoesNotCut) => KernelError::Invalid(
+        orbe_smlib::Error::Refused(Ops::CurveDoesNotCut) => KernelError::Invalid(
             "a sketch curve, projected along the surface's normal, doesn't divide the surface: each curve must close, reach the surface's edges or end on another curve"
                 .into(),
         ),
-        solidcraft_smlib::Error::Refused(Ops::Unsupported(why)) => KernelError::Invalid(why.to_string()),
+        orbe_smlib::Error::Refused(Ops::Unsupported(why)) => KernelError::Invalid(why.to_string()),
         e => KernelError::smlib("SMLib trim", e),
     }
 }
@@ -366,7 +366,7 @@ mod tests {
     use crate::PointClass::{OnBoundary, Outside};
     use crate::history::{Change, FaceOrigin};
     use crate::{extrude_sheet, measure, patch_region, stitch};
-    use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2};
+    use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2};
     use std::f64::consts::PI;
 
     fn rel(a: f64, b: f64) -> f64 {

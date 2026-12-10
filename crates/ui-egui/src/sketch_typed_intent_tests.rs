@@ -1,9 +1,9 @@
 //! Keyboard-authored intent must survive stage transitions and later model edits.
 use crate::scenario::Harness;
 use serde_json::json;
-use solidcore_record::Vec2;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::sketch::{ConstraintKind, CurveKind};
+use orbecore_record::Vec2;
+use orbe_engine::geom::prelude::*;
+use orbe_engine::sketch::{ConstraintKind, CurveKind};
 
 fn start(command: &str) -> Harness {
     let mut h = Harness::new();
@@ -51,7 +51,7 @@ fn typed_arc_radius_and_signed_sweep_survive_stages_parameter_edit_and_reopen() 
     assert!(kinds.iter().any(|k| matches!(k, ConstraintKind::Radius{value,..} if (*value-5.0).abs()<1e-7)));
     assert!(kinds.iter().any(|k| matches!(k, ConstraintKind::ArcSweep{value,..} if (*value+std::f64::consts::FRAC_PI_2).abs()<1e-7)));
     h.app.run("parameters.change", json!({"name":"arc_radius","expression":"8 mm"})).unwrap();
-    let path = h.dir.join("typed-arc.solidcraft");
+    let path = h.dir.join("typed-arc.orbe");
     h.app.run("file.save", json!({"path":path})).unwrap();
     h.app.run("doc.open", json!({"path":path})).unwrap();
     let state = h.app.session.world_state().unwrap();
@@ -228,8 +228,8 @@ fn edge_polygon_takes_a_typed_side_length_and_side_count() {
     assert!(sides.iter().all(|l| (l - 12.0).abs() < 1e-6), "{sides:?}");
     // The first side runs from the first click towards the cursor.
     let CurveKind::Line { a, b } = sketch.curves[0].kind else { panic!("expected the first side") };
-    assert!(sketch.points[a].pos.dist(solidcore_record::Vec2::new(0.0, 0.0)) < 1e-6);
-    assert!(sketch.points[b].pos.dist(solidcore_record::Vec2::new(12.0, 0.0)) < 1e-6);
+    assert!(sketch.points[a].pos.dist(orbecore_record::Vec2::new(0.0, 0.0)) < 1e-6);
+    assert!(sketch.points[b].pos.dist(orbecore_record::Vec2::new(12.0, 0.0)) < 1e-6);
 }
 
 #[test]
@@ -300,7 +300,7 @@ fn the_arc_end_pick_snaps_to_a_point_under_the_value_box() {
         h.app.run("sketch.construction", json!({"curves":["l1"]})).unwrap();
         h.call("ui.view", json!({"view":"top"}));
         h.app.cam.distance = 60.0;
-        h.app.cam.target = solidcore_record::Vec3::new(0.0, 5.0, 0.0);
+        h.app.cam.target = orbecore_record::Vec3::new(0.0, 5.0, 0.0);
         h.settle();
         h.step(&json!({"start":command})).unwrap();
         for p in picks {
@@ -343,7 +343,7 @@ fn a_center_point_arc_takes_three_clicks_without_enter() {
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
         h.call("ui.view", json!({"view":"top"}));
         h.app.cam.distance = 60.0;
-        h.app.cam.target = solidcore_record::Vec3::new(0.0, 0.0, 0.0);
+        h.app.cam.target = orbecore_record::Vec3::new(0.0, 0.0, 0.0);
         h.settle();
         h.step(&json!({"start":"sketch.arc.center_point"})).unwrap();
         h.step(&json!({"click":{"world":[0, 0, 0]}})).unwrap();

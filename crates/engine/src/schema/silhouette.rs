@@ -16,12 +16,12 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
-use solidcraft_doc::NamedView;
+use orbe_doc::NamedView;
 
 use super::check::{located, whole};
 use super::types::{CameraParam, not_blank_pattern};
 use super::view_navigation::{read_as, read_with};
-use solidcraft_viewport::{Camera, StandardView};
+use orbe_viewport::{Camera, StandardView};
 
 /// The most body names `inspect.silhouette` reads from a list, as the handler does.
 const MAX_BODIES: usize = 10_000;

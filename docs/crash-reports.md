@@ -8,8 +8,8 @@ until you review and submit it, and the design is not part of the draft.
 
 To send a report:
 
-1. Review the title, report text and screenshot in SolidCraft, then click **Open GitHub issue form**
-   (**Open GitHub** in narrow windows). SolidCraft copies the report text to your clipboard and opens
+1. Review the title, report text and screenshot in OrbeCad, then click **Open GitHub issue form**
+   (**Open GitHub** in narrow windows). OrbeCad copies the report text to your clipboard and opens
    GitHub. Short reports are also filled in through the URL; paste longer reports into the GitHub draft.
 2. Attach the screenshot if you want to share it: use **Copy screenshot** and paste it into
    GitHub, or use **Save screenshot…** and upload the PNG. Screenshots are not attached automatically.
@@ -19,7 +19,7 @@ To send a report:
 
 The same reviewed report dialog is used by **Report a bug**, command errors and crash reports.
 Desktop and web builds submit through GitHub in the browser; the dialog has no direct submission
-API and needs no GitHub token in SolidCraft. It explains this beside the public-report/account notice.
+API and needs no GitHub token in OrbeCad. It explains this beside the public-report/account notice.
 Sign in with a GitHub account to publish the report.
 
 **Copy report** and **Open GitHub issue form** remain available without credentials or a connection.
@@ -30,21 +30,21 @@ close button. The two export actions must remain visible at high UI zoom.
 
 If offline, a browser launch is blocked, or GitHub cannot be reached, the dialog tells the user to
 copy the report and keep the text to submit later. Opening GitHub requests a clipboard copy even for
-short reports. SolidCraft cannot confirm browser launch, clipboard delivery or submission; the draft
+short reports. OrbeCad cannot confirm browser launch, clipboard delivery or submission; the draft
 stays editable for retrying. Copying or opening a report does not modify the design or its undo history.
 
 ## Where they are
 
-`<data dir>/solidcraft/crashes/`, next to the recovery folder:
+`<data dir>/orbe/crashes/`, next to the recovery folder:
 
 | System | Folder |
 |---|---|
-| Linux | `~/.local/share/solidcraft/crashes` (or `$XDG_DATA_HOME/solidcraft/crashes`) |
-| Windows | `%LOCALAPPDATA%\SolidCraft\crashes` |
-| macOS | `~/Library/Application Support/SolidCraft/crashes` |
+| Linux | `~/.local/share/orbe/crashes` (or `$XDG_DATA_HOME/orbe/crashes`) |
+| Windows | `%LOCALAPPDATA%\OrbeCad\crashes` |
+| macOS | `~/Library/Application Support/OrbeCad/crashes` |
 
-`SOLIDCRAFT_CRASH_DIR` overrides the folder. `solidcraft --crash-log` and
-`solidcraft-cli crashes dir` print it.
+`ORBE_CRASH_DIR` overrides the folder. `orbe --crash-log` and
+`orbe-cli crashes dir` print it.
 
 ## For agents
 
@@ -54,15 +54,15 @@ All of these read the same folder:
 |---|---|---|---|
 | Engine command (MCP `execute`, control channel, scripts) | `diagnostics.crash_reports {limit?}` | `diagnostics.crash_report {id}` | `diagnostics.crash_reports.clear {id?}` |
 | MCP tool | `crash_reports {limit?}` | `crash_reports {id}` | — |
-| CLI | `solidcraft-cli crashes [--json]` | `solidcraft-cli crashes show <id>` | `solidcraft-cli crashes clear [<id>]` |
+| CLI | `orbe-cli crashes [--json]` | `orbe-cli crashes show <id>` | `orbe-cli crashes clear [<id>]` |
 | Control channel (UI) | `ui.help {"item": "crashes"}` opens the window | | |
 
-**Reproduce:** `solidcraft-cli crashes replay <id>` opens the report's design, runs its
+**Reproduce:** `orbe-cli crashes replay <id>` opens the report's design, runs its
 commands, and reports whether the same internal error happens again (same place and message).
-Without the CLI, run `solidcraft-cli run <report>/replay.json --in <report>/design.sc`.
+Without the CLI, run `orbe-cli run <report>/replay.json --in <report>/design.sc`.
 A fixed crash turns into a regression test with the same two files.
 
-**Check that reporting works:** with `SOLIDCRAFT_CRASH_TEST=1` set for the app, the command
+**Check that reporting works:** with `ORBE_CRASH_TEST=1` set for the app, the command
 `diagnostics.crash_test` has these modes:
 - `panic`: an internal error in a command
 - `kernel`: an internal error inside the geometry kernel
@@ -73,7 +73,7 @@ A fixed crash turns into a regression test with the same two files.
 
 A panic on a Rayon worker during a command is held and reported with that command when it
 ends. Two limits: only Rayon pool threads are held, so a panic on a plain thread
-(`solidcraft-each`, `solidcraft-interference`, `plan-mesh`) is written at once from the
+(`orbe-each`, `orbe-interference`, `plan-mesh`) is written at once from the
 journal, not with the design the command started from; and the count of open commands is
 process-wide, so a worker panic from unrelated background work while a command is open is
 reported with the next command that ends.
@@ -82,7 +82,7 @@ reported with the next command that ends.
 
 A folder `crashes/<YYYYMMDD-HHMMSS>-<signature>/`:
 
-- `report.json` (`"format": "solidcraft-crash/1"`):
+- `report.json` (`"format": "orbe-crash/1"`):
   - `kind`: one of
     - `command_panic`: a command hit an internal error; it was caught and the design was left unchanged
     - `kernel_panic_recovered`: the third-party geometry kernel panicked and was caught. This is harmless on the desktop, but it would crash the web build. A panic on a Rayon worker during a command is recorded this way, with that command and design, when the worker was inside the kernel guard or the command fails with a kernel error.
@@ -114,7 +114,7 @@ A folder `crashes/<YYYYMMDD-HHMMSS>-<signature>/`:
       `si_code`, `thread_name`, `pid` and `frames`: up to 24 `module+offset symbol+offset` lines
       walked up the frame pointers from the faulting instruction, which the `backtrace` lists too.
       The process still ends with the signal, so macOS also writes its own crash report, with every
-      thread's stack: `~/Library/Logs/DiagnosticReports/solidcraft-<date>.ips` (Console ▸ Crash
+      thread's stack: `~/Library/Logs/DiagnosticReports/orbe-<date>.ips` (Console ▸ Crash
       Reports), whose `pid` is the one in `native`.
 - `design.sc`: the design the replay starts from
 - `replay.json`: `{"commands": [{command, params}, …]}`

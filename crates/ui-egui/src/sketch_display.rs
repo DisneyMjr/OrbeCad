@@ -1,13 +1,13 @@
 //! Display-only sampling. CAD curves, profiles and constraints are never changed here.
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_engine::doc::ModelState;
-use solidcraft_engine::render::{PixelCurveView, SampledPath, SamplingBudget, SamplingQuality, sample_segment, sample_segment_unclipped};
-use solidcraft_engine::sketch::Sketch;
+use orbecore_record::{Loop2, Plane, Region2, Vec2, Vec3};
+use orbe_engine::doc::ModelState;
+use orbe_engine::render::{PixelCurveView, SampledPath, SamplingBudget, SamplingQuality, sample_segment, sample_segment_unclipped};
+use orbe_engine::sketch::Sketch;
 
 use crate::SolveApp;
 use crate::viewport::Proj;
@@ -30,8 +30,8 @@ pub fn pixel_view(proj: &Proj, ppp: f32) -> PixelCurveView {
 /// The pieces a curve is drawn and picked from. An infinite line (#1359) reaches across the whole
 /// view: through the point of its line nearest the view's centre, far past the view each way
 /// (the sampler clips it to the view). Only the display changes: the line keeps its two points.
-fn display_segs(sketch: &Sketch, index: usize, plane: &Plane, proj: &Proj) -> Vec<solidcore_record::Seg2> {
-    use solidcore_record::Seg2;
+fn display_segs(sketch: &Sketch, index: usize, plane: &Plane, proj: &Proj) -> Vec<orbecore_record::Seg2> {
+    use orbecore_record::Seg2;
     let segs = sketch.exact_segs(index).unwrap_or_else(|| sketch.segs(index));
     if !sketch.curves.get(index).is_some_and(|c| c.infinite) {
         return segs;
@@ -68,7 +68,7 @@ pub fn curve_with_budget_placed(
     proj: &Proj,
     ppp: f32,
     budget: &mut SamplingBudget,
-    placed: Option<&dyn Fn(solidcore_record::Seg2) -> solidcore_record::Seg2>,
+    placed: Option<&dyn Fn(orbecore_record::Seg2) -> orbecore_record::Seg2>,
 ) -> SampledPath {
     let segments = display_segs(sketch, index, plane, proj);
     let mut local = SamplingBudget::new(budget.remaining_vertices.min(4096), budget.remaining_nodes.min(65_536));

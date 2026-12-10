@@ -1,10 +1,10 @@
-//! Reports an agent asks for (`diagnostics.report_issue`, `solidcraft_engine::report_issue`): the
+//! Reports an agent asks for (`diagnostics.report_issue`, `orbe_engine::report_issue`): the
 //! app gathers what the report dialog would and sends it as a draft that opens in the person's
 //! browser. An agent cannot agree to send the person's design or crash dump: asking for them opens
 //! the report dialog, filled in, for the person to tick them and send it themselves.
 
 use serde_json::{Value, json};
-use solidcraft_engine::report_issue::{self as mailbox, Request};
+use orbe_engine::report_issue::{self as mailbox, Request};
 
 use super::{Outcome, api, payload};
 use crate::SolveApp;
@@ -137,7 +137,7 @@ fn start(app: &mut SolveApp, ctx: &egui::Context, r: &Request) {
         &ticket.form,
         ticks,
         &ticket.evidence,
-        &format!("solidcraft {}", crate::help::VERSION),
+        &format!("orbe {}", crate::help::VERSION),
         &payload::Via::Agent { confirmed_by: None },
     );
     app.tickets.agent = Some(ask.id.clone());

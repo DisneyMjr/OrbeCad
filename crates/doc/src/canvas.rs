@@ -3,8 +3,8 @@
 //! reopens without the original. The design holds its bytes, never text.
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_geom::prelude::*;
 
 use crate::PlaneRef;
 
@@ -108,7 +108,7 @@ impl Canvas {
         let aspect = if pw == 0 { 1.0 } else { f64::from(ph) / f64::from(pw) };
         // The kernel's frame: both edges long enough and not along one line.
         let xy = |p: Vec2| [p.x, p.y];
-        let [bl, br, tr, tl] = solidcraft_kernel::affine::rect_of_aspect(xy(bl), xy(br), tl.map(xy), aspect)?.map(|[x, y]| Vec2::new(x, y));
+        let [bl, br, tr, tl] = orbe_kernel::affine::rect_of_aspect(xy(bl), xy(br), tl.map(xy), aspect)?.map(|[x, y]| Vec2::new(x, y));
         Some(if self.flip { [br, bl, tl, tr] } else { [bl, br, tr, tl] })
     }
     /// The image file.

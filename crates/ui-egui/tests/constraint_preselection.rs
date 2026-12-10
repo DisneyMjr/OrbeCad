@@ -3,9 +3,9 @@
 mod support;
 
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::{Sel, sketch::ConstraintKind};
-use solidcraft_ui_egui::scenario::Harness;
+use orbe_engine::geom::prelude::*;
+use orbe_engine::{Sel, sketch::ConstraintKind};
+use orbe_ui_egui::scenario::Harness;
 
 fn lines() -> Harness {
     support::sketch_lines(&[[[10, 10], [40, 10]], [[10, 30], [40, 35]]], None)
@@ -213,7 +213,7 @@ fn a_click_on_a_line_end_picks_the_line_for_two_curve_constraints() {
     // The line now touches the circle: its distance from the centre is the radius.
     let a = sk.point(sk.resolve_point("l1.start").unwrap()).unwrap();
     let b = sk.point(sk.resolve_point("l1.end").unwrap()).unwrap();
-    let circle = sk.curves.iter().position(|c| matches!(c.kind, solidcraft_engine::sketch::CurveKind::Circle { .. })).unwrap();
+    let circle = sk.curves.iter().position(|c| matches!(c.kind, orbe_engine::sketch::CurveKind::Circle { .. })).unwrap();
     let centre = sk.point(sk.resolve_point(&format!("{}.center", sk.curves[circle].id)).unwrap()).unwrap();
     let radius = sk.radius(circle).unwrap();
     let distance = (b - a).normalized().unwrap().cross(centre - a).abs();
@@ -268,7 +268,7 @@ fn curvature_polygon_and_fix_consume_clicked_operands_atomically() {
         };
         h.call("ui.view", json!({"view":"top"}));
         h.app.cam.distance = 80.0;
-        h.app.cam.target = solidcore_record::Vec3::new(30.0, 15.0, 0.0);
+        h.app.cam.target = orbecore_record::Vec3::new(30.0, 15.0, 0.0);
         h.settle();
         for (i, p) in picks.iter().enumerate() {
             h.step(&json!({"click":{"sketch":p},"shift":i>0})).unwrap();
@@ -351,7 +351,7 @@ fn remaining_constraints_clear_invalid_selections_and_preserve_rejected_geometry
 
 #[test]
 fn constraint_pick_tools_suppress_snap_hint_and_keep_picks_until_finished() {
-    use solidcraft_ui_egui::scenario::rect_of;
+    use orbe_ui_egui::scenario::rect_of;
     let mut h = lines();
     h.app.home.open = false;
     h.call("ui.view", json!({"view": "top"}));
@@ -453,7 +453,7 @@ fn incompatible_curve_or_preselected_dimension_clears_or_exits() {
 
 #[test]
 fn constraint_pick_tools_show_constraint_cursor_icon_and_avoid_duplication() {
-    use solidcraft_ui_egui::scenario::rect_of;
+    use orbe_ui_egui::scenario::rect_of;
     let mut h = lines();
     h.app.home.open = false;
     h.app.ui.tool_cursor = true;

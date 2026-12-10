@@ -7,12 +7,12 @@
 //! The helpers here read a body's schema 4 record: planar faces' outward normals, the direction
 //! into a face across an edge, an edge's tangent at its ends.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeSet;
 
-use solidcore_record::Vec3;
-use solidcore_record::brep::{Brep, Curve, Loop, OrientedEdge, Shell, Surface};
-use solidcraft_geom::brep::eval::{CurveEval, SurfaceEval};
+use orbecore_record::Vec3;
+use orbecore_record::brep::{Brep, Curve, Loop, OrientedEdge, Shell, Surface};
+use orbe_geom::brep::eval::{CurveEval, SurfaceEval};
 
 use crate::body::Body;
 use crate::{KernelError, Result};
@@ -45,7 +45,7 @@ pub fn names_largest_fit(why: &str) -> bool {
 }
 
 /// `why` with the largest size that fits it names ([`largest_fit_note`]) replaced by `largest`:
-/// solidcore names the size less a margin (34.99 where 35 builds), a feature's search the
+/// orbecore names the size less a margin (34.99 where 35 builds), a feature's search the
 /// largest it built. `why` itself where it names none.
 pub fn with_fit_note(why: &str, size: &str, largest: f64) -> String {
     let Some(start) = why.find("the largest ") else { return why.to_owned() };
@@ -211,7 +211,7 @@ pub(crate) fn curve_derivative(c: &Curve, t: f64) -> Option<Vec3> {
             v3(*points.get(i + 1)?) - v3(*points.get(i)?)
         }
         Curve::Spline { .. } | Curve::RationalSpline { .. } => match CurveEval::new(c).ok()? {
-            CurveEval::Spline(s) => solidcraft_geom::tess::from_kernel(s.eval(t)?.1),
+            CurveEval::Spline(s) => orbe_geom::tess::from_kernel(s.eval(t)?.1),
             _ => return None,
         },
         Curve::SurfaceIntersection { surfaces, leader, .. } => {
@@ -238,7 +238,7 @@ pub(crate) fn curve_derivative(c: &Curve, t: f64) -> Option<Vec3> {
 /// built by carrying that face on ([`or_carried_on`]); a boolean of that build fails on the G2
 /// face at some radii, and the refusal stays there.
 pub fn fillet_g2(body: &Body, edges: &[Vec3], radius: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_g2");
+    let _span = orbe_profile::span("kernel", "fillet_g2");
     body.require_brep("G2 fillet")?;
     if !(radius.is_finite() && radius > 1e-6 && radius < 1e6) {
         return Err(KernelError::Invalid("G2 fillet size must be positive and finite".into()));
@@ -284,7 +284,7 @@ fn closed(input: &Body, b: Body) -> Result<Body> {
     }
 }
 
-pub use solidcraft_kernel_api::FilletTurn;
+pub use orbe_kernel_api::FilletTurn;
 
 /// Constant-radius fillet of the edges nearest to the given points. A radius too large for the
 /// faces around the edges is refused with [`KernelError::TooLarge`] ([`fillet_max`] finds the
@@ -295,7 +295,7 @@ pub fn fillet(body: &Body, edges: &[Vec3], radius: f64) -> Result<Body> {
 
 /// [`fillet`], its rounds turning at side edges as `turn` says.
 pub(crate) fn fillet_turning(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTurn) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet");
+    let _span = orbe_profile::span("kernel", "fillet");
     body.require_brep("fillet")?;
     crate::blend_smlib::fillet(body, edges, radius, turn).and_then(|b| closed(body, b))
 }
@@ -307,7 +307,7 @@ pub(crate) fn fillet_turning(body: &Body, edges: &[Vec3], radius: f64, turn: Fil
 /// concave round whose contact line runs off the flat face it rolls on is built by carrying that
 /// face on ([`concave_overflow_round`]); where that does not apply, SMLib's error.
 pub fn fillet_removing(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTurn) -> Result<(Body, Vec<Vec3>)> {
-    let _span = solidcraft_profile::span("kernel", "fillet");
+    let _span = orbe_profile::span("kernel", "fillet");
     body.require_brep("fillet")?;
     match crate::blend_smlib::fillet_removing(body, edges, radius, turn) {
         Ok((b, gone)) => Ok((closed(body, b)?, gone)),
@@ -325,7 +325,7 @@ pub fn fillet_removing(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTur
 
 /// A concave blend (a round or a chamfer) on one straight edge whose contact line runs off the
 /// flat face it rolls on (the face's outline turns away there, into a rounded corner or an
-/// opening), which SMLib refuses (solidcore#3252), or just past the largest blend that fits fails
+/// opening), which SMLib refuses (orbecore#3252), or just past the largest blend that fits fails
 /// as an operation: `blend` of the edge on the body with that face
 /// carried on as a slab behind its plane, between the planes of the faces the edge ends on, and
 /// of the material that blend
@@ -340,7 +340,7 @@ pub fn fillet_removing(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTur
 /// reaches from the edge (a round's radius, a chamfer's larger distance), which sizes the slab.
 ///
 /// The kernel says where that gives the blend it would build on an unbounded face, and
-/// measures the slab ([`solidcore_ops::carried_faces_ordered`]: a straight concave edge, a flat
+/// measures the slab ([`orbecore_ops::carried_faces_ordered`]: a straight concave edge, a flat
 /// face of it, and at each end a flat face whose plane holds that face's normal, so each end of
 /// the slab lies in the plane of the face the blend ends on there and adds no material the blend
 /// could run into; such a face is square to the edge, or leans, as a sloped cut the edge ends on
@@ -362,7 +362,7 @@ fn concave_overflow_round(body: &Body, pick: Vec3, reach: f64, blend: impl Fn(&B
 /// and `keep` within a box `room` larger each way than `bounds` (the added material's box):
 /// `body` joined to the added material within `keep`, without taking that material on its own.
 /// `None` where a step fails.
-fn blended_within(body: &Body, slab: &Body, rounded: &Body, keep: &Body, bounds: solidcraft_geom::Aabb3, room: f64) -> Option<Body> {
+fn blended_within(body: &Body, slab: &Body, rounded: &Body, keep: &Body, bounds: orbe_geom::Aabb3, room: f64) -> Option<Body> {
     let pad = Vec3::new(room, room, room);
     let block = crate::box_solid(bounds.min - pad, bounds.max + pad).ok()?;
     let outside = crate::boolean(&block, keep, crate::BoolOp::Cut).ok()??;
@@ -376,14 +376,14 @@ type FailedStep = (&'static str, String);
 
 /// [`concave_overflow_round`]'s steps.
 fn carried_on_round(body: &Body, pick: Vec3, reach: f64, blend: impl Fn(&Body) -> Result<Body>) -> Result<Option<Body>> {
-    use solidcore_record::{Loop2, Plane, Region2, Vec2};
+    use orbecore_record::{Loop2, Plane, Region2, Vec2};
     // Where it applies: one edge picked, a body the kernel holds, and a face to carry on.
     let Ok((picked, _)) = crate::blend_smlib::picked_edges(body, &[pick]) else { return Ok(None) };
     let [e] = picked.as_slice() else { return Ok(None) };
     let e = *e;
     let Some(form) = body.ops_body() else { return Ok(None) };
     let (ops, order) = &*form;
-    let Ok(found) = solidcore_ops::carried_faces_ordered(ops, order, e, reach) else { return Ok(None) };
+    let Ok(found) = orbecore_ops::carried_faces_ordered(ops, order, e, reach) else { return Ok(None) };
     if found.is_empty() {
         return Ok(None);
     }
@@ -404,7 +404,7 @@ fn carried_on_round(body: &Body, pick: Vec3, reach: f64, blend: impl Fn(&Body) -
     let volume = |x: &Body| crate::measure(x).map(|m| m.volume);
     // A face whose carried-on blend fails at a step gives way to the edge's other face. `None`:
     // the blend itself fails with the face carried on, so carrying it on does not apply.
-    let carry = |c: &solidcore_ops::CarriedFace| -> std::result::Result<Body, Option<FailedStep>> {
+    let carry = |c: &orbecore_ops::CarriedFace| -> std::result::Result<Body, Option<FailedStep>> {
         let plane = Plane { origin: v(c.origin), x: v(c.along), y: v(c.across) };
         let rect = Loop2::polygon(&c.outline.map(|p| Vec2::new(p[0], p[1])));
         let what = "building the slab that carries the face on";
@@ -483,7 +483,7 @@ pub const SETBACK_AT_LEAST: &str = "the smallest setback that builds is ";
 /// where some edge is not rounded is refused as not supported, a setback as long as an edge at
 /// its corner as too large.
 pub fn fillet_setback(body: &Body, edges: &[Vec3], radius: f64, setbacks: &[(Vec3, f64)]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_setback");
+    let _span = orbe_profile::span("kernel", "fillet_setback");
     body.require_brep("fillet")?;
     setbacks_reach(body, edges, radius, setbacks)?;
     crate::blend_smlib::fillet_setback(body, edges, radius, setbacks).and_then(|b| closed(body, b))
@@ -666,7 +666,7 @@ pub fn fillet_g2_with_g2_corners(body: &Body, edges: &[Vec3], radius: f64, setba
 
 /// [`fillet_g2_corners`] (circular sections) or [`fillet_g2_with_g2_corners`] (`curvature`).
 fn g2_corners(body: &Body, edges: &[Vec3], radius: f64, setbacks: &[(Vec3, f64)], curvature: bool) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_g2_corners");
+    let _span = orbe_profile::span("kernel", "fillet_g2_corners");
     body.require_brep("fillet")?;
     if !(radius.is_finite() && radius > 0.0) {
         return Err(KernelError::Invalid("the blend radius must be finite and positive".into()));
@@ -795,7 +795,7 @@ pub fn fillet_max(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTurn) ->
 /// [`fillet_max`], with what the search found when nothing builds ([`FitSearch`]). `hint`: the
 /// largest radius the refusal of `radius` named ([`named_fit`]), tried first.
 pub fn fillet_max_why(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTurn, hint: Option<f64>) -> Result<FitSearch> {
-    let _span = solidcraft_profile::span("kernel", "fillet_max");
+    let _span = orbe_profile::span("kernel", "fillet_max");
     largest_that_fits(radius, hint, |r| fillet_turning(body, edges, r, turn))
 }
 
@@ -808,7 +808,7 @@ pub fn chamfer_max(body: &Body, edges: &[Vec3], distance: f64) -> Result<Option<
 /// [`chamfer_max`], with what the search found when nothing builds ([`FitSearch`]). `hint` as
 /// for [`fillet_max_why`].
 pub fn chamfer_max_why(body: &Body, edges: &[Vec3], distance: f64, hint: Option<f64>) -> Result<FitSearch> {
-    let _span = solidcraft_profile::span("kernel", "chamfer_max");
+    let _span = orbe_profile::span("kernel", "chamfer_max");
     largest_that_fits(distance, hint, |d| chamfer(body, edges, d))
 }
 
@@ -819,7 +819,7 @@ pub fn chamfer_max_why(body: &Body, edges: &[Vec3], distance: f64, hint: Option<
 /// the faces beside its edges inside the blend (status 1001) instead of refusing it as too large,
 /// a candidate that builds says it was its size (#18545).
 pub fn chamfer_sides_max_why(body: &Body, edges: &[Vec3], d1: f64, side: ChamferSide, flip: bool) -> Result<FitSearch> {
-    let _span = solidcraft_profile::span("kernel", "chamfer_sides_max");
+    let _span = orbe_profile::span("kernel", "chamfer_sides_max");
     largest_that_fits(1.0, None, |scale| {
         let side = match side {
             ChamferSide::Distance(d2) => ChamferSide::Distance(d2 * scale),
@@ -898,7 +898,7 @@ fn largest_that_fits_while(
     let mut attempted = BTreeSet::new();
     // The step on the grid at or below an estimate (a hair over, so 1.24 / 0.001 is 1240), for an
     // estimate that says where the largest size lies: one at least 1% below the size refused. An
-    // estimate a margin below it (2.99 for 3: solidcore names the size less a margin where the
+    // estimate a margin below it (2.99 for 3: orbecore names the size less a margin where the
     // ball is as wide as a face it rolls on) says only that the size was refused, and the blend
     // just under such a limit can be the slowest to try: on the engine fuzzer's seed-2 design a
     // 2.99 mm round ran 834 s before it failed, where bisection's 1.5 mm took 2 s.
@@ -1001,7 +1001,7 @@ fn largest_that_fits_while(
 /// up to 22 fillets, and this runs in the live preview). Any failure other than a refusal as too
 /// large is the error.
 pub fn fillet_max_each(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTurn) -> Result<Option<(Vec<f64>, Body)>> {
-    let _span = solidcraft_profile::span("kernel", "fillet_max_each");
+    let _span = orbe_profile::span("kernel", "fillet_max_each");
     const MAX_GROUPS: usize = 8;
     const MAX_SEARCHES: usize = 2;
     let one = || -> Result<Option<(Vec<f64>, Body)>> { Ok(fillet_max(body, edges, radius, turn)?.map(|(r, b)| (vec![r; edges.len()], b))) };
@@ -1038,7 +1038,7 @@ pub fn fillet_max_each(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTur
 /// The fillet of each edge at its own radius (`radii` in `edges`' order), all in one SMLib
 /// blend.
 pub fn fillet_each(body: &Body, edges: &[Vec3], radii: &[f64], turn: FilletTurn) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_each");
+    let _span = orbe_profile::span("kernel", "fillet_each");
     if radii.len() != edges.len() {
         return Err(KernelError::Invalid("one radius per edge".into()));
     }
@@ -1085,7 +1085,7 @@ fn interacting_groups(body: &Body, pts: &[Vec3]) -> Option<Vec<Vec<usize>>> {
 /// Equal-distance chamfer of the edges nearest to the given points, `distance` back along each
 /// face, neighbouring chamfers meeting in a mitre.
 pub fn chamfer(body: &Body, edges: &[Vec3], distance: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "chamfer");
+    let _span = orbe_profile::span("kernel", "chamfer");
     body.require_brep("chamfer")?;
     if !(distance.is_finite() && distance > 1e-6 && distance < 1e6) {
         return Err(KernelError::Invalid("chamfer size must be positive".into()));
@@ -1096,12 +1096,12 @@ pub fn chamfer(body: &Body, edges: &[Vec3], distance: f64) -> Result<Body> {
     crate::blend_smlib::chamfer(body, edges, distance)
 }
 
-pub use solidcraft_kernel_api::ChamferSide;
+pub use orbe_kernel_api::ChamferSide;
 
 /// A chamfer with different setbacks on the two faces of each edge: `d1` along the first face
 /// (the one facing up most, the other with `flip`), the second side by distance or angle.
 pub fn chamfer_sides(body: &Body, edges: &[Vec3], d1: f64, side: ChamferSide, flip: bool) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "chamfer_sides");
+    let _span = orbe_profile::span("kernel", "chamfer_sides");
     body.require_brep("chamfer")?;
     let ok = |x: f64| x.is_finite() && x > 1e-6 && x < 1e6;
     let valid = ok(d1)
@@ -1175,7 +1175,7 @@ const LEANS_APART: f64 = 1e-9;
 
 /// Whether the second of an edge's two faces takes a two-sided chamfer's first distance, from
 /// how far each leans along the chooser's direction, as SMLib decides it
-/// (`solidcraft_smlib::Brep::chamfer_sides`): the second only where it leans more, so the first
+/// (`orbe_smlib::Brep::chamfer_sides`): the second only where it leans more, so the first
 /// where they lean alike. `None` where the leans differ by less than [`LEANS_APART`]: rounding
 /// decides there, and SMLib's own copy of the body need not round as the copy asked here.
 fn second_face_first(l0: f64, l1: f64) -> Option<bool> {
@@ -1184,9 +1184,9 @@ fn second_face_first(l0: f64, l1: f64) -> Option<bool> {
 
 /// The outward unit normal, at the middle of the edge `pick` takes, of the face [`chamfer_sides`]
 /// gives its first distance on `body`: the edge's two faces and how far each leans along up (down
-/// with `flip`) are the kernel's ([`solidcore_ops::edge_faces_along_ordered`]), for the choice
+/// with `flip`) are the kernel's ([`orbecore_ops::edge_faces_along_ordered`]), for the choice
 /// ([`second_face_first`]), and so is the chosen face's normal there
-/// ([`solidcore_ops::Body::face_normal_at_edge`]).
+/// ([`orbecore_ops::Body::face_normal_at_edge`]).
 ///
 /// `None` where the edge, its faces or the choice cannot be told (a mesh body, an edge not
 /// between two faces, leans that rounding decides), and where the two faces do not lean clearly
@@ -1196,7 +1196,7 @@ fn first_face_normal(body: &Body, pick: Vec3, flip: bool) -> Option<Vec3> {
     let [e] = picked.as_slice() else { return None };
     let form = body.ops_body()?;
     let (ops, order) = &*form;
-    let leans = |dir: [f64; 3]| solidcore_ops::edge_faces_along_ordered(ops, order, *e, dir).ok();
+    let leans = |dir: [f64; 3]| orbecore_ops::edge_faces_along_ordered(ops, order, *e, dir).ok();
     let [(f0, l0), (f1, l1)] = leans([0.0, 0.0, if flip { -1.0 } else { 1.0 }])?;
     if f0 == f1 {
         return None;
@@ -1226,7 +1226,7 @@ pub fn smooth_picks(body: &Body, picks: &[Vec3]) -> Result<Vec<bool>> {
 
 /// The picked edges' tangent chains, for a blend that is to run along them: `picks` (each the
 /// nearest edge of `body` to it), then a point on every other edge that continues one of them
-/// tangentially (within 2°, [`solidcraft_geom::TANGENT_CHAIN`], at a shared vertex), until no more do. Each pick takes its edge as a
+/// tangentially (within 2°, [`orbe_geom::TANGENT_CHAIN`], at a shared vertex), until no more do. Each pick takes its edge as a
 /// blend does (a pick at a vertex where a seam meets a rim takes the rim). An edge only one face
 /// uses ends a chain, and so do a seam and a smooth edge (its two faces meet tangentially, within
 /// 0.5°, all along it): they have no corner to round. A chain does not run on into an edge of the
@@ -1288,15 +1288,15 @@ pub fn tangent_chain_edges(body: &Body, picks: &[Vec3]) -> Result<Vec<usize>> {
 
 /// Points along each edge that `picks`' tangent chains run on into beyond the picked edges
 /// themselves ([`tangent_chain`]): one list per such edge, in chain order, of `per_edge` points
-/// spread evenly inside the edge, never at its ends (solidcore's
-/// [`solidcore_ops::Body::edge_points`]; `per_edge` is held to 1 … its
-/// [`solidcore_ops::EDGE_POINTS_MAX`]). For a caller that
+/// spread evenly inside the edge, never at its ends (orbecore's
+/// [`orbecore_ops::Body::edge_points`]; `per_edge` is held to 1 … its
+/// [`orbecore_ops::EDGE_POINTS_MAX`]). For a caller that
 /// checks which of those edges a blend left as they were: a blend may take part of an edge it
 /// runs past the end of, so its middle alone does not tell. Picks that find no edge are
 /// refused; a mesh body has no chain.
 pub fn tangent_chain_beyond_points(body: &Body, picks: &[Vec3], per_edge: usize) -> Result<Vec<Vec<Vec3>>> {
     let (_, chain, picked) = picked_chain(body, picks)?;
-    let most = usize::try_from(solidcore_ops::EDGE_POINTS_MAX).unwrap_or(1);
+    let most = usize::try_from(orbecore_ops::EDGE_POINTS_MAX).unwrap_or(1);
     let per_edge = if per_edge == 0 { 1 } else { per_edge.min(most) };
     let Some(form) = body.ops_body() else {
         return Err(KernelError::Invalid("a mesh body has no tangent chain".into()));
@@ -1333,7 +1333,7 @@ fn picked_chain(body: &Body, picks: &[Vec3]) -> Result<(Faces, Vec<usize>, usize
 /// Faces meeting at an angle (radians) below this meet tangentially, a smooth edge with nothing
 /// to round: the shaded view's ([`crate::smooth_edges::ANGLE`], half a degree), so an edge the
 /// view draws can be rounded and one it hides is smooth. Which edges a chain continues through
-/// is wider ([`solidcraft_geom::TANGENT_CHAIN`], 2°).
+/// is wider ([`orbe_geom::TANGENT_CHAIN`], 2°).
 const TANGENT: f64 = crate::smooth_edges::ANGLE;
 
 /// The point halfway along edge `e`.
@@ -1385,7 +1385,7 @@ fn chain_of(rec: &Faces, seeds: &[usize], hidden: &[bool]) -> Result<Vec<usize>>
         Ok(s)
     };
     let leaving = |e: usize, v: u32| leaving(&rec.rec, e, v);
-    let cos = solidcraft_geom::TANGENT_CHAIN.cos();
+    let cos = orbe_geom::TANGENT_CHAIN.cos();
     let convex = |e: usize, v: u32| convex_at(rec, e, v);
     let mut k = 0;
     while k < chain.len() {
@@ -1772,9 +1772,9 @@ pub(crate) fn with_continuation(e: KernelError, next: Option<Vec3>) -> KernelErr
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
-    use solidcore_record::{Loop2, Plane, Region2, Vec2};
+    use orbecore_record::{Loop2, Plane, Region2, Vec2};
 
-    /// The plate with its r16 corner, boss and cut (SolidCraft's filletfile.sc).
+    /// The plate with its r16 corner, boss and cut (OrbeCad's filletfile.sc).
     fn boss_on_rounded_plate() -> Body {
         let plate = crate::box_solid(Vec3::new(0.0, -10.5, -100.0), Vec3::new(48.5, 0.0, 0.0)).unwrap();
         let plate = fillet(&plate, &[Vec3::new(48.5, -5.25, 0.0)], 16.0).unwrap();
@@ -1787,7 +1787,7 @@ mod tests {
     /// The boss's concave base edge on the rounded plate: rounded 5 (its contact line on the
     /// plate's front face stays short of x 32.5, where the face's top edge turns into the r16
     /// corner's arc) SMLib builds it; rounded 6 and 8 the line runs past there and SMLib
-    /// refuses it (solidcore#3252), and the round is built by carrying the face on: its
+    /// refuses it (orbecore#3252), and the round is built by carrying the face on: its
     /// material is the round's section between the plane and the boss (exact, by integration
     /// below) over the boss's 24 mm, less the sliver past the arc. At 5 the carried-on build
     /// gives SMLib's volume. Closed, one shell, inside the plate's box.
@@ -1845,7 +1845,7 @@ mod tests {
     /// The pick on the boss's concave base edge of [`boss_on_rounded_plate`].
     const BOSS_EDGE: Vec3 = Vec3::new(26.796894836538296, -10.5, -12.0);
 
-    /// The chamfer `d` of the boss's base edge on the rounded plate, as solidcore defines it from
+    /// The chamfer `d` of the boss's base edge on the rounded plate, as orbecore defines it from
     /// the wedge at the edge (angle `a`): offset `r = d (1 - cos a) / sin a` from the plate's front
     /// face (the plane y = -10.5) and from the boss's cylinder. Its contact on the plane `p` and
     /// on the boss's circle `q` (in xy: the feet of the point that far from both), and the area
@@ -1855,7 +1855,7 @@ mod tests {
     }
 
     /// [`boss_chamfer_section`] of the two-distance chamfer `plate` along the plate's front face
-    /// and `boss` along the boss's cylinder: solidcore keeps the offsets these are at the edge's
+    /// and `boss` along the boss's cylinder: orbecore keeps the offsets these are at the edge's
     /// wedge, `(boss - plate cos a) / sin a` from the plate's face and `(plate - boss cos a) /
     /// sin a` from the boss's cylinder, and the contacts are the feet of the point that far from
     /// each.
@@ -2603,7 +2603,7 @@ mod tests {
     }
 
     /// On the boss's base edge the distance is along the plate and the angle is from it:
-    /// solidcore turns the angle into the distance along the boss at the edge's wedge,
+    /// orbecore turns the angle into the distance along the boss at the edge's wedge,
     /// `d sin(angle) / sin(wedge + angle)`, and the chamfer is the two-distance one
     /// ([`boss_chamfer_sides_section`]); 5 at 60°, which fits, is SMLib's body and that section.
     /// At 45°, 6.43 is the largest that fits the plate's face (its contact at x 32.4942) and is
@@ -3023,7 +3023,7 @@ mod tests {
     /// A prism of the regular `n`-gon of circumradius 20, 5 high: its outline turns 360 / n degrees
     /// at every vertex. The point halfway along its first top edge, and the number of top edges.
     fn polygon_prism(n: usize) -> (Body, Vec3) {
-        use solidcore_record::{Loop2, Plane, Region2, Vec2};
+        use orbecore_record::{Loop2, Plane, Region2, Vec2};
         let at = |k: usize| {
             let a = std::f64::consts::TAU * k as f64 / n as f64;
             Vec2::new(20.0 * a.cos(), 20.0 * a.sin())
@@ -3035,7 +3035,7 @@ mod tests {
     }
 
     /// A tangent chain continues through an outline turning 2° or less at a vertex (the one angle
-    /// for a chain, [`solidcraft_geom::TANGENT_CHAIN`]): a 240-gon, 1.5° at every vertex, chains
+    /// for a chain, [`orbe_geom::TANGENT_CHAIN`]): a 240-gon, 1.5° at every vertex, chains
     /// whole from one pick, and so does one that blends; a 120-gon, 3° at every vertex, stops at
     /// the pick's own edge.
     #[test]
@@ -3052,7 +3052,7 @@ mod tests {
     /// keep.
     fn chain_by_scan(rec: &Faces, seeds: &[usize], hidden: &[bool]) -> Vec<usize> {
         let mut chain = seeds.to_vec();
-        let cos = solidcraft_geom::TANGENT_CHAIN.cos();
+        let cos = orbe_geom::TANGENT_CHAIN.cos();
         let mut k = 0;
         while k < chain.len() {
             let e = chain[k];

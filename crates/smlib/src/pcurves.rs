@@ -4,11 +4,11 @@
 //! every trim it needs (`SmEdgeuse::GetOrCreateUVTrimCurve`, when the body is exported). They are
 //! SMLib's, relayed as it holds them on the record's parameters; nothing here fits a curve.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::HashSet;
 
-use solidcore_ops::pcurve::{SURFACE_GAP_MARGIN, TrimFace, Trims};
-use solidcore_record::brep::{self as b, Curve2, EdgeUseRef, Loop, OrientedEdge, OrientedFace, Region, Shell, Vertex};
+use orbecore_ops::pcurve::{SURFACE_GAP_MARGIN, TrimFace, Trims};
+use orbecore_record::brep::{self as b, Curve2, EdgeUseRef, Loop, OrientedEdge, OrientedFace, Region, Shell, Vertex};
 
 /// [`Trims`] by SMLib, with #18166's proved raise: every caller, the repair of a face included.
 #[derive(Clone, Copy, Debug, Default)]
@@ -163,7 +163,7 @@ fn cover_gaps(body: &crate::Brep, face: &TrimFace<'_>, bare: &HashSet<(u32, u32,
 /// trimming the edge, refused with how far.
 pub(crate) fn on_our_interval(
     pc: Curve2,
-    ours: &solidcore_ops::pcurve::TrimEdge<'_>,
+    ours: &orbecore_ops::pcurve::TrimEdge<'_>,
     theirs: [f64; 2],
     tolerance: f64,
     reach: [f64; 2],
@@ -173,7 +173,7 @@ pub(crate) fn on_our_interval(
     if a == c && b == d {
         return Ok(pc);
     }
-    let curve = solidcraft_geom::brep::eval::CurveEval::new(ours.nurbs.unwrap_or(ours.curve)).map_err(|e| e.to_string())?;
+    let curve = orbe_geom::brep::eval::CurveEval::new(ours.nurbs.unwrap_or(ours.curve)).map_err(|e| e.to_string())?;
     let at = |t: f64| curve.point(t).ok_or_else(|| format!("the edge's curve has no point at {t}"));
     let moved = [at(a)?.dist(at(c)?), at(b)?.dist(at(d)?)];
     let within = moved.iter().zip(reach).all(|(m, r)| *m <= tolerance.max(r));

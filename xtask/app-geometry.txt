@@ -2,9 +2,9 @@
 # <the operations it uses>`. Sorted. `cargo xtask app-geometry` (xtask/src/app_geometry.rs)
 # fails on a function a change adds (new since its merge base with main) that does vector maths,
 # solves or mesh queries and is not listed here; a listed one that no longer does or is gone is a
-# warning, and its refactor PR removes the line. Never add a line: call the kernel (solidcore
+# warning, and its refactor PR removes the line. Never add a line: call the kernel (orbecore
 # ops) for the geometry instead. `--print` regenerates the sites below.
-# See solidcore/docs/layers.md §4 and docs/rfcs/0003-solidcore-consolidation.md row 0.1.
+# See orbecore/docs/layers.md §4 and docs/rfcs/0003-orbecore-consolidation.md row 0.1.
 crates/doc/src/appearance.rs:closest_on_triangle dot
 crates/doc/src/appearance.rs:nearest_face closest_on_triangle,triangles
 crates/doc/src/assembly.rs:is_placement cross,dot
@@ -954,7 +954,7 @@ crates/kernel/src/draft_corners.rs:run atan2,cross,dot
 crates/kernel/src/draft_corners.rs:tangent cross,dot,normalized
 crates/kernel/src/emboss.rs:OnForm::of atan2,cross,dot,normalized
 crates/kernel/src/emboss.rs:OnForm::on atan2,dot
-crates/kernel/src/emboss.rs:Wrap::exact_piece cross,dot,normalized (emboss wrap: wrapped_loop's flat side wall moved out unchanged, moves to solidcore with the rest of the wrap)
+crates/kernel/src/emboss.rs:Wrap::exact_piece cross,dot,normalized (emboss wrap: wrapped_loop's flat side wall moved out unchanged, moves to orbecore with the rest of the wrap)
 crates/kernel/src/emboss.rs:Wrap::fitted dot
 crates/kernel/src/emboss.rs:angle atan2,dot
 crates/kernel/src/emboss.rs:complete_wall dot
@@ -972,12 +972,12 @@ crates/kernel/src/emboss.rs:span dot
 crates/kernel/src/emboss.rs:validate_profiles cross
 crates/kernel/src/emboss.rs:wall_angles cross,dot
 crates/kernel/src/emboss.rs:wall_sector dot
-crates/kernel/src/emboss/chain.rs:Chain::build cross,dot (emboss wrap: tangent flat beside the wall, moves to solidcore with the rest of the wrap)
-crates/kernel/src/emboss/chain.rs:Chain::coords dot (emboss wrap: tangent flat beside the wall, moves to solidcore with the rest of the wrap)
-crates/kernel/src/emboss/chain.rs:Chain::flat_piece cross,dot,normalized (emboss wrap: tangent flat beside the wall, moves to solidcore with the rest of the wrap)
-crates/kernel/src/emboss/chain.rs:Chain::outline dot (emboss wrap: tangent flat beside the wall, moves to solidcore with the rest of the wrap)
-crates/kernel/src/emboss/flat.rs:line_ends dot,normalized (emboss wrap: tangent flat beside the wall, moves to solidcore with the rest of the wrap)
-crates/kernel/src/emboss/flat.rs:tangent_flats dot,normalized (emboss wrap: tangent flat beside the wall, moves to solidcore with the rest of the wrap)
+crates/kernel/src/emboss/chain.rs:Chain::build cross,dot (emboss wrap: tangent flat beside the wall, moves to orbecore with the rest of the wrap)
+crates/kernel/src/emboss/chain.rs:Chain::coords dot (emboss wrap: tangent flat beside the wall, moves to orbecore with the rest of the wrap)
+crates/kernel/src/emboss/chain.rs:Chain::flat_piece cross,dot,normalized (emboss wrap: tangent flat beside the wall, moves to orbecore with the rest of the wrap)
+crates/kernel/src/emboss/chain.rs:Chain::outline dot (emboss wrap: tangent flat beside the wall, moves to orbecore with the rest of the wrap)
+crates/kernel/src/emboss/flat.rs:line_ends dot,normalized (emboss wrap: tangent flat beside the wall, moves to orbecore with the rest of the wrap)
+crates/kernel/src/emboss/flat.rs:tangent_flats dot,normalized (emboss wrap: tangent flat beside the wall, moves to orbecore with the rest of the wrap)
 crates/kernel/src/face_flux.rs:face_flux cross,dot
 crates/kernel/src/fair.rs:Net::fair solve
 crates/kernel/src/fill.rs:Beside::across cross,normalized

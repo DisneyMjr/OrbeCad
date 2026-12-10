@@ -7,13 +7,13 @@
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleDisplayName</key>
-  <string>SolidCraft</string>
+  <string>OrbeCad</string>
   <key>CFBundleName</key>
-  <string>SolidCraft</string>
+  <string>OrbeCad</string>
   <key>CFBundleExecutable</key>
-  <string>SolidCraft</string>
+  <string>OrbeCad</string>
   <key>CFBundleIdentifier</key>
-  <string>io.tangencylabs.solidcraft</string>
+  <string>io.tangencylabs.orbe</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundlePackageType</key>
@@ -24,12 +24,12 @@
   <string>@SHORT_VERSION@</string>
   <key>CFBundleVersion</key>
   <string>@SHORT_VERSION@</string>
-  <key>SolidCraftVersion</key>
+  <key>OrbeCadVersion</key>
   <string>@VERSION@</string>
   <key>CFBundleIconFile</key>
-  <string>SolidCraft</string>
+  <string>OrbeCad</string>
   <key>CFBundleIconName</key>
-  <string>SolidCraft</string>
+  <string>OrbeCad</string>
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.graphics-design</string>
   <!-- Must match MACOSX_DEPLOYMENT_TARGET in package.sh. -->
@@ -43,12 +43,12 @@
   <array>
     <dict>
       <key>CFBundleTypeName</key>
-      <string>SolidCraft design</string>
+      <string>OrbeCad design</string>
       <key>CFBundleTypeExtensions</key>
-      <!-- solidcraft: designs saved before .sc (compatibility shim, docs/compatibility.md). -->
-      <array><string>sc</string><string>solidcraft</string></array>
+      <!-- orbe: designs saved before .sc (compatibility shim, docs/compatibility.md). -->
+      <array><string>sc</string><string>orbe</string></array>
       <key>LSItemContentTypes</key>
-      <array><string>io.tangencylabs.solidcraft.design</string></array>
+      <array><string>io.tangencylabs.orbe.design</string></array>
       <key>CFBundleTypeRole</key>
       <string>Editor</string>
       <key>LSHandlerRank</key>
@@ -65,22 +65,22 @@
       <string>Alternate</string>
     </dict>
   </array>
-  <!-- The design type: .sc, and the older .solidcraft (docs/compatibility.md). -->
+  <!-- The design type: .sc, and the older .orbe (docs/compatibility.md). -->
   <key>UTExportedTypeDeclarations</key>
   <array>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.tangencylabs.solidcraft.design</string>
+      <string>io.tangencylabs.orbe.design</string>
       <key>UTTypeDescription</key>
-      <string>SolidCraft design</string>
+      <string>OrbeCad design</string>
       <key>UTTypeConformsTo</key>
       <array><string>public.data</string><string>public.content</string></array>
       <key>UTTypeTagSpecification</key>
       <dict>
         <key>public.filename-extension</key>
-        <array><string>sc</string><string>solidcraft</string></array>
+        <array><string>sc</string><string>orbe</string></array>
         <key>public.mime-type</key>
-        <array><string>application/x-solidcraft</string></array>
+        <array><string>application/x-orbe</string></array>
       </dict>
     </dict>
   </array>

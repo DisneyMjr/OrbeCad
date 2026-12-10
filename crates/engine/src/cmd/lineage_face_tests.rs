@@ -5,9 +5,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use crate::Session;
 use serde_json::{Value, json};
-use solidcraft_doc::FaceAttachmentStatus;
-use solidcraft_doc::config::FaceCertificate;
-use solidcraft_geom::prelude::*;
+use orbe_doc::FaceAttachmentStatus;
+use orbe_doc::config::FaceCertificate;
+use orbe_geom::prelude::*;
 
 fn run(s: &mut Session, command: &str, params: Value) -> Value {
     s.execute(command, &params).unwrap_or_else(|e| panic!("{command} {params}: {e}"))
@@ -23,7 +23,7 @@ fn status(s: &Session, sketch: &str) -> FaceAttachmentStatus {
     s.placed_document().sketch_face_attachment(id, &s.model)
 }
 
-fn healthy(s: &Session, sketch: &str) -> (solidcore_record::Plane, Option<FaceCertificate>) {
+fn healthy(s: &Session, sketch: &str) -> (orbecore_record::Plane, Option<FaceCertificate>) {
     match status(s, sketch) {
         FaceAttachmentStatus::Healthy { plane, target, .. } => (plane, target.certificate),
         other => panic!("{sketch}: {other:?}"),
@@ -35,7 +35,7 @@ fn no_errors(s: &Session) {
 }
 
 fn reopened(s: &Session) -> Session {
-    let mut t = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut t = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     t.refresh();
     no_errors(&t);
     t
@@ -108,7 +108,7 @@ fn a_chamfer_face_takes_a_sketch_that_follows_the_chamfer() {
     let n = std::f64::consts::FRAC_1_SQRT_2;
     assert!((plane.normal().x - n).abs() < 1e-9 && (plane.normal().z - n).abs() < 1e-9, "{plane:?}");
     // A bigger chamfer moves the face inward: the sketch goes with it.
-    let height = |p: &solidcore_record::Plane| (p.origin - solidcore_record::Vec3::new(40., 0., 10.)).dot(p.normal());
+    let height = |p: &orbecore_record::Plane| (p.origin - orbecore_record::Vec3::new(40., 0., 10.)).dot(p.normal());
     assert!((height(&plane) + 3. * n).abs() < 1e-9, "{plane:?}");
     run(&mut s, "parameters.change", json!({"name": "bevel", "expression": "5 mm"}));
     no_errors(&s);
@@ -131,7 +131,7 @@ fn a_sketch_on_a_chamfer_face_saved_in_the_older_name_form_opens() {
     let older = format!("{head}:blend:{}", edge.strip_suffix(')').unwrap());
     sketch["plane"]["anchor"]["target"]["name"] = json!(older);
 
-    let mut t = Session::new(solidcraft_doc::Document::from_json(&doc.to_string()).unwrap());
+    let mut t = Session::new(orbe_doc::Document::from_json(&doc.to_string()).unwrap());
     t.refresh();
     no_errors(&t);
     let (plane, certificate) = healthy(&t, "OnBevel");
@@ -143,7 +143,7 @@ fn a_sketch_on_a_chamfer_face_saved_in_the_older_name_form_opens() {
 /// do, on the origin and placed along a slanted axis. The sketch on the top follows the height.
 #[test]
 fn the_flat_faces_of_a_cone_take_a_sketch_that_follows_the_cone() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let slant = Vec3::new(1., 1., 0.).normalized().unwrap();
     for (base, axis, along) in [(Vec3::ZERO, json!("Z"), Vec3::Z), (Vec3::new(5., -3., 2.), json!([1, 1, 0]), slant)] {
         let mut s = Session::default();
@@ -156,7 +156,7 @@ fn the_flat_faces_of_a_cone_take_a_sketch_that_follows_the_cone() {
         sketch_on(&mut s, [top(20.).x, top(20.).y, top(20.).z], "OnTop");
         sketch_on(&mut s, at, "OnBase");
         sketch_on(&mut s, [40., 0., 0.], "OnFullBase");
-        let height = |p: &solidcore_record::Plane| (p.origin - base).dot(along);
+        let height = |p: &orbecore_record::Plane| (p.origin - base).dot(along);
         for (name, role) in [("OnTop", ":top"), ("OnBase", ":bottom"), ("OnFullBase", ":bottom")] {
             let FaceAttachmentStatus::Healthy { plane, target, .. } = status(&s, name) else { panic!("{name}: {:?}", status(&s, name)) };
             assert_eq!(target.certificate, Some(FaceCertificate::Lineage), "{name}");
@@ -180,7 +180,7 @@ fn the_flat_faces_of_a_cone_take_a_sketch_that_follows_the_cone() {
 /// gets longer and keep their faces after a save.
 #[test]
 fn the_end_faces_of_a_pipe_take_a_sketch_that_follows_the_pipe() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     run(&mut s, "sketch.create", json!({"plane": "XY", "name": "Path"}));
     run(&mut s, "sketch.line", json!({"points": [[0, 0], [25, 25]]}));
@@ -361,10 +361,10 @@ fn counterbore_floors_and_their_pattern_copies_take_a_sketch() {
 }
 
 /// The middle of the largest triangle of each flat face of the first body.
-fn flat_faces(s: &Session) -> Vec<(usize, solidcore_record::Vec3)> {
+fn flat_faces(s: &Session) -> Vec<(usize, orbecore_record::Vec3)> {
     let state = s.model.state();
     let body = &state.bodies[0].body;
-    let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let mesh = body.mesh(&orbe_kernel::MeshTolerance::chord(0.01)).unwrap();
     (0..body.face_count())
         .filter(|index| body.planar_face(*index).is_some())
         .filter_map(|index| {
@@ -496,7 +496,7 @@ fn the_face_a_split_cuts_takes_a_sketch_and_an_offset_plane_that_follow_the_plan
             let feature = s.doc.find_feature(name).map(|f| f.id).unwrap();
             let state = s.model.state();
             match state.construct.iter().find(|c| c.feature == feature).map(|c| &c.geom) {
-                Some(solidcraft_doc::construct::ConstructGeom::Plane(p)) => *p,
+                Some(orbe_doc::construct::ConstructGeom::Plane(p)) => *p,
                 other => panic!("{tool} {name}: {other:?}"),
             }
         };

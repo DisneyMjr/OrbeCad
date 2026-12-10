@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build the enhanced native SELENE through reproducible SolidCraft commands.
+"""Build the enhanced native SELENE through reproducible OrbeCad commands.
 
 Each stage runs in a fresh native process and is saved before the next stage.
 This bounds undo-history memory on the large source model. Successful resume
 requires unchanged input, executable, command recipe and checkpoint hashes.
-The source archive is inspected read-only; only SolidCraft writes CAD state.
+The source archive is inspected read-only; only OrbeCad writes CAD state.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ import yaw_supports
 from prepare import inspect_native
 
 PACKAGE = Path(__file__).resolve().parents[1]
-SOURCE = PACKAGE / "source/SELENE-showcase.solidcraft"
+SOURCE = PACKAGE / "source/SELENE-showcase.orbe"
 
 
 def sha(path: Path) -> str:
@@ -70,7 +70,7 @@ def health(inventory: dict) -> None:
 
 def execute(cli: Path, arguments: list[str], log: Path, timeout: float) -> None:
     env = os.environ.copy()
-    env.update(RAYON_NUM_THREADS="2", MALLOC_ARENA_MAX="1", SOLIDCRAFT_GPU="cpu",
+    env.update(RAYON_NUM_THREADS="2", MALLOC_ARENA_MAX="1", ORBE_GPU="cpu",
                MALLOC_MMAP_THRESHOLD_="65536", MALLOC_TRIM_THRESHOLD_="65536")
     started = time.monotonic()
     with log.open("wb") as stream:
@@ -124,7 +124,7 @@ def expected_stages(inventory: dict, source: dict) -> list[tuple[str, list[dict]
 
 def run_stage(cli: Path, current: Path, work: Path, name: str, commands: list[dict], timeout: float) -> tuple[Path, dict]:
     require(bool(commands) and all(isinstance(x, dict) and "command" in x for x in commands), f"Bad stage {name}")
-    recipe, result_path, checkpoint = (work / (name + suffix) for suffix in (".commands.json", ".results.json", ".solidcraft"))
+    recipe, result_path, checkpoint = (work / (name + suffix) for suffix in (".commands.json", ".results.json", ".orbe"))
     require(not checkpoint.exists(), f"Refusing to replace an unrecorded checkpoint: {checkpoint}")
     write(recipe, {"commands": commands})
     start = time.monotonic()
@@ -165,7 +165,7 @@ def main() -> int:
     parser.add_argument("--until", help="Stop after a named native stage; preserves a resumable checkpoint.")
     parser.add_argument("--inventory", type=Path, help="Reuse an existing evaluated source inventory; only body names are used to generate finishes.")
     parser.add_argument("--stage-timeout", type=float, default=2400)
-    parser.add_argument("--output", type=Path, default=PACKAGE / "models/SELENE-functional.solidcraft")
+    parser.add_argument("--output", type=Path, default=PACKAGE / "models/SELENE-functional.orbe")
     args = parser.parse_args()
     cli, source, work = args.cli.resolve(), args.source.resolve(), args.work.resolve()
     require(cli.is_file(), "Native CLI is missing.")

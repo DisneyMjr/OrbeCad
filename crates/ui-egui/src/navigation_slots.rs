@@ -3,7 +3,7 @@
 //! [`install`] has run.
 use crate::navigation_bar::{Catalogue, Slot};
 use crate::ui_kit::NavigationKind;
-use solidcraft_engine::PickMode;
+use orbe_engine::PickMode;
 
 macro_rules! slot {
     ($id:literal, $kind:ident, $icon:literal, $command:expr) => {

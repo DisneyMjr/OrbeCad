@@ -1,6 +1,6 @@
 # Glossary
 
-This page sets SolidCraft's **ubiquitous language**: one agreed term for each idea, defined once
+This page sets OrbeCad's **ubiquitous language**: one agreed term for each idea, defined once
 and used the same way in labels, command ids, parameter keys, the design file, the docs, the MCP
 tools and every translation.
 
@@ -23,7 +23,7 @@ that could replace the term in a sentence. It names no product and doesn't use t
 itself, in the way ISO 704 and ISO 10241-1 describe for terminology. A note follows, with the
 context:
 
-- **In SolidCraft:** the command ids, parameter keys and design-file keys that use the term.
+- **In OrbeCad:** the command ids, parameter keys and design-file keys that use the term.
 - **Don't use:** the other words for the same idea.
 - **Elsewhere:** general names that people coming from other CAD software may know.
 - **For translators:** what the term must not be confused with.
@@ -38,7 +38,7 @@ later pull requests, one topic at a time, each pointing at its entry here.
 A view of the timeline that draws each feature in the row of the component it changes, with one
 column for each step.
 
-- **In SolidCraft:** the 2D Timeline button in the History's header (`timeline_2d`) and the options
+- **In OrbeCad:** the 2D Timeline button in the History's header (`timeline_2d`) and the options
   behind its settings button (`timeline_2d_*`); its two parts are the *modeling track* and the *assembly track*.
 - **Don't use:** 2D history, matrix timeline.
 - **Elsewhere:** multi-track timeline.
@@ -48,7 +48,7 @@ column for each step.
 
 Number measuring optical dispersion as `(nd - 1) / (nF - nC)` at the Fraunhofer d, F and C wavelengths.
 
-- **In SolidCraft:** Glass `model.dispersion.abbe_number`; larger values give less chromatic dispersion.
+- **In OrbeCad:** Glass `model.dispersion.abbe_number`; larger values give less chromatic dispersion.
 - **For translators:** an optical material quantity, not a sample or photon count.
 
 ### airfoil
@@ -61,7 +61,7 @@ one fit point spline through every point, scaled to the chord. The *chord* is th
 from the leading edge (the nose) to the trailing edge; the *trailing edge* is open when the file's
 first and last point are apart, and a line then closes the profile.
 
-- **In SolidCraft:** `sketch.insert_airfoil`; its `chord`, `pivot`, `flip` and `format` keys; the
+- **In OrbeCad:** `sketch.insert_airfoil`; its `chord`, `pivot`, `flip` and `format` keys; the
   reply's `trailing_edge`, `te_gap`, `deviation` and `bulge`.
 - **Don't use:** profile (a sketch's closed region), section (a loft's or a view's), wing shape.
 - **Elsewhere:** aerofoil (UK), airfoil section, foil.
@@ -75,7 +75,7 @@ How a body, face or component looks on screen and in renders.
 An appearance sets colour and surface finish only. It has no effect on mass or strength. Compare
 *material*.
 
-- **In SolidCraft:** `appearance.assign`, `appearance.library`, `appearance.list`; the
+- **In OrbeCad:** `appearance.assign`, `appearance.library`, `appearance.list`; the
   `appearances` design-file key.
 - **Don't use:** look, colour (for the whole appearance), render material.
 - **Elsewhere:** appearance, visual material, colour.
@@ -85,7 +85,7 @@ An appearance sets colour and surface finish only. It has no effect on mass or s
 
 The part of the 2D Timeline that lists a design's joints in order, with a row for each component.
 
-- **In SolidCraft:** the "Assembly & Joints" heading of the 2D Timeline.
+- **In OrbeCad:** the "Assembly & Joints" heading of the 2D Timeline.
 - **Don't use:** joint timeline, assembly history.
 - **Elsewhere:** joint track.
 - **For translators:** not an assembly, which is a design with several components.
@@ -97,7 +97,7 @@ A timeline feature that holds bodies as fixed B-rep, with no steps that rebuild 
 A base feature has no parameters to edit. Its bodies are changed by direct edits after it, such as
 Press Pull, Delete Face and Move Face.
 
-- **In SolidCraft:** the Import feature that `file.insert_step` adds, and the one Remove History
+- **In OrbeCad:** the Import feature that `file.insert_step` adds, and the one Remove History
   (`body.remove_history`) puts in place of the features that built only that body. Its B-rep is
   kept in the design file as a STEP part of its own.
 - **Don't use:** dumb solid, frozen feature.
@@ -111,7 +111,7 @@ The list of the components placed in a design or in one component, with the quan
 It lists every part at any depth, or only the direct children. Each component's *bill of
 materials type* decides whether it has a row and whether what it holds is counted.
 
-- **In SolidCraft:** `assembly.bom` ("Bill of Materials") and its window on the INSPECT panel;
+- **In OrbeCad:** `assembly.bom` ("Bill of Materials") and its window on the INSPECT panel;
   each row's `item`, `part_number` and `count`; a component's `metadata` and `properties`
   design-file keys, which `component.metadata.set` changes.
 - **Don't use:** BOM in labels; parts list (for the bill of materials itself).
@@ -135,7 +135,7 @@ There are five:
 One occurrence can have a type of its own, which replaces its component's for that occurrence
 only.
 
-- **In SolidCraft:** the `bom_type` part property, which `component.metadata.set` changes and
+- **In OrbeCad:** the `bom_type` part property, which `component.metadata.set` changes and
   `component.metadata` reads; `occurrence.bom_type` and an occurrence's `bom_type` design-file
   key; the `bom_type` of each `assembly.bom` row.
 - **Don't use:** BOM structure, item type, kind; made (for *normal*: it reads as "already
@@ -151,7 +151,7 @@ One connected solid or surface shape that features create and change.
 
 A design can hold many bodies. A component groups bodies; an occurrence places them.
 
-- **In SolidCraft:** `body.rename`; the `bodies` browser folder; `body_name` parameters.
+- **In OrbeCad:** `body.rename`; the `bodies` browser folder; `body_name` parameters.
 - **Don't use:** part, solid (for a surface body too), object.
 - **Elsewhere:** body, solid body, surface body.
 - **For translators:** not a component and not a design.
@@ -161,7 +161,7 @@ A design can hold many bodies. A component groups bodies; an occurrence places t
 The panel that lists the design's components, bodies, sketches, construction planes and joints as
 a tree.
 
-- **In SolidCraft:** `browser.group`, `browser.move`, `browser.order`, `browser.visibility`, and the
+- **In OrbeCad:** `browser.group`, `browser.move`, `browser.order`, `browser.visibility`, and the
   other `browser.*` commands.
 - **Don't use:** model tree, scene browser, parts browser.
 - **Elsewhere:** browser, model tree, feature tree, design tree.
@@ -173,13 +173,13 @@ a tree.
 
 A concentration or structured redistribution of light caused by reflection or refraction.
 
-- **In SolidCraft:** Render job `caustics` controls the photon estimate for point and hard directional sources; finite sources also have camera-path estimates.
+- **In OrbeCad:** Render job `caustics` controls the photon estimate for point and hard directional sources; finite sources also have camera-path estimates.
 
 ### chromatic dispersion
 
 Variation of refractive index with wavelength that can separate colours along refracted paths.
 
-- **In SolidCraft:** Glass `model.dispersion`; the current renderer uses three representative wavelength bands.
+- **In OrbeCad:** Glass `model.dispersion`; the current renderer uses three representative wavelength bands.
 
 ### centre line
 
@@ -188,7 +188,7 @@ A patterned line that shows a feature's centre or axis in a drawing view.
 The initial command joins two named model points and extends beyond each end by a distance in
 paper millimetres. This selection and extent interface is proposed in issue #9419.
 
-- **In SolidCraft:** `drawing.center_line.add`, `drawing.center_line.inspect`, and the drawing's
+- **In OrbeCad:** `drawing.center_line.add`, `drawing.center_line.inspect`, and the drawing's
   `centre_lines` records.
 - **Don't use:** construction line (for this drawing annotation).
 - **Elsewhere:** centerline, centreline.
@@ -201,7 +201,7 @@ Two crossing patterned lines that show the centre of a circular feature in a dra
 A manual mark follows a named model edge. Its extension beyond the circle is measured in paper
 millimetres, so changing the view scale does not change that extension.
 
-- **In SolidCraft:** `drawing.center_mark.add`, `drawing.center_mark.inspect`, and the drawing's
+- **In OrbeCad:** `drawing.center_mark.add`, `drawing.center_mark.inspect`, and the drawing's
   `centre_marks` records.
 - **Don't use:** crosshair (for this saved drawing annotation).
 - **Elsewhere:** center mark, centermark.
@@ -215,7 +215,7 @@ placed one or more times.
 Each placement of a component is an *occurrence*. Editing a component changes every occurrence
 of it.
 
-- **In SolidCraft:** `component.create`, `component.activate`, and the other `component.*`
+- **In OrbeCad:** `component.create`, `component.activate`, and the other `component.*`
   commands; the `components` design-file key.
 - **Don't use:** part, assembly, sub-assembly (for the component itself).
 - **Elsewhere:** component, part, sub-assembly.
@@ -227,7 +227,7 @@ A rule that fixes the relation between sketch entities, such as coincident, para
 
 A constraint with a value is a *dimension*.
 
-- **In SolidCraft:** `sketch.constraint.coincident`, `sketch.constraint.parallel`, and the other
+- **In OrbeCad:** `sketch.constraint.coincident`, `sketch.constraint.parallel`, and the other
   `sketch.constraint.*` commands; the `constraint` parameter key; the sketch's `constraints`
   design-file key.
 - **Don't use:** relation, condition.
@@ -241,7 +241,7 @@ A sketch entity that guides the drawing but isn't part of any profile.
 A construction entity can be a line, an arc, a circle or any other curve, and it can carry
 constraints and dimensions like any sketch entity.
 
-- **In SolidCraft:** the `construction` parameter of the sketch drawing commands; the
+- **In OrbeCad:** the `construction` parameter of the sketch drawing commands; the
   `construction` field of a sketch curve; the `ui.construction` catalogue entry.
 - **Don't use:** "construction" on its own where it could mean a *construction plane*.
 - **Elsewhere:** construction line, construction geometry, reference line.
@@ -256,7 +256,7 @@ any body.
 
 They are listed together in the browser's *Construction* folder.
 
-- **In SolidCraft:** `construct.plane.offset`, `construct.axis.two_points`,
+- **In OrbeCad:** `construct.plane.offset`, `construct.axis.two_points`,
   `construct.point.vertex`, and the other `construct.*` commands; the CONSTRUCT toolbar panel.
 - **Don't use:** "construction" on its own where it could mean a *construction entity*; work plane.
 - **Elsewhere:** construction plane, reference plane, datum plane (and axis, point).
@@ -267,7 +267,7 @@ They are listed together in the browser's *Construction* folder.
 One physical length of structural stock following a connected tangent path of straight lines
 and circular bends.
 
-- **In SolidCraft:** `frame.member` with `continuous: true`; the selected curves are saved in
+- **In OrbeCad:** `frame.member` with `continuous: true`; the selected curves are saved in
   path order and produce one body, with its name pinned to the feature's `$path` key.
 - **For translators:** a member group can contain several separate stock pieces; selecting a
   group does not join those pieces into one length of stock.
@@ -276,7 +276,7 @@ and circular bends.
 
 A shaped member end that fits against the outside of one or more mating members.
 
-- **In SolidCraft:** `frame.cope` saves the round-tube member, mating members and original path
+- **In OrbeCad:** `frame.cope` saves the round-tube member, mating members and original path
   end in a `FrameCope` feature. The mating bores do not leave material inside the joint.
 - **Elsewhere:** fishmouth, saddle cut, tube notch.
 - **For translators:** a physical end treatment, rather than a drawing of nominal uncut stock.
@@ -285,7 +285,7 @@ A shaped member end that fits against the outside of one or more mating members.
 
 A full-size development of a member's actual end-cut profile onto its outer cylindrical surface.
 
-- **In SolidCraft:** `frame.export_cope_dxf` writes a millimetre DXF with an explicit seam,
+- **In OrbeCad:** `frame.export_cope_dxf` writes a millimetre DXF with an explicit seam,
   axial datum, inward direction and scale check.
 - **For translators:** a printable cutting guide; it does not flatten the tube's bends.
 
@@ -293,19 +293,19 @@ A full-size development of a member's actual end-cut profile onto its outer cyli
 
 A sketch entity that is not a point: a line, an arc, a circle, an ellipse, a spline or a conic.
 
-- **In SolidCraft:** the sketch's `curves` design-file key; curve ids in parameters such as `path`.
+- **In OrbeCad:** the sketch's `curves` design-file key; curve ids in parameters such as `path`.
 - **Don't use:** geometry, edge (for a sketch curve).
 - **Elsewhere:** curve, sketch curve, segment.
 - **For translators:** not an edge of a body.
 
 ### design
 
-The model that is open in SolidCraft: its timeline, components, bodies, sketches, parameters and
+The model that is open in OrbeCad: its timeline, components, bodies, sketches, parameters and
 settings.
 
 A design is saved as a *design file*.
 
-- **In SolidCraft:** `file.new` ("New Design"), `document.units` ("Change Design Units"),
+- **In OrbeCad:** `file.new` ("New Design"), `document.units` ("Change Design Units"),
   `document.metadata` ("Design Properties"), `doc.open`, `doc.recover`.
 - **Don't use:** document, doc, project, file (for the model itself), part.
 - **Elsewhere:** design, document, model, part file, assembly file.
@@ -313,9 +313,9 @@ A design is saved as a *design file*.
 
 ### design file
 
-A file in which SolidCraft saves one design, with the `.sc` extension (`.solidcraft` in earlier releases; those files still open).
+A file in which OrbeCad saves one design, with the `.sc` extension (`.orbe` in earlier releases; those files still open).
 
-- **In SolidCraft:** `file.save`, `file.save_as`, `doc.open`; the `solidcraft/N` format tag.
+- **In OrbeCad:** `file.save`, `file.save_as`, `doc.open`; the `orbe/N` format tag.
 - **Don't use:** document, project file.
 - **Elsewhere:** design file, model file.
 - **For translators:** "file" is only for what is on disk: opening, saving, importing and
@@ -327,7 +327,7 @@ A constraint that sets a size, such as a length, a distance, an angle or a radiu
 
 A dimension can drive the sketch, or be driven by it and only show the value.
 
-- **In SolidCraft:** `sketch.dimension`, `sketch.dimension_text`, `sketch.toggle_driven`; a
+- **In OrbeCad:** `sketch.dimension`, `sketch.dimension_text`, `sketch.toggle_driven`; a
   dimension's id is a constraint id.
 - **Don't use:** measurement (for a dimension), size.
 - **Elsewhere:** dimension, dimensional constraint, driving dimension.
@@ -341,7 +341,7 @@ and set in from its edge.
 An end cap is a separate body named after its member. Compare a mounting plate, which is
 rectangular or round and need not follow the profile.
 
-- **In SolidCraft:** `frame.end_cap`; the `frame_end_cap` design-file key.
+- **In OrbeCad:** `frame.end_cap`; the `frame_end_cap` design-file key.
 - **Don't use:** plug, lid, blank (for the plate).
 - **Elsewhere:** end cap, end plate, cap plate.
 - **For translators:** a closing plate on a tube's end, not a cap of a sketch or surface.
@@ -353,7 +353,7 @@ A sketch curve whose shape comes from formulas over a range of one variable.
 It is a fit point spline through fixed points that the formulas place, and they place them again
 when the design's parameters change. Compare *spline*, whose points are placed by hand.
 
-- **In SolidCraft:** `sketch.equation_curve`, `sketch.equation_curve.edit`; the `equations`
+- **In OrbeCad:** `sketch.equation_curve`, `sketch.equation_curve.edit`; the `equations`
   design-file key of a sketch; `variable_unit` says whether the variable is a plain number or a
   length like its range.
 - **Don't use:** formula curve, function curve, parametric curve (for the command).
@@ -365,9 +365,9 @@ when the design's parameters change. Compare *spline*, whose points are placed b
 One step in the timeline that creates or changes geometry, such as an extrude, a fillet or a
 construction plane.
 
-- **In SolidCraft:** `timeline.edit`, `timeline.suppress`, `timeline.reorder`, and the other
+- **In OrbeCad:** `timeline.edit`, `timeline.suppress`, `timeline.reorder`, and the other
   `timeline.*` commands; the `features` design-file key.
-- **Don't use:** operation, step (in labels); feature (for something SolidCraft can do in
+- **Don't use:** operation, step (in labels); feature (for something OrbeCad can do in
   general: say *tool* or *capability*).
 - **Elsewhere:** feature, operation.
 - **For translators:** French uses *fonction* for a timeline feature, so "AI features" had to
@@ -380,7 +380,7 @@ One of the browser's fixed sections of a component: Bodies, Sketches, Constructi
 A folder is part of every component and can't be renamed or removed. A container that someone
 makes is a *group*.
 
-- **In SolidCraft:** the `folder` parameter of `browser.group`, `browser.order` and
+- **In OrbeCad:** the `folder` parameter of `browser.group`, `browser.order` and
   `browser.visibility` (`bodies`, `sketches`, `construction`).
 - **Don't use:** folder for a group.
 - **Elsewhere:** folder, node.
@@ -390,7 +390,7 @@ makes is a *group*.
 
 Radius of the surface neighbourhood used to estimate illumination from nearby photon hits.
 
-- **In SolidCraft:** Caustics `radius_mm`; smaller values preserve sharper details and require more photons to reduce noise.
+- **In OrbeCad:** Caustics `radius_mm`; smaller values preserve sharper details and require more photons to reduce noise.
 
 ### group
 
@@ -399,7 +399,7 @@ A named container that someone makes, in the browser or in the timeline, to keep
 A group changes only how items are listed. It has no effect on the geometry or the order in which
 features are computed.
 
-- **In SolidCraft:** `browser.group`, `browser.ungroup`, `browser.rename_group`; `timeline.group`,
+- **In OrbeCad:** `browser.group`, `browser.ungroup`, `browser.rename_group`; `timeline.group`,
   `timeline.ungroup`, `timeline.rename_group`, `timeline.move_to_group`; the `group` parameter key;
   the `groups` parameter of `timeline.delete` and `timeline.suppress` (a group with all its features);
   the `browser_groups` and `timeline_groups` design-file keys.
@@ -416,7 +416,7 @@ Once the view is numbered it is saved with the row, kept when the row's part num
 a new row takes the next number at its level. A row listed under another reads as both numbers
 (2.1).
 
-- **In SolidCraft:** each `assembly.bom` row's `item`, with `provisional`, `locked` and
+- **In OrbeCad:** each `assembly.bom` row's `item`, with `provisional`, `locked` and
   `duplicate`; `assembly.bom.renumber` and `assembly.bom.item.set`; the design file's
   `assembly.item_numbers`.
 - **Don't use:** position, balloon number, find number; index.
@@ -427,7 +427,7 @@ a new row takes the next number at its level. A row listed under another reads a
 
 The predominant pattern or direction of marks left on a manufactured surface.
 
-- **In SolidCraft:** `solidcraft_geom::surface_texture::Lay`, used by a surface texture indication.
+- **In OrbeCad:** `orbe_geom::surface_texture::Lay`, used by a surface texture indication.
 - **For translators:** use the manufacturing sense of direction and pattern.
 
 ### leader
@@ -435,7 +435,7 @@ The predominant pattern or direction of marks left on a manufactured surface.
 The line from a note to what it points at on the model. It is worked out from where that thing is
 now and is never saved: if the thing is lost, the note stays and has no leader.
 
-- **In SolidCraft:** `drawing.note.inspect`'s `point`, where the leader ends.
+- **In OrbeCad:** `drawing.note.inspect`'s `point`, where the leader ends.
 - **Don't use:** arrow (the end of the line, on a balloon or a dimension); pointer.
 - **Elsewhere:** leader, leader line.
 - **For translators:** a drawn line; not a person who leads.
@@ -448,7 +448,7 @@ when the entry is edited.
 Each edit gives the entry a new revision. A library folder holds one file per entry; the file's
 name is only a label.
 
-- **In SolidCraft:** `solidcraft_io::library::Listed` and the catalog's `Entry` (`id`, `revision`,
+- **In OrbeCad:** `orbe_io::library::Listed` and the catalog's `Entry` (`id`, `revision`,
   `provenance`, `definition`); the `materials/` and `appearances/` folders of a library folder.
 - **Don't use:** item, record, preset (a starter appearance's own word).
 - **Elsewhere:** library material, library appearance, asset.
@@ -456,13 +456,13 @@ name is only a label.
 
 ### library place
 
-Where SolidCraft reads material libraries from: the built-in library, one library folder, or a
+Where OrbeCad reads material libraries from: the built-in library, one library folder, or a
 folder of library folders.
 
 A place that can't be read stays listed, with the reason. Where a library's data came from is
 its provenance, not its place.
 
-- **In SolidCraft:** `solidcraft_io::library::Place` (`built_in`, `library`, `folder`).
+- **In OrbeCad:** `orbe_io::library::Place` (`built_in`, `library`, `folder`).
 - **Don't use:** source (that is where the data came from), location, path.
 - **Elsewhere:** library location, library path.
 - **For translators:** a place on a disk or a drive; not a place in a design.
@@ -471,7 +471,7 @@ its provenance, not its place.
 
 One tooth left out, or one space filled, in a shaft spline, so that the hub goes on in one position only.
 
-- **In SolidCraft:** the `master_spline` parameter of `shaft_spline.insert` (`none`, `tooth_out`,
+- **In OrbeCad:** the `master_spline` parameter of `shaft_spline.insert` (`none`, `tooth_out`,
   `wide_tooth`) and its `master_angle`.
 - **Don't use:** key, keyway (for the odd tooth).
 - **Elsewhere:** master spline, indexing spline.
@@ -484,7 +484,7 @@ The physical substance of a body, which sets its density and mechanical properti
 A material sets mass, centre of gravity and strength values. How the body looks is its
 *appearance*.
 
-- **In SolidCraft:** `material.assign` ("Physical Material"), `material.list`, `material.create`,
+- **In OrbeCad:** `material.assign` ("Physical Material"), `material.list`, `material.create`,
   and the other `material.*` commands; the `materials` and `user_materials` design-file keys.
 - **Don't use:** material for a render or visual material.
 - **Elsewhere:** material, physical material.
@@ -499,8 +499,8 @@ A design keeps its own copy of what it uses, so a change to a library never chan
 itself. A library folder is marked by its `<Library name>.sclibrary.json` file; the built-in
 library can't be changed.
 
-- **In SolidCraft:** `solidcraft_io::library::Library` and `Set`; `library.inspect`, `library.export`
-  and `library.apply`; the `solidcraft-library/2` file and the `solidcraft-library-folder/1`
+- **In OrbeCad:** `orbe_io::library::Library` and `Set`; `library.inspect`, `library.export`
+  and `library.apply`; the `orbe-library/2` file and the `orbe-library-folder/1`
   manifest.
 - **Don't use:** catalogue for the library itself (the single-file format is the catalog), pack.
 - **Elsewhere:** material library, material database, appearance library.
@@ -511,7 +511,7 @@ library can't be changed.
 The part of the 2D Timeline that lists a design's features in timeline order, with a row for each
 component.
 
-- **In SolidCraft:** the "Modeling Features" heading of the 2D Timeline.
+- **In OrbeCad:** the "Modeling Features" heading of the 2D Timeline.
 - **Don't use:** feature track, feature lane.
 - **Elsewhere:** feature track.
 - **For translators:** not the Model workspace or its toolbar tab.
@@ -521,11 +521,11 @@ component.
 How a body's mass resists turning about an axis: the mass times the square of its distance from
 that axis, summed over the body.
 
-SolidCraft reports the whole inertia tensor about the centre of mass in world axes, with its
+OrbeCad reports the whole inertia tensor about the centre of mass in world axes, with its
 *principal moments* and *principal axes*: the three axes with no products of inertia between
 them. The *first moments* are the mass times the centre of mass.
 
-- **In SolidCraft:** `inertia_g_mm2`, `principal_moments_g_mm2`, `principal_axes`,
+- **In OrbeCad:** `inertia_g_mm2`, `principal_moments_g_mm2`, `principal_axes`,
   `first_moment_g_mm` and `about` in `component.properties` and `occurrence.properties`; the
   Properties window's Moment of inertia section.
 - **Don't use:** rotational inertia, second moment of mass, mass moment.
@@ -539,7 +539,7 @@ What a 3D mouse's cap moves: the model, or a camera that looks at the point the 
 With **Object** the model goes the way the cap is pushed, tilted or twisted. With **Target camera**
 the camera goes that way, so the model goes the other way along every axis.
 
-- **In SolidCraft:** the `space_mouse_motion` preference (`object`, `target_camera`);
+- **In OrbeCad:** the `space_mouse_motion` preference (`object`, `target_camera`);
   Preferences › Input › 3D mouse › Motion model.
 - **Don't use:** navigation mode (the mouse mappings), camera mode.
 - **Elsewhere:** object mode, camera mode, target camera mode, navigation mode.
@@ -550,7 +550,7 @@ the camera goes that way, so the model goes the other way along every axis.
 The range of timeline steps where the selected feature can move without coming before a feature
 it depends on or after a feature that depends on it.
 
-- **In SolidCraft:** the green `[ ... ]` brackets of the 2D Timeline; a feature dropped on a step
+- **In OrbeCad:** the green `[ ... ]` brackets of the 2D Timeline; a feature dropped on a step
   outside its movable corridor stays where it was, and the target cell turns red while the pointer
   is over such a step. A pointer past either end of the grid counts as the first or last step, so a
   drop there moves the feature to that step when it is inside the corridor.
@@ -565,7 +565,7 @@ Cutting a frame member by the shapes of the other members it meets, so that it f
 A frame's corner cuts, copes, fitted ends, the pieces where members cross and the notches where they
 overlap are all multi-trims; `frame.multi_trim` sets how one corner of a frame is finished.
 
-- **In SolidCraft:** `frame.multi_trim` ("Multi-Trim Corner"); the Frame Member's `corners`
+- **In OrbeCad:** `frame.multi_trim` ("Multi-Trim Corner"); the Frame Member's `corners`
   parameter and design-file key.
 - **Don't use:** cope (one kind of cut it makes), trim on its own.
 - **Elsewhere:** member trim, coping, end fitting.
@@ -576,7 +576,7 @@ overlap are all multi-trims; `frame.multi_trim` sets how one corner of a frame i
 Text on a sheet or a view of a drawing, in its fields and its words, that may point at the model
 with a leader. A note on a view moves with the view. Its alignment (left, centre or right, as a title block's) says which end of its text sits at its place, each line standing that way. A note saved before alignments has none: its block is centred and its lines start at the block's left edge, as they always did.
 
-- **In SolidCraft:** `drawing.note.add`, `drawing.note.edit` and `drawing.note.inspect`; a drawing's
+- **In OrbeCad:** `drawing.note.add`, `drawing.note.edit` and `drawing.note.inspect`; a drawing's
   `notes`.
 - **Don't use:** comment (that is for people working on a design); annotation (the wider kind of
   thing that includes dimensions and symbols).
@@ -590,7 +590,7 @@ One placed copy of a component inside its parent component.
 A component can have several occurrences. Moving an occurrence moves only that copy; editing the
 component changes every copy. The browser names occurrences with a number, such as `Bolt M20:3`.
 
-- **In SolidCraft:** `occurrence.copy`, `occurrence.move`, `occurrence.drag`, `occurrence.ground`,
+- **In OrbeCad:** `occurrence.copy`, `occurrence.move`, `occurrence.drag`, `occurrence.ground`,
   `occurrence.properties`, `occurrence.bom_type`; the `occurrences` design-file key; the `path` of
   occurrence ids.
 - **Don't use:** instance, placement.
@@ -601,7 +601,7 @@ component changes every copy. The browser names occurrences with a number, such 
 
 Indirect diffuse and specular illumination computed by tracing finite light paths between opaque surfaces. Shown as **Indirect lighting (opaque surfaces)** in Sampling.
 
-- **In SolidCraft:** optional CPU `job.options.path` / runtime `raytrace.path`, enabled explicitly in Sampling.
+- **In OrbeCad:** optional CPU `job.options.path` / runtime `raytrace.path`, enabled explicitly in Sampling.
 - **Don't use:** ambient occlusion, glass, full optical parity.
 - **For translators:** this describes light transport; it is unrelated to a modelling path or physical material density.
 
@@ -614,7 +614,7 @@ An operation is work that takes long enough to run beside the window: opening or
 a feature dialog's OK computing, an undo or a history marker move recomputing the timeline, an
 agent's command. A new one goes on top; one that ends fades out.
 
-- **In SolidCraft:** the `ui.operations` control method; the `operations_panel` preference.
+- **In OrbeCad:** the `ui.operations` control method; the `operations_panel` preference.
 - **Don't use:** job, task, activity.
 - **Elsewhere:** progress panel, background tasks.
 - **For translators:** an operation is work under way, not a feature's *operation* (join, cut,
@@ -624,7 +624,7 @@ agent's command. A new one goes on top; one that ends fades out.
 
 A design property that holds the identifier an organisation gives a design.
 
-- **In SolidCraft:** the `part_number` design property, shown in Design Properties and set with
+- **In OrbeCad:** the `part_number` design property, shown in Design Properties and set with
   `document.metadata.set`.
 - **Don't use:** part number for a standard part's size.
 - **For translators:** see *Words with more than one meaning*, "part".
@@ -633,7 +633,7 @@ A design property that holds the identifier an organisation gives a design.
 
 The maximum number of shaded surfaces in a rendering path, starting with the first visible surface. A depth of 1 uses direct lighting only; higher values allow more light bounces. This does not count CAD mesh vertices.
 
-- **In SolidCraft:** CPU `path.max_depth` is 1–16; longer paths are truncated.
+- **In OrbeCad:** CPU `path.max_depth` is 1–16; longer paths are truncated.
 - **For translators:** a count, not a geometric depth in millimetres or timeline depth.
 
 ### pattern extent
@@ -642,7 +642,7 @@ The distance from the first pattern instance to the last along one direction of 
 pattern. With Quantity and Extent the spacing is worked out from it; with Spacing and Extent
 the quantity is.
 
-- **In SolidCraft:** `solid.pattern.rectangular`'s `extent1` and `extent2`, chosen by the
+- **In OrbeCad:** `solid.pattern.rectangular`'s `extent1` and `extent2`, chosen by the
   direction's Distance Type (`distance1`, `distance2`).
 - **Don't use:** span, length (for the setting); total length is fine in a sentence.
 - **For translators:** a length along the row, not an extrude's Extent (how far it reaches).
@@ -653,7 +653,7 @@ One copy that a pattern makes of its features, bodies or sketch entities.
 
 The first instance is the original.
 
-- **In SolidCraft:** `solid.pattern.rectangular`, `solid.pattern.circular`, `solid.pattern.path`,
+- **In OrbeCad:** `solid.pattern.rectangular`, `solid.pattern.circular`, `solid.pattern.path`,
   `sketch.pattern.rectangular`, `sketch.pattern.circular`; the `count` and `spacing` parameters
   ("between instances").
 - **Don't use:** instance for an occurrence; element, item.
@@ -667,7 +667,7 @@ A sheet metal rule kept in the user's preferences instead of a design, ready to 
 Picking one in Sheet Metal Rules fills the rule manager, and its OK copies the rule into the
 design, which then keeps a copy of its own. It is an app setting, not part of a design.
 
-- **In SolidCraft:** Sheet Metal Rules › Personal rules (`sheet.manage_rules`); the
+- **In OrbeCad:** Sheet Metal Rules › Personal rules (`sheet.manage_rules`); the
   `personal_sheet_rules` key of the stored preferences.
 - **Don't use:** preset, template, library rule.
 - **Elsewhere:** rule library, sheet metal style library.
@@ -677,7 +677,7 @@ design, which then keeps a copy of its own. It is an app setting, not part of a 
 
 A nut, stud or standoff that is pressed into a punched hole in sheet metal and holds there without welding or a loose nut.
 
-- **In SolidCraft:** `sheet.hardware` cuts its mounting hole and records it in a Hole's `hardware` (`kind`: `nut`, `flush_nut`, `stud`, `standoff`; `thread`; `length`; `part`); sizes in `docs/hardware-catalogue.md`.
+- **In OrbeCad:** `sheet.hardware` cuts its mounting hole and records it in a Hole's `hardware` (`kind`: `nut`, `flush_nut`, `stud`, `standoff`; `thread`; `length`; `part`); sizes in `docs/hardware-catalogue.md`.
 - **Don't use:** insert, and a maker's product names.
 - **For translators:** a fastener fixed in the sheet itself, not a loose screw or a standard part inserted as a component (`parts.fastener`).
 
@@ -688,7 +688,7 @@ The flat face of a body that lies on the print bed when the body is sent to a sl
 A body has one print face at most. The export turns a copy of the body so this face points down
 at Z = 0, with the centre of mass over the origin; the design itself does not move.
 
-- **In SolidCraft:** `body.print_face`; the `print_faces` of a design; the `print_faces` and
+- **In OrbeCad:** `body.print_face`; the `print_faces` of a design; the `print_faces` and
   `warnings` of a `file.send_to_slicer` reply.
 - **Don't use:** bottom face, base face (both say where a face is now, not where it is printed).
 - **Elsewhere:** place on face, lay flat, bed face.
@@ -702,7 +702,7 @@ Without one, a placement is one piece and its row's count says it all. With one,
 placements: a 2.5 m cable placed three times is 7.5 m. It is an expression, so it can follow the
 design's parameters.
 
-- **In SolidCraft:** the `bom_quantity` part property, which `component.metadata.set` and
+- **In OrbeCad:** the `bom_quantity` part property, which `component.metadata.set` and
   `component.create` set; each `assembly.bom` row's `quantity` and `quantity_unit`.
 - **Don't use:** amount, count (for a quantity).
 - **Elsewhere:** quantity, BOM quantity, base quantity.
@@ -716,7 +716,7 @@ set distance from, measured in that face's plane.
 Up to two reference edges place one hole or cylinder. Each distance is a parameter, and the
 feature follows its edges when the part changes.
 
-- **In SolidCraft:** the `references` parameter of `solid.hole` and `solid.cylinder` (each
+- **In OrbeCad:** the `references` parameter of `solid.hole` and `solid.cylinder` (each
   `{edge, distance}`); the windows' Reference 1, Reference 2 and Distance 1, Distance 2 rows; the
   "Reference distance" input (`ui.reference_1`, `ui.reference_2`, `ui.reference_distance`).
 - **Don't use:** datum edge, anchor edge.
@@ -729,7 +729,7 @@ feature follows its edges when the part changes.
 The unsuppress mode in which unsuppressing a feature in the 2D Timeline leaves suppressed the
 dependents that were suppressed separately there in the same session.
 
-- **In SolidCraft:** `timeline_2d_unsuppress_mode: "restore_state"` (the default); **Unsuppress:
+- **In OrbeCad:** `timeline_2d_unsuppress_mode: "restore_state"` (the default); **Unsuppress:
   Restore State** behind the 2D Timeline's settings button. The other mode is `unsuppress_all`.
 - **Don't use:** restore, undo suppression.
 - **Elsewhere:** keep suppression state.
@@ -742,7 +742,7 @@ The marker in the timeline after which no feature is computed.
 Moving the rollback marker back shows the design as it was at that step. Features after the marker
 are kept, not deleted.
 
-- **In SolidCraft:** `timeline.rollback`, `timeline.roll_to`; the `marker` design-file key.
+- **In OrbeCad:** `timeline.rollback`, `timeline.roll_to`; the `marker` design-file key.
 - **Don't use:** timeline marker, history marker, rollback bar.
 - **Elsewhere:** rollback bar, rollback marker, end-of-part marker.
 - **For translators:** "history" is the undo history, not the timeline. French had three names
@@ -755,7 +755,7 @@ A plane of a Section Analysis; the view hides what lies beyond any section plane
 One section plane hides its normal's side, and the view keeps what every plane keeps: two square
 to each other keep a quarter, three an eighth. A section has at most six.
 
-- **In SolidCraft:** `inspect.section` (`plane`, `add`, `replace`, `remove`, `hide`, `show`, `folder`, `clear`); the
+- **In OrbeCad:** `inspect.section` (`plane`, `add`, `replace`, `remove`, `hide`, `show`, `folder`, `clear`); the
   `section_plane` of a `view.pick` hit on a cut face; the viewport menu's Section View, Edit Section View
   and Turn Off Section View; the Analysis folder's Section 1, Section 2 rows.
 - **Don't use:** cutting plane, clip plane, section view (for the plane).
@@ -772,10 +772,10 @@ A settings profile holds the Interface, Navigation and Sketch preferences, the i
 language, keyboard shortcuts, the toolbar and the S box favourites. Settings that belong to one
 computer (the 3D mouse, graphics, units) stay out. It is an app setting, not part of a design.
 
-- **In SolidCraft:** `settings.profile.list`, `settings.profile.save`, `settings.profile.apply`,
+- **In OrbeCad:** `settings.profile.list`, `settings.profile.save`, `settings.profile.apply`,
   `settings.profile.rename`, `settings.profile.delete`, `settings.profile.export`,
   `settings.profile.import`; the `settings_profiles` key of the stored preferences; the
-  `solidcraft-profile/1` file format.
+  `orbe-profile/1` file format.
 - **Don't use:** preset, configuration, workspace (for the set of settings).
 - **Elsewhere:** settings profile, user profile, preferences set.
 - **For translators:** not a sketch profile and not a frame profile (see *Words with more than
@@ -788,7 +788,7 @@ A ring of teeth along a round shaft that fits spaces in a hub, so that the hub t
 A shaft spline is one feature that cuts the teeth into a picked shaft or bore, or makes a new
 splined shaft and hub.
 
-- **In SolidCraft:** `shaft_spline.insert` ("Shaft Spline"); the `shaft_spline` feature kind.
+- **In OrbeCad:** `shaft_spline.insert` ("Shaft Spline"); the `shaft_spline` feature kind.
 - **Don't use:** gear (for a spline), keyed shaft.
 - **Elsewhere:** spline shaft, splined shaft, spline.
 - **For translators:** not a sketch spline, which is a curve through points, and not a gear that
@@ -799,7 +799,7 @@ splined shaft and hub.
 A set of points and curves, with their constraints, on one plane, that features use as profiles,
 paths and guides.
 
-- **In SolidCraft:** `sketch.create`, `sketch.finish`, and the other `sketch.*` commands; the
+- **In OrbeCad:** `sketch.create`, `sketch.finish`, and the other `sketch.*` commands; the
   `sketches` browser folder.
 - **Don't use:** drawing, profile (for the whole sketch).
 - **Elsewhere:** sketch, 2D sketch.
@@ -809,7 +809,7 @@ paths and guides.
 
 A point or a curve in a sketch.
 
-- **In SolidCraft:** the `entities` parameter of the sketch commands (it takes point and curve
+- **In OrbeCad:** the `entities` parameter of the sketch commands (it takes point and curve
   ids); the sketch's `points` and `curves` design-file keys.
 - **Don't use:** geometry (for sketch content), element, object.
 - **Elsewhere:** sketch entity, sketch geometry, sketch element.
@@ -817,10 +817,10 @@ A point or a curve in a sketch.
 
 ### standard part
 
-A ready-made component, such as a screw, nut, washer, pin or bearing, that SolidCraft builds from
+A ready-made component, such as a screw, nut, washer, pin or bearing, that OrbeCad builds from
 a standard size.
 
-- **In SolidCraft:** `parts.library` ("Standard Parts"), `parts.insert`, `parts.fastener`,
+- **In OrbeCad:** `parts.library` ("Standard Parts"), `parts.insert`, `parts.fastener`,
   `parts.resize`; the `parts` design-file key.
 - **Don't use:** library part, part (on its own), content.
 - **Elsewhere:** standard part, library part, fastener, catalogue part.
@@ -834,7 +834,7 @@ section `SHS 100x100x5`, that a frame member can be made of without typing its d
 Its frame profile carries the standard's dimensions; a taper flange channel's flanges slope by its
 flange slope.
 
-- **In SolidCraft:** `frame.profile.list` (`sizes`), `profile: {"size": …}` in `frame.member`,
+- **In OrbeCad:** `frame.profile.list` (`sizes`), `profile: {"size": …}` in `frame.member`,
   `frame.profile.properties` and `frame.profile.insert`; a channel's `flange_slope`.
 - **Don't use:** catalogue profile, library profile (for the size).
 - **Elsewhere:** standard section, section size, section designation.
@@ -845,7 +845,7 @@ flange slope.
 A drawing requirement for the small-scale shape of a manufactured surface, expressed by
 parameters and a production-process symbol.
 
-- **In SolidCraft:** `solidcraft_geom::surface_texture::Indication`; the record retains its
+- **In OrbeCad:** `orbe_geom::surface_texture::Indication`; the record retains its
   standard, parameter limits, lay, process note and all-round intent.
 - **Don't use:** appearance, render material.
 - **For translators:** describes manufactured geometry and acceptance requirements.
@@ -854,13 +854,13 @@ parameters and a production-process symbol.
 
 Interference between coherent optical waves reflected at the interfaces of a thin layer.
 
-- **In SolidCraft:** Glass `model.thin_film`, with `ior` and `thickness_nm`; this differs from an incoherent ideal Glass sheet.
+- **In OrbeCad:** Glass `model.thin_film`, with `ior` and `thickness_nm`; this differs from an incoherent ideal Glass sheet.
 
 ### timeline
 
-The ordered list of a design's features, which SolidCraft computes from first to last.
+The ordered list of a design's features, which OrbeCad computes from first to last.
 
-- **In SolidCraft:** the `timeline.*` commands; the `features` design-file key, in timeline
+- **In OrbeCad:** the `timeline.*` commands; the `features` design-file key, in timeline
   order.
 - **Don't use:** feature history, history (for the timeline).
 - **Elsewhere:** timeline, history, feature tree.
@@ -873,7 +873,7 @@ as the rounds along a boss's base at its upright edges: in a mitre, or swept rou
 edge as a torus, where the rolling ball can pass the edge and the rounds are one radius round a
 straight edge square to them.
 
-- **In SolidCraft:** the `turn` parameter of `solid.fillet` and its design-file key: `auto` (the
+- **In OrbeCad:** the `turn` parameter of `solid.fillet` and its design-file key: `auto` (the
   default for a new fillet, "Auto": swept where the swept turn is built, mitred
   elsewhere), `mitre` (a fillet saved without the key, as older designs are) or `swept`; the
   Fillet dialog's Turns row. A fillet at per-edge radii (`radii`) is the exception: it is
@@ -894,7 +894,7 @@ Back 180°); pitch is how far the eye is above the ground plane (Top view 90°, 
 positive roll turns the picture clockwise. They are the camera's own angles, which `view.apply`
 and the MCP camera take in radians.
 
-- **In SolidCraft:** `view.angle_readout` and the View angles readout under the orientation
+- **In OrbeCad:** `view.angle_readout` and the View angles readout under the orientation
   gizmo; the `yaw`, `pitch` and `roll` of `view.apply`'s `camera`.
 - **Don't use:** camera angles, view rotation.
 - **Elsewhere:** view orientation, azimuth and elevation.
@@ -907,16 +907,16 @@ label, packaging.
 
 It holds no bodies, sketches or components and can't be the active component.
 
-- **In SolidCraft:** the `virtual` part property; `component.create {virtual: true}`.
+- **In OrbeCad:** the `virtual` part property; `component.create {virtual: true}`.
 - **Don't use:** phantom (a phantom has no row), reference, empty component.
 - **Elsewhere:** virtual component, virtual part, non-geometric part.
 - **For translators:** not a *bill of materials type*.
 
 ### web browser
 
-A program that shows web pages, such as the one that runs SolidCraft's web build.
+A program that shows web pages, such as the one that runs OrbeCad's web build.
 
-- **In SolidCraft:** the web build; the `home.in_this_browser` catalogue entry.
+- **In OrbeCad:** the web build; the `home.in_this_browser` catalogue entry.
 - **Don't use:** browser on its own.
 - **For translators:** not the *browser* panel. Where a language uses one word for both, use the
   CAD word for the panel.
@@ -925,7 +925,7 @@ A program that shows web pages, such as the one that runs SolidCraft's web build
 
 The space left between frame members where they meet, for a weld to fill.
 
-- **In SolidCraft:** the `gap` parameter of `frame.member` and `frame.multi_trim` and of each
+- **In OrbeCad:** the `gap` parameter of `frame.member` and `frame.multi_trim` and of each
   `corners` entry, and the same design-file keys; the Frame Member dialog's Gap rows.
 - **Don't use:** clearance; gap on its own where it could mean a hem gap.
 - **Elsewhere:** weld gap, root gap, root opening.
@@ -935,7 +935,7 @@ The space left between frame members where they meet, for a weld to fill.
 
 A mark identifying the type of weld required at a joint.
 
-- **In SolidCraft:** `solidcraft_geom::weld::Kind` and the elementary strokes drawn by
+- **In OrbeCad:** `orbe_geom::weld::Kind` and the elementary strokes drawn by
   `Weld::draw`.
 - **For translators:** ISO calls this an elementary symbol; it forms part of a *welding symbol*.
 
@@ -947,7 +947,7 @@ The arrow side and other side describe joint requirements; the selected conventi
 their placement. The backend record needs no modelled weld bead. A leader and sheet/view
 placement complete the annotation later.
 
-- **In SolidCraft:** `solidcraft_geom::weld::Weld` backend records; see the
+- **In OrbeCad:** `orbe_geom::weld::Weld` backend records; see the
   [supported subset and limits](../../../weld-symbols.md).
 - **For translators:** the whole annotation, including its reference line and any elementary marks.
 
@@ -1029,4 +1029,4 @@ its display name. Replies and scripts use the design-file key (`timeline.inspect
 
 ## Gusset
 
-A reinforcing plate fitted between two structural support faces. SolidCraft keeps it as a separate fabrication body with its own dimensions and persistent attachments.
+A reinforcing plate fitted between two structural support faces. OrbeCad keeps it as a separate fabrication body with its own dimensions and persistent attachments.

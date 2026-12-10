@@ -1,5 +1,5 @@
 //! Delete Face with healing extends the neighbours of the selected faces to close the gap.
-//! SolidCore closes a ring groove across both circular rims and trims intersecting sphere
+//! OrbeCore closes a ring groove across both circular rims and trims intersecting sphere
 //! and plane extensions to their common circle.
 //!
 //! For a planar gap the body is rebuilt from its own schema 4 record. Faces away from the gap
@@ -14,13 +14,13 @@
 //! faces on the plane become one. If the planes cannot close the gap, a chain of curved fillet
 //! faces can also be taken off together where the kernel can restore their sharp edges.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use solidcore_ops::cap::{is_face_on_plane, is_point_on_plane};
-use solidcore_record::Vec3;
-use solidcore_record::brep::Curve;
-use solidcraft_geom::Aabb3;
+use orbecore_ops::cap::{is_face_on_plane, is_point_on_plane};
+use orbecore_record::Vec3;
+use orbecore_record::brep::Curve;
+use orbe_geom::Aabb3;
 
 use crate::assemble::{AFace, AUse, Assembly};
 use crate::body::Body;
@@ -37,26 +37,26 @@ fn heal_from_extensions(body: &Body, selected: &BTreeSet<usize>, neighbours: &BT
     let Some(form) = body.ops_body() else { return Ok(None) };
     let (operand, order) = &*form;
     let picks: Vec<_> = selected.iter().copied().collect();
-    drop(solidcore_ops::session::take_failure_detail());
-    let heal = || -> solidcore_ops::Result<_> {
+    drop(orbecore_ops::session::take_failure_detail());
+    let heal = || -> orbecore_ops::Result<_> {
         let removed = if round_junction {
-            solidcore_ops::trim::remove_round_junction(operand, order, &picks)?
+            orbecore_ops::trim::remove_round_junction(operand, order, &picks)?
         } else {
-            solidcore_ops::trim::remove_feature_with_crossing_patches(operand, order, &picks)?
+            orbecore_ops::trim::remove_feature_with_crossing_patches(operand, order, &picks)?
         };
         let Some((healed, history)) = removed else {
             return Ok(None);
         };
         Ok(Some((healed.to_record()?.0, history)))
     };
-    let result = match solidcraft_smlib::stop::token() {
-        Some(token) => solidcore_ops::cancel::within(&token, heal),
+    let result = match orbe_smlib::stop::token() {
+        Some(token) => orbecore_ops::cancel::within(&token, heal),
         None => heal(),
     }
     .map_err(|e| match e {
-        solidcore_ops::Error::Internal(message) => KernelError::Internal(format!("Delete Face: {message}")),
+        orbecore_ops::Error::Internal(message) => KernelError::Internal(format!("Delete Face: {message}")),
         other => {
-            let reason = solidcore_ops::session::take_failure_detail().unwrap_or_else(|| other.to_string());
+            let reason = orbecore_ops::session::take_failure_detail().unwrap_or_else(|| other.to_string());
             KernelError::Failed(format!("Delete Face: {reason}"))
         }
     })?;
@@ -67,7 +67,7 @@ fn heal_from_extensions(body: &Body, selected: &BTreeSet<usize>, neighbours: &BT
 
 /// A ball between three round strips is tangent along each whole boundary when
 /// its centre is on each cylinder axis and its radius and outward side agree.
-fn ball_end(rec: &solidcore_record::brep::Brep, face: usize, adjacent: &impl Fn(usize) -> BTreeSet<usize>) -> bool {
+fn ball_end(rec: &orbecore_record::brep::Brep, face: usize, adjacent: &impl Fn(usize) -> BTreeSet<usize>) -> bool {
     let Some(Surf::Sphere { c, r, convex }) = surf_of(rec, face) else { return false };
     let around = adjacent(face);
     around.len() == 3
@@ -80,7 +80,7 @@ fn ball_end(rec: &solidcore_record::brep::Brep, face: usize, adjacent: &impl Fn(
 /// Removing a straight round growing into rolling-ball corners also removes its end
 /// patches. The other strips at each corner remain supports and extend to meet.
 fn round_junction_faces(
-    rec: &solidcore_record::brep::Brep,
+    rec: &orbecore_record::brep::Brep,
     selected: &BTreeSet<usize>,
     adjacent: &impl Fn(usize) -> BTreeSet<usize>,
 ) -> Option<BTreeSet<usize>> {
@@ -122,7 +122,7 @@ type Key = (i64, i64, i64);
 
 /// A short name for the kind of surface face `f` lies on, for refusal messages that tell the
 /// user what a face is and how to get past the refusal.
-fn surface_kind(rec: &solidcore_record::brep::Brep, f: usize) -> &'static str {
+fn surface_kind(rec: &orbecore_record::brep::Brep, f: usize) -> &'static str {
     match surf_of(rec, f) {
         Some(Surf::Plane { .. }) => "a plane",
         Some(Surf::Cylinder { .. }) => "a cylinder",
@@ -381,7 +381,7 @@ fn heal_ring_groove(body: &Body, selected: &BTreeSet<usize>, neighbours: &BTreeS
     let Some(form) = body.ops_body() else { return Ok(None) };
     let (operand, order) = &*form;
     let picks: Vec<_> = selected.iter().copied().collect();
-    let Some((healed, history)) = solidcore_ops::trim::remove_ring_groove(operand, order, &picks).map_err(|e| fail(e.to_string()))? else {
+    let Some((healed, history)) = orbecore_ops::trim::remove_ring_groove(operand, order, &picks).map_err(|e| fail(e.to_string()))? else {
         return Ok(None);
     };
     let (record, _) = healed.to_record().map_err(|e| fail(e.to_string()))?;
@@ -392,7 +392,7 @@ fn heal_ring_groove(body: &Body, selected: &BTreeSet<usize>, neighbours: &BTreeS
 /// Delete faces (indices in the body's face order, as in its mesh's `tri_face`) and heal the
 /// gap by extending the neighbours. The result's history is over `[body]`.
 pub fn delete_faces(body: &Body, faces: &[usize]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "delete_faces");
+    let _span = orbe_profile::span("kernel", "delete_faces");
     body.require_brep("Delete Face")?;
     let rec = crate::native::brep_record(body)?;
     let n = rec.faces.len();
@@ -730,13 +730,13 @@ pub fn delete_faces(body: &Body, faces: &[usize]) -> Result<Body> {
 fn delete_fillet_chain(body: &Body, selected: &BTreeSet<usize>) -> Result<Option<Body>> {
     let Some(form) = body.ops_body() else { return Ok(None) };
     let faces = selected.iter().copied().collect::<Vec<_>>();
-    let edit = || solidcore_ops::blend::delete_fillet_chain(&form.0, &form.1, &faces);
-    let removed = match solidcraft_smlib::stop::token() {
-        Some(token) => solidcore_ops::cancel::within(&token, edit),
+    let edit = || orbecore_ops::blend::delete_fillet_chain(&form.0, &form.1, &faces);
+    let removed = match orbe_smlib::stop::token() {
+        Some(token) => orbecore_ops::cancel::within(&token, edit),
         None => edit(),
     }
     .map_err(|e| match e {
-        solidcore_ops::Error::Internal(why) => KernelError::Internal(format!("Delete Face: {why}")),
+        orbecore_ops::Error::Internal(why) => KernelError::Internal(format!("Delete Face: {why}")),
         e => KernelError::Failed(format!("Delete Face: {e}")),
     })?;
     let Some(removed) = removed else { return Ok(None) };
@@ -757,8 +757,8 @@ fn delete_fillet_chain(body: &Body, selected: &BTreeSet<usize>) -> Result<Option
 
 #[cfg(test)]
 mod tests {
-    use solidcore_record::Vec3;
-    use solidcraft_geom::MeshGeom;
+    use orbecore_record::Vec3;
+    use orbe_geom::MeshGeom;
 
     use super::delete_faces;
     use crate::{BoolOp, HalfSpace, boolean, box_solid, chamfer, convex_polyhedron, cylinder, fillet};
@@ -811,7 +811,7 @@ mod tests {
     }
 
     fn step_roundtrip(body: &crate::Body) -> crate::Body {
-        let step = crate::step_export(&[body], "SolidCraft").unwrap();
+        let step = crate::step_export(&[body], "OrbeCad").unwrap();
         crate::step_import(&step).unwrap().bodies.remove(0).body
     }
 
@@ -820,7 +820,7 @@ mod tests {
             .unwrap()
             .into_iter()
             .map(|hit| match hit {
-                solidcore_ops::ClassifiedPoint::On { face, .. } => face,
+                orbecore_ops::ClassifiedPoint::On { face, .. } => face,
                 other => panic!("expected a point on the face, got {other:?}"),
             })
             .collect()
@@ -828,7 +828,7 @@ mod tests {
 
     #[test]
     fn delete_one_round_or_its_ball_corner_on_a_rounded_housing() {
-        use solidcraft_geom::Vec3Geom;
+        use orbe_geom::Vec3Geom;
 
         let origin = Vec3::new(11.0, -7.0, 4.0);
         let size = Vec3::new(36.0, 29.0, 24.0);
@@ -1079,11 +1079,11 @@ mod tests {
     #[test]
     fn deleting_a_bevel_keeps_the_ball_and_plate_face_origins() {
         use crate::history::{Change, FaceOrigin};
-        use solidcore_ops::boolean::{BooleanOp, boolean as join};
+        use orbecore_ops::boolean::{BooleanOp, boolean as join};
 
-        let plate = solidcore_ops::make_cylinder([0.0, 0.0, -2.0], 8.0, 2.0).unwrap();
-        let ball = solidcore_ops::make_sphere([0.0, 0.0, 1.0], 3.0).unwrap();
-        let bevel = solidcore_ops::make_cone([0.0; 3], 4.0, 3.0, 1.0).unwrap();
+        let plate = orbecore_ops::make_cylinder([0.0, 0.0, -2.0], 8.0, 2.0).unwrap();
+        let ball = orbecore_ops::make_sphere([0.0, 0.0, 1.0], 3.0).unwrap();
+        let bevel = orbecore_ops::make_cone([0.0; 3], 4.0, 3.0, 1.0).unwrap();
         let sharp = join(plate, ball, BooleanOp::Union).unwrap().unwrap();
         let beveled = join(sharp, bevel, BooleanOp::Union).unwrap().unwrap();
         let part = crate::Body::from_record(beveled.to_record().unwrap().0).unwrap();
@@ -1184,7 +1184,7 @@ mod tests {
         let back = delete_faces(&notched, &sides).unwrap();
         assert!((volume(&back) - 8000.0).abs() < 1e-6, "{}", volume(&back));
         assert_eq!(faces_where(&back, |p| p.y.abs() < 1e-9).len(), 1);
-        solidcore_ops::record_check::agreement(back.record()).unwrap();
+        orbecore_ops::record_check::agreement(back.record()).unwrap();
     }
 
     /// #16864 review: a sheet's own free boundary is not part of the gap. An open box (no top)

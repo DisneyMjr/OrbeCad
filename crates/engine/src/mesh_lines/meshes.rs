@@ -1,16 +1,16 @@
 //! Export-only mesh instances. Keep one geometry buffer per unambiguous definition, while
 //! retaining the current placed body's edge choices (tangent classification can vary after
 //! placement). Never modify the document, fuse parts, or share across separate exports.
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeMap;
 use std::mem::size_of;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use solidcore_record::Vec3;
-use solidcraft_doc::{IDENTITY, Mat, ModelBody, ModelState, apply_point, mat_inverse, mat_mul};
-use solidcraft_geom::{Aabb3, Mesh};
-use solidcraft_kernel::{KernelError, map_with_local_pools};
+use orbecore_record::Vec3;
+use orbe_doc::{IDENTITY, Mat, ModelBody, ModelState, apply_point, mat_inverse, mat_mul};
+use orbe_geom::{Aabb3, Mesh};
+use orbe_kernel::{KernelError, map_with_local_pools};
 
 use super::Refused;
 use super::progress::Stage;
@@ -208,7 +208,7 @@ fn prepare_placed(
     ask: Ask,
     says: fn(Refused) -> String,
     limit: usize,
-    mesh_body: impl Fn(&Placed<'_>, &solidcraft_kernel::MeshTolerance) -> solidcraft_kernel::Result<Mesh> + Sync,
+    mesh_body: impl Fn(&Placed<'_>, &orbe_kernel::MeshTolerance) -> orbe_kernel::Result<Mesh> + Sync,
 ) -> Result<Scene> {
     let progress = Stage::new("dxf_meshes", items.len());
     let mut firsts = Vec::new();
@@ -232,7 +232,7 @@ fn prepare_placed(
     let bytes = AtomicUsize::new(0);
     // Scenes with no eligible copies only need the atomic geometry reservation.
     let budget = (!followers.is_empty()).then(|| Mutex::new(MeshBudget::new(limit)));
-    let tolerance = solidcraft_kernel::MeshTolerance { chord: tolerance, angle: Some(solidcraft_kernel::DISPLAY_ANGLE) };
+    let tolerance = orbe_kernel::MeshTolerance { chord: tolerance, angle: Some(orbe_kernel::DISPLAY_ANGLE) };
     let mut prepared: Vec<Option<Prepared>> = (0..items.len()).map(|_| None).collect();
     let mut meshes: Vec<Option<Mesh>> = (0..firsts.len()).map(|_| None).collect();
     for (index, result) in mesh_jobs.iter().copied().zip(map_with_local_pools(&mesh_jobs, WORKERS, |&index| {
@@ -332,7 +332,7 @@ fn prepare_placed(
     Ok(Scene { meshes, placements, triangles, bytes, sources: ask.sources, reference_hides_model: true })
 }
 
-fn tessellate(item: &Placed<'_>, tolerance: &solidcraft_kernel::MeshTolerance) -> solidcraft_kernel::Result<Mesh> {
+fn tessellate(item: &Placed<'_>, tolerance: &orbe_kernel::MeshTolerance) -> orbe_kernel::Result<Mesh> {
     let mesh = item.body.body.mesh(tolerance)?;
     if mesh.triangle_count() == 0 {
         return Err(KernelError::Invalid(format!("{} has no surface to mesh", item.body.name)));
@@ -433,7 +433,7 @@ pub(super) fn transformed_bounds(mesh: &Mesh, m: &Mat) -> Aabb3 {
     for x in [b.min.x, b.max.x] {
         for y in [b.min.y, b.max.y] {
             for z in [b.min.z, b.max.z] {
-                out.add(solidcraft_doc::apply_point(m, Vec3::new(x, y, z)));
+                out.add(orbe_doc::apply_point(m, Vec3::new(x, y, z)));
             }
         }
     }
@@ -445,7 +445,7 @@ mod tests {
     use super::*;
     #[test]
     fn only_proper_rigid_placements_share_geometry() {
-        assert!(rigid(&solidcraft_doc::rigid(Vec3::new(1., 2., 3.), Vec3::ZERO, Vec3::Z, 0.7)));
+        assert!(rigid(&orbe_doc::rigid(Vec3::new(1., 2., 3.), Vec3::ZERO, Vec3::Z, 0.7)));
         let mut m = IDENTITY;
         m[0][0] = -1.;
         assert!(!rigid(&m));
@@ -482,7 +482,7 @@ mod tests {
         let items = placed(&s, &world, |_| true, "test").unwrap();
         let ask = Ask { tangent_edges: true, sources: true };
         let calls = AtomicUsize::new(0);
-        let counted = |item: &Placed<'_>, tolerance: &solidcraft_kernel::MeshTolerance| {
+        let counted = |item: &Placed<'_>, tolerance: &orbe_kernel::MeshTolerance| {
             calls.fetch_add(1, Ordering::Relaxed);
             tessellate(item, tolerance)
         };
@@ -492,7 +492,7 @@ mod tests {
         assert_eq!(reuse.placements.len(), 2);
         assert_eq!(reuse.meshes.len(), 1);
 
-        let first = tessellate(&items[0], &solidcraft_kernel::MeshTolerance { chord: 0.02, angle: Some(solidcraft_kernel::DISPLAY_ANGLE) }).unwrap();
+        let first = tessellate(&items[0], &orbe_kernel::MeshTolerance { chord: 0.02, angle: Some(orbe_kernel::DISPLAY_ANGLE) }).unwrap();
         let with_cache = reuse.bytes + adjacency_bytes(&first.edge_faces);
         for limit in [reuse.bytes, with_cache] {
             // The first limit excludes even the adjacency. The second leaves zero worker space.

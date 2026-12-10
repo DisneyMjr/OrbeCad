@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
-use solidcraft_doc::{Document, Feature, FeatureKind, Mat, PlaneRef};
-use solidcraft_geom::prelude::*;
+use orbe_doc::{Document, Feature, FeatureKind, Mat, PlaneRef};
+use orbe_geom::prelude::*;
 
 use crate::params::{bad, vec3};
 use crate::schema::timeline_clipboard::{PasteResult, Pasted};
@@ -27,14 +27,14 @@ fn independent_plane(plane: &PlaneRef, depth: usize) -> Result<()> {
     }
 }
 
-fn independent_links(sketch: &solidcraft_sketch::Sketch, features: &BTreeSet<u64>, moved: bool) -> Result<()> {
-    use solidcraft_sketch::LinkSource as L;
+fn independent_links(sketch: &orbe_sketch::Sketch, features: &BTreeSet<u64>, moved: bool) -> Result<()> {
+    use orbe_sketch::LinkSource as L;
     for link in &sketch.links {
         let supported = match &link.source {
             L::Text { .. } | L::SketchAxis { .. } => true,
             L::SketchCurve { sketch, .. } | L::SketchPoint { sketch, .. } => features.contains(sketch),
             L::Origin | L::Axis { .. } => !moved,
-            L::Plane { name } => !moved && solidcore_record::Plane::named(name).is_some(),
+            L::Plane { name } => !moved && orbecore_record::Plane::named(name).is_some(),
             _ => false,
         };
         if !supported {
@@ -48,7 +48,7 @@ fn independent_links(sketch: &solidcraft_sketch::Sketch, features: &BTreeSet<u64
 }
 
 fn free_parameter_name(base: &str, taken: &mut BTreeSet<String>) -> Result<String> {
-    for index in 1..=solidcraft_doc::MAX_PARAMS + 1 {
+    for index in 1..=orbe_doc::MAX_PARAMS + 1 {
         let name = if index == 1 { base.to_string() } else { format!("{base}_{index}") };
         if Document::param_name_problem(&name).is_none() && taken.insert(name.clone()) {
             return Ok(name);
@@ -71,7 +71,7 @@ fn model_parameter_name(taken: &mut BTreeSet<String>) -> Result<String> {
 /// dimension. Use the source definitions' units, never a destination parameter with the same name.
 fn parameters(target: &mut Document, source: &Document, features: &[Feature], mapped: &mut BTreeMap<String, String>) -> Result<()> {
     let definitions: BTreeMap<_, _> = source.param_defs().into_iter().map(|p| (p.name.clone(), p)).collect();
-    let mut pending: Vec<String> = features.iter().flat_map(|f| f.kind.expressions()).flat_map(solidcraft_doc::expr::references).collect();
+    let mut pending: Vec<String> = features.iter().flat_map(|f| f.kind.expressions()).flat_map(orbe_doc::expr::references).collect();
     let mut texts = BTreeSet::new();
     for feature in features {
         if let FeatureKind::Sketch { sketch, .. } = &feature.kind {
@@ -80,19 +80,19 @@ fn parameters(target: &mut Document, source: &Document, features: &[Feature], ma
                 .links
                 .iter()
                 .filter_map(|l| match &l.source {
-                    solidcraft_sketch::LinkSource::Text { exprs, .. } => Some(exprs.list()),
+                    orbe_sketch::LinkSource::Text { exprs, .. } => Some(exprs.list()),
                     _ => None,
                 })
                 .flatten()
-                .chain(sketch.points.iter().filter_map(|p| p.exprs.as_deref()).flat_map(solidcraft_sketch::PointExprs::list))
+                .chain(sketch.points.iter().filter_map(|p| p.exprs.as_deref()).flat_map(orbe_sketch::PointExprs::list))
                 // 3D points placed by expressions (#10608).
                 .chain(sketch.wire_point_exprs());
-            pending.extend(text_and_points.flat_map(|(_, e)| solidcraft_doc::expr::references(e)));
+            pending.extend(text_and_points.flat_map(|(_, e)| orbe_doc::expr::references(e)));
             for equation in &sketch.equations {
                 pending
-                    .extend(equation.list().into_iter().flat_map(|(_, e)| solidcraft_doc::expr::references(e)).filter(|n| n != equation.variable()));
+                    .extend(equation.list().into_iter().flat_map(|(_, e)| orbe_doc::expr::references(e)).filter(|n| n != equation.variable()));
             }
-            texts.extend(sketch.text_word_exprs().into_iter().flat_map(|e| solidcraft_doc::text_params::references(e)));
+            texts.extend(sketch.text_word_exprs().into_iter().flat_map(|e| orbe_doc::text_params::references(e)));
         }
     }
     let mut used = BTreeSet::new();
@@ -104,10 +104,10 @@ fn parameters(target: &mut Document, source: &Document, features: &[Feature], ma
         }
         if used.insert(name.clone()) {
             let p = definitions.get(&name).ok_or_else(|| bad(CMD, format!("copied sketch uses missing parameter {name}")))?;
-            pending.extend(solidcraft_doc::expr::references(&p.expr));
+            pending.extend(orbe_doc::expr::references(&p.expr));
         }
     }
-    if target.params.len() + target.text_params.len() + used.len() + texts.len() > solidcraft_doc::MAX_PARAMS {
+    if target.params.len() + target.text_params.len() + used.len() + texts.len() > orbe_doc::MAX_PARAMS {
         return Err(bad(CMD, "too many copied parameters"));
     }
     let mut taken: BTreeSet<_> = target.param_defs().into_iter().map(|p| p.name).chain(target.text_params.iter().map(|p| p.name.clone())).collect();
@@ -119,7 +119,7 @@ fn parameters(target: &mut Document, source: &Document, features: &[Feature], ma
         let model = source.param(name).is_none_or(|p| p.model);
         let new = if model {
             let new = model_parameter_name(&mut taken)?;
-            target.params.push(solidcraft_doc::Param {
+            target.params.push(orbe_doc::Param {
                 name: new.clone(),
                 expr: definition.expr.clone(),
                 unit: definition.unit.clone(),
@@ -146,7 +146,7 @@ fn parameters(target: &mut Document, source: &Document, features: &[Feature], ma
         if let Some(definition) = definitions.get(old)
             && let Some(p) = target.params.iter_mut().find(|p| p.name == *new)
         {
-            p.expr = solidcraft_doc::clone_expression(&definition.expr, mapped);
+            p.expr = orbe_doc::clone_expression(&definition.expr, mapped);
             p.comment = source.param(old).map(|p| p.comment.clone()).or_else(|| source.param_comments.get(old).cloned()).unwrap_or_default();
         }
         if let Some(comment) = source.param_comments.get(old) {
@@ -164,11 +164,11 @@ fn text_expression(source: &str, mapped: &BTreeMap<String, String>) -> String {
         while source.contains(&token) || mapped.keys().chain(mapped.values()).any(|name| name == &token) {
             token.push('_');
         }
-        result = solidcraft_doc::text_params::rename_reference(&result, old, &token);
+        result = orbe_doc::text_params::rename_reference(&result, old, &token);
         temporary.push((token, new));
     }
     for (token, new) in temporary {
-        result = solidcraft_doc::text_params::rename_reference(&result, &token, new);
+        result = orbe_doc::text_params::rename_reference(&result, &token, new);
     }
     result
 }
@@ -197,14 +197,14 @@ pub(super) fn paste(s: &mut Session, p: &Value) -> Result<Value> {
     // The target as the design places it, without an exploded view shown.
     let placed = s.design_document();
     let frame = placed.path_transform(component, &path).ok_or_else(|| bad(CMD, "that path is not a placement of the target"))?;
-    let into_target = solidcraft_doc::mat_inverse(&frame).ok_or_else(|| bad(CMD, "the target's frame is not invertible"))?;
+    let into_target = orbe_doc::mat_inverse(&frame).ok_or_else(|| bad(CMD, "the target's frame is not invertible"))?;
     drop(placed);
-    let mut shift = solidcraft_doc::IDENTITY;
+    let mut shift = orbe_doc::IDENTITY;
     if let Some(t) = p.get("translate") {
         let t = vec3(t).ok_or_else(|| bad(CMD, "`translate` must be [x, y, z]"))?;
         shift[3] = [t.x, t.y, t.z, 1.];
     }
-    let world_shift = solidcraft_doc::mat_mul(&frame, &solidcraft_doc::mat_mul(&shift, &into_target));
+    let world_shift = orbe_doc::mat_mul(&frame, &orbe_doc::mat_mul(&shift, &into_target));
     let mut placed_source = (*copy.doc).clone();
     for occurrence in &mut placed_source.occurrences {
         if let Some(m) = copy.pending_moves.get(&occurrence.id) {
@@ -221,8 +221,8 @@ pub(super) fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         let source_frame = placed_source
             .path_transform(feature.component, &placed_source.first_path(feature.component))
             .ok_or_else(|| bad(CMD, "the copied sketch's component placement is missing"))?;
-        let transform = solidcraft_doc::mat_mul(&shift, &solidcraft_doc::mat_mul(&into_target, &source_frame));
-        independent_links(sketch, &selected, !solidcraft_doc::is_identity(&transform))?;
+        let transform = orbe_doc::mat_mul(&shift, &orbe_doc::mat_mul(&into_target, &source_frame));
+        independent_links(sketch, &selected, !orbe_doc::is_identity(&transform))?;
         transforms.insert(feature.id, transform);
     }
     let mut scratch = s.scratch();
@@ -232,7 +232,7 @@ pub(super) fn paste(s: &mut Session, p: &Value) -> Result<Value> {
     let mut made = Vec::new();
     for feature in &copy.features {
         let taken = |name: &str| scratch.doc.features.iter().any(|f| f.name == name);
-        let name = if taken(&feature.name) { solidcraft_doc::copy_name(&feature.name, taken) } else { feature.name.clone() };
+        let name = if taken(&feature.name) { orbe_doc::copy_name(&feature.name, taken) } else { feature.name.clone() };
         let id = scratch.doc_mut().add_feature(feature.kind.clone(), Some(&name))?;
         let mut taken: BTreeSet<_> =
             scratch.doc.param_defs().into_iter().map(|p| p.name).chain(scratch.doc.text_params.iter().map(|p| p.name.clone())).collect();
@@ -266,11 +266,11 @@ pub(super) fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         // Make that unit explicit before moving the expressions to a design with other units.
         if copy.doc.units != s.doc.units {
             for (_, e, kind) in feature.kind.inputs_mut() {
-                if kind == solidcraft_doc::expr::Kind::Length
-                    && !solidcraft_doc::expr::is_literal(e)
-                    && let Some((solidcraft_doc::expr::Kind::Length, scale)) = solidcraft_doc::expr::unit_info(copy.doc.units.trim())
-                    && solidcraft_doc::expr::eval_with(e, &|name| {
-                        source_values.get(name).copied().ok_or_else(|| solidcraft_doc::DocError::Expr(format!("unknown parameter {name}")))
+                if kind == orbe_doc::expr::Kind::Length
+                    && !orbe_doc::expr::is_literal(e)
+                    && let Some((orbe_doc::expr::Kind::Length, scale)) = orbe_doc::expr::unit_info(copy.doc.units.trim())
+                    && orbe_doc::expr::eval_with(e, &|name| {
+                        source_values.get(name).copied().ok_or_else(|| orbe_doc::DocError::Expr(format!("unknown parameter {name}")))
                     })?
                     .unitless()
                 {
@@ -279,9 +279,9 @@ pub(super) fn paste(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         if let FeatureKind::Sketch { plane, sketch } = &mut feature.kind {
-            let source = |id| transforms.get(&id).copied().unwrap_or(solidcraft_doc::IDENTITY);
-            solidcraft_doc::project::reframe_link_sketch_placements(sketch, transform, source)?;
-            solidcraft_doc::reframe_plane_placements(plane, transform, source)?;
+            let source = |id| transforms.get(&id).copied().unwrap_or(orbe_doc::IDENTITY);
+            orbe_doc::project::reframe_link_sketch_placements(sketch, transform, source)?;
+            orbe_doc::reframe_plane_placements(plane, transform, source)?;
         }
         feature.remap_clone(&ids, &names, &BTreeMap::new(), &mapped, None)?;
         if let FeatureKind::Sketch { plane, sketch } = &mut feature.kind {
@@ -289,13 +289,13 @@ pub(super) fn paste(s: &mut Session, p: &Value) -> Result<Value> {
             // Patterns and text words have expressions outside FeatureKind's numeric inputs.
             for pattern in &mut sketch.patterns {
                 for e in pattern.count_expression.iter_mut().chain(pattern.expressions.values_mut()) {
-                    *e = solidcraft_doc::clone_expression(e, &mapped);
+                    *e = orbe_doc::clone_expression(e, &mapped);
                 }
             }
             for e in sketch.text_word_exprs_mut() {
                 *e = text_expression(e, &mapped);
             }
-            if !solidcraft_doc::is_identity(transform) {
+            if !orbe_doc::is_identity(transform) {
                 super::clipboard::explicit_planes(plane);
             }
         }
@@ -319,34 +319,34 @@ pub(super) fn paste(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Move pasted 3D wires and their constraints in their own coordinate spaces.
-pub(super) fn reframe_wires(sketch: &mut solidcraft_sketch::Sketch, doc: &mut Document, transform: &Mat, world_shift: &Mat) {
+pub(super) fn reframe_wires(sketch: &mut orbe_sketch::Sketch, doc: &mut Document, transform: &Mat, world_shift: &Mat) {
     // 3D wires carry their own coordinate space, independently of the sketch plane.
     for wire in &mut sketch.wires {
-        let matrix = if wire.space == solidcraft_sketch::WireSpace::Component { transform } else { world_shift };
-        solidcraft_doc::map_wire(wire, matrix);
+        let matrix = if wire.space == orbe_sketch::WireSpace::Component { transform } else { world_shift };
+        orbe_doc::map_wire(wire, matrix);
     }
     // Their 3D constraints go with them (#10608): a fixed point where its curve now is,
     // an axis the one the copy now runs along. One whose axis the paste turns away from
     // every axis goes, and a point placed by expressions that the paste moves keeps
     // where it lands, not its expressions (they would put it back).
     let component: std::collections::HashSet<String> =
-        sketch.wires.iter().filter(|w| w.space == solidcraft_sketch::WireSpace::Component).map(|w| w.id.clone()).collect();
+        sketch.wires.iter().filter(|w| w.space == orbe_sketch::WireSpace::Component).map(|w| w.id.clone()).collect();
     let matrix = |wire: &str| if component.contains(wire) { transform } else { world_shift };
     // Distances from a plane the paste shifts along its normal: their parameter's new
     // expression, and On Plane constraints turned into such distances, which need one.
     let mut shifted: Vec<(String, String)> = Vec::new();
     let mut to_param: Vec<(String, String)> = Vec::new();
     sketch.wire_constraints.retain_mut(|c| match &mut c.kind {
-        solidcraft_sketch::WireConstraintKind::Fix { p, at, exprs } => {
+        orbe_sketch::WireConstraintKind::Fix { p, at, exprs } => {
             let m = matrix(&p.wire);
-            *at = solidcraft_doc::apply_point(m, *at);
-            if !solidcraft_doc::is_identity(m) {
+            *at = orbe_doc::apply_point(m, *at);
+            if !orbe_doc::is_identity(m) {
                 *exprs = None;
             }
             true
         }
-        solidcraft_sketch::WireConstraintKind::AlongAxis { line, axis } => {
-            match solidcraft_sketch::Axis::along(solidcraft_doc::apply_vector(matrix(line), axis.unit())) {
+        orbe_sketch::WireConstraintKind::AlongAxis { line, axis } => {
+            match orbe_sketch::Axis::along(orbe_doc::apply_vector(matrix(line), axis.unit())) {
                 Some(a) => {
                     *axis = a;
                     true
@@ -355,9 +355,9 @@ pub(super) fn reframe_wires(sketch: &mut solidcraft_sketch::Sketch, doc: &mut Do
             }
         }
         // A distance along an axis: along the axis it now runs on, from the side it did.
-        solidcraft_sketch::WireConstraintKind::AxisDistance { a, axis, reversed, .. } => {
-            let d = solidcraft_doc::apply_vector(matrix(&a.wire), axis.unit());
-            match solidcraft_sketch::Axis::along(d) {
+        orbe_sketch::WireConstraintKind::AxisDistance { a, axis, reversed, .. } => {
+            let d = orbe_doc::apply_vector(matrix(&a.wire), axis.unit());
+            match orbe_sketch::Axis::along(d) {
                 Some(to) => {
                     *reversed ^= d.dot(to.unit()) < 0.0;
                     *axis = to;
@@ -370,7 +370,7 @@ pub(super) fn reframe_wires(sketch: &mut solidcraft_sketch::Sketch, doc: &mut Do
         // the paste's shift along it (a point on the plane is then that far from it).
         // One the paste turns onto no origin plane goes, and so does one held to a plane
         // or face of the design it came from (#10616), which this design does not have.
-        solidcraft_sketch::WireConstraintKind::ParallelToPlane { line, plane } => {
+        orbe_sketch::WireConstraintKind::ParallelToPlane { line, plane } => {
             match plane.origin_plane().and_then(|o| onto_plane(matrix(line), o)) {
                 Some((to, _, _)) => {
                     *plane = to.into();
@@ -379,7 +379,7 @@ pub(super) fn reframe_wires(sketch: &mut solidcraft_sketch::Sketch, doc: &mut Do
                 None => false,
             }
         }
-        solidcraft_sketch::WireConstraintKind::PlaneAngle { line, plane, reversed, .. } => {
+        orbe_sketch::WireConstraintKind::PlaneAngle { line, plane, reversed, .. } => {
             match plane.origin_plane().and_then(|o| onto_plane(matrix(line), o)) {
                 Some((to, flip, _)) => {
                     *plane = to.into();
@@ -389,7 +389,7 @@ pub(super) fn reframe_wires(sketch: &mut solidcraft_sketch::Sketch, doc: &mut Do
                 None => false,
             }
         }
-        solidcraft_sketch::WireConstraintKind::PlaneDistance { p, plane, reversed, value } => {
+        orbe_sketch::WireConstraintKind::PlaneDistance { p, plane, reversed, value } => {
             match plane.origin_plane().and_then(|o| onto_plane(matrix(&p.wire), o)) {
                 // Turned only: the value (and the parameter that drives it) stays, the side turns.
                 Some((to, flip, shift)) if shift.abs() <= 1e-9 => {
@@ -410,13 +410,13 @@ pub(super) fn reframe_wires(sketch: &mut solidcraft_sketch::Sketch, doc: &mut Do
                 None => false,
             }
         }
-        solidcraft_sketch::WireConstraintKind::OnPlane { p, plane } => match plane.origin_plane().and_then(|o| onto_plane(matrix(&p.wire), o)) {
+        orbe_sketch::WireConstraintKind::OnPlane { p, plane } => match plane.origin_plane().and_then(|o| onto_plane(matrix(&p.wire), o)) {
             Some((to, _, shift)) if shift.abs() <= 1e-9 => {
                 *plane = to.into();
                 true
             }
             Some((to, _, shift)) => {
-                c.kind = solidcraft_sketch::WireConstraintKind::PlaneDistance { p: p.clone(), plane: to.into(), reversed: false, value: shift };
+                c.kind = orbe_sketch::WireConstraintKind::PlaneDistance { p: p.clone(), plane: to.into(), reversed: false, value: shift };
                 to_param.push((c.id.clone(), format!("{shift} mm")));
                 true
             }
@@ -440,15 +440,15 @@ pub(super) fn reframe_wires(sketch: &mut solidcraft_sketch::Sketch, doc: &mut Do
 /// The origin plane `matrix` turns `plane` onto, whether it turns the normal round (the plane's
 /// back side to its front), and how far the matrix shifts points along the new normal; `None`
 /// when it turns it onto no origin plane.
-fn onto_plane(matrix: &solidcraft_doc::Mat, plane: solidcraft_sketch::OriginPlane) -> Option<(solidcraft_sketch::OriginPlane, bool, f64)> {
-    use solidcraft_sketch::{Axis, OriginPlane};
-    let n = solidcraft_doc::apply_vector(matrix, plane.normal());
+fn onto_plane(matrix: &orbe_doc::Mat, plane: orbe_sketch::OriginPlane) -> Option<(orbe_sketch::OriginPlane, bool, f64)> {
+    use orbe_sketch::{Axis, OriginPlane};
+    let n = orbe_doc::apply_vector(matrix, plane.normal());
     let axis = Axis::along(n)?;
     let to = match axis {
         Axis::X => OriginPlane::Yz,
         Axis::Y => OriginPlane::Xz,
         Axis::Z => OriginPlane::Xy,
     };
-    let shift = solidcraft_doc::apply_point(matrix, solidcore_record::Vec3::ZERO).dot(to.normal());
+    let shift = orbe_doc::apply_point(matrix, orbecore_record::Vec3::ZERO).dot(to.normal());
     Some((to, n.dot(to.normal()) < 0.0, shift))
 }

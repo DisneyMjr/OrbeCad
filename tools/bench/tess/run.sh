@@ -9,7 +9,7 @@
 #
 # Usage: tools/bench/tess/run.sh LIST DUMPS OUT LABEL=BIN[:ONLY]...
 #   LIST   one body name per line (the body is DUMPS/NAME.nb)
-#   ONLY   solidcraft (SolidCraft's mesher, `Body::mesh_plan`) or solidcore-tess (`solidcore_tess::plan`);
+#   ONLY   orbe (OrbeCad's mesher, `Body::mesh_plan`) or orbecore-tess (`orbecore_tess::plan`);
 #          without it the binary meshes with both
 set -uo pipefail
 LIST="$1"; DUMPS="$2"; OUT="$3"; shift 3

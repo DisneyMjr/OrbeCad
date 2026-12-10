@@ -90,7 +90,7 @@ impl Brep {
     /// order), in mm: no point of the curve there is farther. `floor` is the scale below which a
     /// tighter bound changes nothing. `None` when SMLib does not enclose the gap (a surface
     /// with no NURBS net, a piece it cannot bound) or there is no such face.
-    pub fn curve_face_gap_bound(&self, curve: &solidcore_record::brep::Curve, interval: [f64; 2], face: usize, floor: f64) -> Result<Option<f64>> {
+    pub fn curve_face_gap_bound(&self, curve: &orbecore_record::brep::Curve, interval: [f64; 2], face: usize, floor: f64) -> Result<Option<f64>> {
         core::curve_face_gap_bound(self.core(), curve, interval, face, floor)
     }
 

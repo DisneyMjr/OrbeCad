@@ -1,6 +1,6 @@
 //! Stable browser data, indexed once for an evaluated document and borrowed on redraw.
 use super::*;
-use solidcraft_engine::doc::{Document, ModelState};
+use orbe_engine::doc::{Document, ModelState};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Weak};
 
@@ -81,7 +81,7 @@ pub(super) struct Folder {
     pub key: String,
     pub rows: Vec<Row>,
     /// The top-level rows as drawn: the order a drop among them keeps.
-    pub top_order: Vec<solidcraft_engine::doc::BrowserEntry>,
+    pub top_order: Vec<orbe_engine::doc::BrowserEntry>,
     /// How many items the folder holds, groups included.
     pub count: usize,
 }
@@ -118,7 +118,7 @@ impl Cache {
         let state = app.session.model.state();
         let t = Tokens::get();
         let colors = [t.error, t.sketch_accent];
-        let language = solidcraft_ui_text::locale().catalog().id;
+        let language = orbe_ui_text::locale().catalog().id;
         if std::ptr::eq(self.doc.as_ptr(), Arc::as_ptr(&app.session.doc))
             && std::ptr::eq(self.model.as_ptr(), Arc::as_ptr(&state))
             && self.sketch == app.session.active_sketch
@@ -146,7 +146,7 @@ impl Cache {
         self.root = Node {
             name: component_name(app, 0),
             key: "c0".into(),
-            children: self.children(app, 0, &[], solidcraft_engine::doc::MAX_PLACEMENTS),
+            children: self.children(app, 0, &[], orbe_engine::doc::MAX_PLACEMENTS),
             ..Default::default()
         };
         self.scheduled = self.root.children.len();
@@ -201,7 +201,7 @@ impl Cache {
             tooltip.push_str(&doc.occurrences.get(*self.ids.get(id)?)?.name);
         }
         tooltip.push_str("\nGeometry edits apply to every instance of this component.");
-        let children = self.children(app, component, path, solidcraft_engine::doc::MAX_PLACEMENTS.saturating_sub(self.scheduled));
+        let children = self.children(app, component, path, orbe_engine::doc::MAX_PLACEMENTS.saturating_sub(self.scheduled));
         self.scheduled += children.len();
         Some((
             path.to_vec(),
@@ -267,8 +267,8 @@ impl Cache {
         let top_order = rows
             .iter()
             .map(|r| match r {
-                Row::Item(e) => solidcraft_engine::doc::BrowserEntry::item(&e.key),
-                Row::Group(g) => solidcraft_engine::doc::BrowserEntry::Group(g.id),
+                Row::Item(e) => orbe_engine::doc::BrowserEntry::item(&e.key),
+                Row::Group(g) => orbe_engine::doc::BrowserEntry::Group(g.id),
             })
             .collect();
         let count = rows.iter().map(Row::count).sum();

@@ -24,7 +24,7 @@ impl Guest for Importer {
             return Err(invalid("file", "a .box file holds three numbers: length, width and height"));
         };
         let made = json!({
-            "format": "solidcraft/57", "name": "", "units": "mm", "params": [],
+            "format": "orbe/57", "name": "", "units": "mm", "params": [],
             "features": [{"id": 1, "name": "Box1", "suppressed": false, "body_names": ["Body1"],
                 "param_names": ["d1", "d2", "d3"], "type": "box", "corner": [0.0, 0.0, 0.0],
                 "length": length.to_string(), "width": width.to_string(), "height": height.to_string(),

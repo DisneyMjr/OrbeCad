@@ -2,7 +2,7 @@
 //! lines, rendered at 2× and downsampled for anti-aliasing.
 
 use crate::vec::Vec3Ops;
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 use crate::Camera;
 use crate::scene::{Rgb, SECTION_CAP, Scene, png};
@@ -564,7 +564,7 @@ mod tests {
     use super::*;
     use crate::StandardView;
     use crate::scene::{MAX_SECTION_PLANES, SECTION_HATCH_ANGLES, SceneLine, SceneMesh};
-    use solidcore_tess::Mesh;
+    use orbecore_tess::Mesh;
     use std::sync::Arc;
 
     /// Lines are cut by the section in 3D: the kept piece ends on the plane.

@@ -1,15 +1,15 @@
 //! Solid feature commands: extrude, revolve, fillet, chamfer, primitives, combine, move.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::construct::DatumItem;
-use solidcraft_doc::{
+use orbecore_record::Vec3;
+use orbe_doc::construct::DatumItem;
+use orbe_doc::{
     AxisRef, Direction, Expr, Extent, FeatureKind, OffsetEdges, Operation, PointExpr, ProfileSel, RailFit, SweepOrientation, SweepRail, ThinSide,
     ThinWall, Touching, expr::Kind, point_expr,
 };
-use solidcraft_doc::{BodyName, FeatureName, SketchId, SplitSheet};
-use solidcraft_doc::{Dir, FacePick, Position};
-use solidcraft_geom::prelude::*;
+use orbe_doc::{BodyName, FeatureName, SketchId, SplitSheet};
+use orbe_doc::{Dir, FacePick, Position};
+use orbe_geom::prelude::*;
 
 use super::CommandSpec;
 use crate::params::{UNKNOWN_COMMAND, bad, bool_, expr, expr_problem, req_expr, str_, string_list, string_list_or_default, vec2, vec3};
@@ -504,7 +504,7 @@ fn extrude_base(s: &Session, p: &Value) -> Option<(Vec3, Vec3)> {
         ProfileSel::Indices { indices } => ps.get(*indices.first()?)?.region.interior_point(),
         ProfileSel::Points { points } => *points.first()?,
         selection @ (ProfileSel::Curves { .. } | ProfileSel::OffsetBoundaries { .. } | ProfileSel::WholeBoundaries { .. }) => {
-            let indices = solidcraft_doc::profile_selection_indices(ss, &selection).ok()?;
+            let indices = orbe_doc::profile_selection_indices(ss, &selection).ok()?;
             ps.get(*indices.first()?)?.region.interior_point()
         }
     };
@@ -548,7 +548,7 @@ impl Session {
     /// active component has no body of its own while the model has some (a sketch in the
     /// assembly's root cutting through its parts, #1234). The command and its preview both ask
     /// this, so the preview never refuses a cut the command makes (#3085).
-    pub fn cut_takes_every_body(&self, st: &solidcraft_doc::ModelState) -> bool {
+    pub fn cut_takes_every_body(&self, st: &orbe_doc::ModelState) -> bool {
         !st.bodies.is_empty() && !st.bodies.iter().any(|b| !b.envelope && self.doc.model_body_component(b) == self.active_component)
     }
 }
@@ -559,7 +559,7 @@ fn grouped_face(p: &Value) -> Option<Vec3> {
 }
 
 /// [`auto_operation`] probing the model `st`.
-fn auto_operation_in(s: &Session, p: &Value, st: &solidcraft_doc::ModelState) -> Option<&'static str> {
+fn auto_operation_in(s: &Session, p: &Value, st: &orbe_doc::ModelState) -> Option<&'static str> {
     let symmetric = p.get("to").is_none() && str_(p, "direction").is_some_and(|d| d.eq_ignore_ascii_case("symmetric"));
     // Imported face groups can belong to a child of an empty active component.
     // Probe in the same coordinate frame as the face picks.
@@ -636,11 +636,11 @@ fn auto_operation_in(s: &Session, p: &Value, st: &solidcraft_doc::ModelState) ->
     }
     // A profile's points are in the active component's frame; a body placed differently (in a
     // moved or turned component) is probed where it is shown. Face picks are in `st`'s frame.
-    let frames: Vec<Option<solidcraft_doc::Mat>> = bodies.iter().map(|b| if grouped.is_some() { None } else { into_body_frame(s, b) }).collect();
+    let frames: Vec<Option<orbe_doc::Mat>> = bodies.iter().map(|b| if grouped.is_some() { None } else { into_body_frame(s, b) }).collect();
     let inside = |q: Vec3| {
         bodies.iter().zip(&frames).any(|(b, m)| {
-            let pt = m.as_ref().map_or(q, |m| solidcraft_doc::apply_point(m, q));
-            matches!(b.body.classify_point(pt), Ok(solidcraft_kernel::PointClass::Inside))
+            let pt = m.as_ref().map_or(q, |m| orbe_doc::apply_point(m, q));
+            matches!(b.body.classify_point(pt), Ok(orbe_kernel::PointClass::Inside))
         })
     };
     // A step into whatever is right in front of the profile, short of the far end.
@@ -649,7 +649,7 @@ fn auto_operation_in(s: &Session, p: &Value, st: &solidcraft_doc::ModelState) ->
     if symmetric {
         let symmetric_offset = bool_(p, "symmetric_offset").unwrap_or(false) && start.abs() > 1e-9;
         if symmetric_offset {
-            let pts = solidcraft_kernel::symmetric_offset_probe_points(base, n, start, d, START_PROBE_MM);
+            let pts = orbe_kernel::symmetric_offset_probe_points(base, n, start, d, START_PROBE_MM);
             return Some(if pts.into_iter().any(inside) { "cut" } else { "join" });
         }
         return Some(if into(d.abs()) || into(-d.abs()) { "cut" } else { "join" });
@@ -667,7 +667,7 @@ fn auto_operation_in(s: &Session, p: &Value, st: &solidcraft_doc::ModelState) ->
 /// How far a Through All extrude with no distance reaches from `base`, signed by its
 /// direction: past every body of the model. Without it `auto` could not tell a cut through
 /// a part from an addition and made a separate body.
-fn through_all_reach(st: &solidcraft_doc::ModelState, p: &Value, base: Vec3) -> Option<f64> {
+fn through_all_reach(st: &orbe_doc::ModelState, p: &Value, base: Vec3) -> Option<f64> {
     let through_all = bool_(p, "through_all").unwrap_or(false) || str_(p, "extent").is_some_and(|e| e.eq_ignore_ascii_case("through_all"));
     if !through_all {
         return None;
@@ -733,7 +733,7 @@ pub(super) fn feature_sketch(s: &Session, p: &Value, cmd: &str) -> Result<u64> {
 /// profile that reference geometry cuts into regions takes the whole drawn profile
 /// ([`drawn_profile_regions`], #5302).
 pub(super) fn stable_profiles(s: &Session, kind: &mut FeatureKind, exact: bool) -> Result<()> {
-    use solidcraft_doc::sketch::profile_at_point;
+    use orbe_doc::sketch::profile_at_point;
     let st = s.model.state();
     for (sketch, sel) in kind.profile_sels_mut() {
         let Some(ss) = st.sketch(sketch) else { continue };
@@ -752,7 +752,7 @@ pub(super) fn stable_profiles(s: &Session, kind: &mut FeatureKind, exact: bool) 
                 if let Some(i) = indices.iter().find(|i| **i >= have) {
                     return Err(EngineError::Other(format!("there is no profile {i} in {} (it has {have})", ss.name)));
                 }
-                solidcraft_doc::profile_selection_indices(ss, sel)?
+                orbe_doc::profile_selection_indices(ss, sel)?
             }
             ProfileSel::Points { points } => {
                 if points.len() > ss.profiles.len() {
@@ -791,20 +791,20 @@ pub(super) fn stable_profiles(s: &Session, kind: &mut FeatureKind, exact: bool) 
                     }
                 }
                 let selection = ProfileSel::Curves { loops: normalized };
-                solidcraft_doc::profile_selection_indices(ss, &selection)?;
+                orbe_doc::profile_selection_indices(ss, &selection)?;
                 *sel = selection;
                 continue;
             }
             ProfileSel::OffsetBoundaries { .. } | ProfileSel::WholeBoundaries { .. } => {
                 // Explicit identities retain the caller's semantics. Validate through the
                 // same resolver as recomputation, including reserved-role precedence.
-                solidcraft_doc::profile_selection_indices(ss, sel)?;
+                orbe_doc::profile_selection_indices(ss, sel)?;
                 continue;
             }
             ProfileSel::All => continue,
         };
         let picked = if exact { indices.clone() } else { drawn_profile_regions(ss, &indices) };
-        let captured = solidcraft_doc::capture_profile_selection(ss, &picked)?;
+        let captured = orbe_doc::capture_profile_selection(ss, &picked)?;
         // Twins (regions the curves around them can't tell apart, such as the halves of a lens a
         // line cuts) are captured by their numbers, which name other regions or none once a
         // parameter changes the sketch's regions. A pick by points keeps its points instead: each
@@ -853,12 +853,12 @@ pub(super) fn stable_profiles(s: &Session, kind: &mut FeatureKind, exact: bool) 
 /// of it, a real boundary of the material, so the pick keeps its own region. The drawn profiles
 /// are the disjoint faces of the drawn graph, so a drawn hole keeps filling only itself
 /// (#5176).
-fn drawn_profile_regions(ss: &solidcraft_doc::SolvedSketch, indices: &[usize]) -> Vec<usize> {
+fn drawn_profile_regions(ss: &orbe_doc::SolvedSketch, indices: &[usize]) -> Vec<usize> {
     const MAX_PROFILES: usize = 10_000;
     if indices.is_empty() || indices.len() > MAX_PROFILES || ss.profiles.len() > MAX_PROFILES {
         return indices.to_vec();
     }
-    let drawn = solidcraft_sketch::find_drawn_profiles(&ss.sketch);
+    let drawn = orbe_sketch::find_drawn_profiles(&ss.sketch);
     if drawn.is_empty() || drawn.len() >= ss.profiles.len() {
         return indices.to_vec();
     }
@@ -931,7 +931,7 @@ pub(crate) fn profiles(p: &Value, cmd: &str) -> Result<ProfileSel> {
     match v {
         Value::Object(fields) => {
             if fields.get("type").and_then(Value::as_str) == Some("whole_boundaries") {
-                return solidcraft_doc::whole_profile_selection_from_value(v).map_err(|error| bad(cmd, error.to_string()));
+                return orbe_doc::whole_profile_selection_from_value(v).map_err(|error| bad(cmd, error.to_string()));
             }
             if !fields.contains_key("offset_boundaries") && fields.get("type").and_then(Value::as_str) != Some("offset_boundaries") {
                 return Err(bad(
@@ -1022,7 +1022,7 @@ pub(super) fn check_expr(s: &Session, e: &str, kind: Kind, cmd: &str, what: &str
 /// A pattern count: a whole, unit-less number (see `expr::eval_count`).
 pub(super) fn check_count(s: &Session, e: &str, cmd: &str, what: &str) -> Result<()> {
     let (vals, _) = s.doc.param_values();
-    solidcraft_doc::expr::eval_count(e, &vals).map(|_| ()).map_err(|err| bad(cmd, format!("{what}: {err}")))
+    orbe_doc::expr::eval_count(e, &vals).map(|_| ()).map_err(|err| bad(cmd, format!("{what}: {err}")))
 }
 
 /// Transform of `consumer` relative to the lowest common ancestor of `consumer` and the profile
@@ -1030,7 +1030,7 @@ pub(super) fn check_count(s: &Session, e: &str, cmd: &str, what: &str) -> Result
 /// ancestor of the sketch's component. Stored on `Feature::profile_frame` so later moves or joints
 /// on `consumer` carry the built body rigidly with it while moves of the sketch's own component
 /// still propagate.
-pub(super) fn cross_component_profile_frame_for(s: &Session, consumer: u64, kind: &FeatureKind) -> Option<solidcraft_doc::Mat> {
+pub(super) fn cross_component_profile_frame_for(s: &Session, consumer: u64, kind: &FeatureKind) -> Option<orbe_doc::Mat> {
     let sketch = kind.constructor_profile_sketch()?;
     let owner = s.doc.feature(sketch)?.component;
     if owner == consumer {
@@ -1044,7 +1044,7 @@ pub(super) fn cross_component_profile_frame_for(s: &Session, consumer: u64, kind
     let (consumer_world, lca_world) = if consumer == s.active_component {
         let cw = s.active_component_frame();
         let lw = if lca == 0 {
-            solidcraft_doc::IDENTITY
+            orbe_doc::IDENTITY
         } else if let Some(path) = &s.active_occurrence_path
             && let Some(pos) = path.iter().position(|occ_id| s.doc.occurrences.iter().any(|o| o.id == *occ_id && o.component == lca))
             && let Ok(p) = s.occurrence_placement(&path[..=pos])
@@ -1058,12 +1058,12 @@ pub(super) fn cross_component_profile_frame_for(s: &Session, consumer: u64, kind
     } else {
         (placed.component_transform(consumer), placed.component_transform(lca))
     };
-    let lca_inv = solidcraft_doc::mat_inverse(&lca_world)?;
-    let consumer_in_lca = solidcraft_doc::mat_mul(&lca_inv, &consumer_world);
-    solidcraft_doc::is_placement(&consumer_in_lca).then_some(consumer_in_lca)
+    let lca_inv = orbe_doc::mat_inverse(&lca_world)?;
+    let consumer_in_lca = orbe_doc::mat_mul(&lca_inv, &consumer_world);
+    orbe_doc::is_placement(&consumer_in_lca).then_some(consumer_in_lca)
 }
 
-fn cross_component_profile_frame(s: &Session, kind: &FeatureKind) -> Option<solidcraft_doc::Mat> {
+fn cross_component_profile_frame(s: &Session, kind: &FeatureKind) -> Option<orbe_doc::Mat> {
     cross_component_profile_frame_for(s, s.active_component, kind)
 }
 
@@ -1111,24 +1111,24 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
         FeatureKind::Fillet { edges, body, .. } | FeatureKind::Chamfer { edges, body, .. } => {
             let st = s.model.state();
             (
-                solidcraft_doc::edge_refs(&st, body, &solidcraft_doc::plain(edges)),
-                solidcraft_doc::edge_names_for(&st, body, &solidcraft_doc::plain(edges)),
+                orbe_doc::edge_refs(&st, body, &orbe_doc::plain(edges)),
+                orbe_doc::edge_names_for(&st, body, &orbe_doc::plain(edges)),
             )
         }
         // Sheet metal edges are named by the sheet model.
         FeatureKind::SheetFlange { edges, .. } => {
             let points: Vec<_> = edges.iter().map(|e| e.point).collect();
-            (Vec::new(), solidcraft_doc::sheet::sheet_edge_names(&s.model.state(), &solidcraft_doc::plain(&points)))
+            (Vec::new(), orbe_doc::sheet::sheet_edge_names(&s.model.state(), &orbe_doc::plain(&points)))
         }
-        FeatureKind::SheetHem { edges, .. } => (Vec::new(), solidcraft_doc::sheet::sheet_edge_names(&s.model.state(), &solidcraft_doc::plain(edges))),
+        FeatureKind::SheetHem { edges, .. } => (Vec::new(), orbe_doc::sheet::sheet_edge_names(&s.model.state(), &orbe_doc::plain(edges))),
         // A hole's reference edges (#37) are edges of the body it is drilled into.
         FeatureKind::Hole { position, references, .. } if !references.is_empty() => {
             let edges: Vec<Vec3> = references.iter().map(|r| r.edge.0).collect();
-            (Vec::new(), solidcraft_doc::hole_reference::reference_edge_names(&s.model.state(), position.0, &edges))
+            (Vec::new(), orbe_doc::hole_reference::reference_edge_names(&s.model.state(), position.0, &edges))
         }
         // A cylinder's reference edges (#6380) are edges of the body it stands on.
         FeatureKind::Cylinder { base, references, .. } if !references.is_empty() => {
-            (Vec::new(), solidcraft_doc::hole_reference::cylinder_edge_names(&s.model.state(), base, references))
+            (Vec::new(), orbe_doc::hole_reference::cylinder_edge_names(&s.model.state(), base, references))
         }
         // A conversion's bend edges are edges of the body it converts.
         FeatureKind::SheetConvert { body, bends, .. }
@@ -1136,7 +1136,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
         | FeatureKind::SheetRecognize { body, bends, .. }
             if !bends.is_empty() =>
         {
-            (Vec::new(), solidcraft_doc::sheet::bend_edge_names(&s.model.state(), body, &solidcraft_doc::plain(bends)))
+            (Vec::new(), orbe_doc::sheet::bend_edge_names(&s.model.state(), body, &orbe_doc::plain(bends)))
         }
         _ => (Vec::new(), Vec::new()),
     };
@@ -1146,11 +1146,11 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
             let state = s.model.state();
             let body = state.body(&face.body).ok_or_else(|| EngineError::Other("selected cylinder body no longer exists".into()))?;
             let frame = face.body_frame(&s.doc, body).map_err(|e| EngineError::Other(e.to_string()))?;
-            let inverse = solidcraft_doc::mat_inverse(&frame).ok_or_else(|| EngineError::Other("invalid cylinder placement".into()))?;
-            let at = solidcraft_doc::apply_point(&solidcraft_doc::mat_mul(&inverse, &s.active_component_frame()), face.at.0);
-            let mut scoped = solidcraft_doc::ModelState::default();
+            let inverse = orbe_doc::mat_inverse(&frame).ok_or_else(|| EngineError::Other("invalid cylinder placement".into()))?;
+            let at = orbe_doc::apply_point(&orbe_doc::mat_mul(&inverse, &s.active_component_frame()), face.at.0);
+            let mut scoped = orbe_doc::ModelState::default();
             scoped.bodies.push(body.clone());
-            let names = solidcraft_doc::naming::face_names_at(&scoped, &[at]);
+            let names = orbe_doc::naming::face_names_at(&scoped, &[at]);
             if names.len() != 1 || names.first().is_none_or(|name| name.is_empty()) {
                 return Err(EngineError::Other("selected cylinder face has no persistent identity".into()));
             }
@@ -1160,7 +1160,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
         } else if matches!(kind, FeatureKind::Hole { .. }) {
             hole_face_names(s, p, &kind)?
         } else {
-            solidcraft_doc::face_point_names(&s.doc, &s.model.state(), &kind, s.active_component)?
+            orbe_doc::face_point_names(&s.doc, &s.model.state(), &kind, s.active_component)?
         }
     };
     // Primitives have no `targets` of their own: their `targets` are the bodies taking part (#259).
@@ -1258,7 +1258,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
 /// The reply of a command that made or changed (`existing`) the feature `id`, evaluated now: the feature's
 /// error if it fails, else the bodies it made and the ones it changed or removed since `before`. An existing
 /// feature's bodies count as made only when they are new, and as changed when their geometry is.
-pub(super) fn feature_reply(s: &mut Session, id: u64, before: &solidcraft_doc::ModelState, existing: bool) -> Result<Value> {
+pub(super) fn feature_reply(s: &mut Session, id: u64, before: &orbe_doc::ModelState, existing: bool) -> Result<Value> {
     let r = s.model.result(id).cloned();
     if let Some(r) = &r
         && let Some(e) = r.error.clone()
@@ -1282,14 +1282,14 @@ pub(super) fn feature_reply(s: &mut Session, id: u64, before: &solidcraft_doc::M
     let st = s.model.state();
     let bodies: Vec<&str> = st.bodies.iter().map(|b| b.name.as_str()).collect();
     // Bodies that were there before and now have other geometry, and bodies that are gone.
-    let old: std::collections::HashMap<&str, &solidcraft_doc::kernel::Body> = before.bodies.iter().map(|b| (b.name.as_str(), &b.body)).collect();
+    let old: std::collections::HashMap<&str, &orbe_doc::kernel::Body> = before.bodies.iter().map(|b| (b.name.as_str(), &b.body)).collect();
     // The bodies this feature made, apart from the ones it changed or that were there (#374),
     // and the pieces a cut left of a body made earlier, which keep that body's feature.
     let created: Vec<&str> =
         st.bodies.iter().filter(|b| (b.feature == id && !existing) || !old.contains_key(b.name.as_str())).map(|b| b.name.as_str()).collect();
     let now: std::collections::HashSet<&str> = st.bodies.iter().map(|b| b.name.as_str()).collect();
     // An existing feature builds its bodies again: one whose B-rep is as it was has not changed.
-    let differs = |o: &solidcraft_doc::kernel::Body, b: &solidcraft_doc::kernel::Body| {
+    let differs = |o: &orbe_doc::kernel::Body, b: &orbe_doc::kernel::Body| {
         !o.same(b) && !(existing && !o.is_mesh() && !b.is_mesh() && o.record() == b.record())
     };
     let changed: Vec<&str> = st
@@ -1343,8 +1343,8 @@ type FaceProfile = (u64, Option<ProfileSel>, Option<String>);
 /// physical material and appearance, so it is still made of what the body was. A piece that
 /// already has its own (kept under its name from before) keeps it.
 fn carry_looks(s: &mut Session, pieces: &[(String, String)]) {
-    let inherited_material = |doc: &solidcraft_doc::Document, from: &str| {
-        doc.resolved_body_material(from).filter(|m| *m != solidcraft_doc::DEFAULT_MATERIAL).map(str::to_string)
+    let inherited_material = |doc: &orbe_doc::Document, from: &str| {
+        doc.resolved_body_material(from).filter(|m| *m != orbe_doc::DEFAULT_MATERIAL).map(str::to_string)
     };
     let needs = |piece: &str, from: &str| {
         (!s.doc.materials.contains_key(piece) && inherited_material(&s.doc, from).is_some())
@@ -1532,14 +1532,14 @@ fn profiles_or_default(s: &Session, p: &Value, sketch: u64, cmd: &str) -> Result
 pub(super) fn default_extrude_profiles(s: &Session, sketch: u64) -> ProfileSel {
     let st = s.model.state();
     let Some(ss) = st.sketch(sketch) else { return ProfileSel::All };
-    let drawn = solidcraft_sketch::find_drawn_profiles(&ss.sketch);
+    let drawn = orbe_sketch::find_drawn_profiles(&ss.sketch);
     let ps = if drawn.is_empty() { ss.profiles.clone() } else { drawn };
     if ps.len() > 10_000 {
         return ProfileSel::All;
     }
     // Regions that drawn loops crossing each other shut off, inside none of them, were not drawn:
     // the middle of four strips laid out as a # (#19963).
-    let gaps = solidcraft_sketch::enclosed_gaps(&ss.sketch, &ps);
+    let gaps = orbe_sketch::enclosed_gaps(&ss.sketch, &ps);
     if ps.iter().all(|p| p.region.holes.is_empty()) && !gaps.iter().any(|g| *g) {
         return ProfileSel::All;
     }
@@ -1554,7 +1554,7 @@ pub(super) fn default_extrude_profiles(s: &Session, sketch: u64) -> ProfileSel {
         })
         .map(|(p, _)| p)
         .collect();
-    let all = solidcraft_sketch::without_text_counters(&ss.sketch, ps.clone());
+    let all = orbe_sketch::without_text_counters(&ss.sketch, ps.clone());
     if material.iter().map(|p| &p.outer_curves).eq(all.iter().map(|p| &p.outer_curves)) {
         return ProfileSel::All;
     }
@@ -1567,7 +1567,7 @@ pub(super) fn default_extrude_profiles(s: &Session, sketch: u64) -> ProfileSel {
     } else {
         ProfileSel::Curves { loops: material.iter().map(|p| p.outer_curves.clone()).collect() }
     };
-    match solidcraft_doc::profile_selection_indices(ss, &sel) {
+    match orbe_doc::profile_selection_indices(ss, &sel) {
         Ok(found) if found.len() == material.len() && material.iter().all(|p| !p.outer_curves.is_empty()) => sel,
         _ => ProfileSel::All,
     }
@@ -1575,14 +1575,14 @@ pub(super) fn default_extrude_profiles(s: &Session, sketch: u64) -> ProfileSel {
 
 /// The matrix taking a point of the active component's frame into the frame `b`'s geometry is
 /// kept in, as the evaluator moves a tool into it; `None` when the two are the same.
-fn into_body_frame(s: &Session, b: &solidcraft_doc::ModelBody) -> Option<solidcraft_doc::Mat> {
+fn into_body_frame(s: &Session, b: &orbe_doc::ModelBody) -> Option<orbe_doc::Mat> {
     let frame = s.doc.component_transform(s.doc.model_body_component(b));
-    let world = s.doc.model_body_offset(b).map_or(frame, |offset| solidcraft_doc::mat_mul(&frame, offset));
+    let world = s.doc.model_body_offset(b).map_or(frame, |offset| orbe_doc::mat_mul(&frame, offset));
     let active = s.doc.component_transform(s.active_component);
     if world == active {
         return None;
     }
-    solidcraft_doc::mat_inverse(&world).map(|into| solidcraft_doc::mat_mul(&into, &active))
+    orbe_doc::mat_inverse(&world).map(|into| orbe_doc::mat_mul(&into, &active))
 }
 
 /// The body whose face `sketch` is attached to, when a join or cut made in the active component
@@ -1593,7 +1593,7 @@ fn into_body_frame(s: &Session, b: &solidcraft_doc::ModelBody) -> Option<solidcr
 /// its bodies come from a linked design file, or the face was picked on a further placement of a
 /// component placed more than once (the change is drawn at the first).
 fn face_body_reached(s: &Session, sketch: u64) -> Result<Option<String>> {
-    let Some(FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { anchor: Some(anchor), .. }, .. }) = s.doc.feature(sketch).map(|f| &f.kind)
+    let Some(FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Face { anchor: Some(anchor), .. }, .. }) = s.doc.feature(sketch).map(|f| &f.kind)
     else {
         return Ok(None);
     };
@@ -1653,21 +1653,21 @@ fn body_reachable(s: &Session, body_name: &str, path: &[u64]) -> Result<()> {
 /// otherwise take the name of the face that was picked. Over every body, as before, elsewhere.
 fn hole_face_names(s: &Session, p: &Value, kind: &FeatureKind) -> Result<Vec<String>> {
     let st = s.model.state();
-    let all = solidcraft_doc::face_point_names(&s.doc, &st, kind, s.active_component)?;
+    let all = orbe_doc::face_point_names(&s.doc, &st, kind, s.active_component)?;
     let drilled = string_list_or_default(p, "participants");
     if drilled.is_empty() || drilled.iter().any(|b| b == "*") {
         return Ok(all);
     }
-    let mut scoped = solidcraft_doc::ModelState::default();
+    let mut scoped = orbe_doc::ModelState::default();
     scoped.bodies = st.bodies.iter().filter(|b| drilled.contains(&b.name)).cloned().collect();
-    let own = solidcraft_doc::face_point_names(&s.doc, &scoped, kind, s.active_component)?;
+    let own = orbe_doc::face_point_names(&s.doc, &scoped, kind, s.active_component)?;
     Ok(own.into_iter().zip(all).map(|(own, any)| if own.is_empty() { any } else { own }).collect())
 }
 
 /// The body whose face `sketch` is attached to (on the face itself, not offset from it), when
 /// it is one the active component works on ([`active_scope`]).
 fn sketch_face_body(s: &Session, sketch: u64) -> Option<String> {
-    let FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { anchor: Some(anchor), .. }, .. } = &s.doc.feature(sketch)?.kind else {
+    let FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Face { anchor: Some(anchor), .. }, .. } = &s.doc.feature(sketch)?.kind else {
         return None;
     };
     let st = s.model.state();
@@ -1722,7 +1722,7 @@ pub fn shown_scope(s: &Session) -> Option<Vec<String>> {
     Some(scope.into_iter().filter(|b| shown_solid(s, b)).map(|b| b.name.clone()).collect())
 }
 
-fn shown_solid(s: &Session, b: &solidcraft_doc::ModelBody) -> bool {
+fn shown_solid(s: &Session, b: &orbe_doc::ModelBody) -> bool {
     s.body_visible(&b.name) && !b.is_surface()
 }
 
@@ -1731,14 +1731,14 @@ fn shown_solid(s: &Session, b: &solidcraft_doc::ModelBody) -> bool {
 /// are components inside it) works on the bodies of the components inside it whose geometry is
 /// in its own frame, as an import places it: a profile sketched on such a part's face meets the
 /// part where it is shown (#3223).
-fn active_scope<'a>(s: &Session, st: &'a solidcraft_doc::ModelState) -> Vec<&'a solidcraft_doc::ModelBody> {
+fn active_scope<'a>(s: &Session, st: &'a orbe_doc::ModelState) -> Vec<&'a orbe_doc::ModelBody> {
     let active = s.active_component;
     // A component's envelope stands in for its parts in checks only: it is never worked on.
     let own: Vec<_> = st.bodies.iter().filter(|b| !b.envelope && s.doc.model_body_component(b) == active).collect();
     if !own.is_empty() {
         return own;
     }
-    let Some(into_active) = solidcraft_doc::mat_inverse(&s.doc.component_transform(active)) else { return own };
+    let Some(into_active) = orbe_doc::mat_inverse(&s.doc.component_transform(active)) else { return own };
     st.bodies
         .iter()
         .filter(|b| {
@@ -1747,9 +1747,9 @@ fn active_scope<'a>(s: &Session, st: &'a solidcraft_doc::ModelState) -> Vec<&'a 
                 return false;
             }
             let frame = s.doc.component_transform(comp);
-            let world = s.doc.model_body_offset(b).map_or(frame, |offset| solidcraft_doc::mat_mul(&frame, offset));
-            let rel = solidcraft_doc::mat_mul(&into_active, &world);
-            rel.iter().flatten().zip(solidcraft_doc::IDENTITY.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-9)
+            let world = s.doc.model_body_offset(b).map_or(frame, |offset| orbe_doc::mat_mul(&frame, offset));
+            let rel = orbe_doc::mat_mul(&into_active, &world);
+            rel.iter().flatten().zip(orbe_doc::IDENTITY.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-9)
         })
         .collect()
 }
@@ -1790,7 +1790,7 @@ fn thin_param(s: &Session, p: &Value, sketch: u64, cmd: &str) -> Result<ThinWall
 }
 
 /// The regions of a thin wall in its (solved) sketch, with the current parameter values.
-fn thin_regions(s: &Session, ss: &solidcraft_doc::SolvedSketch, thin: &ThinWall) -> std::result::Result<Vec<solidcore_record::Region2>, String> {
+fn thin_regions(s: &Session, ss: &orbe_doc::SolvedSketch, thin: &ThinWall) -> std::result::Result<Vec<orbecore_record::Region2>, String> {
     let length = |e: &str| s.doc.eval(&s.doc.with_design_unit(e, Kind::Length), Kind::Length).map_err(|e| e.to_string());
     let t = length(&thin.thickness)?;
     let (inside, outside) = match thin.side {
@@ -1799,13 +1799,13 @@ fn thin_regions(s: &Session, ss: &solidcraft_doc::SolvedSketch, thin: &ThinWall)
         ThinSide::Outside => (0.0, t),
         ThinSide::TwoSides => (t, length(thin.thickness2.as_deref().unwrap_or("0"))?),
     };
-    let curves: Vec<Vec<solidcore_record::Seg2>> = thin
+    let curves: Vec<Vec<orbecore_record::Seg2>> = thin
         .curves
         .iter()
         .filter_map(|id| ss.sketch.curve_index(id))
         .map(|ci| ss.sketch.exact_segs(ci).unwrap_or_else(|| ss.sketch.segs(ci)))
         .collect();
-    solidcraft_sketch::thin_wall_regions(&curves, inside, outside).map_err(|e| format!("thin wall: {e}"))
+    orbe_sketch::thin_wall_regions(&curves, inside, outside).map_err(|e| format!("thin wall: {e}"))
 }
 
 /// An extrude's extent from its parameters: distance (or through all, or to an object), the
@@ -1871,7 +1871,7 @@ pub(super) fn extent_param(s: &Session, p: &Value, cmd: &str) -> Result<Extent> 
     // A symmetric distance the call doesn't qualify is the total, split evenly around the start
     // plane, for solid and surface extrudes alike.
     let convention = match p.get("convention") {
-        None => solidcraft_doc::ExtrudeConvention::TotalDistance,
+        None => orbe_doc::ExtrudeConvention::TotalDistance,
         Some(value) => serde_json::from_value(value.clone()).map_err(|_| bad(cmd, "`convention` must be total_distance or legacy_per_side"))?,
     };
     Ok(Extent {
@@ -1937,7 +1937,7 @@ fn revolve(s: &mut Session, p: &Value) -> Result<Value> {
     let symmetric =
         matches!(str_(p, "direction").map(str::to_ascii_lowercase).as_deref(), Some("symmetric")) || bool_(p, "symmetric").unwrap_or(false);
     let convention = match p.get("convention") {
-        None => solidcraft_doc::RevolveConvention::SketchNormal,
+        None => orbe_doc::RevolveConvention::SketchNormal,
         Some(value) => serde_json::from_value(value.clone()).map_err(|_| bad(cmd, "`convention` must be sketch_normal or legacy_axis_start"))?,
     };
     let operation = operation(p, cmd)?;
@@ -2004,7 +2004,7 @@ pub(crate) fn axis_param(s: &Session, sketch: u64, p: &Value, cmd: &str) -> Resu
             let owner = o.get("sketch").map(|v| sketch_id(s, Some(v), cmd, "axis.sketch")).transpose()?;
             return Ok(AxisRef::SketchLine { curve: curve.into(), sketch: owner });
         }
-        let origin = point_param(s, o, "origin", cmd)?.unwrap_or_else(|| solidcraft_doc::point_expr(Vec3::ZERO));
+        let origin = point_param(s, o, "origin", cmd)?.unwrap_or_else(|| orbe_doc::point_expr(Vec3::ZERO));
         let dir = match o.get("dir") {
             None => return Err(bad(cmd, "axis needs `dir`")),
             Some(v) => vec3(v).ok_or_else(|| bad(cmd, "axis `dir` must be a direction [x, y, z] of numbers"))?,
@@ -2018,7 +2018,7 @@ pub(crate) fn axis_param(s: &Session, sketch: u64, p: &Value, cmd: &str) -> Resu
         // A component origin axis: saved as its datum, so the revolve follows the placement.
         Some(name) if !is_sketch_line(s, sketch, name) => {
             match crate::origins::datum(name).filter(|d| matches!(d.item, DatumItem::X | DatumItem::Y | DatumItem::Z)) {
-                Some(datum) => Ok(AxisRef::Model { geo: solidcraft_doc::construct::GeoRef::Datum { datum } }),
+                Some(datum) => Ok(AxisRef::Model { geo: orbe_doc::construct::GeoRef::Datum { datum } }),
                 None => Ok(AxisRef::SketchLine { curve: name.into(), sketch: None }),
             }
         }
@@ -2053,7 +2053,7 @@ fn radius_expr(s: &Session, p: &Value, cmd: &str) -> Result<Expr> {
 /// The unit a bare length typed into a command means: the design's units. (A point's bare
 /// coordinates, and a bare number already stored in a feature, are millimetres.)
 pub(super) fn typed_length_unit(s: &Session) -> String {
-    solidcraft_doc::expr::length_unit_or_mm(&s.doc.units).to_string()
+    orbe_doc::expr::length_unit_or_mm(&s.doc.units).to_string()
 }
 
 /// The lengths a command works one expression out from (a radius from a diameter, a pitch from
@@ -2064,7 +2064,7 @@ pub(super) fn typed_length_unit(s: &Session) -> String {
 /// parameter), which is read in the design's units itself, they stay bare and are read with it,
 /// as before.
 pub(super) fn length_operands<const N: usize>(s: &Session, operands: [(&str, &str); N]) -> [String; N] {
-    use solidcraft_doc::expr::is_bare_number;
+    use orbe_doc::expr::is_bare_number;
     let follows = operands.iter().any(|(e, _)| !is_bare_number(e) && s.doc.eval(e, Kind::Unitless).is_ok());
     operands.map(|(e, unit)| if !follows && is_bare_number(e) { format!("{} {unit}", e.trim()) } else { e.to_string() })
 }
@@ -2109,9 +2109,9 @@ pub(crate) fn axis_dir_form(v: &Value) -> std::result::Result<Vec3, &'static str
 /// `[x, y, z]` of numbers as [`axis_dir_form`] reads them (normalized, saved as numbers), else
 /// `[x, y, z]` (or `{x, y, z}`) whose components are numbers or unitless expressions, kept as
 /// given. Whether those evaluate, and to a direction that isn't zero, needs the design.
-pub(crate) fn axis_expr_form(v: &Value) -> std::result::Result<solidcraft_doc::DirExpr, &'static str> {
+pub(crate) fn axis_expr_form(v: &Value) -> std::result::Result<orbe_doc::DirExpr, &'static str> {
     if let Ok(d) = axis_dir_form(v) {
-        return Ok(solidcraft_doc::dir_expr(d));
+        return Ok(orbe_doc::dir_expr(d));
     }
     let coords: Vec<&Value> = match v {
         Value::Array(a) if a.len() == 3 => a.iter().collect(),
@@ -2123,12 +2123,12 @@ pub(crate) fn axis_expr_form(v: &Value) -> std::result::Result<solidcraft_doc::D
         let n: Option<Vec<f64>> = coords.iter().map(|c| c.as_f64().filter(|x| x.is_finite())).collect();
         return n
             .and_then(|n| <[f64; 3]>::try_from(n).ok())
-            .and_then(|[x, y, z]| solidcraft_doc::unit_direction(Vec3::new(x, y, z)))
-            .map(solidcraft_doc::dir_expr)
+            .and_then(|[x, y, z]| orbe_doc::unit_direction(Vec3::new(x, y, z)))
+            .map(orbe_doc::dir_expr)
             .ok_or("`axis` must be X, Y, Z or a non-zero [x, y, z]");
     }
     if coords.len() != 3 {
-        return axis_dir_form(v).map(solidcraft_doc::dir_expr);
+        return axis_dir_form(v).map(orbe_doc::dir_expr);
     }
     let parts: Option<Vec<Expr>> = coords.into_iter().map(|c| expr(&json!({ "v": c }), "v")).collect();
     parts
@@ -2139,15 +2139,15 @@ pub(crate) fn axis_expr_form(v: &Value) -> std::result::Result<solidcraft_doc::D
 /// A primitive's `axis`, as the cylinder, the cone and the coil read it (#18822, #21932): what
 /// [`axis_expr_form`] reads, each component evaluated now as a number without a unit. Returns
 /// the expressions to keep and the direction they give now.
-pub(super) fn axis_expr_param(s: &Session, p: &Value, cmd: &str) -> Result<(solidcraft_doc::DirExpr, Vec3)> {
-    let Some(v) = p.get("axis") else { return Ok((solidcraft_doc::dir_expr(Vec3::Z), Vec3::Z)) };
+pub(super) fn axis_expr_param(s: &Session, p: &Value, cmd: &str) -> Result<(orbe_doc::DirExpr, Vec3)> {
+    let Some(v) = p.get("axis") else { return Ok((orbe_doc::dir_expr(Vec3::Z), Vec3::Z)) };
     let d = axis_expr_form(v).map_err(|why| bad(cmd, why))?;
     dir_expr_now(s, d, "axis", cmd)
 }
 
 /// A hole's `direction` (#21932): `[x, y, z]` (or `{x, y, z}`) of numbers or unitless
 /// expressions, read as an axis is but without X, Y or Z by name, evaluated now.
-fn hole_direction_param(s: &Session, v: &Value, cmd: &str) -> Result<(solidcraft_doc::DirExpr, Vec3)> {
+fn hole_direction_param(s: &Session, v: &Value, cmd: &str) -> Result<(orbe_doc::DirExpr, Vec3)> {
     let d = if v.is_string() { None } else { axis_expr_form(v).ok() };
     let d = d.ok_or_else(|| bad(cmd, "`direction` must be a non-zero [x, y, z] of numbers or unitless expressions such as \"-sin(t)\""))?;
     dir_expr_now(s, d, "direction", cmd)
@@ -2155,7 +2155,7 @@ fn hole_direction_param(s: &Session, v: &Value, cmd: &str) -> Result<(solidcraft
 
 /// The direction `d` gives with the parameters now, each component a number without a unit;
 /// `key` names it in a refusal. One that uses no parameter is kept as numbers, normalized.
-fn dir_expr_now(s: &Session, d: solidcraft_doc::DirExpr, key: &str, cmd: &str) -> Result<(solidcraft_doc::DirExpr, Vec3)> {
+fn dir_expr_now(s: &Session, d: orbe_doc::DirExpr, key: &str, cmd: &str) -> Result<(orbe_doc::DirExpr, Vec3)> {
     let mut now = [0.0; 3];
     for ((slot, e), axis) in now.iter_mut().zip(&d).zip(["x", "y", "z"]) {
         // A parameter added as a plain number is a length, which a direction can't take as it is.
@@ -2174,12 +2174,12 @@ fn dir_expr_now(s: &Session, d: solidcraft_doc::DirExpr, key: &str, cmd: &str) -
         *slot = x;
     }
     let [x, y, z] = now;
-    let dir = solidcraft_doc::unit_direction(Vec3::new(x, y, z))
+    let dir = orbe_doc::unit_direction(Vec3::new(x, y, z))
         .ok_or_else(|| bad(cmd, format!("`{key}` is [0, 0, 0] with these parameter values: give a direction that isn't zero")))?;
     // An axis that uses no parameter is a fixed direction: saved normalized, as numbers, the
     // way an axis given as numbers is.
-    if d.iter().all(|e| solidcraft_doc::expr::references(e).is_empty()) {
-        return Ok((solidcraft_doc::dir_expr(dir), dir));
+    if d.iter().all(|e| orbe_doc::expr::references(e).is_empty()) {
+        return Ok((orbe_doc::dir_expr(dir), dir));
     }
     Ok((d, dir))
 }
@@ -2278,8 +2278,8 @@ struct EdgePicks {
 struct PickRow {
     body: usize,
     name: String,
-    frame: solidcraft_doc::Mat,
-    inverse: solidcraft_doc::Mat,
+    frame: orbe_doc::Mat,
+    inverse: orbe_doc::Mat,
 }
 
 /// What one body's edges near a pick are: the point in its frame, its distance from the pick on
@@ -2298,7 +2298,7 @@ struct RowHit {
 pub(crate) const NAMED_BODIES: usize = 8;
 
 /// A body's size, its edges' polylines and which of them are seams.
-type EdgeShape = (f64, Vec<Vec<Vec3>>, Vec<bool>, Option<solidcraft_geom::Mesh>);
+type EdgeShape = (f64, Vec<Vec<Vec3>>, Vec<bool>, Option<orbe_geom::Mesh>);
 
 /// How far a polyline is from `q`.
 fn polyline_dist(points: &[Vec3], q: Vec3) -> f64 {
@@ -2338,11 +2338,11 @@ fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks> {
             _ => Ok(i),
         }
     };
-    let identity = |i: usize, b: &solidcraft_doc::ModelBody| PickRow {
+    let identity = |i: usize, b: &orbe_doc::ModelBody| PickRow {
         body: i,
         name: b.name.clone(),
-        frame: solidcraft_doc::IDENTITY,
-        inverse: solidcraft_doc::IDENTITY,
+        frame: orbe_doc::IDENTITY,
+        inverse: orbe_doc::IDENTITY,
     };
     // Mesh bodies have no edges to pick: rounding one is refused later, saying why.
     let local: Vec<PickRow> = st.bodies.iter().enumerate().filter(|(_, b)| !b.body.is_mesh()).map(|(i, b)| identity(i, b)).collect();
@@ -2356,7 +2356,7 @@ fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks> {
                 .iter()
                 .filter_map(|(name, own, frame)| {
                     let body = *index.get(own.as_str())?;
-                    let inverse = solidcraft_doc::mat_inverse(frame)?;
+                    let inverse = orbe_doc::mat_inverse(frame)?;
                     (!st.bodies.get(body)?.body.is_mesh()).then(|| PickRow { body, name: name.clone(), frame: *frame, inverse })
                 })
                 .collect()
@@ -2373,7 +2373,7 @@ fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks> {
         let tol = (size * 2e-3).max(1e-3);
         // The display mesh flags seams (a smooth surface meeting itself, as down the side
         // of a cylinder), which nobody means by a pick where they end.
-        let shape = match b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(tol)) {
+        let shape = match b.body.mesh(&orbe_kernel::MeshTolerance::chord(tol)) {
             // An edge where the faces meet tangentially (the spans of a spline wall
             // meeting) can't be blended either: nobody means it by a pick.
             Ok(m) => Some((
@@ -2426,7 +2426,7 @@ fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks> {
             _ => (pt, local.iter().collect()),
         };
         let q_of = |r: &PickRow| {
-            let q = solidcraft_doc::apply_point(&r.inverse, w);
+            let q = orbe_doc::apply_point(&r.inverse, w);
             (q.x.is_finite() && q.y.is_finite() && q.z.is_finite()).then_some(q)
         };
         // Only bodies whose box (grown by the reach) holds the pick: an edge lies in its body's box.
@@ -2460,7 +2460,7 @@ fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks> {
                     // there is nothing to blend, so nobody means the edge by the pick (#12215).
                     // Decided only for the edges near the pick: it reads the faces' normals.
                     let seam =
-                        seams.get(i).copied().unwrap_or(false) || mesh.as_ref().is_some_and(|m| m.tangent_join(i, solidcraft_geom::TANGENT_CHAIN));
+                        seams.get(i).copied().unwrap_or(false) || mesh.as_ref().is_some_and(|m| m.tangent_join(i, orbe_geom::TANGENT_CHAIN));
                     near.push((d, seam, leaving(points, q)));
                     candidates.push((i, d, seam));
                 }
@@ -2475,7 +2475,7 @@ fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks> {
             let (d, edge) = candidates
                 .iter()
                 .filter(|(_, d)| *d <= polyline + 2.0 * chord)
-                .map(|(i, d)| (edge_foot(&b.body, *i, q).map_or(*d, |(_, foot)| solidcraft_doc::apply_point(&r.frame, foot).dist(w)), *i))
+                .map(|(i, d)| (edge_foot(&b.body, *i, q).map_or(*d, |(_, foot)| orbe_doc::apply_point(&r.frame, foot).dist(w)), *i))
                 .fold((f64::INFINITY, None), |best, (d, i)| if d < best.0 { (d, Some(i)) } else { best });
             hits.push(RowHit { row: k, q, d, edge, edge_like, near });
         }
@@ -2629,11 +2629,11 @@ pub(crate) fn and_list(names: &[String], most: usize) -> String {
 
 /// The distance from `q` to edge `index` of `body` on its exact curve, and the point there:
 /// samples, then a golden-section search between the best one's neighbours.
-pub(crate) fn edge_foot(body: &solidcraft_kernel::Body, index: usize, q: Vec3) -> Option<(f64, Vec3)> {
+pub(crate) fn edge_foot(body: &orbe_kernel::Body, index: usize, q: Vec3) -> Option<(f64, Vec3)> {
     const SAMPLES: usize = 32;
     const STEPS: usize = 40;
     let e = body.record().edges.get(index)?;
-    let c = solidcraft_geom::brep::eval::CurveEval::new(e.parameters()).ok()?;
+    let c = orbe_geom::brep::eval::CurveEval::new(e.parameters()).ok()?;
     let [t0, t1] = e.interval;
     if !(t0.is_finite() && t1.is_finite()) {
         return None;
@@ -2706,9 +2706,9 @@ fn press_pull(s: &mut Session, p: &Value) -> Result<Value> {
     // A fillet's or chamfer's face: its size changes by the distance (the feature is edited). A
     // chamfer's face is flat, so this is asked before whether the face is planar (#4986).
     if let Some(fp) = vec3(face) {
-        let name = solidcraft_doc::naming::face_names_at(&s.model.state(), &[fp]).into_iter().next().unwrap_or_default();
-        let fid = solidcraft_doc::persistent_name::made_by(&name);
-        if solidcraft_doc::persistent_name::is_blend(&name) {
+        let name = orbe_doc::naming::face_names_at(&s.model.state(), &[fp]).into_iter().next().unwrap_or_default();
+        let fid = orbe_doc::persistent_name::made_by(&name);
+        if orbe_doc::persistent_name::is_blend(&name) {
             let f = fid.and_then(|id| s.doc.feature(id)).cloned().ok_or_else(|| bad(cmd, "the blend's feature is gone"))?;
             let (key, old) = match &f.kind {
                 FeatureKind::Fillet { radius, .. } => ("radius", radius.clone()),
@@ -2737,7 +2737,7 @@ fn press_pull(s: &mut Session, p: &Value) -> Result<Value> {
     // Pushed in: the extrude cuts the other way by as much (a bare number stays one, so it keeps
     // being read as a bare number typed into the extrude).
     let flipped = match distance.trim().parse::<f64>() {
-        Ok(v) if solidcraft_doc::expr::is_bare_number(&distance) => Expr::new(format!("{}", -v)),
+        Ok(v) if orbe_doc::expr::is_bare_number(&distance) => Expr::new(format!("{}", -v)),
         _ => Expr::new(format!("-({distance})")),
     };
     let (dist, dir, op) = if d > 0.0 { (distance, "positive", "join") } else { (flipped, "negative", "cut") };
@@ -2784,9 +2784,9 @@ fn fillet(s: &mut Session, p: &Value) -> Result<Value> {
     let radius = req_expr(cmd, p, "radius")?;
     check_expr(s, &radius, Kind::Length, cmd, "radius")?;
     let style = match str_(p, "type").map(str::to_ascii_lowercase).as_deref() {
-        None | Some("constant") | Some("rolling_ball") => solidcraft_doc::FilletStyle::Constant,
-        Some("chord") | Some("chord_length") => solidcraft_doc::FilletStyle::Chord,
-        Some("curvature") | Some("g2") => solidcraft_doc::FilletStyle::Curvature,
+        None | Some("constant") | Some("rolling_ball") => orbe_doc::FilletStyle::Constant,
+        Some("chord") | Some("chord_length") => orbe_doc::FilletStyle::Chord,
+        Some("curvature") | Some("g2") => orbe_doc::FilletStyle::Curvature,
         Some("variable") => {
             let radius2 = req_expr(cmd, p, "radius2")?;
             check_expr(s, &radius2, Kind::Length, cmd, "radius2")?;
@@ -2809,7 +2809,7 @@ fn fillet(s: &mut Session, p: &Value) -> Result<Value> {
                 mid.push((t, r.into()));
             }
             let smooth = p.get("smooth").and_then(Value::as_bool).unwrap_or(false);
-            solidcraft_doc::FilletStyle::Variable { radius2, start: Position(start), mid, smooth }
+            orbe_doc::FilletStyle::Variable { radius2, start: Position(start), mid, smooth }
         }
         Some("spline") => {
             let start = p
@@ -2834,14 +2834,14 @@ fn fillet(s: &mut Session, p: &Value) -> Result<Value> {
                     "a spline fillet needs `radii` (the control radii after `radius`) and `knots` (as many as all control radii, the degree 1…3 and one more)",
                 ));
             }
-            solidcraft_doc::FilletStyle::Spline { start: Position(start), knots, radii }
+            orbe_doc::FilletStyle::Spline { start: Position(start), knots, radii }
         }
         Some(o) => return Err(bad(cmd, format!("unknown fillet type `{o}` (constant, chord, variable, spline or curvature)"))),
     };
     let fit = match str_(p, "fit").map(str::to_ascii_lowercase).as_deref() {
-        None | Some("exact") => solidcraft_doc::FilletFit::Exact,
-        Some("reduce") => solidcraft_doc::FilletFit::Reduce,
-        Some("taper") => solidcraft_doc::FilletFit::Taper,
+        None | Some("exact") => orbe_doc::FilletFit::Exact,
+        Some("reduce") => orbe_doc::FilletFit::Reduce,
+        Some("taper") => orbe_doc::FilletFit::Taper,
         Some(o) => return Err(bad(cmd, format!("unknown fit `{o}` (exact, reduce or taper)"))),
     };
     if !fit.is_exact() && !style.is_constant() {
@@ -2849,8 +2849,8 @@ fn fillet(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // What fills the corners where three blended edges meet.
     let corner = match str_(p, "corner").map(str::to_ascii_lowercase).as_deref() {
-        None | Some("rolling") => solidcraft_doc::FilletCorner::Rolling,
-        Some("g2") => solidcraft_doc::FilletCorner::G2,
+        None | Some("rolling") => orbe_doc::FilletCorner::Rolling,
+        Some("g2") => orbe_doc::FilletCorner::G2,
         Some(o) => return Err(bad(cmd, format!("unknown corner `{o}` (rolling or g2)"))),
     };
     if !corner.is_rolling() && (!style.is_constant() || !fit.is_exact()) {
@@ -2864,7 +2864,7 @@ fn fillet(s: &mut Session, p: &Value) -> Result<Value> {
             let vertex = item.get("vertex").and_then(vec3).ok_or_else(|| bad(cmd, "each setback needs `vertex`: [x,y,z] at the corner"))?;
             let distance = expr(item, "distance").ok_or_else(|| bad(cmd, "each setback needs `distance`: a length"))?;
             check_expr(s, &distance, Kind::Length, cmd, "setback distance")?;
-            setbacks.push(solidcraft_doc::CornerSetback { vertex: Position(vertex), distance });
+            setbacks.push(orbe_doc::CornerSetback { vertex: Position(vertex), distance });
         }
         if !setbacks.is_empty() && (!style.is_constant() || !fit.is_exact()) {
             return Err(bad(cmd, "`setbacks` are built for a constant-radius fillet (`type: constant`, `fit: exact`) only"));
@@ -2873,22 +2873,22 @@ fn fillet(s: &mut Session, p: &Value) -> Result<Value> {
     // How two rounds turn at a sharp side edge: a new fillet sweeps each turn where the swept turn
     // builds and mitres the rest (`auto`), except one at per-edge radii, which is mitred.
     let turn = match str_(p, "turn").map(str::to_ascii_lowercase).as_deref() {
-        None if edge_radii.is_empty() => solidcraft_doc::FilletTurn::Auto,
-        Some("auto") => solidcraft_doc::FilletTurn::Auto,
-        None | Some("mitre") => solidcraft_doc::FilletTurn::Mitre,
-        Some("swept") => solidcraft_doc::FilletTurn::Swept,
+        None if edge_radii.is_empty() => orbe_doc::FilletTurn::Auto,
+        Some("auto") => orbe_doc::FilletTurn::Auto,
+        None | Some("mitre") => orbe_doc::FilletTurn::Mitre,
+        Some("swept") => orbe_doc::FilletTurn::Swept,
         Some(o) => return Err(bad(cmd, format!("unknown turn `{o}` (auto, mitre or swept)"))),
     };
-    if turn == solidcraft_doc::FilletTurn::Swept
-        && (!style.is_constant() || fit == solidcraft_doc::FilletFit::Taper || !corner.is_rolling() || !setbacks.is_empty())
+    if turn == orbe_doc::FilletTurn::Swept
+        && (!style.is_constant() || fit == orbe_doc::FilletFit::Taper || !corner.is_rolling() || !setbacks.is_empty())
     {
-        return Err(bad(cmd, solidcraft_doc::SWEPT_TAKES));
+        return Err(bad(cmd, orbe_doc::SWEPT_TAKES));
     }
     let tangent_chain = bool_(p, "tangent_chain").unwrap_or(true);
     if !edge_radii.is_empty()
         && (!style.is_constant() || !fit.is_exact() || !corner.is_rolling() || !setbacks.is_empty() || !turn.is_mitre() || tangent_chain)
     {
-        return Err(bad(cmd, solidcraft_doc::EDGE_RADII_TAKE));
+        return Err(bad(cmd, orbe_doc::EDGE_RADII_TAKE));
     }
     let mut out = add_feature(
         s,
@@ -3278,7 +3278,7 @@ fn about_once(moves: &[Value]) -> Vec<Value> {
 /// The edge or round face of the model a move's turn is about (`about`, #17974), kept so the turn
 /// follows it. It needs `axis` and `angle`: the edge gives the line the move turns about, `axis`
 /// the sense of the turn, and with `origin` the line it turns about when the edge is not found.
-fn move_turn_about(s: &Session, p: &Value, cmd: &str) -> Result<Option<solidcraft_doc::construct::GeoRef>> {
+fn move_turn_about(s: &Session, p: &Value, cmd: &str) -> Result<Option<orbe_doc::construct::GeoRef>> {
     let Some(v) = p.get("about") else { return Ok(None) };
     let Some((geo, ..)) = super::construct::model_axis_param(s, Some(v), cmd)? else {
         return Err(bad(cmd, "`about` must be {edge: [x,y,z], body?} or {face: [x,y,z], body?}"));
@@ -3300,17 +3300,17 @@ fn move_body_feature(s: &mut Session, p: &Value) -> Result<Value> {
     let rotate_about = move_turn_about(s, p, cmd)?;
     let copy = bool_(p, "copy").unwrap_or(false);
     // The command boundary captures these before instance names become definition names.
-    let copy_frames: Vec<solidcraft_doc::Mat> = if copy {
+    let copy_frames: Vec<orbe_doc::Mat> = if copy {
         p.get("_copy_frames")
             .cloned()
             .or_else(crate::frames::take_copy_frames)
             .map(|v| serde_json::from_value(v).map_err(|_| bad(cmd, "invalid copy placements")))
             .transpose()?
-            .unwrap_or_else(|| vec![solidcraft_doc::IDENTITY; bodies.len()])
+            .unwrap_or_else(|| vec![orbe_doc::IDENTITY; bodies.len()])
     } else {
         Vec::new()
     };
-    if !copy_frames.is_empty() && (copy_frames.len() != bodies.len() || copy_frames.iter().any(|m| !solidcraft_doc::valid_transfer_matrix(m))) {
+    if !copy_frames.is_empty() && (copy_frames.len() != bodies.len() || copy_frames.iter().any(|m| !orbe_doc::valid_transfer_matrix(m))) {
         return Err(bad(cmd, "invalid copy placements"));
     }
     let reply = add_feature(
@@ -3363,7 +3363,7 @@ pub(super) fn copy_pairs_for(s: &Session, id: u64, sources: &[String]) -> Option
 
 /// Copy each source body's body-level appearance and collision shape onto its copies created by
 /// feature `id`. Physical material is inherited dynamically via
-/// [`solidcraft_doc::Document::resolved_body_material`], so copies only carry an entry in
+/// [`orbe_doc::Document::resolved_body_material`], so copies only carry an entry in
 /// `doc.materials` when explicitly overridden; re-seeding a copy clears any stale override from
 /// its previous seed so it and its downstream copies inherit from the new seed.
 pub(super) fn copy_keeps_appearance_for(
@@ -3395,7 +3395,7 @@ pub(super) fn copy_keeps_appearance_for(
     Ok(())
 }
 
-fn source_features(s: &Session, p: &Value, cmd: &str) -> Result<Vec<solidcraft_doc::FeatureId>> {
+fn source_features(s: &Session, p: &Value, cmd: &str) -> Result<Vec<orbe_doc::FeatureId>> {
     let names = string_list(cmd, p, "features")?;
     if names.is_empty() {
         return Err(bad(cmd, "`features` must list features to copy"));
@@ -3407,7 +3407,7 @@ fn source_features(s: &Session, p: &Value, cmd: &str) -> Result<Vec<solidcraft_d
 
 /// An axis line from its parameter, with what it follows: an edge or round face of the model
 /// ({edge|face: [x,y,z]}) or a construction axis by name ([`named_axis_line`]).
-fn axis_line(s: &Session, p: &Value, cmd: &str) -> Result<(Vec3, Vec3, Option<solidcraft_doc::construct::GeoRef>, Option<FeatureName>)> {
+fn axis_line(s: &Session, p: &Value, cmd: &str) -> Result<(Vec3, Vec3, Option<orbe_doc::construct::GeoRef>, Option<FeatureName>)> {
     if let Some((geo, o, d)) = super::construct::model_axis_param(s, p.get("axis"), cmd)? {
         return Ok((o, d, Some(geo), None));
     }
@@ -3417,7 +3417,7 @@ fn axis_line(s: &Session, p: &Value, cmd: &str) -> Result<(Vec3, Vec3, Option<so
 /// An axis line from `axis`: X, Y, Z, a construction axis by name, a component origin axis (its
 /// datum, followed) or {origin, dir}. A construction axis comes back where it is now, with its
 /// name; a component origin axis with the datum that finds it again on each evaluation.
-fn named_axis_line(s: &Session, p: &Value, cmd: &str) -> Result<(Vec3, Vec3, Option<solidcraft_doc::construct::GeoRef>, Option<FeatureName>)> {
+fn named_axis_line(s: &Session, p: &Value, cmd: &str) -> Result<(Vec3, Vec3, Option<orbe_doc::construct::GeoRef>, Option<FeatureName>)> {
     if let Some(o @ Value::Object(_)) = p.get("axis") {
         let (origin, dir) = axis_line_object(o).map_err(|why| bad(cmd, why))?;
         return Ok((origin, dir, None, None));
@@ -3441,7 +3441,7 @@ fn named_axis_line(s: &Session, p: &Value, cmd: &str) -> Result<(Vec3, Vec3, Opt
     }
     if let Some(datum) = crate::origins::datum(a).filter(|d| matches!(d.item, DatumItem::X | DatumItem::Y | DatumItem::Z)) {
         let (origin, dir) = s.origin_axis(a).ok_or_else(|| bad(cmd, format!("no axis `{a}`")))?;
-        return Ok((origin, dir, Some(solidcraft_doc::construct::GeoRef::Datum { datum }), None));
+        return Ok((origin, dir, Some(orbe_doc::construct::GeoRef::Datum { datum }), None));
     }
     Err(bad(cmd, "axis must be X, Y, Z, a construction axis, {origin, dir} or {edge|face: [x,y,z]}"))
 }
@@ -3463,8 +3463,8 @@ pub(crate) fn axis_line_object(o: &Value) -> std::result::Result<(Vec3, Vec3), &
 fn finish_pattern(
     s: &mut Session,
     p: &Value,
-    features: Vec<solidcraft_doc::FeatureId>,
-    pattern: solidcraft_doc::PatternKind,
+    features: Vec<orbe_doc::FeatureId>,
+    pattern: orbe_doc::PatternKind,
     ResolvedBodies { bodies, placements, warning }: ResolvedBodies,
 ) -> Result<Value> {
     let comps = string_list(UNKNOWN_COMMAND, p, "components")?;
@@ -3539,7 +3539,7 @@ fn finish_pattern(
     // A placement picked by its path is placed again beside itself, in the component holding it,
     // moved as the pattern moves it in the world: so a part placed several times, or inside a
     // subassembly, is patterned from the placement picked, not from its first one.
-    let mats = solidcraft_doc::pattern_matrices(&s.doc, &s.model.state(), &pattern)?;
+    let mats = orbe_doc::pattern_matrices(&s.doc, &s.model.state(), &pattern)?;
     let mut made = Vec::new();
     shown_as_placed(s, paths.iter().map(|path| (format!("{path:?}"), path.as_slice())), cmd)?;
     for path in &paths {
@@ -3547,10 +3547,10 @@ fn finish_pattern(
         let (last, parent_path) = path.split_last().ok_or_else(lost)?;
         let (parent, frame) = s.doc.path_placement(parent_path).ok_or_else(lost)?;
         let o = s.doc.occurrences.iter().find(|o| o.id == *last && o.parent == parent).cloned().ok_or_else(lost)?;
-        let inverse = solidcraft_doc::mat_inverse(&frame).ok_or_else(|| bad(cmd, format!("the placement {path:?} is held in a singular frame")))?;
+        let inverse = orbe_doc::mat_inverse(&frame).ok_or_else(|| bad(cmd, format!("the placement {path:?} is held in a singular frame")))?;
         for m in &mats {
-            let moved = solidcraft_doc::mat_mul(&inverse, &solidcraft_doc::mat_mul(m, &frame));
-            made.push(s.doc_mut().add_occurrence(o.component, parent, solidcraft_doc::mat_mul(&moved, &o.transform))?);
+            let moved = orbe_doc::mat_mul(&inverse, &orbe_doc::mat_mul(m, &frame));
+            made.push(s.doc_mut().add_occurrence(o.component, parent, orbe_doc::mat_mul(&moved, &o.transform))?);
         }
     }
     Ok(json!({"occurrences": made}))
@@ -3591,7 +3591,7 @@ struct ResolvedBodies {
 /// occurrences). A body may be named as a placement of its part shows it (its world name, as the
 /// view and the Browser name it, or explicitly qualified as `NAME (Occ:1)`): it is copied where
 /// that placement shows it, as a mirror copies it.
-fn pattern_sources(s: &Session, p: &Value, cmd: &str) -> Result<(Vec<solidcraft_doc::FeatureId>, ResolvedBodies)> {
+fn pattern_sources(s: &Session, p: &Value, cmd: &str) -> Result<(Vec<orbe_doc::FeatureId>, ResolvedBodies)> {
     let empty = || ResolvedBodies { bodies: Vec::new(), placements: Vec::new(), warning: None };
     if !string_list(cmd, p, "components")?.is_empty() || !pattern_occurrences(p, cmd)?.is_empty() {
         return Ok((Vec::new(), empty()));
@@ -3616,7 +3616,7 @@ fn pattern_rect(s: &mut Session, p: &Value) -> Result<Value> {
     let dir2 = p.get("dir2").and_then(vec3);
     let row2 = pattern_direction(s, p, cmd, "2", dir2.is_some())?;
     let (alignment, alignment2) = (super::alignment_param(p, "alignment", cmd)?, super::alignment_param(p, "alignment2", cmd)?);
-    let pattern = solidcraft_doc::PatternKind::Rectangular {
+    let pattern = orbe_doc::PatternKind::Rectangular {
         dir1: Dir(dir1),
         // Direction 1 always has a count and a spacing: one worked out is kept as a number.
         count1: row1.count.unwrap_or_else(|| "1".into()),
@@ -3640,7 +3640,7 @@ fn pattern_rect(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// One direction of a rectangular pattern as the command gives it (#8523).
 struct PatternDirection {
-    distance: solidcraft_doc::PatternDistance,
+    distance: orbe_doc::PatternDistance,
     count: Option<Expr>,
     spacing: Option<Expr>,
     extent: Option<Expr>,
@@ -3653,7 +3653,7 @@ struct PatternDirection {
 /// longer than the extent is refused with its own message; a count or spacing worked out and
 /// not given is kept as the number it came to, so switching the distance type back finds it.
 fn pattern_direction(s: &Session, p: &Value, cmd: &str, k: &str, used: bool) -> Result<PatternDirection> {
-    use solidcraft_doc::PatternDistance;
+    use orbe_doc::PatternDistance;
     let key = |what: &str| format!("{what}{k}");
     // Read again where the pattern is built; a malformed one is refused there.
     let alignment = super::alignment_param(p, if k == "1" { "alignment" } else { "alignment2" }, cmd).unwrap_or_default();
@@ -3690,7 +3690,7 @@ fn pattern_direction(s: &Session, p: &Value, cmd: &str, k: &str, used: bool) -> 
         return Ok(direction);
     }
     let vals = s.doc.evaluation_values();
-    let row = solidcraft_doc::pattern_row(
+    let row = orbe_doc::pattern_row(
         &vals,
         distance,
         direction.count.as_deref(),
@@ -3712,7 +3712,7 @@ fn pattern_direction(s: &Session, p: &Value, cmd: &str, k: &str, used: bool) -> 
 /// The line a circular pattern or a plane at an angle turns about, as [`axis_line`] reads it,
 /// except that the origin of `{origin, dir}` may be length expressions, kept so the feature
 /// follows them (#10852).
-fn axis_line_exprs(s: &Session, p: &Value, cmd: &str) -> Result<(PointExpr, Vec3, Option<solidcraft_doc::construct::GeoRef>, Option<FeatureName>)> {
+fn axis_line_exprs(s: &Session, p: &Value, cmd: &str) -> Result<(PointExpr, Vec3, Option<orbe_doc::construct::GeoRef>, Option<FeatureName>)> {
     if let Some(a @ Value::Object(o)) = p.get("axis")
         && o.contains_key("origin")
         && !super::is_model_axis(a)
@@ -3720,10 +3720,10 @@ fn axis_line_exprs(s: &Session, p: &Value, cmd: &str) -> Result<(PointExpr, Vec3
         // Read under its full name, so a refusal says which origin it means.
         let origin = point_param(s, &json!({ "axis.origin": o.get("origin") }), "axis.origin", cmd)?;
         let dir = a.get("dir").and_then(vec3).and_then(|d| d.normalized()).ok_or_else(|| bad(cmd, "axis needs a non-zero `dir`"))?;
-        return Ok((origin.unwrap_or_else(|| solidcraft_doc::point_expr(Vec3::ZERO)), dir, None, None));
+        return Ok((origin.unwrap_or_else(|| orbe_doc::point_expr(Vec3::ZERO)), dir, None, None));
     }
     let (origin, dir, axis_ref, axis_feature) = axis_line(s, p, cmd)?;
-    Ok((solidcraft_doc::point_expr(origin), dir, axis_ref, axis_feature))
+    Ok((orbe_doc::point_expr(origin), dir, axis_ref, axis_feature))
 }
 
 fn pattern_circ(s: &mut Session, p: &Value) -> Result<Value> {
@@ -3734,7 +3734,7 @@ fn pattern_circ(s: &mut Session, p: &Value) -> Result<Value> {
     check_count(s, &count, cmd, "count")?;
     let angle = expr(p, "angle").unwrap_or_else(|| "360 deg".into());
     check_expr(s, &angle, Kind::Angle, cmd, "angle")?;
-    let pattern = solidcraft_doc::PatternKind::Circular {
+    let pattern = orbe_doc::PatternKind::Circular {
         origin,
         axis: Dir(axis),
         count,
@@ -3794,7 +3794,7 @@ fn pattern_path(s: &mut Session, p: &Value) -> Result<Value> {
         }
         (None, None) => (None, None),
     };
-    let pattern = solidcraft_doc::PatternKind::Path {
+    let pattern = orbe_doc::PatternKind::Path {
         path_sketch: SketchId(path_sketch),
         path,
         path_body,
@@ -3840,7 +3840,7 @@ fn mirror(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Copies are made of what the bodies they were made from are: each takes its source's body and
 /// face appearances, unless it has its own (kept under its name from before). Physical material is
-/// inherited dynamically via [`solidcraft_doc::Document::resolved_body_material`]. The copies are
+/// inherited dynamically via [`orbe_doc::Document::resolved_body_material`]. The copies are
 /// the bodies feature `reply` made, in the order of `sources`, as
 /// [`super::print_face::copies_keep_print_faces`] takes them.
 fn copies_keep_looks(s: &mut Session, reply: &Value, sources: &[String]) -> Result<()> {
@@ -3859,17 +3859,17 @@ fn copies_keep_looks(s: &mut Session, reply: &Value, sources: &[String]) -> Resu
         if looks.is_empty() {
             continue;
         }
-        let source_names = solidcraft_doc::naming::face_names(source);
-        let copy_names = solidcraft_doc::naming::face_names(copy);
+        let source_names = orbe_doc::naming::face_names(source);
+        let copy_names = orbe_doc::naming::face_names(copy);
         let mut indices = std::collections::BTreeMap::<&str, Option<usize>>::new();
         for (index, name) in copy_names.iter().enumerate() {
-            if solidcraft_doc::naming::face_name_exact(copy, index) {
+            if orbe_doc::naming::face_name_exact(copy, index) {
                 indices.entry(name.as_str()).and_modify(|found| *found = None).or_insert(Some(index));
             }
         }
         let assigned: std::collections::BTreeSet<_> = s.doc.authored_face_colors(copy).into_iter().map(|(index, _)| index).collect();
         for (source_index, look) in looks {
-            if !solidcraft_doc::naming::face_name_exact(source, source_index) {
+            if !orbe_doc::naming::face_name_exact(source, source_index) {
                 continue;
             }
             let Some(source_name) = source_names.get(source_index) else { continue };
@@ -3881,12 +3881,12 @@ fn copies_keep_looks(s: &mut Session, reply: &Value, sources: &[String]) -> Resu
                 return Err(bad("solid.mirror", "too many face appearances"));
             }
             // The name chooses the face; the exact trimmed face supplies its saved point.
-            let point = solidcraft_kernel::guard("mirror face appearance", || {
-                solidcraft_kernel::point_closest(Vec3::ZERO, &copy.body, solidcraft_kernel::Members::Faces(&[index]))
+            let point = orbe_kernel::guard("mirror face appearance", || {
+                orbe_kernel::point_closest(Vec3::ZERO, &copy.body, orbe_kernel::Members::Faces(&[index]))
             })?
             .ok_or_else(|| bad("solid.mirror", "the copied face has no exact geometry for its appearance"))?
             .to;
-            faces.push(solidcraft_doc::appearance::FaceLook {
+            faces.push(orbe_doc::appearance::FaceLook {
                 body: copy.definition_name().to_string(),
                 point,
                 look,
@@ -3958,7 +3958,7 @@ impl Session {
                     if sign > 0.0 { (lo, hi) } else { (-hi, -lo) }
                 }
                 None => {
-                    let bb = solidcraft_kernel::transform_matrix(&b.body, onto)?.exact_bounds()?;
+                    let bb = orbe_kernel::transform_matrix(&b.body, onto)?.exact_bounds()?;
                     (bb.min.z, bb.max.z)
                 }
             };
@@ -3971,7 +3971,7 @@ impl Session {
     }
 }
 
-type BodyFrameEntry = (String, String, u64, Vec<u64>, solidcraft_doc::Mat);
+type BodyFrameEntry = (String, String, u64, Vec<u64>, orbe_doc::Mat);
 
 /// Attach a command-level warning to a feature reply without overwriting an evaluator warning.
 fn append_reply_warning(reply: &mut Value, note: &str) {
@@ -4004,7 +4004,7 @@ fn body_placements(p: &Value, cmd: &str) -> Result<Vec<Vec<u64>>> {
     if paths.len() > 10_000 {
         return Err(bad(cmd, "`placements` must list at most 10000 occurrence paths"));
     }
-    let max_len = solidcraft_doc::MAX_PLACEMENT_DEPTH + 1;
+    let max_len = orbe_doc::MAX_PLACEMENT_DEPTH + 1;
     if paths.iter().any(|path| path.len() > max_len) {
         return Err(bad(cmd, format!("each placement path must list at most {max_len} occurrence ids")));
     }
@@ -4012,7 +4012,7 @@ fn body_placements(p: &Value, cmd: &str) -> Result<Vec<Vec<u64>>> {
 }
 
 /// Occurrence id -> occurrence name lookup built once per resolution.
-fn occurrence_names(doc: &solidcraft_doc::Document) -> std::collections::HashMap<u64, &str> {
+fn occurrence_names(doc: &orbe_doc::Document) -> std::collections::HashMap<u64, &str> {
     let mut map = std::collections::HashMap::with_capacity(doc.occurrences.len());
     for o in &doc.occurrences {
         map.entry(o.id).or_insert(o.name.as_str());
@@ -4243,7 +4243,7 @@ pub(super) fn check_plane_name(name: &str, cmd: &str) -> Result<()> {
 
 /// What [`check_plane_name`] says about `name`, or `None` when a construction plane may take it.
 pub(crate) fn plane_name_problem(name: &str) -> Option<String> {
-    solidcore_record::Plane::named(name.trim()).map(|_| {
+    orbecore_record::Plane::named(name.trim()).map(|_| {
         format!("`{}` is reserved for an origin plane (XY, XZ, YZ, Top, Front, Right); give the construction plane another name", name.trim())
     })
 }
@@ -4254,10 +4254,10 @@ pub(crate) const PLANE_FORMS: &str =
 
 /// The plane an explicit plane object gives through `origin`, as [`plane_param`] reads it: from
 /// `x_dir` and `y_dir` when both are points, else from `normal`; `None` when they don't make one.
-pub(crate) fn explicit_plane(o: &Value, origin: Vec3) -> Option<solidcore_record::Plane> {
+pub(crate) fn explicit_plane(o: &Value, origin: Vec3) -> Option<orbecore_record::Plane> {
     match (o.get("x_dir").and_then(vec3), o.get("y_dir").and_then(vec3), o.get("normal").and_then(vec3)) {
-        (Some(x), Some(y), _) => solidcore_record::Plane::new(origin, x, y),
-        (_, _, Some(n)) => solidcore_record::Plane::from_normal(origin, n),
+        (Some(x), Some(y), _) => orbecore_record::Plane::new(origin, x, y),
+        (_, _, Some(n)) => orbecore_record::Plane::from_normal(origin, n),
         _ => None,
     }
 }
@@ -4266,12 +4266,12 @@ pub(crate) fn explicit_plane(o: &Value, origin: Vec3) -> Option<solidcore_record
 /// feature id; kept by name, so the feature follows the plane when it changes), or an
 /// explicit plane `{origin, x_dir, y_dir}` / `{origin, normal}`. Every command that takes a
 /// plane reads it here.
-pub(super) fn plane_param(s: &Session, v: Option<&Value>, cmd: &str) -> Result<solidcraft_doc::PlaneRef> {
+pub(super) fn plane_param(s: &Session, v: Option<&Value>, cmd: &str) -> Result<orbe_doc::PlaneRef> {
     plane_param_named(s, v, cmd, "plane")
 }
 
-pub(super) fn plane_param_named(s: &Session, v: Option<&Value>, cmd: &str, key: &str) -> Result<solidcraft_doc::PlaneRef> {
-    use solidcraft_doc::PlaneRef;
+pub(super) fn plane_param_named(s: &Session, v: Option<&Value>, cmd: &str, key: &str) -> Result<orbe_doc::PlaneRef> {
+    use orbe_doc::PlaneRef;
     const WANT: &str = PLANE_FORMS;
     let construction = |r: &str| match s.doc.find_feature(r) {
         Some(f) if matches!(f.kind, FeatureKind::ConstructionPlane { .. }) => Ok(PlaneRef::Construction { feature: f.id.into(), placement: None }),
@@ -4279,7 +4279,7 @@ pub(super) fn plane_param_named(s: &Session, v: Option<&Value>, cmd: &str, key: 
         None => Err(bad(cmd, format!("`{key}`: no plane `{r}` (a plane is {WANT})"))),
     };
     match v {
-        Some(Value::String(n)) if solidcore_record::Plane::named(n.trim()).is_some() => {
+        Some(Value::String(n)) if orbecore_record::Plane::named(n.trim()).is_some() => {
             if let Some(f) = s.doc.find_feature(n.trim())
                 && matches!(f.kind, FeatureKind::ConstructionPlane { .. })
             {
@@ -4321,7 +4321,7 @@ pub(super) fn plane_param_named(s: &Session, v: Option<&Value>, cmd: &str, key: 
             let at = |e: &str| s.doc.eval(e, Kind::Length).unwrap_or(0.0);
             let here = Vec3::new(at(&origin[0]), at(&origin[1]), at(&origin[2]));
             let plane = explicit_plane(o, here).ok_or_else(|| bad(cmd, format!("`{key}` needs x_dir and y_dir, or normal")))?;
-            if origin.iter().all(|e| solidcraft_doc::expr::is_literal(e)) {
+            if origin.iter().all(|e| orbe_doc::expr::is_literal(e)) {
                 return Ok(PlaneRef::Custom { plane });
             }
             Ok(PlaneRef::Placed { origin, x_dir: plane.x, y_dir: plane.y })
@@ -4331,7 +4331,7 @@ pub(super) fn plane_param_named(s: &Session, v: Option<&Value>, cmd: &str, key: 
 }
 
 fn plane_offset(s: &mut Session, p: &Value) -> Result<Value> {
-    use solidcraft_doc::PlaneRef;
+    use orbe_doc::PlaneRef;
     let cmd = "construct.plane.offset";
     // Through a point, or at a distance along the base's normal.
     let through = match p.get("through").filter(|t| !t.is_null()) {
@@ -4358,9 +4358,9 @@ fn plane_offset(s: &mut Session, p: &Value) -> Result<Value> {
         let mut plane = offset(base);
         if let PlaneRef::ThroughPoint { point, .. } = &mut plane {
             // The captured face is local already; only the separately picked point is world geometry.
-            let mut kind = FeatureKind::ConstructionPoint { def: solidcraft_doc::construct::PointDef::At { point: (**point).clone() } };
+            let mut kind = FeatureKind::ConstructionPoint { def: orbe_doc::construct::PointDef::At { point: (**point).clone() } };
             super::component::to_active_frame(s, &mut kind);
-            if let FeatureKind::ConstructionPoint { def: solidcraft_doc::construct::PointDef::At { point: local } } = kind {
+            if let FeatureKind::ConstructionPoint { def: orbe_doc::construct::PointDef::At { point: local } } = kind {
                 **point = local;
             }
         }
@@ -4375,14 +4375,14 @@ fn plane_angle(s: &mut Session, p: &Value) -> Result<Value> {
     // The plane follows the edge, face or construction axis it turns about, or the length
     // expressions of an `{origin, dir}` axis's origin.
     let (axis_origin, axis_dir, line, axis_feature) = axis_line_exprs(s, p, cmd)?;
-    let line = line.or_else(|| axis_feature.map(|name| solidcraft_doc::construct::GeoRef::Axis { name }));
+    let line = line.or_else(|| axis_feature.map(|name| orbe_doc::construct::GeoRef::Axis { name }));
     let angle = req_expr(cmd, p, "angle")?;
     check_expr(s, &angle, Kind::Angle, cmd, "angle")?;
     let line = line.map(Box::new);
     let direction_only = crate::params::bool_(p, "direction_only").unwrap_or(false);
     // With `direction_only` the plane turns about the pivot and never reads the origin, so a
     // parameter in it would only block deleting that parameter.
-    if direction_only && line.is_none() && axis_origin.iter().any(|c| !solidcraft_doc::expr::references(c.as_str()).is_empty()) {
+    if direction_only && line.is_none() && axis_origin.iter().any(|c| !orbe_doc::expr::references(c.as_str()).is_empty()) {
         return Err(bad(cmd, "`axis.origin` is not used with `direction_only`: true, so it can't refer to parameters; give `pivot` instead"));
     }
     let pivot = match p.get("pivot").filter(|t| !t.is_null()) {
@@ -4390,7 +4390,7 @@ fn plane_angle(s: &mut Session, p: &Value) -> Result<Value> {
         Some(t) => Some(Box::new(super::construct::geo(s, Some(t), cmd, "pivot")?)),
         None => None,
     };
-    let at_angle = |base: solidcraft_doc::PlaneRef| solidcraft_doc::PlaneRef::AtAngle {
+    let at_angle = |base: orbe_doc::PlaneRef| orbe_doc::PlaneRef::AtAngle {
         base: Box::new(base),
         axis_origin: axis_origin.clone(),
         axis_dir,
@@ -4414,7 +4414,7 @@ fn split_face(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "solid.split_face";
     let faces = face_points(s, p, cmd)?;
     let picked = faces_body(s, p, &faces);
-    let xy = || solidcraft_doc::PlaneRef::Origin { name: "XY".into() };
+    let xy = || orbe_doc::PlaneRef::Origin { name: "XY".into() };
     let kind = if let Some(t) = p.get("tool").filter(|t| !t.is_null()) {
         let tb = t.get("body").and_then(Value::as_str).ok_or_else(|| bad(cmd, "`tool.body` must name a body"))?.to_string();
         let point = t.get("point").and_then(crate::params::vec3).ok_or_else(|| bad(cmd, "`tool.point` must be [x, y, z] on the tool face"))?;
@@ -4422,7 +4422,7 @@ fn split_face(s: &mut Session, p: &Value) -> Result<Value> {
             faces: faces.into_iter().map(FacePick).collect(),
             body: picked.body.clone().map(BodyName),
             plane: xy(),
-            tool: Some(solidcraft_doc::FaceAt { body: BodyName(tb), point: Position(point) }),
+            tool: Some(orbe_doc::FaceAt { body: BodyName(tb), point: Position(point) }),
             sketch: None,
             loops: false,
         }
@@ -4471,19 +4471,19 @@ fn split_body(s: &mut Session, p: &Value) -> Result<Value> {
         if st.sketch(sketch).is_none() {
             return Err(bad(cmd, format!("no sketch {sketch}")));
         }
-        solidcraft_doc::sketch_line_plane(&st, sketch, &line).map_err(|e| bad(cmd, e.to_string()))?;
+        orbe_doc::sketch_line_plane(&st, sketch, &line).map_err(|e| bad(cmd, e.to_string()))?;
         return add_feature(
             s,
             p,
             FeatureKind::Split {
                 body: BodyName(body),
-                plane: solidcraft_doc::PlaneRef::Origin { name: "XY".into() },
+                plane: orbe_doc::PlaneRef::Origin { name: "XY".into() },
                 tool: None,
                 tool_plane: false,
                 tool_sheet: SplitSheet::Extended,
                 tool_faces: Vec::new(),
                 tool_bodies: Vec::new(),
-                sketch: Some(solidcraft_doc::SketchId(sketch)),
+                sketch: Some(orbe_doc::SketchId(sketch)),
                 line: Some(line),
             },
         );
@@ -4494,7 +4494,7 @@ fn split_body(s: &mut Session, p: &Value) -> Result<Value> {
         let point = t.get("point").and_then(crate::params::vec3).ok_or_else(|| bad(cmd, "`tool.point` must be [x, y, z] on the tool face"))?;
         let st = s.model.state();
         let tbody = st.body(&tb).ok_or_else(|| bad(cmd, format!("no body `{tb}`")))?;
-        if solidcraft_doc::appearance::face_index_at(tbody, point).is_none() {
+        if orbe_doc::appearance::face_index_at(tbody, point).is_none() {
             return Err(bad(cmd, "`tool.point` is not on a face of the tool body"));
         }
         let tool_plane = bool_(p, "tool_plane").unwrap_or(false);
@@ -4518,7 +4518,7 @@ fn split_body(s: &mut Session, p: &Value) -> Result<Value> {
                 let mut faces = Vec::with_capacity(points.len());
                 for q in points {
                     let q = crate::params::vec3(q).ok_or_else(|| bad(cmd, "`tool_faces` must be a list of points [x, y, z]"))?;
-                    if solidcraft_doc::appearance::face_index_at(tbody, q).is_none() {
+                    if orbe_doc::appearance::face_index_at(tbody, q).is_none() {
                         return Err(bad(cmd, "a `tool_faces` point is not on a face of the tool body"));
                     }
                     faces.push(Position(q));
@@ -4575,8 +4575,8 @@ fn split_body(s: &mut Session, p: &Value) -> Result<Value> {
             p,
             FeatureKind::Split {
                 body: BodyName(body),
-                plane: solidcraft_doc::PlaneRef::Origin { name: "XY".into() },
-                tool: Some(solidcraft_doc::FaceAt { body: BodyName(tb), point: Position(point) }),
+                plane: orbe_doc::PlaneRef::Origin { name: "XY".into() },
+                tool: Some(orbe_doc::FaceAt { body: BodyName(tb), point: Position(point) }),
                 tool_plane,
                 tool_sheet,
                 tool_faces,
@@ -4729,7 +4729,7 @@ fn head_recess(s: &Session, cmd: &str, p: &Value) -> Result<Option<HeadRecess>> 
         return Err(bad(cmd, format!("`head_gap` must be 0 to {dk} mm (the head's diameter), not {g}")));
     }
     let mm = |x: f64| format!("{} mm", (x * 1e6).round() / 1e6);
-    let plain = solidcraft_doc::expr::references(gap.as_str()).is_empty();
+    let plain = orbe_doc::expr::references(gap.as_str()).is_empty();
     let diameter = if plain { Expr::new(mm(dk + 2.0 * g)) } else { Expr::new(format!("{dk} mm + 2 * ({})", gap.as_str())) };
     Ok(Some(match countersunk {
         Some(_) => HeadRecess::Countersink(diameter),
@@ -4740,7 +4740,7 @@ fn head_recess(s: &Session, cmd: &str, p: &Value) -> Result<Option<HeadRecess>> 
 /// The pitches to try for a plain `M<d>` that has no ISO coarse pitch, `None` for anything else.
 fn fine_only_hint(t: &str) -> Option<String> {
     let diameter = t.trim().strip_prefix(['M', 'm']).and_then(|d| d.trim().parse::<f64>().ok());
-    diameter.and_then(solidcraft_doc::thread_forms::no_coarse_pitch)
+    diameter.and_then(orbe_doc::thread_forms::no_coarse_pitch)
 }
 
 /// Largest nominal diameter automatic thread sizing knows (the last ISO coarse size).
@@ -4748,14 +4748,14 @@ const LARGEST_COARSE: f64 = 56.0;
 
 /// The size the Thread dialog fills in for a cylinder past the coarse table (`M150x4` for a Ø150
 /// shaft), where automatic sizing has none to give. `None` for any other face.
-pub fn large_thread_size(st: &solidcraft_doc::ModelState, face: Vec3) -> Option<String> {
+pub fn large_thread_size(st: &orbe_doc::ModelState, face: Vec3) -> Option<String> {
     beyond_coarse_sizes(st, face)?.2.into_iter().next()
 }
 
 /// The refusal for automatic sizing on a cylinder too big for the coarse table (a Ø75 shaft):
 /// `None` when sizing finds a thread, or the cylinder is not past the table's end (the feature's
 /// own error then explains). It suggests sizes with a pitch to type, scaled to the diameter.
-fn beyond_coarse_range(st: &solidcraft_doc::ModelState, face: Vec3) -> Option<String> {
+fn beyond_coarse_range(st: &orbe_doc::ModelState, face: Vec3) -> Option<String> {
     let (dia, kind, sizes) = beyond_coarse_sizes(st, face)?;
     Some(format!(
         "a {dia:.2} mm {kind} is beyond the coarse thread range (up to M{LARGEST_COARSE}): type a size with its pitch, e.g. {}",
@@ -4765,13 +4765,13 @@ fn beyond_coarse_range(st: &solidcraft_doc::ModelState, face: Vec3) -> Option<St
 
 /// The diameter, kind (`cylinder` or `hole`) and sizes with a pitch for a cylinder past the coarse
 /// table, `None` when sizing finds a thread or the cylinder is not past the table's end.
-fn beyond_coarse_sizes(st: &solidcraft_doc::ModelState, face: Vec3) -> Option<(f64, &'static str, Vec<String>)> {
-    if solidcraft_doc::suggested_thread(st, face).is_ok() {
+fn beyond_coarse_sizes(st: &orbe_doc::ModelState, face: Vec3) -> Option<(f64, &'static str, Vec<String>)> {
+    if orbe_doc::suggested_thread(st, face).is_ok() {
         return None;
     }
-    let cyl = st.bodies.iter().filter_map(|b| solidcraft_doc::kernel::cylinder_face_at(&b.body, face)).min_by(|a, b| {
+    let cyl = st.bodies.iter().filter_map(|b| orbe_doc::kernel::cylinder_face_at(&b.body, face)).min_by(|a, b| {
         let dist =
-            |c: &solidcraft_doc::kernel::CylinderFace| ((face - c.axis_point - c.axis * (face - c.axis_point).dot(c.axis)).len() - c.radius).abs();
+            |c: &orbe_doc::kernel::CylinderFace| ((face - c.axis_point - c.axis * (face - c.axis_point).dot(c.axis)).len() - c.radius).abs();
         dist(a).total_cmp(&dist(b))
     })?;
     let dia = cyl.radius * 2.0;
@@ -4793,7 +4793,7 @@ fn hole(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// A hole: `solid.hole`'s, or the mounting hole of press-in hardware (`sheet.hardware`, #17752),
 /// which names its `hardware` and has no thread of its own.
-pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware: Option<solidcraft_doc::Hardware>) -> Result<Value> {
+pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware: Option<orbe_doc::Hardware>) -> Result<Value> {
     // At sketch points: the holes go perpendicular to the sketch and follow its points.
     let points = match (p.get("sketch"), p.get("points"), p.get("position")) {
         (Some(_), Some(_), _) | (Some(_), None, None) => {
@@ -4821,32 +4821,32 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
             if single && (ids.len() != 1 || flip) {
                 return Err(bad(cmd, "a `single` hole takes one sketch point and no `flip`"));
             }
-            Some((solidcraft_doc::SketchPoints { sketch: SketchId(sketch), ids, flip, single, legacy_face_roles: false }, first, -n))
+            Some((orbe_doc::SketchPoints { sketch: SketchId(sketch), ids, flip, single, legacy_face_roles: false }, first, -n))
         }
         _ => None,
     };
     let thread = str_(p, "thread").map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
     let hand = match str_(p, "hand") {
-        None | Some("right") => solidcraft_doc::thread_forms::ThreadHand::Right,
-        Some("left") => solidcraft_doc::thread_forms::ThreadHand::Left,
+        None | Some("right") => orbe_doc::thread_forms::ThreadHand::Right,
+        Some("left") => orbe_doc::thread_forms::ThreadHand::Left,
         Some(h) => return Err(bad(cmd, format!("unknown hand `{h}` (right or left)"))),
     };
-    if thread.is_none() && hand != solidcraft_doc::thread_forms::ThreadHand::Right {
+    if thread.is_none() && hand != orbe_doc::thread_forms::ThreadHand::Right {
         return Err(bad(cmd, "`hand` needs `thread` (a tapped hole)"));
     }
     if let Some(t) = &thread
-        && solidcraft_doc::parse_tapped_thread(t).is_none()
+        && orbe_doc::parse_tapped_thread(t).is_none()
     {
         return Err(bad(
             cmd,
             fine_only_hint(t)
-                .or_else(|| solidcraft_doc::untabulated_taper_tap(t))
+                .or_else(|| orbe_doc::untabulated_taper_tap(t))
                 .unwrap_or_else(|| format!("unknown tapped thread `{t}` (ISO metric or a catalogued UNC/UNF, G, Rp, Rc or NPT size)")),
         ));
     }
     // The tolerance class the thread's standard gives (#16336): checked here, saved as written.
     let thread_class = str_(p, "thread_class").map(|c| c.trim().to_string()).filter(|c| !c.is_empty());
-    match (&thread_class, thread.as_deref().and_then(solidcraft_doc::parse_tapped_thread)) {
+    match (&thread_class, thread.as_deref().and_then(orbe_doc::parse_tapped_thread)) {
         (None, _) => {}
         (Some(_), None) => return Err(bad(cmd, "`thread_class` needs `thread` (a tapped hole)")),
         (Some(class), Some(tapped)) => tapped.check_class(class).map_err(|e| bad(cmd, e))?,
@@ -4875,7 +4875,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
     }
     // A position given as length expressions (#1678), say `["leg_h*0.4", "width/2", "t"]`: kept,
     // so the hole follows the parameters; drilled where they evaluate now.
-    let at: Option<solidcraft_doc::PointExpr> = match p.get("position").and_then(Value::as_array) {
+    let at: Option<orbe_doc::PointExpr> = match p.get("position").and_then(Value::as_array) {
         Some(a) if points.is_none() && a.len() == 3 && a.iter().any(Value::is_string) => {
             let mut coords = Vec::with_capacity(3);
             for v in a {
@@ -4885,16 +4885,16 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
                     _ => return Err(bad(cmd, "`position` must be [x, y, z]: numbers or length expressions")),
                 };
                 check_expr(s, &e, Kind::Length, cmd, "position")?;
-                coords.push(solidcraft_doc::Expr::new(e));
+                coords.push(orbe_doc::Expr::new(e));
             }
-            let [x, y, z]: [solidcraft_doc::Expr; 3] = coords.try_into().map_err(|_| bad(cmd, "`position` must be [x, y, z]"))?;
+            let [x, y, z]: [orbe_doc::Expr; 3] = coords.try_into().map_err(|_| bad(cmd, "`position` must be [x, y, z]"))?;
             Some([x, y, z])
         }
         _ => None,
     };
     let at_value = match &at {
         Some([x, y, z]) => {
-            let c = |e: &solidcraft_doc::Expr| s.doc.eval(e, Kind::Length).map_err(|e| bad(cmd, format!("`position`: {e}")));
+            let c = |e: &orbe_doc::Expr| s.doc.eval(e, Kind::Length).map_err(|e| bad(cmd, format!("`position`: {e}")));
             Some(Vec3::new(c(x)?, c(y)?, c(z)?)).filter(|v| v.is_finite())
         }
         None => None,
@@ -4931,7 +4931,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
         None => None,
     };
     let (direction_exprs, direction) = match (supplied_direction, &points) {
-        (None, Some((sp, _, d))) if !sp.single => (solidcraft_doc::dir_expr(*d), *d),
+        (None, Some((sp, _, d))) if !sp.single => (orbe_doc::dir_expr(*d), *d),
         (d, _) => match d {
             Some(d) => d,
             None => {
@@ -4949,8 +4949,8 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
                     _ => &named,
                 };
                 let st = s.model.state();
-                let d = solidcraft_doc::hole_direction_at(&st, position, scope).ok_or_else(|| bad(cmd, "no face at `position`; give `direction`"))?;
-                (solidcraft_doc::dir_expr(d), d)
+                let d = orbe_doc::hole_direction_at(&st, position, scope).ok_or_else(|| bad(cmd, "no face at `position`; give `direction`"))?;
+                (orbe_doc::dir_expr(d), d)
             }
         },
     };
@@ -4975,7 +4975,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
             Expr::new(format!("{d} mm"))
         }
         (None, Some(t), None) => {
-            let size = solidcraft_doc::parse_tapped_thread(t).ok_or_else(|| bad(cmd, "thread"))?;
+            let size = orbe_doc::parse_tapped_thread(t).ok_or_else(|| bad(cmd, "thread"))?;
             Expr::new(format!("{} mm", size.tap_drill))
         }
         (None, None, None) => return Err(bad(cmd, "needs `diameter`, `thread` (a tapped hole) or `clearance` (a bolt size)")),
@@ -4984,7 +4984,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
     // A tapped hole drilled to another size than the tap maker's: from the thread's minor
     // diameter to 5% over that drill.
     if let (Some(t), Some(_)) = (&thread, expr(p, "diameter"))
-        && let Some(size) = solidcraft_doc::parse_tapped_thread(t)
+        && let Some(size) = orbe_doc::parse_tapped_thread(t)
     {
         let given = s.doc.eval(&diameter, Kind::Length).map_err(|e| bad(cmd, format!("`diameter`: {e}")))?;
         size.check_drill(given).map_err(|e| bad(cmd, e))?;
@@ -5022,10 +5022,10 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
     }
     let kind = match str_(p, "type").unwrap_or(head_type.unwrap_or("simple")) {
         "simple" => match expr(p, "tip_angle") {
-            Some(t) if depth.is_some() => solidcraft_doc::HoleKind::Drilled { tip_angle: t },
-            _ => solidcraft_doc::HoleKind::Simple,
+            Some(t) if depth.is_some() => orbe_doc::HoleKind::Drilled { tip_angle: t },
+            _ => orbe_doc::HoleKind::Simple,
         },
-        "drilled" => solidcraft_doc::HoleKind::Drilled { tip_angle: expr(p, "tip_angle").unwrap_or_else(|| "118 deg".into()) },
+        "drilled" => orbe_doc::HoleKind::Drilled { tip_angle: expr(p, "tip_angle").unwrap_or_else(|| "118 deg".into()) },
         "counterbore" => {
             // Sized to the screw's head unless given; a value given, even a bad one, is checked.
             let given = |k: &str| !matches!(p.get(k), None | Some(Value::Null));
@@ -5035,9 +5035,9 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
                 }
                 _ => (get("cb_diameter")?, get("cb_depth")?),
             };
-            solidcraft_doc::HoleKind::Counterbore { cb_diameter, cb_depth, tip_angle: expr(p, "tip_angle"), bridge: bridge.clone() }
+            orbe_doc::HoleKind::Counterbore { cb_diameter, cb_depth, tip_angle: expr(p, "tip_angle"), bridge: bridge.clone() }
         }
-        "countersink" => solidcraft_doc::HoleKind::Countersink {
+        "countersink" => orbe_doc::HoleKind::Countersink {
             // Sized to the screw's head unless given; a value given, even a bad one, is checked.
             cs_diameter: match &head {
                 Some(HeadRecess::Countersink(d)) if matches!(p.get("cs_diameter"), None | Some(Value::Null)) => d.clone(),
@@ -5054,7 +5054,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
         other => return Err(bad(cmd, format!("unknown hole type `{other}`"))),
     };
     match (&kind, &bridge) {
-        (solidcraft_doc::HoleKind::Counterbore { .. }, Some(b)) => check_expr(s, b, Kind::Length, cmd, "bridge")?,
+        (orbe_doc::HoleKind::Counterbore { .. }, Some(b)) => check_expr(s, b, Kind::Length, cmd, "bridge")?,
         (_, Some(_)) => return Err(bad(cmd, "`bridge` needs `type: counterbore`")),
         _ => {}
     }
@@ -5123,16 +5123,16 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
 
 /// A thread's runout parameter: a length, `standard` (ISO 3508's 2.5 P) or `short` (1.25 P);
 /// none or 0: no runout.
-fn runout_param(s: &Session, p: &Value, cmd: &str, key: &str) -> Result<Option<solidcraft_doc::ThreadRunout>> {
+fn runout_param(s: &Session, p: &Value, cmd: &str, key: &str) -> Result<Option<orbe_doc::ThreadRunout>> {
     Ok(match p.get(key) {
         None | Some(Value::Null) => None,
-        Some(Value::String(t)) if t == "standard" => Some(solidcraft_doc::ThreadRunout::Standard),
-        Some(Value::String(t)) if t == "short" => Some(solidcraft_doc::ThreadRunout::Short),
+        Some(Value::String(t)) if t == "standard" => Some(orbe_doc::ThreadRunout::Standard),
+        Some(Value::String(t)) if t == "short" => Some(orbe_doc::ThreadRunout::Short),
         Some(Value::Number(n)) if n.as_f64() == Some(0.0) => None,
         Some(_) => {
             let e = expr(p, key).ok_or_else(|| bad(cmd, format!("`{key}` must be a length, \"standard\" or \"short\"")))?;
             check_expr(s, &e, Kind::Length, cmd, key)?;
-            Some(solidcraft_doc::ThreadRunout::Length { length: e })
+            Some(orbe_doc::ThreadRunout::Length { length: e })
         }
     })
 }
@@ -5140,16 +5140,16 @@ fn runout_param(s: &Session, p: &Value, cmd: &str, key: &str) -> Result<Option<s
 /// Where reference edges (#37) put a hole's (or a cylinder's) centre picked at `at` on a flat
 /// face, `dir` into it: at their distances from the edges, which must be straight edges at the
 /// given points, and cross.
-fn referenced_centre(s: &Session, cmd: &str, references: &[solidcraft_doc::HoleReference], at: Vec3, dir: Vec3) -> Result<Vec3> {
+fn referenced_centre(s: &Session, cmd: &str, references: &[orbe_doc::HoleReference], at: Vec3, dir: Vec3) -> Result<Vec3> {
     let st = s.model.state();
     let mut distances = Vec::with_capacity(references.len());
     for r in references {
         distances.push(s.doc.eval(&r.distance, Kind::Length).map_err(|e| bad(cmd, format!("`references`: {e}")))?);
     }
     let edges: Vec<(Vec3, Option<&str>)> = references.iter().map(|r| (r.edge.0, None)).collect();
-    let frame = solidcraft_doc::hole_reference::reference_frame(&st, at, dir, &edges, true).map_err(|e| bad(cmd, e.to_string()))?;
+    let frame = orbe_doc::hole_reference::reference_frame(&st, at, dir, &edges, true).map_err(|e| bad(cmd, e.to_string()))?;
     let centre = frame.place(at, &distances).map_err(|e| bad(cmd, e.to_string()))?;
-    if !solidcraft_doc::hole_reference::on_reference_face(&st, &frame, centre) {
+    if !orbe_doc::hole_reference::on_reference_face(&st, &frame, centre) {
         let what = if cmd == "solid.cylinder" { "cylinder's base" } else { "hole's centre" };
         return Err(bad(cmd, format!("the reference distances put the {what} off its face")));
     }
@@ -5158,10 +5158,10 @@ fn referenced_centre(s: &Session, cmd: &str, references: &[solidcraft_doc::HoleR
 
 /// A hole's reference edges (#37): `references: [{edge: [x, y, z], distance: expr}]`, at most
 /// two, each distance a length.
-fn hole_reference_params(s: &Session, p: &Value, cmd: &str) -> Result<Vec<solidcraft_doc::HoleReference>> {
+fn hole_reference_params(s: &Session, p: &Value, cmd: &str) -> Result<Vec<orbe_doc::HoleReference>> {
     let Some(v) = p.get("references") else { return Ok(Vec::new()) };
     let list = v.as_array().ok_or_else(|| bad(cmd, "`references` must be a list of {edge: [x, y, z], distance}"))?;
-    let most = solidcraft_doc::hole_reference::MAX_HOLE_REFERENCES;
+    let most = orbe_doc::hole_reference::MAX_HOLE_REFERENCES;
     if list.len() > most {
         return Err(bad(cmd, format!("a hole takes at most {most} `references`")));
     }
@@ -5173,7 +5173,7 @@ fn hole_reference_params(s: &Session, p: &Value, cmd: &str) -> Result<Vec<solidc
             .ok_or_else(|| bad(cmd, format!("`references[{i}].edge` must be a point [x, y, z] on a straight edge of the face")))?;
         let distance = expr(r, "distance").ok_or_else(|| bad(cmd, format!("`references[{i}].distance` {}", expr_problem(r.get("distance")))))?;
         check_expr(s, &distance, Kind::Length, cmd, "references")?;
-        out.push(solidcraft_doc::HoleReference { edge: Position(edge), distance });
+        out.push(orbe_doc::HoleReference { edge: Position(edge), distance });
     }
     Ok(out)
 }
@@ -5208,16 +5208,16 @@ fn hidden_body_picked_at(s: &Session, p: Vec3, shown: &[String]) -> Option<Strin
 
 /// The body, among those `keep` takes, with the face nearest `p` within its pick tolerance.
 fn body_with_face_at(
-    st: &solidcraft_doc::ModelState,
+    st: &orbe_doc::ModelState,
     p: Vec3,
-    keep: impl Fn(&solidcraft_doc::ModelBody) -> bool,
-) -> Option<&solidcraft_doc::ModelBody> {
+    keep: impl Fn(&orbe_doc::ModelBody) -> bool,
+) -> Option<&orbe_doc::ModelBody> {
     st.bodies
         .iter()
         .filter(|b| !b.body.is_mesh() && keep(b))
         .filter_map(|b| {
-            let (d, _) = solidcraft_doc::appearance::nearest_face(b, p)?;
-            (d <= solidcraft_doc::appearance::pick_tolerance(b)).then_some((d, b))
+            let (d, _) = orbe_doc::appearance::nearest_face(b, p)?;
+            (d <= orbe_doc::appearance::pick_tolerance(b)).then_some((d, b))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, b)| b)
@@ -5235,23 +5235,23 @@ fn sketch_hole_points(s: &Session, sketch: u64) -> Vec<String> {
         .curves
         .iter()
         .filter_map(|c| match &c.kind {
-            solidcraft_sketch::CurveKind::Circle { c, .. } => Some(*c),
+            orbe_sketch::CurveKind::Circle { c, .. } => Some(*c),
             _ => None,
         })
         .collect();
     for c in &ss.sketch.curves {
         match &c.kind {
-            solidcraft_sketch::CurveKind::Circle { .. } => {}
-            solidcraft_sketch::CurveKind::Arc { c, a, b } => {
+            orbe_sketch::CurveKind::Circle { .. } => {}
+            orbe_sketch::CurveKind::Arc { c, a, b } => {
                 ends.extend([*a, *b]);
                 if !circle_centres.contains(c) {
                     ends.push(*c);
                 }
             }
-            solidcraft_sketch::CurveKind::Line { a, b } => ends.extend([*a, *b]),
-            solidcraft_sketch::CurveKind::Ellipse { m, .. } => ends.push(*m),
-            solidcraft_sketch::CurveKind::Spline { pts, .. } => ends.extend(pts.iter().copied()),
-            solidcraft_sketch::CurveKind::Conic { a, b, apex, .. } => ends.extend([*a, *b, *apex]),
+            orbe_sketch::CurveKind::Line { a, b } => ends.extend([*a, *b]),
+            orbe_sketch::CurveKind::Ellipse { m, .. } => ends.push(*m),
+            orbe_sketch::CurveKind::Spline { pts, .. } => ends.extend(pts.iter().copied()),
+            orbe_sketch::CurveKind::Conic { a, b, apex, .. } => ends.extend([*a, *b, *apex]),
         }
     }
     // A construction rectangle's centre sits at the midpoint of its construction diagonal: it is
@@ -5259,19 +5259,19 @@ fn sketch_hole_points(s: &Session, sketch: u64) -> Vec<String> {
     // closes a rectangle: each of its ends has exactly two other lines, the four reach the same two
     // corners, and every line at any of the four corners (the edges and both diagonals) is
     // construction.
-    let lines: Vec<(&solidcraft_sketch::Curve, [usize; 2])> = ss
+    let lines: Vec<(&orbe_sketch::Curve, [usize; 2])> = ss
         .sketch
         .curves
         .iter()
         .filter_map(|c| match &c.kind {
-            solidcraft_sketch::CurveKind::Line { a, b } => Some((c, [*a, *b])),
+            orbe_sketch::CurveKind::Line { a, b } => Some((c, [*a, *b])),
             _ => None,
         })
         .collect();
     let at = |v: usize| lines.iter().filter(move |(_, e)| e.contains(&v));
     let construction_rectangle_centre = |l: usize| -> bool {
         let Some(diag) = ss.sketch.curves.get(l) else { return false };
-        let solidcraft_sketch::CurveKind::Line { a, b } = &diag.kind else { return false };
+        let orbe_sketch::CurveKind::Line { a, b } = &diag.kind else { return false };
         let (a, b) = (*a, *b);
         let far = |v: usize| -> Vec<usize> {
             let mut f: Vec<usize> = at(v).filter(|(_, e)| *e != [a, b] && *e != [b, a]).map(|(_, e)| if e[0] == v { e[1] } else { e[0] }).collect();
@@ -5282,7 +5282,7 @@ fn sketch_hole_points(s: &Session, sketch: u64) -> Vec<String> {
         fa.len() == 2 && fa == fb && !fa.contains(&a) && !fa.contains(&b) && [a, b, fa[0], fa[1]].iter().all(|&v| at(v).all(|(c, _)| c.construction))
     };
     for con in &ss.sketch.constraints {
-        if let solidcraft_sketch::ConstraintKind::Midpoint { p, l } = &con.kind
+        if let orbe_sketch::ConstraintKind::Midpoint { p, l } = &con.kind
             && construction_rectangle_centre(*l)
         {
             ends.push(*p);
@@ -5436,7 +5436,7 @@ fn sweep(s: &mut Session, p: &Value) -> Result<Value> {
 /// a chain of sketch curves (`path_sketch` and `path`, whose entries may name the sketch each
 /// curve is in). The body's edges are a point on each edge of the chain; the path runs from the
 /// end nearest the profile.
-pub(super) fn sweep_path(s: &Session, p: &Value, cmd: &str) -> Result<(u64, Vec<solidcraft_doc::PathEntry>, Option<BodyName>, Vec<Position>)> {
+pub(super) fn sweep_path(s: &Session, p: &Value, cmd: &str) -> Result<(u64, Vec<orbe_doc::PathEntry>, Option<BodyName>, Vec<Position>)> {
     if p.get("path_body").is_some_and(|b| !b.is_null()) {
         let body = str_(p, "path_body").ok_or_else(|| bad(cmd, "`path_body` must be a body name"))?;
         if s.model.state().body(body).is_none() {
@@ -5461,12 +5461,12 @@ pub(super) fn sweep_path(s: &Session, p: &Value, cmd: &str) -> Result<(u64, Vec<
     let path = path
         .iter()
         .map(|e| match e {
-            Value::String(id) => Ok(solidcraft_doc::PathEntry::OfPathSketch(id.clone())),
+            Value::String(id) => Ok(orbe_doc::PathEntry::OfPathSketch(id.clone())),
             Value::Object(o) => {
                 let curve =
                     o.get("curve").and_then(Value::as_str).ok_or_else(|| bad(cmd, "each `path` entry must be a curve id or {sketch, curve}"))?;
                 let sketch = sketch_id(s, o.get("sketch"), cmd, "path curve's sketch")?;
-                Ok(solidcraft_doc::PathEntry::OfSketch { sketch: solidcraft_doc::SketchId(sketch), curve: curve.to_string() })
+                Ok(orbe_doc::PathEntry::OfSketch { sketch: orbe_doc::SketchId(sketch), curve: curve.to_string() })
             }
             _ => Err(bad(cmd, "each `path` entry must be a curve id or {sketch, curve}")),
         })
@@ -5481,9 +5481,9 @@ fn one_sketch_path(s: &Session, p: &Value, cmd: &str) -> Result<(u64, Vec<String
     let path = path
         .into_iter()
         .map(|e| match e {
-            solidcraft_doc::PathEntry::OfPathSketch(id) => Ok(id),
-            solidcraft_doc::PathEntry::OfSketch { sketch, curve } if sketch.0 == path_sketch => Ok(curve),
-            solidcraft_doc::PathEntry::OfSketch { .. } => Err(bad(cmd, "the path's curves must all be in `path_sketch`")),
+            orbe_doc::PathEntry::OfPathSketch(id) => Ok(id),
+            orbe_doc::PathEntry::OfSketch { sketch, curve } if sketch.0 == path_sketch => Ok(curve),
+            orbe_doc::PathEntry::OfSketch { .. } => Err(bad(cmd, "the path's curves must all be in `path_sketch`")),
         })
         .collect::<Result<Vec<_>>>()?;
     Ok((path_sketch, path, path_body, path_edges))
@@ -5510,7 +5510,7 @@ pub(super) fn sweep_options(s: &Session, p: &Value, cmd: &str) -> Result<(SweepO
         Some(_) => {
             let t = expr(p, "twist").ok_or_else(|| bad(cmd, "`twist` must be an angle or an expression"))?;
             let v = s.doc.eval(&t, Kind::Angle).map_err(|e| bad(cmd, format!("twist: {e}")))?;
-            if !(v.is_finite() && v.abs() <= solidcraft_kernel::SweepControl::MAX_TWIST) {
+            if !(v.is_finite() && v.abs() <= orbe_kernel::SweepControl::MAX_TWIST) {
                 return Err(bad(cmd, "`twist` must be within four turns (1440 deg)"));
             }
             Some(t)
@@ -5521,7 +5521,7 @@ pub(super) fn sweep_options(s: &Session, p: &Value, cmd: &str) -> Result<(SweepO
         Some(_) => {
             let k = req_expr(cmd, p, "scale")?;
             let v = s.doc.eval(&k, Kind::Unitless).map_err(|e| bad(cmd, format!("scale: {e}")))?;
-            let range = solidcraft_kernel::SweepControl::MIN_SCALE..=solidcraft_kernel::SweepControl::MAX_SCALE;
+            let range = orbe_kernel::SweepControl::MIN_SCALE..=orbe_kernel::SweepControl::MAX_SCALE;
             if !(v.is_finite() && range.contains(&v)) {
                 return Err(bad(cmd, "`scale` (the end scale) must be between 0.01 and 100"));
             }
@@ -5578,7 +5578,7 @@ pub(super) fn guide_rails(s: &Session, p: &Value, cmd: &str, what: &str, default
         Some(_) => return Err(bad(cmd, "`rails` must list guide rails: [{sketch, curves: [ids]}]")),
     };
     if what == "loft" {
-        let most = solidcraft_kernel::MAX_LOFT_RAILS;
+        let most = orbe_kernel::MAX_LOFT_RAILS;
         if !(1..=most).contains(&given.len()) {
             return Err(bad(cmd, format!("a loft takes 1…{most} guide rails")));
         }
@@ -5626,14 +5626,14 @@ fn loft(s: &mut Session, p: &Value) -> Result<Value> {
             if !st.sketch(sketch).is_some_and(|ss| ss.sketch.points.iter().any(|q| q.id == pt)) {
                 return Err(bad(cmd, format!("no point `{pt}` in the section's sketch")));
             }
-            sections.push(solidcraft_doc::LoftSection {
+            sections.push(orbe_doc::LoftSection {
                 sketch: SketchId(sketch),
-                profiles: solidcraft_doc::ProfileSel::All,
+                profiles: orbe_doc::ProfileSel::All,
                 point: Some(pt.to_string()),
             });
             continue;
         }
-        sections.push(solidcraft_doc::LoftSection { sketch: SketchId(sketch), profiles: profiles_or_default(s, sec, sketch, cmd)?, point: None });
+        sections.push(orbe_doc::LoftSection { sketch: SketchId(sketch), profiles: profiles_or_default(s, sec, sketch, cmd)?, point: None });
     }
     let (rails, rail_fit) = guide_rails(s, p, cmd, "loft", None)?;
     let operation = operation(p, cmd)?;
@@ -5691,7 +5691,7 @@ fn thread(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "`single_face_selection` requires exactly one body-qualified entry in `faces`"));
     }
     let state = s.model.state();
-    let mut target_bodies: Vec<solidcraft_doc::BodyName> = Vec::new();
+    let mut target_bodies: Vec<orbe_doc::BodyName> = Vec::new();
     let mut owner = None;
     if grouped {
         for value in p.get("faces").and_then(Value::as_array).into_iter().flatten() {
@@ -5712,7 +5712,7 @@ fn thread(s: &mut Session, p: &Value) -> Result<Value> {
             target_bodies.push(body.name.clone().into());
         }
     }
-    use solidcraft_doc::thread_forms::{SteepFlank, ThreadForm, ThreadHand, ThreadTip};
+    use orbe_doc::thread_forms::{SteepFlank, ThreadForm, ThreadHand, ThreadTip};
     let designation = str_(p, "designation").map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
     // Resolve and store the form at creation or redefinition, including an inferred Unified
     // designation. Evaluation must not reinterpret an older Thread that saved no form.
@@ -5782,8 +5782,8 @@ fn thread(s: &mut Session, p: &Value) -> Result<Value> {
     let up_to = match p.get("up_to") {
         None | Some(Value::Null) => None,
         Some(v) => Some(match vec3(v) {
-            Some(q) => solidcraft_doc::ThreadLimit::Face(FacePick(q)),
-            None => solidcraft_doc::ThreadLimit::Plane(plane_param(s, Some(v), cmd)?),
+            Some(q) => orbe_doc::ThreadLimit::Face(FacePick(q)),
+            None => orbe_doc::ThreadLimit::Plane(plane_param(s, Some(v), cmd)?),
         }),
     };
     match (str_(p, "extent"), &length, &up_to) {
@@ -5806,7 +5806,7 @@ fn thread(s: &mut Session, p: &Value) -> Result<Value> {
             let scoped;
             let input = if let Some(body) = target_bodies.get(index) {
                 scoped = {
-                    let mut input = solidcraft_doc::ModelState::default();
+                    let mut input = orbe_doc::ModelState::default();
                     input.bodies = state.bodies.iter().filter(|b| b.name == body.as_ref()).cloned().collect();
                     input
                 };
@@ -5961,8 +5961,8 @@ fn scale(s: &mut Session, p: &Value) -> Result<Value> {
     let about = match p.get("about") {
         None | Some(Value::Null) => None,
         Some(_) if p.get("origin").is_some_and(|o| !o.is_null()) => return Err(bad(cmd, "give `origin` or `about`, not both")),
-        Some(Value::String(c)) if c == "centre" || c == "center" => Some(solidcraft_doc::ScaleAbout::Centre),
-        Some(v) => Some(solidcraft_doc::ScaleAbout::Pick { at: super::construct::geo(s, Some(v), cmd, "about")? }),
+        Some(Value::String(c)) if c == "centre" || c == "center" => Some(orbe_doc::ScaleAbout::Centre),
+        Some(v) => Some(orbe_doc::ScaleAbout::Pick { at: super::construct::geo(s, Some(v), cmd, "about")? }),
     };
     add_feature(s, p, FeatureKind::Scale { bodies: bodies.into_iter().map(BodyName).collect(), origin: Position(origin), about, factor, factors })
 }
@@ -6074,7 +6074,7 @@ mod thin_extrude_tests;
 #[path = "extrude_convention_tests.rs"]
 mod extrude_convention_tests;
 /// `solid.fillet corner?: rolling|g2`: the default keeps the rolling ball's sphere corner, `g2`
-/// sets the corner back and fills it with the G2 patch (`solidcraft_kernel::fillet_g2_corners`),
+/// sets the corner back and fills it with the G2 patch (`orbe_kernel::fillet_g2_corners`),
 /// with `setbacks` naming its distance, and an unknown word is refused.
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -6107,19 +6107,19 @@ mod corner_tests {
         let ball = default.world_state().unwrap().body("B").unwrap().body.clone();
         let same = rolling.world_state().unwrap().body("B").unwrap().body.clone();
         // `corner: rolling` is the default: the same body, to the last bit of its area.
-        assert_eq!(solidcraft_kernel::measure(&ball).unwrap().area, solidcraft_kernel::measure(&same).unwrap().area);
-        assert!(solidcraft_kernel::measure(&ball).unwrap().volume > 7000.0);
+        assert_eq!(orbe_kernel::measure(&ball).unwrap().area, orbe_kernel::measure(&same).unwrap().area);
+        assert!(orbe_kernel::measure(&ball).unwrap().volume > 7000.0);
         // `corner: g2`: the corner set back (1.5 r by default, or as `setbacks` says) and filled
         // with the G2 patch: one closed solid of the box's faces, the rounds and the patch, a
         // little fuller than the ball's corner (its patch spans the setback, not the ball).
-        let ball_volume = solidcraft_kernel::measure(&ball).unwrap().volume;
+        let ball_volume = orbe_kernel::measure(&ball).unwrap().volume;
         for setbacks in [json!([]), json!([{"vertex": [0, 0, 0], "distance": 7}])] {
             let mut s = Session::default();
             run(&mut s, "solid.box", &json!({"length": 20, "width": 20, "height": 20, "body_name": "B"}));
             run(&mut s, "solid.fillet", &json!({"edges": [[10, 0, 0], [0, 10, 0], [0, 0, 10]], "radius": 4, "corner": "g2", "setbacks": setbacks}));
             let body = s.world_state().unwrap().body("B").unwrap().body.clone();
             assert!(body.validity().is_empty(), "{:?}", body.validity());
-            let m = solidcraft_kernel::measure(&body).unwrap();
+            let m = orbe_kernel::measure(&body).unwrap();
             eprintln!("corner g2, setbacks {setbacks}: {} faces, volume {:.4} (ball {:.4})", m.faces, m.volume, ball_volume);
             assert_eq!(m.faces, 10);
             assert!((m.volume - ball_volume).abs() < 1e-3 * ball_volume, "{} vs {}", m.volume, ball_volume);
@@ -6173,7 +6173,7 @@ mod corner_tests {
             assert_eq!(reply["warning"], json!(null), "{reply}");
             let body = s.world_state().unwrap().body("B").unwrap().body.clone();
             assert!(body.validity().is_empty(), "{:?}", body.validity());
-            (s, solidcraft_kernel::measure(&body).unwrap(), body)
+            (s, orbe_kernel::measure(&body).unwrap(), body)
         };
         let (defaulted, auto, _) = turned(None);
         let (mitred, mitre, _) = turned(Some("mitre"));
@@ -6190,11 +6190,11 @@ mod corner_tests {
         // rational form): every point on the horn torus about its upright edge.
         let mut corners = 0;
         for f in &body.record().faces {
-            if !matches!(f.surface, solidcore_record::brep::Surface::RationalSpline { .. }) {
+            if !matches!(f.surface, orbecore_record::brep::Surface::RationalSpline { .. }) {
                 continue;
             }
             corners += 1;
-            let eval = solidcraft_geom::brep::eval::SurfaceEval::new(&f.surface).unwrap();
+            let eval = orbe_geom::brep::eval::SurfaceEval::new(&f.surface).unwrap();
             let [[u0, u1], [v0, v1]] = f.domain;
             for i in 0..=4 {
                 for j in 0..=4 {
@@ -6214,7 +6214,7 @@ mod corner_tests {
         let e = s.execute("solid.fillet", &json!({"edges": BASE, "radius": 1, "turn": "round"})).unwrap_err().to_string();
         assert!(e.contains("unknown turn `round` (auto, mitre or swept)"), "{e}");
         let e = s.execute("solid.fillet", &json!({"edges": BASE, "radius": 1, "turn": "swept", "type": "chord"})).unwrap_err().to_string();
-        assert!(e.contains(solidcraft_doc::SWEPT_TAKES), "{e}");
+        assert!(e.contains(orbe_doc::SWEPT_TAKES), "{e}");
         // A pocket 5 deep in the plate, its floor's edges rounded: the rounds meet at its concave
         // upright edges.
         let mut s = Session::default();
@@ -6244,7 +6244,7 @@ mod corner_tests {
         let body = s.world_state().unwrap().body("P").unwrap().body.clone();
         assert!(body.validity().is_empty(), "{:?}", body.validity());
         let (a, m) = (1.0 - PI / 4.0, 5.0 / 6.0 - PI / 4.0);
-        let v = solidcraft_kernel::measure(&body).unwrap().volume;
+        let v = orbe_kernel::measure(&body).unwrap().volume;
         let want = 11000.0 + 60.0 * a - 8.0 * m;
         assert!((v - want).abs() < 1e-9 * want, "{v} against {want}");
         assert!(s.doc.to_json().contains("\"turn\": \"auto\""));
@@ -6270,7 +6270,7 @@ mod corner_tests {
         let measured = |s: &Session| {
             let body = s.world_state().unwrap().body("B").unwrap().body.clone();
             assert!(body.validity().is_empty(), "{:?}", body.validity());
-            solidcraft_kernel::measure(&body).unwrap()
+            orbe_kernel::measure(&body).unwrap()
         };
         let near = |v: f64, want: f64| (v - want).abs() < 1e-6 * want;
         // Two parallel edges, two radii, one call.
@@ -6293,7 +6293,7 @@ mod corner_tests {
         // Saved with the feature, and reopened to the same body.
         let json = both.doc.to_json();
         assert!(json.contains("\"edge_radii\""), "{json}");
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&json).unwrap());
+        let reopened = Session::new(orbe_doc::Document::from_json(&json).unwrap());
         assert_eq!(measured(&reopened).volume.to_bits(), one_call.to_bits(), "reopened to another body");
         assert!(!twice.doc.to_json().contains("edge_radii"), "written without per-edge radii");
         // Two edges meeting at the corner (40, 0, 10), at 1 and 3.
@@ -6329,7 +6329,7 @@ mod corner_tests {
                 p.as_object_mut().unwrap().remove("tangent_chain");
             }
             let e = s.execute("solid.fillet", &p).unwrap_err().to_string();
-            assert!(e.contains(solidcraft_doc::EDGE_RADII_TAKE), "{extra}: {e}");
+            assert!(e.contains(orbe_doc::EDGE_RADII_TAKE), "{extra}: {e}");
         }
         let e = s.execute("solid.fillet", &json!({"edges": picks, "radius": 1, "edge_radii": [1], "tangent_chain": false})).unwrap_err().to_string();
         assert!(e.contains("gives 1 radii for 2 picked edges"), "{e}");

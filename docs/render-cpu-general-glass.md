@@ -9,7 +9,7 @@ not qualify a native Glass image. See [capabilities and qualification](render-pa
 The Glass follow-up in this change prepares and retains the complete general-Glass
 certificate for Check and Start. The editor merges saved and prospective targets
 without saving the draft; checked file HDR capture keeps those stable identities.
-See [PR #11087](https://github.com/tangency-labs/solidcraft/pull/11087) for this
+See [PR #11087](https://github.com/tangency-labs/orbe/pull/11087) for this
 follow-up's exact source and qualification; the historical CI7 and opaque native
 results above remain separate.
 
@@ -117,7 +117,7 @@ proof slot by `sizeof(CertifiedOptics)`, including its Vec header; its outer Vec
 header remains in the existing fixed metadata allowance. The ready cursor's
 allocation moves into the image task, with its prior work charged once. Its
 source-specific qualification is recorded in
-[PR #11087](https://github.com/tangency-labs/solidcraft/pull/11087). Source-plane
+[PR #11087](https://github.com/tangency-labs/orbe/pull/11087). Source-plane
 cursor state is billed by the actual existing pixel and path slot sizes. No cap or static guard is raised. Contact and containment can
 require quadratic work, so a valid large mesh can exhaust its selected profile
 without producing a partial certificate or image. The fixed 4096-byte host slot and
@@ -194,5 +194,5 @@ white furnace, every complete prefix, quanta, raw/alpha/finishing/adaptive pilot
 separation, cancellation/work exhaustion and saved/runtime/pointer save/reopen.
 Their execution is covered by the published renderer suite, not by the opaque
 native Sample Plate capture. See
-[PR #11087](https://github.com/tangency-labs/solidcraft/pull/11087) for the Glass
+[PR #11087](https://github.com/tangency-labs/orbe/pull/11087) for the Glass
 follow-up's exact source and executed qualification scopes.

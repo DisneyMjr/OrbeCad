@@ -1,7 +1,7 @@
 use super::*;
 use crate::thread_forms::{ThreadForm, ThreadHand};
-use solidcore_record::Vec2;
-use solidcraft_geom::drawing_view::{NamedView, Scale, ViewFrame, basis_looking};
+use orbecore_record::Vec2;
+use orbe_geom::drawing_view::{NamedView, Scale, ViewFrame, basis_looking};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 /// A small deterministic generator for seeded test data.

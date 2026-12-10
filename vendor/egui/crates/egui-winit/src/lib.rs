@@ -1520,7 +1520,7 @@ pub fn update_viewport_info(
     viewport_info.native_window = native_window(window);
 }
 
-/// SolidCraft: the window's native handle for [`ViewportInfo::native_window`]: the `HWND` on
+/// OrbeCad: the window's native handle for [`ViewportInfo::native_window`]: the `HWND` on
 /// Windows, `None` elsewhere.
 fn native_window(window: &Window) -> Option<u64> {
     #[cfg(target_os = "windows")]
@@ -1614,7 +1614,7 @@ fn translate_mouse_button(button: winit::event::MouseButton) -> Option<egui::Poi
         winit::event::MouseButton::Middle => Some(egui::PointerButton::Middle),
         winit::event::MouseButton::Back => Some(egui::PointerButton::Extra1),
         winit::event::MouseButton::Forward => Some(egui::PointerButton::Extra2),
-        // SolidCraft: further buttons reach egui by their number (button 6 and up) instead of
+        // OrbeCad: further buttons reach egui by their number (button 6 and up) instead of
         // being dropped.
         winit::event::MouseButton::Other(code) => {
             other_button_number(code).and_then(egui::PointerButton::from_number)
@@ -1622,7 +1622,7 @@ fn translate_mouse_button(button: winit::event::MouseButton) -> Option<egui::Poi
     }
 }
 
-/// SolidCraft: the number of a button winit reports as `MouseButton::Other(code)`, counted as
+/// OrbeCad: the number of a button winit reports as `MouseButton::Other(code)`, counted as
 /// [`egui::PointerButton::number`] counts them (6 is the first button after Back and Forward).
 /// Each platform passes its own code through:
 /// - Windows: the X button, 1 and 2 being Back and Forward (3 is button 6).
@@ -2779,7 +2779,7 @@ pub fn short_window_event_description(event: &winit::event::WindowEvent) -> &'st
 mod tests {
     use super::push_motion;
 
-    /// SolidCraft: a button past Back and Forward reaches egui as button 6 and up, by the code
+    /// OrbeCad: a button past Back and Forward reaches egui as button 6 and up, by the code
     /// this platform's winit backend reports for it; codes for the first five buttons give none.
     #[test]
     fn further_mouse_buttons_reach_egui_by_number() {

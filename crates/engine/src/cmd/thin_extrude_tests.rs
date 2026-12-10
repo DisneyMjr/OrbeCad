@@ -2,7 +2,7 @@
 //! area times its height).
 
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 
 use crate::Session;
 
@@ -90,7 +90,7 @@ fn the_thickness_is_a_parameter_and_the_wall_survives_reopening() {
     let t = f.param_names.iter().zip(f.kind.inputs()).find(|(_, (label, _, _))| *label == "Thickness").map(|(n, _)| n.clone()).unwrap();
     run(&mut s, "parameters.change", json!({"name": t, "expression": "4"}));
     close(volume(&mut s), (44.0 * 24.0 - 36.0 * 16.0) * 10.0);
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: orbe_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     close(volume(&mut reopened), (44.0 * 24.0 - 36.0 * 16.0) * 10.0);
     // A plain extrude of the same sketch fills the rectangle.
@@ -206,20 +206,20 @@ fn hostile_thin_params_never_panic() {
 // sketch doesn't have, so they are certified by the curves the wall follows: the signature the
 // solid caps had when the wall follows the whole profile.
 
-fn attachment(s: &Session, sketch: &str) -> solidcraft_doc::FaceAttachmentStatus {
+fn attachment(s: &Session, sketch: &str) -> orbe_doc::FaceAttachmentStatus {
     let id = s.doc.find_feature(sketch).map(|f| f.id).unwrap_or_default();
     s.placed_document().sketch_face_attachment(id, &s.model)
 }
 
-fn attached(s: &Session, sketch: &str) -> (solidcore_record::Plane, Option<solidcraft_doc::config::FaceCertificate>) {
+fn attached(s: &Session, sketch: &str) -> (orbecore_record::Plane, Option<orbe_doc::config::FaceCertificate>) {
     match attachment(s, sketch) {
-        solidcraft_doc::FaceAttachmentStatus::Healthy { plane, target, .. } => (plane, target.certificate),
+        orbe_doc::FaceAttachmentStatus::Healthy { plane, target, .. } => (plane, target.certificate),
         other => panic!("{sketch}: {other:?}"),
     }
 }
 
-fn same_plane(a: &solidcore_record::Plane, b: &solidcore_record::Plane) {
-    let near = |p: solidcore_record::Vec3, q: solidcore_record::Vec3| (p - q).len() < 1e-9;
+fn same_plane(a: &orbecore_record::Plane, b: &orbecore_record::Plane) {
+    let near = |p: orbecore_record::Vec3, q: orbecore_record::Vec3| (p - q).len() < 1e-9;
     assert!(near(a.origin, b.origin) && near(a.x, b.x) && near(a.y, b.y), "{a:?} != {b:?}");
 }
 
@@ -228,8 +228,8 @@ fn sketch_on(s: &mut Session, at: [f64; 3], name: &str) {
     run(s, "sketch.finish", json!({}));
 }
 
-fn is_extrude_cap(certificate: &Option<solidcraft_doc::config::FaceCertificate>) -> bool {
-    matches!(certificate, Some(solidcraft_doc::config::FaceCertificate::ExtrudeCap { .. }))
+fn is_extrude_cap(certificate: &Option<orbe_doc::config::FaceCertificate>) -> bool {
+    matches!(certificate, Some(orbe_doc::config::FaceCertificate::ExtrudeCap { .. }))
 }
 
 #[test]
@@ -252,7 +252,7 @@ fn sketches_on_a_solid_extrudes_caps_keep_their_faces_when_it_is_made_thin_and_s
         // The sketch follows the thin wall's height, and keeps its face through a save.
         run(&mut s, "timeline.edit", json!({"feature": "Wall", "set": {"extent": {"distance": "25"}}}));
         assert!((attached(&s, "Top").0.origin.z - 25.0).abs() < 1e-9, "{side}");
-        let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+        let mut reopened = Session { doc: orbe_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
         reopened.refresh();
         no_errors(&reopened, side);
         assert!((attached(&reopened, "Top").0.origin.z - 25.0).abs() < 1e-9, "{side}");
@@ -286,7 +286,7 @@ fn a_thin_wall_along_part_of_the_profile_does_not_take_over_its_cap() {
     run(&mut s, "solid.extrude", json!({"sketch": "Outline", "distance": 10, "name": "Wall"}));
     sketch_on(&mut s, [6.0, 6.0, 10.0], "Top");
     let _ = s.execute("timeline.edit", &json!({"feature": "Wall", "set": {"thin": {"curves": [&sides[0], &sides[1]], "thickness": "2"}}}));
-    assert!(matches!(attachment(&s, "Top"), solidcraft_doc::FaceAttachmentStatus::Lost { .. }), "{:?}", attachment(&s, "Top"));
+    assert!(matches!(attachment(&s, "Top"), orbe_doc::FaceAttachmentStatus::Lost { .. }), "{:?}", attachment(&s, "Top"));
 }
 
 #[test]
@@ -301,7 +301,7 @@ fn the_caps_of_walls_apart_attach_by_their_history_names() {
     run(&mut s, "solid.extrude", json!({"sketch": "Outline", "thin": true, "thickness": 1, "side": "inside", "distance": 5}));
     sketch_on(&mut s, [0.5, 0.5, 5.0], "Top");
     let (_, certificate) = attached(&s, "Top");
-    assert!(matches!(certificate, Some(solidcraft_doc::config::FaceCertificate::Lineage)), "{certificate:?}");
+    assert!(matches!(certificate, Some(orbe_doc::config::FaceCertificate::Lineage)), "{certificate:?}");
 }
 
 fn no_errors(s: &Session, context: &str) {
@@ -313,7 +313,7 @@ fn no_errors(s: &Session, context: &str) {
 }
 
 /// How far a face's plane lies from the origin along its own normal.
-fn plane_offset(plane: &solidcore_record::Plane) -> f64 {
+fn plane_offset(plane: &orbecore_record::Plane) -> f64 {
     plane.normal().dot(plane.origin)
 }
 
@@ -354,7 +354,7 @@ fn the_walls_of_an_open_thin_extrude_take_sketches_that_follow_their_thickness()
                 assert!(moved < 1e-6 || (moved - 1.0).abs() < 1e-6, "{label}: moved {moved}");
                 moved_by_one += usize::from(moved > 0.5);
             }
-            let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&t.doc.to_json()).unwrap().into(), ..Session::default() };
+            let mut reopened = Session { doc: orbe_doc::Document::from_json(&t.doc.to_json()).unwrap().into(), ..Session::default() };
             reopened.refresh();
             no_errors(&reopened, side);
             same_plane(&attached(&reopened, &name).0, &thick);
@@ -371,7 +371,7 @@ fn flat_side_faces(s: &Session) -> Vec<(String, [f64; 3])> {
     let mut out = Vec::new();
     let Some(body) = world.bodies.first() else { return out };
     let mesh = body.mesh();
-    let mut best: std::collections::BTreeMap<usize, (solidcore_record::Vec3, f64)> = std::collections::BTreeMap::new();
+    let mut best: std::collections::BTreeMap<usize, (orbecore_record::Vec3, f64)> = std::collections::BTreeMap::new();
     for (triangle, face) in mesh.triangles.iter().zip(&mesh.tri_face) {
         if let Some([a, b, c]) = mesh.tri(triangle) {
             let area = (b - a).cross(c - a).len();
@@ -399,7 +399,7 @@ fn the_round_sides_of_a_thin_ring_are_named_by_the_circle_they_run_beside() {
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.extrude", json!({"sketch": "Outline", "thin": true, "thickness": 2, "distance": 5, "name": "Ring"}));
     let world = s.world_state().unwrap();
-    let names = solidcraft_doc::naming::face_names(world.bodies.first().unwrap());
+    let names = orbe_doc::naming::face_names(world.bodies.first().unwrap());
     // Each round side is one cylinder, closed along its seam, so its name needs no number.
     let walls: Vec<_> = names.iter().filter(|name| name.contains(":wall:")).collect();
     assert_eq!(walls.len(), 2, "{names:?}");
@@ -408,7 +408,7 @@ fn the_round_sides_of_a_thin_ring_are_named_by_the_circle_they_run_beside() {
     for (side, radius) in [("left", 9.0), ("right", 11.0)] {
         let name = format!("F2:wall:c1:{side}");
         assert!(walls.contains(&&name), "{walls:?}");
-        let at = solidcore_record::Vec3::new(0.0, radius, 2.5);
-        assert_eq!(solidcraft_doc::naming::face_names_at(&s.model.state(), &[at]), vec![name.clone()]);
+        let at = orbecore_record::Vec3::new(0.0, radius, 2.5);
+        assert_eq!(orbe_doc::naming::face_names_at(&s.model.state(), &[at]), vec![name.clone()]);
     }
 }

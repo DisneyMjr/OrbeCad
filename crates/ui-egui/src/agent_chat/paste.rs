@@ -105,7 +105,7 @@ fn uri_path(rest: &str) -> Option<PathBuf> {
     // A link to another machine or a device is text, judged from the link alone, with the rule
     // design paths follow. A server the user allowed in Preferences is reached as a design link
     // to it would be.
-    if solidcraft_engine::io::vfs::design_path_refusal(&s, None).is_some() {
+    if orbe_engine::io::vfs::design_path_refusal(&s, None).is_some() {
         return None;
     }
     Some(Path::new(&s).to_path_buf())
@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn a_text_of_file_links_attaches_the_files_but_other_text_does_not() {
-        let d = std::env::temp_dir().join(format!("solidcraft-paste-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("orbe-paste-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let spaced = d.join("my part.stl");

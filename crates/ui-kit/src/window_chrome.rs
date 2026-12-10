@@ -11,7 +11,7 @@
 //!
 //! The resize zones are as wide as Windows' own resize border at the window's scale
 //! ([`resize_border_px`]), corners win where they overlap the edges ([`resize_hit`]). An app that
-//! answers the system's hit test itself (OrbeCad's `apps/solidcraft/src/native_frame.rs`) uses
+//! answers the system's hit test itself (OrbeCad's `apps/orbe/src/native_frame.rs`) uses
 //! them there for the top edge (the system's own frame is kept on the left, right and bottom), so
 //! the OS shows its resize cursors and resizes from the first frame; elsewhere egui zones above
 //! everything else start an OS resize ([`resize_zones`]). The web build has neither.
@@ -44,7 +44,7 @@ use egui::{
     Color32, CursorIcon, Id, LayerId, Order, PointerButton, Pos2, Rect, ResizeDirection, Sense, Stroke, Ui, ViewportBuilder, ViewportCommand, pos2,
     vec2,
 };
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 pub mod caption;
 pub mod native_menu;
@@ -469,7 +469,7 @@ pub fn reapply_cursor_on_return(ctx: &egui::Context, raw: &egui::RawInput) {
 
 /// The tooltip of caption button `c`, in the current language; `max` says the window is maximized.
 fn caption_tip(c: Caption, max: bool) -> &'static str {
-    solidcraft_ui_text::tr(match c {
+    orbe_ui_text::tr(match c {
         Caption::Minimize => "ui.window_minimize",
         Caption::Maximize if max => "ui.window_restore",
         Caption::Maximize => "ui.window_maximize",
@@ -645,7 +645,7 @@ struct SystemCaption;
 
 impl egui::Plugin for SystemCaption {
     fn debug_name(&self) -> &'static str {
-        "solidcraft_system_caption"
+        "orbe_system_caption"
     }
 
     // Raw input, before the pass: what the system kept for itself goes in as the input the UI

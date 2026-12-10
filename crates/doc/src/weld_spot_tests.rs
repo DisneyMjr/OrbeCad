@@ -2,14 +2,14 @@
 //! kernel's check on every body, the ball that does not reach a face, the pin's dishes, the
 //! placement at any spot and normal, stacks of three and four sheets, the refusals, the named
 //! looks; and the site of a spot picked on stacks of boxes, with every typed refusal of a stack
-//! that does not take it. Moved from solidcore's `weld_spot`, `weld_spot_site` and ops'
+//! that does not take it. Moved from orbecore's `weld_spot`, `weld_spot_site` and ops'
 //! `weld_spot_looks` tests (#18409).
 
 use std::f64::consts::PI;
 
-use solidcraft_kernel::affine;
-use solidcraft_kernel::services::boolean::union_copies;
-use solidcraft_kernel::services::{CheckLevel, ExactBody as Body, Order, make_box, make_sphere};
+use orbe_kernel::affine;
+use orbe_kernel::services::boolean::union_copies;
+use orbe_kernel::services::{CheckLevel, ExactBody as Body, Order, make_box, make_sphere};
 
 use super::*;
 

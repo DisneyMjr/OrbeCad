@@ -370,7 +370,7 @@ fn a_top_face_keeps_its_exact_name_after_a_thread_narrows_the_hole() {
     assert_eq!(tops.len(), 1, "one top face");
     let names = crate::naming::names(&body);
     assert!(names.verified(tops[0]), "the top face's name follows exact history: {:?}", names.faces);
-    let target = doc.lineage_face_target(&body, tops[0], solidcore_record::Vec3::new(10.0, 0.0, 25.0)).expect("a sketch can attach to the top face");
+    let target = doc.lineage_face_target(&body, tops[0], orbecore_record::Vec3::new(10.0, 0.0, 25.0)).expect("a sketch can attach to the top face");
 
     // A taller part: the attachment finds the top face at its new height.
     let taller = doc_of(35.0);
@@ -383,7 +383,7 @@ fn a_top_face_keeps_its_exact_name_after_a_thread_narrows_the_hole() {
     // A face made only of an unnamed tool's faces has no exact name.
     let unnamed = Operand::Made(vec![Vec::new()]);
     let one = OperandNames { operand: &unnamed, body: None, names: Arc::default(), edges: OnceLock::new() };
-    let only = FaceProv { origins: vec![FaceOrigin::Face { operand: 0, face: 0 }], change: solidcraft_kernel::history::Change::Kept };
+    let only = FaceProv { origins: vec![FaceOrigin::Face { operand: 0, face: 0 }], change: orbe_kernel::history::Change::Kept };
     assert!(from_origins(&only, &[one], 1).is_none());
 }
 

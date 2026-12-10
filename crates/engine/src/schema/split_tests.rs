@@ -267,7 +267,7 @@ fn bent_sheet() -> Session {
 fn cube_parts(s: &Session) -> Vec<f64> {
     let st = s.model.state();
     let mut v: Vec<f64> =
-        st.bodies.iter().filter(|b| b.name.starts_with("Cube")).map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).collect();
+        st.bodies.iter().filter(|b| b.name.starts_with("Cube")).map(|b| orbe_kernel::measure(&b.body).unwrap().volume).collect();
     v.sort_by(f64::total_cmp);
     v
 }
@@ -294,7 +294,7 @@ fn split_body_cuts_with_picked_faces_or_the_whole_surface_body() {
         assert!(near(&cube_parts(&s), [437.5, 562.5]), "{p}: {:?}", cube_parts(&s));
         let saved = s.doc.to_json();
         assert!(saved.contains(&format!("\"tool_sheet\": \"{sheet}\"")), "{saved}");
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
         assert!(reopened.model.result(id).unwrap().error.is_none(), "{p}");
         assert!(near(&cube_parts(&reopened), [437.5, 562.5]), "{p}: {:?}", cube_parts(&reopened));
     }
@@ -385,7 +385,7 @@ fn split_body_cuts_with_several_whole_surface_bodies() {
         assert!(near(&cube_parts(&s), &want), "{p}: {:?}", cube_parts(&s));
         let saved = s.doc.to_json();
         assert!(saved.contains("\"tool_bodies\""), "{saved}");
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
         assert!(reopened.model.result(id).unwrap().error.is_none(), "{p}");
         assert!(near(&cube_parts(&reopened), &want), "{p}: {:?}", cube_parts(&reopened));
     }

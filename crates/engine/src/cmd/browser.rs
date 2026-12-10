@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
-use solidcraft_doc::{BrowserEntry, FeatureKind, MAX_GROUP_NESTING, PlaneRef};
+use orbe_doc::{BrowserEntry, FeatureKind, MAX_GROUP_NESTING, PlaneRef};
 
 use super::CommandSpec;
 use super::features::{add_feature, check_expr};
@@ -308,7 +308,7 @@ fn optional_group(s: &Session, p: &Value, key: &str, cmd: &str) -> Result<Option
 }
 
 /// The list a group's contents (or the folder's top level, `None`) are ordered by.
-fn holder_list<'a>(d: &'a mut solidcraft_doc::Document, component: u64, folder: &str, holder: Option<u64>) -> Option<&'a mut Vec<BrowserEntry>> {
+fn holder_list<'a>(d: &'a mut orbe_doc::Document, component: u64, folder: &str, holder: Option<u64>) -> Option<&'a mut Vec<BrowserEntry>> {
     match holder {
         Some(g) => d.browser_groups.iter_mut().find(|x| x.id == g).map(|g| &mut g.items),
         None => Some(d.browser_order.entry(format!("{component}/{folder}")).or_default()),
@@ -317,7 +317,7 @@ fn holder_list<'a>(d: &'a mut solidcraft_doc::Document, component: u64, folder: 
 
 /// Name every group under `holder` in its list, where they are drawn, so a position among them
 /// can be found.
-fn settle(d: &mut solidcraft_doc::Document, component: u64, folder: &str, holder: Option<u64>) {
+fn settle(d: &mut orbe_doc::Document, component: u64, folder: &str, holder: Option<u64>) {
     let all = d.ordered_entries(component, folder, holder);
     if let Some(list) = holder_list(d, component, folder, holder) {
         *list = all;
@@ -325,7 +325,7 @@ fn settle(d: &mut solidcraft_doc::Document, component: u64, folder: &str, holder
 }
 
 /// Take entries out of every list of a component's folder: its groups' and the top level's.
-fn take_out(d: &mut solidcraft_doc::Document, component: u64, folder: &str, gone: &[BrowserEntry]) {
+fn take_out(d: &mut orbe_doc::Document, component: u64, folder: &str, gone: &[BrowserEntry]) {
     for g in d.browser_groups.iter_mut().filter(|g| g.component == component && g.folder == folder) {
         g.items.retain(|e| !gone.contains(e));
     }
@@ -376,7 +376,7 @@ fn group(s: &mut Session, p: &Value) -> Result<Value> {
     let gone: Vec<BrowserEntry> = items.iter().map(|k| BrowserEntry::item(k)).collect();
     take_out(d, component, &folder, &gone);
     let items = gone;
-    d.browser_groups.push(solidcraft_doc::BrowserGroup { id, name: name.clone(), component, folder, parent, items });
+    d.browser_groups.push(orbe_doc::BrowserGroup { id, name: name.clone(), component, folder, parent, items });
     reply(cmd, BrowserGroupMade { group: id, name, parent, param_warnings: Vec::new() })
 }
 
@@ -528,14 +528,14 @@ enum Shown {
 /// or by name), then a body, then a joint. With no exact match the key may name a component
 /// origin item by its key; else the name is compared without regard to case, as it always was:
 /// a feature first, then an origin item.
-fn shown_item(s: &Session, world: &solidcraft_doc::ModelState, key: &str) -> Option<Shown> {
+fn shown_item(s: &Session, world: &orbe_doc::ModelState, key: &str) -> Option<Shown> {
     shown_item_exact(s, world, key)
         .or_else(|| s.origin_geometry(key).map(|_| Shown::Origin(key.to_string())))
         .or_else(|| shown_item_ignore_case(s, world, key))
 }
 
 /// The item a key names exactly: a feature, a body or a joint whose name is the key itself.
-fn shown_item_exact(s: &Session, world: &solidcraft_doc::ModelState, key: &str) -> Option<Shown> {
+fn shown_item_exact(s: &Session, world: &orbe_doc::ModelState, key: &str) -> Option<Shown> {
     // A feature is found by id or by name, as `find_feature` does, but the name must be the
     // key itself here.
     let feature = match key.parse::<u64>() {
@@ -553,7 +553,7 @@ fn shown_item_exact(s: &Session, world: &solidcraft_doc::ModelState, key: &str) 
 
 /// The item a key names when nothing matches it exactly: the name is compared without regard to
 /// case, as it always was.
-fn shown_item_ignore_case(s: &Session, world: &solidcraft_doc::ModelState, key: &str) -> Option<Shown> {
+fn shown_item_ignore_case(s: &Session, world: &orbe_doc::ModelState, key: &str) -> Option<Shown> {
     if let Some(shown) = s.doc.find_feature(key).and_then(|f| shown_feature(world, f, key)) {
         return Some(shown);
     }
@@ -563,7 +563,7 @@ fn shown_item_ignore_case(s: &Session, world: &solidcraft_doc::ModelState, key: 
 /// The item a feature is: a sketch, or construction geometry by name. A feature that is neither
 /// (an extrude, a fillet) is not an item of its own, and the key goes on to the next kind. A
 /// sketch that shares its name with a body is the body's (#7206).
-fn shown_feature(world: &solidcraft_doc::ModelState, f: &solidcraft_doc::Feature, key: &str) -> Option<Shown> {
+fn shown_feature(world: &orbe_doc::ModelState, f: &orbe_doc::Feature, key: &str) -> Option<Shown> {
     if matches!(f.kind, FeatureKind::Sketch { .. }) {
         // A sketch and a body with exactly the same name, a sketch named after the body it
         // makes (#7206): the name is the body's. The browser names a sketch by its id and a
@@ -694,7 +694,7 @@ fn folders_holding(s: &Session, world: &[String]) -> std::collections::BTreeSet<
         return keys;
     }
     let st = s.model.state();
-    let names = solidcraft_doc::WorldNames::new(&s.doc, &st);
+    let names = orbe_doc::WorldNames::new(&s.doc, &st);
     // Each body's component, found once rather than once per placement.
     let owned: Vec<(u64, &str)> = s.doc.model_body_components(&st).into_iter().zip(st.bodies.iter().map(|b| b.name.as_str())).collect();
     for (component, path, _) in s.doc.placements() {
@@ -706,7 +706,7 @@ fn folders_holding(s: &Session, world: &[String]) -> std::collections::BTreeSet<
             keys.insert(format!("{scope}/bodies"));
             for g in s.doc.browser_groups.iter().filter(|g| g.component == component && g.folder == "bodies" && g.has_item(b)) {
                 for id in std::iter::successors(Some(g.id), |id| s.doc.browser_group(*id).and_then(|g| g.parent))
-                    .take(solidcraft_doc::MAX_GROUP_NESTING + 1)
+                    .take(orbe_doc::MAX_GROUP_NESTING + 1)
                 {
                     keys.insert(format!("{scope}/g{id}"));
                 }
@@ -1373,7 +1373,7 @@ fn document_units(s: &mut Session, p: &Value) -> Result<Value> {
             .doc
             .params
             .iter()
-            .filter(|p| !p.model && p.unit.is_empty() && solidcraft_doc::expr::is_literal(&p.expr) && p.expr.trim().parse::<f64>().is_ok())
+            .filter(|p| !p.model && p.unit.is_empty() && orbe_doc::expr::is_literal(&p.expr) && p.expr.trim().parse::<f64>().is_ok())
             .map(|p| (p.name.clone(), p.expr.trim().to_string()))
             .collect();
         for (name, e) in bare {
@@ -1399,16 +1399,16 @@ fn document_units(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// A camera `view.save` keeps, as the handler reads it (and `ViewCamera`, its contract type): a
-/// [`solidcraft_doc::NamedView`] of finite numbers with a positive distance, or the message the
+/// [`orbe_doc::NamedView`] of finite numbers with a positive distance, or the message the
 /// handler refuses it with.
-pub(crate) fn saved_view_form(c: &Value) -> std::result::Result<solidcraft_doc::NamedView, String> {
-    let v: solidcraft_doc::NamedView = serde_json::from_value(c.clone()).map_err(|e| format!("bad camera: {e}"))?;
+pub(crate) fn saved_view_form(c: &Value) -> std::result::Result<orbe_doc::NamedView, String> {
+    let v: orbe_doc::NamedView = serde_json::from_value(c.clone()).map_err(|e| format!("bad camera: {e}"))?;
     let values = [v.target.x, v.target.y, v.target.z, v.yaw, v.pitch, v.distance, v.fov, v.roll];
     if !(values.iter().all(|x| x.is_finite()) && v.distance > 0.0) {
         return Err("the camera must be finite with a positive distance".into());
     }
     // Within what a design file may hold, or the design would save and not open again.
-    if values.iter().any(|x| x.abs() > solidcraft_doc::format::MAX_REAL) {
+    if values.iter().any(|x| x.abs() > orbe_doc::format::MAX_REAL) {
         return Err("the camera's values must be within ±1e9".into());
     }
     Ok(v)
@@ -1416,7 +1416,7 @@ pub(crate) fn saved_view_form(c: &Value) -> std::result::Result<solidcraft_doc::
 
 /// The camera `view.apply` turns to for a `camera` it is given, as the handler reads it (and
 /// `ApplyCamera`, its contract type), or the message the handler refuses it with.
-pub(crate) fn applied_camera_form(c: &Value) -> std::result::Result<solidcraft_viewport::Camera, String> {
+pub(crate) fn applied_camera_form(c: &Value) -> std::result::Result<orbe_viewport::Camera, String> {
     if c.get("up").is_some() {
         return Err("camera `up` is not supported: the up axis comes from the design settings".into());
     }
@@ -1424,12 +1424,12 @@ pub(crate) fn applied_camera_form(c: &Value) -> std::result::Result<solidcraft_v
         Some(value) => value.as_f64().filter(|r| r.is_finite()).ok_or("camera `roll` must be a finite number in radians")?,
         None => 0.0,
     };
-    let v: solidcraft_doc::NamedView = serde_json::from_value(c.clone()).map_err(|e| format!("bad camera: {e}"))?;
+    let v: orbe_doc::NamedView = serde_json::from_value(c.clone()).map_err(|e| format!("bad camera: {e}"))?;
     // Past a pole the same view has other angles; the orbit would snap it back (#6032).
     if !(v.pitch.abs() <= std::f64::consts::FRAC_PI_2 + 1e-9) {
         return Err("camera `pitch` must be within ±π/2 radians (±90°)".into());
     }
-    let cam = solidcraft_viewport::Camera { roll: roll.clamp(-std::f64::consts::PI, std::f64::consts::PI), ..camera_of(&v) };
+    let cam = orbe_viewport::Camera { roll: roll.clamp(-std::f64::consts::PI, std::f64::consts::PI), ..camera_of(&v) };
     if !usable_camera(&cam) {
         return Err("the camera must be finite with a positive distance".into());
     }
@@ -1438,7 +1438,7 @@ pub(crate) fn applied_camera_form(c: &Value) -> std::result::Result<solidcraft_v
 
 /// A camera the viewport can be put at: finite, with a positive distance and a field of view of
 /// at least 0.
-fn usable_camera(cam: &solidcraft_viewport::Camera) -> bool {
+fn usable_camera(cam: &orbe_viewport::Camera) -> bool {
     cam.is_valid() && cam.fov.is_finite() && cam.fov >= 0.0
 }
 
@@ -1471,7 +1471,7 @@ fn view_set_home(s: &mut Session, p: &Value) -> Result<Value> {
     if !usable_camera(&camera_of(&v)) {
         return Err(bad(cmd, "the camera's field of view must be 0 or more"));
     }
-    s.doc_mut().home_view = Some(solidcraft_doc::NamedView { name: String::new(), ..v });
+    s.doc_mut().home_view = Some(orbe_doc::NamedView { name: String::new(), ..v });
     reply(cmd, ViewHome { home: s.doc.home_view.clone(), param_warnings: Vec::new() })
 }
 
@@ -1533,11 +1533,11 @@ fn view_apply(s: &mut Session, p: &Value) -> Result<Value> {
             // The design's own Home view, when it keeps one (#19972).
             Some(home) => home,
             // Standard view names come first, as in the browser's Named Views folder.
-            None => match solidcraft_viewport::StandardView::parse(name) {
+            None => match orbe_viewport::StandardView::parse(name) {
                 Some(sv) => {
                     let mut c = crate::view::home_camera(s)?;
                     c.set_view(sv);
-                    c.fit(&solidcraft_render::view_bounds(&crate::view::bounds(s)?));
+                    c.fit(&orbe_render::view_bounds(&crate::view::bounds(s)?));
                     c
                 }
                 None => {
@@ -1554,8 +1554,8 @@ fn view_apply(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// The full orbit camera of a named view, including its saved roll and up direction.
-pub(crate) fn camera_of(v: &solidcraft_doc::NamedView) -> solidcraft_viewport::Camera {
-    solidcraft_viewport::Camera { target: v.target, yaw: v.yaw, pitch: v.pitch, distance: v.distance, fov: v.fov, roll: v.roll, up: v.up }
+pub(crate) fn camera_of(v: &orbe_doc::NamedView) -> orbe_viewport::Camera {
+    orbe_viewport::Camera { target: v.target, yaw: v.yaw, pitch: v.pitch, distance: v.distance, fov: v.fov, roll: v.roll, up: v.up }
 }
 
 fn view_index(s: &Session, p: &Value, cmd: &str) -> Result<usize> {
@@ -1621,18 +1621,18 @@ pub(super) fn member_pins(s: &Session, fid: u64) -> Option<BTreeMap<String, Stri
     let f = s.doc.feature(fid)?;
     let FeatureKind::FrameMember { names, .. } = &f.kind else { return None };
     let result = s.model.result(fid)?;
-    let lines = solidcraft_doc::frame::member_line_ids(&result.state, &f.kind).ok()?;
+    let lines = orbe_doc::frame::member_line_ids(&result.state, &f.kind).ok()?;
     let made: Vec<String> = result.state.bodies.iter().filter(|b| b.feature == fid).map(|b| b.name.clone()).collect();
     // A piece split off where another tube overlaps it (`L>X`) is no member listed: it is found by its name
-    // ([`solidcraft_doc::frame::members_of_bodies`]), and a frame that has one pairs every body by name, never by
+    // ([`orbe_doc::frame::members_of_bodies`]), and a frame that has one pairs every body by name, never by
     // position, even when the counts happen to agree.
     let found = if f.body_names.is_empty() {
         let refs: Vec<&str> = made.iter().map(String::as_str).collect();
-        solidcraft_doc::frame::members_of_bodies(&s.doc, &result.state, f, &refs).ok()?
+        orbe_doc::frame::members_of_bodies(&s.doc, &result.state, f, &refs).ok()?
     } else {
         Vec::new()
     };
-    let overlap = found.iter().flatten().any(|id| solidcraft_doc::frame::overlap_parent(&lines, id).is_some());
+    let overlap = found.iter().flatten().any(|id| orbe_doc::frame::overlap_parent(&lines, id).is_some());
     if lines.len() != made.len() || overlap {
         if !f.body_names.is_empty() {
             return None;
@@ -1661,7 +1661,7 @@ pub(super) fn member_pins(s: &Session, fid: u64) -> Option<BTreeMap<String, Stri
 
 /// Whether the `i`-th new body of `f` is numbered by the body counter (`BodyN`): it has no stored
 /// name of its own and is not numbered after the feature's first name (`Ribs (4)`).
-pub(crate) fn counted(f: &solidcraft_doc::Feature, i: usize) -> bool {
+pub(crate) fn counted(f: &orbe_doc::Feature, i: usize) -> bool {
     let first = f.body_names.first().is_some_and(|n| !n.trim().is_empty());
     f.body_names.get(i).is_none_or(|n| n.trim().is_empty()) && (f.shell_piece_order || i < f.body_names.len() || !first)
 }
@@ -1670,8 +1670,8 @@ pub(crate) fn counted(f: &solidcraft_doc::Feature, i: usize) -> bool {
 /// to repair fails it, with why, and the command changes nothing); the reply is what that
 /// evaluation changed, face by face.
 fn repair_body(s: &mut Session, p: &Value) -> Result<Value> {
-    use solidcraft_doc::expr::Kind;
-    use solidcraft_kernel::{Continuity, SurfaceKind};
+    use orbe_doc::expr::Kind;
+    use orbe_kernel::{Continuity, SurfaceKind};
     let cmd = "body.repair";
     let name = str_(p, "body").filter(|b| !b.trim().is_empty()).ok_or_else(|| bad(cmd, "`body` must name the part to repair"))?;
     // A placed copy's name means the body it shows (#9740); the repair goes on that body.
@@ -1693,7 +1693,7 @@ fn repair_body(s: &mut Session, p: &Value) -> Result<Value> {
         .and_then(|r| r.repair.clone())
         .ok_or_else(|| crate::EngineError::Other(format!("{cmd}: the feature kept no report of the repair")))?;
     let repaired = s.model.state().body(&name).map(|b| b.body.clone());
-    let volume = repaired.filter(|_| report.closed).and_then(|b| solidcraft_kernel::measure(&b).ok()).map(|m| m.volume);
+    let volume = repaired.filter(|_| report.closed).and_then(|b| orbe_kernel::measure(&b).ok()).map(|m| m.volume);
     let surface = |k: SurfaceKind| format!("{k:?}").to_lowercase();
     let face = |face: usize, k: SurfaceKind, why: &str| RepairFace { face, surface: surface(k), why: why.to_string() };
     let done = RepairDone {
@@ -1720,7 +1720,7 @@ fn repair_body(s: &mut Session, p: &Value) -> Result<Value> {
         closed: report.closed,
         modelling: report.modelling,
         volume,
-        healed: report.healed.as_ref().map(solidcraft_kernel::ToleranceHeal::summary),
+        healed: report.healed.as_ref().map(orbe_kernel::ToleranceHeal::summary),
         heal_failed: report.heal_failed.clone(),
     };
     let list =
@@ -1958,7 +1958,7 @@ pub(super) fn rename_one(s: &mut Session, cmd: &str, given: &str, name: &str) ->
             let bodies = std::collections::BTreeMap::from([(old.clone(), name.to_string())]);
             anchor.remap_target(&ids, &bodies)?;
             for link in &mut sketch.links {
-                if link.auto_face && matches!(&link.source,solidcraft_sketch::LinkSource::Face {body,..} if *body==old) {
+                if link.auto_face && matches!(&link.source,orbe_sketch::LinkSource::Face {body,..} if *body==old) {
                     link.face_name = Some(anchor.target.name.clone());
                 }
             }
@@ -1983,7 +1983,7 @@ pub(super) fn rename_one(s: &mut Session, cmd: &str, given: &str, name: &str) ->
         }
         if let FeatureKind::FrameTrim { to, .. } = &mut f.kind {
             for target in to {
-                if let solidcraft_doc::frame::TrimTarget::Plane { plane } = target
+                if let orbe_doc::frame::TrimTarget::Plane { plane } = target
                     && let Some(anchor) = super::sketch::face::anchor_mut(plane)
                     && anchor.target.body == old
                 {
@@ -2025,7 +2025,7 @@ pub(super) fn rename_one(s: &mut Session, cmd: &str, given: &str, name: &str) ->
 /// looked up on its body, not on the plane, so no plane loses one more. On its old plane (`before`,
 /// the design with the old plane up to the sketch) it failed for the same projections or a subset
 /// of them, or it failed before reaching them (its own plane was lost).
-pub(crate) fn only_lost_before(before: &solidcraft_doc::Model, trial: &Session, id: u64) -> bool {
+pub(crate) fn only_lost_before(before: &orbe_doc::Model, trial: &Session, id: u64) -> bool {
     let Some(now) = trial.model.result(id).and_then(|r| r.lost_projections.clone()) else { return false };
     let earlier = match before.result(id) {
         Some(r) if r.error.is_some() && r.lost_projections.is_none() => true,
@@ -2067,7 +2067,7 @@ fn redefine_sketch(s: &mut Session, p: &Value) -> Result<Value> {
 /// timeline.
 fn later_plane(s: &Session, id: u64, p: &Value, cmd: &str) -> Result<Option<u64>> {
     let Some(v @ (Value::String(_) | Value::Number(_))) = p.get("plane") else { return Ok(None) };
-    let solidcraft_doc::PlaneRef::Construction { feature, .. } = super::features::plane_param(s, Some(v), cmd)? else { return Ok(None) };
+    let orbe_doc::PlaneRef::Construction { feature, .. } = super::features::plane_param(s, Some(v), cmd)? else { return Ok(None) };
     let sketch = s.doc.feature_index(id).ok_or_else(|| bad(cmd, "sketch disappeared"))?;
     Ok(s.doc.feature_index(feature.0).filter(|at| *at > sketch).map(|_| feature.0))
 }
@@ -2128,7 +2128,7 @@ fn redefine_in_place(s: &mut Session, id: u64, p: &Value, cmd: &str) -> Result<R
     let index = s.doc.feature_index(id).ok_or_else(|| bad(cmd, "sketch disappeared"))?;
     let author_path = super::sketch::author_path_for_rebind(s, feature, p, cmd)?;
     let frame = super::sketch::plane_frame(p, cmd)?;
-    let placement = solidcraft_doc::EmbossFace::component_frame(&s.placed_document(), component, &author_path)?;
+    let placement = orbe_doc::EmbossFace::component_frame(&s.placed_document(), component, &author_path)?;
     let marker = s.doc.marker;
     let mut baseline = s.scratch();
     baseline.doc_mut().marker = Some(index + 1);
@@ -2154,7 +2154,7 @@ fn redefine_in_place(s: &mut Session, id: u64, p: &Value, cmd: &str) -> Result<R
         super::sketch::face::capture_positions(&mut trial, &plane)?;
     }
     // Compare the destination in the author frame that the saved sketch will use.
-    solidcraft_doc::capture_sketch_plane_placement(&trial.design_document(), &mut plane, component, &trial.active_component_frame())?;
+    orbe_doc::capture_sketch_plane_placement(&trial.design_document(), &mut plane, component, &trial.active_component_frame())?;
     let flipped = match p.get("flip") {
         None | Some(Value::Null) if !super::sketch::face::is_face(p) => keep_facing(&trial, id, evaluated_plane, &plane),
         _ => super::sketch::flip_param(&trial, p, &plane, cmd)?,
@@ -2193,7 +2193,7 @@ fn redefine_in_place(s: &mut Session, id: u64, p: &Value, cmd: &str) -> Result<R
             .filter(|link| {
                 link.auto_face
                     && link.face_name.as_ref() == Some(&anchor.target.name)
-                    && matches!(&link.source,solidcraft_sketch::LinkSource::Face {body,..} if *body==anchor.target.body)
+                    && matches!(&link.source,orbe_sketch::LinkSource::Face {body,..} if *body==anchor.target.body)
             })
             .map(|link| link.id.clone())
             .collect();
@@ -2238,8 +2238,8 @@ fn redefine_in_place(s: &mut Session, id: u64, p: &Value, cmd: &str) -> Result<R
 ///
 /// `evaluated`: where the sketch is now as the model placed it (a face attachment follows its
 /// face, which may have turned since it was picked); without it, its stored plane.
-fn keep_facing(s: &Session, sketch: u64, evaluated: Option<solidcore_record::Plane>, next: &PlaneRef) -> Option<bool> {
-    use solidcraft_geom::{PlaneGeom, Vec3Geom};
+fn keep_facing(s: &Session, sketch: u64, evaluated: Option<orbecore_record::Plane>, next: &PlaneRef) -> Option<bool> {
+    use orbe_geom::{PlaneGeom, Vec3Geom};
     let (vals, _) = s.doc.param_values();
     let state = s.model.state();
     let now = match evaluated {
@@ -2322,7 +2322,7 @@ mod tests {
     /// curve lies 2 µm off its face (tests/step-regressions/README.md).
     #[test]
     fn a_step_part_the_check_fails_is_named_at_import_at_the_join_and_by_repair() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-17689-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-17689-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("block.step");
         std::fs::write(&path, include_str!("../../../../tests/step-regressions/block_edge_off_its_face.step")).unwrap();
@@ -2343,7 +2343,7 @@ mod tests {
         let warning = result.warning.clone().unwrap_or_default();
         assert!(warning.contains("solid 'Bloco': needs repair before it can be modelled: SMLib's check fails it: "), "{warning}");
         let issues = &result.import_report.as_ref().unwrap().issues;
-        assert!(issues.iter().any(|i| i.kind == solidcraft_kernel::IssueKind::NeedsRepair && i.part == "Bloco"), "{issues:?}");
+        assert!(issues.iter().any(|i| i.kind == orbe_kernel::IssueKind::NeedsRepair && i.part == "Bloco"), "{issues:?}");
         assert_eq!(s.model.take_import_notices(), [id], "a window is told once");
         s.model.settle_import_checks();
         assert_eq!(s.model.take_import_notices(), Vec::<u64>::new());
@@ -2370,7 +2370,7 @@ mod tests {
     /// refusal needed before it.
     #[test]
     fn a_command_that_reads_the_model_reads_it_checked_in_a_window() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-bg-checks-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-bg-checks-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("block.step");
         std::fs::write(&path, include_str!("../../../../tests/step-regressions/block_edge_off_its_face.step")).unwrap();
@@ -2416,7 +2416,7 @@ mod tests {
         assert_eq!(v["changed_bodies"], json!(["Box"]));
         assert!(!open(&s));
         // Saved and opened again, the feature repairs the part again.
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!(cold.model.state().body("Box").is_some_and(|b| !b.body.is_surface()));
         run(&mut s, "edit.undo", json!({}));
         assert!(open(&s));
@@ -3000,9 +3000,9 @@ mod tests {
         let mut reopened = Session::default();
         run(&mut reopened, "doc.open", json!({"path": saved.to_string_lossy()}));
         assert_eq!(sorted(names(&reopened)), ["A", "B", "B2", "Cutter"], "the rename must not move to member A on rebuild");
-        // `solidcraft-cli eval` of the saved file rebuilds it from its features alone, with no
+        // `orbe-cli eval` of the saved file rebuilds it from its features alone, with no
         // saved model to take the names from (#10438).
-        let rebuilt = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let rebuilt = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(sorted(names(&rebuilt)), ["A", "B", "B2", "Cutter"], "a rebuild from the features alone keeps the rename too");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -3267,7 +3267,7 @@ mod tests {
         assert_eq!(s.doc.features.len(), 54);
         let meshes = |s: &Session| s.model.state().bodies.iter().map(|b| b.mesh()).collect::<Vec<_>>();
         let looks = |s: &Session| {
-            s.model.state().bodies.iter().map(|b| (b.name.clone(), (*solidcraft_doc::naming::face_names(b)).clone())).collect::<Vec<_>>()
+            s.model.state().bodies.iter().map(|b| (b.name.clone(), (*orbe_doc::naming::face_names(b)).clone())).collect::<Vec<_>>()
         };
         let shown = meshes(&s);
         let before = looks(&s);
@@ -3300,7 +3300,7 @@ mod tests {
         run(&mut s, "body.rename", json!({"body": "Block", "name": "Bracket"}));
         // An outside edit can include a rename and a geometry change together. It must not
         // take the rename shortcut merely because the later Move's body reference matches.
-        let solidcraft_doc::FeatureKind::Box { height, .. } = &mut s.doc_mut().features[0].kind else { panic!("expected the box") };
+        let orbe_doc::FeatureKind::Box { height, .. } = &mut s.doc_mut().features[0].kind else { panic!("expected the box") };
         *height = "20".into();
         s.model = model;
         s.evaluations = 0;
@@ -3326,10 +3326,10 @@ mod tests {
         let label = kind("Label").to_string();
         assert!(label.contains(&format!("\"{body}\"")) && !label.contains("\"Lid\""), "{label}");
         let moved = s.doc.features.iter().find_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Move { bodies, .. } => Some(bodies.clone()),
+            orbe_doc::FeatureKind::Move { bodies, .. } => Some(bodies.clone()),
             _ => None,
         });
-        assert_eq!(moved, Some(vec![solidcraft_doc::BodyName::from("Lid")]), "the move follows the rename");
+        assert_eq!(moved, Some(vec![orbe_doc::BodyName::from("Lid")]), "the move follows the rename");
         assert!(s.model.results.iter().all(|r| r.error.is_none()));
     }
 
@@ -3400,8 +3400,8 @@ mod tests {
 
     #[test]
     fn redefined_sketch_keeps_facing_on_a_captured_foreign_plane() {
-        use solidcraft_doc::{FeatureKind, PlaneRef};
-        use solidcraft_geom::PlaneGeom;
+        use orbe_doc::{FeatureKind, PlaneRef};
+        use orbe_geom::PlaneGeom;
 
         let mut s = Session::default();
         run(&mut s, "component.create", json!({"name": "Source", "grounded": false}));
@@ -3430,8 +3430,8 @@ mod tests {
     /// so the sketch keeps its world XY and only its Z moves to the midplane.
     #[test]
     fn redefining_onto_a_parallel_midplane_keeps_the_world_xy() {
-        use solidcore_record::Vec3;
-        use solidcraft_geom::prelude::*;
+        use orbecore_record::Vec3;
+        use orbe_geom::prelude::*;
 
         let mut s = Session::default();
         run(&mut s, "solid.box", json!({"length": 40, "width": 30, "height": 20, "body_name": "Box"}));
@@ -3486,20 +3486,20 @@ mod tests {
         let note = out["note"].as_str().unwrap_or_default();
         assert!(note.contains("Sketch4 moved after Plane5"), "{out}");
         let plane = s.doc.find_feature("Plane5").unwrap().id;
-        let solidcraft_doc::FeatureKind::Sketch { plane: on, .. } = &s.doc.find_feature("Sketch4").unwrap().kind else { panic!("a sketch") };
+        let orbe_doc::FeatureKind::Sketch { plane: on, .. } = &s.doc.find_feature("Sketch4").unwrap().kind else { panic!("a sketch") };
         // Facing the other way, the plane is turned so the sketch keeps facing the way it did.
         let on = match on {
-            solidcraft_doc::PlaneRef::Flipped { base, .. } => base.as_ref(),
+            orbe_doc::PlaneRef::Flipped { base, .. } => base.as_ref(),
             on => on,
         };
-        assert!(matches!(on, solidcraft_doc::PlaneRef::Construction { feature, .. } if feature.0 == plane), "{on:?}");
+        assert!(matches!(on, orbe_doc::PlaneRef::Construction { feature, .. } if feature.0 == plane), "{on:?}");
         assert!(s.model.results.iter().all(|r| r.error.is_none()), "every feature builds");
         // One undo puts both the order and the plane back.
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(order(&s), before);
         assert!(matches!(
             &s.doc.find_feature("Sketch4").unwrap().kind,
-            solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Origin { .. }, .. }
+            orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Origin { .. }, .. }
         ));
         // A later plane the sketch can use where it is (built from nothing in the model) moves
         // nothing, as before.
@@ -3624,7 +3624,7 @@ mod tests {
         assert!(s.camera.is_none());
         let r = run(&mut s, "view.apply", json!({"view": "Photo"}));
         let c = s.camera.expect("a camera for the view");
-        assert_eq!((c.target, c.yaw, c.pitch, c.distance), (solidcore_record::Vec3::new(1.0, 2.0, 3.0), 0.5, -0.6, 150.0));
+        assert_eq!((c.target, c.yaw, c.pitch, c.distance), (orbecore_record::Vec3::new(1.0, 2.0, 3.0), 0.5, -0.6, 150.0));
         assert_eq!(r["camera"]["yaw"], 0.5);
         // A standard view looks from its direction and frames the model.
         run(&mut s, "view.apply", json!({"view": "top"}));
@@ -3680,7 +3680,7 @@ mod tests {
     /// camera past a pole or a NaN behind.
     #[test]
     fn applying_a_camera_by_view_angles_reads_back_and_refuses_hostile_pitch() {
-        use solidcraft_viewport::ViewAngles;
+        use orbe_viewport::ViewAngles;
         let mut s = Session::default();
         for (view, (yaw, pitch)) in
             [("front", (0.0, 0.0)), ("left", (90.0, 0.0)), ("right", (-90.0, 0.0)), ("back", (180.0, 0.0)), ("top", (0.0, 90.0))]
@@ -3690,7 +3690,7 @@ mod tests {
             assert!((a.yaw - yaw).abs() < 1e-3 && (a.pitch - pitch).abs() < 1e-3 && a.roll == 0.0, "{view}: {a:?}");
         }
         let typed = ViewAngles { yaw: -30.0, pitch: 15.0, roll: 5.0 };
-        let cam = solidcraft_viewport::Camera::default().with_view_angles(typed).expect("finite angles");
+        let cam = orbe_viewport::Camera::default().with_view_angles(typed).expect("finite angles");
         let p = json!({"camera": {"target": [0, 0, 0], "yaw": cam.yaw, "pitch": cam.pitch, "roll": cam.roll, "distance": 80}});
         run(&mut s, "view.apply", p);
         let a = s.camera.expect("the typed camera").view_angles();
@@ -3720,7 +3720,7 @@ mod tests {
         run(&mut s, "view.save", json!({"camera": cam, "name": "Detail"}));
         run(&mut s, "view.rename", json!({"view": "Named View1", "name": "Overview"}));
         assert!(s.execute("view.rename", &json!({"view": "Overview", "name": "Detail"})).is_err());
-        let back: solidcraft_doc::Document = serde_json::from_str(&serde_json::to_string(&*s.doc).unwrap()).unwrap();
+        let back: orbe_doc::Document = serde_json::from_str(&serde_json::to_string(&*s.doc).unwrap()).unwrap();
         assert_eq!(back.named_views.len(), 2);
         assert_eq!(back.named_views[0].target.z, 3.0);
         run(&mut s, "view.delete", json!({"view": "Detail"}));
@@ -3735,7 +3735,7 @@ mod tests {
         ] {
             assert!(s.execute("view.save", &p).is_err(), "{p}");
         }
-        solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(s.doc.named_views.len(), 2);
     }
@@ -3744,7 +3744,7 @@ mod tests {
     /// while a design from before #18713 still reads as Z-up with no roll.
     #[test]
     fn named_view_restores_roll_and_up_after_reopening() {
-        use solidcraft_viewport::UpAxis;
+        use orbe_viewport::UpAxis;
 
         let mut s = Session::default();
         let camera = json!({
@@ -3752,7 +3752,7 @@ mod tests {
             "distance": 150, "fov": 0.1, "roll": 0.6, "up": "y"
         });
         run(&mut s, "view.save", json!({"name": "Detail", "camera": camera}));
-        let reopened = serde_json::from_str::<solidcraft_doc::Document>(&serde_json::to_string(&*s.doc).unwrap()).unwrap();
+        let reopened = serde_json::from_str::<orbe_doc::Document>(&serde_json::to_string(&*s.doc).unwrap()).unwrap();
         assert_eq!(reopened.named_views[0].roll, 0.6);
         assert_eq!(reopened.named_views[0].up, UpAxis::Y);
         let mut restored = Session::new(reopened);
@@ -3761,7 +3761,7 @@ mod tests {
         assert_eq!((applied.yaw, applied.pitch, applied.roll, applied.up), (0.25, -0.3, 0.6, UpAxis::Y));
 
         let old = json!({"name":"Old","target":[0,0,0],"yaw":0,"pitch":0,"distance":100});
-        let previous: solidcraft_doc::NamedView = serde_json::from_value(old).unwrap();
+        let previous: orbe_doc::NamedView = serde_json::from_value(old).unwrap();
         assert_eq!((previous.roll, previous.up), (0.0, UpAxis::Z));
         for roll in [json!(null), json!("NaN")] {
             let invalid = json!({"camera":{"target":[0,0,0],"yaw":0,"pitch":0,"distance":100,"roll":roll}});
@@ -3793,7 +3793,7 @@ mod tests {
         assert_ne!(run(&mut s, "view.apply", json!({"view": "iso"}))["camera"], applied);
         assert!(s.doc.named_views.is_empty());
 
-        let reopened = serde_json::from_str::<solidcraft_doc::Document>(&serde_json::to_string(&*s.doc).unwrap()).unwrap();
+        let reopened = serde_json::from_str::<orbe_doc::Document>(&serde_json::to_string(&*s.doc).unwrap()).unwrap();
         let mut restored = Session::new(reopened);
         assert_eq!(run(&mut restored, "view.apply", json!({"view": "home"}))["camera"], applied);
 
@@ -3933,7 +3933,7 @@ mod tests {
         assert!(!crate::view::sketch_shown(&s, wall), "the contour flange used its sketch");
         let d = run(&mut s, "document.inspect", json!({}));
         assert!(d["sketches"].as_array().unwrap().iter().all(|x| x["visible"] == false), "{d}");
-        assert_eq!(s.doc.features.iter().filter(|f| matches!(f.kind, solidcraft_doc::FeatureKind::SheetContour { .. })).count(), 1);
+        assert_eq!(s.doc.features.iter().filter(|f| matches!(f.kind, orbe_doc::FeatureKind::SheetContour { .. })).count(), 1);
         // Shown on their own, or while their flange is edited, they are drawn again.
         s.feature_edit_sketch = Some(base);
         assert!(crate::view::sketch_shown(&s, base));
@@ -4060,7 +4060,7 @@ mod tests {
         run(&mut s, "construct.plane.offset", json!({"base": "XY", "offset": 5, "name": "Floor"}));
         let body = s.model.state().bodies[0].name.clone();
         let drain_name = s.doc.feature(drain).unwrap().name.clone();
-        let cam = solidcraft_viewport::Camera::default();
+        let cam = orbe_viewport::Camera::default();
         let lines = |s: &Session| crate::view::scene(s, &cam).unwrap().lines.len();
         let shown = |s: &mut Session| {
             let d = run(s, "document.inspect", json!({}));
@@ -4155,7 +4155,7 @@ mod tests {
         let mut s = Session::default();
         run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Box"}));
         s.mark_saved();
-        let cam = solidcraft_viewport::Camera::default();
+        let cam = orbe_viewport::Camera::default();
         let drawn = |s: &Session| crate::view::scene(s, &cam).unwrap().meshes.len();
         assert!(drawn(&s) > 0, "the box is drawn");
         assert!(!s.is_dirty());
@@ -4249,7 +4249,7 @@ mod tests {
         let params = json!({"folder": "bodies"});
         let first = run(&mut s, "browser.group", params.clone())["group"].as_u64().unwrap();
         run(&mut s, "browser.ungroup", json!({"group": first}));
-        let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
         *s.doc_mut() = doc;
         let second = run(&mut s, "browser.group", params)["group"].as_u64().unwrap();
         assert!(second > first, "deleted group {first} was reused as {second}");
@@ -4280,7 +4280,7 @@ mod tests {
         assert_eq!(s.visibility.locked_bodies, vec!["Locked".to_string()]);
         // Saved and opened again, the design brings all of it back, with nothing to save.
         let text = s.design().to_json();
-        let opened = Session::new(solidcraft_doc::Document::from_json(&text).unwrap());
+        let opened = Session::new(orbe_doc::Document::from_json(&text).unwrap());
         assert_eq!(opened.visibility, s.visibility);
         assert!(!opened.is_dirty());
         assert!(!crate::view::sketch_shown(&opened, sketch));
@@ -4289,7 +4289,7 @@ mod tests {
         run(&mut s, "browser.visibility", json!({"folder": "sketches", "visible": true}));
         assert_eq!((s.visibility.origin_hidden, s.visibility.hidden_folders.is_empty()), (Some(false), true));
         // A design that never touched the Origin's eye leaves it to the app.
-        let plain = solidcraft_doc::Document::from_json(&Session::default().design().to_json()).unwrap();
+        let plain = orbe_doc::Document::from_json(&Session::default().design().to_json()).unwrap();
         assert!(plain.visibility.is_empty() && plain.visibility.origin_hidden.is_none());
     }
 
@@ -4339,7 +4339,7 @@ mod tests {
         run(&mut s, "browser.move", json!({"folder": "bodies", "items": [b.clone()]}));
         assert_eq!(s.doc.browser_groups[0].items, vec!["Bolt".into()]);
         run(&mut s, "browser.order", json!({"folder": "bodies", "order": [b.clone(), "Bolt"]}));
-        let saved: solidcraft_doc::Document = serde_json::from_str(&serde_json::to_string(&*s.doc).unwrap()).unwrap();
+        let saved: orbe_doc::Document = serde_json::from_str(&serde_json::to_string(&*s.doc).unwrap()).unwrap();
         assert_eq!(saved.browser_groups, s.doc.browser_groups);
         assert_eq!(saved.browser_order["0/bodies"], vec![b.into(), "Bolt".into()]);
         run(&mut s, "browser.ungroup", json!({"group": g}));
@@ -4397,7 +4397,7 @@ mod tests {
 
         // Saved with the design.
         run(&mut s, "browser.visibility", json!({"tree_folders": [key, "o:4/sketches"], "visible": false}));
-        let v: solidcraft_doc::Visibility = serde_json::from_value(serde_json::to_value(&s.visibility).unwrap()).unwrap();
+        let v: orbe_doc::Visibility = serde_json::from_value(serde_json::to_value(&s.visibility).unwrap()).unwrap();
         assert_eq!(v.hidden_folders, vec![key.clone(), "o:4/sketches".to_string()]);
         // Showing every body also shows the folders and groups that hold bodies.
         run(&mut s, "browser.visibility", json!({"folder": "bodies", "visible": true}));
@@ -4565,7 +4565,7 @@ mod tests {
         assert!(e.to_string().contains("component"), "{e}");
     }
 
-    use solidcraft_doc::{BrowserEntry, MAX_GROUP_NESTING};
+    use orbe_doc::{BrowserEntry, MAX_GROUP_NESTING};
 
     fn three_bodies(s: &mut Session) {
         for (i, name) in ["A", "B", "C"].into_iter().enumerate() {
@@ -4578,7 +4578,7 @@ mod tests {
         run(s, "browser.group", p)["group"].as_u64().unwrap()
     }
 
-    fn state(s: &Session) -> (Vec<solidcraft_doc::BrowserGroup>, std::collections::BTreeMap<String, Vec<BrowserEntry>>) {
+    fn state(s: &Session) -> (Vec<orbe_doc::BrowserGroup>, std::collections::BTreeMap<String, Vec<BrowserEntry>>) {
         (s.doc.browser_groups.clone(), s.doc.browser_order.clone())
     }
 

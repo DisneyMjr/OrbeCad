@@ -1,85 +1,85 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
-# Third-party code kept with local fixes (vendor/), and the vendored SolidCore kernel (solidcore/);
+# Third-party code kept with local fixes (vendor/), and the vendored OrbeCore kernel (orbecore/);
 # neither is linted as ours. See CONTRIBUTING.md, "How the code is laid out".
-exclude = ["solidcore", "vendor"]
+exclude = ["orbecore", "vendor"]
 
 [workspace.package]
 version = "0.50.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
-authors = ["SolidCraft contributors"]
-repository = "https://github.com/bherbruck/solidcraft"
+authors = ["OrbeCad contributors"]
+repository = "https://github.com/DisneyMjr/OrbeCad"
 
 [workspace.dependencies]
 robust = "1.2"
 # internal
 craft-plugin = { path = "crates/craft-plugin" }
 craft-plugin-wasm = { path = "crates/craft-plugin-wasm" }
-solidcraft-geom = { path = "crates/geom" }
-solidcraft-profile = { path = "crates/profile" }
-solidcraft-develop = { path = "crates/develop" }
-solidcraft-sketch = { path = "crates/sketch" }
-solidcraft-kernel = { path = "crates/kernel" }
+orbe-geom = { path = "crates/geom" }
+orbe-profile = { path = "crates/profile" }
+orbe-develop = { path = "crates/develop" }
+orbe-sketch = { path = "crates/sketch" }
+orbe-kernel = { path = "crates/kernel" }
 # The kernel interface: the trait a kernel's adapter implements (docs/design/kernel-layer.md)
-solidcraft-kernel-api = { path = "crates/kernel-api" }
-solidcraft-smlib = { path = "crates/smlib" }
-solidcraft-render = { path = "crates/render" }
-solidcraft-dynamics = { path = "crates/dynamics" }
-solidcraft-gpu = { path = "crates/gpu" }
-solidcraft-doc = { path = "crates/doc" }
+orbe-kernel-api = { path = "crates/kernel-api" }
+orbe-smlib = { path = "crates/smlib" }
+orbe-render = { path = "crates/render" }
+orbe-dynamics = { path = "crates/dynamics" }
+orbe-gpu = { path = "crates/gpu" }
+orbe-doc = { path = "crates/doc" }
 # Versioned file formats: the format tag, the version registry and its upgrade, a newer file told
-solidcraft-format = { path = "crates/format" }
-solidcraft-io = { path = "crates/io" }
-# A saved design's picture and summary for file browsers, without the kernel (apps/solidcraft-quicklook)
-solidcraft-design-preview = { path = "crates/design-preview" }
-solidcraft-icon-svg = { path = "crates/icon-svg" }
-solidcraft-engine = { path = "crates/engine" }
+orbe-format = { path = "crates/format" }
+orbe-io = { path = "crates/io" }
+# A saved design's picture and summary for file browsers, without the kernel (apps/orbe-quicklook)
+orbe-design-preview = { path = "crates/design-preview" }
+orbe-icon-svg = { path = "crates/icon-svg" }
+orbe-engine = { path = "crates/engine" }
 # Without its default features, so an app built with `--no-default-features` leaves out what
 # they bring (usage statistics); each app turns them on in its own defaults.
-solidcraft-ui-egui = { path = "crates/ui-egui", default-features = false }
-solidcraft-ui-kit = { path = "crates/ui-kit" }
+orbe-ui-egui = { path = "crates/ui-egui", default-features = false }
+orbe-ui-kit = { path = "crates/ui-kit" }
 # The app-neutral panel placement core: panels by id, dock, floating and window placement, saved layout values
-solidcraft-panel-layout = { path = "crates/panel-layout" }
-solidcraft-look = { path = "crates/look" }
-solidcraft-ui-registry = { path = "crates/ui-registry" }
-solidcraft-color = { path = "crates/color" }
-solidcraft-display-units = { path = "crates/display-units" }
-solidcraft-ui-text = { path = "crates/ui-text" }
-solidcraft-theme = { path = "crates/theme" }
-solidcraft-viewport = { path = "crates/viewport" }
-solidcraft-views = { path = "crates/views" }
-solidcraft-viewport-egui = { path = "crates/viewport-egui" }
-solidcraft-viewport-gpu = { path = "crates/viewport-gpu" }
-solidcraft-space-mouse = { path = "crates/space-mouse" }
-solidcraft-mcp = { path = "crates/mcp" }
-solidcraft-mcp-server = { path = "crates/mcp-server" }
-solidcraft-control = { path = "crates/control" }
-solidcraft-control-egui = { path = "crates/control-egui" }
-solidcraft-derive = { path = "crates/derive" }
-solidcraft-3dx-client = { path = "crates/threedx-client" }
+orbe-panel-layout = { path = "crates/panel-layout" }
+orbe-look = { path = "crates/look" }
+orbe-ui-registry = { path = "crates/ui-registry" }
+orbe-color = { path = "crates/color" }
+orbe-display-units = { path = "crates/display-units" }
+orbe-ui-text = { path = "crates/ui-text" }
+orbe-theme = { path = "crates/theme" }
+orbe-viewport = { path = "crates/viewport" }
+orbe-views = { path = "crates/views" }
+orbe-viewport-egui = { path = "crates/viewport-egui" }
+orbe-viewport-gpu = { path = "crates/viewport-gpu" }
+orbe-space-mouse = { path = "crates/space-mouse" }
+orbe-mcp = { path = "crates/mcp" }
+orbe-mcp-server = { path = "crates/mcp-server" }
+orbe-control = { path = "crates/control" }
+orbe-control-egui = { path = "crates/control-egui" }
+orbe-derive = { path = "crates/derive" }
+orbe-3dx-client = { path = "crates/threedx-client" }
 # The Rust port of NVIDIA's SMLib (Apache-2.0), the B-rep kernel behind crates/smlib. Vendored with
-# `git subtree` at solidcore: that tree is the source of truth, and
-# .github/workflows/solidcore-mirror.yml pushes changes in it back to its own repository (#13153).
-solidcore = { path = "solidcore/crates/solidcore" }
-# Geometry as data (solidcore's layers §1, "Record"): the B-rep record, its structural validation
-# and the native body file. Vendored with solidcore, in the same subtree.
-solidcore-record = { path = "solidcore/crates/solidcore-record" }
-# The modelling layer (solidcore's layers §1, "Ops"): the record-level calls SolidCraft makes into the
-# kernel, converting through solidcore-convert.
-solidcore-ops = { path = "solidcore/crates/solidcore-ops" }
-# STEP import and export (vendored with solidcore): the Part 21 parser is solidcore-record's.
-solidcore-step = { path = "solidcore/crates/solidcore-step" }
+# `git subtree` at orbecore: that tree is the source of truth, and
+# .github/workflows/orbecore-mirror.yml pushes changes in it back to its own repository (#13153).
+orbecore = { path = "orbecore/crates/orbecore" }
+# Geometry as data (orbecore's layers §1, "Record"): the B-rep record, its structural validation
+# and the native body file. Vendored with orbecore, in the same subtree.
+orbecore-record = { path = "orbecore/crates/orbecore-record" }
+# The modelling layer (orbecore's layers §1, "Ops"): the record-level calls OrbeCad makes into the
+# kernel, converting through orbecore-convert.
+orbecore-ops = { path = "orbecore/crates/orbecore-ops" }
+# STEP import and export (vendored with orbecore): the Part 21 parser is orbecore-record's.
+orbecore-step = { path = "orbecore/crates/orbecore-step" }
 # CADIR (cadmpeg's neutral CAD model) read into B-rep records, as the STEP reader assembles them.
-solidcore-cadir = { path = "solidcore/crates/solidcore-cadir" }
-# Geometry made drawable (solidcore's layers §3): the one mesher, SolidCraft's, moved into the
+orbecore-cadir = { path = "orbecore/crates/orbecore-cadir" }
+# Geometry made drawable (orbecore's layers §3): the one mesher, OrbeCad's, moved into the
 # subtree (RFC 0003, item 1.1), with the display mesh and its levels of detail, the types
-# SolidCraft's meshes are. Vendored with solidcore, in the same subtree.
-solidcore-tess = { path = "solidcore/crates/solidcore-tess" }
+# OrbeCad's meshes are. Vendored with orbecore, in the same subtree.
+orbecore-tess = { path = "orbecore/crates/orbecore-tess" }
 # test tooling: a dev-dependency only (xtask/src/layers.rs)
-solidcraft-testkit = { path = "crates/testkit" }
+orbe-testkit = { path = "crates/testkit" }
 
 # foundation
 thiserror = "2"
@@ -194,8 +194,8 @@ type_complexity = "allow"
 # `!(x > tol)` is our idiom for "not a usable number" (NaN-safe).
 neg_cmp_op_on_partial_ord = "allow"
 # `eprintln!` and `eprint!` panic when stderr is a pipe whose reader has closed, which an agent
-# running `solidcraft mcp` (and the app that one starts) can leave behind (#10111). Write through
-# `solidcraft_geom::note!` (`solidcraft_engine::note!`), which ignores a failed write. Tests are
+# running `orbe mcp` (and the app that one starts) can leave behind (#10111). Write through
+# `orbe_geom::note!` (`orbe_engine::note!`), which ignores a failed write. Tests are
 # exempt (clippy.toml `allow-print-in-tests`); examples and build scripts allow it at the top.
 print_stderr = "deny"
 
@@ -243,9 +243,9 @@ inherits = "release"
 lto = false
 incremental = true
 
-# Vendored crates with SolidCraft fixes (see vendor/README.md and ATTRIBUTION.md).
+# Vendored crates with OrbeCad fixes (see vendor/README.md and ATTRIBUTION.md).
 [patch.crates-io]
-# egui 0.37.0, vendored with `git subtree` so SolidCraft can carry its own changes (vendor/README.md).
+# egui 0.37.0, vendored with `git subtree` so OrbeCad can carry its own changes (vendor/README.md).
 # egui-wgpu keeps OpenGL pipelines, resolve textures and CAD callbacks at the same safe sample count.
 ecolor = { path = "vendor/egui/crates/ecolor" }
 eframe = { path = "vendor/egui/crates/eframe" }

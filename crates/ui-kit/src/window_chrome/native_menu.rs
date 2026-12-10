@@ -36,13 +36,13 @@ pub struct MenuBar {
 /// The app menu's About entry for an app named `title`, in the current language.
 #[cfg(any(target_os = "macos", test))]
 fn about_label(title: &str) -> String {
-    solidcraft_ui_text::format("ui.window_about", &[("title", title)])
+    orbe_ui_text::format("ui.window_about", &[("title", title)])
 }
 
 /// The app menu's Hide entry for an app named `title`, in the current language.
 #[cfg(any(target_os = "macos", test))]
 fn hide_label(title: &str) -> String {
-    solidcraft_ui_text::format("ui.window_hide", &[("title", title)])
+    orbe_ui_text::format("ui.window_hide", &[("title", title)])
 }
 
 /// An entry the system provides and runs itself.
@@ -373,7 +373,7 @@ mod tests {
 
     fn bar() -> MenuBar {
         let recent = vec![
-            entry("ui.file.open_recent", "/a.solidcraft").with(json!({"path": "/a.solidcraft"})),
+            entry("ui.file.open_recent", "/a.orbe").with(json!({"path": "/a.orbe"})),
             Item::sep(),
             entry("ui.file.clear_recent", "Clear"),
         ];
@@ -423,17 +423,17 @@ mod tests {
         keys(&menus[1].rows, &mut file);
         let file: Vec<String> = file.into_iter().map(str::to_string).collect();
         assert_eq!(table.find(&file[0]), Some(("file.new", None)));
-        assert_eq!(table.find(&file[1]), Some(("ui.file.open_recent", Some(&json!({"path": "/a.solidcraft"})))));
+        assert_eq!(table.find(&file[1]), Some(("ui.file.open_recent", Some(&json!({"path": "/a.orbe"})))));
         assert_eq!(table.find(&file[2]), Some(("ui.file.clear_recent", None)));
         assert_eq!(table.find("menu-999"), None);
         assert_eq!(table.within("menu.file.recent"), Some(&["menu.file".to_string()][..]));
 
-        let fresh = vec![entry("ui.file.open_recent", "/b.solidcraft").with(json!({"path": "/b.solidcraft"}))];
+        let fresh = vec![entry("ui.file.open_recent", "/b.orbe").with(json!({"path": "/b.orbe"}))];
         let rows = table.replace("menu.file.recent", &fresh).unwrap_or_default();
         let mut new = vec![];
         keys(&rows, &mut new);
         assert_eq!(new.len(), 1);
-        assert_eq!(table.find(new[0]), Some(("ui.file.open_recent", Some(&json!({"path": "/b.solidcraft"})))));
+        assert_eq!(table.find(new[0]), Some(("ui.file.open_recent", Some(&json!({"path": "/b.orbe"})))));
         assert_eq!((table.find(&file[1]), table.find(&file[2])), (None, None), "the old recent entries are gone");
         assert_eq!(table.find(&file[0]), Some(("file.new", None)), "the rest of File stays");
         assert_eq!(table.entries().count(), 5);
@@ -456,7 +456,7 @@ mod tests {
         }
         let before = table.entries().count();
 
-        let fresh = vec![entry("ui.file.open_recent", "/b.solidcraft")];
+        let fresh = vec![entry("ui.file.open_recent", "/b.orbe")];
         let rows = table.replace("menu.file.empty", &fresh).unwrap_or_default();
         let mut new = vec![];
         keys(&rows, &mut new);

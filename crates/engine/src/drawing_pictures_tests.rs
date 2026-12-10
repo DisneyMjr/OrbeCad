@@ -1,9 +1,9 @@
-use solidcraft_doc::canvas::base64_decode;
+use orbe_doc::canvas::base64_decode;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_geom::paper::Scene;
-use solidcraft_geom::prelude::*;
+use orbe_geom::paper::Scene;
+use orbe_geom::prelude::*;
 
 use super::*;
 use crate::Session;
@@ -215,7 +215,7 @@ fn the_providers_scene_follows_the_placements() {
 /// A drawing of two views, on the sheet it returns, with the built-in title block.
 fn with_a_block() -> (Session, u64) {
     let (mut s, sheet, _) = front_and_top();
-    let block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let block = serde_json::to_value(orbe_geom::title_block::default_block()).unwrap();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": block}));
     (s, sheet)
 }
@@ -310,7 +310,7 @@ fn a_logos_source_is_no_placements() {
     let placement = place(&mut s, &folder, &red_blue(), sheet, [10.0, 20.0, 60.0, 45.0]);
     let mut d = (**s.drawing("test").unwrap()).clone();
     let placed = d.sheet_images.by_id(placement).unwrap().clone();
-    d.sheet_images.add([Arc::new(solidcraft_doc::drawing::image::SheetImage { id: 1, ..placed })]);
+    d.sheet_images.add([Arc::new(orbe_doc::drawing::image::SheetImage { id: 1, ..placed })]);
     let items = logo_items(&d, sheet);
     let [Item::Picture(picture)] = items.as_slice() else { panic!("{items:?}") };
     assert_eq!(picture.source, 2);
@@ -357,7 +357,7 @@ fn the_scene_holds_a_logo_with_or_without_its_cache() {
 fn a_logo_and_centre_line_survive_each_others_updates() {
     let folder = Folder::new("logo-and-centre-line");
     let (mut s, sheet, [front, _]) = front_and_top();
-    let block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let block = serde_json::to_value(orbe_geom::title_block::default_block()).unwrap();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": block}));
     let added = run(&mut s, "drawing.center_line.add", json!({"view": ids::encode(front), "a": [0, 0, 0], "b": [100, 0, 0], "overshoot_mm": 2.0}));
     let line = ids::decode(added["line"].as_str().unwrap()).unwrap();

@@ -1,7 +1,7 @@
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::PI;
 
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
+use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
 
 use crate::*;
 
@@ -186,7 +186,7 @@ fn chamfer_and_step() {
     let b = box_solid(Vec3::ZERO, Vec3::new(20.0, 20.0, 20.0)).unwrap();
     let c = chamfer(&b, &[Vec3::new(20.0, 10.0, 20.0)], 2.0).unwrap();
     assert!(rel(measure(&c).unwrap().volume, 8000.0 - 2.0 * 20.0) < 1e-4);
-    let s = step_export(&[&c], "SolidCraft").unwrap();
+    let s = step_export(&[&c], "OrbeCad").unwrap();
     assert!(s.starts_with("ISO-10303-21;"));
     assert!(s.contains("MANIFOLD_SOLID_BREP") || s.contains("CLOSED_SHELL"));
 }
@@ -705,7 +705,7 @@ fn tapered_extrude_swallows_a_short_tip() {
             vec![meet(left, low), meet(low, high), meet(high, left)]
         }
     };
-    let area = |z: f64| solidcraft_geom::Ring::from(section(z)).signed_area();
+    let area = |z: f64| orbe_geom::Ring::from(section(z)).signed_area();
     let simpson = |z0: f64, z1: f64| (z1 - z0) / 6.0 * (area(z0) + 4.0 * area(0.5 * (z0 + z1)) + area(z1));
     let v = simpson(0.0, z_closes) + simpson(z_closes, h);
     let m = measure(&b).unwrap();
@@ -809,13 +809,13 @@ fn flat_loft_sides_are_planar_faces() {
     let mut record = flat.record().clone();
     let mut splines = 0;
     for face in &mut record.faces {
-        let solidcore_record::brep::Surface::Plane { origin: o, u_axis: u, v_axis: v } = face.surface else { continue };
+        let orbecore_record::brep::Surface::Plane { origin: o, u_axis: u, v_axis: v } = face.surface else { continue };
         if u[2].abs() < 1e-9 && v[2].abs() < 1e-9 {
             continue; // an end
         }
         let [[u0, u1], [v0, v1]] = face.domain;
         let at = |a: f64, b: f64| [o[0] + a * u[0] + b * v[0], o[1] + a * u[1] + b * v[1], o[2] + a * u[2] + b * v[2]];
-        face.surface = solidcore_record::brep::Surface::Spline {
+        face.surface = orbecore_record::brep::Surface::Spline {
             u_knots: vec![u0, u0, u1, u1],
             v_knots: vec![v0, v0, v1, v1],
             points: vec![vec![at(u0, v0), at(u0, v1)], vec![at(u1, v0), at(u1, v1)]],
@@ -829,7 +829,7 @@ fn flat_loft_sides_are_planar_faces() {
         .faces
         .iter()
         .filter(|face| {
-            matches!(face.surface, solidcore_record::brep::Surface::Spline { .. } | solidcore_record::brep::Surface::RationalSpline { .. })
+            matches!(face.surface, orbecore_record::brep::Surface::Spline { .. } | orbecore_record::brep::Surface::RationalSpline { .. })
         })
         .count();
     assert_eq!(splines, 4, "the sides read back as B-splines");
@@ -905,7 +905,7 @@ fn moving_a_body_with_an_intersection_curve_edge_ends() {
         cut.record()
             .edges
             .iter()
-            .any(|e| !matches!(e.curve, solidcore_record::brep::Curve::Line { .. } | solidcore_record::brep::Curve::Circle { .. }))
+            .any(|e| !matches!(e.curve, orbecore_record::brep::Curve::Line { .. } | orbecore_record::brep::Curve::Circle { .. }))
     );
     let t = Vec3::new(0.6911, -0.3337, -0.6127) * 2.334;
     let moved = crate::ops::transform(&cut, t, Vec3::ZERO, Vec3::Z, 0.0).unwrap();
@@ -1078,7 +1078,7 @@ fn connected_logo_join_preserves_exact_faces_at_edge_contact() {
     let tops =
         logo.faces(0.01).unwrap().iter().filter(|f| f.plane_normal.is_some_and(|n| n.z > 0.999999) && (f.centroid.z - 20.0).abs() < 1e-9).count();
     assert_eq!(tops, 1);
-    let text = step_export(&[&logo], "SolidCraft").unwrap();
+    let text = step_export(&[&logo], "OrbeCad").unwrap();
     let imported = step_import(&text).unwrap();
     assert_eq!(imported.bodies.len(), 1);
     let roundtrip = &imported.bodies.first().unwrap().body;
@@ -1139,7 +1139,7 @@ fn sphere_booleans() {
 
 #[test]
 fn similar_spheres_meet() {
-    // bherbruck/solidcraft#232: the contact test compared every pair of nearby triangles of the
+    // bherbruck/orbe#232: the contact test compared every pair of nearby triangles of the
     // two fine sphere meshes and gave up past its work limit, so their join was refused.
     let a = sphere(Vec3::ZERO, 10.0).unwrap();
     for (x, meet) in [(12.0, true), (4.0, true), (20.0, true), (20.5, false)] {
@@ -1579,7 +1579,7 @@ fn circle_loop_fillets_and_chamfers() {
 
 #[test]
 fn trimmed_revolved_faces_measure_exactly() {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     use std::f64::consts::FRAC_PI_2;
     // A slot with concave ends sketched on the plane x = 12.5, cut 4 deep into a revolved shaft
     // of radius 12.5 (the cut faces' triangulation spans wide angles unless refined).
@@ -1635,7 +1635,7 @@ fn shell_with_cylindrical_faces() {
 
 #[test]
 fn draft_of_a_round_ended_pocket() {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     use std::f64::consts::FRAC_PI_2;
     let block = box_solid(Vec3::ZERO, Vec3::new(80.0, 60.0, 25.0)).unwrap();
     let segs = vec![
@@ -1827,7 +1827,7 @@ fn fillet_where_a_branch_pipe_meets_a_main_pipe() {
 
 #[test]
 fn fillet_an_open_curved_edge() {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     // A D-shaped block: the round top edge only, ending at the flat wall's sharp corners.
     let d = Loop2 {
         segs: vec![
@@ -1846,7 +1846,7 @@ fn fillet_an_open_curved_edge() {
 }
 
 fn mixed_arc_and_line_prism() -> Body {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     let d = Loop2 {
         segs: vec![
             Seg2::Arc { center: Vec2::ZERO, radius: 10.0, start: 0.0, sweep: PI },
@@ -1858,7 +1858,7 @@ fn mixed_arc_and_line_prism() -> Body {
 
 #[test]
 fn fillet_smooth_arc_and_line_loop_keeps_exact_removal() {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     // A stadium: four tangent joints, none of which should use a sharp-corner mitre.
     let outline = Loop2 {
         segs: vec![
@@ -1931,7 +1931,7 @@ fn fillet_rounded_rectangle_with_tiny_end_edges() {
 
 #[test]
 fn fillet_sharp_arc_and_arc_loop() {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     // The intersection of two radius-10 disks whose centres are 10 mm apart.
     let outline = Loop2 {
         segs: vec![
@@ -1978,7 +1978,7 @@ fn tabbed_plate_area(da: f64, dt: f64) -> f64 {
 /// The tabbed plate's outer outline, reconstructed from its seven public pick coordinates: an R25
 /// plate, x = ±4 tab sides, R2 corners centred at (±2, 280/9) and a 4 mm straight top.
 fn tabbed_plate_outline() -> Loop2 {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     let theta = (4.0_f64 / 25.0).acos();
     let y = (625.0_f64 - 16.0).sqrt();
     let corner_y = 280.0 / 9.0;
@@ -1994,11 +1994,11 @@ fn tabbed_plate_outline() -> Loop2 {
     }
 }
 
-/// solidcore#2223: the tabbed plate's R25 rim and one R2 tab corner arc, which share no vertex,
+/// orbecore#2223: the tabbed plate's R25 rim and one R2 tab corner arc, which share no vertex,
 /// rounded together at r 0.5 on the plate 2 high (no hole). Each rounds alone; together they
 /// failed 1001 in cliff_overflow. They take off the sum: the rim alone's closed form,
 /// 7.958672911836132 (its spandrel (1 − π/4) r² revolved about the disc's axis outside |x| < 4,
-/// solidcore#2176's test; the rim's End, `fillet_blend_corner`, builds it to 5e-8), and the
+/// orbecore#2176's test; the rim's End, `fillet_blend_corner`, builds it to 5e-8), and the
 /// corner arc's Pappus volume with flat ends, 0.15913583972191622 (the spandrel about the
 /// corner's axis at 2 − its centroid over a quarter turn), 8.117808752.
 #[test]
@@ -2097,7 +2097,7 @@ fn fillet_tabbed_plate_outer_loop_and_partial_selection_after_hole() {
 }
 
 fn partial_mixed_run_prism() -> Body {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     let outline = Loop2 {
         segs: vec![
             Seg2::Line { a: Vec2::new(0.0, 0.0), b: Vec2::new(40.0, 0.0) },
@@ -2273,7 +2273,7 @@ fn fillet_three_edges_at_a_corner() {
 #[test]
 fn shell_with_spherical_and_conical_faces() {
     // A cylinder capped by a hemisphere (a dome), revolved, opened at the bottom.
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     let xz = Plane::new(Vec3::ZERO, Vec3::X, Vec3::new(0.0, 0.0, -1.0)).unwrap();
     let segs = vec![
         Seg2::Line { a: Vec2::new(0.0, 0.0), b: Vec2::new(10.0, 0.0) },
@@ -2426,7 +2426,7 @@ fn partial_revolve_on_the_axis() {
 /// #17528: a profile corner 0.0000119 mm from the axis, as a sketch leaves it when nothing holds
 /// the corner on the axis line. It goes onto the axis, so the turn has no hair-thin cone face along
 /// the axis. That face went to STEP with its apex kilometres away: slicers hung on the file and
-/// SolidCraft read the body back open.
+/// OrbeCad read the body back open.
 #[test]
 fn revolve_puts_a_corner_next_to_the_axis_on_it() {
     let off = 1.19e-5;
@@ -2527,7 +2527,7 @@ fn measure_of_a_body_with_many_faces() {
 }
 
 /// The time it takes (run alone, the suite's other tests share the machine):
-/// `cargo test --release -p solidcraft-kernel perf_measure_5000_faces -- --ignored`.
+/// `cargo test --release -p orbe-kernel perf_measure_5000_faces -- --ignored`.
 #[test]
 #[ignore]
 fn perf_measure_5000_faces() {
@@ -2734,7 +2734,7 @@ fn released_kernel_forms_are_made_again_from_the_record() {
     assert_eq!(before.to_bits(), after.to_bits(), "the record gives the same body");
     let exact = 12_000.0 - 250.0 * std::f64::consts::PI;
     assert!((after - exact).abs() < 1e-6 * exact, "{after} against {exact}");
-    // The solidcore-ops form.
+    // The orbecore-ops form.
     drilled.release_kernel_form();
     let above = Vec3::new(20.0, 5.0, 13.0);
     let near = drilled.nearest_face(above).unwrap();
@@ -3110,7 +3110,7 @@ fn loft_joins_a_corner_to_the_middle_of_a_rounded_corner() {
 /// span runs on its own parameter (a line's linear one, an arc's rational Bezier one), so a point
 /// at share t of a rectangle side is paired with the arc point at share t of the arc's Bezier
 /// parameter, not its share of the arc length. The two 105.8 degree arcs are two conic spans each
-/// (`conic_data`, solidcore/crates/solidcore/src/nurbs/crv_basic.rs, the quarter-turn bound), so
+/// (`conic_data`, orbecore/crates/orbecore/src/nurbs/crv_basic.rs, the quarter-turn bound), so
 /// the x-sides are each two walls, meeting at their middle with the circle's 0 and 180 degree
 /// points; the 74.2 degree arcs are one span, so the y-sides are one wall each. The volume is that
 /// surface's integral (Gauss-Legendre, 40 points a span): 1 312 579.22 mm3.
@@ -3310,7 +3310,7 @@ fn rectangle_split_along(top: bool, n: usize) -> Loop2 {
 }
 
 /// Two sections of 12 000 segments whose vertices do not pair (one's along the bottom of the
-/// rectangle, the other's along its top): solidcore's match would give each about 24 000
+/// rectangle, the other's along its top): orbecore's match would give each about 24 000
 /// segments, past the kernel's 20 000, so the ops call gives `None` and the sections are re-split
 /// as main split them, 12 000 each ([`crate::build::loft_numbered_loops`]). The solid loft of them
 /// is still refused, as on main: 24 000 curves are past the smlib wrapper's `MAX_CURVES` (16 384)
@@ -3321,8 +3321,8 @@ fn rectangle_split_along(top: bool, n: usize) -> Loop2 {
 fn sections_whose_match_is_past_the_segment_bound_are_re_split() {
     let n = 12_000;
     let secs = [(Plane::XY, rectangle_split_along(false, n)), (Plane::XY.offset(10.0), rectangle_split_along(true, n))];
-    let given: Vec<_> = secs.iter().map(|(p, l)| solidcore_ops::sweep::LoftSection { plane: *p, segs: l.segs.clone() }).collect();
-    assert!(solidcore_ops::sweep::match_loft_sections(&given, 20_000).unwrap().is_none(), "the match is past the bound");
+    let given: Vec<_> = secs.iter().map(|(p, l)| orbecore_ops::sweep::LoftSection { plane: *p, segs: l.segs.clone() }).collect();
+    assert!(orbecore_ops::sweep::match_loft_sections(&given, 20_000).unwrap().is_none(), "the match is past the bound");
     for l in matched_sections(&secs) {
         assert_eq!(l.segs.len(), n, "re-split to the most segments a section has");
     }
@@ -3351,10 +3351,10 @@ fn loft_through_sections_whose_match_is_past_the_skins_bound_builds() {
     let left: Vec<usize> = (0..100).map(|i| 50 + 80 * i).collect();
     let right: Vec<usize> = left.iter().map(|k| k + 30).collect();
     let secs = [(Plane::XY, strip_cut_at(&left)), (Plane::XY.offset(10.0), strip_cut_at(&right))];
-    let given: Vec<_> = secs.iter().map(|(p, l)| solidcore_ops::sweep::LoftSection { plane: *p, segs: l.segs.clone() }).collect();
-    let matched: Vec<usize> = solidcore_ops::sweep::match_loft_sections(&given, 20_000).unwrap().unwrap().iter().map(|m| m.segs.len()).collect();
+    let given: Vec<_> = secs.iter().map(|(p, l)| orbecore_ops::sweep::LoftSection { plane: *p, segs: l.segs.clone() }).collect();
+    let matched: Vec<usize> = orbecore_ops::sweep::match_loft_sections(&given, 20_000).unwrap().unwrap().iter().map(|m| m.segs.len()).collect();
     assert_eq!(matched, vec![8203, 8203], "the 200 lone vertices cut the other section");
-    assert!(matched.iter().sum::<usize>() > solidcraft_smlib::sweeps::MAX_CURVES);
+    assert!(matched.iter().sum::<usize>() > orbe_smlib::sweeps::MAX_CURVES);
     let m = measure(&loft(&secs).unwrap()).unwrap();
     assert!(rel(m.volume, 40.0 * 0.001 * 10.0) < 1e-9, "{}", m.volume);
     assert!(m.bbox.min.dist(Vec3::ZERO) < 1e-9 && m.bbox.max.dist(Vec3::new(40.0, 0.001, 10.0)) < 1e-9, "{:?}", m.bbox);
@@ -3407,7 +3407,7 @@ fn a_box_cut_round_a_small_hole_of_a_long_plate_keeps_the_hole() {
 #[test]
 fn a_stopped_job_does_not_decide_which_face_a_refusal_names() {
     let body = crate::build::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 10.0)).unwrap();
-    let why = solidcraft_smlib::Error::Argument;
+    let why = orbe_smlib::Error::Argument;
     let plain = crate::body::Refusal::of(body.record(), &why);
     assert_eq!(plain.face, None, "every face of a box is taken on its own");
     let stop = crate::Stop::new();
@@ -3420,7 +3420,7 @@ fn a_stopped_job_does_not_decide_which_face_a_refusal_names() {
 /// degrees off square to the block's top, its root rounded 1. Turned, the supports are a plane
 /// and a cylinder not square to it: a canal round, its spine an ellipse, whose net the
 /// definition's certificate cannot always prove on the offsets to rounding
-/// (tangency-labs/solidcraft#14000). The round is built as with the axis square, keeping a
+/// (tangency-labs/orbe#14000). The round is built as with the axis square, keeping a
 /// definition where it is proved and none where it is not. Square, it adds by Pappus
 /// 2 pi (R + x) r^2 (1 - pi / 4), x = r (10 - 3 pi) / (12 - 3 pi). Turned by a, the corner's
 /// angle round the root is 90 degrees + a cos t, so the change in its area is first order in a
@@ -3456,8 +3456,8 @@ fn a_round_on_a_boss_tilted_a_few_degrees_is_built() {
 /// The record edge passing nearest `p` (its exact curve sampled along its interval).
 fn edge_near(b: &Body, p: Vec3) -> usize {
     let record = b.record();
-    let off = |e: &solidcore_record::brep::Edge| {
-        let c = solidcraft_geom::brep::eval::CurveEval::new(e.parameters()).unwrap();
+    let off = |e: &orbecore_record::brep::Edge| {
+        let c = orbe_geom::brep::eval::CurveEval::new(e.parameters()).unwrap();
         let [t0, t1] = e.interval;
         (0..=1024).filter_map(|k| c.point(t0 + (t1 - t0) * k as f64 / 1024.0)).map(|q| q.dist(p)).fold(f64::INFINITY, f64::min)
     };
@@ -3738,7 +3738,7 @@ fn test_issue_19602_tilted_jamb_block_cylinder_cut() {
 
 #[test]
 fn iso_line_crosses_a_quadratic_trim_twice_within_one_sample_step() {
-    use solidcore_record::brep as b;
+    use orbecore_record::brep as b;
     let tol = 1e-7;
     let c: f64 = 33.0 / 128.0;
     let r: f64 = 1.0 / 256.0;
@@ -3804,7 +3804,7 @@ fn iso_line_crosses_a_quadratic_trim_twice_within_one_sample_step() {
 
 #[test]
 fn iso_line_across_a_round_hole_stops_at_both_sides() {
-    use solidcraft_geom::brep::eval::{CurveEval, SurfaceEval};
+    use orbe_geom::brep::eval::{CurveEval, SurfaceEval};
     let region = Region2 { outer: rect(40.0, 30.0).outer, holes: vec![Loop2::circle(Vec2::new(20.0, 15.0), 5.0).reversed()] };
     let body = extrude(&Plane::XY, &[region], 0.0, 5.0).unwrap().pop().unwrap();
     let (fi, face) = body.record().faces.iter().enumerate().find(|(_, f)| f.loops.len() == 2).unwrap();
@@ -3877,9 +3877,9 @@ fn a_panic_the_mesher_catches_counts_as_guarded() {
             }
         }
     }));
-    let result = solidcore_tess::triangulate_planar(&loops);
+    let result = orbecore_tess::triangulate_planar(&loops);
     std::panic::set_hook(prev);
-    assert!(matches!(&result, Err(solidcore_tess::TessError::Internal(m)) if m.contains("previous_region")), "{result:?}");
+    assert!(matches!(&result, Err(orbecore_tess::TessError::Internal(m)) if m.contains("previous_region")), "{result:?}");
     assert_eq!(panics.load(Ordering::SeqCst), 1, "the triangulation library panics once");
     assert_eq!(unguarded.load(Ordering::SeqCst), 0, "the panic is inside a guard the crash reports see");
 }
@@ -3892,12 +3892,12 @@ fn a_curve_chain_by_edge_index_starts_from_that_edge() {
     let b = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0)).unwrap();
     let at_corner: Vec<usize> = [Vec3::new(5.0, 0.0, 0.0), Vec3::new(0.0, 10.0, 0.0), Vec3::new(0.0, 0.0, 15.0)].map(|p| edge_near(&b, p)).to_vec();
     for &e in &at_corner {
-        let chain = crate::curve_chain_of_edges(&b, &[e], solidcraft_geom::TANGENT_CHAIN).unwrap();
+        let chain = crate::curve_chain_of_edges(&b, &[e], orbe_geom::TANGENT_CHAIN).unwrap();
         assert_eq!(chain, vec![e], "edge {e}");
     }
     let count = b.record().edges.len();
-    assert!(crate::curve_chain_of_edges(&b, &[count], solidcraft_geom::TANGENT_CHAIN).is_err());
-    assert!(crate::curve_chain_of_edges(&b, &[], solidcraft_geom::TANGENT_CHAIN).is_err());
+    assert!(crate::curve_chain_of_edges(&b, &[count], orbe_geom::TANGENT_CHAIN).is_err());
+    assert!(crate::curve_chain_of_edges(&b, &[], orbe_geom::TANGENT_CHAIN).is_err());
 }
 
 /// Whether a path of body edges lies in one plane is decided over each free-form span's whole
@@ -3910,7 +3910,7 @@ fn a_curve_chain_by_edge_index_starts_from_that_edge() {
 #[test]
 fn a_free_form_span_that_bows_out_of_plane_between_samples_has_no_plane() {
     use crate::build::PathSeg;
-    use solidcraft_geom::bspline::HPoint;
+    use orbe_geom::bspline::HPoint;
     const N: usize = 9;
     let binomial = |n: usize, k: usize| (0..k).fold(1.0, |acc, i| acc * (n - i) as f64 / (i + 1) as f64);
     // The height's derivative, power basis, lowest first: zero at t = 1/8 … 1.

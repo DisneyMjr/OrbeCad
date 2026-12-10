@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use solidcraft_doc::drawing::dimension::{MAX_CHAIN_POINTS, MAX_SET_TARGETS};
+use orbe_doc::drawing::dimension::{MAX_CHAIN_POINTS, MAX_SET_TARGETS};
 
 use super::{AddParams, DimensionSet, EditParams, InspectParams, NUMBERED_SLOTS, RepairParams, SlotParam, TargetsSet};
 use crate::schema::input_schema_for;

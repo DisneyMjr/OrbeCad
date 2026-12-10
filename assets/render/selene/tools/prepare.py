@@ -101,7 +101,7 @@ def inspect_native(path: Path) -> dict:
         data = stream.read(MAX_ARCHIVE_BYTES + 1)
     require(len(data) <= MAX_ARCHIVE_BYTES, "Native file exceeds 64 MiB inspection budget.")
     snapshot = io.BytesIO(data)
-    require(zipfile.is_zipfile(snapshot), "Expected a ZIP-based .solidcraft native container.")
+    require(zipfile.is_zipfile(snapshot), "Expected a ZIP-based .orbe native container.")
     with zipfile.ZipFile(snapshot) as archive:
         entries = archive.infolist()
         require(0 < len(entries) <= 1024, "Invalid or excessive ZIP entry count.")
@@ -118,7 +118,7 @@ def inspect_native(path: Path) -> dict:
         entry = archive.getinfo("document.json")
         require(entry.file_size <= MAX_DOCUMENT_BYTES, "Native document exceeds inspection budget.")
         document = decode(archive.read(entry))
-    require(re.fullmatch(r"solidcraft/[1-9][0-9]*", document.get("format", "")) is not None,
+    require(re.fullmatch(r"orbe/[1-9][0-9]*", document.get("format", "")) is not None,
             "Unknown native document format tag.")
     require(document.get("units") == "mm", "This demo requires native millimeter dimensions.")
     components = index_records(document.get("components", []), "components")

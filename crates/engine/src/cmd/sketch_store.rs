@@ -5,8 +5,8 @@
 //! commands here, apart from the design's own, each marked `// design-only:`.
 
 use serde_json::Value;
-use solidcraft_doc::{Document, FeatureKind};
-use solidcraft_sketch::Sketch;
+use orbe_doc::{Document, FeatureKind};
+use orbe_sketch::Sketch;
 
 use crate::params::bad;
 use crate::{EngineError, Result, Session};
@@ -102,7 +102,7 @@ pub(super) fn sheet_target(s: &Session, p: &Value, cmd: &str) -> Result<std::syn
     if let Some(given) = p.get("sketch").filter(|value| !value.is_null()) {
         let target = match given {
             Value::Number(number) => number.as_u64(),
-            Value::String(text) => solidcraft_doc::ids::decode(text),
+            Value::String(text) => orbe_doc::ids::decode(text),
             _ => None,
         }
         .ok_or_else(|| bad(cmd, "a sheet sketch target must be its exact id"))?;

@@ -6,8 +6,8 @@ use serde_json::json;
 const SEAT: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Seat</title><path d="M12 12L52 12L52 52L12 52Z" fill="#236ead" stroke="#34465b" stroke-width="3"/></svg>"##;
 
 fn package(tag: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
-    solidcraft_look::install_tables();
-    let dir = std::env::temp_dir().join(format!("solidcraft-plugin-images-{}-{tag}", std::process::id()));
+    orbe_look::install_tables();
+    let dir = std::env::temp_dir().join(format!("orbe-plugin-images-{}-{tag}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (rel, text) in files {
         let path = dir.join(rel);
@@ -18,7 +18,7 @@ fn package(tag: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
     dir
 }
 
-fn entry(schema: serde_json::Value) -> solidcraft_engine::plugin::Entry {
+fn entry(schema: serde_json::Value) -> orbe_engine::plugin::Entry {
     serde_json::from_value(json!({"name":"seat","effect":"edit","input_schema":schema})).unwrap()
 }
 
@@ -65,20 +65,20 @@ fn package_images_pass_the_icon_check_or_are_left_out() {
             ("icons/big.svg", &big),
         ],
     );
-    let option = |path: &str| json!({"const": path, "x-solidcraft-icon": format!("icons/{path}.svg")});
-    let schema = json!({"type":"object","x-solidcraft-icon":"icons/seat.svg","properties":{"series":{"type":"string","oneOf":[
+    let option = |path: &str| json!({"const": path, "x-orbe-icon": format!("icons/{path}.svg")});
+    let schema = json!({"type":"object","x-orbe-icon":"icons/seat.svg","properties":{"series":{"type":"string","oneOf":[
         option("red"), option("linked"), option("text"), option("wrong_size"), option("big"), option("missing"),
-        {"const":"outside","x-solidcraft-icon":"../outside.svg"}
+        {"const":"outside","x-orbe-icon":"../outside.svg"}
     ]}}});
     let images = load(&dir, "inserts", &[entry(schema)]);
     assert_eq!(images.keys().collect::<Vec<_>>(), ["icons/seat.svg"], "only the image in the subset");
     let name = &images["icons/seat.svg"];
     assert!(name.starts_with("plugin:inserts:icons/seat.svg:"), "{name}");
-    let resolved = solidcraft_ui_kit::icons::resolve(name);
+    let resolved = orbe_ui_kit::icons::resolve(name);
     assert!(!resolved.placeholder, "drawn as its own artwork");
     // A changed file is another icon: the first one drawn never stands for it.
     std::fs::write(dir.join("icons/seat.svg"), SEAT.replace("M12 12", "M14 14")).unwrap();
-    let again = load(&dir, "inserts", &[entry(json!({"type":"object","x-solidcraft-icon":"icons/seat.svg"}))]);
+    let again = load(&dir, "inserts", &[entry(json!({"type":"object","x-orbe-icon":"icons/seat.svg"}))]);
     assert_ne!(&again["icons/seat.svg"], name);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -90,9 +90,9 @@ fn a_link_out_of_the_package_is_not_followed() {
     let dir = package("links", &[]);
     std::os::unix::fs::symlink(outside.join("seat.svg"), dir.join("seat.svg")).unwrap();
     std::os::unix::fs::symlink(&outside, dir.join("icons")).unwrap();
-    let schema = json!({"type":"object","x-solidcraft-icon":"seat.svg","properties":{"p":{"type":"string","oneOf":[
-        {"const":"a","x-solidcraft-icon":"icons/seat.svg"}]}}});
-    for kind in [solidcraft_engine::plugin::EntryKind::Command, solidcraft_engine::plugin::EntryKind::Importer] {
+    let schema = json!({"type":"object","x-orbe-icon":"seat.svg","properties":{"p":{"type":"string","oneOf":[
+        {"const":"a","x-orbe-icon":"icons/seat.svg"}]}}});
+    for kind in [orbe_engine::plugin::EntryKind::Command, orbe_engine::plugin::EntryKind::Importer] {
         let mut declared = entry(schema.clone());
         declared.kind = kind;
         assert!(load(&dir, "links", &[declared]).is_empty());
@@ -105,7 +105,7 @@ fn a_link_out_of_the_package_is_not_followed() {
 fn swatches_keep_pixels_and_cached_textures_until_the_package_is_reloaded() {
     let dir = package("swatch-cache", &[]);
     let schema = json!({"type":"object","properties":{"finish":{"type":"string","oneOf":[
-        {"const":"oak","x-solidcraft-swatch":"oak.png"}
+        {"const":"oak","x-orbe-swatch":"oak.png"}
     ]}}});
     let entries = [entry(schema)];
     let save = |colour| image::RgbaImage::from_pixel(128, 64, image::Rgba(colour)).save(dir.join("oak.png")).unwrap();
@@ -130,9 +130,9 @@ fn swatches_keep_pixels_and_cached_textures_until_the_package_is_reloaded() {
 fn the_command_icon_and_option_pictures_are_drawn_where_the_command_is() {
     use crate::plugin_menu::{Input, command_icon, form, open_entry};
     let dir = package("drawn", &[("seat.svg", SEAT), ("std.svg", SEAT), ("short.svg", &SEAT.replace("M12 12", "M20 20"))]);
-    let schema = json!({"type":"object","x-solidcraft-icon":"seat.svg","properties":{"series":{"type":"string","default":"standard","oneOf":[
-        {"const":"standard","title":"Standard","x-solidcraft-icon":"std.svg"},
-        {"const":"short","title":"Short","x-solidcraft-icon":"short.svg"}]}}});
+    let schema = json!({"type":"object","x-orbe-icon":"seat.svg","properties":{"series":{"type":"string","default":"standard","oneOf":[
+        {"const":"standard","title":"Standard","x-orbe-icon":"std.svg"},
+        {"const":"short","title":"Short","x-orbe-icon":"short.svg"}]}}});
     let seat = entry(schema.clone());
     let mut plugin = crate::plugin_menu::Listed {
         id: "inserts".into(),
@@ -163,9 +163,9 @@ fn the_command_icon_and_option_pictures_are_drawn_where_the_command_is() {
     let fields = form(&schema).unwrap();
     assert_eq!(fields[0].0.images, ["std.svg", "short.svg"]);
     assert_eq!(fields[0].1, Input::Choice(Some(0)));
-    let some = json!({"type":"string","oneOf":[{"const":"a","x-solidcraft-icon":"a.svg"},{"const":"b"}]});
+    let some = json!({"type":"string","oneOf":[{"const":"a","x-orbe-icon":"a.svg"},{"const":"b"}]});
     assert!(form(&json!({"type":"object","properties":{"p":some}})).unwrap()[0].0.images.is_empty(), "pictures only when every option has one");
-    let wrong = json!({"type":"string","oneOf":[{"const":"a","x-solidcraft-icon":7}]});
+    let wrong = json!({"type":"string","oneOf":[{"const":"a","x-orbe-icon":7}]});
     assert_eq!(form(&json!({"type":"object","properties":{"p":wrong}})), None);
     // The ribbon button and the dialog's header carry it.
     let mut h = crate::scenario::Harness::new();
@@ -192,7 +192,7 @@ fn ribbon_group_icons_are_loaded_from_the_package_and_missing_or_invalid_images_
     // The package reader hashes but never executes the component when listing metadata.
     std::fs::write(dir.join("plugin.json"), manifest.to_string()).unwrap();
     std::fs::write(dir.join("plugin.wasm"), []).unwrap();
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
     app.session.plugin_state.packages.insert("gears".into(), dir.to_string_lossy().into_owned());
     app.plugin_menu.listed = crate::plugin_menu::list(&app, None);
     assert_eq!(app.plugin_menu.listed.len(), 1);
@@ -200,7 +200,7 @@ fn ribbon_group_icons_are_loaded_from_the_package_and_missing_or_invalid_images_
     let buttons = crate::plugin_menu::ribbon_buttons(&app);
     assert_eq!(buttons.len(), 3);
     assert!(buttons[0].icon.starts_with("plugin:gears:icons/gears.svg:"));
-    assert!(!solidcraft_ui_kit::icons::resolve(&buttons[0].icon).placeholder);
+    assert!(!orbe_ui_kit::icons::resolve(&buttons[0].icon).placeholder);
     assert_eq!(buttons[1].icon, GENERIC);
     assert_eq!(buttons[2].icon, GENERIC);
     std::fs::remove_dir_all(root).unwrap();
@@ -257,12 +257,12 @@ fn importer_icons_reach_ribbon_buttons_menus_and_dialogs_with_the_command_fallba
     let plugin = &h.app.plugin_menu.listed[0];
     assert_eq!(plugin.images.len(), 1, "only the valid image is loaded");
     let custom = plugin.images["seat.svg"].clone();
-    assert!(!solidcraft_ui_kit::icons::resolve(&custom).placeholder);
+    assert!(!orbe_ui_kit::icons::resolve(&custom).placeholder);
     let expected: Vec<_> = (0..cases.len()).map(|i| if i == 0 { custom.as_str() } else { GENERIC }).collect();
     for (entry, icon) in plugin.entries.iter().zip(&expected) {
         assert_eq!(command_icon(plugin, entry), *icon);
         let mut command = entry.clone();
-        command.kind = solidcraft_engine::plugin::EntryKind::Command;
+        command.kind = orbe_engine::plugin::EntryKind::Command;
         assert_eq!(command_icon(plugin, &command), *icon, "the same resolver handles both entry kinds");
     }
     assert_eq!(ribbon_buttons(&h.app).iter().map(|b| b.icon.as_str()).collect::<Vec<_>>(), expected);

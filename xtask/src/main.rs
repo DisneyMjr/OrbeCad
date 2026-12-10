@@ -29,7 +29,7 @@ mod render_assets;
 mod rustfmt;
 mod shared;
 mod skills;
-mod solidcore_paths;
+mod orbecore_paths;
 mod test;
 mod test_nextest;
 mod ui_containers;
@@ -46,7 +46,7 @@ usage: cargo xtask <command>
 commands:
   ui-containers   enforce the universal container for all UI hosts and the kit's tooltips
   layers          enforce the crate dependency layering (plan/architecture.md §3)
-                  and the per-crate count of paths into solidcore internals (xtask/solidcore-paths.txt);
+                  and the per-crate count of paths into orbecore internals (xtask/orbecore-paths.txt);
                   `layers --paths [crate]` lists those paths
   shared          check that each shared crate (layers' Shared class) has workspace lints, a licence,
                   a README and no includes from outside its directory, then build and test it in a
@@ -58,9 +58,9 @@ commands:
   plugin-examples [--run]
                   check that the plugin guide's examples (docs/book/plugin-examples) match the guide
                   and build them for wasm32-unknown-unknown; --run also wraps each as a component
-                  and runs solidcraft-cli plugin test --require-cases on its package
-  features        list SolidCraft's commands by area in docs/features.md (from the registry)
-  i18n [--check | --add-missing] [--no-registry | --cli <solidcraft-cli>]
+                  and runs orbe-cli plugin test --require-cases on its package
+  features        list OrbeCad's commands by area in docs/features.md (from the registry)
+  i18n [--check | --add-missing] [--no-registry | --cli <orbe-cli>]
                   report how complete the message catalogs in assets/locales are:
                   which messages a locale has not translated and which command labels the English
                   catalog cannot translate (so they stay English everywhere). --check fails when
@@ -68,19 +68,19 @@ commands:
                   en.json under cmd.<command id> so only the translations are left to do
   oracle [--cli BIN]
                   replay the reference tests (tests/oracle/*/recipe.json), compare with each
-                  case's expected.json and write docs/oracle.md (--cli: a solidcraft-cli
+                  case's expected.json and write docs/oracle.md (--cli: a orbe-cli
                   already built, instead of cargo run --release)
   kernel-cases [--area AREA] [--cli BIN] [--timeout S] [--jobs N] [--out DIR] [--known-failing FILE] [--validation MODE] [--coverage] [--export DIR]
                   the kernel regression rig: run every case in tests/kernel-cases/<area>/<id>/ on
-                  solidcore (one process each, killed after --timeout, default 180 s), grade it against
+                  orbecore (one process each, killed after --timeout, default 180 s), grade it against
                   the case's own answer and write docs/kernel-cases.md; DIR (default
                   target/kernel-cases) gets results.json and dumps/<area>-<case>/, the inputs of
-                  each failing kernel call (--cli: a solidcraft-cli already built);
+                  each failing kernel call (--cli: a orbe-cli already built);
                   --known-failing FILE: a regression gate instead of the report: fails on a case
                   that fails and FILE does not list, and on a listed case that passes
                   (tests/kernel-cases/<area>/KNOWN_FAILING, CI's Kernel rig workflow)
                   --validation MODE: when the kernel's full check runs on the cases' features:
-                  each_step, each_feature (the default) or off (solidcraft-cli kernel-cases
+                  each_step, each_feature (the default) or off (orbe-cli kernel-cases
                   --validation=MODE); with --ladder too
                   --ladder [--record REASON | --gate]: the complexity ladder instead
                   (tests/kernel-cases/ladder/ladder.json, tiers in order), graded and compared
@@ -91,7 +91,7 @@ commands:
                   --coverage: instead of running cases, fail on a registry command (the CLI's
                   `commands`, planned ones aside) that no recipe.json under tests/kernel-cases/
                   uses and tests/kernel-cases/EXEMPT does not list, and on a stale EXEMPT line
-                  --export DIR: instead of the report, the corpus for solidcore's rig: each case's
+                  --export DIR: instead of the report, the corpus for orbecore's rig: each case's
                   kernel operations, operand records, fix set and expected values in
                   DIR/<area>/<case>.json and DIR/manifest.json, every case not expressible as
                   kernel input listed with its reasons; with --ladder too
@@ -146,14 +146,14 @@ commands:
                   found, in the list's format
   test [CARGO ARGS] [-- TEST ARGS]
                   build the tests with the ci profile, then run every test binary at once
-                  (and the doc tests alongside); SOLIDCRAFT_TEST_JOBS=N bounds concurrent test
+                  (and the doc tests alongside); ORBE_TEST_JOBS=N bounds concurrent test
                   and side commands for test/ci and splits each binary's test threads and action
                   matrix workers across the binaries in flight; explicit RUST_TEST_THREADS and
                   ACTION_MATRIX_JOBS overrides still win
   wasm            cargo check every library crate and the web app for wasm32-unknown-unknown
   web-offline [DIR]
                   write the web build's service worker (sw.js: offline use, updates); run by
-                  Trunk after release builds of apps/solidcraft-web, or on a built site in DIR
+                  Trunk after release builds of apps/orbe-web, or on a built site in DIR
   web-api-test [--site DIR] [--smoke]  Test the real browser build (default: dist/web); --smoke checks startup, frames and opening a design
   web-offline-test [--site DIR]
                   check in headless Chrome that the web app works offline and updates to a new
@@ -163,9 +163,9 @@ commands:
                   (default origin/main; committed, uncommitted and untracked files). Formats,
                   runs the quick checks of ci, workspace clippy, and the tests of the packages
                   whose files changed (scripts/ci/affected.py --owners; heavy tests skipped).
-                  When solidcore/ code changed: clippy of the whole solidcore workspace, the
-                  tests of all its crates but goldens and solidcore-ops (those only when
-                  changed) and solidcore's wasm check; --units runs the goldens of those kernel
+                  When orbecore/ code changed: clippy of the whole orbecore workspace, the
+                  tests of all its crates but goldens and orbecore-ops (those only when
+                  changed) and orbecore's wasm check; --units runs the goldens of those kernel
                   units (a kernel change without it prints a hint). -p names the packages to
                   test instead; --list only prints what would run. Every step runs; the failures
                   are listed at the end. CI runs the full gate
@@ -185,7 +185,7 @@ fn main() -> ExitCode {
     let rest: Vec<&str> = args.iter().skip(1).map(String::as_str).collect();
     let result = match args.first().map(String::as_str) {
         Some("layers") => match rest.first() {
-            Some(&"--paths") => cmd_solidcore_paths(rest.get(1).copied()),
+            Some(&"--paths") => cmd_orbecore_paths(rest.get(1).copied()),
             _ => cmd_layers(),
         },
         Some("shared") => shared::run(&root()),
@@ -288,7 +288,7 @@ pub fn metadata() -> Result<serde_json::Value, String> {
     serde_json::from_slice(&out.stdout).map_err(|e| format!("cargo metadata: bad JSON: {e}"))
 }
 
-/// The full action matrix (apps/solidcraft-cli/tests/action_matrix.rs), with the ci profile.
+/// The full action matrix (apps/orbe-cli/tests/action_matrix.rs), with the ci profile.
 fn cmd_action_matrix(bless: bool, results: Option<&str>, from: Option<&str>) -> Result<(), String> {
     let mut c = cargo();
     c.args([
@@ -296,7 +296,7 @@ fn cmd_action_matrix(bless: bool, results: Option<&str>, from: Option<&str>) -> 
         "--profile",
         "ci",
         "-p",
-        "solidcraft-cli",
+        "orbe-cli",
         "--test",
         "action_matrix",
         "action_matrix_all",
@@ -316,7 +316,7 @@ fn cmd_action_matrix(bless: bool, results: Option<&str>, from: Option<&str>) -> 
         let p = std::path::absolute(d).map_err(|e| format!("{d}: {e}"))?;
         c.env("ACTION_MATRIX_MERGE", p);
     }
-    run(c, "cargo test --profile ci -p solidcraft-cli --test action_matrix action_matrix_all")
+    run(c, "cargo test --profile ci -p orbe-cli --test action_matrix action_matrix_all")
 }
 
 fn cmd_layers() -> Result<(), String> {
@@ -344,21 +344,21 @@ fn cmd_layers() -> Result<(), String> {
     violations.extend(layers::seam_check(&crates, &allow, &layers::read_public(&root())?));
     let adapter = std::fs::read_to_string(root().join(layers::ADAPTER_LIST)).map_err(|e| format!("{}: {e}", layers::ADAPTER_LIST))?;
     violations.extend(layers::adapter_check(&crates, &adapter));
-    violations.extend(layers::standalone_check(&layers::read_solidcore_manifests(&root())?));
-    let paths = solidcore_paths::counts(&solidcore_paths::scan(
+    violations.extend(layers::standalone_check(&layers::read_orbecore_manifests(&root())?));
+    let paths = orbecore_paths::counts(&orbecore_paths::scan(
         &root(),
-        &solidcore_paths::solidcore_idents(&layers::read_solidcore_manifests(&root())?),
+        &orbecore_paths::orbecore_idents(&layers::read_orbecore_manifests(&root())?),
         &layers::parse_public(&layers::read_public(&root())?),
     )?);
-    let baseline = std::fs::read_to_string(root().join(solidcore_paths::BASELINE)).map_err(|e| format!("{}: {e}", solidcore_paths::BASELINE))?;
-    println!("\nPaths into solidcore internals, by crate ({}):", solidcore_paths::BASELINE);
+    let baseline = std::fs::read_to_string(root().join(orbecore_paths::BASELINE)).map_err(|e| format!("{}: {e}", orbecore_paths::BASELINE))?;
+    println!("\nPaths into orbecore internals, by crate ({}):", orbecore_paths::BASELINE);
     for (c, n) in &paths {
         println!("  {c:<26} {n}");
     }
-    violations.extend(solidcore_paths::check(&paths, &baseline));
+    violations.extend(orbecore_paths::check(&paths, &baseline));
     println!();
     if violations.is_empty() {
-        println!("OK: {} crates, no layering or solidcore seam violations.", crates.len());
+        println!("OK: {} crates, no layering or orbecore seam violations.", crates.len());
         Ok(())
     } else {
         println!("{} violation(s):", violations.len());
@@ -369,12 +369,12 @@ fn cmd_layers() -> Result<(), String> {
     }
 }
 
-/// `cargo xtask layers --paths [crate path]`: every path into solidcore internals the layers check
+/// `cargo xtask layers --paths [crate path]`: every path into orbecore internals the layers check
 /// counts, `file:line path`, for one crate or all.
-fn cmd_solidcore_paths(only: Option<&str>) -> Result<(), String> {
-    let sites = solidcore_paths::scan(
+fn cmd_orbecore_paths(only: Option<&str>) -> Result<(), String> {
+    let sites = orbecore_paths::scan(
         &root(),
-        &solidcore_paths::solidcore_idents(&layers::read_solidcore_manifests(&root())?),
+        &orbecore_paths::orbecore_idents(&layers::read_orbecore_manifests(&root())?),
         &layers::parse_public(&layers::read_public(&root())?),
     )?;
     for (c, list) in &sites {
@@ -425,7 +425,7 @@ fn cmd_oracle(cli: Option<&str>) -> Result<(), String> {
         }
         None => {
             let mut c = cargo();
-            c.args(["run", "-q", "--release", "-p", "solidcraft-cli", "--"]);
+            c.args(["run", "-q", "--release", "-p", "orbe-cli", "--"]);
             c
         }
     };
@@ -433,7 +433,7 @@ fn cmd_oracle(cli: Option<&str>) -> Result<(), String> {
     for c in &cases {
         cmd.arg(c.strip_prefix(root()).unwrap_or(c));
     }
-    let out = cmd.output().map_err(|e| format!("solidcraft-cli: {e}"))?;
+    let out = cmd.output().map_err(|e| format!("orbe-cli: {e}"))?;
     let results: serde_json::Value =
         serde_json::from_slice(&out.stdout).map_err(|e| format!("oracle JSON: {e}\n{}", String::from_utf8_lossy(&out.stderr)))?;
     let list = results.as_array().cloned().unwrap_or_default();
@@ -500,7 +500,7 @@ fn cmd_oracle(cli: Option<&str>) -> Result<(), String> {
     }
     let counts: Vec<String> = sources.iter().map(|(k, v)| format!("{v} {k}")).collect();
     let mut md = format!(
-        "# Reference tests\n\nGenerated by `cargo xtask oracle`. Each case in [`tests/oracle/`](../tests/oracle/) is a part described by our own `recipe.json`. SolidCraft replays the recipe through its command engine and compares the result with `expected.json`: body count, volume and area (relative tolerance 1e-3 unless the case states another), centre of mass and bounding box (within 1e-3 of the part's size), face count where the geometry fixes it, and, where the case has a `reference.stl`, the sampled symmetric (Hausdorff) distance between the two surfaces and the principal second moments of both triangulations. Cases with a `sweep.json` also change dimensions, rebuild and compare against the analytic reference at the same values. Every rebuilt part is also exported as STEP, validated and read back.\n\nWhere the expected values come from (the **Source** column):\n\n- **analytic**: closed-form geometry worked out by hand (prisms, cylinders, cones, spheres, tori and Pappus' theorems, fillets on straight edges with a constant radius or one varying along the edge, sheet-metal bends as annular sectors). The scripts in [`tools/oracle-analytic/`](../tools/oracle-analytic/) compute them and give the formulas.\n- **freecad &lt;version&gt;**: the same recipe built with FreeCAD's public Python scripting API by [`tools/freecad-oracle/`](../tools/freecad-oracle/), an independent kernel run as an external program. FreeCAD is not a dependency of SolidCraft. Where the two kernels legitimately build a different shape (for example the corner patch where fillets meet), only volume and area are compared, within the tolerance the case states.\n\nNo expected value comes from a commercial CAD product.\n\n**{pass} / {} cases pass**; sources: {}. {known} known failure(s) tracked in issues; {missing} case(s) without expected values yet.\n\n| Case | Source | Result | Surface distance mm (max / mean) | Method | Notes |\n|---|---|---|---|---|---|\n",
+        "# Reference tests\n\nGenerated by `cargo xtask oracle`. Each case in [`tests/oracle/`](../tests/oracle/) is a part described by our own `recipe.json`. OrbeCad replays the recipe through its command engine and compares the result with `expected.json`: body count, volume and area (relative tolerance 1e-3 unless the case states another), centre of mass and bounding box (within 1e-3 of the part's size), face count where the geometry fixes it, and, where the case has a `reference.stl`, the sampled symmetric (Hausdorff) distance between the two surfaces and the principal second moments of both triangulations. Cases with a `sweep.json` also change dimensions, rebuild and compare against the analytic reference at the same values. Every rebuilt part is also exported as STEP, validated and read back.\n\nWhere the expected values come from (the **Source** column):\n\n- **analytic**: closed-form geometry worked out by hand (prisms, cylinders, cones, spheres, tori and Pappus' theorems, fillets on straight edges with a constant radius or one varying along the edge, sheet-metal bends as annular sectors). The scripts in [`tools/oracle-analytic/`](../tools/oracle-analytic/) compute them and give the formulas.\n- **freecad &lt;version&gt;**: the same recipe built with FreeCAD's public Python scripting API by [`tools/freecad-oracle/`](../tools/freecad-oracle/), an independent kernel run as an external program. FreeCAD is not a dependency of OrbeCad. Where the two kernels legitimately build a different shape (for example the corner patch where fillets meet), only volume and area are compared, within the tolerance the case states.\n\nNo expected value comes from a commercial CAD product.\n\n**{pass} / {} cases pass**; sources: {}. {known} known failure(s) tracked in issues; {missing} case(s) without expected values yet.\n\n| Case | Source | Result | Surface distance mm (max / mean) | Method | Notes |\n|---|---|---|---|---|---|\n",
         list.len(),
         counts.join(", ")
     );
@@ -538,7 +538,7 @@ fn wasm_check() -> Result<(Command, usize), String> {
         .filter(|c| matches!(layers::classify(&c.name), Some(layers::Class::Layer(_) | layers::Class::Shared)))
         .map(|c| c.name.clone())
         .collect();
-    set.push("solidcraft-web".into());
+    set.push("orbe-web".into());
     set.push("ui-kit-gallery".into());
     let mut c = cargo();
     c.args(["check", "--target", "wasm32-unknown-unknown", "--profile", "ci"]);

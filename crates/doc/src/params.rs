@@ -780,7 +780,7 @@ fn doc_len(units: &str) -> f64 {
 /// point and text expressions, equation formulas and text words. How many references changed.
 /// [`Document::rename_param`] renames a design's sketches with it, and the model the solved
 /// copies it keeps of them (#611).
-pub(crate) fn rename_param_in_sketch(sketch: &mut solidcraft_sketch::Sketch, old: &str, new: &str) -> usize {
+pub(crate) fn rename_param_in_sketch(sketch: &mut orbe_sketch::Sketch, old: &str, new: &str) -> usize {
     let mut n = 0;
     for param in sketch.dimension_params_mut() {
         if param.as_deref() == Some(old) {
@@ -1571,8 +1571,8 @@ pub(crate) mod param_rows_tests {
     use std::collections::{BTreeMap, BTreeSet};
 
     use serde_json::json;
-    use solidcore_record::Vec3;
-    use solidcraft_sketch::{Link, Sketch};
+    use orbecore_record::Vec3;
+    use orbe_sketch::{Link, Sketch};
 
     use super::{ParamRow, unit_of};
     use crate::expr::{self, Expr, Kind};

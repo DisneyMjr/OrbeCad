@@ -6,21 +6,21 @@ use std::f64::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::ModelBody;
-use solidcraft_doc::appearance::face_index_at;
-use solidcraft_doc::drawing::dimension::{
+use orbecore_record::Vec3;
+use orbe_doc::ModelBody;
+use orbe_doc::appearance::face_index_at;
+use orbe_doc::drawing::dimension::{
     Candidate, Dimension, DimensionKind, LabelKind, MAX_CANDIDATES, ModelEdge, ModelFace, ModelPoint, Resolved, Silhouette, Status, TextPlace,
 };
-use solidcraft_doc::drawing::measure::{LinearDirection, Reading, SilhouetteSide};
-use solidcraft_doc::drawing::view::{View, ViewKind, ViewPlace};
-use solidcraft_doc::drawing::{Drawing, Source, Units};
-use solidcraft_doc::drawing_view::{Looking, ViewDirection, ViewOverrides};
-use solidcraft_doc::ids::IdSource;
-use solidcraft_doc::naming::{edge_names, face_names};
-use solidcraft_geom::drawing_sheet::{Orientation, PaperSize, Sheet};
-use solidcraft_geom::drawing_view::{NamedView, ProjectedSide};
-use solidcraft_geom::prelude::*;
+use orbe_doc::drawing::measure::{LinearDirection, Reading, SilhouetteSide};
+use orbe_doc::drawing::view::{View, ViewKind, ViewPlace};
+use orbe_doc::drawing::{Drawing, Source, Units};
+use orbe_doc::drawing_view::{Looking, ViewDirection, ViewOverrides};
+use orbe_doc::ids::IdSource;
+use orbe_doc::naming::{edge_names, face_names};
+use orbe_geom::drawing_sheet::{Orientation, PaperSize, Sheet};
+use orbe_geom::drawing_view::{NamedView, ProjectedSide};
+use orbe_geom::prelude::*;
 
 use crate::Session;
 
@@ -211,7 +211,7 @@ fn a_box_measures_as_its_views_show_it() {
     let values: Vec<f64> = all.iter().map(|r| r.measured.unwrap().value).collect();
     assert!((values[0] - 30.0).abs() < EPS && (values[1] - 80.0).abs() < EPS, "{values:?}");
     let refused = f.s.doc.resolve_dimensions(&f.s.model, &f.d, &[wide, 99]).unwrap_err().to_string();
-    assert!(refused.contains(&solidcraft_doc::ids::encode(99)), "{refused}");
+    assert!(refused.contains(&orbe_doc::ids::encode(99)), "{refused}");
     // Two names for one edge share both its ends: they name no one corner, and neither is chosen.
     let top = f.edge([0.0, 0.0, 30.0], [80.0, 0.0, 30.0]).name;
     let twice = ModelPoint { edges: vec![top.clone(), top], ..f.corner([0.0, 0.0, 30.0]) };
@@ -572,7 +572,7 @@ fn flat_faces_are_measured_when_their_corners_are_gone() {
     assert!(spans(&r.points[..2], 0.0) && spans(&r.points[2..], 80.0), "{r:?}");
     let along = f.add(f.front, kind(LinearDirection::Horizontal), None);
     assert_reads(&f.resolve(along), 80.0, false);
-    let diagonal = f.add(f.front, kind(LinearDirection::Along(solidcore_record::Vec2::new(1.0, 1.0))), None);
+    let diagonal = f.add(f.front, kind(LinearDirection::Along(orbecore_record::Vec2::new(1.0, 1.0))), None);
     assert!((f.resolve(diagonal).measured.unwrap().value - 80.0 * 2f64.sqrt()).abs() < 1e-9);
     let seen = f.add(f.right, kind(LinearDirection::Aligned), None);
     assert!(matches!(&f.resolve(seen).status, Status::Unmeasurable(why) if why.contains("edge-on")), "{:?}", f.resolve(seen));
@@ -896,7 +896,7 @@ fn base_view(f: &mut Fixture, direction: ViewDirection, at: [f64; 2]) -> u64 {
 
 #[test]
 fn auto_mark_exclusions_follow_the_existing_reference_statuses() {
-    use solidcraft_doc::drawing::auto_marks::resolve_exclusions;
+    use orbe_doc::drawing::auto_marks::resolve_exclusions;
     let mut f = boxed();
     let edge = f.edge([0.0, 0.0, 0.0], [80.0, 0.0, 0.0]);
     let mut missing = edge.clone();
@@ -918,8 +918,8 @@ fn auto_mark_exclusions_follow_the_existing_reference_statuses() {
 
 #[test]
 fn auto_mark_candidates_include_both_hole_rims_without_view_line_visibility() {
-    use solidcore_record::Plane;
-    use solidcraft_doc::drawing::auto_marks::{circular_edges, group_candidates};
+    use orbecore_record::Plane;
+    use orbe_doc::drawing::auto_marks::{circular_edges, group_candidates};
     let mut f = boxed();
     run(
         &mut f.s,
@@ -942,7 +942,7 @@ fn auto_mark_candidates_include_both_hole_rims_without_view_line_visibility() {
 
 #[test]
 fn auto_mark_exclusion_split_is_reported_and_recovers_after_undo() {
-    use solidcraft_doc::drawing::auto_marks::resolve_exclusions;
+    use orbe_doc::drawing::auto_marks::resolve_exclusions;
     let mut f = boxed();
     let edge = f.edge([0.0, 0.0, 30.0], [80.0, 0.0, 30.0]);
     run(&mut f.s, "solid.box", json!({"length": 10, "width": 5, "height": 5, "corner": [35, -1, 26], "operation": "cut", "targets": ["Box"]}));
@@ -956,8 +956,8 @@ fn auto_mark_exclusion_split_is_reported_and_recovers_after_undo() {
 
 #[test]
 fn auto_mark_candidate_scan_rejects_invalid_paths_and_view_basis() {
-    use solidcore_record::Plane;
-    use solidcraft_doc::drawing::auto_marks::circular_edges;
+    use orbecore_record::Plane;
+    use orbe_doc::drawing::auto_marks::circular_edges;
     let f = boxed();
     let body = f.body();
     assert!(circular_edges(&body, &[0], &Plane::XZ).is_err());
@@ -999,7 +999,7 @@ fn auto_mark_rule_commands_preserve_exclusions_and_undo() {
     assert_eq!(run(&mut s, inspect, json!({"view":view}))["enabled"], false);
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(run(&mut s, inspect, json!({"view":view}))["exclusions"].as_array().unwrap().len(), 1);
-    let drawing_id = solidcraft_doc::ids::encode(s.open_drawing.unwrap());
+    let drawing_id = orbe_doc::ids::encode(s.open_drawing.unwrap());
     run(&mut s, "drawing.close", json!({}));
     run(&mut s, "timeline.delete", json!({"feature":"Hole"}));
     run(&mut s, "drawing.open", json!({"drawing":drawing_id}));
@@ -1015,8 +1015,8 @@ fn auto_mark_rule_commands_preserve_exclusions_and_undo() {
 
 #[test]
 fn auto_mark_candidates_group_a_real_counterbore_by_connected_faces() {
-    use solidcore_record::Plane;
-    use solidcraft_doc::drawing::auto_marks::{circular_edges, group_candidates};
+    use orbecore_record::Plane;
+    use orbe_doc::drawing::auto_marks::{circular_edges, group_candidates};
     let mut f = boxed();
     run(&mut f.s, "solid.cylinder", json!({"radius":6,"height":42,"base":[40,-1,15],"axis":"Y","operation":"cut","targets":["Box"],"name":"Hole"}));
     run(
@@ -1045,10 +1045,10 @@ fn auto_mark_inspect_reports_excessive_limits_and_clears_when_disabled() {
         doc.add_occurrence(
             comp,
             0,
-            solidcraft_doc::rigid(
-                solidcore_record::Vec3::new(i as f64 * 20.0, 0.0, 0.0),
-                solidcore_record::Vec3::ZERO,
-                solidcore_record::Vec3::Z,
+            orbe_doc::rigid(
+                orbecore_record::Vec3::new(i as f64 * 20.0, 0.0, 0.0),
+                orbecore_record::Vec3::ZERO,
+                orbecore_record::Vec3::Z,
                 0.0,
             ),
         )

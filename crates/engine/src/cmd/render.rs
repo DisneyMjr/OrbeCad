@@ -1,6 +1,6 @@
 //! Render capability discovery and persistent intent. No rendering or host probing.
 
-use solidcraft_geom::MeshGeom;
+use orbe_geom::MeshGeom;
 use std::sync::Arc;
 
 use serde::Deserialize;
@@ -8,7 +8,7 @@ use serde_json::Value;
 // For the test modules below, which take it with `use super::*`.
 #[cfg(test)]
 use serde_json::json;
-use solidcraft_doc::render_settings::{RenderSettings, RenderSetup};
+use orbe_doc::render_settings::{RenderSettings, RenderSetup};
 
 use super::CommandSpec;
 use crate::params::bad;
@@ -338,7 +338,7 @@ fn fit_camera(s: &mut Session, params: &Value) -> Result<Value> {
     let scene = crate::product_scene::extract(s)?;
     let mut camera = s.camera.unwrap_or_default();
     // Publish only a valid fitted camera; the previous one stays otherwise.
-    if !camera.fit_aspect(&solidcraft_render::view_bounds(&scene.bounds), aspect) && !scene.bounds.is_empty() {
+    if !camera.fit_aspect(&orbe_render::view_bounds(&scene.bounds), aspect) && !scene.bounds.is_empty() {
         return Err(bad("render.camera.fit", "the product cannot be framed at this aspect: the fitted camera is out of range"));
     }
     s.camera = Some(camera);
@@ -357,7 +357,7 @@ fn scene(s: &mut Session, params: &Value) -> Result<Value> {
             return Err(bad("render.scene", "ambiguous stable occurrence name"));
         }
     }
-    let bounds = |b: solidcraft_geom::Aabb3| Bounds { min: b.min.into(), max: b.max.into() };
+    let bounds = |b: orbe_geom::Aabb3| Bounds { min: b.min.into(), max: b.max.into() };
     let bodies = scene
         .meshes
         .iter()
@@ -476,7 +476,7 @@ fn backends(s: &mut Session, params: &Value) -> Result<Value> {
         return Err(bad("render.backends", "expected an empty parameter object"));
     }
     let cmd = "render.backends";
-    let profiles = solidcraft_render::job::CpuBudget::ALL
+    let profiles = orbe_render::job::CpuBudget::ALL
         .iter()
         .map(|budget| {
             let id = serde_json::to_value(budget).map_err(|e| bad(cmd, e.to_string()))?;
@@ -521,8 +521,8 @@ pub(super) fn glass_bodies(
     s: &Session,
     cmd: &str,
     bodies: &[String],
-) -> Result<std::collections::BTreeMap<String, solidcraft_doc::render_optics::OpticalMaterial>> {
-    let mut out: std::collections::BTreeMap<String, (String, solidcraft_doc::render_optics::OpticalMaterial)> = std::collections::BTreeMap::new();
+) -> Result<std::collections::BTreeMap<String, orbe_doc::render_optics::OpticalMaterial>> {
+    let mut out: std::collections::BTreeMap<String, (String, orbe_doc::render_optics::OpticalMaterial)> = std::collections::BTreeMap::new();
     let setups = &s.doc.render.setups;
     if setups.values().all(|x| x.optics.is_empty()) {
         return Ok(std::collections::BTreeMap::new());
@@ -602,16 +602,16 @@ mod tests {
 
     #[test]
     fn cooperative_host_never_discovers_cpu_raytracing_or_accepts_its_reserved_viewport_id() {
-        use solidcraft_render::job::CpuHost;
+        use orbe_render::job::CpuHost;
         let mut s = Session::default();
         s.set_render_job_host(Some(CpuHost::cooperative())).unwrap();
         let reply = assert_unchanged(&mut s, json!({})).unwrap();
-        let backend: solidcraft_render::BackendDescriptor = serde_json::from_value(reply["backends"][0].clone()).unwrap();
+        let backend: orbe_render::BackendDescriptor = serde_json::from_value(reply["backends"][0].clone()).unwrap();
         assert!(backend.executors.iter().any(|d| d.id.as_str() == "cpu-product"));
         assert!(!backend.executors.iter().any(|d| d.id.as_str() == "cpu-raytrace"));
         let mut viewport = CpuHost::cooperative().descriptor().unwrap();
-        viewport.id = solidcraft_render::ExecutorId::new("cpu-raytrace").unwrap();
-        viewport.profiles[0].operation = solidcraft_render::RenderOperation::Viewport;
+        viewport.id = orbe_render::ExecutorId::new("cpu-raytrace").unwrap();
+        viewport.profiles[0].operation = orbe_render::RenderOperation::Viewport;
         viewport.profiles[0].formats.clear();
         assert!(s.set_render_viewport(Some(viewport)).unwrap_err().to_string().contains("reserved"));
         assert_eq!(s.render_backend(), backend);
@@ -620,8 +620,8 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn native_cpu_discovery_matches_installed_features_and_preserves_raster_default() {
-        use solidcraft_render::job::{CpuHost, Integrator};
-        use solidcraft_render::{RenderFeature, RenderFormat, RenderMode, RenderOperation, RenderRequest};
+        use orbe_render::job::{CpuHost, Integrator};
+        use orbe_render::{RenderFeature, RenderFormat, RenderMode, RenderOperation, RenderRequest};
         let host = CpuHost::for_platform().unwrap();
         // Query the host so the same test covers feature-off builds and workspace
         // feature unification without assuming the engine's own cfg is sufficient.
@@ -633,11 +633,11 @@ mod tests {
         assert!(Arc::ptr_eq(&doc, &s.doc));
         assert!(!s.is_dirty());
         assert!(s.undo.is_empty());
-        let backend: solidcraft_render::BackendDescriptor = serde_json::from_value(reply["backends"][0].clone()).unwrap();
+        let backend: orbe_render::BackendDescriptor = serde_json::from_value(reply["backends"][0].clone()).unwrap();
         let descriptors: Vec<_> = backend.executors.iter().filter(|d| d.id.as_str() == "cpu-raytrace").collect();
         assert_eq!(descriptors.len(), usize::from(raytrace));
         if let Some(descriptor) = descriptors.first() {
-            assert_eq!(descriptor.availability, solidcraft_render::Availability::Available);
+            assert_eq!(descriptor.availability, orbe_render::Availability::Available);
             assert_eq!(*descriptor, &host.descriptor_for(Integrator::Raytrace).unwrap());
             assert!(!descriptor.profiles.iter().any(|p| p.features.contains(&RenderFeature::Progressive)));
         }
@@ -651,14 +651,14 @@ mod tests {
             features: vec![RenderFeature::Pbr],
             policy: Default::default(),
         };
-        assert_eq!(solidcraft_render::resolve_request(std::slice::from_ref(&backend), &request).unwrap().executor.as_str(), "cpu-product");
+        assert_eq!(orbe_render::resolve_request(std::slice::from_ref(&backend), &request).unwrap().executor.as_str(), "cpu-product");
         assert_eq!(s.scratch().render_backend(), backend);
         s.set_render_job_host(Some(host)).unwrap();
         assert_eq!(s.render_backend(), backend, "reinstalling the same host cannot duplicate method descriptors");
         s.set_render_job_host(Some(CpuHost::cooperative())).unwrap();
         assert!(!s.render_backend().executors.iter().any(|d| d.id.as_str() == "cpu-raytrace"));
         s.set_render_job_host(None).unwrap();
-        assert_eq!(s.render_backend(), solidcraft_render::builtin_backend());
+        assert_eq!(s.render_backend(), orbe_render::builtin_backend());
         assert_unchanged(&mut s, json!({})).unwrap();
         assert!(Arc::ptr_eq(&doc, &s.doc));
         assert!(!s.is_dirty());

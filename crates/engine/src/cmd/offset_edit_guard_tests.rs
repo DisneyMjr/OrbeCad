@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_doc::{Document, FeatureKind, ProfileSel};
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{CurveKind, Sketch};
+use orbecore_record::Vec2;
+use orbe_doc::{Document, FeatureKind, ProfileSel};
+use orbe_geom::prelude::*;
+use orbe_sketch::{CurveKind, Sketch};
 
 use crate::{Session, Snapshot};
 

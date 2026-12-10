@@ -2,7 +2,7 @@
 //! come closer than a clearance and where, and each body's nearest neighbours. Pairs are pruned
 //! by bounding boxes grown by the clearance, then by the bodies' meshes (which lie within their
 //! chord tolerance of the faces); distances are measured on the exact faces and edges
-//! ([`solidcraft_kernel::body_distance`]) and overlaps by intersecting the bodies. The pairs
+//! ([`orbe_kernel::body_distance`]) and overlaps by intersecting the bodies. The pairs
 //! that are left run in parallel. A pair whose bodies have not changed or moved since a call
 //! with the same settings measured it is not measured again ([`PairCache`]).
 
@@ -10,10 +10,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_geom::mesh_distance::box_gap;
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{Aabb3, Mesh};
-use solidcraft_kernel::{BodyDistance, DistanceShape};
+use orbe_geom::mesh_distance::box_gap;
+use orbe_geom::prelude::*;
+use orbe_geom::{Aabb3, Mesh};
+use orbe_kernel::{BodyDistance, DistanceShape};
 
 use super::CommandSpec;
 use crate::params::{bad, num, str_, string_list};
@@ -57,7 +57,7 @@ enum SkipWithin {
 const MAX_CACHED: usize = 2 * MAX_PAIRS;
 
 /// Pairs measured before, by the two bodies' geometry where they stood
-/// ([`solidcraft_doc::ModelBody::geometry_key`]) and the settings that shape the result
+/// ([`orbe_doc::ModelBody::geometry_key`]) and the settings that shape the result
 /// (clearance, smallest overlap, tolerance).
 #[derive(Default)]
 pub(crate) struct PairCache(HashMap<(u64, u64, [u64; 3]), PairResult>);
@@ -72,7 +72,7 @@ impl PairCache {
 #[derive(Clone, Default)]
 struct PairResult {
     /// Shared volume, area, box and centre.
-    overlap: Option<(f64, f64, Aabb3, solidcore_record::Vec3)>,
+    overlap: Option<(f64, f64, Aabb3, orbecore_record::Vec3)>,
     distance: Option<BodyDistance>,
     unchecked: Option<String>,
 }
@@ -105,7 +105,7 @@ fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
     let use_envelopes = super::envelopes::use_envelopes(p, cmd)?;
     let st = s.world_state()?;
     let envelopes = super::envelopes::Envelopes::of(s, &st);
-    let (mesh_bodies, solid): (Vec<&solidcraft_doc::ModelBody>, Vec<&solidcraft_doc::ModelBody>) = st.bodies.iter().partition(|b| b.body.is_mesh());
+    let (mesh_bodies, solid): (Vec<&orbe_doc::ModelBody>, Vec<&orbe_doc::ModelBody>) = st.bodies.iter().partition(|b| b.body.is_mesh());
     // Mesh bodies are not measured. A mesh body named in `bodies` or `against` is left out of the
     // pairs and listed as unchecked, rather than refused as "no solid body". With `envelopes`, a
     // body inside a component envelope is checked as that envelope.
@@ -188,7 +188,7 @@ fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
     // Meshes (made once, in parallel) and the distance shapes over them.
     let idx: Vec<usize> = (0..n).filter(|&i| flag(&used, i)).collect();
     let meshes: Vec<Option<Arc<Mesh>>> = {
-        let made = solidcraft_kernel::map_with_local_pools(&idx, usize::MAX, |&i| Ok(solid.get(i).map(|b| b.mesh())));
+        let made = orbe_kernel::map_with_local_pools(&idx, usize::MAX, |&i| Ok(solid.get(i).map(|b| b.mesh())));
         let mut out = vec![None; n];
         for (&i, m) in idx.iter().zip(made) {
             if let (Some(slot), Ok(m)) = (out.get_mut(i), m) {
@@ -229,7 +229,7 @@ fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
                     }
                 }
                 let chord = b.display_tol();
-                let g = solidcore_record::Vec3::new(1.0, 1.0, 1.0) * if chord.is_finite() && chord > 0.0 { chord } else { 0.0 };
+                let g = orbecore_record::Vec3::new(1.0, 1.0, 1.0) * if chord.is_finite() && chord > 0.0 { chord } else { 0.0 };
                 let mesh_box = if bx.is_empty() { bx } else { Aabb3 { min: bx.min - g, max: bx.max + g } };
                 if bx.is_empty() || seen_faces.iter().any(|&seen| !seen) {
                     if let Some(slot) = incomplete.get_mut(i) {
@@ -246,7 +246,7 @@ fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
         .collect();
 
     // Pairs whose boxes, grown by half the clearance each, meet.
-    let half = solidcore_record::Vec3::new(1.0, 1.0, 1.0) * (gap / 2.0);
+    let half = orbecore_record::Vec3::new(1.0, 1.0, 1.0) * (gap / 2.0);
     let grown: Vec<Aabb3> = boxes.iter().map(|b| if b.is_empty() { *b } else { Aabb3 { min: b.min - half, max: b.max + half } }).collect();
     let (close, truncated) = super::joints::overlapping_pairs(&grown, MAX_PAIRS);
     let has_mesh = |i: usize| meshes.get(i).is_some_and(Option::is_some);
@@ -263,16 +263,16 @@ fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
     // Pairs measured before come from the cache; the rest are measured and kept.
     let settings = [gap.to_bits(), min_volume.to_bits(), tolerance.to_bits()];
     let cache_key = |i: usize, j: usize| Some((solid.get(i)?.geometry_key()?, solid.get(j)?.geometry_key()?, settings));
-    let mut results: Vec<Option<solidcraft_kernel::Result<PairResult>>> = {
+    let mut results: Vec<Option<orbe_kernel::Result<PairResult>>> = {
         let cache = s.clearance_cache.lock().ok();
         close.iter().map(|&(i, j)| cache.as_ref().and_then(|c| c.0.get(&cache_key(i, j)?)).cloned().map(Ok)).collect()
     };
     let todo: Vec<usize> = (0..close.len()).filter(|&k| results.get(k).is_some_and(Option::is_none)).collect();
     let reused = close.len() - todo.len();
     // A body in many pairs is cut down to each pair's region from the same mesh of it.
-    let kept: Vec<std::sync::OnceLock<Option<solidcraft_kernel::Body>>> = (0..n).map(|_| std::sync::OnceLock::new()).collect();
+    let kept: Vec<std::sync::OnceLock<Option<orbe_kernel::Body>>> = (0..n).map(|_| std::sync::OnceLock::new()).collect();
     let kept_body = |i: usize| kept.get(i)?.get_or_init(|| solid.get(i).map(|b| b.body.keeping_meshes())).as_ref();
-    let measured = solidcraft_kernel::map_with_local_pools(&todo, usize::MAX, |&k| {
+    let measured = orbe_kernel::map_with_local_pools(&todo, usize::MAX, |&k| {
         let Some(&(i, j)) = close.get(k) else { return Ok(PairResult::default()) };
         let (Some(a), Some(b)) = (shape(i), shape(j)) else { return Ok(PairResult::default()) };
         let (Some(ba), Some(bb)) = (solid.get(i), solid.get(j)) else { return Ok(PairResult::default()) };
@@ -315,9 +315,9 @@ fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
     let names: Vec<&str> = solid.iter().map(|b| b.name.as_str()).collect();
     let ctx = PairContext { names: &names, subjects: &subjects, boxes: &boxes, allowed: &allowed, gap, min_volume, nearest };
     let summary = collect_pair_results(&ctx, &close, results, &mut unchecked, |pairs| {
-        solidcraft_kernel::map_with_local_pools(pairs, usize::MAX, |&(i, j)| {
+        orbe_kernel::map_with_local_pools(pairs, usize::MAX, |&(i, j)| {
             let (Some(a), Some(b)) = (shape(i), shape(j)) else { return Ok(None) };
-            Ok(solidcraft_kernel::body_distance(a, b, f64::INFINITY)?.map(|d| if d.distance < tolerance { 0.0 } else { d.distance }))
+            Ok(orbe_kernel::body_distance(a, b, f64::INFINITY)?.map(|d| if d.distance < tolerance { 0.0 } else { d.distance }))
         })
     });
 
@@ -359,9 +359,9 @@ struct PairSummary {
 fn collect_pair_results(
     ctx: &PairContext<'_>,
     close: &[(usize, usize)],
-    results: impl IntoIterator<Item = solidcraft_kernel::Result<PairResult>>,
+    results: impl IntoIterator<Item = orbe_kernel::Result<PairResult>>,
     unchecked: &mut Vec<Unchecked>,
-    measure_distance: impl Fn(&[(usize, usize)]) -> Vec<solidcraft_kernel::Result<Option<f64>>>,
+    measure_distance: impl Fn(&[(usize, usize)]) -> Vec<orbe_kernel::Result<Option<f64>>>,
 ) -> PairSummary {
     let mut known: HashMap<(usize, usize), f64> = HashMap::new();
     let mut unchecked_pairs: HashSet<(usize, usize)> = HashSet::new();
@@ -435,9 +435,9 @@ fn collect_pair_results(
 /// when it may be closer than `gap`.
 #[allow(clippy::too_many_arguments)]
 fn measure_pair(
-    (ba, ka): (&solidcraft_doc::ModelBody, &solidcraft_kernel::Body),
+    (ba, ka): (&orbe_doc::ModelBody, &orbe_kernel::Body),
     a: &DistanceShape,
-    (bb, kb): (&solidcraft_doc::ModelBody, &solidcraft_kernel::Body),
+    (bb, kb): (&orbe_doc::ModelBody, &orbe_kernel::Body),
     b: &DistanceShape,
     gap: f64,
     min_volume: f64,
@@ -447,7 +447,7 @@ fn measure_pair(
     let mut out = PairResult::default();
     let slack = 2.0 * (a.chord() + b.chord());
     let mesh = a.mesh_closest(b, gap + slack);
-    let holds = |outer: &solidcraft_doc::ModelBody, inner: &solidcraft_doc::ModelBody| {
+    let holds = |outer: &orbe_doc::ModelBody, inner: &orbe_doc::ModelBody| {
         let (o, i) = (outer.mesh(), inner.mesh());
         let (ob, ib) = (o.bounds(), i.bounds());
         let nested = ob.min.x <= ib.min.x
@@ -459,7 +459,7 @@ fn measure_pair(
         nested && i.positions.first().is_some_and(|p| o.contains(*p))
     };
     let touching = mesh.is_some_and(|m| m.distance <= slack);
-    let may_overlap = touching || holds(ba, bb) || holds(bb, ba) || (incomplete_pair && !solidcraft_kernel::apart(ka, kb).unwrap_or(false));
+    let may_overlap = touching || holds(ba, bb) || holds(bb, ba) || (incomplete_pair && !orbe_kernel::apart(ka, kb).unwrap_or(false));
     if may_overlap {
         intersect_pair((ka, a), (kb, b), min_volume, tolerance, incomplete_pair, &mut out);
         if out.unchecked.is_some() {
@@ -481,7 +481,7 @@ fn measure_pair(
         }
         return out;
     }
-    match solidcraft_kernel::body_distance(a, b, gap) {
+    match orbe_kernel::body_distance(a, b, gap) {
         Ok(Some(mut d)) => {
             if d.distance < tolerance {
                 d.distance = 0.0;
@@ -510,15 +510,15 @@ fn measure_pair(
 /// witnesses so a real overlap is never silently reported as clear; and attaches a non-boolean
 /// fallback distance when a pair still lands in `unchecked`.
 fn intersect_pair(
-    (ka, a): (&solidcraft_kernel::Body, &DistanceShape),
-    (kb, b): (&solidcraft_kernel::Body, &DistanceShape),
+    (ka, a): (&orbe_kernel::Body, &DistanceShape),
+    (kb, b): (&orbe_kernel::Body, &DistanceShape),
     min_volume: f64,
     tolerance: f64,
     incomplete_pair: bool,
     out: &mut PairResult,
 ) {
     let at = shared_center(a, b, ka, kb);
-    let is_cancelled = || solidcraft_kernel::watch::current().is_some_and(|w| w.cancelled());
+    let is_cancelled = || orbe_kernel::watch::current().is_some_and(|w| w.cancelled());
     if is_cancelled() {
         out.unchecked = Some("cancelled".into());
         return;
@@ -527,7 +527,7 @@ fn intersect_pair(
         if is_cancelled() {
             return;
         }
-        if let Ok(Some(mut d)) = solidcraft_kernel::body_distance(a, b, f64::INFINITY) {
+        if let Ok(Some(mut d)) = orbe_kernel::body_distance(a, b, f64::INFINITY) {
             if d.distance < tolerance {
                 d.distance = 0.0;
             }
@@ -536,7 +536,7 @@ fn intersect_pair(
             }
         }
     };
-    let record_overlap = |m: solidcraft_kernel::MassMeasure, out: &mut PairResult| {
+    let record_overlap = |m: orbe_kernel::MassMeasure, out: &mut PairResult| {
         if m.volume > 0.0
             && let Some(why) = super::interference::impossible_overlap(m.volume, &m.bbox, ka, kb)
         {
@@ -550,7 +550,7 @@ fn intersect_pair(
             out.unchecked = Some("cancelled".into());
             return;
         }
-        match solidcraft_kernel::overlap_witness(a, b) {
+        match orbe_kernel::overlap_witness(a, b) {
             Ok(None) => {}
             Err(e) => {
                 out.unchecked = Some(e.to_string());
@@ -612,7 +612,7 @@ fn intersect_pair(
                         out.unchecked = Some(first_err.to_string());
                         return;
                     }
-                    if solidcraft_kernel::interiors_disjoint(ka, kb) == Some(true) {
+                    if orbe_kernel::interiors_disjoint(ka, kb) == Some(true) {
                         return;
                     }
                     if !is_cancelled()
@@ -647,19 +647,19 @@ fn intersect_pair(
     }
 }
 
-fn run_intersect(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> solidcraft_kernel::Result<Option<solidcraft_kernel::Body>> {
-    solidcraft_kernel::validating(solidcraft_kernel::Validation::EachStep, || solidcraft_kernel::boolean(a, b, solidcraft_kernel::BoolOp::Intersect))
+fn run_intersect(a: &orbe_kernel::Body, b: &orbe_kernel::Body) -> orbe_kernel::Result<Option<orbe_kernel::Body>> {
+    orbe_kernel::validating(orbe_kernel::Validation::EachStep, || orbe_kernel::boolean(a, b, orbe_kernel::BoolOp::Intersect))
         .0
 }
 
 /// Retries a failed intersection near the origin (when placed away from it) in both operand orders.
 /// Only a validated non-empty solid result replaces the original error.
 fn retry_shifted_intersect(
-    ka: &solidcraft_kernel::Body,
-    kb: &solidcraft_kernel::Body,
-    at: solidcore_record::Vec3,
+    ka: &orbe_kernel::Body,
+    kb: &orbe_kernel::Body,
+    at: orbecore_record::Vec3,
     is_cancelled: &impl Fn() -> bool,
-) -> Option<solidcraft_kernel::MassMeasure> {
+) -> Option<orbe_kernel::MassMeasure> {
     let far = at.x.abs().max(at.y.abs()).max(at.z.abs()) > 1.0;
     if !far || is_cancelled() {
         return None;
@@ -676,19 +676,19 @@ fn retry_shifted_intersect(
 /// Intersects `ka` and `kb` translated by `-at` (so the shared region sits at the origin) and
 /// translates the measured overlap box and centroid back by `+at`.
 fn intersect_shifted(
-    ka: &solidcraft_kernel::Body,
-    kb: &solidcraft_kernel::Body,
-    at: solidcore_record::Vec3,
+    ka: &orbe_kernel::Body,
+    kb: &orbe_kernel::Body,
+    at: orbecore_record::Vec3,
     swap: bool,
-) -> Option<solidcraft_kernel::MassMeasure> {
+) -> Option<orbe_kernel::MassMeasure> {
     if !at.is_finite() {
         return None;
     }
-    let ta = solidcraft_kernel::transform(ka, -at, solidcore_record::Vec3::ZERO, solidcore_record::Vec3::Z, 0.0).ok()?;
-    let tb = solidcraft_kernel::transform(kb, -at, solidcore_record::Vec3::ZERO, solidcore_record::Vec3::Z, 0.0).ok()?;
+    let ta = orbe_kernel::transform(ka, -at, orbecore_record::Vec3::ZERO, orbecore_record::Vec3::Z, 0.0).ok()?;
+    let tb = orbe_kernel::transform(kb, -at, orbecore_record::Vec3::ZERO, orbecore_record::Vec3::Z, 0.0).ok()?;
     let (first, second) = if swap { (&tb, &ta) } else { (&ta, &tb) };
     let overlap = run_intersect(first, second).ok()??;
-    let mut m = solidcraft_kernel::measure_mass(&overlap).ok()?;
+    let mut m = orbe_kernel::measure_mass(&overlap).ok()?;
     if !m.volume.is_finite() || m.volume <= 0.0 {
         return None;
     }
@@ -699,7 +699,7 @@ fn intersect_shifted(
 
 /// Center of the shared region of `a` and `b`, falling back to their exact bounding boxes when a
 /// display mesh is empty or incomplete.
-fn shared_center(a: &DistanceShape, b: &DistanceShape, ka: &solidcraft_kernel::Body, kb: &solidcraft_kernel::Body) -> solidcore_record::Vec3 {
+fn shared_center(a: &DistanceShape, b: &DistanceShape, ka: &orbe_kernel::Body, kb: &orbe_kernel::Body) -> orbecore_record::Vec3 {
     let region = shared_region(a, b);
     if !region.is_empty() {
         return region.center();
@@ -710,7 +710,7 @@ fn shared_center(a: &DistanceShape, b: &DistanceShape, ka: &solidcraft_kernel::B
             return exact.center();
         }
     }
-    solidcore_record::Vec3::ZERO
+    orbecore_record::Vec3::ZERO
 }
 
 /// The box where two bodies may share volume: where their boxes meet, grown by a margin.
@@ -722,15 +722,15 @@ fn shared_region(a: &DistanceShape, b: &DistanceShape) -> Aabb3 {
         return Aabb3::EMPTY;
     }
     let grow = 1.0 + 0.05 * min.dist(max);
-    let g = solidcore_record::Vec3::new(grow, grow, grow);
+    let g = orbecore_record::Vec3::new(grow, grow, grow);
     Aabb3 { min: min - g, max: max + g }
 }
 
-/// [`solidcraft_kernel::measure_mass`] of `body` moved by `-at` and back: far from the origin, the
+/// [`orbe_kernel::measure_mass`] of `body` moved by `-at` and back: far from the origin, the
 /// centre of a thin part loses its precision (its moments are large numbers that nearly cancel).
-fn measure_near_origin(body: &solidcraft_kernel::Body, at: solidcore_record::Vec3) -> solidcraft_kernel::Result<solidcraft_kernel::MassMeasure> {
-    let moved = solidcraft_kernel::transform(body, -at, solidcore_record::Vec3::ZERO, solidcore_record::Vec3::Z, 0.0)?;
-    let mut m = solidcraft_kernel::measure_mass(&moved)?;
+fn measure_near_origin(body: &orbe_kernel::Body, at: orbecore_record::Vec3) -> orbe_kernel::Result<orbe_kernel::MassMeasure> {
+    let moved = orbe_kernel::transform(body, -at, orbecore_record::Vec3::ZERO, orbecore_record::Vec3::Z, 0.0)?;
+    let mut m = orbe_kernel::measure_mass(&moved)?;
     m.centroid += at;
     m.bbox = Aabb3 { min: m.bbox.min + at, max: m.bbox.max + at };
     Ok(m)
@@ -746,7 +746,7 @@ fn nearest_lists(
     boxes: &[Aabb3],
     allowed: &dyn Fn(usize, usize) -> bool,
     known: &mut HashMap<(usize, usize), f64>,
-    measure: impl Fn(&[(usize, usize)]) -> Vec<solidcraft_kernel::Result<Option<f64>>>,
+    measure: impl Fn(&[(usize, usize)]) -> Vec<orbe_kernel::Result<Option<f64>>>,
 ) -> BTreeMap<usize, Vec<(usize, f64)>> {
     let key = |i: usize, j: usize| (i.min(j), i.max(j));
     let gap_of = |i: usize, j: usize| match (boxes.get(i), boxes.get(j)) {

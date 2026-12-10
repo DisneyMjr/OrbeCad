@@ -4,10 +4,10 @@
 mod remote;
 
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_engine::schema::ParamCheck;
-use solidcraft_engine::view::Guides;
-use solidcraft_viewport::StandardView;
+use orbe_engine::Session;
+use orbe_engine::schema::ParamCheck;
+use orbe_engine::view::Guides;
+use orbe_viewport::StandardView;
 
 /// Something that answers control-channel methods: `engine.execute`, `engine.commands`,
 /// `document.inspect`, `ui.help` (build metadata), `ui.view`, `ui.render`, `ui.screenshot`, `control.running`, and
@@ -66,7 +66,7 @@ pub trait Backend {
 /// How a tool error starts when a request is still running in the app after the wait: the
 /// request was not cancelled and its reply waits on the connection; the `pending` tool gets it.
 /// `batch` uses it to tell "still running" from "failed".
-pub(crate) use solidcraft_control::STILL_RUNNING;
+pub(crate) use orbe_control::STILL_RUNNING;
 
 #[cfg(test)]
 pub(crate) use remote::Waits;
@@ -75,7 +75,7 @@ pub use remote::{Auto, Remote};
 
 /// How a tool error starts when no app listens at the bridged address. The agent reads it, and
 /// `batch` uses it to tell "never sent" from "sent, reply lost".
-pub(crate) const NOT_RUNNING: &str = "no SolidCraft app is listening at";
+pub(crate) const NOT_RUNNING: &str = "no OrbeCad app is listening at";
 
 /// What a call refused at the app's connection limit says (#10967): the app ran nothing, so
 /// `batch` says that, not that the steps may have run.
@@ -87,7 +87,7 @@ pub struct Headless {
     /// Orientation for renders; the camera is refitted to the model every time.
     pub view: StandardView,
     /// Application layout persists across calls, outside Session/document undo.
-    pub panels: solidcraft_engine::panels::PanelResult<solidcraft_engine::panels::commands::InMemoryPanelBackend>,
+    pub panels: orbe_engine::panels::PanelResult<orbe_engine::panels::commands::InMemoryPanelBackend>,
 }
 
 impl Default for Headless {
@@ -98,7 +98,7 @@ impl Default for Headless {
 
 impl Headless {
     pub fn new(mut session: Session) -> Self {
-        match solidcraft_engine::render::job::CpuHost::for_platform() {
+        match orbe_engine::render::job::CpuHost::for_platform() {
             Ok(host) => {
                 if let Err(e) = session.set_render_job_host(Some(host)) {
                     session.log.push(format!("image host unavailable: {e}"));
@@ -106,14 +106,14 @@ impl Headless {
             }
             Err(e) => session.log.push(format!("image host unavailable: {e}")),
         }
-        Headless { session, view: StandardView::Iso, panels: solidcraft_engine::panels::commands::InMemoryPanelBackend::empty() }
+        Headless { session, view: StandardView::Iso, panels: orbe_engine::panels::commands::InMemoryPanelBackend::empty() }
     }
-    pub fn with_panels(mut self, panels: solidcraft_engine::panels::commands::InMemoryPanelBackend) -> Self {
+    pub fn with_panels(mut self, panels: orbe_engine::panels::commands::InMemoryPanelBackend) -> Self {
         self.panels = Ok(panels);
         self
     }
     fn execute_command(&mut self, id: &str, params: &Value) -> Result<Value, String> {
-        use solidcraft_engine::panels::commands;
+        use orbe_engine::panels::commands;
         if commands::is_command(id) {
             self.panels.as_mut().map_err(|reason| commands::error_text(reason.clone()))?.execute(id, params).map_err(commands::error_text)
         } else {
@@ -121,13 +121,13 @@ impl Headless {
         }
     }
     fn panel_sequence(&mut self, method: &str, p: &Value, steps: &[Value]) -> Result<Value, String> {
-        use solidcraft_engine::panels::{Rule, commands, error};
+        use orbe_engine::panels::{Rule, commands, error};
         if steps.len() > 100_000 {
             return Err("script too long".into());
         }
         let rollback = p.get("rollback").and_then(Value::as_bool).unwrap_or(true);
         if method == "engine.batch"
-            && let Some(refusal) = solidcraft_engine::batch_preflight::check(steps, self.session.param_check, &[])
+            && let Some(refusal) = orbe_engine::batch_preflight::check(steps, self.session.param_check, &[])
         {
             return Ok(refusal.reply(steps.len(), rollback));
         }
@@ -166,7 +166,7 @@ fn dim(p: &Value, k: &str, default: f64) -> u32 {
 
 impl Headless {
     fn call_at_current_level(&mut self, method: &str, p: Value) -> Result<Value, String> {
-        if matches!(method, "engine.execute" | "command") && step_command(&p).is_some_and(solidcraft_engine::panels::commands::is_command) {
+        if matches!(method, "engine.execute" | "command") && step_command(&p).is_some_and(orbe_engine::panels::commands::is_command) {
             let empty = json!({});
             return self.execute_command(step_command(&p).unwrap_or_default(), p.get("params").filter(|p| !p.is_null()).unwrap_or(&empty));
         }
@@ -174,7 +174,7 @@ impl Headless {
             && let Some(steps) = p
                 .as_array()
                 .or_else(|| p.get("commands").and_then(Value::as_array))
-                .filter(|steps| steps.iter().any(|step| step_command(step).is_some_and(solidcraft_engine::panels::commands::is_command)))
+                .filter(|steps| steps.iter().any(|step| step_command(step).is_some_and(orbe_engine::panels::commands::is_command)))
         {
             return self.panel_sequence(method, &p, steps);
         }
@@ -189,18 +189,18 @@ impl Headless {
             "engine.script" => s.run_script(&p).map(Value::from).map_err(|e| e.to_string()),
             "engine.commands" => s.execute("engine.commands", &json!({})).map_err(|e| e.to_string()),
             "document.inspect" => s.execute("document.inspect", &p).map_err(|e| e.to_string()),
-            "document.selection" => Ok(json!({"selection": solidcraft_engine::selection_context::selection_reply(s)})),
+            "document.selection" => Ok(json!({"selection": orbe_engine::selection_context::selection_reply(s)})),
             "ui.help" if p.get("item").is_none_or(Value::is_null) => {
-                Ok(json!({"version": env!("CARGO_PKG_VERSION"), "commit": solidcraft_engine::io::SOURCE_COMMIT}))
+                Ok(json!({"version": env!("CARGO_PKG_VERSION"), "commit": orbe_engine::io::SOURCE_COMMIT}))
             }
             "ui.view" => {
                 let v = str_p("view").unwrap_or("home");
                 match v {
                     // Fit keeps the orientation, also of a camera `view.apply` chose.
                     "fit" => {
-                        let b = solidcraft_engine::view::bounds(s).map_err(|e| e.to_string())?;
+                        let b = orbe_engine::view::bounds(s).map_err(|e| e.to_string())?;
                         if let Some(c) = s.camera.as_mut() {
-                            c.fit(&solidcraft_engine::render::view_bounds(&b));
+                            c.fit(&orbe_engine::render::view_bounds(&b));
                         }
                     }
                     _ => {
@@ -216,7 +216,7 @@ impl Headless {
                 let cam = match s.camera {
                     Some(cam) => cam,
                     None => {
-                        let mut cam = solidcraft_engine::view::home_camera(s).map_err(|e| e.to_string())?;
+                        let mut cam = orbe_engine::view::home_camera(s).map_err(|e| e.to_string())?;
                         cam.set_view(self.view);
                         cam
                     }
@@ -226,18 +226,18 @@ impl Headless {
                 let guides = Guides { grid: shown("grid"), axes: shown("axes") };
                 let path = str_p("path").ok_or("missing `path`")?;
                 // A path outside the agent's folders is refused before anything is drawn.
-                solidcraft_engine::io::vfs::check(path).map_err(|e| format!("{path}: {e}"))?;
-                let scene = solidcraft_engine::view::scene_with_guides(s, &cam, &s.section, guides).map_err(|e| e.to_string())?;
-                // Drawn on the GPU by the renderer the host installed (`solidcraft-cli mcp`).
-                let png = solidcraft_engine::capture::png(&scene, &cam, w, h)?;
-                solidcraft_engine::io::vfs::write(path, &png.bytes).map_err(|e| format!("{path}: {e}"))?;
+                orbe_engine::io::vfs::check(path).map_err(|e| format!("{path}: {e}"))?;
+                let scene = orbe_engine::view::scene_with_guides(s, &cam, &s.section, guides).map_err(|e| e.to_string())?;
+                // Drawn on the GPU by the renderer the host installed (`orbe-cli mcp`).
+                let png = orbe_engine::capture::png(&scene, &cam, w, h)?;
+                orbe_engine::io::vfs::write(path, &png.bytes).map_err(|e| format!("{path}: {e}"))?;
                 Ok(json!({
                     "path": path,
                     "bytes": png.bytes.len(),
                     "width": w,
                     "height": h,
                     "renderer": png.renderer,
-                    "warning": solidcraft_engine::capture::warning(png.renderer),
+                    "warning": orbe_engine::capture::warning(png.renderer),
                 }))
             }
             "ui.screenshot" => Err("no window in headless mode; use ui.render".into()),
@@ -269,7 +269,7 @@ impl Backend for Headless {
         false
     }
     fn describe(&self) -> String {
-        "headless in-process SolidCraft session".into()
+        "headless in-process OrbeCad session".into()
     }
     fn design_path(&self) -> Option<String> {
         self.session.path.clone()

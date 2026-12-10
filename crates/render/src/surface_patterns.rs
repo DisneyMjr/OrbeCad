@@ -1,12 +1,12 @@
 //! Original periodic preview fields in an explicit world-space millimetre frame.
 //! Only roughness and shading normals change; geometry and visibility do not.
 use serde::{Deserialize, Serialize};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 use std::f64::consts::TAU;
 
 use crate::job::{ErrorCode, JobError, Result};
-use solidcraft_viewport::surface::{MIN_ROUGHNESS, OpaqueSurface, unit_direction};
+use orbe_viewport::surface::{MIN_ROUGHNESS, OpaqueSurface, unit_direction};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]

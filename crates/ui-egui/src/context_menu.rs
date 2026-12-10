@@ -16,8 +16,8 @@ use crate::ui_kit::{BackingTooltipExt as _, Container, Item, LIST_W, MenuItem, S
 use egui::{Pos2, Rect, Sense, Vec2, pos2, vec2};
 use serde::Serialize;
 use serde_json::{Value, json};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::{
+use orbe_engine::geom::prelude::*;
+use orbe_engine::{
     Sel,
     doc::{FeatureKind, ModelBody},
 };
@@ -188,7 +188,7 @@ fn collision_menu(app: &SolveApp, target: serde_json::Value) -> Item {
 }
 
 pub(crate) fn cmd(app: &SolveApp, id: &str, label: &str) -> Item {
-    let info = solidcraft_engine::find_command(id).map(|c| c.info(&app.session));
+    let info = orbe_engine::find_command(id).map(|c| c.info(&app.session));
     let shortcut = match id {
         "edit.undo" | "edit.redo" => crate::keymap::keys(app, id).iter().map(|key| crate::ui_kit::chord_label(key)).collect::<Vec<_>>().join(", "),
         _ => crate::keymap::display_for(app, id).unwrap_or_default(),
@@ -320,7 +320,7 @@ pub struct Rename {
     /// Edited in the browser row itself, not in the floating box.
     pub(crate) inline: bool,
     pub(crate) inline_id: Option<egui::Id>,
-    /// The design it was begun in ([`solidcraft_engine::Session::uid`]): once another design is
+    /// The design it was begun in ([`orbe_engine::Session::uid`]): once another design is
     /// shown the rename is given up, as the same id there names something else.
     pub(crate) session: u64,
 }
@@ -479,7 +479,7 @@ fn body_feature(app: &SolveApp, body: &str) -> Option<u64> {
 /// Remove Tube ("Remove N Tubes") when every one of `bodies` is a member of one Frame Member; off
 /// while any of them is locked (`frame.remove_member` doesn't look at locks).
 fn remove_tube_item(app: &SolveApp, bodies: &[String]) -> Option<Item> {
-    if bodies.len() > solidcraft_engine::doc::frame::MAX_MEMBERS {
+    if bodies.len() > orbe_engine::doc::frame::MAX_MEMBERS {
         return None;
     }
     let id = body_feature(app, bodies.first()?)?;
@@ -490,7 +490,7 @@ fn remove_tube_item(app: &SolveApp, bodies: &[String]) -> Option<Item> {
     let members = bodies
         .iter()
         .map(|b| {
-            let line = solidcraft_engine::doc::frame::member_of_body(&app.session.doc, &st, f, b).ok()??;
+            let line = orbe_engine::doc::frame::member_of_body(&app.session.doc, &st, f, b).ok()??;
             (body_feature(app, b)? == id).then(|| json!({ "feature": id, "line": line }))
         })
         .collect::<Option<Vec<_>>>()?;
@@ -898,11 +898,11 @@ fn picked_face_feature(app: &SolveApp) -> Option<u64> {
 
 /// The feature that made face `index` of this placed body.
 pub(crate) fn face_feature(app: &SolveApp, body: &ModelBody, index: usize) -> Option<u64> {
-    let names = solidcraft_engine::doc::naming::face_names(body);
+    let names = orbe_engine::doc::naming::face_names(body);
     let name = names.get(index)?;
-    let id = solidcraft_engine::doc::persistent_name::made_by(name)?;
+    let id = orbe_engine::doc::persistent_name::made_by(name)?;
     let owner = app.session.doc.feature(body.feature)?;
-    if matches!(owner.kind, solidcraft_engine::doc::FeatureKind::Import { .. } | solidcraft_engine::doc::FeatureKind::MeshImport { .. })
+    if matches!(owner.kind, orbe_engine::doc::FeatureKind::Import { .. } | orbe_engine::doc::FeatureKind::MeshImport { .. })
         && id != owner.id
     {
         return None;
@@ -1002,7 +1002,7 @@ fn tool(app: &SolveApp, id: &str, label: &str, enabled: bool) -> Item {
 /// The sheet's menu in the Drawing workspace, laid out as a sketch's: what the selection takes
 /// (Edit, Delete), the tools, then Undo and Redo.
 fn drawing_items(app: &SolveApp) -> Vec<Item> {
-    use solidcraft_engine::doc::ids::encode;
+    use orbe_engine::doc::ids::encode;
     let mut v = Vec::new();
     let drawing = app.session.drawing("drawing.inspect").ok();
     let chosen: Vec<u64> = app
@@ -1283,9 +1283,9 @@ fn construction_feature(app: &SolveApp, name: &str) -> Option<u64> {
             f.name == name
                 && matches!(
                     f.kind,
-                    solidcraft_engine::doc::FeatureKind::ConstructionPlane { .. }
-                        | solidcraft_engine::doc::FeatureKind::ConstructionAxis { .. }
-                        | solidcraft_engine::doc::FeatureKind::ConstructionPoint { .. }
+                    orbe_engine::doc::FeatureKind::ConstructionPlane { .. }
+                        | orbe_engine::doc::FeatureKind::ConstructionAxis { .. }
+                        | orbe_engine::doc::FeatureKind::ConstructionPoint { .. }
                 )
         })
         .map(|f| f.id)
@@ -1377,8 +1377,8 @@ fn sketch_items(app: &SolveApp, id: u64) -> Vec<Item> {
         .selection
         .iter()
         .filter_map(|sel| match sel {
-            solidcraft_engine::Sel::Feature { id }
-                if app.session.doc.feature(*id).is_some_and(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. })) =>
+            orbe_engine::Sel::Feature { id }
+                if app.session.doc.feature(*id).is_some_and(|f| matches!(f.kind, orbe_engine::doc::FeatureKind::Sketch { .. })) =>
             {
                 Some(id.to_string())
             }
@@ -1445,9 +1445,9 @@ fn replace_sketch_item(app: &SolveApp, id: u64) -> Item {
 /// Replace Sketch from a file: the design file's sketches to choose from, in a menu at `at`;
 /// a file with one sketch replaces at once.
 fn replace_sketch_from_file(app: &mut SolveApp, sketch: u64, at: Pos2) {
-    app.pick_open_for(&solidcraft_engine::io::DESIGN_EXTS, move |app, path| {
+    app.pick_open_for(&orbe_engine::io::DESIGN_EXTS, move |app, path| {
         let Some(path) = path else { return };
-        let sketches: Vec<(u64, String)> = match solidcraft_engine::io::read_design_file(&path, None::<fn(solidcraft_engine::io::DesignPreview)>) {
+        let sketches: Vec<(u64, String)> = match orbe_engine::io::read_design_file(&path, None::<fn(orbe_engine::io::DesignPreview)>) {
             Ok((doc, _)) => doc.features.iter().filter(|f| matches!(f.kind, FeatureKind::Sketch { .. })).map(|f| (f.id, f.name.clone())).collect(),
             Err(e) => {
                 app.set_status(format!("{path}: {e}"), true);
@@ -1467,7 +1467,7 @@ fn plane_items(app: &SolveApp, id: u64) -> Vec<Item> {
     let Some(f) = app.session.doc.feature(id) else { return Vec::new() };
     let visible = !app.session.visibility.hidden_origin.contains(&f.name);
     let mut items = Vec::new();
-    if matches!(f.kind, solidcraft_engine::doc::FeatureKind::ConstructionPlane { .. }) {
+    if matches!(f.kind, orbe_engine::doc::FeatureKind::ConstructionPlane { .. }) {
         items.push(cmd(app, "sketch.create", "Create Sketch").with(json!({ "plane": f.name })));
         items.push(Item::sep());
     }
@@ -1516,7 +1516,7 @@ fn origin_point_items(app: &SolveApp, name: &str) -> Vec<Item> {
 /// An assembly joint: edit, drive, suppress, delete.
 fn joint_items(app: &SolveApp, id: u64) -> Vec<Item> {
     let Some(j) = app.session.doc.assembly.joints.iter().find(|j| j.id == id) else { return Vec::new() };
-    let rigid = j.kind == solidcraft_engine::doc::joints::JointKind::Rigid;
+    let rigid = j.kind == orbe_engine::doc::joints::JointKind::Rigid;
     // Show/Hide acts on every joint picked in the browser (this one among them).
     let mut joints = app.tree.picked_joints.clone();
     if !joints.contains(&id) {
@@ -1717,10 +1717,10 @@ fn component_items(app: &SolveApp, id: u64) -> Vec<Item> {
             turn_up_axis(oid, movable),
             // Capture Position also saves the joints' values, and Revert Position puts them back.
             cmd(app, "component.capture_position", "Capture Position")
-                .on(moved || joints.iter().any(|j| j.kind != solidcraft_engine::doc::joints::JointKind::Rigid)),
+                .on(moved || joints.iter().any(|j| j.kind != orbe_engine::doc::joints::JointKind::Rigid)),
             cmd(app, "component.revert_position", "Revert Position").on(moved
                 || app.session.uncaptured_joint_count() > 0
-                || joints.iter().any(|j| j.captured.is_some() && j.kind != solidcraft_engine::doc::joints::JointKind::Rigid)),
+                || joints.iter().any(|j| j.captured.is_some() && j.kind != orbe_engine::doc::joints::JointKind::Rigid)),
         ];
         // An imported assembly moves as one until its rigid group is released.
         if app.session.contents_held(id) {
@@ -1867,7 +1867,7 @@ fn sketch_link_items(app: &SolveApp, sketch: u64, link: &str) -> Vec<Item> {
 }
 
 /// The links (projections, not text) owning the selected sketch entities.
-fn selected_links(sk: &solidcraft_engine::sketch::Sketch, ents: &[String]) -> Vec<String> {
+fn selected_links(sk: &orbe_engine::sketch::Sketch, ents: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for e in ents {
         let link = sk
@@ -1876,7 +1876,7 @@ fn selected_links(sk: &solidcraft_engine::sketch::Sketch, ents: &[String]) -> Ve
             .find(|c| c.id == *e)
             .and_then(|c| c.link.clone())
             .or_else(|| sk.points.iter().find(|p| p.id == *e).and_then(|p| p.link.clone()));
-        if let Some(link) = link.filter(|l| sk.link(l).is_some_and(|l| l.kind != solidcraft_engine::sketch::LinkKind::Text))
+        if let Some(link) = link.filter(|l| sk.link(l).is_some_and(|l| l.kind != orbe_engine::sketch::LinkKind::Text))
             && !out.contains(&link)
         {
             out.push(link);
@@ -1895,9 +1895,9 @@ fn explode_text(app: &SolveApp) -> Option<Item> {
 /// Break Link (#10417): projected geometry among the selection (a model edge or vertex, another
 /// sketch's curve) becomes normal sketch geometry, which Trim, drags and dimensions change like
 /// any other. Messages already send people here ("use Break Link on it"); text has Explode Text.
-fn break_link(app: &SolveApp, sk: &solidcraft_engine::sketch::Sketch, ents: &[String]) -> Option<Item> {
+fn break_link(app: &SolveApp, sk: &orbe_engine::sketch::Sketch, ents: &[String]) -> Option<Item> {
     let projected = |link: Option<&String>| {
-        link.and_then(|l| sk.link(l)).is_some_and(|l| !matches!(l.source, solidcraft_engine::sketch::LinkSource::Text { .. }))
+        link.and_then(|l| sk.link(l)).is_some_and(|l| !matches!(l.source, orbe_engine::sketch::LinkSource::Text { .. }))
     };
     let linked: Vec<&str> = ents
         .iter()
@@ -1921,7 +1921,7 @@ fn alignment_items(selection: &[Sel]) -> Vec<Item> {
 /// Sketch entity items: construction, fix, delete, dimension and the constraints the selection
 /// can take.
 fn sketch_entity_items(app: &SolveApp) -> Vec<Item> {
-    use solidcraft_engine::sketch::{ConstraintKind, CurveKind};
+    use orbe_engine::sketch::{ConstraintKind, CurveKind};
     let Some(sid) = app.session.active_sketch else { return Vec::new() };
     let st = crate::open_meshing::session_world(&app.session);
     let Some(ss) = st.sketch(sid) else { return Vec::new() };
@@ -1984,7 +1984,7 @@ fn sketch_entity_items(app: &SolveApp) -> Vec<Item> {
                             || c.link.as_deref().and_then(|k| ss.sketch.link(k)).is_some_and(|k| {
                                 matches!(
                                     k.source,
-                                    solidcraft_engine::sketch::LinkSource::Axis { .. } | solidcraft_engine::sketch::LinkSource::SketchAxis { .. }
+                                    orbe_engine::sketch::LinkSource::Axis { .. } | orbe_engine::sketch::LinkSource::SketchAxis { .. }
                                 )
                             }))
                 })
@@ -2060,7 +2060,7 @@ fn sketch_entity_items(app: &SolveApp) -> Vec<Item> {
             ss.sketch
                 .curve_index(id)
                 .and_then(|i| ss.sketch.curves.get(i))
-                .is_some_and(|c| matches!(c.kind, solidcraft_engine::sketch::CurveKind::Line { .. }))
+                .is_some_and(|c| matches!(c.kind, orbe_engine::sketch::CurveKind::Line { .. }))
         })
         .cloned()
         .collect();
@@ -2130,7 +2130,7 @@ fn sketch_entity_items(app: &SolveApp) -> Vec<Item> {
         && !ss.sketch.curves.iter().any(|c| c.spline_control_polygon_of.as_deref() == Some(curve.as_str()))
     {
         v.push(
-            cmd(app, "sketch.spline.control_polygon", solidcraft_ui_text::tr("cmd.sketch_spline_control_polygon")).with(json!({ "curve": curve })),
+            cmd(app, "sketch.spline.control_polygon", orbe_ui_text::tr("cmd.sketch_spline_control_polygon")).with(json!({ "curve": curve })),
         );
     }
     // #6502: a selected fit point spline shows its tangent handles and a drag stores them; the
@@ -2205,7 +2205,7 @@ fn sketch_entity_items(app: &SolveApp) -> Vec<Item> {
             act("ui.verticalConstraint", "Vertical Constraint", "c_hv").with(json!({"points": points, "mode": "vertical", "if_redundant": "refuse"})),
         );
     }
-    let mut c: Vec<Item> = solidcraft_engine::command_specs()
+    let mut c: Vec<Item> = orbe_engine::command_specs()
         .into_iter()
         .filter(|spec| spec.tab == "SKETCH" && spec.panel == "CONSTRAINTS" && spec.id != "sketch.constraint.fix")
         // Two points, or a point and a line, have their own Horizontal and Vertical rows (`align`).
@@ -2215,7 +2215,7 @@ fn sketch_entity_items(app: &SolveApp) -> Vec<Item> {
         })
         .filter(|spec| spec.selection.is_some() && spec.disabled_refusal(&app.session).is_none())
         .filter_map(|spec| {
-            solidcraft_engine::sketch_selection::params_for(spec.id, &app.session, &geometry).map(|params| cmd(app, spec.id, spec.label).with(params))
+            orbe_engine::sketch_selection::params_for(spec.id, &app.session, &geometry).map(|params| cmd(app, spec.id, spec.label).with(params))
         })
         .collect();
     c.extend(align);
@@ -2276,7 +2276,7 @@ fn legacy_constraint_order(l: usize, r: usize, p: usize, curves: usize, n: usize
 }
 
 /// Where on the active sketch's plane the viewport menu was opened (sketch coordinates).
-fn menu_sketch_point(app: &SolveApp, plane: &solidcore_record::Plane) -> Option<solidcore_record::Vec2> {
+fn menu_sketch_point(app: &SolveApp, plane: &orbecore_record::Plane) -> Option<orbecore_record::Vec2> {
     let (at, _) = app.menu.opened?;
     let proj = crate::viewport::projection(app, app.viewport.rect?);
     let (o, d) = proj.ray(at);
@@ -2368,12 +2368,12 @@ pub fn run_item(app: &mut SolveApp, item: &Item, at: Pos2) {
             }
         }
         "ui.drawingEdit" => {
-            if let Some(object) = p.get("object").and_then(Value::as_str).and_then(solidcraft_engine::doc::ids::decode) {
+            if let Some(object) = p.get("object").and_then(Value::as_str).and_then(orbe_engine::doc::ids::decode) {
                 crate::drawing_workspace::edit(app, object, at);
             }
         }
         "drawing.view.projected.planned" if item.params.is_some() => {
-            if let Some(parent) = p.get("parent").and_then(Value::as_str).and_then(solidcraft_engine::doc::ids::decode) {
+            if let Some(parent) = p.get("parent").and_then(Value::as_str).and_then(orbe_engine::doc::ids::decode) {
                 crate::drawing_workspace::start_projected(app, parent);
             }
         }
@@ -2513,7 +2513,7 @@ pub fn run_item(app: &mut SolveApp, item: &Item, at: Pos2) {
             // The design is open here, so its file's place is already the user's choice. Its saved
             // file is read beside the window, as a picked one is (#11593).
             let note = (p.get("unsaved").and_then(Value::as_bool) == Some(true))
-                .then(|| solidcraft_ui_text::format("ui.insert_design.saved_file", &[("name", name)]));
+                .then(|| orbe_ui_text::format("ui.insert_design.saved_file", &[("name", name)]));
             app.insert_design_async(path, note);
         }
         "ui.insertBrowse" => app.pick_design_to_insert(),
@@ -2930,20 +2930,20 @@ pub fn run_item(app: &mut SolveApp, item: &Item, at: Pos2) {
                 let calibrate = item.id == "ui.calibrateCanvas";
                 app.tree.canvas_panel = Some(crate::browser::CanvasPanel::new(app, c, calibrate));
                 if calibrate {
-                    app.set_status(solidcraft_ui_text::tr("browser.calibrate_click_a"), false);
+                    app.set_status(orbe_ui_text::tr("browser.calibrate_click_a"), false);
                 }
             }
         }
         "ui.traceCanvasRegion" => {
             if let Some(c) = id_of(&p, "canvas") {
                 app.tree.canvas_panel = Some(crate::browser::CanvasPanel::trace(app, c));
-                app.set_status(solidcraft_ui_text::tr("browser.trace_click"), false);
+                app.set_status(orbe_ui_text::tr("browser.trace_click"), false);
             }
         }
         "ui.straightenCanvas" => {
             if let Some(c) = id_of(&p, "canvas") {
                 app.tree.canvas_panel = Some(crate::browser::CanvasPanel::straighten(app, c));
-                app.set_status(solidcraft_ui_text::tr("browser.straighten_click_a"), false);
+                app.set_status(orbe_ui_text::tr("browser.straighten_click_a"), false);
             }
         }
         "ui.newGroup" | "ui.ungroup" | "ui.groupSelected" => crate::browser::group_action(app, &item.id, &p),
@@ -2976,15 +2976,15 @@ fn sketches_to_parts(app: &mut SolveApp, p: Value) {
     let mut why: Vec<String> = Vec::new();
     for kept in out.get("kept").and_then(Value::as_array).into_iter().flatten() {
         let code = kept.get("code").and_then(Value::as_str).unwrap_or_default();
-        let reason = solidcraft_ui_text::tr(&format!("browser.sketches_to_parts_{code}")).to_string();
+        let reason = orbe_ui_text::tr(&format!("browser.sketches_to_parts_{code}")).to_string();
         if !why.contains(&reason) {
             why.push(reason);
         }
     }
     let message = if why.is_empty() {
-        solidcraft_ui_text::format("browser.sketches_to_parts_moved", &[("moved", &count("moved"))])
+        orbe_ui_text::format("browser.sketches_to_parts_moved", &[("moved", &count("moved"))])
     } else {
-        solidcraft_ui_text::format(
+        orbe_ui_text::format(
             "browser.sketches_to_parts_result",
             &[("moved", &count("moved")), ("stayed", &count("stayed")), ("why", &why.join("; "))],
         )
@@ -3019,13 +3019,13 @@ pub(crate) fn remove_history_report(app: &mut SolveApp, out: &Value) {
     let count = removed.len().to_string();
     let notes: Vec<String> = out.get("notes").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
     let message = if !broken.is_empty() {
-        solidcraft_ui_text::format("browser.remove_history_broken", &[("removed", &count), ("features", &broken.join(", "))])
+        orbe_ui_text::format("browser.remove_history_broken", &[("removed", &count), ("features", &broken.join(", "))])
     } else if !notes.is_empty() {
-        solidcraft_ui_text::format("browser.remove_history_unmoved", &[("removed", &count), ("notes", &notes.join("; "))])
+        orbe_ui_text::format("browser.remove_history_unmoved", &[("removed", &count), ("notes", &notes.join("; "))])
     } else if !kept.is_empty() {
-        solidcraft_ui_text::format("browser.remove_history_kept", &[("removed", &count), ("features", &kept.join(", "))])
+        orbe_ui_text::format("browser.remove_history_kept", &[("removed", &count), ("features", &kept.join(", "))])
     } else {
-        solidcraft_ui_text::format("browser.remove_history_done", &[("removed", &count)])
+        orbe_ui_text::format("browser.remove_history_done", &[("removed", &count)])
     };
     app.set_status(message, !broken.is_empty() || !notes.is_empty());
 }
@@ -3099,7 +3099,7 @@ pub(crate) fn show_current_keys(app: &SolveApp, list: &mut [Item]) {
 /// axes, components' bodies, canvases, joints' glyphs). When some are shown and some hidden, all are hidden.
 /// A clicked folder takes precedence, and toggles its own visibility without changing its items.
 pub fn toggle_visibility(app: &mut SolveApp) {
-    use solidcraft_engine::doc::FeatureKind;
+    use orbe_engine::doc::FeatureKind;
     if crate::browser::toggle_picked_folder(app) {
         return;
     }
@@ -3211,7 +3211,7 @@ fn tangent_chain(app: &mut SolveApp) {
         let Sel::Edge { body, index, .. } = s else { continue };
         let Some(b) = st.body(body) else { continue };
         let m = b.mesh();
-        for i in m.tangent_chain(*index, solidcraft_engine::geom::TANGENT_CHAIN) {
+        for i in m.tangent_chain(*index, orbe_engine::geom::TANGENT_CHAIN) {
             let Some(e) = m.edges.get(i) else { continue };
             let Some(mid) = e.get(e.len() / 2).copied() else { continue };
             let x = Sel::Edge { body: body.clone(), index: i, point: mid };
@@ -3267,7 +3267,7 @@ pub(crate) fn commit_rename(app: &mut SolveApp, r: &Rename) -> Result<(), String
             let c = *c;
             let doc = &app.session.doc;
             let taken = |n: &str| doc.components.iter().any(|k| k.id != c && k.name == n);
-            let name = if taken(&name) { solidcraft_engine::doc::copy_name(&name, taken) } else { name };
+            let name = if taken(&name) { orbe_engine::doc::copy_name(&name, taken) } else { name };
             app.run("component.rename", json!({ "component": c, "name": name })).map(|_| ())
         }
         RenameWhat::Group(g) => app.run("browser.rename_group", json!({ "group": g, "name": name })).map(|_| ()),
@@ -3566,7 +3566,7 @@ pub fn check_target(app: &SolveApp, target: &Target) -> Result<(), String> {
         Target::Timeline { feature: id } => feature(*id),
         Target::OriginPlane { name } => crate::prefs::OriginPlaneNames::PLANES.contains(&name.as_str()),
         Target::OriginAxis { name } => ["X", "Y", "Z"].contains(&name.as_str()),
-        Target::OriginPoint { name } => name == "O" || solidcraft_engine::origins::item(name).is_some_and(|(_, item)| item == "O"),
+        Target::OriginPoint { name } => name == "O" || orbe_engine::origins::item(name).is_some_and(|(_, item)| item == "O"),
         Target::Component { id } => component(*id),
         Target::Occurrence { path } => app.session.occurrence_placement(path).is_ok(),
         // The scope is the row it is under: the component's own, or one of its placements.
@@ -3576,7 +3576,7 @@ pub fn check_target(app: &SolveApp, target: &Target) -> Result<(), String> {
         }
         Target::Joint { id } => doc.assembly.joints.iter().any(|j| j.id == *id),
         Target::Link { index } => *index < doc.assembly.links.len(),
-        Target::ToolbarCommand { id } => solidcraft_engine::find_command(id).is_some(),
+        Target::ToolbarCommand { id } => orbe_engine::find_command(id).is_some(),
         Target::NamedView { name } => {
             doc.named_views.iter().any(|v| v.name == *name) || crate::browser::STANDARD_VIEWS.iter().any(|(label, _)| label == name)
         }
@@ -4135,7 +4135,7 @@ pub fn finish_rename(app: &mut SolveApp, text: Option<&str>, commit: bool) -> Re
 /// How the workspace menu shows each of OrbeCad's workspaces ([`Target::Workspace`]).
 fn workspace_style(item: &Item) -> Option<crate::ui_kit::WorkspaceStyle> {
     use crate::ui_kit::WorkspaceStyle;
-    use solidcraft_theme::AccentRamp;
+    use orbe_theme::AccentRamp;
     Some(match item.label.as_str() {
         "Design" => {
             WorkspaceStyle { slug: "design", description: "ui.workspace_design_description", tabs: Some("ui.workspace_design_tabs"), ramp: None }
@@ -4155,7 +4155,7 @@ fn workspace_style(item: &Item) -> Option<crate::ui_kit::WorkspaceStyle> {
 
 /// The kit's workspace menu over OrbeCad's workspaces (`items` of [`Target::Workspace`]).
 pub(crate) fn workspace_menu(ui: &mut egui::Ui, items: &[Item], key_row: Option<usize>, height: f32) -> Option<Item> {
-    let menu = crate::ui_kit::WorkspaceMenu { items, style: &workspace_style, footer: solidcraft_ui_text::tr("ui.workspace_footer") };
+    let menu = crate::ui_kit::WorkspaceMenu { items, style: &workspace_style, footer: orbe_ui_text::tr("ui.workspace_footer") };
     crate::ui_kit::workspace_menu(ui, &menu, key_row, height)
 }
 
@@ -4254,7 +4254,7 @@ mod tests {
     /// dimension, as the menu item does.
     #[test]
     fn toggle_diameter_from_a_shortcut_acts_on_the_selected_dimension() {
-        use solidcraft_engine::sketch::ConstraintKind;
+        use orbe_engine::sketch::ConstraintKind;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
@@ -4285,7 +4285,7 @@ mod tests {
     /// both ways; a line's length does not.
     #[test]
     fn a_circle_dimension_menu_toggles_radius_and_diameter() {
-        use solidcraft_engine::sketch::ConstraintKind;
+        use orbe_engine::sketch::ConstraintKind;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
@@ -4350,7 +4350,7 @@ mod tests {
     /// distance between two ordinary lines does not.
     #[test]
     fn a_distance_from_a_construction_line_offers_the_diameter_toggle() {
-        use solidcraft_engine::sketch::ConstraintKind;
+        use orbe_engine::sketch::ConstraintKind;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
@@ -4574,7 +4574,7 @@ mod tests {
     #[test]
     fn selection_filter_from_command_search_offers_its_modes_not_a_missing_mode_error() {
         // #11505: command search started select.filter with no parameters, which could only fail.
-        use solidcraft_engine::PickMode;
+        use orbe_engine::PickMode;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.status = None;
@@ -4626,7 +4626,7 @@ mod tests {
         };
         assert_eq!(current(&h), ["Faces & edges"]);
         h.call("ui.menuPick", json!({"item":"Parts"}));
-        assert_eq!(h.app.ui.pick_mode, solidcraft_engine::PickMode::Parts);
+        assert_eq!(h.app.ui.pick_mode, orbe_engine::PickMode::Parts);
         assert!(h.app.viewport.context_menu.is_none());
         h.call("ui.start", json!({"command":"select.mode"}));
         assert_eq!(current(&h), ["Parts"]);
@@ -4636,8 +4636,8 @@ mod tests {
 
     #[test]
     fn line_offset_context_menu_breaks_association_and_allows_trim() {
-        use solidcore_record::Vec2;
-        use solidcraft_engine::sketch::Shape;
+        use orbecore_record::Vec2;
+        use orbe_engine::sketch::Shape;
 
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
@@ -4685,7 +4685,7 @@ mod tests {
     /// sketch geometry that Trim then cuts. A line drawn in the sketch is offered no Break Link.
     #[test]
     fn projected_geometry_context_menu_breaks_its_link_and_allows_trim() {
-        use solidcore_record::Vec2;
+        use orbecore_record::Vec2;
 
         for enhanced in [false, true] {
             let mut h = crate::scenario::Harness::new();
@@ -4778,7 +4778,7 @@ mod tests {
             let sk = &state.sketch(sid).unwrap().sketch;
             // Its fit points, not their tangent handles (#6502).
             match &sk.curves[sk.curve_index(id).unwrap()].kind {
-                solidcraft_engine::sketch::CurveKind::Spline { pts, .. } => pts.len(),
+                orbe_engine::sketch::CurveKind::Spline { pts, .. } => pts.len(),
                 kind => kind.point_ids().len(),
             }
         };
@@ -4813,7 +4813,7 @@ mod tests {
         assert!(item.enabled);
         let p = item.params.clone().unwrap();
         assert_eq!(p["curve"], json!(fit));
-        let clicked = solidcore_record::Vec2::new(p["at"][0].as_f64().unwrap(), p["at"][1].as_f64().unwrap());
+        let clicked = orbecore_record::Vec2::new(p["at"][0].as_f64().unwrap(), p["at"][1].as_f64().unwrap());
         assert!(clicked.dist(at) < 0.5, "the item carries the clicked spot: {clicked:?} for {at:?}");
         h.step(&json!({"click":{"handle":"menu:sketch.spline.insert_point"}})).unwrap();
         assert_eq!(count(&h, &fit), 5);
@@ -4841,7 +4841,7 @@ mod tests {
             let state = h.app.session.world_state().unwrap();
             let sk = &state.sketch(sid).unwrap().sketch;
             // Its fit points, not their tangent handles (#6502), which go with a removed point.
-            let solidcraft_engine::sketch::CurveKind::Spline { pts, .. } = &sk.curves[sk.curve_index(&fit).unwrap()].kind else { panic!("a spline") };
+            let orbe_engine::sketch::CurveKind::Spline { pts, .. } = &sk.curves[sk.curve_index(&fit).unwrap()].kind else { panic!("a spline") };
             pts.iter().map(|i| sk.point(*i).unwrap()).collect::<Vec<_>>()
         };
         h.call("ui.view", json!({"view":"top"}));
@@ -4890,7 +4890,7 @@ mod tests {
         assert!(h.app.cam.back().dist(flat.plane_normal.unwrap()) < 2e-6);
         assert_eq!((h.app.cam.distance, h.app.cam.fov), (before.distance, before.fov));
         assert!(h.app.viewport.context_menu.is_none());
-        assert_eq!(solidcraft_ui_text::Locale::for_language("ja").label("Normal to Selection"), "選択アイテムに垂直");
+        assert_eq!(orbe_ui_text::Locale::for_language("ja").label("Normal to Selection"), "選択アイテムに垂直");
         // Ctrl+8 and the context menu share Look At, including its repeat-to-flip behavior.
         h.step(&json!({"key":"8","cmd":true})).unwrap();
         h.frames(90);
@@ -4997,7 +4997,7 @@ mod tests {
 
     #[test]
     fn disabled_radial_menu_does_not_capture_right_button_hold() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let ctx = crate::fonts::test_context();
         let point = pos2(600.0, 400.0);
         app.viewport.mouse = Some(point);
@@ -5209,7 +5209,7 @@ mod tests {
     fn a_member_face_has_remove_tube() {
         let mut h = framed();
         let (rail, bodies) = made_by(&h, "Rail");
-        let face = |body: &str| Sel::Face { body: body.into(), index: 0, point: solidcore_record::Vec3::new(0.0, 0.0, 0.0) };
+        let face = |body: &str| Sel::Face { body: body.into(), index: 0, point: orbecore_record::Vec3::new(0.0, 0.0, 0.0) };
         h.app.session.selection = vec![face(&bodies[1]), face(&bodies[1]), face(&bodies[2])];
         let item = remove_tube(&items(&h.app, &Target::Viewport)).cloned().expect("the face menu offers Remove Tube");
         assert_eq!(item.label, "Remove 2 Tubes");
@@ -5310,7 +5310,7 @@ mod tests {
         let c_bodies = h.app.session.occurrence_bodies(&[occ_c], true).unwrap();
         assert_eq!((a_bodies.len(), b_bodies.len(), c_bodies.len()), (2, 2, 1));
 
-        let face = |body: &str| Sel::Face { body: body.into(), index: 0, point: solidcore_record::Vec3::new(0.0, 0.0, 0.0) };
+        let face = |body: &str| Sel::Face { body: body.into(), index: 0, point: orbecore_record::Vec3::new(0.0, 0.0, 0.0) };
         h.app.session.selection = vec![face(&a_bodies[0]), face(&b_bodies[0])];
 
         let menu = items(&h.app, &Target::Viewport);
@@ -5333,8 +5333,8 @@ mod tests {
     #[test]
     fn viewport_face_and_edge_isolate_uses_bodies_for_root_selection() {
         let mut h = three_root_boxes();
-        let face = |body: &str| Sel::Face { body: body.into(), index: 0, point: solidcore_record::Vec3::new(0.0, 0.0, 0.0) };
-        let edge = |body: &str| Sel::Edge { body: body.into(), index: 0, point: solidcore_record::Vec3::new(0.0, 0.0, 0.0) };
+        let face = |body: &str| Sel::Face { body: body.into(), index: 0, point: orbecore_record::Vec3::new(0.0, 0.0, 0.0) };
+        let edge = |body: &str| Sel::Edge { body: body.into(), index: 0, point: orbecore_record::Vec3::new(0.0, 0.0, 0.0) };
 
         h.app.session.selection = vec![face("BoxA"), face("BoxB")];
         let menu = items(&h.app, &Target::Viewport);

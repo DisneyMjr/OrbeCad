@@ -404,16 +404,16 @@ fn switching_from_a_sketch_to_a_feature_restores_partial_markers_and_sketch_chan
             std::thread::sleep(Duration::from_millis(10));
         }
         assert!(h.app.dialog.is_some());
-        h.app.session.selection = vec![solidcraft_engine::Sel::Axis { name: "X".into() }];
+        h.app.session.selection = vec![orbe_engine::Sel::Axis { name: "X".into() }];
         *h.app.session.model.cache.lock().unwrap() = Default::default();
-        let window = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
-        solidcraft_engine::doc::progress::watch(window.clone(), || crate::dialogs::cancel(&mut h.app));
+        let window = std::sync::Arc::new(orbe_engine::doc::progress::Progress::default());
+        orbe_engine::doc::progress::watch(window.clone(), || crate::dialogs::cancel(&mut h.app));
         assert_eq!(window.features(), (0, 0), "Cancel uses the pinned matching model");
         assert_eq!(marker(&h), original_marker);
         assert_eq!(h.app.session.model.state().bodies.len(), bodies);
         assert_eq!(h.app.session.doc.sketch(sketches[0]).unwrap(), &changed);
         assert_eq!((h.app.session.undo.len(), h.app.session.redo.len()), history);
-        assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Axis { name: "X".into() }]);
+        assert_eq!(h.app.session.selection, vec![orbe_engine::Sel::Axis { name: "X".into() }]);
     }
 }
 
@@ -524,7 +524,7 @@ fn switching_from_a_sketch_to_a_feature_preserves_the_marker_through_cancel_and_
                 crate::dialogs::cancel(&mut h.app);
             }
             _ => {
-                let other = solidcraft_engine::Session::new(Default::default());
+                let other = orbe_engine::Session::new(Default::default());
                 crate::documents::open_tab(&mut h.app, other).unwrap();
                 if next == "tab" {
                     h.frames(10);
@@ -1133,12 +1133,12 @@ fn an_inspection_on_a_copy_reports_the_history_and_the_file() {
     assert_eq!(inspect(&mut h), (json!(2), json!(0), json!(null)));
     h.app.run("edit.undo", json!({})).unwrap();
     assert_eq!(inspect(&mut h), (json!(1), json!(1), json!(null)));
-    let path = h.dir.join("boxes.solidcraft");
+    let path = h.dir.join("boxes.orbe");
     h.app.run("file.save_as", json!({"path": path})).unwrap();
     let (undo, redo, saved) = inspect(&mut h);
     assert_eq!((undo, redo), (json!(1), json!(1)));
     assert_eq!(saved, json!(h.app.session.path), "the file it was saved to");
-    assert!(saved.as_str().is_some_and(|p| p.ends_with("boxes.solidcraft")), "{saved}");
+    assert!(saved.as_str().is_some_and(|p| p.ends_with("boxes.orbe")), "{saved}");
 }
 
 /// A reading on a copy keeps the request's own `param_check` (#9184), as one run here does: its
@@ -1175,7 +1175,7 @@ fn a_reading_on_a_copy_keeps_the_requests_param_check() {
         (&json!("warn"), &json!(["unknown key `operaton`; did you mean `operation`?"])),
         "{r}"
     );
-    assert_eq!(h.app.session.param_check, solidcraft_engine::schema::ParamCheck::Off, "the app's own level again");
+    assert_eq!(h.app.session.param_check, orbe_engine::schema::ParamCheck::Off, "the app's own level again");
 }
 
 /// A clearance or interference check of every pair of bodies reads a copy off the window thread
@@ -1334,7 +1334,7 @@ fn the_timelines_delete_checks_off_the_window_thread() {
 fn delete_on_the_selection_checks_off_the_window_thread() {
     let mut h = block_boss_hole();
     let boss = feature_ids(&h)[1];
-    h.app.session.selection = vec![solidcraft_engine::Sel::Feature { id: boss }];
+    h.app.session.selection = vec![orbe_engine::Sel::Feature { id: boss }];
     let params = crate::delete::selection_params(&h.app);
     crate::delete::request(&mut h.app, params);
     assert!(h.app.computing_since().is_some(), "checking");
@@ -1547,10 +1547,10 @@ fn a_batch_the_cursor_acts_out_computes_nothing_on_the_window_thread() {
 
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 fn plugin_package_for_worker_test(tag: &str) -> std::path::PathBuf {
-    let root = std::env::temp_dir().join(format!("solidcraft-plugin-worker-{}-{tag}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orbe-plugin-worker-{}-{tag}", std::process::id()));
     let dir = root.join("sample");
     std::fs::create_dir_all(&dir).unwrap();
-    let (package, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+    let (package, version) = orbe_engine::plugin::API.rsplit_once('@').unwrap();
     let wat = include_str!("plugin_fixture.wat").replace("PLUGIN_PACKAGE", package).replace("PLUGIN_VERSION", version);
     std::fs::write(dir.join("plugin.wasm"), wat::parse_str(&wat).unwrap()).unwrap();
     std::fs::write(
@@ -1565,7 +1565,7 @@ fn plugin_package_for_worker_test(tag: &str) -> std::path::PathBuf {
 
 #[test]
 fn design_notifications_coalesce_a_burst_and_preserve_the_latest_token() {
-    let mut session = solidcraft_engine::Session::default();
+    let mut session = orbe_engine::Session::default();
     let mut events = crate::plugin_events::State::default();
     let initial = session.design_token();
     events.observe(Some(initial), 0.0);
@@ -1585,7 +1585,7 @@ fn linked_file_notifications_retry_and_deliver_without_a_design_edit() {
     let mut h = Harness::new();
     let root = plugin_package_for_worker_test("link-events");
     let dir = root.join("sample");
-    let (package, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+    let (package, version) = orbe_engine::plugin::API.rsplit_once('@').unwrap();
     let wat = include_str!("plugin_fixture.wat").replace("PLUGIN_PACKAGE", package).replace("PLUGIN_VERSION", version).replace(
         "i32.const 0\n    )\n    (data",
         "i32.const 4 local.get 2 i32.store i32.const 8 local.get 3 i32.store i32.const 0\n    )\n    (data",
@@ -1605,14 +1605,14 @@ fn linked_file_notifications_retry_and_deliver_without_a_design_edit() {
     let inspected = h.app.session.execute("plugin.inspect", &json!({"path":dir})).unwrap();
     h.app.preferences.plugin_grants.insert(
         "sample".into(),
-        solidcraft_engine::plugin::Grants {
+        orbe_engine::plugin::Grants {
             package_hash: Some(inspected["approval"].as_str().unwrap().into()),
-            folders: vec![solidcraft_engine::plugin::FileGrant { name: "work".into(), folder: root.clone(), read: true, write: false }],
+            folders: vec![orbe_engine::plugin::FileGrant { name: "work".into(), folder: root.clone(), read: true, write: false }],
             ..Default::default()
         },
     );
     let source = root.join("part.sc");
-    let mut part = solidcraft_engine::Session::default();
+    let mut part = orbe_engine::Session::default();
     part.execute("solid.box", &json!({"length":2,"width":3,"height":4})).unwrap();
     part.execute("file.save", &json!({"path":source})).unwrap();
     let inserted = h.app.session.execute("component.insert_design", &json!({"path":source,"name":"Bracket"})).unwrap();
@@ -1683,7 +1683,7 @@ fn linked_file_notifications_retry_and_deliver_without_a_design_edit() {
 
 #[test]
 fn design_notifications_retry_a_failed_worker_spawn_after_the_interval() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
     let ctx = egui::Context::default();
     crate::plugin_events::observe(&mut app);
     let token = app.session.design_token();
@@ -1699,7 +1699,7 @@ fn design_notifications_retry_a_failed_worker_spawn_after_the_interval() {
 
 #[test]
 fn design_notifications_retry_a_disconnected_worker_after_the_interval() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
     let ctx = egui::Context::default();
     crate::plugin_events::observe(&mut app);
     let token = app.session.design_token();
@@ -1722,7 +1722,7 @@ fn design_notifications_retry_a_disconnected_worker_after_the_interval() {
 
 #[test]
 fn design_notifications_preserve_a_newer_pending_token_when_a_worker_disconnects() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
     let ctx = egui::Context::default();
     crate::plugin_events::observe(&mut app);
     let initial = app.session.design_token();
@@ -1749,7 +1749,7 @@ fn design_notifications_preserve_a_newer_pending_token_when_a_worker_disconnects
 
 #[test]
 fn design_notifications_fire_after_visibility_undo_redo_but_not_failed_history_actions() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
     crate::plugin_events::observe(&mut app);
     app.plugins.events.take_due(0.11);
     let token = app.session.design_token();
@@ -1780,7 +1780,7 @@ fn design_notifications_fire_after_visibility_undo_redo_but_not_failed_history_a
 
 #[test]
 fn design_notifications_observe_undo_redo_document_switch_and_close() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
     let mut events = crate::plugin_events::State::default();
     events.observe(Some(app.session.design_token()), 0.0);
     events.take_due(0.1);
@@ -1792,7 +1792,7 @@ fn design_notifications_observe_undo_redo_document_switch_and_close() {
         events.observe(Some(app.session.design_token()), time);
         assert_eq!(events.take_due(time + 0.11), Some(Some(app.session.design_token())), "{command}");
     }
-    crate::documents::open_tab(&mut app, solidcraft_engine::Session::default()).unwrap();
+    crate::documents::open_tab(&mut app, orbe_engine::Session::default()).unwrap();
     events.observe(Some(app.session.design_token()), 4.0);
     assert_eq!(events.take_due(4.11), Some(Some(app.session.design_token())));
     let active = app.docs.active;
@@ -1804,13 +1804,13 @@ fn design_notifications_observe_undo_redo_document_switch_and_close() {
 #[test]
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 fn design_notifications_fire_when_an_unchanged_design_is_reopened_or_switched() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
     app.now = 0.0;
     crate::plugin_events::observe(&mut app);
     let token = app.session.design_token();
     assert_eq!(app.plugins.events.take_due(0.11), Some(Some(token.clone())));
     let authored = app.session.doc.to_json();
-    let reopened = solidcraft_engine::Session::opened((*app.session.doc).clone(), None);
+    let reopened = orbe_engine::Session::opened((*app.session.doc).clone(), None);
     assert_eq!(reopened.doc.to_json(), authored, "opening preserves the complete authored design");
     let reopened_token = reopened.design_token();
     assert_ne!(reopened_token, token);
@@ -1841,7 +1841,7 @@ fn design_notifications_run_on_the_command_worker_and_return_panel_data() {
     let mut h = Harness::new();
     let root = plugin_package_for_worker_test("design-events");
     let dir = root.join("sample");
-    let (package, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+    let (package, version) = orbe_engine::plugin::API.rsplit_once('@').unwrap();
     let wat = include_str!("plugin_fixture.wat").replace("PLUGIN_PACKAGE", package).replace("PLUGIN_VERSION", version).replace(
         "i32.const 0\n    )\n    (data",
         "i32.const 4 local.get 2 i32.store i32.const 8 local.get 3 i32.store i32.const 0\n    )\n    (data",
@@ -1860,7 +1860,7 @@ fn design_notifications_run_on_the_command_worker_and_return_panel_data() {
     let inspected = h.app.session.execute("plugin.inspect", &json!({"path":dir})).unwrap();
     h.app.session.plugin_state.grants.insert(
         "sample".into(),
-        solidcraft_engine::plugin::Grants { package_hash: Some(inspected["approval"].as_str().unwrap().into()), ..Default::default() },
+        orbe_engine::plugin::Grants { package_hash: Some(inspected["approval"].as_str().unwrap().into()), ..Default::default() },
     );
     h.app.preferences.plugin_grants.clone_from(&h.app.session.plugin_state.grants);
     h.app.now = 1.0;
@@ -1896,7 +1896,7 @@ fn design_notifications_run_on_the_command_worker_and_return_panel_data() {
     let inspected = h.app.session.execute("plugin.inspect", &json!({"path":dir})).unwrap();
     h.app.preferences.plugin_grants.insert(
         "sample".into(),
-        solidcraft_engine::plugin::Grants { package_hash: Some(inspected["approval"].as_str().unwrap().into()), ..Default::default() },
+        orbe_engine::plugin::Grants { package_hash: Some(inspected["approval"].as_str().unwrap().into()), ..Default::default() },
     );
     h.app.session.execute("document.metadata.set", &json!({"key":"description","value":"Failure"})).unwrap();
     h.app.now = 4.0;
@@ -1995,7 +1995,7 @@ fn a_plugin_result_is_discarded_after_design_or_selection_changes() {
             crate::prefs::set(&mut h.app, &json!({"plugin_grants":{}})).unwrap();
             assert!(!h.app.session.plugin_state.grants.contains_key("sample"));
         } else {
-            let selection = vec![solidcraft_engine::Sel::Feature { id: feature_ids(&h)[0] }];
+            let selection = vec![orbe_engine::Sel::Feature { id: feature_ids(&h)[0] }];
             if h.app.session.selection == selection {
                 h.app.session.selection.clear();
             } else {
@@ -2007,7 +2007,7 @@ fn a_plugin_result_is_discarded_after_design_or_selection_changes() {
         release.send(()).unwrap();
         let reply = reply_to(&mut h, &request);
         assert_eq!(reply["ok"], false, "{context}: {reply}");
-        let language = solidcraft_ui_text::Locale::for_language(&h.app.preferences.language);
+        let language = orbe_ui_text::Locale::for_language(&h.app.preferences.language);
         if context == "expected_design" {
             let error = reply["error"].as_str().unwrap();
             assert!(error.contains(&expected.to_string()), "{reply}");
@@ -2062,7 +2062,7 @@ fn plugin_commands_in_batches_and_scripts_are_refused_before_an_earlier_edit() {
     std::fs::write(package.join("plugin.json"), "invalid manifest: review must never read this").unwrap();
     std::fs::write(package.join("keep.txt"), "removal must never reach this folder").unwrap();
     h.app.session.plugin_state.plugins_dir = Some(root);
-    h.app.preferences.plugin_grants.insert("sample".into(), solidcraft_engine::plugin::Grants::default());
+    h.app.preferences.plugin_grants.insert("sample".into(), orbe_engine::plugin::Grants::default());
     let grants = h.app.preferences.plugin_grants.clone();
     let before = h.app.session.doc.to_json();
     for command in ["plugin.run", "PLUGIN.RUN", "plugin.install", "PLUGIN.INSTALL", "plugin.remove", "PLUGIN.REMOVE"] {
@@ -2124,7 +2124,7 @@ fn plugin_inspections_reject_another_session_and_older_results() {
         assert_eq!(h.app.control_answering.len(), 1);
         h.app.apply_gate = None;
         let newer_root = if context == "tab" {
-            crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+            crate::documents::open_tab(&mut h.app, orbe_engine::Session::default()).unwrap();
             None
         } else {
             let newer_root = plugin_package_for_worker_test(&format!("inspect-new-{context}"));
@@ -2212,17 +2212,17 @@ fn stopping_a_plugin_at_the_window_warns_about_possible_file_writes() {
 
 #[test]
 fn cancelled_plugin_display_warmup_leaves_parallel_body_meshes_cold() {
-    let mut session = solidcraft_engine::Session::default();
+    let mut session = orbe_engine::Session::default();
     for i in 0..17 {
         session.execute("solid.box", &json!({"length":1,"width":1,"height":1,"corner":[i*3,0,0]})).unwrap();
     }
     let prepared = session.scratch().compute_commands(&[], None).unwrap();
-    let progress = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
+    let progress = std::sync::Arc::new(orbe_engine::doc::progress::Progress::default());
     let worker_progress = progress.clone();
     let (release, gate) = std::sync::mpsc::channel();
     let worker = std::thread::spawn(move || {
         gate.recv().unwrap();
-        crate::control_job::warm_plugin_display(&prepared, solidcraft_engine::doc::display_quality::DisplayQuality::Normal, &worker_progress)
+        crate::control_job::warm_plugin_display(&prepared, orbe_engine::doc::display_quality::DisplayQuality::Normal, &worker_progress)
             .unwrap();
         prepared
     });
@@ -2243,7 +2243,7 @@ fn accepted_plugin_sketch_exits_clear_the_window_tool() {
         assert!(h.app.tool.is_some());
         let root = plugin_package_for_worker_test(command);
         let path = root.join("sample");
-        let (package, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+        let (package, version) = orbe_engine::plugin::API.rsplit_once('@').unwrap();
         let open_args = json!({"sketch":sketch,"restore_marker":false}).to_string();
         let open = format!(
             "(func $open i32.const 2048 i32.const 11 i32.const 3072 i32.const {} i32.const 0 call $run)\n    (func $execute",
@@ -2336,7 +2336,7 @@ fn waiting_agent_rows_and_echoes_name_commands_not_ids() {
     assert_eq!(held.len(), 1, "{rows:?}");
     assert!(held[0].ends_with("Batch: Box, Cylinder, Box") && !held[0].contains("solid."), "{held:?}");
     until_settled(&mut h);
-    h.app.finish_command("mcp.solidcraft_solid_box", &Ok(json!({})));
+    h.app.finish_command("mcp.orbe_solid_box", &Ok(json!({})));
     let echo = h.app.session.log.last().cloned().unwrap_or_default();
     assert!(echo.contains("Box") && !echo.contains("mcp"), "{echo}");
 }

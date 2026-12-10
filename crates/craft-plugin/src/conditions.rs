@@ -5,10 +5,10 @@ use serde_json::{Map, Value};
 
 use crate::{Result, invalid};
 
-pub const VISIBLE_WHEN: &str = "x-solidcraft-visible-when";
-pub const ENABLED_WHEN: &str = "x-solidcraft-enabled-when";
-pub const OPTION_WHEN: &str = "x-solidcraft-when";
-pub const DEFAULTS: &str = "x-solidcraft-defaults";
+pub const VISIBLE_WHEN: &str = "x-orbe-visible-when";
+pub const ENABLED_WHEN: &str = "x-orbe-enabled-when";
+pub const OPTION_WHEN: &str = "x-orbe-when";
+pub const DEFAULTS: &str = "x-orbe-defaults";
 
 /// A structured condition, compiled only after its references and values have been checked.
 #[derive(Clone, Debug, PartialEq)]

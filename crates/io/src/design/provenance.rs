@@ -62,11 +62,11 @@ pub const ENTRY: &str = "provenance/log.cbor";
 /// The envelope's format. A later format changes this number and this build reports the file as
 /// written by a newer build instead of misreading it.
 const VERSION: u64 = 1;
-const KIND: &str = "solidcraft-provenance";
+const KIND: &str = "orbe-provenance";
 const OPENPGP_KIND: &str = "openpgp";
 const MANIFEST_VERSION: u64 = 1;
 /// The COSE content type of the manifest payload.
-const MANIFEST_CONTENT_TYPE: &str = "application/vnd.solidcraft.provenance-manifest+cbor";
+const MANIFEST_CONTENT_TYPE: &str = "application/vnd.orbe.provenance-manifest+cbor";
 /// Bounds on an untrusted entry. They are part of the format: a writer keeps the log inside them,
 /// and the reader checks the bounds while decoding, not after allocating the whole collection.
 const MAX_RECORDS: usize = 64;
@@ -155,7 +155,7 @@ pub enum ProvenanceStatus {
     /// A record, link, signature or manifest is malformed or does not verify. The file may still
     /// open; the provenance cannot be trusted.
     Invalid(String),
-    /// A newer SolidCraft wrote the entry, in a format this build does not read.
+    /// A newer OrbeCad wrote the entry, in a format this build does not read.
     Unsupported(u64),
 }
 
@@ -215,7 +215,7 @@ pub struct ProvenanceRecord {
     pub created: Option<u64>,
     /// The application that wrote the record.
     pub app: String,
-    /// The design format tag the signed document carries (`solidcraft/N` or a legacy tag).
+    /// The design format tag the signed document carries (`orbe/N` or a legacy tag).
     pub format: String,
     pub pending: Vec<String>,
     /// SHA-256 of the signed `document.json` and `container.json`.
@@ -386,7 +386,7 @@ struct PartEntry {
 }
 
 impl PartEntry {
-    fn from_digest(part: solidcraft_format::container::PartDigest) -> PartEntry {
+    fn from_digest(part: orbe_format::container::PartDigest) -> PartEntry {
         PartEntry { name: part.name, len: part.len, sha256: serde_bytes::ByteBuf::from(part.digest.to_vec()) }
     }
 }
@@ -660,7 +660,7 @@ pub(super) fn verify<R: Read + Seek>(reader: &mut PackageReader<R>) -> Option<Pr
         Err(why) => return Some(report_invalid(format!("the entry is not a version {VERSION} provenance log: {why}"))),
     };
     if envelope.kind != KIND {
-        return Some(report_invalid("the entry is not a SolidCraft provenance log".to_owned()));
+        return Some(report_invalid("the entry is not a OrbeCad provenance log".to_owned()));
     }
     let content = match read_content(reader) {
         Ok(content) => content,
@@ -952,7 +952,7 @@ mod tests {
     use pgp::crypto::hash::HashAlgorithm;
     use pgp::ser::Serialize as PgpSerialize;
     use rand::SeedableRng;
-    use solidcraft_doc::Document;
+    use orbe_doc::Document;
     use std::collections::BTreeMap;
     use std::io::{Cursor, Write};
 
@@ -1005,7 +1005,7 @@ mod tests {
             let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
             let mut params = pgp::composed::SecretKeyParamsBuilder::default();
             params.key_type(pgp::composed::KeyType::Ed25519Legacy).can_certify(false).can_sign(true);
-            params.primary_user_id("SolidCraft Test <test@solidcraft.invalid>".into());
+            params.primary_user_id("OrbeCad Test <test@orbe.invalid>".into());
             if subkey {
                 params.subkey(
                     pgp::composed::SubkeyParamsBuilder::default().key_type(pgp::composed::KeyType::Ed25519Legacy).can_sign(true).build().unwrap(),
@@ -1162,7 +1162,7 @@ mod tests {
         let chain = crate::read_design_provenance_chain(&first).expect("the signed file has a chain");
         let mut doc = Document::new("Noisy import");
         doc.add_feature(
-            solidcraft_doc::FeatureKind::Import {
+            orbe_doc::FeatureKind::Import {
                 file: "noisy.step".into(),
                 step: crate::design::tests::noise(2_600_000).into(),
                 components: Vec::new(),
@@ -1267,13 +1267,13 @@ mod tests {
     /// not only by the software signer above.
     const GNUPG_KEY: &str = "9833046af51ed316092b06010401da470f010107409364c141ee4008c6ed8f3b302141e4f3450d6eea7ed026f2f676239e8a2a66b9b429536f6c696443726166742054657374203c7465737440736f6c696463726166742e696e76616c69643e88af0413160a0057162104900d0fc44f3044c168362cb200187b908ed1dab405026af51ed31b14800000000004000e6d616e75322c322e352b312e31322c302c33021b03050b0908070202220206150a09080b020416020301021e07021780000a091000187b908ed1dab4fb2a00ff6926fd5ff3f0d9d8ccef340f691b1666b2bc7207527b790ad086a22964a8db0300ff7c02f0fe395e622cae1bf20e1904af348f962f598cc66ddf3427a5432b0b510b";
     const GNUPG_SIGNATURE: &str = "8891040016080039162104900d0fc44f3044c168362cb200187b908ed1dab405026af51ed41b14800000000004000e6d616e75322c322e352b312e31322c302c33000a091000187b908ed1dab408ad0100b35fc19bc33b819684c916ea412de843e9600932a90e339dbc671fad2c7be0bb00fd164d7e30302521a6936a6ac8f6e002fdaf9b5e12ed389de32e62c214a20c6601";
-    const GNUPG_MANIFEST: &[u8] = b"solidcraft-provenance openpgp test manifest 2026-11";
+    const GNUPG_MANIFEST: &[u8] = b"orbe-provenance openpgp test manifest 2026-11";
 
     #[test]
     fn gnupg_ed25519_detached_signature_verifies() {
         let (fingerprint, user_id) = verify_openpgp(&hex_bytes(GNUPG_KEY), &hex_bytes(GNUPG_SIGNATURE), GNUPG_MANIFEST).unwrap();
         assert_eq!(fingerprint, "900D0FC44F3044C168362CB200187B908ED1DAB4");
-        assert_eq!(user_id.as_deref(), Some("SolidCraft Test <test@solidcraft.invalid>"));
+        assert_eq!(user_id.as_deref(), Some("OrbeCad Test <test@orbe.invalid>"));
     }
 
     #[test]
@@ -1288,7 +1288,7 @@ mod tests {
         assert_eq!(record.signer, ProvenanceSigner::Ed25519 { public_key: signer.public_key(), key_id: sha256(&signer.public_key()) });
         assert_eq!(record.author.as_deref(), Some("Ada"));
         assert_eq!(record.created, Some(1_700_000_000));
-        assert_eq!(record.format, format!("solidcraft/{}", solidcraft_doc::format::FORMAT));
+        assert_eq!(record.format, format!("orbe/{}", orbe_doc::format::FORMAT));
         assert!(record.signature_valid && record.covered);
         assert_eq!(report.chain.records.len(), 1);
         assert!(!report.chain.truncated);
@@ -1306,7 +1306,7 @@ mod tests {
         match &record.signer {
             ProvenanceSigner::OpenPgp { fingerprint, user_id } => {
                 assert_eq!(fingerprint.len(), 40, "a v4 fingerprint is 40 hex digits");
-                assert_eq!(user_id.as_deref(), Some("SolidCraft Test <test@solidcraft.invalid>"));
+                assert_eq!(user_id.as_deref(), Some("OrbeCad Test <test@orbe.invalid>"));
             }
             other => panic!("expected an OpenPGP signer, got {other:?}"),
         }
@@ -1320,7 +1320,7 @@ mod tests {
         let chain = reader.provenance_chain().unwrap();
         let summary = summarize_chain(&chain).unwrap();
         assert_eq!(summary.records, 1);
-        assert!(summary.signer.as_deref().is_some_and(|signer| signer.contains("SolidCraft Test")), "{:?}", summary.signer);
+        assert!(summary.signer.as_deref().is_some_and(|signer| signer.contains("OrbeCad Test")), "{:?}", summary.signer);
     }
 
     #[test]
@@ -1350,18 +1350,18 @@ mod tests {
     fn a_signed_container_read_from_memory_gives_no_model() {
         let mut doc = Document::new("Plate");
         doc.add_feature(
-            solidcraft_doc::FeatureKind::Box {
-                corner: solidcraft_doc::point_expr(solidcore_record::Vec3::ZERO),
+            orbe_doc::FeatureKind::Box {
+                corner: orbe_doc::point_expr(orbecore_record::Vec3::ZERO),
                 length: "10".into(),
                 width: "20".into(),
                 height: "5".into(),
-                operation: solidcraft_doc::Operation::NewBody,
+                operation: orbe_doc::Operation::NewBody,
                 centred: false,
             },
             None,
         )
         .unwrap();
-        let mut model = solidcraft_doc::Model::new();
+        let mut model = orbe_doc::Model::new();
         model.evaluate(&doc);
         let saved = model.saved(&doc).unwrap();
         let unsigned = crate::write_design_container_with_cache(&doc, crate::DesignCompression::Fast, None, Some(&saved)).unwrap();
@@ -1385,11 +1385,11 @@ mod tests {
 
     #[test]
     fn a_signed_container_reports_its_provenance_entry_without_reading_it() {
-        let path = std::env::temp_dir().join(format!("solidcraft-signed-entry-{}.sc", std::process::id()));
+        let path = std::env::temp_dir().join(format!("orbe-signed-entry-{}.sc", std::process::id()));
         std::fs::write(&path, signed(&Document::new("Plate"), &TestSigner::new(7), &ProvenanceChain::default())).unwrap();
         assert!(crate::has_design_provenance(&path.to_string_lossy()));
         let _ = std::fs::remove_file(&path);
-        let unsigned = std::env::temp_dir().join(format!("solidcraft-unsigned-entry-{}.sc", std::process::id()));
+        let unsigned = std::env::temp_dir().join(format!("orbe-unsigned-entry-{}.sc", std::process::id()));
         std::fs::write(&unsigned, write_design_container(&Document::new("Plate")).unwrap()).unwrap();
         assert!(!crate::has_design_provenance(&unsigned.to_string_lossy()));
         let _ = std::fs::remove_file(&unsigned);
@@ -1400,7 +1400,7 @@ mod tests {
     /// (when asked) its check, which matches the check of the file on its own.
     #[test]
     fn reading_a_design_once_gives_its_model_signature_records_and_check() {
-        let path = std::env::temp_dir().join(format!("solidcraft-read-once-signed-{}.sc", std::process::id()));
+        let path = std::env::temp_dir().join(format!("orbe-read-once-signed-{}.sc", std::process::id()));
         let bytes = signed(&Document::new("Plate"), &TestSigner::new(7), &ProvenanceChain::default());
         std::fs::write(&path, &bytes).unwrap();
         let shown = path.to_string_lossy().into_owned();
@@ -1413,7 +1413,7 @@ mod tests {
         let quiet = crate::read_design_file_once(&shown, None::<fn(crate::DesignPreview)>, false).unwrap();
         assert!(quiet.signed && quiet.report.is_none(), "no check unless asked");
         let _ = std::fs::remove_file(&path);
-        let unsigned = std::env::temp_dir().join(format!("solidcraft-read-once-unsigned-{}.sc", std::process::id()));
+        let unsigned = std::env::temp_dir().join(format!("orbe-read-once-unsigned-{}.sc", std::process::id()));
         std::fs::write(&unsigned, write_design_container(&Document::new("Plate")).unwrap()).unwrap();
         let file = crate::read_design_file_once(&unsigned.to_string_lossy(), None::<fn(crate::DesignPreview)>, true).unwrap();
         assert!(!file.signed && file.chain.is_none() && file.report.is_none());
@@ -1588,9 +1588,9 @@ mod tests {
 
     #[test]
     fn a_changed_drawing_or_plugin_part_was_not_covered_by_the_signature() {
-        use solidcraft_doc::drawing::{Drawing, Source};
-        use solidcraft_doc::ids::IdSource;
-        use solidcraft_geom::drawing_sheet::{self, DrawingBorderProfile, Orientation, PaperSize};
+        use orbe_doc::drawing::{Drawing, Source};
+        use orbe_doc::ids::IdSource;
+        use orbe_geom::drawing_sheet::{self, DrawingBorderProfile, Orientation, PaperSize};
         let mut ids = IdSource::seeded(3890);
         let mut doc = Document::new("Plate");
         let a3 = drawing_sheet::Sheet::standard(PaperSize::A3, Orientation::Landscape);
@@ -1723,7 +1723,7 @@ mod tests {
             parts: (0..=MAX_PARTS)
                 .map(|index| PartEntry { name: format!("blobs/{index:064}.step"), len: 0, sha256: serde_bytes::ByteBuf::from([0u8; 32].to_vec()) })
                 .collect(),
-            format: "solidcraft/1".to_owned(),
+            format: "orbe/1".to_owned(),
             pending: Vec::new(),
             prev: None,
             oldest: None,

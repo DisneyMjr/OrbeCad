@@ -2,8 +2,8 @@
 //! every point within a tolerance (#20048).
 
 use serde_json::{Value, json};
-use solidcraft_geom::MeshGeom;
-use solidcraft_sketch::{CurveKind, Sketch};
+use orbe_geom::MeshGeom;
+use orbe_sketch::{CurveKind, Sketch};
 
 use crate::Session;
 
@@ -31,7 +31,7 @@ fn bodies(s: &Session) -> Vec<(String, f64)> {
         .state()
         .bodies
         .iter()
-        .map(|b| (b.name.clone(), b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap().measure().volume))
+        .map(|b| (b.name.clone(), b.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-3)).unwrap().measure().volume))
         .collect()
 }
 

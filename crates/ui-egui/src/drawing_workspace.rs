@@ -3,13 +3,13 @@
 //! only agreed options; source services keep their existing ownership.
 
 use egui::{Rect, Sense, Stroke, pos2, vec2};
-use solidcore_record::Vec2;
+use orbecore_record::Vec2;
 
 use crate::drawing_sheet_page::{active_sheet, select_sheet};
 
 use crate::SolveApp;
 use crate::ui_kit::{self, Container, Edge, Surface};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 pub(crate) mod browser;
 pub(crate) mod detail;
@@ -52,7 +52,7 @@ pub struct State {
     settings: Option<Rect>,
     /// What was selected in the other workspace when Drawing was entered (Design's selection while
     /// in Drawing, the drawing's while not): each workspace gets its own back when entered again.
-    selection_away: Vec<solidcraft_engine::Sel>,
+    selection_away: Vec<orbe_engine::Sel>,
     /// The other workspace's whole-body scope (`Session::selection_all_bodies`), kept with
     /// `selection_away`: Design's Select All waits while in Drawing, where it would mean nothing.
     selection_all_away: bool,
@@ -65,7 +65,7 @@ pub struct State {
     pub(crate) page_view: u64,
     /// Drawing-view selection belongs to a sheet, independently of its display cameras.
     pub(crate) sheet_selection: std::collections::HashMap<(u64, u64), u64>,
-    pub(crate) sheet_picks: std::collections::HashMap<(u64, u64), Vec<solidcraft_engine::Sel>>,
+    pub(crate) sheet_picks: std::collections::HashMap<(u64, u64), Vec<orbe_engine::Sel>>,
     selection_sheet: Option<(u64, u64)>,
 }
 
@@ -124,7 +124,7 @@ fn open_a_drawing(app: &mut SolveApp) {
         return;
     }
     let Some(id) = app.session.doc.drawings.first().map(|d| d.id) else { return };
-    match app.run("drawing.open", serde_json::json!({"drawing": solidcraft_engine::doc::ids::encode(id)})) {
+    match app.run("drawing.open", serde_json::json!({"drawing": orbe_engine::doc::ids::encode(id)})) {
         Ok(_) => crate::drawing_sheet_page::fit(app),
         Err(error) => app.set_status(error, true),
     }
@@ -148,7 +148,7 @@ pub(crate) fn select_receiver(app: &mut SolveApp, drawings: bool) {
     let mut back = std::mem::take(&mut app.drawing_workspace.selection_away);
     let session = &app.session;
     back.retain(|item| match item {
-        solidcraft_engine::Sel::Drawing { drawing, object } => {
+        orbe_engine::Sel::Drawing { drawing, object } => {
             session.open_drawing == Some(*drawing) && session.doc.drawing(*drawing).is_some_and(|d| d.has_object(*object))
         }
         _ => true,
@@ -183,7 +183,7 @@ pub(crate) fn focus_sheet_selection(app: &mut SolveApp) {
         remember_sheet_selection(app);
         let mut picks =
             app.drawing_workspace.sheet_picks.remove(&owner).unwrap_or_else(|| {
-                app.session.selection.iter().filter(|pick| matches!(pick, solidcraft_engine::Sel::Drawing { .. })).cloned().collect()
+                app.session.selection.iter().filter(|pick| matches!(pick, orbe_engine::Sel::Drawing { .. })).cloned().collect()
             });
         crate::sheet_views::filter_selection(&app.session, owner, &mut picks);
         app.session.selection = picks;
@@ -200,8 +200,8 @@ pub(crate) struct ReceiverScope {
     uid: u64,
     drawing: Option<u64>,
     model_focus: bool,
-    selection: Vec<solidcraft_engine::Sel>,
-    away: Vec<solidcraft_engine::Sel>,
+    selection: Vec<orbe_engine::Sel>,
+    away: Vec<orbe_engine::Sel>,
     /// The whole-body scopes beside `selection` and `away`.
     all: bool,
     all_away: bool,
@@ -331,7 +331,7 @@ pub(crate) fn escape_panel(app: &mut SolveApp) -> bool {
 /// until the selection changes.
 pub(crate) fn follow_selection(app: &mut SolveApp) {
     let one = match &app.session.selection[..] {
-        [solidcraft_engine::Sel::Drawing { drawing, object }] if app.session.open_drawing == Some(*drawing) => Some(*object),
+        [orbe_engine::Sel::Drawing { drawing, object }] if app.session.open_drawing == Some(*drawing) => Some(*object),
         _ => None,
     };
     if one == app.drawing_workspace.selection_seen {
@@ -388,7 +388,7 @@ fn prepare_editor_with(app: &mut SolveApp, command: &str, params: &serde_json::V
 pub fn start(app: &mut SolveApp, id: &str) -> bool {
     // Select All selects what is on the sheet shown.
     if id == "select.all" && active(app) && app.session.open_drawing.is_some() {
-        let sheet = active_sheet(app).map(solidcraft_engine::doc::ids::encode);
+        let sheet = active_sheet(app).map(orbe_engine::doc::ids::encode);
         if let Err(error) = app.run("select.all", serde_json::json!({"sheet": sheet})) {
             app.set_status(error, true);
         }
@@ -467,17 +467,17 @@ pub(crate) fn edit(app: &mut SolveApp, object: u64, at: egui::Pos2) {
 /// open instead ([`edit_object`]).
 pub(crate) fn edit_in_place(app: &mut SolveApp, object: u64, at: egui::Pos2) -> bool {
     use crate::dim_view::SheetText;
-    use solidcraft_engine::geom::cell::Part;
+    use orbe_engine::geom::cell::Part;
     let Ok(drawing) = app.session.drawing("drawing.inspect").cloned() else { return false };
     let (target, title, text) = if drawing.dimension(object).is_some() {
-        let Ok(read) = app.run("drawing.dimension.inspect", serde_json::json!({"dimension": solidcraft_engine::doc::ids::encode(object)})) else {
+        let Ok(read) = app.run("drawing.dimension.inspect", serde_json::json!({"dimension": orbe_engine::doc::ids::encode(object)})) else {
             return false;
         };
         // Its text as a template (`{value}` is its measured number); a chain has none.
         if read["text"].is_null() {
             return false;
         }
-        let text = read["record"]["override_text"].as_str().unwrap_or(solidcraft_engine::doc::drawing::dimension::VALUE_TOKEN);
+        let text = read["record"]["override_text"].as_str().unwrap_or(orbe_engine::doc::drawing::dimension::VALUE_TOKEN);
         if text.contains('\n') {
             return false;
         }
@@ -489,7 +489,7 @@ pub(crate) fn edit_in_place(app: &mut SolveApp, object: u64, at: egui::Pos2) -> 
     } else {
         return false;
     };
-    let encode = solidcraft_engine::doc::ids::encode;
+    let encode = orbe_engine::doc::ids::encode;
     let (command, params) = match &target {
         SheetText::Dimension(id) => ("drawing.dimension.edit", serde_json::json!({"dimension": encode(*id), "set": {"override_text": &text}})),
         SheetText::Note(id) => ("drawing.note.edit", serde_json::json!({"note": encode(*id), "set": {"content": &text}})),
@@ -505,7 +505,7 @@ pub(crate) fn edit_in_place(app: &mut SolveApp, object: u64, at: egui::Pos2) -> 
     if !placing_dimension(app) {
         close_panel(app);
     }
-    crate::dim_view::edit_sheet_text(target, solidcraft_ui_text::tr(title), text, at);
+    crate::dim_view::edit_sheet_text(target, orbe_ui_text::tr(title), text, at);
     true
 }
 
@@ -513,8 +513,8 @@ pub(crate) fn edit_in_place(app: &mut SolveApp, object: u64, at: egui::Pos2) -> 
 /// is, in the box a dimension's or a note's text is typed in (true: the box opened at `at`).
 /// `point` is the pointer on paper. A cell that shows a logo or the projection symbol has no text.
 pub(crate) fn edit_title_cell(app: &mut SolveApp, sheet: u64, point: Vec2, at: egui::Pos2) -> bool {
-    use solidcraft_engine::doc::ids::encode;
-    use solidcraft_engine::geom::title_block::CellKind;
+    use orbe_engine::doc::ids::encode;
+    use orbe_engine::geom::title_block::CellKind;
     let Ok(drawing) = app.session.drawing("drawing.inspect").cloned() else { return false };
     let Some(record) = drawing.sheets.iter().find(|record| record.id == sheet) else { return false };
     let (Some(block), Ok(Some(placed))) = (&record.title_block, record.title_block_layout()) else { return false };
@@ -563,7 +563,7 @@ pub(super) fn edit_object(app: &mut SolveApp, kind: &str, object: u64) {
         return;
     }
     let params = serde_json::Value::Object(serde_json::Map::from_iter([
-        (receiver.into(), serde_json::json!(solidcraft_engine::doc::ids::encode(object))),
+        (receiver.into(), serde_json::json!(orbe_engine::doc::ids::encode(object))),
         ("set".into(), serde_json::json!({})),
     ]));
     if !prepare_editor_with(app, command, &params) {
@@ -640,9 +640,9 @@ pub(crate) fn sheets_visibility_choice(app: &mut SolveApp, ui: &mut egui::Ui) {
 /// Add a Sheet from this window's view menu without visiting another window's Sheet.
 pub(crate) fn new_sheet_from_view_menu(app: &mut SolveApp) -> Result<(), String> {
     if !crate::workspace::switcher_available(app) {
-        return Err(solidcraft_ui_text::tr("workspace_focus.finish_operation").into());
+        return Err(orbe_ui_text::tr("workspace_focus.finish_operation").into());
     }
-    let drawing = (app.docs.views.active().kind == solidcraft_views::ViewKind::Sheet)
+    let drawing = (app.docs.views.active().kind == orbe_views::ViewKind::Sheet)
         .then(|| crate::sheet_views::resolve(app, app.docs.views.active().subject.as_deref()).ok().map(|(drawing, _)| drawing))
         .flatten()
         .or(app.session.open_drawing.filter(|drawing| app.session.doc.drawing(*drawing).is_some()))
@@ -737,13 +737,13 @@ pub(crate) fn sheets_section(app: &mut SolveApp, ui: &mut egui::Ui) {
 fn sheet_card(
     app: &mut SolveApp,
     ui: &mut egui::Ui,
-    drawing: &solidcraft_engine::doc::drawing::Drawing,
-    sheet: &solidcraft_engine::doc::drawing::Sheet,
+    drawing: &orbe_engine::doc::drawing::Drawing,
+    sheet: &orbe_engine::doc::drawing::Sheet,
     width: f32,
     selected: bool,
 ) {
     let t = Tokens::get();
-    let accent = solidcraft_theme::TabAccent::current(ui.ctx());
+    let accent = orbe_theme::TabAccent::current(ui.ctx());
     let row = ui_kit::row_height();
     let (card, _) = ui.allocate_exact_size(vec2(width, t.space_24 * 3.5 + row), Sense::hover());
     let photo = Rect::from_min_max(card.min, pos2(card.right(), card.bottom() - row));
@@ -751,7 +751,7 @@ fn sheet_card(
     let bottom = Rect::from_min_max(pos2(card.left(), photo.bottom()), card.max);
     let menu = Rect::from_min_max(pos2((bottom.right() - row).max(bottom.left()), bottom.top()), bottom.right_bottom());
     let name = Rect::from_min_max(pos2((bottom.left() + t.space_8).min(menu.left()), bottom.top()), menu.left_bottom());
-    let key = solidcraft_engine::doc::ids::encode(sheet.id);
+    let key = orbe_engine::doc::ids::encode(sheet.id);
     let target = format!("drawing:sheets:sheet:{key}");
     let response = ui.interact(photo, ui.scope_id().with(&target), Sense::click());
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, &sheet.name));
@@ -892,8 +892,8 @@ fn paint_sheet_thumbnail(
     ui: &egui::Ui,
     rect: Rect,
     app: &SolveApp,
-    drawing: &solidcraft_engine::doc::drawing::Drawing,
-    sheet: &solidcraft_engine::doc::drawing::Sheet,
+    drawing: &orbe_engine::doc::drawing::Drawing,
+    sheet: &orbe_engine::doc::drawing::Sheet,
 ) {
     let t = Tokens::get();
     let inner = rect.shrink(t.space_4);
@@ -918,7 +918,7 @@ fn paint_sheet_thumbnail(
     // Use cached extents without requesting work for another sheet on the UI thread.
     for view in drawing.views.iter().filter(|view| view.sheet == sheet.id) {
         if let Ok(centre) = drawing.view_centre(view.id) {
-            if let Some(bounds) = solidcraft_engine::drawing_scene::cached_view_boundary(&app.session, drawing.id, view.id) {
+            if let Some(bounds) = orbe_engine::drawing_scene::cached_view_boundary(&app.session, drawing.id, view.id) {
                 let outline = Rect::from_two_pos(at(bounds.min + centre), at(bounds.max + centre));
                 painter.rect_stroke(outline, 0.0, stroke, egui::StrokeKind::Inside);
             } else {
@@ -938,7 +938,7 @@ fn dock(app: &SolveApp) -> &str {
 
 fn strip_size(app: &SolveApp, ui: &egui::Ui, destination: &str) -> egui::Vec2 {
     let t = Tokens::get();
-    let label = ui_kit::ContentWidth::button(ui, solidcraft_ui_text::tr_label("Sheet unavailable"));
+    let label = ui_kit::ContentWidth::button(ui, orbe_ui_text::tr_label("Sheet unavailable"));
     let spacing = ui.spacing().item_spacing;
     let height = ui_kit::row_height().max(t.space_24);
     let measured = if destination == "under_browser" {
@@ -986,7 +986,7 @@ fn strip_drag(app: &mut SolveApp, ui: &mut egui::Ui, available: Rect) {
     let grip = ui_kit::panel_grip(ui);
     let drag = ui
         .interact(grip.rect, ui.scope_id().with("drawing_sheet_grip"), Sense::drag())
-        .on_hover_text(solidcraft_ui_text::tr_label("Dock sheet tabs"));
+        .on_hover_text(orbe_ui_text::tr_label("Dock sheet tabs"));
     crate::scenario::publish_target("drawing:sheets:grip", drag.rect);
     if drag.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
@@ -1016,7 +1016,7 @@ fn strip_drag(app: &mut SolveApp, ui: &mut egui::Ui, available: Rect) {
 
 fn dock_menu(app: &mut SolveApp, ui: &mut egui::Ui) {
     for (value, label) in [("top", "Dock at top"), ("bottom", "Dock at bottom"), ("under_browser", "Dock beneath Browser")] {
-        if ui_kit::button(ui, solidcraft_ui_text::tr_label(label), ui_kit::Button::Enabled(value != "under_browser" || app.ui.show_browser)).clicked()
+        if ui_kit::button(ui, orbe_ui_text::tr_label(label), ui_kit::Button::Enabled(value != "under_browser" || app.ui.show_browser)).clicked()
         {
             app.preferences.drawing_sheet_dock = value.into();
             ui.close();
@@ -1064,7 +1064,7 @@ pub fn chrome(app: &mut SolveApp, ui: &mut egui::Ui, domain: Rect) {
                 icon_action(ui, "drawing:sheets:add", "plus", "Add sheet (not implemented)", false);
                 let management = icon_action(ui, "drawing:sheets:manage", "dots", "Manage sheets and docking", true);
                 Container::new(ui.ctx(), Surface::Popup).menu(&management).frame(ui_kit::Menu::frame()).show(|ui| {
-                    ui_kit::button(ui, solidcraft_ui_text::tr_label("Manage sheets (not implemented)"), ui_kit::Button::Enabled(false));
+                    ui_kit::button(ui, orbe_ui_text::tr_label("Manage sheets (not implemented)"), ui_kit::Button::Enabled(false));
                     ui.separator();
                     dock_menu(app, ui);
                 });
@@ -1077,11 +1077,11 @@ pub fn chrome(app: &mut SolveApp, ui: &mut egui::Ui, domain: Rect) {
                     strip_drag(app, ui, available);
                     buttons(app, ui);
                 });
-                ui_kit::button(ui, solidcraft_ui_text::tr_label("Sheet unavailable"), ui_kit::Button::Enabled(false));
+                ui_kit::button(ui, orbe_ui_text::tr_label("Sheet unavailable"), ui_kit::Button::Enabled(false));
             } else {
                 ui.horizontal(|ui| {
                     strip_drag(app, ui, available);
-                    ui_kit::button(ui, solidcraft_ui_text::tr_label("Sheet unavailable"), ui_kit::Button::Enabled(false));
+                    ui_kit::button(ui, orbe_ui_text::tr_label("Sheet unavailable"), ui_kit::Button::Enabled(false));
                     buttons(app, ui);
                 });
             }
@@ -1130,7 +1130,7 @@ fn show_delete_sheet(app: &mut SolveApp, ctx: &egui::Context) {
     }
     let Some(sheet) = drawing.sheets.iter().find(|sheet| sheet.id == sheet_id) else { return };
     let label = app.tr("cmd.drawing_sheet_delete");
-    let message = solidcraft_ui_text::format("ui.drawing_sheets.delete_confirm", &[("name", &sheet.name)]);
+    let message = orbe_ui_text::format("ui.drawing_sheets.delete_confirm", &[("name", &sheet.name)]);
     let (closed, answer) = ui_kit::Confirm::new(egui::Id::unique(("drawing_delete_sheet", pending)), "delete", label)
         .tone(ui_kit::Tone::Danger)
         .actions(label, app.tr("ui.cancel"), None)
@@ -1139,7 +1139,7 @@ fn show_delete_sheet(app: &mut SolveApp, ctx: &egui::Context) {
         });
     if answer == ui_kit::Action::Ok {
         if let Err(error) =
-            app.run("drawing.sheet.delete", serde_json::json!({"sheet":solidcraft_engine::doc::ids::encode(sheet_id),"contents":"delete"}))
+            app.run("drawing.sheet.delete", serde_json::json!({"sheet":orbe_engine::doc::ids::encode(sheet_id),"contents":"delete"}))
         {
             app.set_status(error, true);
         }
@@ -1226,7 +1226,7 @@ fn floating_panel(app: &mut SolveApp, ui: &mut egui::Ui, left: bool, width: f32)
 }
 
 fn panel_title(app: &SolveApp) -> &'static str {
-    app.drawing_workspace.options.map_or_else(|| solidcraft_ui_text::tr("cmd.drawing_sheet_set"), Tool::title)
+    app.drawing_workspace.options.map_or_else(|| orbe_ui_text::tr("cmd.drawing_sheet_set"), Tool::title)
 }
 
 pub(crate) fn inspector_visible(app: &SolveApp) -> bool {
@@ -1256,7 +1256,7 @@ fn panel_body(app: &mut SolveApp, ui: &mut egui::Ui) {
     if options.is_none() {
         ui.horizontal(|ui| {
             for (side, label) in [("left", "Dock left"), ("right", "Dock right")] {
-                if ui_kit::button(ui, solidcraft_ui_text::tr_label(label), ui_kit::Button::Normal).clicked() {
+                if ui_kit::button(ui, orbe_ui_text::tr_label(label), ui_kit::Button::Normal).clicked() {
                     app.preferences.drawing_panel_side = side.into();
                 }
             }
@@ -1330,7 +1330,7 @@ mod tests {
             let view = h.app.session.drawing("test").unwrap().views[0].id;
             let object = if dimension {
                 h.app
-                    .run("drawing.dimension.add", json!({"view":solidcraft_engine::doc::ids::encode(view),"kind":{"length":{"edge":[20,0,3]}}}))
+                    .run("drawing.dimension.add", json!({"view":orbe_engine::doc::ids::encode(view),"kind":{"length":{"edge":[20,0,3]}}}))
                     .unwrap();
                 h.app.session.drawing("test").unwrap().dimensions[0].id
             } else {
@@ -1364,7 +1364,7 @@ mod tests {
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
         h.app.run("sketch.line", json!({"points":[[0,0],[10,0]]})).unwrap();
         let sketch = h.app.session.active_sketch;
-        let bound = solidcraft_engine::doc::ids::encode(object);
+        let bound = orbe_engine::doc::ids::encode(object);
         let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let observed = seen.clone();
         let protected = bound.clone();
@@ -1395,7 +1395,7 @@ mod tests {
     #[test]
     fn inline_title_cell_entry_finishes_the_sketch_but_renaming_the_sheet_does_not() {
         use serde_json::json;
-        use solidcraft_engine::doc::ids::encode;
+        use orbe_engine::doc::ids::encode;
         crate::dim_view::cancel();
         let mut h = Harness::new();
         drawing_with_a_view(&mut h).unwrap();
@@ -1410,7 +1410,7 @@ mod tests {
             .cells
             .iter()
             .zip(&layout.cells)
-            .find(|(cell, _)| matches!(cell.kind, solidcraft_engine::geom::title_block::CellKind::Text(_)))
+            .find(|(cell, _)| matches!(cell.kind, orbe_engine::geom::title_block::CellKind::Text(_)))
             .unwrap();
         let (sheet, name, point) = (record.id, cell.name.clone(), placed.rect.center());
         let overrides = record.title_block_overrides.clone();
@@ -1466,9 +1466,9 @@ mod tests {
     /// on its first sheet, not the page that starts a new drawing.
     #[test]
     fn a_saved_drawing_opens_again_when_drawing_is_entered() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-drawing-reopen-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-drawing-reopen-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("plate.solidcraft").to_string_lossy().into_owned();
+        let path = dir.join("plate.orbe").to_string_lossy().into_owned();
         let mut h = Harness::new();
         let drawing = drawing_with_a_view(&mut h);
         assert!(drawing.is_some());
@@ -1526,8 +1526,8 @@ mod tests {
 
         crate::workspace::enter(&mut h.app, "drawing").unwrap();
         let first = h.app.session.drawing("test").unwrap().sheets[0].id;
-        solidcraft_engine::drawing_scene::extract(&mut h.app.session, first).unwrap();
-        while solidcraft_engine::drawing_scene::step(&mut h.app.session) {}
+        orbe_engine::drawing_scene::extract(&mut h.app.session, first).unwrap();
+        while orbe_engine::drawing_scene::step(&mut h.app.session) {}
         let current = h.app.run("drawing.status", serde_json::json!({})).unwrap();
         assert_eq!(current["views"][0]["status"], "current", "{current}");
         h.app.run("drawing.sheet.add", serde_json::json!({"name":"Second"})).unwrap();
@@ -1539,7 +1539,7 @@ mod tests {
         // sheet is shown), so what Drawing selects is an object of the sheet it shows: a note.
         h.app.run("drawing.note.add", serde_json::json!({"anchor": {"sheet": "Second"}, "at": [100, 100], "content": "NOTE"})).unwrap();
         let note = h.app.session.drawing("test").unwrap().notes[0].id;
-        let picked = serde_json::json!({"type":"drawing","drawing":solidcraft_engine::doc::ids::encode(drawing.unwrap()),"object":solidcraft_engine::doc::ids::encode(note)});
+        let picked = serde_json::json!({"type":"drawing","drawing":orbe_engine::doc::ids::encode(drawing.unwrap()),"object":orbe_engine::doc::ids::encode(note)});
         h.app.run("select.set", serde_json::json!({"items":[picked]})).unwrap();
         let sheet_selection = h.app.session.selection.clone();
         let page = |h: &Harness| {
@@ -1547,7 +1547,7 @@ mod tests {
             (shown["drawing"].clone(), shown["sheet"].clone(), shown["zoom"].clone(), shown["visible_mm"].clone())
         };
         let shown = page(&h);
-        assert_eq!(shown.1, serde_json::json!(solidcraft_engine::doc::ids::encode(second)));
+        assert_eq!(shown.1, serde_json::json!(orbe_engine::doc::ids::encode(second)));
         let drawing_steps = h.app.session.undo.len();
 
         crate::workspace::enter(&mut h.app, "design").unwrap();
@@ -1580,7 +1580,7 @@ mod tests {
         h.app.run("drawing.create", serde_json::json!({"name":"Second"})).unwrap();
         let ids: Vec<u64> = h.app.session.doc.drawings.iter().map(|d| d.id).collect();
         let (first, later) = (ids[0], ids[1]);
-        h.app.run("drawing.open", serde_json::json!({"drawing": solidcraft_engine::doc::ids::encode(later)})).unwrap();
+        h.app.run("drawing.open", serde_json::json!({"drawing": orbe_engine::doc::ids::encode(later)})).unwrap();
         crate::workspace::enter(&mut h.app, "design").unwrap();
         assert_eq!(h.app.session.open_drawing, Some(later));
         crate::workspace::enter(&mut h.app, "drawing").unwrap();
@@ -1600,7 +1600,7 @@ mod tests {
         let mut h = Harness::new();
         let drawing = drawing_with_a_view(&mut h);
         let sheet = h.app.session.drawing("test").unwrap().sheets[0].id;
-        h.app.run("drawing.sketch.create", serde_json::json!({"owner": solidcraft_engine::doc::ids::encode(sheet)})).unwrap();
+        h.app.run("drawing.sketch.create", serde_json::json!({"owner": orbe_engine::doc::ids::encode(sheet)})).unwrap();
         crate::workspace::enter(&mut h.app, "design").unwrap();
         assert!(!active(&h.app));
         assert_eq!(h.app.session.open_drawing, drawing);
@@ -1625,7 +1625,7 @@ mod tests {
     #[test]
     fn view_interior_opens_the_card_and_moves_a_view_in_one_undo_step() {
         use serde_json::json;
-        use solidcraft_engine::{doc::ids::decode, drawing_scene};
+        use orbe_engine::{doc::ids::decode, drawing_scene};
 
         let mut h = Harness::new();
         h.app.home.open = false;
@@ -1653,7 +1653,7 @@ mod tests {
         h.frames(3);
         // Selected, with its options on the right and nothing floating over the sheet: what the
         // card offered is in the right-click menu.
-        assert_eq!(h.app.session.selection, [solidcraft_engine::Sel::Drawing { drawing: h.app.session.open_drawing.unwrap(), object: id }]);
+        assert_eq!(h.app.session.selection, [orbe_engine::Sel::Drawing { drawing: h.app.session.open_drawing.unwrap(), object: id }]);
         assert!(crate::scenario::handle_at("drawing:view_selection:project").is_none(), "no card over the view");
         assert_eq!(inspector_title(&h.app), "Edit View");
         h.step(&json!({"click":[x,y], "button":"right"})).unwrap();
@@ -1691,7 +1691,7 @@ mod tests {
     #[test]
     fn a_views_panel_shades_it() {
         use serde_json::json;
-        use solidcraft_engine::render::VisualStyle;
+        use orbe_engine::render::VisualStyle;
         let mut h = Harness::new();
         h.app.home.open = false;
         h.app.run("solid.box", json!({"length":40,"width":20,"height":3})).unwrap();
@@ -1699,7 +1699,7 @@ mod tests {
         h.frames(4);
         h.app.run("drawing.create", json!({})).unwrap();
         let made = h.app.run("drawing.view.base", json!({"sheet": "Sheet 1"})).unwrap();
-        let view = solidcraft_engine::doc::ids::decode(made["view"].as_str().unwrap()).unwrap();
+        let view = orbe_engine::doc::ids::decode(made["view"].as_str().unwrap()).unwrap();
         h.frames(4);
         edit(&mut h.app, view, egui::pos2(400.0, 300.0));
         h.frames(4);
@@ -1739,11 +1739,11 @@ mod tests {
             h.step(&serde_json::json!({"click":{"handle":format!("button:{id}")}})).unwrap();
             h.frames(4);
             assert_eq!(h.app.drawing_workspace.options, Some(tool), "{id} opens its panel from the ribbon");
-            let spec = solidcraft_engine::find_command(id).unwrap();
+            let spec = orbe_engine::find_command(id).unwrap();
             assert!(!crate::toolbar::coming_soon(&h.app, spec), "{id} is drawn as a working tool, not faded");
         }
         for id in ["drawing.update.planned", "drawing.view.section.planned"] {
-            let spec = solidcraft_engine::find_command(id).unwrap();
+            let spec = orbe_engine::find_command(id).unwrap();
             assert!(crate::toolbar::coming_soon(&h.app, spec), "{id} opens nothing yet: faded, coming soon");
         }
         assert_eq!(h.app.tr("ui.drawing_ribbon.planned"), "Coming soon");
@@ -1754,7 +1754,7 @@ mod tests {
     #[test]
     fn drawing_objects_take_the_shared_selection_keys() {
         use serde_json::json;
-        use solidcraft_engine::Sel;
+        use orbe_engine::Sel;
         let mut h = Harness::new();
         h.app.home.open = false;
         h.app.run("solid.box", json!({"length":40,"width":20,"height":3})).unwrap();
@@ -1767,8 +1767,8 @@ mod tests {
         while began.elapsed() < std::time::Duration::from_secs(10) {
             h.frame();
             if crate::drawing_jobs::idle(&h.app)
-                && solidcraft_engine::drawing_scene::extract(&mut h.app.session, sheet)
-                    .is_ok_and(|v| v.objects.iter().filter(|o| o.kind == solidcraft_engine::geom::paper::ObjectKind::View).count() >= 2)
+                && orbe_engine::drawing_scene::extract(&mut h.app.session, sheet)
+                    .is_ok_and(|v| v.objects.iter().filter(|o| o.kind == orbe_engine::geom::paper::ObjectKind::View).count() >= 2)
             {
                 break;
             }
@@ -1872,7 +1872,7 @@ mod tests {
     #[test]
     fn delete_takes_a_view_with_the_views_projected_from_it() {
         use serde_json::json;
-        use solidcraft_engine::doc::ids::encode;
+        use orbe_engine::doc::ids::encode;
         let mut h = Harness::new();
         h.app.home.open = false;
         h.app.run("solid.box", json!({"length":40,"width":20,"height":10})).unwrap();
@@ -1957,8 +1957,8 @@ mod tests {
 
     #[test]
     fn base_view_places_projected_views_until_escape() {
-        use solidcraft_engine::doc::drawing::view::{ViewKind, ViewPlace};
-        use solidcraft_engine::geom::drawing_view::ProjectedSide;
+        use orbe_engine::doc::drawing::view::{ViewKind, ViewPlace};
+        use orbe_engine::geom::drawing_view::ProjectedSide;
 
         let mut h = Harness::new();
         h.app.home.open = false;
@@ -2102,7 +2102,7 @@ mod tests {
         for key in ids.iter().rev() {
             h.step(&serde_json::json!({"click":{"handle":format!("drawing:sheets:sheet:{key}")}})).unwrap();
             h.frames(3);
-            let selected = active_sheet(&h.app).map(solidcraft_engine::doc::ids::encode);
+            let selected = active_sheet(&h.app).map(orbe_engine::doc::ids::encode);
             assert_eq!(selected.as_deref(), Some(key.as_str()), "the card of sheet {key} is on screen and takes the click");
         }
     }
@@ -2169,7 +2169,7 @@ mod tests {
     #[test]
     fn browser_rows_select_their_objects_and_open_the_sheets_menu() {
         use serde_json::json;
-        use solidcraft_engine::{Sel, doc::ids::encode};
+        use orbe_engine::{Sel, doc::ids::encode};
         let mut h = Harness::new();
         h.app.home.open = false;
         h.app.ui.show_browser = true;
@@ -2435,7 +2435,7 @@ mod tests {
             let root_model = h.app.docs.views.active().id;
             let drawing = h.app.run("drawing.create", serde_json::json!({})).unwrap();
             let drawing_id = h.app.session.open_drawing.unwrap();
-            let original_sheet = solidcraft_engine::doc::ids::decode(drawing["sheets"][0]["id"].as_str().unwrap()).unwrap();
+            let original_sheet = orbe_engine::doc::ids::decode(drawing["sheets"][0]["id"].as_str().unwrap()).unwrap();
             let foreign_sheet = h.app.docs.views.active().id;
             let moved = if origin_is_child { crate::documents::view_duplicate(&mut h.app, root_model).unwrap() } else { foreign_sheet };
             h.app.run("tab.view.move_to_window", serde_json::json!({"view":moved})).unwrap();
@@ -2493,7 +2493,7 @@ mod tests {
             assert_eq!(record.sheets.len(), 2);
             let new_sheet = record.sheets.iter().find(|sheet| sheet.id != original_sheet).unwrap().id;
             let active = h.app.docs.views.views_of(origin).unwrap().active();
-            assert_eq!(active.kind, solidcraft_views::ViewKind::Sheet);
+            assert_eq!(active.kind, orbe_views::ViewKind::Sheet);
             assert_eq!(active.subject.as_deref(), Some(crate::sheet_views::subject(drawing_id, new_sheet).as_str()));
             assert!(h.app.docs.views.views_of(origin).unwrap().get(model).is_some());
             assert_eq!(h.app.docs.views.window_of(foreign_sheet), Some(foreign));

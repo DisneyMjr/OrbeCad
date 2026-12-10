@@ -1,10 +1,10 @@
 use std::collections::BTreeSet;
 
 use serde_json::json;
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_doc::drawing::view::{View, ViewKind, ViewPlace};
-use solidcraft_doc::drawing_view::{ViewDirection, ViewOverrides};
-use solidcraft_geom::drawing_view::NamedView;
+use orbecore_record::{Vec2, Vec3};
+use orbe_doc::drawing::view::{View, ViewKind, ViewPlace};
+use orbe_doc::drawing_view::{ViewDirection, ViewOverrides};
+use orbe_geom::drawing_view::NamedView;
 
 use super::*;
 use crate::drawing_dimension_paper::tests::measured;
@@ -468,7 +468,7 @@ fn a_radial_dimension_reads_where_a_countersink_meets_its_bore() {
     // Its two pieces, by their name: the edge between the bore's side and the countersink's.
     let pieces: Vec<usize> = {
         let state = s.model.state();
-        let names = solidcraft_doc::naming::edge_names(state.body("Box").unwrap());
+        let names = orbe_doc::naming::edge_names(state.body("Box").unwrap());
         names.iter().enumerate().filter(|(_, name)| name.starts_with("F2:bore:side:0|F2:csink:side:0")).map(|(i, _)| i).collect()
     };
     assert_eq!(pieces.len(), 2, "{pieces:?}");
@@ -910,7 +910,7 @@ fn a_cylinders_diameter_is_read_between_its_silhouettes() {
     assert!(saved["body"] == "Box" && saved["name"].as_str().is_some_and(|n| !n.is_empty()), "{saved}");
     let index = {
         let state = s.model.state();
-        solidcraft_doc::appearance::face_index_at(state.body("Box").unwrap(), Vec3::from(on_boss)).unwrap()
+        orbe_doc::appearance::face_index_at(state.body("Box").unwrap(), Vec3::from(on_boss)).unwrap()
     };
     let by_index = add(&mut s, view, json!({"cylinder": {"face": {"body": "Box", "index": index}}}));
     assert_eq!(by_index["record"]["kind"], boss["record"]["kind"]);
@@ -968,7 +968,7 @@ fn a_spheres_size_is_its_diameter_when_whole_and_its_radius_when_part() {
     assert!(saved["body"] == "Ball" && saved["name"].as_str().is_some_and(|n| !n.is_empty()), "{saved}");
     let index = {
         let state = s.model.state();
-        solidcraft_doc::appearance::face_index_at(state.body("Ball").unwrap(), Vec3::from(on_ball)).unwrap()
+        orbe_doc::appearance::face_index_at(state.body("Ball").unwrap(), Vec3::from(on_ball)).unwrap()
     };
     let by_index = add(&mut s, view, json!({"sphere": {"face": {"body": "Ball", "index": index}}}));
     assert_eq!(by_index["record"]["kind"], ball["record"]["kind"]);
@@ -1141,7 +1141,7 @@ fn two_flat_faces_read_the_distance_between_them() {
     assert!(saved["a"]["body"] == "Box" && saved["b"]["name"].is_string() && saved["direction"] == "aligned", "{saved}");
     let by_index = {
         let state = s.model.state();
-        solidcraft_doc::appearance::face_index_at(state.body("Box").unwrap(), Vec3::new(0.0, 20.0, 15.0)).unwrap()
+        orbe_doc::appearance::face_index_at(state.body("Box").unwrap(), Vec3::new(0.0, 20.0, 15.0)).unwrap()
     };
     let same = add(&mut s, view, json!({"faces": {"a": {"body": "Box", "index": by_index}, "b": [80, 20, 15]}}));
     assert_eq!(same["record"]["kind"], added["record"]["kind"]);
@@ -1568,7 +1568,7 @@ fn inspect_of(s: &mut Session, dimension: u64) -> Value {
 /// nothing to save.
 #[test]
 fn a_lost_dimension_keeps_its_last_good_value_after_reopening() {
-    for name in [format!("part.{}", solidcraft_io::DESIGN_EXT), "part.json".to_string()] {
+    for name in [format!("part.{}", orbe_io::DESIGN_EXT), "part.json".to_string()] {
         let (mut s, drawing, dimension) = read_once();
         lose_the_edge(&mut s);
         let mut opened = reopened(&mut s, drawing, &name);
@@ -1733,7 +1733,7 @@ fn each_slot_reaches_its_own_reference() {
     let point =
         |name: &str| ModelPoint { body: "Box".into(), origin_feature: 1, edges: vec![format!("corner {name}")], centre: false, path: Vec::new() };
     let face = |name: &str| ModelFace { body: "Box".into(), origin_feature: 1, name: format!("face {name}"), path: Vec::new() };
-    let side = |name: &str| Silhouette { face: face(name), side: solidcraft_doc::drawing::measure::SilhouetteSide::Far };
+    let side = |name: &str| Silhouette { face: face(name), side: orbe_doc::drawing::measure::SilhouetteSide::Far };
     let (direction, reading) = (LinearDirection::Aligned, Reading::Projected);
     let (a, b) = (SlotParam::A, SlotParam::B);
     let mut kinds = [
@@ -1775,19 +1775,19 @@ fn each_slot_reaches_its_own_reference() {
 fn a_read_stays_out_of_the_document() {
     let (mut s, drawing, dimension) = read_once();
     run(&mut s, "drawing.open", json!({"drawing": ids::encode(drawing)}));
-    let path = std::env::temp_dir().join(format!("solidcraft-last-good-read-{}.json", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orbe-last-good-read-{}.json", std::process::id()));
     run(&mut s, "file.save_as", json!({"path": path}));
     let (doc, steps) = (s.doc.clone(), s.undo.len());
     inspect_of(&mut s, dimension);
     assert!(Arc::ptr_eq(&s.doc, &doc) && s.undo.len() == steps && !s.is_dirty());
     assert_eq!(s.doc.drawing(drawing).unwrap().dimension(dimension).unwrap().last_good, None, "only in the file's copy");
     assert_eq!(s.design().drawing(drawing).unwrap().dimension(dimension).unwrap().last_good, Some(80.0));
-    let opened = Session::new(solidcraft_io::read_design(&std::fs::read(&path).unwrap()).unwrap());
+    let opened = Session::new(orbe_io::read_design(&std::fs::read(&path).unwrap()).unwrap());
     let _ = std::fs::remove_file(&path);
     assert!(matches!(opened.design(), std::borrow::Cow::Borrowed(_)), "nothing read: nothing to copy");
     assert_eq!(opened.doc.drawing(drawing).unwrap().dimension(dimension).unwrap().last_good, Some(80.0));
-    let bytes = solidcraft_io::write_design(&opened.design()).unwrap();
-    assert_eq!(solidcraft_io::write_design(&solidcraft_io::read_design(&bytes).unwrap()).unwrap(), bytes, "save, open, save: the same bytes");
+    let bytes = orbe_io::write_design(&opened.design()).unwrap();
+    assert_eq!(orbe_io::write_design(&orbe_io::read_design(&bytes).unwrap()).unwrap(), bytes, "save, open, save: the same bytes");
 }
 
 /// A saved value is only ever what it last read: measured now, a dimension reads the model and has
@@ -1842,9 +1842,9 @@ fn a_value_past_what_a_drawing_saves_leaves_the_file_able_to_open() {
 #[test]
 fn background_saves_and_autosaves_keep_the_last_good_value() {
     let (s, drawing, dimension) = read_once();
-    let last_good = |doc: &solidcraft_doc::Document| doc.drawing(drawing).unwrap().dimension(dimension).unwrap().last_good;
+    let last_good = |doc: &orbe_doc::Document| doc.drawing(drawing).unwrap().dimension(dimension).unwrap().last_good;
     assert_eq!(last_good(&s.scratch().design()), Some(80.0));
-    let dir = std::env::temp_dir().join(format!("solidcraft-last-good-autosave-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-last-good-autosave-{}", std::process::id()));
     let mut saver = crate::recovery::Autosaver::new(&dir, std::time::Duration::from_secs(3600)).unwrap();
     assert!(saver.save(&s).unwrap());
     drop(saver);
@@ -1859,8 +1859,8 @@ fn background_saves_and_autosaves_keep_the_last_good_value() {
 #[test]
 fn opening_a_design_starts_with_no_last_good_values() {
     let (mut s, _, _) = read_once();
-    let path = std::env::temp_dir().join(format!("solidcraft-last-good-open-{}.json", std::process::id()));
-    std::fs::write(&path, solidcraft_io::write_design(&s.doc).unwrap()).unwrap();
+    let path = std::env::temp_dir().join(format!("orbe-last-good-open-{}.json", std::process::id()));
+    std::fs::write(&path, orbe_io::write_design(&s.doc).unwrap()).unwrap();
     run(&mut s, "doc.open", json!({"path": path}));
     let _ = std::fs::remove_file(&path);
     assert!(s.dimension_values.is_empty());
@@ -2036,7 +2036,7 @@ fn reopening_a_plate_keeps_dimensions_and_a_lost_bores_last_value() {
             let text = if state == "resized" { "Ø12.00" } else { "Ø10.00" };
             reads(&run(&mut s, "drawing.dimension.inspect", json!({"dimension": first["dimension"]})), expected, text);
         }
-        let mut opened = reopened(&mut s, drawing, &format!("w23a-e2e04-{state}.solidcraft"));
+        let mut opened = reopened(&mut s, drawing, &format!("w23a-e2e04-{state}.orbe"));
         let bore1 = run(&mut opened, "drawing.dimension.inspect", json!({"dimension": first["dimension"]}));
         let bore2 = run(&mut opened, "drawing.dimension.inspect", json!({"dimension": second["dimension"]}));
         assert_eq!(bore1["record"]["kind"], first["record"]["kind"], "{state}: Bore1 reference changed");
@@ -2217,7 +2217,7 @@ fn the_bores_centres_stay_put_and_a_lost_bore_takes_its_centre_dimensions() {
     all_ok(read(&mut s));
     in_the_model(&mut s, "edit.redo", json!({}));
     all_lost(read(&mut s));
-    let mut opened = reopened(&mut s, id, "w23a-centres.solidcraft");
+    let mut opened = reopened(&mut s, id, "w23a-centres.orbe");
     all_lost(read(&mut opened));
 }
 
@@ -2271,11 +2271,11 @@ fn state_of<'a>(sheet: &'a crate::drawing_scene::SheetScene, added: &Value) -> &
 fn tips_apart(sheet: &crate::drawing_scene::SheetScene, added: &Value) -> f64 {
     let id = ids::decode(added["dimension"].as_str().unwrap()).unwrap();
     let group = sheet.scene.groups.iter().find(|g| g.object == id).unwrap();
-    let tips: Vec<solidcore_record::Vec2> = group
+    let tips: Vec<orbecore_record::Vec2> = group
         .items
         .iter()
         .filter_map(|item| match item {
-            solidcraft_geom::paper::Item::Fill { region } => Some(region.outer.segs[0].start()),
+            orbe_geom::paper::Item::Fill { region } => Some(region.outer.segs[0].start()),
             _ => None,
         })
         .collect();
@@ -2363,7 +2363,7 @@ fn the_plates_sheet_draws_what_the_model_has_and_the_same_after_undo() {
         assert!((tips_apart(&longer, &five[at]) - apart).abs() < 1e-6, "dimension {at}: {}", tips_apart(&longer, &five[at]));
     }
     assert!(five.iter().all(|added| state_of(&longer, added).drawn));
-    let opened = reopened(&mut s, id, "w23a-sheet.solidcraft");
+    let opened = reopened(&mut s, id, "w23a-sheet.orbe");
     let again = sheet_now(&opened);
     assert!(near_json(&scene_of(&again), &scene_of(&longer)), "the reopened sheet draws the same");
 }
@@ -2462,13 +2462,13 @@ fn a_rounded_bore_rim_is_lost_and_a_repair_reads_it_again() {
     assert_eq!(s.drawing("test").unwrap().to_json().unwrap(), after, "the repair redone");
     reads(&run(&mut s, INSPECT, json!({"dimension": first["dimension"]})), 10.0, "Ø10.00");
 
-    let mut opened = reopened(&mut s, id, "w23-repair-rounded-rim.solidcraft");
+    let mut opened = reopened(&mut s, id, "w23-repair-rounded-rim.orbe");
     let read = run(&mut opened, INSPECT, json!({"dimension": first["dimension"]}));
     reads(&read, 10.0, "Ø10.00");
     // The file's copy of a record also keeps its last good value.
     let mut saved = read["record"].clone();
     let last_good = saved.as_object_mut().and_then(|record| record.remove("last_good"));
-    // The bore measures 10 to within rounding (9.999999999999995 on solidcore), as `reads` takes it.
+    // The bore measures 10 to within rounding (9.999999999999995 on orbecore), as `reads` takes it.
     assert!(last_good.as_ref().and_then(Value::as_f64).is_some_and(|v| (v - 10.0).abs() < 1e-9), "{read}");
     assert_eq!(saved, repaired["record"], "the repair is saved");
 
@@ -2572,7 +2572,7 @@ fn same_points(a: &[Vec2], b: &[Vec2], tolerance: f64) -> bool {
 /// What `added`'s group on `sheet` draws: its strokes point by point, its arrowheads' tips and its
 /// text runs' origins.
 fn drawn_parts(sheet: &crate::drawing_scene::SheetScene, added: &Value) -> (Vec<Vec<Vec2>>, Vec<Vec2>, Vec<Vec2>) {
-    use solidcraft_geom::paper::Item;
+    use orbe_geom::paper::Item;
     let id = ids::decode(added["dimension"].as_str().unwrap()).unwrap();
     let group = sheet.scene.groups.iter().find(|g| g.object == id).unwrap_or_else(|| panic!("{} isn't drawn", added["dimension"]));
     let (mut strokes, mut tips, mut origins) = (Vec::new(), Vec::new(), Vec::new());
@@ -2718,7 +2718,7 @@ fn a_dimension_not_drawn_has_no_layout_and_says_why() {
     let on_bolt = add(&mut s, view, json!({"length": {"edge": {"point": [5, 0, 10], "path": [bolt]}}}));
     let mut d = (**s.drawing("test").unwrap()).clone();
     let record = d.views.iter_mut().find(|v| v.id == view).unwrap();
-    Arc::make_mut(record).settings.exploded = Some(solidcraft_doc::drawing_view::Exploded::View(s.doc.assembly.exploded[0].id));
+    Arc::make_mut(record).settings.exploded = Some(orbe_doc::drawing_view::Exploded::View(s.doc.assembly.exploded[0].id));
     d.validate().unwrap();
     s.doc_mut().put_drawing(Arc::new(d));
     let apart = run(&mut s, INSPECT, json!({"dimension": on_bolt["dimension"]}));

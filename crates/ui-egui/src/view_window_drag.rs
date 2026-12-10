@@ -2,8 +2,8 @@
 //! source translates its captured pointer to desktop pixels before hit testing.
 
 use egui::{Align2, Context, Id, LayerId, Order, Pos2, Rect, Stroke, StrokeKind, pos2, vec2};
-use solidcraft_theme::Tokens;
-use solidcraft_views::{DesignView, WindowId};
+use orbe_theme::Tokens;
+use orbe_views::{DesignView, WindowId};
 
 use crate::{SolveApp, app_bar::ViewDropZone};
 
@@ -181,9 +181,9 @@ impl Strip {
         let label = if blocked {
             app.tr("multi_window.last_view").to_owned()
         } else if slot.window == drag.window {
-            solidcraft_ui_text::format("multi_window.drag_reorder", &[("n", &position)])
+            orbe_ui_text::format("multi_window.drag_reorder", &[("n", &position)])
         } else {
-            solidcraft_ui_text::format("multi_window.drag_move", &[("window", &self.name), ("n", &position)])
+            orbe_ui_text::format("multi_window.drag_move", &[("window", &self.name), ("n", &position)])
         };
         Target::Strip { slot, label, blocked }
     }
@@ -430,7 +430,7 @@ fn take_target(app: &SolveApp, ctx: &Context, drag: &Drag, pointer: Pos2) -> Opt
 
 fn window_target(app: &SolveApp, drag: &Drag, point: Option<Pos2>, display: Option<usize>, snap: bool) -> Option<Target> {
     let mut window = crate::view_windows::drag_window(app, drag.source, point, display, snap)?;
-    window.label = solidcraft_ui_text::format("multi_window.drag_new", &[("display", &window.label)]);
+    window.label = orbe_ui_text::format("multi_window.drag_new", &[("display", &window.label)]);
     let refusal = if drag.window == 0 && app.docs.views.len() == 1 {
         Some(app.tr("multi_window.last_view"))
     } else if !crate::view_windows::can_create(app) {
@@ -605,7 +605,7 @@ fn finish(app: &mut SolveApp, ctx: &Context, mut drag: Drag) {
             if window == drag.window {
                 crate::view_tiles::commit_lifted_dock(app, drag.view.id, dock.placement)
             } else {
-                let placement = solidcraft_engine::schema::tab_views::TabViewPlacement::from(dock.placement);
+                let placement = orbe_engine::schema::tab_views::TabViewPlacement::from(dock.placement);
                 app.run("tab.view.move_to_window", serde_json::json!({"view":drag.view.id,"window":window,"placement":placement})).map(|_| ())
             }
         }
@@ -885,7 +885,7 @@ fn draw_shape(ctx: &Context, painter: &egui::Painter, view: &DesignView, rect: R
     }
     let body = Rect::from_min_max(header.left_bottom(), rect.max).shrink(3.0);
     if body.is_positive() && detail > 0.03 {
-        solidcraft_viewport_egui::paint_background(painter, body, t.viewport_top, t.viewport_middle, t.viewport_bottom);
+        orbe_viewport_egui::paint_background(painter, body, t.viewport_top, t.viewport_middle, t.viewport_bottom);
         paint_kind(painter, body.center(), view, t.text_dim.gamma_multiply(0.4 * detail), 32.0_f32.min(body.height()));
         if form == Form::Window && body.height() > 65.0 {
             let name = painter.layout_no_wrap(view.name.clone(), crate::ui_kit::type_face::semibold(t.font_button), t.text);
@@ -1076,7 +1076,7 @@ mod tests {
     #[test]
     fn starting_a_view_drag_draws_immediately_without_requesting_a_screenshot() {
         for keyboard in [false, true] {
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+            let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
             let view = app.docs.views.active().id;
             app.viewport.rect = Some(Rect::from_min_size(pos2(0.0, 44.0), vec2(800.0, 500.0)));
             let ctx = Context::default();
@@ -1108,7 +1108,7 @@ mod tests {
 
     #[test]
     fn a_native_header_drag_lifts_immediately_without_requesting_a_screenshot() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let view = app.docs.views.active().id;
         app.viewport.rect = Some(Rect::from_min_size(pos2(0.0, 44.0), vec2(800.0, 500.0)));
         let ctx = Context::default();
@@ -1131,7 +1131,7 @@ mod tests {
 
     #[test]
     fn a_minimised_window_leaves_no_view_highlight() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let view = app.docs.views.active().id;
         let ctx = Context::default();
         ctx.set_embed_viewports(true);
@@ -1158,7 +1158,7 @@ mod tests {
 
     #[test]
     fn a_header_drag_survives_the_tab_strip_frame() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let view = app.docs.views.active().id;
         let ctx = Context::default();
         ctx.set_embed_viewports(true);
@@ -1173,8 +1173,8 @@ mod tests {
 
     #[test]
     fn a_lifted_view_routes_to_the_expanded_neighbors_current_edge() {
-        use solidcraft_views::{Edge, Placement, Preset, ViewKind};
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        use orbe_views::{Edge, Placement, Preset, ViewKind};
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.home.open = false;
         app.ui.show_browser = false;
         app.ui.show_timeline = false;
@@ -1206,7 +1206,7 @@ mod tests {
             drag.target = Some(target);
             drag.pointer = pointer;
             finish(&mut app, ctx, drag);
-            let bounds = solidcraft_views::Rect { x: bounds.left(), y: bounds.top(), w: bounds.width(), h: bounds.height() };
+            let bounds = orbe_views::Rect { x: bounds.left(), y: bounds.top(), w: bounds.width(), h: bounds.height() };
             let committed = app.docs.views.tiles().unwrap().rects(bounds, 12.0);
             let actual = committed.iter().find(|(id, _)| *id == view).unwrap().1;
             assert_eq!(Rect::from_min_size(pos2(actual.x, actual.y), vec2(actual.w, actual.h)), expected);
@@ -1229,9 +1229,9 @@ mod tests {
 
     #[test]
     fn keyboard_reorder_uses_a_distinct_slot_and_escape_preserves_the_order() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let first = app.docs.views.active().id;
-        let second = app.docs.views.open(solidcraft_views::ViewKind::Model, None, false);
+        let second = app.docs.views.open(orbe_views::ViewKind::Model, None, false);
         let ctx = Context::default();
         let origin = Rect::from_min_max(pos2(105.0, 0.0), pos2(175.0, 26.0));
         let mut frame = |key: Option<egui::Key>, lift_view: bool| {
@@ -1278,8 +1278,8 @@ mod tests {
 
     #[test]
     fn an_external_pointer_targets_the_secondary_strip_before_a_new_window() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
-        let view = app.docs.views.open(solidcraft_views::ViewKind::Model, None, false);
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
+        let view = app.docs.views.open(orbe_views::ViewKind::Model, None, false);
         let viewport = egui::ViewportId::from_hash_of("secondary");
         let screen = Screen { origin: pos2(1100.0, 80.0), pixels_per_point: 1.5 };
         app.view_window_drag.strips.push(Strip {
@@ -1314,8 +1314,8 @@ mod tests {
 
     #[test]
     fn a_detached_tab_routes_the_drop_to_its_window() {
-        use solidcraft_views::{ViewKind, WindowTarget};
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        use orbe_views::{ViewKind, WindowTarget};
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let dragged = app.docs.views.open(ViewKind::Model, None, false);
         let detached = app.docs.views.open(ViewKind::Model, None, false);
         let window = app.docs.views.move_to_window(detached, WindowTarget::New { placement: None }).unwrap().window;

@@ -1,7 +1,7 @@
 {
  "sources": [
-  "tangency-labs/solidcraft#2453",
-  "tangency-labs/solidcraft#2183"
+  "tangency-labs/orbe#2453",
+  "tangency-labs/orbe#2183"
  ],
  "what": "a rectangle that straddles the revolve axis (x from -5 to 15 about the sketch y axis)",
  "source": "invariants",

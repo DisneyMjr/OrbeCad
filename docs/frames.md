@@ -104,7 +104,7 @@ ends, modified/offset/transferred bodies, flattening bends and machine cutting p
 refused. Each refusal names the mate and the condition that failed, such as how far the end is
 from the mate's axis. Unsupported geometry never produces a nominal-stock template that could be
 mistaken for the actual cut. The fit, the reach of the cut and the template are computed by
-solidcore's `tube_cope` kernel module.
+orbecore's `tube_cope` kernel module.
 
 Retained cope/export stock requires **Corner Type: None** (the default), no overrides, Fit Ends,
 Coped, Flip or explicit gap. Point-pair and mixed sketch/pair members keep their physical member
@@ -434,7 +434,7 @@ brace landing at a very shallow angle can leave a small step.
 
 **Multi-trim** is how a Frame Member cuts a tube by the shapes of other tubes: the cuts at corners,
 copes, ends fitted to a tube's middle or where three or more end, the pieces at crossings, the
-notches and splits where tubes overlap, and the ends fitted to earlier frames. It is SolidCraft's own
+notches and splits where tubes overlap, and the ends fitted to earlier frames. It is OrbeCad's own
 code in `crates/doc` (`frame_multi_trim.rs`). A frame stays one timeline entry: only the corners you
 change are saved (Corner Overrides), and the frame works out every other corner each time it
 rebuilds, so sketch edits keep working. `frame.multi_trim` (below) changes one corner of a frame.
@@ -605,8 +605,8 @@ members or combining their solids does not record this continuous manufacturing 
 Bend-list output is a subsequent fabrication step tracked under #9795. Straight cylindrical
 terminals of continuous round-tube members support retained copes and DXF templates, above.
 
-Every built-in profile is SolidCraft's own parametric definition, built in code
-(`solidcraft_doc::frame`). Standard steel sizes (below) fill in a profile's dimensions from a
+Every built-in profile is OrbeCad's own parametric definition, built in code
+(`orbe_doc::frame`). Standard steel sizes (below) fill in a profile's dimensions from a
 published table; for other stock you give the dimensions of what you buy. Any other section, a
 vendor's aluminium extrusion for example, comes from a sketch: draw it or insert the vendor's DXF.
 

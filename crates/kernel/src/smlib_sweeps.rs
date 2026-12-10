@@ -17,8 +17,8 @@
 //! revolutions); the face in the start plane is the start cap, the one in the end plane (or,
 //! where the sweep has no end plane, the planar face left over) the end cap.
 
-use solidcore_record::{Plane, Region2, Seg2, Vec3};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Plane, Region2, Seg2, Vec3};
+use orbe_geom::prelude::*;
 
 use crate::body::Body;
 use crate::numbered::{NumberedLoop, NumberedRegion};
@@ -122,12 +122,12 @@ pub(crate) fn refuse(what: &str) -> KernelError {
 mod imp {
     use std::collections::BTreeSet;
 
-    use solidcore_ops::sweep::Curve as SkinCurve;
-    use solidcore_ops::sweep::railed::{RailFit as SkinFit, RailLoft, RailSection as SkinSection};
-    use solidcraft_smlib::sweeps::{Affine, Curve, DraftCorner, Ends, SweepFrame};
-    use solidcraft_smlib::{Brep, CheckLevel};
+    use orbecore_ops::sweep::Curve as SkinCurve;
+    use orbecore_ops::sweep::railed::{RailFit as SkinFit, RailLoft, RailSection as SkinSection};
+    use orbe_smlib::sweeps::{Affine, Curve, DraftCorner, Ends, SweepFrame};
+    use orbe_smlib::{Brep, CheckLevel};
 
-    use solidcore_record::{Loop2, Vec2};
+    use orbecore_record::{Loop2, Vec2};
 
     use super::*;
     use crate::history::FaceProv;
@@ -380,7 +380,7 @@ mod imp {
 
     /// The body (a solid or a sheet) a schema 4 record describes, taken by SMLib as a
     /// modeller's own record (no healing) and checked there.
-    pub(crate) fn body_from_record(record: &solidcore_record::brep::Brep, what: &str) -> Result<Body> {
+    pub(crate) fn body_from_record(record: &orbecore_record::brep::Brep, what: &str) -> Result<Body> {
         let brep = Brep::from_record(record, true).map_err(|e| failed(what, e))?;
         body_of(brep, what)
     }
@@ -395,7 +395,7 @@ mod imp {
         plane: &Plane,
         segs: &[Seg2],
         direction: Vec3,
-    ) -> Result<Vec<(solidcore_record::brep::Curve, [f64; 2])>> {
+    ) -> Result<Vec<(orbecore_record::brep::Curve, [f64; 2])>> {
         let c = segs.iter().map(|s| curve(plane, s)).collect::<Result<Vec<_>>>()?;
         let out = body
             .smlib()?
@@ -411,7 +411,7 @@ mod imp {
         face_at: Vec3,
         plane_point: Vec3,
         normal: Vec3,
-    ) -> Result<Vec<(solidcore_record::brep::Curve, [f64; 2])>> {
+    ) -> Result<Vec<(orbecore_record::brep::Curve, [f64; 2])>> {
         let out = body
             .smlib()?
             .face_section(p(face_at), pick_reach(body), p(plane_point), p(normal), curve_tolerance(body))
@@ -430,21 +430,21 @@ mod imp {
         (body.size() * 1e-6).max(1e-6)
     }
 
-    fn curves_error(what: &str, e: solidcraft_smlib::Error) -> KernelError {
+    fn curves_error(what: &str, e: orbe_smlib::Error) -> KernelError {
         match e {
-            solidcraft_smlib::Error::Empty => KernelError::Invalid(format!("{what}: no curve on the face")),
-            solidcraft_smlib::Error::NoMatch { .. } => KernelError::Invalid(format!("{what}: no face of the body at the point")),
+            orbe_smlib::Error::Empty => KernelError::Invalid(format!("{what}: no curve on the face")),
+            orbe_smlib::Error::NoMatch { .. } => KernelError::Invalid(format!("{what}: no face of the body at the point")),
             e => failed(what, e),
         }
     }
 
     /// SMLib's NURBS curves as record curves (rational splines) on their intervals.
-    fn record_curves(out: Vec<(Curve, [f64; 2])>, what: &str) -> Result<Vec<(solidcore_record::brep::Curve, [f64; 2])>> {
+    fn record_curves(out: Vec<(Curve, [f64; 2])>, what: &str) -> Result<Vec<(orbecore_record::brep::Curve, [f64; 2])>> {
         out.into_iter()
             .map(|(c, interval)| match c {
                 Curve::Nurbs { points, knots, .. } => {
                     let homogeneous = points.iter().map(|q| [q[0] * q[3], q[1] * q[3], q[2] * q[3], q[3]]).collect();
-                    Ok((solidcore_record::brep::Curve::RationalSpline { knots, homogeneous }, interval))
+                    Ok((orbecore_record::brep::Curve::RationalSpline { knots, homogeneous }, interval))
                 }
                 _ => Err(failed(what, "a curve SMLib made is not a B-spline")),
             })
@@ -453,7 +453,7 @@ mod imp {
 
     /// Cylinder built via `Brep::extrude` of the single circle arc on `plane` spanning `[lo, hi]`
     /// along `plane.normal()` with its seam at [`crate::build::SEAM_ANGLE`]. Produces the exact
-    /// same B-rep as general `extrude` (with `solidcore`'s ray-free `stitch_solid` for a single
+    /// same B-rep as general `extrude` (with `orbecore`'s ray-free `stitch_solid` for a single
     /// right cylinder) while skipping `number_regions`, `broken_at_seams`, and `roles()` curve
     /// sampling. Carries the exact same cap/wall history and construction sources.
     pub(crate) fn cylinder(plane: &Plane, radius: f64, lo: f64, hi: f64, region: &Region2) -> Result<Body> {
@@ -476,13 +476,13 @@ mod imp {
         let tol = (size * 1e-5 + 1e-9).min(0.25 * distance);
         let seg = region.outer.segs.first().copied().ok_or_else(|| KernelError::Failed("cylinder profile segment".into()))?;
         let low_plane = Plane { origin: base.origin, x: plane.x, y: -plane.y };
-        let cap_points = |surface: &solidcore_record::brep::Surface| -> Option<[Vec3; 3]> {
+        let cap_points = |surface: &orbecore_record::brep::Surface| -> Option<[Vec3; 3]> {
             match surface {
-                solidcore_record::brep::Surface::Plane { origin, u_axis, v_axis } => {
+                orbecore_record::brep::Surface::Plane { origin, u_axis, v_axis } => {
                     let fo = crate::body::v3(*origin);
                     Some([fo, fo + crate::body::v3(*u_axis), fo + crate::body::v3(*v_axis)])
                 }
-                solidcore_record::brep::Surface::PlaneThrough { origin, u_point, v_point } => {
+                orbecore_record::brep::Surface::PlaneThrough { origin, u_point, v_point } => {
                     Some([crate::body::v3(*origin), crate::body::v3(*u_point), crate::body::v3(*v_point)])
                 }
                 _ => None,
@@ -492,7 +492,7 @@ mod imp {
         let mut sources = Vec::with_capacity(r.faces.len());
         let (mut starts, mut ends, mut walls) = (0usize, 0usize, 0usize);
         for face in &r.faces {
-            if matches!(face.surface, solidcore_record::brep::Surface::Cylinder { .. }) {
+            if matches!(face.surface, orbecore_record::brep::Surface::Cylinder { .. }) {
                 walls += 1;
                 prov.push(record::profile(&[0usize]));
                 sources.push(Some(crate::FaceSource::ExtrudeSide { segment: seg, plane: None, coalesced: false }));
@@ -565,8 +565,8 @@ mod imp {
     /// on its edge in the start plane, or whose point in `inside` lies on it. Each point names
     /// the nearest edges or faces: one where SMLib split a curve or a wall lies on both.
     fn roles(body: &Body, start: &Plane, end: Option<&Plane>, edges: &[Seed], inside: &[Seed], rest_is_end: bool) -> Result<Vec<Role>> {
-        use solidcore_record::brep::{Curve as RecordCurve, Surface};
-        use solidcraft_geom::brep::eval::CurveEval;
+        use orbecore_record::brep::{Curve as RecordCurve, Surface};
+        use orbe_geom::brep::eval::CurveEval;
         let r = body.record();
         let size = body.size().max(1e-9);
         // A cap lies on its plane to the evaluation's precision. Sized to the body, that can exceed
@@ -579,7 +579,7 @@ mod imp {
         let tol = (size * 1e-5 + 1e-9).min(0.25 * gap);
         let vertex = |v: u32| r.vertices.get(v as usize).map(|v| crate::body::v3(v.point));
         // A planar face's point and unit normal.
-        let flat = |f: &solidcore_record::brep::Face| {
+        let flat = |f: &orbecore_record::brep::Face| {
             let (o, u, v) = match &f.surface {
                 Surface::Plane { origin, u_axis, v_axis } => (crate::body::v3(*origin), crate::body::v3(*u_axis), crate::body::v3(*v_axis)),
                 Surface::PlaneThrough { origin, u_point, v_point } => {
@@ -590,7 +590,7 @@ mod imp {
             };
             u.cross(v).normalized().map(|n| (o, n))
         };
-        let on = |f: &solidcore_record::brep::Face, pl: &Plane| {
+        let on = |f: &orbecore_record::brep::Face, pl: &Plane| {
             flat(f).is_some_and(|(o, n)| n.dot(pl.normal()).abs() >= 1.0 - 1e-9 && pl.height(o).abs() <= tol)
         };
         // The edges in the start plane: their ends and middle on it.
@@ -610,7 +610,7 @@ mod imp {
                 continue;
             }
             // The curve's control points bound it.
-            let mut bounds = solidcraft_geom::Aabb3::EMPTY;
+            let mut bounds = orbe_geom::Aabb3::EMPTY;
             match e.parameters() {
                 RecordCurve::Line { .. } => [a, b].into_iter().for_each(|q| bounds.add(q)),
                 RecordCurve::Spline { points, .. } => points.iter().for_each(|q| bounds.add(crate::body::v3(*q))),
@@ -618,7 +618,7 @@ mod imp {
                     homogeneous.iter().for_each(|h| bounds.add(Vec3::new(h[0] / h[3], h[1] / h[3], h[2] / h[3])))
                 }
                 _ => {
-                    bounds = solidcraft_geom::Aabb3 { min: Vec3::new(-f64::MAX, -f64::MAX, -f64::MAX), max: Vec3::new(f64::MAX, f64::MAX, f64::MAX) }
+                    bounds = orbe_geom::Aabb3 { min: Vec3::new(-f64::MAX, -f64::MAX, -f64::MAX), max: Vec3::new(f64::MAX, f64::MAX, f64::MAX) }
                 }
             }
             // A line by its ends; a curve searched from eight samples a knot span.
@@ -771,7 +771,7 @@ mod imp {
             let prism = Brep::extrude(&c, p(dir), foot, 0.0, DraftCorner::default(), true).map_err(|e| failed("extrude", e))?;
             let slope =
                 Brep::extrude(&curves(&knee, pieces)?, p(dir), distance - foot, lean, corner(d.corner), true).map_err(|e| failed("extrude", e))?;
-            let brep = prism.boolean(&slope, solidcraft_smlib::BooleanOp::Union).map_err(|e| failed("extrude", e))?;
+            let brep = prism.boolean(&slope, orbe_smlib::BooleanOp::Union).map_err(|e| failed("extrude", e))?;
             let brep = brep.ok_or_else(|| failed("extrude", "nothing is left"))?;
             let body = body_of(brep, "extrude")?;
             // The caps and the foot's walls from the base; the sloping walls (and the foot's again)
@@ -820,7 +820,7 @@ mod imp {
                 Brep::extrude(&curves(&base, pieces)?, p(dir), d.foot, 0.0, DraftCorner::default(), true).map_err(|e| failed("extrude", e))?;
             let slope =
                 Brep::extrude(&curves(&knee, pieces)?, p(dir), distance - d.foot, lean, corner(d.corner), true).map_err(|e| failed("extrude", e))?;
-            let brep = prism.boolean(&slope, solidcraft_smlib::BooleanOp::Union).map_err(|e| failed("extrude", e))?;
+            let brep = prism.boolean(&slope, orbe_smlib::BooleanOp::Union).map_err(|e| failed("extrude", e))?;
             return brep.ok_or_else(|| failed("extrude", "nothing is left"));
         }
         Brep::extrude(&curves(&base, pieces)?, p(dir), distance, -d.taper, corner(d.corner), true).map_err(|e| failed("extrude", e))
@@ -847,7 +847,7 @@ mod imp {
         for h in holes {
             let cutter = drafted_loop(plane, h, from, distance, sign, Draft { taper: -draft.taper, ..draft })?;
             brep = brep
-                .boolean(&cutter, solidcraft_smlib::BooleanOp::Subtract)
+                .boolean(&cutter, orbe_smlib::BooleanOp::Subtract)
                 .map_err(|e| failed("extrude", e))?
                 .ok_or_else(|| KernelError::Invalid("the draft leaves nothing of the profile".into()))?;
         }
@@ -1044,7 +1044,7 @@ mod imp {
     /// SMLib's refusal of a sweep along `path`, in words where its status says why: an arc of the
     /// path is swept as a turn about the arc's axis, and `SM_ERR_AXIS_INSIDE_FACE` (1025) is the
     /// profile reaching across that axis, past the centre of the bend (#12126).
-    fn sweep_failed(path: &[crate::PathSeg], e: solidcraft_smlib::Error) -> KernelError {
+    fn sweep_failed(path: &[crate::PathSeg], e: orbe_smlib::Error) -> KernelError {
         let tightest = path
             .iter()
             .filter_map(|s| match *s {
@@ -1053,7 +1053,7 @@ mod imp {
             })
             .min_by(f64::total_cmp);
         match (&e, tightest) {
-            (solidcraft_smlib::Error::Status(1025), Some(radius)) => KernelError::Invalid(format!(
+            (orbe_smlib::Error::Status(1025), Some(radius)) => KernelError::Invalid(format!(
                 "the profile reaches past the centre of a bend in the path: it must stay inside the radius of every bend it turns towards (the tightest bend here is {} mm)",
                 crate::blend::trimmed_mm(radius)
             )),
@@ -1140,11 +1140,11 @@ mod imp {
     /// grown to reach every corner of the prism's box (rails can widen the section past `reach`).
     fn mitre_near_prism(straight: &Brep, at: Vec3, lead: f64, reach: f64) -> Result<f64> {
         let (lo, hi) = straight.bounds().map_err(|e| failed("sweep mitre", e))?;
-        let far = solidcore_ops::measure::box_max_distance_to_point(lo, hi, [at.x, at.y, at.z]).map_err(|e| failed("sweep mitre", e.to_string()))?;
+        let far = orbecore_ops::measure::box_max_distance_to_point(lo, hi, [at.x, at.y, at.z]).map_err(|e| failed("sweep mitre", e.to_string()))?;
         Ok(mitre_near(lead, reach).max(1.05 * far + 1e-3))
     }
 
-    fn combined(a: &Brep, b: &Brep, op: solidcraft_smlib::BooleanOp, what: &str) -> Result<Brep> {
+    fn combined(a: &Brep, b: &Brep, op: orbe_smlib::BooleanOp, what: &str) -> Result<Brep> {
         a.boolean(b, op).map_err(|e| failed(what, e))?.ok_or_else(|| failed(what, "nothing is left"))
     }
 
@@ -1154,7 +1154,7 @@ mod imp {
         let joined = union_tree(held, |(a, m), (b, n)| {
             #[cfg(test)]
             UNION_LOAD.with(|l| l.set(l.get() + m + n));
-            Ok((combined(&a, &b, solidcraft_smlib::BooleanOp::Union, "sweep corner")?, m + n))
+            Ok((combined(&a, &b, orbe_smlib::BooleanOp::Union, "sweep corner")?, m + n))
         })?;
         joined.map(|(b, _)| b).ok_or_else(|| KernelError::Invalid("empty path".into()))
     }
@@ -1370,7 +1370,7 @@ mod imp {
             let mut it = group.into_iter().map(|(_, b)| b);
             let Some(mut acc) = it.next() else { continue };
             for b in it {
-                acc = combined(&acc, &b, solidcraft_smlib::BooleanOp::Union, "sweep bend")?;
+                acc = combined(&acc, &b, orbe_smlib::BooleanOp::Union, "sweep bend")?;
             }
             joined.push(acc);
         }
@@ -1471,10 +1471,10 @@ mod imp {
                 inside.extend(segment_seeds(&from, pieces, &route, lead..lead + segs.len(), false));
                 if let Some((at, toward, _)) = entry {
                     let cut = mitre_cutter(at, -toward, mitre_near(pre, reach))?;
-                    piece = combined(&piece, &cut, solidcraft_smlib::BooleanOp::Subtract, "sweep mitre")?;
+                    piece = combined(&piece, &cut, orbe_smlib::BooleanOp::Subtract, "sweep mitre")?;
                 }
                 if let Some((m, _)) = exit {
-                    piece = combined(&piece, &mitre_cutter(b1, m, mitre_near(post, reach))?, solidcraft_smlib::BooleanOp::Subtract, "sweep mitre")?;
+                    piece = combined(&piece, &mitre_cutter(b1, m, mitre_near(post, reach))?, orbe_smlib::BooleanOp::Subtract, "sweep mitre")?;
                 }
                 (piece, moved_plane(&placed(&from, &last), t1 * -post))
             };
@@ -1519,7 +1519,7 @@ mod imp {
                 let motion = if translate {
                     seg_at(s, 0.5).map(|(at, _)| affine_moved(&IDENTITY, at - origin))
                 } else {
-                    carried_along(route, middle - solidcore_ops::affine::distance_along(origin.into(), t0.into(), q.into()))
+                    carried_along(route, middle - orbecore_ops::affine::distance_along(origin.into(), t0.into(), q.into()))
                 };
                 out.extend(motion.map(|m| Seed { at: apply(&m, q), piece }));
             }
@@ -1807,7 +1807,7 @@ mod imp {
         }
         let start = path.first().map(crate::PathSeg::start).ok_or_else(|| KernelError::Invalid("the path needs 1…1000 segments".into()))?;
         // A circle centred on the twist axis, swept straight along that axis, turns onto itself:
-        // its wall is exactly the cylinder, built as one rather than skinned (solidcore#2184: a
+        // its wall is exactly the cylinder, built as one rather than skinned (orbecore#2184: a
         // skin lying within 4e-9 of a cylinder another body shares fails the boolean).
         let axial = straight_axis(plane, path, ctl, start).map(|(k, length)| {
             let round: Vec<Option<(Vec3, f64)>> = region.loops().map(|l| circle_on_axis(plane, &l.lp, start, k)).collect();
@@ -1891,7 +1891,7 @@ mod imp {
 
     /// The centre and radius of `lp` when it is one circle (in one or several arcs) centred on the
     /// line through `start` along the unit `k`.
-    fn circle_on_axis(plane: &Plane, lp: &solidcore_record::Loop2, start: Vec3, k: Vec3) -> Option<(Vec3, f64)> {
+    fn circle_on_axis(plane: &Plane, lp: &orbecore_record::Loop2, start: Vec3, k: Vec3) -> Option<(Vec3, f64)> {
         let mut circle: Option<(Vec3, f64)> = None;
         let mut turn = 0.0;
         for s in &lp.segs {
@@ -1962,7 +1962,7 @@ mod imp {
                     Curve::Arc { center: p(from), axis: p(k), reference: p(plane.x), radius: *radius, start: 0.0, end: std::f64::consts::TAU };
                 let bore =
                     Brep::extrude(&[circle], p(k), length + 2.0 * past, 0.0, DraftCorner::default(), true).map_err(|e| failed("sweep bore", e))?;
-                brep = combined(&brep, &bore, solidcraft_smlib::BooleanOp::Subtract, "sweep bore")?;
+                brep = combined(&brep, &bore, orbe_smlib::BooleanOp::Subtract, "sweep bore")?;
             }
         }
         Ok((body_of(brep, "sweep")?, st, size, closed))
@@ -2132,15 +2132,15 @@ mod imp {
                     let pre = mitre_lead(&offsets, reach, turn, false);
                     let lead = prism(affine_moved(&first_map, t0 * -pre), t0, pre)?;
                     let near = mitre_near_prism(&lead, at, pre, reach)?;
-                    piece = combined(&piece, &lead, solidcraft_smlib::BooleanOp::Union, "sweep corner")?;
-                    piece = combined(&piece, &mitre_cutter(at, -m, near)?, solidcraft_smlib::BooleanOp::Subtract, "sweep mitre")?;
+                    piece = combined(&piece, &lead, orbe_smlib::BooleanOp::Union, "sweep corner")?;
+                    piece = combined(&piece, &mitre_cutter(at, -m, near)?, orbe_smlib::BooleanOp::Subtract, "sweep mitre")?;
                 }
                 if let Some((m, turn)) = exit {
                     let post = mitre_lead(&offsets, reach, turn, true);
                     let tail = prism(end_map, t1, post)?;
                     let near = mitre_near_prism(&tail, b1, post, reach)?;
-                    piece = combined(&piece, &tail, solidcraft_smlib::BooleanOp::Union, "sweep corner")?;
-                    piece = combined(&piece, &mitre_cutter(b1, m, near)?, solidcraft_smlib::BooleanOp::Subtract, "sweep mitre")?;
+                    piece = combined(&piece, &tail, orbe_smlib::BooleanOp::Union, "sweep corner")?;
+                    piece = combined(&piece, &mitre_cutter(b1, m, near)?, orbe_smlib::BooleanOp::Subtract, "sweep mitre")?;
                 }
             }
             parts.push(piece);
@@ -2317,7 +2317,7 @@ mod imp {
     /// one spline of different lengths), the wall's first derivative along the section jumps
     /// there, though the wall is smooth, and a curve drawn across the wall (a cut's edge) has to
     /// turn a corner in the wall's parameters on that knot line (#22319). The kernel says which
-    /// pieces one parameter can take that jump from (`solidcore_ops::sweep::loft_one_curve_runs`):
+    /// pieces one parameter can take that jump from (`orbecore_ops::sweep::loft_one_curve_runs`):
     /// those that in every section carry on the piece before them with one first derivative on
     /// the spans that keep the first section's speed, in a run with a joint where the speeds
     /// differ. Sections of one outline at different sizes agree so, and sections of different
@@ -2329,7 +2329,7 @@ mod imp {
     /// start is broken half-way round, as an extrusion's is ([`broken_at_seams`]).
     fn loft_joins(sections: &[(Plane, Vec<Piece>)]) -> Result<Vec<bool>> {
         let segs: Vec<Vec<Seg2>> = sections.iter().map(|(_, ps)| ps.iter().map(|x| x.seg).collect()).collect();
-        let mut joins = solidcore_ops::sweep::loft_one_curve_runs(&segs);
+        let mut joins = orbecore_ops::sweep::loft_one_curve_runs(&segs);
         if !joins.contains(&true) {
             return Ok(joins);
         }
@@ -2467,7 +2467,7 @@ mod imp {
 
     /// A railed loft's row curve (homogeneous control points `[x w, y w, z w, w]`) as SMLib takes
     /// it: each point's coordinates with its weight, the degree and knots as they are.
-    fn rows_curve(c: &solidcraft_geom::bspline::CurveN<4>) -> Curve {
+    fn rows_curve(c: &orbe_geom::bspline::CurveN<4>) -> Curve {
         let points = c.ctrl.iter().map(|h| [h[0] / h[3], h[1] / h[3], h[2] / h[3], h[3]]).collect();
         Curve::Nurbs { degree: c.degree, points, knots: c.knots.clone() }
     }
@@ -2478,7 +2478,7 @@ mod imp {
         loft_through(sections, first, all, 3)
     }
 
-    /// The loft through `sections` (as [`loft`] takes them) guided by 3…16 `rails`: solidcore's
+    /// The loft through `sections` (as [`loft`] takes them) guided by 3…16 `rails`: orbecore's
     /// ([`railed_skin`]), capped into a solid.
     pub(crate) fn loft_many_rails(sections: &[(Plane, Vec<Piece>)], first: usize, rails: &[Vec<Vec3>], fit: crate::RailFit) -> Result<Body> {
         loft_roles(body_from_record(&railed_skin(&skin_sections(&matched(sections)?)?, rails, fit, true)?, "loft")?, sections, first)
@@ -2490,19 +2490,19 @@ mod imp {
         if (1..=most).contains(&n) { Ok(()) } else { Err(KernelError::Invalid(format!("a loft takes 1…{most} guide rails"))) }
     }
 
-    /// The solidcore loft through `sections` (each a plane's origin and normal with its curves,
-    /// paired as solidcore takes them) guided by 3…16 `rails` (each a polyline through every
+    /// The orbecore loft through `sections` (each a plane's origin and normal with its curves,
+    /// paired as orbecore takes them) guided by 3…16 `rails` (each a polyline through every
     /// section), as its record: capped into a solid, or an open skin. Its guided edges are
-    /// certified within 10⁻⁴ of the loft's size (at least 10⁻⁶, solidcore's relative tolerance),
+    /// certified within 10⁻⁴ of the loft's size (at least 10⁻⁶, orbecore's relative tolerance),
     /// the rule the one or two rails' loft uses too; the rails pass through every section, so
     /// their points stand for the loft's.
-    pub(crate) fn railed_skin(sections: &[SkinSection], rails: &[Vec<Vec3>], fit: crate::RailFit, cap: bool) -> Result<solidcore_record::brep::Brep> {
+    pub(crate) fn railed_skin(sections: &[SkinSection], rails: &[Vec<Vec3>], fit: crate::RailFit, cap: bool) -> Result<orbecore_record::brep::Brep> {
         check_rail_count(rails.len())?;
         let rail_curves: Vec<SkinCurve> = rails
             .iter()
             .map(|r| {
                 let points: Vec<[f64; 3]> = r.iter().map(|p| [p.x, p.y, p.z]).collect();
-                solidcore_ops::sweep::railed::polyline_rail(&points).map_err(|e| KernelError::Invalid(e.to_string()))
+                orbecore_ops::sweep::railed::polyline_rail(&points).map_err(|e| KernelError::Invalid(e.to_string()))
             })
             .collect::<Result<_>>()?;
         let how = RailLoft {
@@ -2513,7 +2513,7 @@ mod imp {
             cap,
             ..RailLoft::relative(1e-4)
         };
-        let skin = solidcore_ops::sweep::railed::loft_rails(sections, &rail_curves, &how).map_err(|e| KernelError::Invalid(e.to_string()))?;
+        let skin = orbecore_ops::sweep::railed::loft_rails(sections, &rail_curves, &how).map_err(|e| KernelError::Invalid(e.to_string()))?;
         let (record, _) = skin.to_record().map_err(|e| KernelError::Invalid(e.to_string()))?;
         Ok(record)
     }
@@ -2529,9 +2529,9 @@ mod imp {
             .collect()
     }
 
-    /// The sections of a loft along three or more rails as solidcore's skin takes them: their curves
-    /// brought to one form, as the one or two rails' loft does (`unified`). Solidcore pairs the
-    /// curves by their weights, so a straight curve's weights are solidcore's to give.
+    /// The sections of a loft along three or more rails as orbecore's skin takes them: their curves
+    /// brought to one form, as the one or two rails' loft does (`unified`). Orbecore pairs the
+    /// curves by their weights, so a straight curve's weights are orbecore's to give.
     pub(crate) fn skin_sections(matched: &[crate::loft_rails::Section]) -> Result<Vec<SkinSection>> {
         let unified = crate::loft_rails::unified(matched)?;
         Ok(unified
@@ -2547,8 +2547,8 @@ mod imp {
             .collect())
     }
 
-    /// A NURBS curve with homogeneous control points as solidcore's skin takes it (x, y, z, weight).
-    fn skin_nurbs(c: &solidcraft_geom::bspline::CurveN<4>) -> SkinCurve {
+    /// A NURBS curve with homogeneous control points as orbecore's skin takes it (x, y, z, weight).
+    fn skin_nurbs(c: &orbe_geom::bspline::CurveN<4>) -> SkinCurve {
         let points = c.ctrl.iter().map(|h| [h[0] / h[3], h[1] / h[3], h[2] / h[3], h[3]]).collect();
         SkinCurve::Nurbs { degree: c.degree, points, knots: c.knots.clone() }
     }
@@ -2607,7 +2607,7 @@ mod imp {
         let c = curves(plane, pieces)?;
         let tolerance = (pitch.abs() * 1e-4).clamp(1e-6, 1e-2);
         let options =
-            solidcraft_smlib::sweeps::ScrewSweepOptions { law: (!law.is_empty()).then_some(law), join_spline_walls: continuous_flanks, tolerance };
+            orbe_smlib::sweeps::ScrewSweepOptions { law: (!law.is_empty()).then_some(law), join_spline_walls: continuous_flanks, tolerance };
         let brep =
             Brep::screw_sweep_with_options(&c, p(origin), p(axis), pitch, turns, options).map_err(|e| failed("screw sweep with a radial law", e))?;
         let body = body_of(brep, "screw sweep")?;

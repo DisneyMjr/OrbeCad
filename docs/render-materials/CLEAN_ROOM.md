@@ -2,7 +2,7 @@
 
 ## This contribution
 
-All catalog descriptions, selection criteria, preset numbers, UX flows, analytic fixtures, validation tooling and implementation plans were authored for this SolidCraft contribution from the user's requirements, general rendering and engineering principles, public specifications, scientific facts and the project's own public contracts. Their provenance identifier is `ORIGINAL-2026-10-CATALOG`.
+All catalog descriptions, selection criteria, preset numbers, UX flows, analytic fixtures, validation tooling and implementation plans were authored for this OrbeCad contribution from the user's requirements, general rendering and engineering principles, public specifications, scientific facts and the project's own public contracts. Their provenance identifier is `ORIGINAL-2026-10-CATALOG`.
 
 No material library, texture, HDR panorama, template, shader implementation, help passage, screenshot, icon, font or UI artwork was extracted from a commercial CAD or rendering product. No commercial CAD application was driven or automated. No GPL, LGPL or AGPL implementation was read, copied, linked or used as an implementation reference. Product comparison names describe the intended quality bar; they do not authorize borrowing their implementations or content.
 
@@ -10,19 +10,19 @@ The public OpenPBR surface specification was consulted for the existence and sco
 
 NASA pages were consulted for limited scientific facts. No NASA imagery, terrain file, animation, logo or texture is bundled. The procedural lunar concepts are original proposed scenes, not reconstructed NASA datasets or certified locations. A future terrain or ephemeris import requires its own source, version, rights and coordinate record.
 
-The user's original v7 SELENE model repository remains a pinned historical reference; that legacy file and its demonstration media are not bundled. The current package retains the owner-supplied improved `SELENE-showcase.solidcraft` unchanged under `assets/render/selene/source/`. [SOURCE.md](../../assets/render/selene/SOURCE.md) records its byte identity, author lineage and reviewed notices. Original rover and emblem attribution and the separate Ubuntu Font Licence 1.0 notice for modeled Ubuntu Light lettering accompany the source and must remain with its derivatives. The author's showcase branch does not separately declare a file-specific license for its additions; the source lock preserves that distinction.
+The user's original v7 SELENE model repository remains a pinned historical reference; that legacy file and its demonstration media are not bundled. The current package retains the owner-supplied improved `SELENE-showcase.orbe` unchanged under `assets/render/selene/source/`. [SOURCE.md](../../assets/render/selene/SOURCE.md) records its byte identity, author lineage and reviewed notices. Original rover and emblem attribution and the separate Ubuntu Font Licence 1.0 notice for modeled Ubuntu Light lettering accompany the source and must remain with its derivatives. The author's showcase branch does not separately declare a file-specific license for its additions; the source lock preserves that distinction.
 
 The continuation adds original numerical appearance recipes, an analytic-box swatch script, scene/role/shot specifications and native geometry and mechanism authoring tools under `assets/render/selene/`. Tangency's own public mechanism documentation and PR discussions explain the improved variant's documented behavior. Published demonstration media remain reference material and are not copied into this package. The supplied native source has its own pinned identity and retained notices; each separately named derivative must record its own hash and runtime evidence.
 
-The UI continuation uses SolidCraft's own implemented shell, UI kit, theme and accepted SVGs as its design authority. It records a read-only comparison between the fixed integration base and upstream `728f753b8094e1a54c5cc8b7e453982afa028023` in `ui-integration.json`. Original integration prose and metadata are added; no icon master, palette, acceptance hash, commercial reference or application UI implementation is copied or changed. Temporary previews of existing project icons stay outside the shipped resource package.
+The UI continuation uses OrbeCad's own implemented shell, UI kit, theme and accepted SVGs as its design authority. It records a read-only comparison between the fixed integration base and upstream `728f753b8094e1a54c5cc8b7e453982afa028023` in `ui-integration.json`. Original integration prose and metadata are added; no icon master, palette, acceptance hash, commercial reference or application UI implementation is copied or changed. Temporary previews of existing project icons stay outside the shipped resource package.
 
 ## What was inspected
 
-- SolidCraft's own `AGENTS.md`, `CONTRIBUTING.md`, architecture, render settings, render workspace, render backend and physical-material-card documentation at the pinned integration base.
-- SolidCraft's own attribution, asset validation and CI selection rules to place this contribution correctly.
-- SELENE's README, attribution, model statistics and `models/Rover-v7.solidcraft` at the pinned source revision.
+- OrbeCad's own `AGENTS.md`, `CONTRIBUTING.md`, architecture, render settings, render workspace, render backend and physical-material-card documentation at the pinned integration base.
+- OrbeCad's own attribution, asset validation and CI selection rules to place this contribution correctly.
+- SELENE's README, attribution, model statistics and `models/Rover-v7.orbe` at the pinned source revision.
 - Tangency Labs' own mechanism reference and public showcase, motion export and motion analysis discussions, identified in the prepared source lock.
-- The owner-supplied `SELENE-showcase.solidcraft`, its matching author-published Git blob, retained font notice, and official authoring-runtime identity, as recorded in the native package's source lock.
+- The owner-supplied `SELENE-showcase.orbe`, its matching author-published Git blob, retained font notice, and official authoring-runtime identity, as recorded in the native package's source lock.
 - Public scientific and specification pages identified in [SOURCES.md](SOURCES.md).
 
 The local-only `plan/` directory was absent from the isolated public checkout. This contribution neither invents its contents nor commits a replacement. The user's explicit destination is the personal render/materials fork, so this work targets that branch through a dedicated PR instead of the upstream product repository.

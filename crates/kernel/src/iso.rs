@@ -10,10 +10,10 @@
 //! box's side, where the outer loop's polygon closes. Every iso line of a closed surface is
 //! therefore one line across the box, cut where it crosses the loops.
 
-use solidcore_record::Vec3;
-use solidcore_record::brep;
-use solidcraft_geom::brep::eval::SurfaceEval;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbecore_record::brep;
+use orbe_geom::brep::eval::SurfaceEval;
+use orbe_geom::prelude::*;
 
 use crate::body::Body;
 use crate::point_path::{MAX_CURVE_POINTS, curve_path};
@@ -98,7 +98,7 @@ impl TrimSpan<'_> {
             let f = (fixed - p[held]) / (q[held] - p[held]);
             return Ok(Some(p[along] + f * (q[along] - p[along])));
         };
-        let eval = |t| solidcore_ops::pcurve::eval(curve, t).ok_or_else(|| KernelError::Invalid("iso curve: invalid trim curve".into()));
+        let eval = |t| orbecore_ops::pcurve::eval(curve, t).ok_or_else(|| KernelError::Invalid("iso curve: invalid trim curve".into()));
         for _ in 0..80 {
             let m = 0.5 * a + 0.5 * b;
             if m == a || m == b {
@@ -129,13 +129,13 @@ impl<'a> FaceTrims<'a> {
             let (mut first, mut last) = (None, None);
             for edge in edges {
                 let curve = &edge.pcurve;
-                let mut stations = solidcore_ops::pcurve::monotone_breaks(curve).map_err(|e| KernelError::Failed(format!("iso curve: {e}")))?;
+                let mut stations = orbecore_ops::pcurve::monotone_breaks(curve).map_err(|e| KernelError::Failed(format!("iso curve: {e}")))?;
                 if !edge.forward {
                     stations.reverse();
                 }
                 let mut previous = None;
                 for t in stations {
-                    let uv = solidcore_ops::pcurve::eval(curve, t).ok_or_else(|| KernelError::Invalid("iso curve: invalid trim curve".into()))?;
+                    let uv = orbecore_ops::pcurve::eval(curve, t).ok_or_else(|| KernelError::Invalid("iso curve: invalid trim curve".into()))?;
                     let end = (t, uv);
                     if let Some(start) = previous {
                         spans.push(TrimSpan { curve: Some(curve), start, end });
@@ -300,7 +300,7 @@ fn shared_extent(body: &Body, face: usize, trims: &FaceTrims) -> Result<[[f64; 2
 /// The iso curve of `surface` at `fixed` (the other parameter) as a record curve on `[a, b]` of
 /// its own parameter: the surface's own line or circle, or its B-spline row.
 fn iso_record(surface: &brep::Surface, along_u: bool, fixed: f64, (a, b): (f64, f64)) -> Result<(brep::Curve, [f64; 2])> {
-    use solidcore_record::brep::{Curve, Frame, Surface};
+    use orbecore_record::brep::{Curve, Frame, Surface};
     let v = |q: [f64; 3]| Vec3::new(q[0], q[1], q[2]);
     let d = |q: Vec3| [q.x, q.y, q.z];
     let line = |p: Vec3, q: Vec3| (Curve::Line { start: d(p), end: d(q) }, [0.0, 1.0]);
@@ -373,7 +373,7 @@ fn iso_record(surface: &brep::Surface, along_u: bool, fixed: f64, (a, b): (f64, 
 /// The row of a B-spline surface (homogeneous `net[i][j]`, i along u) at `fixed`: along u, each
 /// control point the v-column through it evaluated at `fixed` (along v, the u-row), on `[a, b]`.
 fn spline_iso(u_knots: &[f64], v_knots: &[f64], net: &[Vec<[f64; 4]>], along_u: bool, fixed: f64, a: f64, b: f64) -> Result<(brep::Curve, [f64; 2])> {
-    use solidcraft_geom::bspline::CurveN;
+    use orbe_geom::bspline::CurveN;
     let bad = || KernelError::Invalid("iso curve: the surface's B-spline does not evaluate".into());
     let (nu, nv) = (net.len(), net.first().map_or(0, Vec::len));
     if nu * nv > MAX_CURVE_POINTS || net.iter().any(|r| r.len() != nv) {

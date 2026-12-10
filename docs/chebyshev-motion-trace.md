@@ -14,12 +14,12 @@ The geometry is constructed directly from circle intersections.
 From the repository root, build the CLI and generate the editable design:
 
 ```sh
-cargo build --release -p solidcraft-cli
-target/release/solidcraft-cli run examples/chebyshev-motion-trace.json --out target/chebyshev.sc
+cargo build --release -p orbe-cli
+target/release/orbe-cli run examples/chebyshev-motion-trace.json --out target/chebyshev.sc
 ```
 
 On Windows the executable has the `.exe` extension. Open `target/chebyshev.sc`
-in SolidCraft. Open **Motion Study**, choose **Chebyshev cycle** and play it. The
+in OrbeCad. Open **Motion Study**, choose **Chebyshev cycle** and play it. The
 red tip follows the retained **Chebyshev trajectory** sketch while the blue crank
 turns through 360°. Playback reuses the trace rather than sampling it again.
 
@@ -44,7 +44,7 @@ For a repeatable CLI comparison, save this as `target/change-chebyshev.json`:
 ```
 
 ```sh
-target/release/solidcraft-cli run target/change-chebyshev.json --in target/chebyshev.sc --out target/chebyshev-length55.sc --timings
+target/release/orbe-cli run target/change-chebyshev.json --in target/chebyshev.sc --out target/chebyshev-length55.sc --timings
 ```
 
 Use `trace_sweep` and `180 deg` in that command to demonstrate the driving-range
@@ -56,7 +56,7 @@ and checks resizing, uniform scaling, the half-turn range and playback reuse.
 ## Export a demonstration
 
 Save the following as `target/animate-chebyshev.json` and run it on the generated
-design. This uses SolidCraft's renderer and motion driver to export a looping GIF:
+design. This uses OrbeCad's renderer and motion driver to export a looping GIF:
 
 ```json
 [
@@ -84,14 +84,14 @@ design. This uses SolidCraft's renderer and motion driver to export a looping GI
 ```
 
 ```sh
-target/release/solidcraft-cli run target/animate-chebyshev.json --in target/chebyshev.sc
+target/release/orbe-cli run target/animate-chebyshev.json --in target/chebyshev.sc
 ```
 
 For comparable still images, use the same camera before and after the edit:
 
 ```sh
-target/release/solidcraft-cli snapshot --in target/chebyshev.sc --out target/chebyshev-before.png --width 900 --height 650 --camera '{"target":[25,40,5],"yaw":0,"pitch":1.25,"distance":215,"fov":0}' --no-grid --no-axes
-target/release/solidcraft-cli snapshot --in target/chebyshev-length55.sc --out target/chebyshev-after.png --width 900 --height 650 --camera '{"target":[25,40,5],"yaw":0,"pitch":1.25,"distance":215,"fov":0}' --no-grid --no-axes
+target/release/orbe-cli snapshot --in target/chebyshev.sc --out target/chebyshev-before.png --width 900 --height 650 --camera '{"target":[25,40,5],"yaw":0,"pitch":1.25,"distance":215,"fov":0}' --no-grid --no-axes
+target/release/orbe-cli snapshot --in target/chebyshev-length55.sc --out target/chebyshev-after.png --width 900 --height 650 --camera '{"target":[25,40,5],"yaw":0,"pitch":1.25,"distance":215,"fov":0}' --no-grid --no-axes
 ```
 
 `--timings` reports command execution separately from process startup and file

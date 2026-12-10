@@ -20,8 +20,8 @@ pub enum Class {
     /// Binaries and build tooling: exempt from the rules.
     Exempt,
     /// Crates other front ends use too, kept extractable while they live here: they may depend
-    /// on other shared crates and on external crates (UI toolkits included) only. solidcore and
-    /// solidcore-record are git dependencies, not workspace members, so they count as external.
+    /// on other shared crates and on external crates (UI toolkits included) only. orbecore and
+    /// orbecore-record are git dependencies, not workspace members, so they count as external.
     /// Any crate may depend on a shared crate; `cargo xtask shared` builds each on its own.
     Shared,
 }
@@ -38,11 +38,11 @@ impl Class {
     }
 }
 
-/// The layering table. Names are package names without the `solidcraft-`
+/// The layering table. Names are package names without the `orbe-`
 /// prefix.
 pub const TABLE: &[(&str, Class)] = &[
     ("geom", Class::Layer(0)),
-    // the kernel interface: the trait a kernel's adapter implements (docs/design/kernel-layer.md); solidcore-record only
+    // the kernel interface: the trait a kernel's adapter implements (docs/design/kernel-layer.md); orbecore-record only
     ("kernel-api", Class::Layer(0)),
     // 3D mouse descriptors and reports (no workspace dependencies; the apps read the device)
     ("space-mouse", Class::Layer(0)),
@@ -55,9 +55,9 @@ pub const TABLE: &[(&str, Class)] = &[
     // a saved design's picture and summary for file browsers, read without the kernel (no workspace dependencies)
     ("design-preview", Class::Standalone),
     ("sketch", Class::Layer(1)),
-    // sheet development: solidcore's (solidcore-ops' develop and query) with SolidCraft's wording of its refusals
+    // sheet development: orbecore's (orbecore-ops' develop and query) with OrbeCad's wording of its refusals
     ("develop", Class::Layer(1)),
-    // the B-rep kernel, solidcore (the Rust port of NVIDIA's SMLib, ADR 0002); only the kernel uses it
+    // the B-rep kernel, orbecore (the Rust port of NVIDIA's SMLib, ADR 0002); only the kernel uses it
     ("smlib", Class::Layer(1)),
     // STEP (ISO 10303) exchange structure and geometry, no modelling backend
     ("step", Class::Layer(1)),
@@ -95,7 +95,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("ui-kit", Class::Shared),
     // the app-neutral panel placement core: panels by id, dock, floating and window placement, saved layout values (#17363)
     ("panel-layout", Class::Shared),
-    // SolidCraft's look, ready to install into the kit: icon masters and roles, code-drawn glyphs, IBM Plex faces, built-in themes
+    // OrbeCad's look, ready to install into the kit: icon masters and roles, code-drawn glyphs, IBM Plex faces, built-in themes
     ("look", Class::Shared),
     // the control channel: the per-launch token and its files, what a request still running does (#12946)
     ("control", Class::Shared),
@@ -110,11 +110,11 @@ pub const TABLE: &[(&str, Class)] = &[
     // the views of a design as plain data: kinds, the set a design keeps open, the saved form (no UI toolkit)
     ("views", Class::Shared),
     // apps and tooling
-    ("solidcraft", Class::Exempt),
+    ("orbe", Class::Exempt),
     ("cli", Class::Exempt),
     ("quicklook", Class::Exempt),
     ("web", Class::Exempt),
-    // the UI kit's component gallery (docs.solidcraft.io/kit/), desktop and browser
+    // the UI kit's component gallery (docs.orbe.io/kit/), desktop and browser
     ("ui-kit-gallery", Class::Exempt),
     ("xtask", Class::Exempt),
 ];
@@ -122,7 +122,7 @@ pub const TABLE: &[(&str, Class)] = &[
 /// Explicit orderings *within* a layer (earlier may be used by later).
 /// The viewport draws display plans the GPU crate evaluates and draws with its pipelines; the MCP
 /// server's tests draw screenshots with them. The kernel reads and writes STEP through `step`.
-/// Sketch and sheet development reach solidcore's services through the kernel, its adapter.
+/// Sketch and sheet development reach orbecore's services through the kernel, its adapter.
 pub const INTRA_LAYER_ORDER: &[&[&str]] =
     &[&["gpu", "ui-egui"], &["gpu", "mcp"], &["smlib", "kernel"], &["step", "kernel"], &["kernel", "sketch"], &["kernel", "develop"]];
 
@@ -142,7 +142,7 @@ pub const UI_CRATES: &[&str] = &["egui", "eframe", "egui-wgpu", "wgpu", "winit",
 pub const UI_MIN_LAYER: u8 = 5;
 
 pub fn short_name(pkg: &str) -> &str {
-    pkg.strip_prefix("solidcraft-").unwrap_or(pkg)
+    pkg.strip_prefix("orbe-").unwrap_or(pkg)
 }
 
 pub fn classify(pkg: &str) -> Option<Class> {
@@ -170,9 +170,9 @@ pub struct Dep {
     pub kind: DepKind,
     /// `true` if the dependency is a workspace member.
     pub workspace: bool,
-    /// `true` if the package comes from tangency-labs/solidcore (its git URL, or the vendored
-    /// `solidcore/` directory), whatever it is called.
-    pub from_solidcore: bool,
+    /// `true` if the package comes from tangency-labs/orbecore (its git URL, or the vendored
+    /// `orbecore/` directory), whatever it is called.
+    pub from_orbecore: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -219,7 +219,7 @@ pub enum Violation {
         krate: String,
         dep: String,
     },
-    PluginDependsOnSolidCraft {
+    PluginDependsOnOrbeCad {
         krate: String,
         via: String,
         dep: String,
@@ -239,7 +239,7 @@ impl std::fmt::Display for Violation {
                 write!(f, "{krate}: standalone crate must not depend on workspace crate {dep}")
             }
             Violation::TestkitAsNormalDep { krate } => {
-                write!(f, "{krate}: solidcraft-testkit may only be a dev-dependency")
+                write!(f, "{krate}: orbe-testkit may only be a dev-dependency")
             }
             Violation::UiBelowL5 { krate, dep, layer } => {
                 write!(f, "{krate} (L{layer}) depends on UI crate `{dep}`; UI toolkits are only allowed in L5+")
@@ -248,10 +248,10 @@ impl std::fmt::Display for Violation {
                 write!(f, "{krate} (L{layer}) reaches UI crate `{dep}` through {via}; UI toolkits are only allowed in L5+, directly or not")
             }
             Violation::SharedDependsOnApp { krate, dep } => {
-                write!(f, "{krate}: shared crate must depend only on other shared crates, solidcore and external crates, not workspace crate {dep}")
+                write!(f, "{krate}: shared crate must depend only on other shared crates, orbecore and external crates, not workspace crate {dep}")
             }
-            Violation::PluginDependsOnSolidCraft { krate, via, dep } => {
-                write!(f, "{krate}: plugin host reaches SolidCraft crate `{dep}` through {via}; plugin crates must be app-agnostic (RFC 0002 §6b)")
+            Violation::PluginDependsOnOrbeCad { krate, via, dep } => {
+                write!(f, "{krate}: plugin host reaches OrbeCad crate `{dep}` through {via}; plugin crates must be app-agnostic (RFC 0002 §6b)")
             }
         }
     }
@@ -320,15 +320,15 @@ fn check_with(crates: &[Crate], classify: impl Fn(&str) -> Option<Class>) -> Vec
         }
     }
     out.extend(ui_reached_below_l5(crates, &classify));
-    out.extend(plugin_reaches_solidcraft(crates));
+    out.extend(plugin_reaches_orbe(crates));
     out.sort_by_key(|v| v.to_string());
     out.dedup();
     out
 }
 
-/// Plugin contracts and runtimes must remain independent of every SolidCraft crate, including
+/// Plugin contracts and runtimes must remain independent of every OrbeCad crate, including
 /// shared crates and test dependencies. Follow workspace dependencies to catch indirect uses too.
-fn plugin_reaches_solidcraft(crates: &[Crate]) -> Vec<Violation> {
+fn plugin_reaches_orbe(crates: &[Crate]) -> Vec<Violation> {
     let by_name: std::collections::HashMap<&str, &Crate> = crates.iter().map(|c| (c.name.as_str(), c)).collect();
     let mut out = Vec::new();
     for c in crates.iter().filter(|c| matches!(c.name.as_str(), "craft-plugin" | "craft-plugin-wasm")) {
@@ -336,8 +336,8 @@ fn plugin_reaches_solidcraft(crates: &[Crate]) -> Vec<Violation> {
         while let Some(name) = todo.pop() {
             let Some(k) = by_name.get(name) else { continue };
             for d in &k.deps {
-                if d.name == "solidcraft" || d.name.starts_with("solidcraft-") {
-                    out.push(Violation::PluginDependsOnSolidCraft { krate: c.name.clone(), via: name.to_owned(), dep: d.name.clone() });
+                if d.name == "orbe" || d.name.starts_with("orbe-") {
+                    out.push(Violation::PluginDependsOnOrbeCad { krate: c.name.clone(), via: name.to_owned(), dep: d.name.clone() });
                 }
                 if d.workspace && seen.insert(d.name.as_str()) {
                     todo.push(d.name.as_str());
@@ -401,12 +401,12 @@ pub fn from_metadata(meta: &Value, root: Option<&std::path::Path>) -> Result<Vec
                 _ => DepKind::Normal,
             };
             let workspace = members.contains(&dname.as_str()) || d["path"].is_string();
-            let from_git = d["source"].as_str().is_some_and(|u| u.contains("tangency-labs/solidcore"));
+            let from_git = d["source"].as_str().is_some_and(|u| u.contains("tangency-labs/orbecore"));
             let vendored = match (root, d["path"].as_str()) {
-                (Some(r), Some(p)) => std::path::Path::new(p).strip_prefix(r).is_ok_and(|rel| rel.starts_with("solidcore")),
+                (Some(r), Some(p)) => std::path::Path::new(p).strip_prefix(r).is_ok_and(|rel| rel.starts_with("orbecore")),
                 _ => false,
             };
-            deps.push(Dep { name: dname, kind, workspace, from_solidcore: from_git || vendored });
+            deps.push(Dep { name: dname, kind, workspace, from_orbecore: from_git || vendored });
         }
         out.push(Crate { name, path, deps });
     }
@@ -414,13 +414,13 @@ pub fn from_metadata(meta: &Value, root: Option<&std::path::Path>) -> Result<Vec
     Ok(out)
 }
 
-/// The allowlist of today's direct uses of solidcore's inner crates.
-pub const SEAM_LIST: &str = "xtask/solidcore-seam.txt";
+/// The allowlist of today's direct uses of orbecore's inner crates.
+pub const SEAM_LIST: &str = "xtask/orbecore-seam.txt";
 
-/// The solidcore crates apps may use, one a line (solidcore docs/layers.md §1). After vendoring
-/// solidcore owns the list at `solidcore/public-crates.txt`; the rule reads that first and falls
+/// The orbecore crates apps may use, one a line (orbecore docs/layers.md §1). After vendoring
+/// orbecore owns the list at `orbecore/public-crates.txt`; the rule reads that first and falls
 /// back to the xtask copy, so cutover changes no code.
-pub const SEAM_PUBLIC: &[&str] = &["solidcore/public-crates.txt", "xtask/solidcore-public.txt"];
+pub const SEAM_PUBLIC: &[&str] = &["orbecore/public-crates.txt", "xtask/orbecore-public.txt"];
 
 /// The crate names in a public-crates file (`#` comments, blank lines skipped).
 pub fn parse_public(text: &str) -> Vec<String> {
@@ -441,15 +441,15 @@ pub fn read_public(root: &std::path::Path) -> Result<String, String> {
     Err(format!("none of {SEAM_PUBLIC:?} exists"))
 }
 
-/// Package names that are solidcore's, whichever way they come in. Anything else from
-/// tangency-labs/solidcore is caught by its source (`Dep::from_solidcore`).
-fn is_solidcore_name(name: &str) -> bool {
-    name == "solidcore" || name.starts_with("solidcore-") || name == "ssi" || name.starts_with("step-") || name == "nurbs-grid-mesh"
+/// Package names that are orbecore's, whichever way they come in. Anything else from
+/// tangency-labs/orbecore is caught by its source (`Dep::from_orbecore`).
+fn is_orbecore_name(name: &str) -> bool {
+    name == "orbecore" || name.starts_with("orbecore-") || name == "ssi" || name.starts_with("step-") || name == "nurbs-grid-mesh"
 }
 
-/// The seam rule: SolidCraft crosses into solidcore only through the public crates ([`SEAM_PUBLIC`]). Every other
-/// solidcore crate, in any dependency kind, must be named in `allow` (lines
-/// `crate-path -> solidcore-crate  reason`; `#` comments). The list only shrinks: a listed use
+/// The seam rule: OrbeCad crosses into orbecore only through the public crates ([`SEAM_PUBLIC`]). Every other
+/// orbecore crate, in any dependency kind, must be named in `allow` (lines
+/// `crate-path -> orbecore-crate  reason`; `#` comments). The list only shrinks: a listed use
 /// that is gone is an error too. Returns the messages, sorted.
 pub fn seam_check(crates: &[Crate], allow: &str, public: &str) -> Vec<String> {
     let public = parse_public(public);
@@ -462,13 +462,13 @@ pub fn seam_check(crates: &[Crate], allow: &str, public: &str) -> Vec<String> {
         }
         let mut it = line.splitn(2, " -> ");
         let (Some(from), Some(rest)) = (it.next(), it.next()) else {
-            errors.push(format!("{SEAM_LIST}:{}: expected `crate-path -> solidcore-crate  reason`", n + 1));
+            errors.push(format!("{SEAM_LIST}:{}: expected `crate-path -> orbecore-crate  reason`", n + 1));
             continue;
         };
         let mut parts = rest.split_whitespace();
         let (Some(to), Some(_reason)) = (parts.next(), parts.next()) else {
             errors.push(format!(
-                "{SEAM_LIST}:{}: `{line}` needs a one-line reason after the crate name, naming the solidcore issue or plan step that removes it",
+                "{SEAM_LIST}:{}: `{line}` needs a one-line reason after the crate name, naming the orbecore issue or plan step that removes it",
                 n + 1
             ));
             continue;
@@ -477,12 +477,12 @@ pub fn seam_check(crates: &[Crate], allow: &str, public: &str) -> Vec<String> {
     }
     let mut used: Vec<(String, String)> = Vec::new();
     for c in crates {
-        // After vendoring, solidcore's own crates are workspace members; their rules are its own.
-        if is_solidcore_name(&c.name) {
+        // After vendoring, orbecore's own crates are workspace members; their rules are its own.
+        if is_orbecore_name(&c.name) {
             continue;
         }
         for d in &c.deps {
-            if !(is_solidcore_name(&d.name) || d.from_solidcore) || public.contains(&d.name) {
+            if !(is_orbecore_name(&d.name) || d.from_orbecore) || public.contains(&d.name) {
                 continue;
             }
             let key = (c.path.clone(), d.name.clone());
@@ -492,7 +492,7 @@ pub fn seam_check(crates: &[Crate], allow: &str, public: &str) -> Vec<String> {
             used.push(key.clone());
             if !listed.contains(&key) {
                 errors.push(format!(
-                    "{} ({}) uses solidcore crate `{}` [{:?}]: call solidcore-ops or solidcore-tess instead (solidcore docs/layers.md; `Order` comes via solidcore_ops::Order, not solidcore-convert)",
+                    "{} ({}) uses orbecore crate `{}` [{:?}]: call orbecore-ops or orbecore-tess instead (orbecore docs/layers.md; `Order` comes via orbecore_ops::Order, not orbecore-convert)",
                     c.path, c.name, d.name, d.kind
                 ));
             }
@@ -508,22 +508,22 @@ pub fn seam_check(crates: &[Crate], allow: &str, public: &str) -> Vec<String> {
     errors
 }
 
-/// The list of crates other than the kernel adapter that still depend on solidcore crates beyond
+/// The list of crates other than the kernel adapter that still depend on orbecore crates beyond
 /// the record's data types, each with the reason and the step that removes it.
 pub const ADAPTER_LIST: &str = "xtask/kernel-adapter.txt";
 
-/// The SolidCraft crates that are solidcore's adapter to the kernel interface
-/// (docs/design/kernel-layer.md): only they may depend on solidcore crates beyond
-/// `solidcore-record`.
+/// The OrbeCad crates that are orbecore's adapter to the kernel interface
+/// (docs/design/kernel-layer.md): only they may depend on orbecore crates beyond
+/// `orbecore-record`.
 pub const ADAPTER_CRATES: &[&str] = &["crates/kernel", "crates/smlib"];
 
-/// The solidcore crate every SolidCraft crate may use: the record's data types, the body format.
-const RECORD: &str = "solidcore-record";
+/// The orbecore crate every OrbeCad crate may use: the record's data types, the body format.
+const RECORD: &str = "orbecore-record";
 
-/// The adapter rule: a SolidCraft crate reaches solidcore through the kernel adapter
-/// ([`ADAPTER_CRATES`]), taking solidcore's services from `solidcraft_kernel::services`. Any other
-/// crate's dependency, of any kind, on a solidcore crate other than [`RECORD`] must be named in
-/// `allow` (lines `crate-path -> solidcore-crate  reason`; `#` comments). The list only shrinks: a
+/// The adapter rule: a OrbeCad crate reaches orbecore through the kernel adapter
+/// ([`ADAPTER_CRATES`]), taking orbecore's services from `orbe_kernel::services`. Any other
+/// crate's dependency, of any kind, on a orbecore crate other than [`RECORD`] must be named in
+/// `allow` (lines `crate-path -> orbecore-crate  reason`; `#` comments). The list only shrinks: a
 /// listed use that is gone is an error too. Returns the messages, sorted.
 pub fn adapter_check(crates: &[Crate], allow: &str) -> Vec<String> {
     let mut errors = Vec::new();
@@ -535,7 +535,7 @@ pub fn adapter_check(crates: &[Crate], allow: &str) -> Vec<String> {
         }
         let mut it = line.splitn(2, " -> ");
         let (Some(from), Some(rest)) = (it.next(), it.next()) else {
-            errors.push(format!("{ADAPTER_LIST}:{}: expected `crate-path -> solidcore-crate  reason`", n + 1));
+            errors.push(format!("{ADAPTER_LIST}:{}: expected `crate-path -> orbecore-crate  reason`", n + 1));
             continue;
         };
         let mut parts = rest.split_whitespace();
@@ -547,11 +547,11 @@ pub fn adapter_check(crates: &[Crate], allow: &str) -> Vec<String> {
     }
     let mut used: Vec<(String, String)> = Vec::new();
     for c in crates {
-        if is_solidcore_name(&c.name) || c.path.starts_with("solidcore/") || ADAPTER_CRATES.contains(&c.path.as_str()) {
+        if is_orbecore_name(&c.name) || c.path.starts_with("orbecore/") || ADAPTER_CRATES.contains(&c.path.as_str()) {
             continue;
         }
         for d in &c.deps {
-            if !(is_solidcore_name(&d.name) || d.from_solidcore) || d.name == RECORD {
+            if !(is_orbecore_name(&d.name) || d.from_orbecore) || d.name == RECORD {
                 continue;
             }
             let key = (c.path.clone(), d.name.clone());
@@ -561,7 +561,7 @@ pub fn adapter_check(crates: &[Crate], allow: &str) -> Vec<String> {
             used.push(key.clone());
             if !listed.contains(&key) {
                 errors.push(format!(
-                    "{} ({}) uses solidcore crate `{}` [{:?}]: only the kernel adapter (crates/kernel) may; take it from solidcraft_kernel::services, or the operation from solidcraft_kernel (docs/design/kernel-layer.md)",
+                    "{} ({}) uses orbecore crate `{}` [{:?}]: only the kernel adapter (crates/kernel) may; take it from orbe_kernel::services, or the operation from orbe_kernel (docs/design/kernel-layer.md)",
                     c.path, c.name, d.name, d.kind
                 ));
             }
@@ -577,8 +577,8 @@ pub fn adapter_check(crates: &[Crate], allow: &str) -> Vec<String> {
     errors
 }
 
-/// One rule, one message: solidcore must build from its own tree alone.
-const STANDALONE_RULE: &str = "solidcore must build on its own; see solidcore/docs/layers.md";
+/// One rule, one message: orbecore must build from its own tree alone.
+const STANDALONE_RULE: &str = "orbecore must build on its own; see orbecore/docs/layers.md";
 
 /// Collapse `.` and `..` in a relative path without touching the disk. `None` when it climbs above its start.
 fn normalize_rel(path: &str) -> Option<Vec<String>> {
@@ -621,9 +621,9 @@ fn manifest_dep_entries(doc: &toml::Table) -> Vec<(String, String, toml::Value)>
     out
 }
 
-/// The standalone rule: every manifest under `solidcore/` (`manifests`: repo-relative path, text) builds from
-/// solidcore's own tree. No dependency, `[workspace.dependencies]` entry or `[patch]` may point with `path` outside
-/// `solidcore/`, and none may be a SolidCraft crate (`solidcraft-*`, also behind `package = ...`).
+/// The standalone rule: every manifest under `orbecore/` (`manifests`: repo-relative path, text) builds from
+/// orbecore's own tree. No dependency, `[workspace.dependencies]` entry or `[patch]` may point with `path` outside
+/// `orbecore/`, and none may be a OrbeCad crate (`orbe-*`, also behind `package = ...`).
 pub fn standalone_check(manifests: &[(String, String)]) -> Vec<String> {
     let mut errors = Vec::new();
     for (file, text) in manifests {
@@ -637,13 +637,13 @@ pub fn standalone_check(manifests: &[(String, String)]) -> Vec<String> {
         let dir: Vec<String> = file.rsplit_once('/').map(|(d, _)| d).and_then(normalize_rel).unwrap_or_default();
         for (what, key, spec) in manifest_dep_entries(&doc) {
             let real = spec.get("package").and_then(toml::Value::as_str).unwrap_or(&key);
-            if real.starts_with("solidcraft-") || key.starts_with("solidcraft-") {
-                errors.push(format!("{file}: {what} dependency `{key}` is a SolidCraft crate; {STANDALONE_RULE}"));
+            if real.starts_with("orbe-") || key.starts_with("orbe-") {
+                errors.push(format!("{file}: {what} dependency `{key}` is a OrbeCad crate; {STANDALONE_RULE}"));
             }
             if let Some(path) = spec.get("path").and_then(toml::Value::as_str) {
                 let joined = normalize_rel(&format!("{}/{path}", dir.join("/")));
-                if !joined.is_some_and(|p| p.first().map(String::as_str) == Some("solidcore")) {
-                    errors.push(format!("{file}: {what} dependency `{key}` has path `{path}`, which leaves solidcore/; {STANDALONE_RULE}"));
+                if !joined.is_some_and(|p| p.first().map(String::as_str) == Some("orbecore")) {
+                    errors.push(format!("{file}: {what} dependency `{key}` has path `{path}`, which leaves orbecore/; {STANDALONE_RULE}"));
                 }
             }
         }
@@ -653,9 +653,9 @@ pub fn standalone_check(manifests: &[(String, String)]) -> Vec<String> {
     errors
 }
 
-/// Every `Cargo.toml` under `root/solidcore`, as (repo-relative path, text). Skips build output and the
+/// Every `Cargo.toml` under `root/orbecore`, as (repo-relative path, text). Skips build output and the
 /// upstream checkout.
-pub fn read_solidcore_manifests(root: &std::path::Path) -> Result<Vec<(String, String)>, String> {
+pub fn read_orbecore_manifests(root: &std::path::Path) -> Result<Vec<(String, String)>, String> {
     fn walk(root: &std::path::Path, rel: &str, out: &mut Vec<(String, String)>) -> Result<(), String> {
         let dir = root.join(rel);
         let Ok(rd) = std::fs::read_dir(&dir) else { return Ok(()) };
@@ -677,7 +677,7 @@ pub fn read_solidcore_manifests(root: &std::path::Path) -> Result<Vec<(String, S
         Ok(())
     }
     let mut out = Vec::new();
-    walk(root, "solidcore", &mut out)?;
+    walk(root, "orbecore", &mut out)?;
     Ok(out)
 }
 
@@ -700,7 +700,7 @@ mod tests {
         Crate {
             name: name.into(),
             path: format!("crates/{}", short_name(name)),
-            deps: deps.iter().map(|(n, k, w)| Dep { name: (*n).into(), kind: *k, workspace: *w, from_solidcore: false }).collect(),
+            deps: deps.iter().map(|(n, k, w)| Dep { name: (*n).into(), kind: *k, workspace: *w, from_orbecore: false }).collect(),
         }
     }
     use DepKind::*;
@@ -708,35 +708,35 @@ mod tests {
     #[test]
     fn clean_downward_graph_passes() {
         let g = [
-            c("solidcraft-geom", &[("kurbo", Normal, false)]),
-            c("solidcraft-doc", &[("solidcraft-geom", Normal, true)]),
-            c("solidcraft-engine", &[("solidcraft-doc", Normal, true), ("solidcraft-testkit", Dev, true)]),
-            c("solidcraft-ui-egui", &[("solidcraft-engine", Normal, true), ("egui", Normal, false)]),
-            c("solidcraft-cli", &[("solidcraft-ui-egui", Normal, true)]),
+            c("orbe-geom", &[("kurbo", Normal, false)]),
+            c("orbe-doc", &[("orbe-geom", Normal, true)]),
+            c("orbe-engine", &[("orbe-doc", Normal, true), ("orbe-testkit", Dev, true)]),
+            c("orbe-ui-egui", &[("orbe-engine", Normal, true), ("egui", Normal, false)]),
+            c("orbe-cli", &[("orbe-ui-egui", Normal, true)]),
         ];
         assert!(check(&g).is_empty(), "{:?}", check(&g));
     }
 
     #[test]
     fn upward_dependency_flagged() {
-        let v = check(&[c("solidcraft-doc", &[("solidcraft-engine", Normal, true)])]);
+        let v = check(&[c("orbe-doc", &[("orbe-engine", Normal, true)])]);
         assert!(matches!(v[..], [Violation::Upward { from: 2, to: 4, .. }]));
     }
 
     #[test]
     fn sideways_dependency_flagged() {
-        let v = check(&[c("solidcraft-kernel", &[("solidcraft-sketch", Normal, true)])]);
+        let v = check(&[c("orbe-kernel", &[("orbe-sketch", Normal, true)])]);
         assert!(matches!(v[..], [Violation::Upward { from: 1, to: 1, .. }]));
     }
 
     #[test]
     fn self_dev_dependency_ignored() {
-        assert!(check(&[c("solidcraft-doc", &[("solidcraft-doc", Dev, true)])]).is_empty());
+        assert!(check(&[c("orbe-doc", &[("orbe-doc", Dev, true)])]).is_empty());
     }
 
     #[test]
     fn upward_dev_dependency_flagged() {
-        let v = check(&[c("solidcraft-geom", &[("solidcraft-doc", Dev, true)])]);
+        let v = check(&[c("orbe-geom", &[("orbe-doc", Dev, true)])]);
         assert!(matches!(v[..], [Violation::Upward { kind: Dev, .. }]));
     }
 
@@ -746,12 +746,12 @@ mod tests {
     fn ui_crates_reached_through_a_shared_crate_below_l5_flagged() {
         let classes = |pkg: &str| if short_name(pkg).starts_with("view") { Some(Class::Shared) } else { classify(pkg) };
         let g = [
-            c("solidcraft-engine", &[("solidcraft-doc", Normal, true), ("solidcraft-viewtest", Dev, true)]),
-            c("solidcraft-doc", &[("solidcraft-viewbase", Normal, true)]),
-            c("solidcraft-viewbase", &[("solidcraft-viewgpu", Normal, true), ("serde", Normal, false)]),
-            c("solidcraft-viewgpu", &[("wgpu", Normal, false), ("egui", Normal, false)]),
-            c("solidcraft-viewtest", &[("egui-wgpu", Normal, false)]),
-            c("solidcraft-ui-egui", &[("solidcraft-viewgpu", Normal, true)]),
+            c("orbe-engine", &[("orbe-doc", Normal, true), ("orbe-viewtest", Dev, true)]),
+            c("orbe-doc", &[("orbe-viewbase", Normal, true)]),
+            c("orbe-viewbase", &[("orbe-viewgpu", Normal, true), ("serde", Normal, false)]),
+            c("orbe-viewgpu", &[("wgpu", Normal, false), ("egui", Normal, false)]),
+            c("orbe-viewtest", &[("egui-wgpu", Normal, false)]),
+            c("orbe-ui-egui", &[("orbe-viewgpu", Normal, true)]),
         ];
         let v = check_with(&g, classes);
         let reached: Vec<(&str, &str, &str)> = v
@@ -764,62 +764,62 @@ mod tests {
         assert_eq!(
             reached,
             [
-                ("solidcraft-doc", "solidcraft-viewgpu", "egui"),
-                ("solidcraft-doc", "solidcraft-viewgpu", "wgpu"),
-                ("solidcraft-engine", "solidcraft-viewgpu", "egui"),
-                ("solidcraft-engine", "solidcraft-viewgpu", "wgpu"),
+                ("orbe-doc", "orbe-viewgpu", "egui"),
+                ("orbe-doc", "orbe-viewgpu", "wgpu"),
+                ("orbe-engine", "orbe-viewgpu", "egui"),
+                ("orbe-engine", "orbe-viewgpu", "wgpu"),
             ]
         );
-        assert!(v[0].to_string().contains("reaches UI crate `egui` through solidcraft-viewgpu"), "{}", v[0]);
-        let clean = [c("solidcraft-engine", &[("solidcraft-viewbase", Normal, true)]), c("solidcraft-viewbase", &[("serde", Normal, false)])];
+        assert!(v[0].to_string().contains("reaches UI crate `egui` through orbe-viewgpu"), "{}", v[0]);
+        let clean = [c("orbe-engine", &[("orbe-viewbase", Normal, true)]), c("orbe-viewbase", &[("serde", Normal, false)])];
         assert!(check_with(&clean, classes).is_empty());
     }
 
     #[test]
     fn ui_crates_below_l6_flagged() {
         for dep in ["egui", "eframe", "winit", "egui_kittest", "rfd", "bevy_ecs", "bevy"] {
-            let v = check(&[c("solidcraft-engine", &[(dep, Normal, false)])]);
+            let v = check(&[c("orbe-engine", &[(dep, Normal, false)])]);
             assert!(matches!(v[..], [Violation::UiBelowL5 { layer: 4, .. }]), "{dep}");
         }
-        assert!(check(&[c("solidcraft-engine", &[("egui_extras_not", Normal, false)])]).is_empty());
-        assert!(check(&[c("solidcraft-ui-egui", &[("winit", Normal, false)])]).is_empty());
+        assert!(check(&[c("orbe-engine", &[("egui_extras_not", Normal, false)])]).is_empty());
+        assert!(check(&[c("orbe-ui-egui", &[("winit", Normal, false)])]).is_empty());
     }
 
     #[test]
     fn unregistered_crate_is_error() {
-        let v = check(&[c("solidcraft-mystery", &[])]);
-        assert!(matches!(&v[..], [Violation::Unregistered { krate }] if krate == "solidcraft-mystery"));
+        let v = check(&[c("orbe-mystery", &[])]);
+        assert!(matches!(&v[..], [Violation::Unregistered { krate }] if krate == "orbe-mystery"));
         assert!(v[0].to_string().contains("register"));
     }
 
     #[test]
     fn testkit_only_as_dev_dependency() {
-        let v = check(&[c("solidcraft-doc", &[("solidcraft-testkit", Normal, true)])]);
+        let v = check(&[c("orbe-doc", &[("orbe-testkit", Normal, true)])]);
         assert!(matches!(v[..], [Violation::TestkitAsNormalDep { .. }]));
-        assert!(check(&[c("solidcraft-doc", &[("solidcraft-testkit", Dev, true)])]).is_empty());
-        assert!(check(&[c("solidcraft-testkit", &[("solidcraft-engine", Normal, true)])]).is_empty());
+        assert!(check(&[c("orbe-doc", &[("orbe-testkit", Dev, true)])]).is_empty());
+        assert!(check(&[c("orbe-testkit", &[("orbe-engine", Normal, true)])]).is_empty());
     }
 
     #[test]
     fn apps_and_xtask_exempt() {
-        for app in ["solidcraft", "solidcraft-cli", "xtask"] {
-            assert!(check(&[c(app, &[("egui", Normal, false), ("solidcraft-ui-egui", Normal, true)])]).is_empty());
+        for app in ["orbe", "orbe-cli", "xtask"] {
+            assert!(check(&[c(app, &[("egui", Normal, false), ("orbe-ui-egui", Normal, true)])]).is_empty());
         }
     }
 
     #[test]
     fn shared_crate_must_not_depend_on_layered_crates() {
-        let v = check(&[c("solidcraft-ui-registry", &[("solidcraft-engine", Normal, true)])]);
-        assert!(matches!(&v[..], [Violation::SharedDependsOnApp { krate, dep }] if krate == "solidcraft-ui-registry" && dep == "solidcraft-engine"));
+        let v = check(&[c("orbe-ui-registry", &[("orbe-engine", Normal, true)])]);
+        assert!(matches!(&v[..], [Violation::SharedDependsOnApp { krate, dep }] if krate == "orbe-ui-registry" && dep == "orbe-engine"));
         assert!(v[0].to_string().contains("shared crate must depend only on"));
-        let v = check(&[c("solidcraft-ui-registry", &[("solidcraft-geom", Build, true)])]);
+        let v = check(&[c("orbe-ui-registry", &[("orbe-geom", Build, true)])]);
         assert!(matches!(v[..], [Violation::SharedDependsOnApp { .. }]));
     }
 
     #[test]
     fn any_crate_may_use_a_shared_crate() {
-        for user in ["solidcraft-geom", "solidcraft-engine", "solidcraft-ui-egui", "solidcraft-testkit"] {
-            assert!(check(&[c(user, &[("solidcraft-ui-registry", Normal, true)])]).is_empty(), "{user}");
+        for user in ["orbe-geom", "orbe-engine", "orbe-ui-egui", "orbe-testkit"] {
+            assert!(check(&[c(user, &[("orbe-ui-registry", Normal, true)])]).is_empty(), "{user}");
         }
     }
 
@@ -827,7 +827,7 @@ mod tests {
     fn shared_crate_may_use_shared_and_external_crates() {
         let classes = |pkg: &str| if short_name(pkg) == "ui-text" { Some(Class::Shared) } else { classify(pkg) };
         for kind in [Normal, Dev, Build] {
-            let g = [c("solidcraft-ui-registry", &[("solidcraft-ui-text", kind, true), ("serde", Normal, false), ("solidcore", Normal, false)])];
+            let g = [c("orbe-ui-registry", &[("orbe-ui-text", kind, true), ("serde", Normal, false), ("orbecore", Normal, false)])];
             assert!(check_with(&g, classes).is_empty(), "{kind:?}: {:?}", check_with(&g, classes));
         }
     }
@@ -835,13 +835,13 @@ mod tests {
     #[test]
     fn shared_crate_may_use_ui_crates() {
         for dep in ["egui", "eframe", "winit", "wgpu"] {
-            assert!(check(&[c("solidcraft-ui-registry", &[(dep, Normal, false)])]).is_empty(), "{dep}");
+            assert!(check(&[c("orbe-ui-registry", &[(dep, Normal, false)])]).is_empty(), "{dep}");
         }
     }
 
     #[test]
     fn shared_crate_must_not_use_testkit_even_in_tests() {
-        let v = check(&[c("solidcraft-ui-registry", &[("solidcraft-testkit", Dev, true)])]);
+        let v = check(&[c("orbe-ui-registry", &[("orbe-testkit", Dev, true)])]);
         assert!(matches!(v[..], [Violation::SharedDependsOnApp { .. }]));
     }
 
@@ -855,16 +855,16 @@ mod tests {
     }
 
     #[test]
-    fn plugin_crates_must_not_use_any_solidcraft_crate() {
+    fn plugin_crates_must_not_use_any_orbe_crate() {
         for plugin in ["craft-plugin", "craft-plugin-wasm"] {
             for kind in [Normal, Dev, Build] {
-                // Even shared SolidCraft crates and dependencies outside the workspace are forbidden.
-                for dep in ["solidcraft-ui-text", "solidcraft-engine", "solidcraft-testkit", "solidcraft"] {
+                // Even shared OrbeCad crates and dependencies outside the workspace are forbidden.
+                for dep in ["orbe-ui-text", "orbe-engine", "orbe-testkit", "orbe"] {
                     for workspace in [true, false] {
                         let v = check(&[c(plugin, &[(dep, kind, workspace)])]);
                         assert!(
                             v.iter().any(
-                                |v| matches!(v, Violation::PluginDependsOnSolidCraft { krate, dep: found, .. } if krate == plugin && found == dep)
+                                |v| matches!(v, Violation::PluginDependsOnOrbeCad { krate, dep: found, .. } if krate == plugin && found == dep)
                             ),
                             "{plugin}: {dep} [{kind:?}], workspace={workspace}"
                         );
@@ -875,60 +875,60 @@ mod tests {
     }
 
     #[test]
-    fn plugin_crates_must_not_reach_solidcraft_indirectly() {
+    fn plugin_crates_must_not_reach_orbe_indirectly() {
         let classes = |pkg: &str| if pkg == "generic-helper" { Some(Class::Shared) } else { classify(pkg) };
         let g = [
             c("craft-plugin-wasm", &[("craft-plugin", Normal, true)]),
             c("craft-plugin", &[("generic-helper", Dev, true)]),
-            c("generic-helper", &[("solidcraft-ui-text", Build, true), ("craft-plugin", Normal, true)]),
+            c("generic-helper", &[("orbe-ui-text", Build, true), ("craft-plugin", Normal, true)]),
         ];
         let v = check_with(&g, classes);
         for plugin in ["craft-plugin", "craft-plugin-wasm"] {
-            assert!(v.iter().any(|v| matches!(v, Violation::PluginDependsOnSolidCraft { krate, via, dep } if krate == plugin && via == "generic-helper" && dep == "solidcraft-ui-text")));
+            assert!(v.iter().any(|v| matches!(v, Violation::PluginDependsOnOrbeCad { krate, via, dep } if krate == plugin && via == "generic-helper" && dep == "orbe-ui-text")));
         }
     }
 
-    const PUB: &str = "# public\nsolidcore-ops\nsolidcore-tess\nsolidcore-record\n";
+    const PUB: &str = "# public\norbecore-ops\norbecore-tess\norbecore-record\n";
 
-    fn seam_crate(dep: &str, kind: DepKind, from_solidcore: bool) -> Crate {
+    fn seam_crate(dep: &str, kind: DepKind, from_orbecore: bool) -> Crate {
         Crate {
-            name: "solidcraft-smlib".into(),
+            name: "orbe-smlib".into(),
             path: "crates/smlib".into(),
-            deps: vec![Dep { name: dep.into(), kind, workspace: false, from_solidcore }],
+            deps: vec![Dep { name: dep.into(), kind, workspace: false, from_orbecore }],
         }
     }
 
     #[test]
     fn seam_direct_kernel_use_fails() {
         for kind in [Normal, Dev, Build] {
-            let e = seam_check(&[seam_crate("solidcore", kind, true)], "", PUB);
+            let e = seam_check(&[seam_crate("orbecore", kind, true)], "", PUB);
             assert_eq!(e.len(), 1, "{kind:?}");
-            assert!(e[0].contains("crates/smlib") && e[0].contains("`solidcore`"), "{}", e[0]);
-            assert!(e[0].contains("call solidcore-ops or solidcore-tess instead (solidcore docs/layers.md") && e[0].contains("solidcore_ops::Order"));
+            assert!(e[0].contains("crates/smlib") && e[0].contains("`orbecore`"), "{}", e[0]);
+            assert!(e[0].contains("call orbecore-ops or orbecore-tess instead (orbecore docs/layers.md") && e[0].contains("orbecore_ops::Order"));
         }
-        for dep in ["solidcore-convert", "solidcore-ssi", "ssi", "step-import", "step-reader", "nurbs-grid-mesh"] {
+        for dep in ["orbecore-convert", "orbecore-ssi", "ssi", "step-import", "step-reader", "nurbs-grid-mesh"] {
             assert_eq!(seam_check(&[seam_crate(dep, Normal, false)], "", PUB).len(), 1, "{dep}");
         }
-        // a solidcore crate with a name this list does not know, found by where it comes from
+        // a orbecore crate with a name this list does not know, found by where it comes from
         assert_eq!(seam_check(&[seam_crate("brand-new-kernel-crate", Normal, true)], "", PUB).len(), 1);
     }
 
     fn app_crate(path: &str, dep: &str, kind: DepKind) -> Crate {
         Crate {
-            name: format!("solidcraft-{}", path.rsplit('/').next().unwrap_or(path)),
+            name: format!("orbe-{}", path.rsplit('/').next().unwrap_or(path)),
             path: path.into(),
-            deps: vec![Dep { name: dep.into(), kind, workspace: false, from_solidcore: true }],
+            deps: vec![Dep { name: dep.into(), kind, workspace: false, from_orbecore: true }],
         }
     }
 
     #[test]
     fn adapter_direct_ops_use_outside_the_adapter_fails() {
         for kind in [Normal, Dev, Build] {
-            for dep in ["solidcore-ops", "solidcore-tess", "solidcore-step", "solidcore-cadir", "solidcore"] {
+            for dep in ["orbecore-ops", "orbecore-tess", "orbecore-step", "orbecore-cadir", "orbecore"] {
                 let e = adapter_check(&[app_crate("crates/doc", dep, kind)], "");
                 assert_eq!(e.len(), 1, "{dep} {kind:?}");
                 assert!(
-                    e[0].contains("crates/doc") && e[0].contains(&format!("`{dep}`")) && e[0].contains("solidcraft_kernel::services"),
+                    e[0].contains("crates/doc") && e[0].contains(&format!("`{dep}`")) && e[0].contains("orbe_kernel::services"),
                     "{}",
                     e[0]
                 );
@@ -938,44 +938,44 @@ mod tests {
 
     #[test]
     fn adapter_record_and_the_adapter_itself_pass() {
-        assert!(adapter_check(&[app_crate("crates/doc", "solidcore-record", Normal)], "").is_empty());
+        assert!(adapter_check(&[app_crate("crates/doc", "orbecore-record", Normal)], "").is_empty());
         for path in ADAPTER_CRATES {
-            assert!(adapter_check(&[app_crate(path, "solidcore-ops", Normal)], "").is_empty(), "{path}");
+            assert!(adapter_check(&[app_crate(path, "orbecore-ops", Normal)], "").is_empty(), "{path}");
         }
-        assert!(adapter_check(&[app_crate("solidcore/crates/solidcore-ops", "solidcore", Normal)], "").is_empty());
+        assert!(adapter_check(&[app_crate("orbecore/crates/orbecore-ops", "orbecore", Normal)], "").is_empty());
     }
 
     #[test]
     fn adapter_listed_use_passes_and_a_gone_one_must_leave() {
-        let list = "# exceptions\ncrates/viewport -> solidcore-tess  shared display crate\n";
-        assert!(adapter_check(&[app_crate("crates/viewport", "solidcore-tess", Normal)], list).is_empty());
+        let list = "# exceptions\ncrates/viewport -> orbecore-tess  shared display crate\n";
+        assert!(adapter_check(&[app_crate("crates/viewport", "orbecore-tess", Normal)], list).is_empty());
         // listing one crate does not cover another
-        assert_eq!(adapter_check(&[app_crate("crates/viewport", "solidcore-ops", Normal)], list).len(), 2);
+        assert_eq!(adapter_check(&[app_crate("crates/viewport", "orbecore-ops", Normal)], list).len(), 2);
         let e = adapter_check(&[], list);
         assert!(e.len() == 1 && e[0].contains("no longer used"), "{e:?}");
-        let e = adapter_check(&[app_crate("crates/viewport", "solidcore-tess", Normal)], "crates/viewport -> solidcore-tess\n");
+        let e = adapter_check(&[app_crate("crates/viewport", "orbecore-tess", Normal)], "crates/viewport -> orbecore-tess\n");
         assert!(e.iter().any(|m| m.contains("needs a one-line reason")), "{e:?}");
     }
 
     #[test]
     fn seam_public_crates_pass() {
-        for dep in ["solidcore-ops", "solidcore-tess", "solidcore-record"] {
+        for dep in ["orbecore-ops", "orbecore-tess", "orbecore-record"] {
             assert!(seam_check(&[seam_crate(dep, Normal, true)], "", PUB).is_empty(), "{dep}");
         }
     }
 
     #[test]
     fn seam_allowlisted_use_passes() {
-        let list = "# today\ncrates/smlib -> solidcore  the kernel wrapper, until the switch\n";
-        assert!(seam_check(&[seam_crate("solidcore", Normal, true)], list, PUB).is_empty());
-        // listing one crate does not cover another solidcore crate
-        assert_eq!(seam_check(&[seam_crate("solidcore-convert", Normal, true)], list, PUB).len(), 2);
+        let list = "# today\ncrates/smlib -> orbecore  the kernel wrapper, until the switch\n";
+        assert!(seam_check(&[seam_crate("orbecore", Normal, true)], list, PUB).is_empty());
+        // listing one crate does not cover another orbecore crate
+        assert_eq!(seam_check(&[seam_crate("orbecore-convert", Normal, true)], list, PUB).len(), 2);
     }
 
     #[test]
     fn seam_removed_use_must_leave_the_list() {
-        let list = "crates/smlib -> solidcore  the kernel wrapper\n";
-        let e = seam_check(&[seam_crate("solidcore-ops", Normal, true)], list, PUB);
+        let list = "crates/smlib -> orbecore  the kernel wrapper\n";
+        let e = seam_check(&[seam_crate("orbecore-ops", Normal, true)], list, PUB);
         assert_eq!(e.len(), 1);
         assert!(e[0].contains("remove it from the list"), "{}", e[0]);
     }
@@ -983,59 +983,59 @@ mod tests {
     #[test]
     fn seam_public_list_is_data() {
         // a crate added to the public list passes; one left off it fails
-        let c = [seam_crate("solidcore-newthing", Normal, true)];
+        let c = [seam_crate("orbecore-newthing", Normal, true)];
         assert_eq!(seam_check(&c, "", PUB).len(), 1);
-        assert!(seam_check(&c, "", "solidcore-newthing  # ops gained it\n").is_empty());
+        assert!(seam_check(&c, "", "orbecore-newthing  # ops gained it\n").is_empty());
     }
 
     #[test]
-    fn seam_public_list_prefers_solidcore_copy() {
+    fn seam_public_list_prefers_orbecore_copy() {
         let dir = std::env::temp_dir().join(format!("seam-public-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("solidcore")).unwrap();
+        std::fs::create_dir_all(dir.join("orbecore")).unwrap();
         std::fs::create_dir_all(dir.join("xtask")).unwrap();
-        std::fs::write(dir.join("xtask/solidcore-public.txt"), "old\n").unwrap();
+        std::fs::write(dir.join("xtask/orbecore-public.txt"), "old\n").unwrap();
         assert_eq!(read_public(&dir).unwrap(), "old\n");
-        std::fs::write(dir.join("solidcore/public-crates.txt"), "new\n").unwrap();
+        std::fs::write(dir.join("orbecore/public-crates.txt"), "new\n").unwrap();
         assert_eq!(read_public(&dir).unwrap(), "new\n");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
     fn seam_list_lines_need_a_reason() {
-        let e = seam_check(&[seam_crate("solidcore", Normal, true)], "crates/smlib -> solidcore\n", PUB);
+        let e = seam_check(&[seam_crate("orbecore", Normal, true)], "crates/smlib -> orbecore\n", PUB);
         assert!(e.iter().any(|m| m.contains("needs a one-line reason")), "{e:?}");
     }
 
     #[test]
     fn seam_matches_by_package_name_not_source() {
         let meta: Value = serde_json::from_str(
-            r#"{"packages":[{"name":"solidcraft-smlib","manifest_path":"/w/crates/smlib/Cargo.toml","dependencies":[
-                {"name":"solidcore","kind":null,"path":"/w/solidcore/crates/solidcore"},
-                {"name":"solidcore-ops","kind":null,"source":"git+https://github.com/tangency-labs/solidcore?rev=abc"}]}]}"#,
+            r#"{"packages":[{"name":"orbe-smlib","manifest_path":"/w/crates/smlib/Cargo.toml","dependencies":[
+                {"name":"orbecore","kind":null,"path":"/w/orbecore/crates/orbecore"},
+                {"name":"orbecore-ops","kind":null,"source":"git+https://github.com/tangency-labs/orbecore?rev=abc"}]}]}"#,
         )
         .unwrap();
         let g = from_metadata(&meta, Some(std::path::Path::new("/w"))).unwrap();
         assert_eq!(g[0].path, "crates/smlib");
         let e = seam_check(&g, "", PUB);
         assert_eq!(e.len(), 1, "{e:?}");
-        assert!(e[0].contains("`solidcore`"));
+        assert!(e[0].contains("`orbecore`"));
     }
 
     #[test]
     fn metadata_parsing() {
         let meta: Value = serde_json::from_str(
             r#"{"packages":[
-                {"name":"solidcraft-doc","dependencies":[
-                    {"name":"solidcraft-geom","kind":null,"path":"/x/crates/geom"},
+                {"name":"orbe-doc","dependencies":[
+                    {"name":"orbe-geom","kind":null,"path":"/x/crates/geom"},
                     {"name":"serde","kind":null},
                     {"name":"proptest","kind":"dev"}]},
-                {"name":"solidcraft-geom","dependencies":[]}
+                {"name":"orbe-geom","dependencies":[]}
             ]}"#,
         )
         .unwrap();
         let g = from_metadata(&meta, None).unwrap();
         assert_eq!(g.len(), 2);
-        let doc = g.iter().find(|c| c.name == "solidcraft-doc").unwrap();
+        let doc = g.iter().find(|c| c.name == "orbe-doc").unwrap();
         assert!(doc.deps[0].workspace && !doc.deps[1].workspace);
         assert_eq!(doc.deps[2].kind, Dev);
         assert!(check(&g).is_empty());
@@ -1047,40 +1047,40 @@ mod tests {
 
     #[test]
     fn standalone_clean_manifest_passes() {
-        let m = "[package]\nname = \"solidcore-ops\"\n[dependencies]\nthiserror = \"2\"\nsolidcore = { path = \"../solidcore\" }\n[dev-dependencies]\ngoldens = { path = \"../goldens\" }\n";
-        assert!(sc("solidcore/crates/solidcore-ops/Cargo.toml", m).is_empty());
+        let m = "[package]\nname = \"orbecore-ops\"\n[dependencies]\nthiserror = \"2\"\norbecore = { path = \"../orbecore\" }\n[dev-dependencies]\ngoldens = { path = \"../goldens\" }\n";
+        assert!(sc("orbecore/crates/orbecore-ops/Cargo.toml", m).is_empty());
         let root = "[workspace]\nmembers = [\"crates/a\"]\n[workspace.dependencies]\nlocal = { path = \"crates/a\" }\n";
-        assert!(sc("solidcore/Cargo.toml", root).is_empty());
+        assert!(sc("orbecore/Cargo.toml", root).is_empty());
     }
 
     #[test]
-    fn standalone_path_outside_solidcore_fails() {
+    fn standalone_path_outside_orbecore_fails() {
         let m = "[dependencies]\ngeom = { path = \"../../../crates/geom\" }\n";
-        let e = sc("solidcore/crates/ops/Cargo.toml", m);
+        let e = sc("orbecore/crates/ops/Cargo.toml", m);
         assert_eq!(e.len(), 1, "{e:?}");
-        assert!(e[0].contains("solidcore/crates/ops/Cargo.toml") && e[0].contains("`geom`") && e[0].contains("solidcore must build on its own"));
+        assert!(e[0].contains("orbecore/crates/ops/Cargo.toml") && e[0].contains("`geom`") && e[0].contains("orbecore must build on its own"));
         // From the workspace root, one step up is already outside.
-        assert_eq!(sc("solidcore/Cargo.toml", "[workspace.dependencies]\nx = { path = \"../crates/x\" }\n").len(), 1);
+        assert_eq!(sc("orbecore/Cargo.toml", "[workspace.dependencies]\nx = { path = \"../crates/x\" }\n").len(), 1);
     }
 
     #[test]
-    fn standalone_solidcraft_crate_fails() {
-        let e = sc("solidcore/crates/ops/Cargo.toml", "[dependencies]\nsolidcraft-geom = \"0.1\"\n");
+    fn standalone_orbe_crate_fails() {
+        let e = sc("orbecore/crates/ops/Cargo.toml", "[dependencies]\norbe-geom = \"0.1\"\n");
         assert_eq!(e.len(), 1, "{e:?}");
-        assert!(e[0].contains("solidcraft-geom"));
-        let renamed = "[dependencies]\ng = { package = \"solidcraft-geom\", version = \"0.1\" }\n";
-        assert_eq!(sc("solidcore/crates/ops/Cargo.toml", renamed).len(), 1);
+        assert!(e[0].contains("orbe-geom"));
+        let renamed = "[dependencies]\ng = { package = \"orbe-geom\", version = \"0.1\" }\n";
+        assert_eq!(sc("orbecore/crates/ops/Cargo.toml", renamed).len(), 1);
     }
 
     #[test]
     fn standalone_dev_build_target_and_patch_leaks_fail() {
         let dev = "[dev-dependencies]\ngeom = { path = \"../../../crates/geom\" }\n";
-        assert_eq!(sc("solidcore/crates/ops/Cargo.toml", dev).len(), 1);
-        let build = "[build-dependencies]\nsolidcraft-testkit = { path = \"../../../crates/testkit\" }\n";
-        assert!(!sc("solidcore/crates/ops/Cargo.toml", build).is_empty());
+        assert_eq!(sc("orbecore/crates/ops/Cargo.toml", dev).len(), 1);
+        let build = "[build-dependencies]\norbe-testkit = { path = \"../../../crates/testkit\" }\n";
+        assert!(!sc("orbecore/crates/ops/Cargo.toml", build).is_empty());
         let target = "[target.'cfg(unix)'.dependencies]\ngeom = { path = \"../../../crates/geom\" }\n";
-        assert_eq!(sc("solidcore/crates/ops/Cargo.toml", target).len(), 1);
+        assert_eq!(sc("orbecore/crates/ops/Cargo.toml", target).len(), 1);
         let patch = "[patch.crates-io]\nfoo = { path = \"../crates/foo\" }\n";
-        assert_eq!(sc("solidcore/Cargo.toml", patch).len(), 1);
+        assert_eq!(sc("orbecore/Cargo.toml", patch).len(), 1);
     }
 }

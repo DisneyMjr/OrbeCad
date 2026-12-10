@@ -3,13 +3,13 @@
 //! changes nothing in it: no placement, no colour, no undo step.
 //!
 //! Each distance is the kernel's closest-point solve on the exact surfaces, edges and vertices
-//! ([`solidcraft_kernel::point_closest`]), never a tessellation, so the result does not depend on
+//! ([`orbe_kernel::point_closest`]), never a tessellation, so the result does not depend on
 //! how finely the body is drawn. A sign comes from the kernel's exact point classification
-//! ([`solidcraft_kernel::Body::classify_points`]), and only for a body that encloses a volume.
+//! ([`orbe_kernel::Body::classify_points`]), and only for a body that encloses a volume.
 
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_kernel::{Members, PointClass};
+use orbecore_record::Vec3;
+use orbe_kernel::{Members, PointClass};
 
 use super::CommandSpec;
 use crate::params::bad;
@@ -213,12 +213,12 @@ fn deviation(s: &mut Session, p: &Value) -> Result<Value> {
     let magnitude = cloud.points.bounds().map(|(lo, hi)| lo.iter().chain(hi.iter()).fold(0.0_f64, |m, v| m.max(f64::from(*v).abs()))).unwrap_or(0.0);
     let point_precision_mm = f32_precision(magnitude);
 
-    let outcomes: Vec<Outcome> = solidcraft_kernel::map_on_threads(&indices, THREADS, |&i| {
+    let outcomes: Vec<Outcome> = orbe_kernel::map_on_threads(&indices, THREADS, |&i| {
         let Some(point) = cloud.world_point(i) else { return Outcome::Failed("the point is missing from the cloud".to_string()) };
         if !(point.x.is_finite() && point.y.is_finite() && point.z.is_finite()) {
             return Outcome::Failed("the point's coordinates are not finite".to_string());
         }
-        match solidcraft_kernel::point_closest(point, body, Members::Faces(members)) {
+        match orbe_kernel::point_closest(point, body, Members::Faces(members)) {
             Ok(Some(d)) if d.distance.is_finite() && d.to.is_finite() => Outcome::Measured { distance: d.distance, point, closest: d.to },
             Ok(Some(_)) => Outcome::Failed("the kernel gave a distance that is not finite".to_string()),
             Ok(None) => Outcome::Failed("the body has no exact faces to measure against".to_string()),
@@ -346,7 +346,7 @@ mod tests {
 
     /// A binary PLY of `points` in a fresh temporary folder; its path.
     fn ply(test: &str, points: &[[f32; 3]]) -> String {
-        let dir = std::env::temp_dir().join(format!("solidcraft-pointcloud-deviation-{test}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-pointcloud-deviation-{test}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut b = format!(
             "ply\nformat binary_little_endian 1.0\nelement vertex {}\nproperty float x\nproperty float y\nproperty float z\nend_header\n",
@@ -479,7 +479,7 @@ mod tests {
     #[test]
     fn an_empty_cloud_has_no_statistics_not_zero() {
         let mut s = box_and_cloud("empty", &[[5.0, 5.0, 11.0]]);
-        s.doc_mut().point_clouds[0].points = solidcraft_doc::point_cloud::Points::new(std::sync::Arc::from(Vec::<f32>::new()));
+        s.doc_mut().point_clouds[0].points = orbe_doc::point_cloud::Points::new(std::sync::Arc::from(Vec::<f32>::new()));
         let r = s.execute("pointcloud.deviation", &json!({"cloud": "scan", "body": "Box"})).unwrap();
         assert_eq!((r["sampled"].as_u64(), r["measured"].as_u64()), (Some(0), Some(0)));
         for k in ["mean_abs_mm", "rms_mm", "max_abs_mm", "within_tolerance_fraction", "mean_signed_mm"] {

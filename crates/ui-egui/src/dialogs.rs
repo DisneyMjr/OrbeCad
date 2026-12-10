@@ -4,19 +4,19 @@
 
 use crate::ui_kit::BackingTooltipExt as _;
 use crate::ui_kit::choice_row;
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::hash::{Hash, Hasher};
 
 use egui::{RichText, vec2};
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_engine::Sel;
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::{
+use orbecore_record::Vec3;
+use orbe_engine::Sel;
+use orbe_engine::Session;
+use orbe_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::doc::{
     AxisRef, Direction, DomeShape, FeatureKind, FilletStyle, HoleKind, Operation, PatternDistance, PatternKind, PlaneRef, ProfileSel, ThinSide,
 };
-use solidcraft_engine::geom::Aabb3;
+use orbe_engine::geom::Aabb3;
 
 use crate::SolveApp;
 use crate::selection::{
@@ -25,7 +25,7 @@ use crate::selection::{
 };
 use crate::tool_modifiers::{Audit, Scope, ToolModifiers};
 use crate::viewport::Hit;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 #[path = "dialogs_auto.rs"]
 mod auto;
@@ -644,7 +644,7 @@ pub struct HoleOpts {
     pub thread_full_depth: bool,
     pub thread_depth: String,
     /// The tapped thread's hand (right or left).
-    pub hand: solidcraft_engine::doc::thread_forms::ThreadHand,
+    pub hand: orbe_engine::doc::thread_forms::ThreadHand,
     /// The tapped thread cut into the wall, not only listed.
     pub modeled: bool,
     /// A modelled tapped thread's inner end, towards the bottom: square or a fade.
@@ -675,7 +675,7 @@ impl Default for HoleOpts {
             refs: Default::default(),
             thread_full_depth: true,
             thread_depth: "10 mm".into(),
-            hand: solidcraft_engine::doc::thread_forms::ThreadHand::Right,
+            hand: orbe_engine::doc::thread_forms::ThreadHand::Right,
             modeled: false,
             ease_out: crate::dialogs_thread::Ease::default(),
             drill: None,
@@ -806,7 +806,7 @@ impl DialogComputation {
         })
     }
 
-    fn compute(self) -> Result<solidcraft_engine::ComputedCommands, String> {
+    fn compute(self) -> Result<orbe_engine::ComputedCommands, String> {
         match self.editing {
             Some(state) => self.session.compute_editor_commands(&self.cmds, &state.source, state.original),
             None => self.session.compute_commands(&self.cmds, self.marker),
@@ -815,7 +815,7 @@ impl DialogComputation {
     }
 }
 
-fn adopt_dialog(app: &mut SolveApp, mut prepared: solidcraft_engine::ComputedCommands, d: &Dialog) -> Result<(), String> {
+fn adopt_dialog(app: &mut SolveApp, mut prepared: orbe_engine::ComputedCommands, d: &Dialog) -> Result<(), String> {
     if app.file_load_holds() || app.file_picker_busy() {
         return Err("a file operation is in progress".into());
     }
@@ -840,18 +840,18 @@ fn adopt_dialog(app: &mut SolveApp, mut prepared: solidcraft_engine::ComputedCom
 
 /// A complete feature transaction, evaluated without changing the displayed session.
 pub struct Applying {
-    pub(crate) done: std::sync::mpsc::Receiver<Result<solidcraft_engine::ComputedCommands, String>>,
-    pub(crate) ready: Option<Result<solidcraft_engine::ComputedCommands, String>>,
+    pub(crate) done: std::sync::mpsc::Receiver<Result<orbe_engine::ComputedCommands, String>>,
+    pub(crate) ready: Option<Result<orbe_engine::ComputedCommands, String>>,
     pub(crate) seen: bool,
     /// When OK was pressed (ms).
     pub(crate) started: f64,
     pub(crate) cmds: Vec<(String, Value)>,
-    pub(crate) progress: std::sync::Arc<solidcraft_engine::doc::progress::Progress>,
-    pub(crate) quality: solidcraft_engine::doc::display_quality::DisplayQuality,
+    pub(crate) progress: std::sync::Arc<orbe_engine::doc::progress::Progress>,
+    pub(crate) quality: orbe_engine::doc::display_quality::DisplayQuality,
 }
 
 impl Applying {
-    fn finished(&mut self) -> Option<Result<solidcraft_engine::ComputedCommands, String>> {
+    fn finished(&mut self) -> Option<Result<orbe_engine::ComputedCommands, String>> {
         if !self.seen {
             self.seen = true;
             return None;
@@ -873,8 +873,8 @@ impl Drop for Applying {
 /// How long OK waits before displaying its computing state.
 pub const APPLY_AT_ONCE: std::time::Duration = std::time::Duration::from_millis(150);
 
-fn display_quality(app: &SolveApp) -> solidcraft_engine::doc::display_quality::DisplayQuality {
-    solidcraft_engine::doc::display_quality::DisplayQuality::parse(&app.preferences.display_quality).unwrap_or_default()
+fn display_quality(app: &SolveApp) -> orbe_engine::doc::display_quality::DisplayQuality {
+    orbe_engine::doc::display_quality::DisplayQuality::parse(&app.preferences.display_quality).unwrap_or_default()
 }
 
 /// Desktop feature dialogs evaluate the entire command and its dependent suffix once; so does
@@ -904,16 +904,16 @@ pub(crate) fn begin_applying(app: &SolveApp, d: &Dialog) -> Option<Applying> {
 #[cfg(not(target_arch = "wasm32"))]
 fn start_applying(
     cmds: Vec<(String, Value)>,
-    quality: solidcraft_engine::doc::display_quality::DisplayQuality,
+    quality: orbe_engine::doc::display_quality::DisplayQuality,
     started: f64,
     wait: std::time::Duration,
-    compute: impl FnOnce() -> Result<solidcraft_engine::ComputedCommands, String> + Send + 'static,
+    compute: impl FnOnce() -> Result<orbe_engine::ComputedCommands, String> + Send + 'static,
 ) -> Applying {
-    let progress = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
+    let progress = std::sync::Arc::new(orbe_engine::doc::progress::Progress::default());
     let watching = progress.clone();
     let (tx, rx) = std::sync::mpsc::channel();
     let worker = std::thread::Builder::new().name("apply".into()).spawn(move || {
-        let result = solidcraft_engine::doc::progress::watch(watching.clone(), || {
+        let result = orbe_engine::doc::progress::watch(watching.clone(), || {
             let prepared = compute()?;
             if watching.is_cancelled() {
                 return Err("feature computation cancelled".into());
@@ -938,12 +938,12 @@ fn start_applying(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn warm_applying(app: &SolveApp, prepared: solidcraft_engine::ComputedCommands, cmds: Vec<(String, Value)>, started: f64) -> Option<Applying> {
+fn warm_applying(app: &SolveApp, prepared: orbe_engine::ComputedCommands, cmds: Vec<(String, Value)>, started: f64) -> Option<Applying> {
     Some(start_applying(cmds, display_quality(app), started, std::time::Duration::ZERO, move || Ok(prepared)))
 }
 
 #[cfg(target_arch = "wasm32")]
-fn warm_applying(_app: &SolveApp, _prepared: solidcraft_engine::ComputedCommands, _cmds: Vec<(String, Value)>, _started: f64) -> Option<Applying> {
+fn warm_applying(_app: &SolveApp, _prepared: orbe_engine::ComputedCommands, _cmds: Vec<(String, Value)>, _started: f64) -> Option<Applying> {
     None
 }
 
@@ -1210,7 +1210,7 @@ impl Dialog {
                 vec![SelInput::new("Mesh body", BODIES, false)],
             ),
             // Plane, Axis and Point open as the method their picks call for (`dialogs_auto`).
-            _ if solidcraft_engine::cmd::is_construct_tool(id) => return auto::start(app, id),
+            _ if orbe_engine::cmd::is_construct_tool(id) => return auto::start(app, id),
             "construct.plane.midplane" => Dialog::new(
                 Kind::Midplane,
                 vec![SelInput::new("First plane", PLANES | PLANAR_FACES, false), SelInput::new("Second plane", PLANES | PLANAR_FACES, false)],
@@ -1599,7 +1599,7 @@ impl Dialog {
                         return None;
                     }
                     let curve = sketch.sketch.curves.get(sketch.sketch.curve_index(id)?)?;
-                    (curve.construction && matches!(curve.kind, solidcraft_engine::sketch::CurveKind::Line { .. })).then_some(curve)
+                    (curve.construction && matches!(curve.kind, orbe_engine::sketch::CurveKind::Line { .. })).then_some(curve)
                 });
                 if let Some(line) = lines.next()
                     && lines.next().is_none()
@@ -1906,7 +1906,7 @@ impl Dialog {
         let mut faces = Vec::new();
         for (name, points) in by_body {
             if let Some(body) = state.body(name) {
-                faces.extend(solidcraft_engine::doc::tangent_face_chain(body, &points).into_iter().map(|(index, point)| Sel::Face {
+                faces.extend(orbe_engine::doc::tangent_face_chain(body, &points).into_iter().map(|(index, point)| Sel::Face {
                     body: name.to_string(),
                     index,
                     point,
@@ -2579,7 +2579,7 @@ impl Dialog {
                 let model = st.body(body);
                 inp.items.retain(|pick| {
                     let Sel::Face { body: b, point, .. } = pick else { return true };
-                    b != body || !model.is_some_and(|m| solidcraft_engine::doc::tangent_face_chain(m, &[*point]).iter().any(|(f, _)| f == index))
+                    b != body || !model.is_some_and(|m| orbe_engine::doc::tangent_face_chain(m, &[*point]).iter().any(|(f, _)| f == index))
                 });
             }
             // A point the path holds twice is in two pairs: the other pair keeps its own.
@@ -2646,7 +2646,7 @@ fn fillet_edges(s: &Session, sel: &Sel, chain: bool) -> Vec<Sel> {
 
 /// What a pick into an input with Tangent Chain on stands for: an edge with every edge that
 /// continues it smoothly as a curve, from the model's exact edges
-/// ([`solidcraft_engine::doc::ModelBody::curve_chain`]), the pick first; anything else alone.
+/// ([`orbe_engine::doc::ModelBody::curve_chain`]), the pick first; anything else alone.
 fn curve_edges(s: &Session, sel: &Sel) -> Vec<Sel> {
     let mut out = vec![sel.clone()];
     if let Sel::Edge { body, index, .. } = sel
@@ -2668,7 +2668,7 @@ fn curve_edges(s: &Session, sel: &Sel) -> Vec<Sel> {
 const VERTEX_TOLERANCE: f64 = 1e-6;
 
 /// A picked face's edges but its seams and its smooth joins with a round, which leave nothing to fillet.
-fn face_round_edges(b: &solidcraft_engine::doc::ModelBody, face: usize) -> Vec<usize> {
+fn face_round_edges(b: &orbe_engine::doc::ModelBody, face: usize) -> Vec<usize> {
     let m = b.mesh();
     let edges: Vec<usize> = m
         .face_edges(u32::try_from(face).unwrap_or(u32::MAX))
@@ -2676,7 +2676,7 @@ fn face_round_edges(b: &solidcraft_engine::doc::ModelBody, face: usize) -> Vec<u
         .filter(|&e| !m.seams.get(e).copied().unwrap_or(false) && m.edges.get(e).is_some())
         .collect();
     let mids: Vec<Vec3> = edges.iter().map(|&e| polyline_mid(&m.edges[e])).collect();
-    match solidcraft_engine::kernel::smooth_picks(&b.body, &mids) {
+    match orbe_engine::kernel::smooth_picks(&b.body, &mids) {
         Ok(smooth) => edges.into_iter().zip(smooth).filter(|(_, s)| !s).map(|(e, _)| e).collect(),
         Err(_) => edges,
     }
@@ -2764,7 +2764,7 @@ pub(crate) fn fillet_least_setback(ctx: &egui::Context, s: &Session, items: &[Se
     let least = bodies
         .iter()
         .filter_map(|b| st.body(b))
-        .flat_map(|b| corners.iter().filter_map(|c| solidcraft_engine::doc::kernel::fillet_least_setback(&b.body, *c, radius).ok().flatten()))
+        .flat_map(|b| corners.iter().filter_map(|c| orbe_engine::doc::kernel::fillet_least_setback(&b.body, *c, radius).ok().flatten()))
         .reduce(f64::max);
     ctx.data_mut(|d| d.insert_temp(id, (key, least)));
     least
@@ -2801,7 +2801,7 @@ fn retain_profile_sketch(kind: &Kind, input: &mut SelInput, sel: &Sel) {
 /// The profiles of a sketch that aren't the island inside another profile's hole: a circle in a
 /// rectangle gives the rectangle-with-hole and the disc, and taking both would fill the hole.
 /// Loops are compared as sets of curve ids, so where a loop starts or which way it runs doesn't matter.
-fn outermost_profiles(profiles: &[solidcraft_engine::sketch::Profile]) -> impl Iterator<Item = usize> + '_ {
+fn outermost_profiles(profiles: &[orbe_engine::sketch::Profile]) -> impl Iterator<Item = usize> + '_ {
     let key = |ids: &[String]| {
         let mut v = ids.to_vec();
         v.sort();
@@ -2816,12 +2816,12 @@ fn outermost_profiles(profiles: &[solidcraft_engine::sketch::Profile]) -> impl I
 /// alone make no profile. Drawn profiles are found without the references, so they are not
 /// entries of `ss.profiles`; a profile of `ss` is taken when it lies in one of them, which also
 /// takes every piece of a drawn region that a projected edge cuts in two.
-fn drawn_profiles(ss: &solidcraft_engine::doc::SolvedSketch) -> Vec<usize> {
-    let drawn = solidcraft_engine::sketch::find_drawn_profiles(&ss.sketch);
+fn drawn_profiles(ss: &orbe_engine::doc::SolvedSketch) -> Vec<usize> {
+    let drawn = orbe_engine::sketch::find_drawn_profiles(&ss.sketch);
     if drawn.is_empty() {
         return outermost_profiles(&ss.profiles).collect();
     }
-    let outermost: Vec<&solidcraft_engine::sketch::Profile> = outermost_profiles(&drawn).filter_map(|i| drawn.get(i)).collect();
+    let outermost: Vec<&orbe_engine::sketch::Profile> = outermost_profiles(&drawn).filter_map(|i| drawn.get(i)).collect();
     ss.profiles
         .iter()
         .enumerate()
@@ -2895,16 +2895,16 @@ pub(crate) fn snaps_to_points(accept: Accept) -> bool {
 pub(crate) struct SnapPoints<'a> {
     /// Show Projected is off: no linked point is taken.
     hide_linked: bool,
-    shown: solidcraft_engine::view::SketchPointVisibility<'a>,
+    shown: orbe_engine::view::SketchPointVisibility<'a>,
 }
 
 impl<'a> SnapPoints<'a> {
-    pub(crate) fn of(sk: &'a solidcraft_engine::sketch::Sketch) -> Self {
-        Self { hide_linked: sk.view.hide_projected, shown: solidcraft_engine::view::SketchPointVisibility::new(sk) }
+    pub(crate) fn of(sk: &'a orbe_engine::sketch::Sketch) -> Self {
+        Self { hide_linked: sk.view.hide_projected, shown: orbe_engine::view::SketchPointVisibility::new(sk) }
     }
 
     /// Does a face place snap to point `p` of the sketch?
-    pub(crate) fn takes(&self, p: &solidcraft_engine::sketch::SPoint) -> bool {
+    pub(crate) fn takes(&self, p: &orbe_engine::sketch::SPoint) -> bool {
         self.shown.takes(p) && !(self.hide_linked && p.link.is_some())
     }
 }
@@ -3143,7 +3143,7 @@ mod face_snap_tests {
     /// the window on large parts), and each face is planar exactly when the mesh says so.
     #[test]
     fn hovering_cones_and_blends_for_a_sketch_plane_meshes_nothing() {
-        use solidcore_record::brep::Surface;
+        use orbecore_record::brep::Surface;
         let mut h = crate::scenario::Harness::new();
         h.app.run("solid.cylinder", json!({"base": [0, 0, 0], "radius": 10, "height": 20, "body_name": "C"})).unwrap();
         h.app.run("solid.chamfer", json!({"body": "C", "edges": [[10, 0, 20]], "distance": 2})).unwrap();
@@ -3286,7 +3286,7 @@ fn sketch_curve_edge(s: &Session, sel: &Sel) -> Option<Sel> {
             if !m.edge_pickable(index) {
                 continue;
             }
-            let pts: Vec<Vec3> = e.iter().map(|p| solidcraft_engine::doc::apply_point(&place, *p)).collect();
+            let pts: Vec<Vec3> = e.iter().map(|p| orbe_engine::doc::apply_point(&place, *p)).collect();
             let (Some(p), Some(q)) = (pts.first(), pts.last()) else { continue };
             if !((p.dist(a) < tol && q.dist(b) < tol) || (p.dist(b) < tol && q.dist(a) < tol)) {
                 continue;
@@ -3306,8 +3306,8 @@ fn sketch_curve_edge(s: &Session, sel: &Sel) -> Option<Sel> {
 /// Only a mesh body's face, or a surface of another kind, is judged by the mesh, measured once
 /// per body geometry ([`ModelBody::joint_faces`]).
 ///
-/// [`Body::planar_face`]: solidcraft_engine::kernel::Body::planar_face
-/// [`ModelBody::joint_faces`]: solidcraft_engine::doc::ModelBody::joint_faces
+/// [`Body::planar_face`]: orbe_engine::kernel::Body::planar_face
+/// [`ModelBody::joint_faces`]: orbe_engine::doc::ModelBody::joint_faces
 pub fn planar_face(s: &Session, body: &str, face: usize) -> Option<(Vec3, Vec3)> {
     let st = crate::open_meshing::session_world(s);
     let key = (body.to_string(), face);
@@ -3330,8 +3330,8 @@ pub fn planar_face(s: &Session, body: &str, face: usize) -> Option<(Vec3, Vec3)>
 }
 
 /// [`planar_face`] of one body, without the cache.
-fn face_plane(b: &solidcraft_engine::doc::ModelBody, face: usize) -> Option<(Vec3, Vec3)> {
-    use solidcore_record::brep::Surface;
+fn face_plane(b: &orbe_engine::doc::ModelBody, face: usize) -> Option<(Vec3, Vec3)> {
+    use orbecore_record::brep::Surface;
     if let Some(plane) = b.body.planar_face(face) {
         return Some((plane.origin, plane.normal()));
     }
@@ -3363,7 +3363,7 @@ fn face_plane(b: &solidcraft_engine::doc::ModelBody, face: usize) -> Option<(Vec
 /// Only New Sketch's picker asks this; the other inputs keep [`planar_face`]. A stop or re-entry
 /// of the kernel is not kept.
 ///
-/// [`Body::sketch_plane_of_face`]: solidcraft_engine::kernel::Body::sketch_plane_of_face
+/// [`Body::sketch_plane_of_face`]: orbe_engine::kernel::Body::sketch_plane_of_face
 pub(crate) fn sketch_plane_face(s: &Session, body: &str, face: usize) -> Option<(Vec3, Vec3)> {
     let st = crate::open_meshing::session_world(s);
     let key = (body.to_string(), face);
@@ -3387,23 +3387,23 @@ pub(crate) fn sketch_plane_face(s: &Session, body: &str, face: usize) -> Option<
 }
 
 /// [`sketch_plane_face`] of one body, without the cache. The outer `None` is an undecided answer.
-fn sketch_plane(b: &solidcraft_engine::doc::ModelBody, face: usize) -> Option<Option<(Vec3, Vec3)>> {
+fn sketch_plane(b: &orbe_engine::doc::ModelBody, face: usize) -> Option<Option<(Vec3, Vec3)>> {
     if b.body.is_mesh() {
         return Some(face_plane(b, face));
     }
     match b.body.sketch_plane_of_face(face) {
-        solidcraft_engine::kernel::SketchPlane::Flat(plane) => Some(Some((plane.origin, plane.normal()))),
-        solidcraft_engine::kernel::SketchPlane::NotFlat => Some(None),
-        solidcraft_engine::kernel::SketchPlane::Undecided => None,
+        orbe_engine::kernel::SketchPlane::Flat(plane) => Some(Some((plane.origin, plane.normal()))),
+        orbe_engine::kernel::SketchPlane::NotFlat => Some(None),
+        orbe_engine::kernel::SketchPlane::Undecided => None,
     }
 }
 
 /// The fillet or chamfer feature whose blend a body face is (a piece or copy of one too).
 pub fn blend_feature(s: &Session, body: &str, face: usize) -> Option<u64> {
-    use solidcraft_engine::doc::persistent_name;
+    use orbe_engine::doc::persistent_name;
     let st = crate::open_meshing::session_world(s);
     let b = st.body(body)?;
-    let names = solidcraft_engine::doc::naming::face_names(b);
+    let names = orbe_engine::doc::naming::face_names(b);
     let name = names.get(face).filter(|n| persistent_name::is_blend(n))?;
     let f = s.doc.feature(persistent_name::made_by(name)?)?;
     matches!(f.kind, FeatureKind::Fillet { .. } | FeatureKind::Chamfer { .. }).then_some(f.id)
@@ -3415,14 +3415,14 @@ thread_local! {
     /// face asks for its plane several times a frame.
     #[allow(clippy::type_complexity)]
     static FACE_PLANES: std::cell::RefCell<(
-        Option<std::sync::Arc<solidcraft_engine::doc::ModelState>>,
+        Option<std::sync::Arc<orbe_engine::doc::ModelState>>,
         std::collections::HashMap<(String, usize), Option<(Vec3, Vec3)>>,
     )> = std::cell::RefCell::new((None, std::collections::HashMap::new()));
     /// [`sketch_plane_face`]'s faces, kept apart from [`FACE_PLANES`]: the two answer a blend or
     /// revolution differently.
     #[allow(clippy::type_complexity)]
     static SKETCH_PLANES: std::cell::RefCell<(
-        Option<std::sync::Arc<solidcraft_engine::doc::ModelState>>,
+        Option<std::sync::Arc<orbe_engine::doc::ModelState>>,
         std::collections::HashMap<(String, usize), Option<(Vec3, Vec3)>>,
     )> = std::cell::RefCell::new((None, std::collections::HashMap::new()));
 }
@@ -3460,7 +3460,7 @@ pub(crate) fn combo(ui: &mut egui::Ui, id: &str, labels: &[&str], sel: &mut usiz
 }
 
 fn tr(text: &str) -> &str {
-    solidcraft_ui_text::tr_label(text)
+    orbe_ui_text::tr_label(text)
 }
 
 /// Publishes accessibility widget information for a dialog checkbox.
@@ -3611,7 +3611,7 @@ pub(crate) fn feature_of_face(s: &Session, body: &str, index: usize, p: Vec3) ->
     }) {
         return hit;
     }
-    let on_model = |st: &solidcraft_engine::doc::ModelState| {
+    let on_model = |st: &orbe_engine::doc::ModelState| {
         st.bodies.iter().any(|b| {
             let m = b.mesh();
             let bb = m.bounds();
@@ -3688,7 +3688,7 @@ fn object_type_row(d: &mut Dialog, ui: &mut egui::Ui, s: &Session) {
     let mut ty = cur;
     let choices: &[&str] = if components { &["Bodies", "Features", "Components"] } else { &["Bodies", "Features"] };
     // What the kinds are, and that a sketch is neither (#10057).
-    choice_row(ui, "Object Type", "pat_obj", &mut ty, choices).backing_on_hover_text(solidcraft_ui_text::tr("ui.pattern_object_type_tip"));
+    choice_row(ui, "Object Type", "pat_obj", &mut ty, choices).backing_on_hover_text(orbe_ui_text::tr("ui.pattern_object_type_tip"));
     if ty != cur {
         let from_bodies = cur == 0;
         inp.accept = match ty {
@@ -3951,10 +3951,10 @@ pub(crate) fn component_origin_label(s: &Session, names: crate::prefs::OriginPla
     if s.doc.find_feature(name).is_some() {
         return None;
     }
-    let (path, item) = solidcraft_engine::origins::item(name)?;
+    let (path, item) = orbe_engine::origins::item(name)?;
     let placement =
         path.iter().filter_map(|id| s.doc.occurrences.iter().find(|o| o.id == *id).map(|o| o.name.as_str())).collect::<Vec<_>>().join(" / ");
-    Some(solidcraft_ui_text::format("dialog.component_origin", &[("placement", &placement), ("item", names.label(item))]))
+    Some(orbe_ui_text::format("dialog.component_origin", &[("placement", &placement), ("item", names.label(item))]))
 }
 
 /// A picked item as its chip shows it. A round edge or face says what it stands for in `inp`:
@@ -3968,13 +3968,13 @@ pub(crate) fn selection_label(s: &Session, names: crate::prefs::OriginPlaneNames
     }
     let axis = inp.accept == selection::AXIS_PICKS && round_axis(s, item).is_some();
     let sketch_name = |id| {
-        s.doc.feature(id).map(|f| f.name.clone()).unwrap_or_else(|| solidcraft_ui_text::format("browser.sketch_name", &[("number", &id.to_string())]))
+        s.doc.feature(id).map(|f| f.name.clone()).unwrap_or_else(|| orbe_ui_text::format("browser.sketch_name", &[("number", &id.to_string())]))
     };
     // Another sketch's point (a Sphere's centre, #9403), named as Select Other names it.
     let external_point = |sketch: u64, id: &str| {
         let state = crate::open_meshing::session_world(s);
         let point = state.sketch(sketch).map_or_else(|| id.to_string(), |ss| crate::select_other::point_label(&ss.sketch, id));
-        solidcraft_ui_text::format("dialog.selection_external_point", &[("point", &point), ("sketch", &sketch_name(sketch))])
+        orbe_ui_text::format("dialog.selection_external_point", &[("point", &point), ("sketch", &sketch_name(sketch))])
     };
     match item {
         Sel::SketchCurve { id, .. } => id.clone(),
@@ -3987,13 +3987,13 @@ pub(crate) fn selection_label(s: &Session, names: crate::prefs::OriginPlaneNames
                 None => id.clone(),
             },
         },
-        Sel::SketchMidpoint { id } => solidcraft_ui_text::format("dialog.selection_midpoint", &[("id", id)]),
+        Sel::SketchMidpoint { id } => orbe_ui_text::format("dialog.selection_midpoint", &[("id", id)]),
         Sel::ExternalSketchCurve { sketch, id } => {
-            solidcraft_ui_text::format("dialog.selection_external_curve", &[("sketch", &sketch_name(*sketch)), ("id", id)])
+            orbe_ui_text::format("dialog.selection_external_curve", &[("sketch", &sketch_name(*sketch)), ("id", id)])
         }
         Sel::ExternalSketchPoint { sketch, id } | Sel::PlacedSketchPoint { sketch, id, .. } => external_point(*sketch, id),
-        Sel::SketchConstraint { id } => solidcraft_ui_text::format("dialog.selection_constraint", &[("id", id)]),
-        Sel::Profile { sketch, index } => solidcraft_ui_text::format(
+        Sel::SketchConstraint { id } => orbe_ui_text::format("dialog.selection_constraint", &[("id", id)]),
+        Sel::Profile { sketch, index } => orbe_ui_text::format(
             "dialog.selection_profile",
             &[("sketch", &sketch_name(*sketch)), ("number", &index.saturating_add(1).to_string())],
         ),
@@ -4099,23 +4099,23 @@ fn unresolved_coil_axis(d: &Dialog, s: &Session) -> bool {
 
 /// An explicit axis as its dialog holds it, in the world: the origin evaluated with the
 /// parameters (an untouched axis is restored as saved, expressions included:
-/// `solidcraft_engine::frames::to_local`). An origin that cannot be evaluated is kept as saved.
-pub(crate) fn line_axis_value(s: &Session, frame: &solidcraft_engine::doc::Mat, origin: &solidcraft_engine::doc::PointExpr, dir: Vec3) -> Value {
-    let dir_world = pt(solidcraft_engine::doc::apply_vector(frame, dir));
+/// `orbe_engine::frames::to_local`). An origin that cannot be evaluated is kept as saved.
+pub(crate) fn line_axis_value(s: &Session, frame: &orbe_engine::doc::Mat, origin: &orbe_engine::doc::PointExpr, dir: Vec3) -> Value {
+    let dir_world = pt(orbe_engine::doc::apply_vector(frame, dir));
     match s.doc.eval_point(origin) {
-        Ok(at) => json!({"origin": pt(solidcraft_engine::doc::apply_point(frame, at)), "dir": dir_world}),
+        Ok(at) => json!({"origin": pt(orbe_engine::doc::apply_point(frame, at)), "dir": dir_world}),
         Err(_) => json!({"origin": origin, "dir": dir_world}),
     }
 }
 
 /// A Coil's saved axis line in world coordinates, its origin still written as the expressions it
 /// was given so that editing another field leaves it following its parameters.
-fn coil_line_axis_value(frame: &solidcraft_engine::doc::Mat, origin: &solidcraft_engine::doc::PointExpr, dir: Vec3) -> Value {
+fn coil_line_axis_value(frame: &orbe_engine::doc::Mat, origin: &orbe_engine::doc::PointExpr, dir: Vec3) -> Value {
     let mut origin = origin.clone();
-    if !solidcraft_engine::doc::is_identity(frame) {
-        solidcraft_engine::doc::map_point_expr(frame, &mut origin);
+    if !orbe_engine::doc::is_identity(frame) {
+        orbe_engine::doc::map_point_expr(frame, &mut origin);
     }
-    json!({"origin": origin, "dir": pt(solidcraft_engine::doc::apply_vector(frame, dir))})
+    json!({"origin": origin, "dir": pt(orbe_engine::doc::apply_vector(frame, dir))})
 }
 
 fn stored_revolve_axis(kind: &Kind) -> Option<&Value> {
@@ -4182,25 +4182,25 @@ pub(crate) fn input_rows_range(d: &mut Dialog, ui: &mut egui::Ui, s: &Session, n
                                         .and_then(Value::as_u64)
                                         .and_then(|id| s.doc.feature(id))
                                         .map(|feature| feature.name.clone())
-                                        .unwrap_or_else(|| solidcraft_ui_text::tr("dialog.missing_alignment_reference").into());
+                                        .unwrap_or_else(|| orbe_ui_text::tr("dialog.missing_alignment_reference").into());
                                     reference.get("curve").and_then(Value::as_str).map_or_else(|| name.clone(), |curve| format!("{name} / {curve}"))
                                 })
                         } else if stored_reference.is_some() && matches!(d.kind, Kind::Section { .. }) {
-                            solidcraft_ui_text::tr("ui.viewport_status_section_plane").into()
+                            orbe_ui_text::tr("ui.viewport_status_section_plane").into()
                         } else if stored_reference.is_some() && matches!(d.kind, Kind::OffsetPlane { .. }) {
-                            solidcraft_ui_text::tr("sketch_panel.plane_fixed").into()
+                            orbe_ui_text::tr("sketch_panel.plane_fixed").into()
                         } else if custom_axis || stored_reference.is_some() {
-                            solidcraft_ui_text::tr("dialog.custom_axis").into()
+                            orbe_ui_text::tr("dialog.custom_axis").into()
                         } else if !inp.multi {
                             inp.items.first().map(|item| selection_label(s, names, d, inp, item)).unwrap_or_default()
                         } else {
                             let count = if i == 0 { shell_count.or(frame_rows).unwrap_or(inp.items.len()) } else { inp.items.len() };
-                            solidcraft_ui_text::format("dialog.selected_count", &[("count", &count.to_string())])
+                            orbe_ui_text::format("dialog.selected_count", &[("count", &count.to_string())])
                         },
                     )
                     .color(t.on_accent)
                 } else {
-                    RichText::new(solidcraft_ui_text::tr("dialog.select")).color(t.text)
+                    RichText::new(orbe_ui_text::tr("dialog.select")).color(t.text)
                 };
                 let selected_text = text.text().strip_prefix("↖ ").unwrap_or_else(|| text.text());
                 let prompt = if !filled && inp.label == "Edges" { tr("Select edges") } else { selected_text };
@@ -4232,7 +4232,7 @@ pub(crate) fn input_rows_range(d: &mut Dialog, ui: &mut egui::Ui, s: &Session, n
                         hint(inp).to_string()
                     }
                 } else if let Some(id) = inp.tip {
-                    solidcraft_ui_text::tr(id).to_string()
+                    orbe_ui_text::tr(id).to_string()
                 } else {
                     format!("{} (click to pick into this input)", hint(inp))
                 };
@@ -4257,7 +4257,7 @@ pub(crate) fn input_rows_range(d: &mut Dialog, ui: &mut egui::Ui, s: &Session, n
                     if inp.multi {
                         let open = crate::dialogs_frame::folds_own_rows(&d.kind, i).unwrap_or(d.listed == Some(i));
                         let at = rect.translate(vec2(-t.space_24, 0.0));
-                        let label = solidcraft_ui_text::tr_label(if open { "Hide the picked items" } else { "Show the picked items" });
+                        let label = orbe_ui_text::tr_label(if open { "Hide the picked items" } else { "Show the picked items" });
                         let arrow = crate::ui_kit::disclosure_button_at(ui, at, open, label);
                         crate::scenario::publish_handle(&format!("dialog:list_toggle:{}", inp.label), arrow.rect.center());
                         if arrow.clicked() {
@@ -4371,7 +4371,7 @@ fn pattern_values(p: &mut Value, k: &str, distance: PatternDistance, count: &str
 
 /// Solid patterns use the same source-fixed slot ordering and controls as sketch patterns.
 fn solid_pattern_alignment_row(ui: &mut egui::Ui, extra: &mut serde_json::Map<String, Value>, index: usize) {
-    use solidcraft_engine::sketch::PatternAlignment;
+    use orbe_engine::sketch::PatternAlignment;
     let (label, alignment_key, reversed_key) =
         if index == 0 { ("Alignment", "alignment", "reversed") } else { ("Alignment 2", "alignment2", "reversed2") };
     let alignment = extra.get(alignment_key).cloned().and_then(|v| serde_json::from_value::<PatternAlignment>(v).ok()).unwrap_or_default();
@@ -4424,7 +4424,7 @@ fn already_linked(error: &str) -> bool {
 /// command this dialog runs, so the sketch ended or the mode changed under it.
 fn command_disabled(app: &SolveApp, d: &Dialog, error: &str) -> bool {
     let Some(id) = d.command() else { return false };
-    let Some(spec) = solidcraft_engine::find_command(id) else { return false };
+    let Some(spec) = orbe_engine::find_command(id) else { return false };
     spec.disabled_refusal(&app.session).is_some_and(|refusal| refusal == error)
 }
 
@@ -4452,7 +4452,7 @@ fn error_rows(app: &mut SolveApp, ctx: &egui::Context, d: &mut Dialog, ui: &mut 
     // Under the fold in a short window, a new note scrolls into view once, as a refusal does.
     let note_shown_id = egui::Id::unique("sc_dialog_pick_refused_shown");
     if let Some(id) = d.pick_refused.filter(|_| d.error.is_none() && app.preview.error.is_none()) {
-        let note = crate::ui_kit::text(ui, solidcraft_ui_text::tr(id), crate::ui_kit::Text::Hint("pick_refused"));
+        let note = crate::ui_kit::text(ui, orbe_ui_text::tr(id), crate::ui_kit::Text::Hint("pick_refused"));
         crate::scenario::publish_rect("dialog:pick_refused", note.rect);
         if ui.data(|m| m.get_temp::<&'static str>(note_shown_id)) != Some(id) {
             ui.scroll_to_rect(note.rect, None);
@@ -4482,15 +4482,15 @@ fn error_rows(app: &mut SolveApp, ctx: &egui::Context, d: &mut Dialog, ui: &mut 
             ui.vertical(|ui| {
                 crate::ui_kit::text(ui, &crate::refused_part::message(&part, operation.as_deref()), crate::ui_kit::Text::Report("error", true));
                 ui.horizontal(|ui| {
-                    let ready = solidcraft_engine::find_command(crate::refused_part::REPAIR).map(|c| c.info(&app.session));
+                    let ready = orbe_engine::find_command(crate::refused_part::REPAIR).map(|c| c.info(&app.session));
                     let enabled = ready.as_ref().is_some_and(|i| i.enabled);
-                    let repair = crate::ui_kit::button(ui, solidcraft_ui_text::tr("refused.repair"), crate::ui_kit::Button::Enabled(enabled));
+                    let repair = crate::ui_kit::button(ui, orbe_ui_text::tr("refused.repair"), crate::ui_kit::Button::Enabled(enabled));
                     crate::scenario::publish_handle("dialog:repair_part", repair.rect.center());
                     if repair.clicked() {
                         crate::refused_part::repair(app, &part.body);
                     }
                     if part.face.is_some() {
-                        let show = crate::ui_kit::button(ui, solidcraft_ui_text::tr("refused.show_face"), crate::ui_kit::Button::Normal);
+                        let show = crate::ui_kit::button(ui, orbe_ui_text::tr("refused.show_face"), crate::ui_kit::Button::Normal);
                         crate::scenario::publish_handle("dialog:show_face", show.rect.center());
                         if show.clicked() {
                             crate::refused_part::show_face(app, &part);
@@ -4585,10 +4585,10 @@ pub(crate) fn fillet_plain_error(error: &str, setback_in_field: bool) -> Option<
         return Some(FilletRefusal::InField);
     }
     // A setback too short for its corner's patch: the least that builds, as the kernel names it
-    if let Some((_, rest)) = error.split_once(solidcraft_engine::kernel::SETBACK_AT_LEAST)
+    if let Some((_, rest)) = error.split_once(orbe_engine::kernel::SETBACK_AT_LEAST)
         && let Some(least) = rest.split_once(" mm").map(|(n, _)| n.trim()).filter(|n| n.parse::<f64>().is_ok())
     {
-        return Some(FilletRefusal::Plain(solidcraft_ui_text::format("ui.fillet_error_setback_short", &[("least", &format!("{least} mm"))])));
+        return Some(FilletRefusal::Plain(orbe_ui_text::format("ui.fillet_error_setback_short", &[("least", &format!("{least} mm"))])));
     }
     let too_large = error.contains("larger than the faces beside its edges allow");
     // The kernel tried smaller radii down to its least and none built: no radius is the cause, so
@@ -4631,7 +4631,7 @@ fn reveal_refusal(on_ok: bool, typing: bool, shown: Option<&str>, error: &str) -
 /// message is in the catalogs.
 fn shown_error(error: &str) -> String {
     let msg = error.strip_prefix("invalid parameters for `").and_then(|rest| rest.split_once("`: ")).map_or(error, |(_, msg)| msg);
-    crate::i18n::tr_diagnostic(solidcraft_ui_text::tr_label(msg))
+    crate::i18n::tr_diagnostic(orbe_ui_text::tr_label(msg))
 }
 
 /// Find the Boundary Fill cells again when the tool bodies changed (keeping the choices of
@@ -4658,16 +4658,16 @@ fn update_fill_cells(app: &SolveApp, d: &mut Dialog) {
 /// The cells a set of tool bodies makes: each region inside some of them and outside the rest,
 /// as a point inside it and which tools hold it. Found by sampling a grid over the tools.
 pub(crate) fn fill_cells(
-    st: &solidcraft_engine::doc::ModelState,
+    st: &orbe_engine::doc::ModelState,
     tools: &[String],
-    planes: &[(String, solidcore_record::Plane)],
+    planes: &[(String, orbecore_record::Plane)],
 ) -> Vec<(Vec3, String)> {
     let bodies: Vec<_> = tools.iter().filter_map(|n| st.body(n).map(|b| (n.clone(), b.mesh()))).take(16).collect();
     if bodies.is_empty() {
         return Vec::new();
     }
     let indexes: Vec<_> = bodies.iter().map(|(_, m)| m.inside_index()).collect();
-    let bb = bodies.iter().fold(solidcraft_engine::geom::Aabb3::EMPTY, |b, (_, m)| b.union(&m.bounds()));
+    let bb = bodies.iter().fold(orbe_engine::geom::Aabb3::EMPTY, |b, (_, m)| b.union(&m.bounds()));
     let n = 20;
     if !planes.is_empty() {
         let names: Vec<&str> = bodies.iter().map(|(name, _)| name.as_str()).collect();
@@ -4715,7 +4715,7 @@ fn takes_only_bodies(i: &SelInput) -> bool {
 }
 
 /// The origin and construction planes among the Boundary Fill tools, by name, as they lie.
-fn fill_planes(s: &Session, tools: &[Sel]) -> Vec<(String, solidcore_record::Plane)> {
+fn fill_planes(s: &Session, tools: &[Sel]) -> Vec<(String, orbecore_record::Plane)> {
     tools
         .iter()
         .filter_map(|t| match t {
@@ -4732,7 +4732,7 @@ pub(crate) fn fill_plane_names(tools: &[Sel]) -> Vec<String> {
 }
 
 /// Which tools hold a point (the low bits) and which side of each plane it is on (from bit 16).
-fn fill_signature(indexes: &[solidcraft_engine::geom::InsideIndex<'_>], planes: &[(String, solidcore_record::Plane)], p: Vec3) -> u32 {
+fn fill_signature(indexes: &[orbe_engine::geom::InsideIndex<'_>], planes: &[(String, orbecore_record::Plane)], p: Vec3) -> u32 {
     let held = indexes.iter().enumerate().fold(0u32, |acc, (t, ix)| if ix.contains(p) { acc | (1 << t) } else { acc });
     planes.iter().enumerate().fold(held, |acc, (t, (_, pl))| if pl.height(p) > 0.0 { acc | (1 << (16 + t)) } else { acc })
 }
@@ -4741,9 +4741,9 @@ fn fill_signature(indexes: &[solidcraft_engine::geom::InsideIndex<'_>], planes: 
 /// (the tools that hold it and its side of each plane), the nearest of those to the point. A point
 /// in no found cell takes the nearest cell.
 pub(crate) fn fill_cells_holding(
-    st: &solidcraft_engine::doc::ModelState,
+    st: &orbe_engine::doc::ModelState,
     tools: &[String],
-    planes: &[(String, solidcore_record::Plane)],
+    planes: &[(String, orbecore_record::Plane)],
     stored: &[Vec3],
     found: &[(Vec3, String)],
 ) -> Vec<String> {
@@ -4773,9 +4773,9 @@ pub(crate) fn fill_cells_holding(
 /// (the tools and planes close it off).
 fn fill_cells_between(
     names: &[&str],
-    indexes: &[solidcraft_engine::geom::InsideIndex<'_>],
+    indexes: &[orbe_engine::geom::InsideIndex<'_>],
     bb: &Aabb3,
-    planes: &[(String, solidcore_record::Plane)],
+    planes: &[(String, orbecore_record::Plane)],
     n: usize,
 ) -> Vec<(Vec3, String)> {
     let at = |i: usize, lo: f64, hi: f64| lo + (hi - lo) * (i as f64 + 0.5) / n as f64;
@@ -4980,7 +4980,7 @@ fn auto_operation(app: &SolveApp, d: &mut Dialog) {
     }
     // Showing or hiding a body changes what the extrude meets: the latch was decided among the
     // bodies shown before (#9919).
-    let shown = solidcraft_engine::shown_scope(&app.session);
+    let shown = orbe_engine::shown_scope(&app.session);
     if let Kind::Extrude { smart, .. } = &mut d.kind
         && smart.shown != shown
     {
@@ -4989,7 +4989,7 @@ fn auto_operation(app: &SolveApp, d: &mut Dialog) {
     }
     // To an object, the extrude goes to it on whichever side it is: that is the side (#1633).
     if params.get("to").is_some()
-        && let Some(reach) = solidcraft_engine::extrude_reach(&app.session, &params)
+        && let Some(reach) = orbe_engine::extrude_reach(&app.session, &params)
     {
         side = crate::smart_extrude::side(reach, 0);
     }
@@ -5019,7 +5019,7 @@ fn auto_operation(app: &SolveApp, d: &mut Dialog) {
             None => {
                 #[cfg(test)]
                 AUTO_OPERATION_ASKED.with(|n| n.set(n.get() + 1));
-                let op = solidcraft_engine::auto_operation(&app.session, &params).ok().flatten();
+                let op = orbe_engine::auto_operation(&app.session, &params).ok().flatten();
                 if let Kind::Extrude { smart, .. } = &mut d.kind {
                     smart.auto = Some((key, op));
                 }
@@ -5044,7 +5044,7 @@ fn point_cut_into_body(app: &SolveApp, d: &mut Dialog) {
     }
     let cuts = |d: &Dialog| {
         let params = dialog_commands(app, d).ok().and_then(|c| c.into_iter().next()).map(|(_, p)| p)?;
-        solidcraft_engine::auto_operation(&app.session, &params).ok().flatten()
+        orbe_engine::auto_operation(&app.session, &params).ok().flatten()
     };
     if cuts(d) == Some("cut") {
         return;
@@ -5060,7 +5060,7 @@ fn point_cut_into_body(app: &SolveApp, d: &mut Dialog) {
     }
 }
 
-/// What [`solidcraft_engine::auto_operation`] depends on besides its parameters: the design
+/// What [`orbe_engine::auto_operation`] depends on besides its parameters: the design
 /// (its revision counts every change, shown bodies too), which design it is, and the active
 /// component the extrude goes into.
 fn auto_operation_key(app: &SolveApp, params: &Value) -> u64 {
@@ -5129,7 +5129,7 @@ pub(crate) fn sync_feature_edit(app: &mut SolveApp) {
         | FeatureKind::SheetBase { sketch, .. }
         | FeatureKind::SheetContour { sketch, .. }
         | FeatureKind::SheetTab { sketch, .. }
-        | FeatureKind::Hole { points: Some(solidcraft_engine::doc::SketchPoints { sketch, single: false, .. }), .. } => Some(**sketch),
+        | FeatureKind::Hole { points: Some(orbe_engine::doc::SketchPoints { sketch, single: false, .. }), .. } => Some(**sketch),
         _ => None,
     });
     let started_from = app.dialog.as_ref().and_then(|d| d.started_from_sketch).filter(|&id| app.session.doc.feature(id).is_some());
@@ -5217,7 +5217,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     }
     crate::sketch_text::sync_path(&mut d);
     auto::sync(app, &mut d);
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = orbe_ui_text::scope(&app.preferences.language);
     if let Kind::TextMove(k) = &d.kind
         && !crate::sketch_text_move::valid(app, k)
     {
@@ -5273,7 +5273,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let raw_title = title_of(&d);
     let translated_title = tr(raw_title);
     let heading = if d.editing.is_some() {
-        solidcraft_ui_text::format("dialog.edit_title", &[("title", translated_title)])
+        orbe_ui_text::format("dialog.edit_title", &[("title", translated_title)])
     } else {
         translated_title.to_string()
     };
@@ -5355,9 +5355,9 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
             painted = ui.is_visible() && !ui.is_sizing_pass();
             // A Press Pull's extrude shows the Press Pull command, not Extrude (#11705).
             let spec = if press_pull_extrude(&d) {
-                solidcraft_engine::find_command("solid.press_pull")
+                orbe_engine::find_command("solid.press_pull")
             } else {
-                dense::command(&d.kind).and_then(solidcraft_engine::find_command)
+                dense::command(&d.kind).and_then(orbe_engine::find_command)
             };
             let icon = spec.as_ref().map_or("", |s| s.icon);
             let label = spec.as_ref().map_or(heading.as_str(), |s| tr(s.label));
@@ -5387,7 +5387,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                 }
                 let text = app.applying.as_ref().map(|job| {
                     let seconds = ((crate::now_ms() - job.started) / 1000.0).floor().max(0.0);
-                    solidcraft_ui_text::format("dialog.computing", &[("seconds", &format!("{seconds:.0}"))])
+                    orbe_ui_text::format("dialog.computing", &[("seconds", &format!("{seconds:.0}"))])
                 });
                 crate::ui_kit::ComputeStatus { text, busy: app.applying.is_some() || app.preview.busy, applying: app.applying.is_some() }
             };
@@ -5597,7 +5597,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let finished = if cancel { None } else { app.applying.as_mut().and_then(Applying::finished) };
     // Preferences received after this frame's renderer setup take effect next frame.
     // Keep the result ready until the viewport will consume the prepared quality.
-    let finished = if finished.is_some() && solidcraft_engine::doc::display_quality::current() != display_quality(app) {
+    let finished = if finished.is_some() && orbe_engine::doc::display_quality::current() != display_quality(app) {
         if let Some(job) = app.applying.as_mut() {
             job.ready = finished;
         }
@@ -5994,7 +5994,7 @@ pub(crate) fn right_click(app: &mut SolveApp) {
 
 /// The hint a right-click shows while `input` is empty and needed.
 fn pick_first(input: &SelInput) -> String {
-    solidcraft_ui_text::format("dialog.right_click_pick", &[("input", tr(input.label))])
+    orbe_ui_text::format("dialog.right_click_pick", &[("input", tr(input.label))])
 }
 
 /// Close the dialog without applying it (Esc, Cancel). An edit puts the timeline marker back.
@@ -6177,7 +6177,7 @@ fn set_extrude_targets(inputs: &mut Vec<SelInput>, active: &mut usize, extra: &m
 
 /// The plane an extrude's picked profiles lie in: the first pick's sketch plane (a profile's or a
 /// thin extrude's curve's), or its planar face.
-fn profile_plane(s: &Session, first: &Sel) -> Option<solidcore_record::Plane> {
+fn profile_plane(s: &Session, first: &Sel) -> Option<orbecore_record::Plane> {
     let st = crate::open_meshing::session_world(s);
     match first {
         Sel::Profile { sketch, .. } => st.sketch(*sketch).map(|ss| ss.plane),
@@ -6190,7 +6190,7 @@ fn profile_plane(s: &Session, first: &Sel) -> Option<solidcore_record::Plane> {
 
 /// Is a pick an object to extrude to from profiles in `reference` (not one more profile)? A face
 /// is unless it is planar and in that plane; a vertex or a place is unless it lies in it.
-fn object_target(s: &Session, reference: &solidcore_record::Plane, sel: &Sel) -> bool {
+fn object_target(s: &Session, reference: &orbecore_record::Plane, sel: &Sel) -> bool {
     const TOLERANCE: f64 = 1e-6;
     match sel {
         Sel::Face { body, index, .. } => {
@@ -6401,7 +6401,7 @@ pub(crate) fn stored_length(s: &Session, e: &str) -> String {
 /// bare number inside an expression is, so it shows with that unit written out. Any other radius
 /// shows as stored, on Radius.
 fn round_size(s: &Session, radius: &str) -> (&'static str, String) {
-    use solidcraft_engine::doc::expr::is_bare_number;
+    use orbe_engine::doc::expr::is_bare_number;
     match crate::length_input::diameter_of(radius) {
         Some(diameter) if is_bare_number(diameter) => ("diameter", crate::length_input::default(&s.doc, diameter)),
         Some(diameter) => ("diameter", diameter.to_string()),
@@ -6419,7 +6419,7 @@ pub(crate) fn shown_expr(e: &str, kind: ValueKind) -> String {
         ValueKind::Angle => "deg",
         _ => return e.to_string(),
     };
-    if solidcraft_engine::doc::expr::is_bare_number(e) { format!("{} {unit}", e.trim()) } else { e.to_string() }
+    if orbe_engine::doc::expr::is_bare_number(e) { format!("{} {unit}", e.trim()) } else { e.to_string() }
 }
 
 fn hole_defaults(s: &Session) -> Kind {
@@ -6497,23 +6497,23 @@ fn shown_origin_plane(app: &SolveApp, name: &str) -> Option<Value> {
     // A construction feature named exactly like a datum item keeps its precedence, the order every
     // other resolver pins: the datum branch only runs when no feature carries the name.
     if app.session.doc.find_feature(name).is_none()
-        && let Some((path, item)) = solidcraft_engine::origins::item(name)
+        && let Some((path, item)) = orbe_engine::origins::item(name)
     {
         let active = app.session.active_occurrence_path.clone().unwrap_or_else(|| app.session.doc.first_path(app.session.active_component));
         if path == active {
             return Some(json!(item));
         }
     }
-    let p = solidcore_record::Plane::named(name)?;
-    if app.session.doc.find_feature(name).is_some() || solidcraft_engine::doc::is_identity(&app.session.active_component_frame()) {
+    let p = orbecore_record::Plane::named(name)?;
+    if app.session.doc.find_feature(name).is_some() || orbe_engine::doc::is_identity(&app.session.active_component_frame()) {
         return None;
     }
     Some(json!({"origin": [0.0, 0.0, 0.0], "x_dir": pt(p.x), "y_dir": pt(p.y)}))
 }
 
 /// The world plane of an origin plane or a construction plane by name, where it is shown.
-pub(crate) fn plane_by_name(s: &Session, name: &str) -> Option<solidcore_record::Plane> {
-    if let Some(p) = solidcore_record::Plane::named(name) {
+pub(crate) fn plane_by_name(s: &Session, name: &str) -> Option<orbecore_record::Plane> {
+    if let Some(p) = orbecore_record::Plane::named(name) {
         return Some(p);
     }
     let st = crate::open_meshing::session_world(s);
@@ -6521,12 +6521,12 @@ pub(crate) fn plane_by_name(s: &Session, name: &str) -> Option<solidcore_record:
         .iter()
         .find(|c| c.name == name)
         .and_then(|c| match &c.geom {
-            solidcraft_engine::doc::construct::ConstructGeom::Plane(pl) => Some(*pl),
+            orbe_engine::doc::construct::ConstructGeom::Plane(pl) => Some(*pl),
             _ => None,
         })
         // With occurrences the world state leaves construction geometry out; the viewport's
         // planes are evaluated in place.
-        .or_else(|| solidcraft_engine::view::construction_planes(s).into_iter().find(|(_, n, _)| n == name).map(|(_, _, pl)| pl))
+        .or_else(|| orbe_engine::view::construction_planes(s).into_iter().find(|(_, n, _)| n == name).map(|(_, _, pl)| pl))
         // A component origin item key (`o:2/origin/XY`) last: a feature of the same name wins —
         // the lookup case-insensitive, as `find_feature` answers, so a case-only spelling of a
         // feature's name is still the feature's (#7313 review) — and a datum follows the
@@ -6554,7 +6554,7 @@ fn look_at_sketch_from(app: &mut SolveApp, again: bool) {
         if again {
             let bounds = ss.sketch.bounds().map(|(lo, hi)| {
                 let mut bounds = Aabb3::default();
-                for point in [lo, hi, solidcore_record::Vec2::new(lo.x, hi.y), solidcore_record::Vec2::new(hi.x, lo.y)] {
+                for point in [lo, hi, orbecore_record::Vec2::new(lo.x, hi.y), orbecore_record::Vec2::new(hi.x, lo.y)] {
                     bounds.add(ss.plane.to_world(point));
                 }
                 bounds
@@ -6577,7 +6577,7 @@ fn look_at_sketch_from(app: &mut SolveApp, again: bool) {
 /// be (#9029). Facing the plane alone left a sketch on a turned component tilted on screen.
 /// Along world up/down, yaw turns the image (roll stays 0, as Top/Bottom views do); elsewhere
 /// roll squares the axes.
-pub(crate) fn square_sketch_axes(mut cam: solidcraft_viewport::Camera, sketch_x: Vec3, sketch_y: Vec3) -> solidcraft_viewport::Camera {
+pub(crate) fn square_sketch_axes(mut cam: orbe_viewport::Camera, sketch_x: Vec3, sketch_y: Vec3) -> orbe_viewport::Camera {
     let b = cam.back();
     let in_view = |v: Vec3| v - b * v.dot(b);
     let Some(mut x) = in_view(sketch_x).normalized() else {
@@ -6609,17 +6609,17 @@ pub(crate) fn square_sketch_axes(mut cam: solidcraft_viewport::Camera, sketch_x:
 /// zoomed out when that would not fit in the view; it never zooms in, so a zoom the user chose
 /// stays. A sketch without geometry keeps its plane's origin. Centring on the origin alone left a
 /// sketch drawn away from it (a part placed far from the origin, as imports often are) out of view.
-pub(crate) fn onto_sketch(mut to: solidcraft_viewport::Camera, ss: &solidcraft_engine::doc::SolvedSketch) -> solidcraft_viewport::Camera {
+pub(crate) fn onto_sketch(mut to: orbe_viewport::Camera, ss: &orbe_engine::doc::SolvedSketch) -> orbe_viewport::Camera {
     let Some((lo, hi)) = ss.sketch.bounds() else {
         to.target = ss.plane.origin;
         return to;
     };
     let mut b = Aabb3::default();
-    for p in [lo, hi, solidcore_record::Vec2::new(lo.x, hi.y), solidcore_record::Vec2::new(hi.x, lo.y)] {
+    for p in [lo, hi, orbecore_record::Vec2::new(lo.x, hi.y), orbecore_record::Vec2::new(hi.x, lo.y)] {
         b.add(ss.plane.to_world(p));
     }
     let keep = to.distance;
-    to.fit(&solidcraft_engine::render::view_bounds(&b));
+    to.fit(&orbe_engine::render::view_bounds(&b));
     if keep.is_finite() && keep > to.distance {
         to.distance = keep;
     }
@@ -6816,15 +6816,15 @@ fn link_status(app: &SolveApp, cmd: &str, reply: &Value) -> Option<String> {
         None if curves.is_empty() => points.len(),
         None => 0,
     };
-    let command = solidcraft_ui_text::tr(if cmd == "sketch.intersect" { "ui.intersect" } else { "ui.project" });
-    let counted = |id: &str, n: usize| solidcraft_ui_text::format(id, &[("command", command), ("count", &n.to_string())]);
+    let command = orbe_ui_text::tr(if cmd == "sketch.intersect" { "ui.intersect" } else { "ui.project" });
+    let counted = |id: &str, n: usize| orbe_ui_text::format(id, &[("command", command), ("count", &n.to_string())]);
     let mut text = match (curves.len(), lone) {
         (0, 0) => return None,
         (1, 0) => counted("ui.sketch_links_added_curve", 1),
         (n, 0) => counted("ui.sketch_links_added_curves", n),
         (0, 1) => counted("ui.sketch_links_added_point", 1),
         (0, n) => counted("ui.sketch_links_added_points", n),
-        (c, p) => solidcraft_ui_text::format(
+        (c, p) => orbe_ui_text::format(
             "ui.sketch_links_added_curves_and_points",
             &[
                 ("command", command),
@@ -6836,7 +6836,7 @@ fn link_status(app: &SolveApp, cmd: &str, reply: &Value) -> Option<String> {
     let linked = links.iter().any(|l| l.get("link").is_some_and(|l| !l.is_null()));
     if linked && sketch.is_some_and(|sk| sk.view.hide_projected) {
         text.push(' ');
-        text.push_str(&solidcraft_ui_text::format("ui.sketch_links_hidden", &[("option", solidcraft_ui_text::tr("ui.show_projected_geometries"))]));
+        text.push_str(&orbe_ui_text::format("ui.sketch_links_hidden", &[("option", orbe_ui_text::tr("ui.show_projected_geometries"))]));
     }
     Some(text)
 }
@@ -6856,7 +6856,7 @@ pub fn edit_section(app: &mut SolveApp) {
 /// does (a new section, in place of the old). A plane of several moves in place, keeping the
 /// others; a hidden one is shown by OK.
 pub fn edit_section_plane(app: &mut SolveApp, plane: Option<u64>) {
-    let mut planes: Vec<solidcraft_engine::SectionPlane> = app.session.section.iter().chain(&app.session.section_hidden).copied().collect();
+    let mut planes: Vec<orbe_engine::SectionPlane> = app.session.section.iter().chain(&app.session.section_hidden).copied().collect();
     planes.sort_by_key(|c| c.id);
     app.start_section_edit();
     let Some(plane) = (match plane {
@@ -6889,7 +6889,7 @@ pub fn edit_section_plane(app: &mut SolveApp, plane: Option<u64>) {
 
 /// The Section Analysis dialog on a plane's actual geometry: its distance from the parallel
 /// plane through the origin, as the Section status shows it, and no plane picked.
-fn section_from_geometry(d: &mut Dialog, plane: solidcraft_engine::SectionPlane, hatch: bool, edit: Option<u64>) {
+fn section_from_geometry(d: &mut Dialog, plane: orbe_engine::SectionPlane, hatch: bool, edit: Option<u64>) {
     let o = [plane.origin.x, plane.origin.y, plane.origin.z];
     let n = [plane.normal.x, plane.normal.y, plane.normal.z];
     let Some((_, distance, canonical)) = crate::viewport_status::section_coordinates(o, n) else { return };
@@ -6906,7 +6906,7 @@ fn section_from_geometry(d: &mut Dialog, plane: solidcraft_engine::SectionPlane,
 /// Load the section on show into the open Section Analysis dialog (its last plane, as Edit does),
 /// so the dialog's preview and OK stand for it rather than for the plane it opened with.
 pub(crate) fn load_shown_section(app: &SolveApp, d: &mut Dialog) {
-    let mut planes: Vec<solidcraft_engine::SectionPlane> = app.session.section.iter().chain(&app.session.section_hidden).copied().collect();
+    let mut planes: Vec<orbe_engine::SectionPlane> = app.session.section.iter().chain(&app.session.section_hidden).copied().collect();
     planes.sort_by_key(|c| c.id);
     let Some(plane) = planes.last().copied() else { return };
     let edit = (planes.len() > 1).then_some(plane.id);
@@ -6933,7 +6933,7 @@ fn same_cut(a: (Vec3, Vec3), b: (Vec3, Vec3)) -> bool {
 }
 
 /// Placement used to edit a definition in the selected authoring occurrence.
-pub(crate) fn feature_frame(s: &Session, component: u64) -> solidcraft_engine::doc::Mat {
+pub(crate) fn feature_frame(s: &Session, component: u64) -> orbe_engine::doc::Mat {
     if component == s.active_component { s.active_component_frame() } else { s.placed_document().component_transform(component) }
 }
 
@@ -7126,7 +7126,7 @@ pub fn preview_commands(app: &SolveApp, d: &Dialog) -> Result<Vec<(String, Value
 
 /// A wrapped Emboss edit keeps its profile guide in the saved author occurrence.
 /// An invalid saved context must not draw the guide at a different occurrence.
-pub(crate) fn emboss_profile_plane(app: &SolveApp, sketch: u64) -> Result<Option<solidcore_record::Plane>, String> {
+pub(crate) fn emboss_profile_plane(app: &SolveApp, sketch: u64) -> Result<Option<orbecore_record::Plane>, String> {
     let Some(dialog) = app.dialog.as_ref().filter(|d| matches!(d.kind, Kind::Emboss { .. })) else { return Ok(None) };
     let Some((feature, _)) = dialog.editing else { return Ok(None) };
     let Some(feature) = app.session.doc.feature(feature) else { return Err("the edited feature is missing".into()) };
@@ -7140,10 +7140,10 @@ pub(crate) fn emboss_profile_plane(app: &SolveApp, sketch: u64) -> Result<Option
     let owner = app.session.doc.feature(sketch.feature).map(|feature| feature.component).unwrap_or(0);
     let plane = sketch.plane;
     let frame = face.sketch_frame(&app.session.doc, feature.component, owner, body).map_err(|error| error.to_string())?;
-    solidcore_record::Plane::new(
-        solidcraft_engine::doc::apply_point(&frame, plane.origin),
-        solidcraft_engine::doc::apply_vector(&frame, plane.x),
-        solidcraft_engine::doc::apply_vector(&frame, plane.y),
+    orbecore_record::Plane::new(
+        orbe_engine::doc::apply_point(&frame, plane.origin),
+        orbe_engine::doc::apply_vector(&frame, plane.x),
+        orbe_engine::doc::apply_vector(&frame, plane.y),
     )
     .map(Some)
     .ok_or_else(|| "the Emboss author frame is degenerate".into())
@@ -7184,10 +7184,10 @@ fn put_path(app: &SolveApp, picks: &[Sel], p: &mut Value) -> Result<(), String> 
 /// the sketch's curves (#16084).
 fn path_sels(
     s: &Session,
-    path_sketch: &solidcraft_engine::doc::SketchId,
+    path_sketch: &orbe_engine::doc::SketchId,
     path: &[String],
-    path_body: &Option<solidcraft_engine::doc::BodyName>,
-    path_edges: &[solidcraft_engine::doc::Position],
+    path_body: &Option<orbe_engine::doc::BodyName>,
+    path_edges: &[orbe_engine::doc::Position],
 ) -> Vec<Sel> {
     match path_body {
         Some(body) => path_edges.iter().filter_map(|p| edge_sel_on(s, Some(body.0.as_str()), p.0)).collect(),
@@ -8040,7 +8040,7 @@ fn dialog_commands(app: &SolveApp, d: &Dialog) -> Result<Vec<(String, Value)>, S
                 .map(|sel| {
                     let Sel::Face { body, index, .. } = sel else { return None };
                     let body = state.body(body)?;
-                    solidcraft_engine::doc::naming::face_names(body).get(*index).filter(|name| !name.is_empty()).cloned()
+                    orbe_engine::doc::naming::face_names(body).get(*index).filter(|name| !name.is_empty()).cloned()
                 })
                 .collect();
             let faces = faces.ok_or("select faces first")?;
@@ -8063,7 +8063,7 @@ fn dialog_commands(app: &SolveApp, d: &Dialog) -> Result<Vec<(String, Value)>, S
             for pick in sels(d, 0) {
                 let Sel::Face { body, index, point } = pick else { continue };
                 if *index == usize::MAX {
-                    return Err(solidcraft_engine::doc::DocError::reselect("face").to_string());
+                    return Err(orbe_engine::doc::DocError::reselect("face").to_string());
                 }
                 if seen.insert((body, index)) {
                     faces.push(json!({"body": body, "point": pt(*point)}));
@@ -8077,10 +8077,10 @@ fn dialog_commands(app: &SolveApp, d: &Dialog) -> Result<Vec<(String, Value)>, S
         }
         Kind::Material { index, editor } => {
             if editor.editing() {
-                return Err(solidcraft_ui_text::tr("material.editor.save_or_discard").to_string());
+                return Err(orbe_ui_text::tr("material.editor.save_or_discard").to_string());
             }
             need(0, "bodies")?;
-            let name = s.doc.material_names().get(*index).cloned().ok_or_else(|| solidcraft_ui_text::tr("material.selection.choose").to_string())?;
+            let name = s.doc.material_names().get(*index).cloned().ok_or_else(|| orbe_ui_text::tr("material.selection.choose").to_string())?;
             ("material.assign", json!({"bodies": sels(d, 0).body_names(), "material": name}))
         }
         Kind::Section { offset, flip, hatch, add, edit } => {
@@ -8101,7 +8101,7 @@ fn dialog_commands(app: &SolveApp, d: &Dialog) -> Result<Vec<(String, Value)>, S
                     // A construction plane keeps the reach it always had here: a feature answers
                     // to its own name before the world planes do (an older design can hold a
                     // plane named `Top`), then a datum key, then the origin aliases (#7313 review).
-                    let pl = solidcraft_engine::view::construction_planes(s)
+                    let pl = orbe_engine::view::construction_planes(s)
                         .into_iter()
                         .find(|(_, n, _)| n == name)
                         .map(|(_, _, pl)| pl)
@@ -8201,7 +8201,7 @@ fn dialog_commands(app: &SolveApp, d: &Dialog) -> Result<Vec<(String, Value)>, S
                     // A clearance hole: the bolt size and fit, and the diameter only when it is
                     // not the table's.
                     let (_, fit) = crate::dialogs_hole::CLEARANCE_FITS.get(opts.clearance_fit).copied().ok_or("select a clearance fit")?;
-                    solidcraft_engine::cmd::clearance_diameter(&opts.clearance_size, fit).ok_or("select a bolt size from M1.6 to M64")?;
+                    orbe_engine::cmd::clearance_diameter(&opts.clearance_size, fit).ok_or("select a bolt size from M1.6 to M64")?;
                     params["clearance"] = json!(opts.clearance_size.trim());
                     params["fit"] = json!(fit);
                     if let Some(d) = opts.clearance_diameter.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
@@ -8225,13 +8225,13 @@ fn dialog_commands(app: &SolveApp, d: &Dialog) -> Result<Vec<(String, Value)>, S
                     if let Some(error) = opts.custom_thread.as_ref().and_then(|draft| draft.error.as_ref()) {
                         return Err(error.clone());
                     }
-                    solidcraft_engine::doc::parse_tapped_thread(&opts.thread)
+                    orbe_engine::doc::parse_tapped_thread(&opts.thread)
                         .ok_or("select a valid metric or catalogued UNC/UNF, G, Rp, Rc or NPT thread size")?;
                     params["thread"] = json!(opts.thread.trim());
                     if !opts.thread_full_depth {
                         params["thread_depth"] = json!(opts.thread_depth.trim());
                     }
-                    if opts.hand != solidcraft_engine::doc::thread_forms::ThreadHand::Right {
+                    if opts.hand != orbe_engine::doc::thread_forms::ThreadHand::Right {
                         params["hand"] = json!(opts.hand);
                     }
                     if opts.modeled {
@@ -8558,9 +8558,9 @@ fn box_corner(s: &Session, fields: &[(&'static str, String)], p: Vec3, normal: O
         // A plain length ("20 mm", "2 in"; a bare number has the design's unit by now) gives a
         // plain number (mm).
         // A size typed as `l = 20` is placed by its value: `l` exists only once the box does.
-        let size = solidcraft_engine::doc::expr::definition(&size).map_or(size.clone(), |(_, rhs)| rhs.to_string());
-        let plain = solidcraft_engine::doc::expr::is_literal(&size)
-            .then(|| solidcraft_engine::doc::Document::eval_in(&Default::default(), &size, ValueKind::Length).ok())
+        let size = orbe_engine::doc::expr::definition(&size).map_or(size.clone(), |(_, rhs)| rhs.to_string());
+        let plain = orbe_engine::doc::expr::is_literal(&size)
+            .then(|| orbe_engine::doc::Document::eval_in(&Default::default(), &size, ValueKind::Length).ok())
             .flatten();
         match plain.filter(|v| v.is_finite()) {
             Some(v) => json!(c - back * v),
@@ -8676,7 +8676,7 @@ pub(crate) fn curves_sketch(app: &SolveApp, ids: &[String], not: Option<u64>) ->
 
 /// Whether the sketch `sketch` still holds the curve `id` (a 3D wire counts): a curve deleted
 /// or renamed in that sketch leaves a pick of it naming nothing the app can use (#17550).
-fn sketch_holds_curve(st: &solidcraft_engine::doc::ModelState, sketch: u64, id: &str) -> bool {
+fn sketch_holds_curve(st: &orbe_engine::doc::ModelState, sketch: u64, id: &str) -> bool {
     st.sketch(sketch).is_some_and(|ss| ss.sketch.curve_index(id).is_some() || ss.sketch.wire_index(id).is_some())
 }
 
@@ -8693,7 +8693,7 @@ pub fn axis_of(app: &SolveApp, sel: &Sel) -> Option<(Vec3, Vec3)> {
             // carries the name (the case-insensitive `find_feature` lookup, as everywhere the
             // order is pinned) and its Origin folder is shown (a disabled folder's axis feeds
             // no preview).
-            n => solidcraft_engine::view::construction_axes(&app.session)
+            n => orbe_engine::view::construction_axes(&app.session)
                 .into_iter()
                 .find(|(_, an, _, _)| an == n)
                 .map(|(_, _, o, d)| (o, d))
@@ -8707,7 +8707,7 @@ pub fn axis_of(app: &SolveApp, sel: &Sel) -> Option<(Vec3, Vec3)> {
             let ss = st.sketch(sid)?;
             let (pa, pb) = if let Some(i) = ss.sketch.curve_index(id) {
                 let c = ss.sketch.curves.get(i)?;
-                let solidcraft_engine::sketch::CurveKind::Line { a, b } = c.kind else { return None };
+                let orbe_engine::sketch::CurveKind::Line { a, b } = c.kind else { return None };
                 (ss.plane.to_world(ss.sketch.point(a)?), ss.plane.to_world(ss.sketch.point(b)?))
             } else {
                 let w = ss.sketch.wires.get(ss.sketch.wire_index(id)?)?;
@@ -8747,9 +8747,9 @@ pub(crate) fn edge_circle(s: &Session, body: &str, index: usize) -> Option<(Vec3
 }
 
 /// [`edge_circle`] in a given model state (a dialog editing a feature looks at the model before it).
-pub(crate) fn edge_circle_in(st: &solidcraft_engine::doc::ModelState, body: &str, index: usize) -> Option<(Vec3, Vec3, f64)> {
+pub(crate) fn edge_circle_in(st: &orbe_engine::doc::ModelState, body: &str, index: usize) -> Option<(Vec3, Vec3, f64)> {
     let b = st.body(body)?;
-    let c = solidcraft_engine::kernel::edge_circle(&b.body, index)?;
+    let c = orbe_engine::kernel::edge_circle(&b.body, index)?;
     let tol = (b.body.size() * 1e-6).max(1e-9) * 10.0;
     let on = |p: &Vec3| (p.dist(c.center) - c.radius).abs() <= tol && (*p - c.center).dot(*c.axis).abs() <= tol;
     b.mesh().edges.get(index)?.iter().all(on).then_some((c.center, *c.axis, c.radius))
@@ -8759,7 +8759,7 @@ pub(crate) fn edge_circle_in(st: &solidcraft_engine::doc::ModelState, body: &str
 /// torus face, pointing the way the command will find it (`construct::canonical_dir`). `None`
 /// for any other pick: those have no axis of their own.
 pub(crate) fn round_axis(s: &Session, sel: &Sel) -> Option<(Vec3, Vec3)> {
-    use solidcraft_engine::kernel::{self, FaceSurface};
+    use orbe_engine::kernel::{self, FaceSurface};
     let (o, d) = match sel {
         Sel::Edge { body, index, .. } => edge_circle(s, body, *index).map(|(c, n, _)| (c, n))?,
         Sel::Face { body, index, .. } => {
@@ -8774,7 +8774,7 @@ pub(crate) fn round_axis(s: &Session, sel: &Sel) -> Option<(Vec3, Vec3)> {
         }
         _ => return None,
     };
-    o.is_finite().then(|| (o, solidcraft_engine::doc::construct::canonical_dir(d)))
+    o.is_finite().then(|| (o, orbe_engine::doc::construct::canonical_dir(d)))
 }
 
 /// An axis pick that the command keeps as a reference to the model (`{edge|face: [x,y,z]}`), so
@@ -8859,9 +8859,9 @@ fn coil_axis_param(app: &SolveApp, sel: &Sel, profile_sketch: Option<u64>) -> Re
                 return axis_param(app, sel);
             }
             let name =
-                solidcraft_engine::doc::naming::edge_names(source_body).into_iter().nth(*index).filter(|name| !name.is_empty()).ok_or(AXIS_PICK)?;
-            let inverse = solidcraft_kernel::affine::inverse(&frame).map_err(|_| AXIS_PICK)?;
-            let at = solidcraft_kernel::affine::apply_point(&inverse, (*point).into());
+                orbe_engine::doc::naming::edge_names(source_body).into_iter().nth(*index).filter(|name| !name.is_empty()).ok_or(AXIS_PICK)?;
+            let inverse = orbe_kernel::affine::inverse(&frame).map_err(|_| AXIS_PICK)?;
+            let at = orbe_kernel::affine::apply_point(&inverse, (*point).into());
             Ok(json!({"type":"placed_edge", "body":source, "path":path, "at":at, "name":name}))
         }
         Sel::SketchCurve { id, .. } => {
@@ -8882,7 +8882,7 @@ fn coil_axis_param(app: &SolveApp, sel: &Sel, profile_sketch: Option<u64>) -> Re
 pub(crate) fn coil_axis_preview(app: &SolveApp, sel: &Sel) -> Option<(Vec3, Vec3)> {
     let (origin, dir) = axis_of(app, sel)?;
     let dir = match sel {
-        Sel::Edge { body, .. } if !is_mesh_body(&app.session, body) => solidcraft_engine::doc::construct::canonical_dir(dir),
+        Sel::Edge { body, .. } if !is_mesh_body(&app.session, body) => orbe_engine::doc::construct::canonical_dir(dir),
         _ => dir,
     };
     Some((origin, dir))
@@ -8893,7 +8893,7 @@ fn profile_axis_line(app: &SolveApp, sketch: u64, id: &str) -> Option<(Vec3, Vec
     let st = app.session.world_state().ok()?;
     let ss = st.sketch(sketch)?;
     let c = ss.sketch.curves.get(ss.sketch.curve_index(id)?)?;
-    let solidcraft_engine::sketch::CurveKind::Line { a, b } = c.kind else { return None };
+    let orbe_engine::sketch::CurveKind::Line { a, b } = c.kind else { return None };
     let pa = ss.plane.to_world(ss.sketch.point(a)?);
     let pb = ss.plane.to_world(ss.sketch.point(b)?);
     let dir = (pb - pa).normalized()?;
@@ -8928,21 +8928,21 @@ const AXIS_PICK: &str =
     "the axis must be an origin or construction axis, a sketch line, a straight or circular edge, or a cylinder, cone or torus face";
 
 /// Which profiles of a sketch a profile selection means.
-pub(crate) fn profile_indices(ss: &solidcraft_engine::doc::SolvedSketch, sel: &ProfileSel) -> Vec<usize> {
+pub(crate) fn profile_indices(ss: &orbe_engine::doc::SolvedSketch, sel: &ProfileSel) -> Vec<usize> {
     let ps = &ss.profiles;
     let mut indices: Vec<usize> = match sel {
         ProfileSel::All => (0..ps.len()).collect(),
         ProfileSel::Indices { indices } => indices.iter().copied().filter(|i| *i < ps.len()).collect(),
         ProfileSel::OffsetBoundaries { .. } | ProfileSel::WholeBoundaries { .. } => {
-            solidcraft_engine::doc::profile_selection_indices(ss, sel).unwrap_or_default()
+            orbe_engine::doc::profile_selection_indices(ss, sel).unwrap_or_default()
         }
         ProfileSel::Curves { loops } => loops
             .iter()
             .filter_map(|l| {
-                solidcraft_engine::doc::profile_selection_indices(ss, &ProfileSel::Curves { loops: vec![l.clone()] }).ok()?.first().copied()
+                orbe_engine::doc::profile_selection_indices(ss, &ProfileSel::Curves { loops: vec![l.clone()] }).ok()?.first().copied()
             })
             .collect(),
-        ProfileSel::Points { points } => points.iter().filter_map(|q| solidcraft_engine::doc::sketch::profile_at_point(ps, *q)).collect(),
+        ProfileSel::Points { points } => points.iter().filter_map(|q| orbe_engine::doc::sketch::profile_at_point(ps, *q)).collect(),
     };
     // Saved places or curve references can converge on one region after a sketch changes.
     // Refill bypasses SelInput::toggle, so keep each resolved region only once here.
@@ -8975,13 +8975,13 @@ impl Drop for Refill {
 /// A point stored in a feature, as it shows on world body `body`: features keep their picks in
 /// the frame of the body they were on, so each body's placement takes the point to the world
 /// (a moved component, a pasted instance). Other points are the world already.
-fn stored_on(frames: &Option<Vec<(String, solidcraft_engine::doc::Mat)>>, body: &str, p: Vec3) -> Vec3 {
-    frames.as_ref().and_then(|f| f.iter().find(|(n, _)| n == body)).map(|(_, m)| solidcraft_engine::doc::apply_point(m, p)).unwrap_or(p)
+fn stored_on(frames: &Option<Vec<(String, orbe_engine::doc::Mat)>>, body: &str, p: Vec3) -> Vec3 {
+    frames.as_ref().and_then(|f| f.iter().find(|(n, _)| n == body)).map(|(_, m)| orbe_engine::doc::apply_point(m, p)).unwrap_or(p)
 }
 
 /// Body placements while filling a dialog from a feature (when anything is placed).
-fn stored_frames(s: &Session) -> Option<Vec<(String, solidcraft_engine::doc::Mat)>> {
-    if !REFILL.with(std::cell::Cell::get) || !solidcraft_engine::frames::placed(s) {
+fn stored_frames(s: &Session) -> Option<Vec<(String, orbe_engine::doc::Mat)>> {
+    if !REFILL.with(std::cell::Cell::get) || !orbe_engine::frames::placed(s) {
         return None;
     }
     let st = s.model.state();
@@ -9018,14 +9018,14 @@ pub(crate) fn face_sel(s: &Session, p0: Vec3) -> Option<Sel> {
 
 /// [`face_sel`], searching only the body called `only` when given (a pick saved on that body).
 pub(crate) fn face_sel_on(s: &Session, only: Option<&str>, p0: Vec3) -> Option<Sel> {
-    use solidcraft_engine::kernel::{self, FaceSurface};
+    use orbe_engine::kernel::{self, FaceSurface};
 
     if !p0.is_finite() {
         return None;
     }
     let st = crate::open_meshing::session_world(s);
     let frames = stored_frames(s);
-    let mut best: Option<(f64, &solidcraft_engine::doc::ModelBody, usize, Vec3)> = None;
+    let mut best: Option<(f64, &orbe_engine::doc::ModelBody, usize, Vec3)> = None;
     for b in st.bodies.iter().filter(|b| only.is_none_or(|n| b.name == n)) {
         let p = stored_on(&frames, &b.name, p0);
         let m = b.mesh();
@@ -9061,7 +9061,7 @@ pub(crate) fn named_refill_on_body(s: &Session, body: &str, name: &str, point: V
 }
 
 fn named_refill_in(s: &Session, body: Option<&str>, name: &str, point: Vec3, edge: bool, strict: bool) -> Option<Sel> {
-    use solidcraft_engine::doc::naming;
+    use orbe_engine::doc::naming;
 
     if name.is_empty() {
         return None;
@@ -9088,7 +9088,7 @@ fn named_refill_in(s: &Session, body: Option<&str>, name: &str, point: Vec3, edg
         .body_frames_with_source(&st)
         .into_iter()
         .find(|(_, definition, _, _, _)| definition == source.definition_name())
-        .map(|(world, _, _, _, frame)| (world, solidcraft_engine::doc::apply_point(&frame, point)))
+        .map(|(world, _, _, _, frame)| (world, orbe_engine::doc::apply_point(&frame, point)))
         .unwrap_or_else(|| (source.name.clone(), point));
     crate::open_meshing::session_world(s).body(&body)?;
     Some(if edge { Sel::Edge { body, index, point } } else { Sel::Face { body, index, point } })
@@ -9099,19 +9099,19 @@ fn named_refill_in(s: &Session, body: Option<&str>, name: &str, point: Vec3, edg
 /// body, a point stored in a component's frame also lies on a body whose own frame puts the same
 /// face there, such as a second placement or a root body at the component's origin, and the
 /// nearest of them could be that other body (#15903).
-fn body_face_sels(s: &Session, body: Option<&str>, faces: &[solidcraft_engine::doc::FacePick]) -> Vec<Sel> {
+fn body_face_sels(s: &Session, body: Option<&str>, faces: &[orbe_engine::doc::FacePick]) -> Vec<Sel> {
     let only = body.filter(|name| crate::open_meshing::session_world(s).body(name).is_some());
     faces.iter().filter_map(|p| face_sel_on(s, only, p.0)).collect()
 }
 
-fn emboss_face_sel(s: &Session, component: u64, face: &solidcraft_engine::doc::EmbossFace, persistent: &str) -> Option<Sel> {
+fn emboss_face_sel(s: &Session, component: u64, face: &orbe_engine::doc::EmbossFace, persistent: &str) -> Option<Sel> {
     let source = s.model.state();
     let body = source.body(&face.body)?;
-    let index = solidcraft_engine::doc::naming::face_names(body).iter().position(|name| name == persistent)?;
+    let index = orbe_engine::doc::naming::face_names(body).iter().position(|name| name == persistent)?;
     let owner = s.doc.model_body_component(body);
     let world_name = s.doc.world_body_name(&source, &face.body, owner, &face.path);
-    let author = solidcraft_engine::doc::EmbossFace::component_frame(&s.doc, component, &face.author_path).ok()?;
-    let point = solidcraft_engine::doc::apply_point(&author, face.at.0);
+    let author = orbe_engine::doc::EmbossFace::component_frame(&s.doc, component, &face.author_path).ok()?;
+    let point = orbe_engine::doc::apply_point(&author, face.at.0);
     crate::open_meshing::session_world(s).body(&world_name)?;
     Some(Sel::Face { body: world_name, index, point })
 }
@@ -9225,8 +9225,8 @@ pub(crate) fn construct_ref(app: &SolveApp, sel: &Sel) -> Result<Value, String> 
 /// A snap point picked for a construction (#11228), as a reference that follows the model: a
 /// centre or middle as `{type: snap}` on the edge, face or sketch curve that offered it, an end
 /// as the vertex or sketch point there.
-fn snap_ref(app: &SolveApp, item: &Sel, snap: &solidcraft_engine::snap::SnapPoint) -> Result<Value, String> {
-    use solidcraft_engine::snap::SnapKind;
+fn snap_ref(app: &SolveApp, item: &Sel, snap: &orbe_engine::snap::SnapPoint) -> Result<Value, String> {
+    use orbe_engine::snap::SnapKind;
     let kind = match snap.kind {
         SnapKind::Centre => "centre",
         SnapKind::Middle => "middle",
@@ -9306,7 +9306,7 @@ pub(crate) fn angle_axis(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Vec3)> {
     let sel = match stored {
         Value::String(name) => Some(Sel::Axis { name: name.clone() }),
         other => {
-            use solidcraft_engine::doc::construct::GeoRef;
+            use orbe_engine::doc::construct::GeoRef;
             let reference = serde_json::from_value::<GeoRef>(other.clone()).ok()?;
             match &reference {
                 GeoRef::Axis { name } => Some(Sel::Axis { name: name.to_string() }),
@@ -9319,8 +9319,8 @@ pub(crate) fn angle_axis(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Vec3)> {
 }
 
 /// A stored point reference back into a dialog pick: a body vertex, sketch point or construction point.
-fn point_sel(s: &Session, g: &solidcraft_engine::doc::construct::GeoRef) -> Option<Sel> {
-    use solidcraft_engine::doc::construct::GeoRef;
+fn point_sel(s: &Session, g: &orbe_engine::doc::construct::GeoRef) -> Option<Sel> {
+    use orbe_engine::doc::construct::GeoRef;
     match g {
         GeoRef::Vertex { at, .. } => match face_sel(s, *at)? {
             Sel::Face { body, .. } => Some(Sel::Vertex { body, point: *at }),
@@ -9338,8 +9338,8 @@ fn point_sel(s: &Session, g: &solidcraft_engine::doc::construct::GeoRef) -> Opti
 
 /// A feature's axis on an edge or round face of the model back into a dialog pick: the edge or
 /// face where it is now.
-pub(crate) fn model_axis_sel(s: &Session, g: &solidcraft_engine::doc::construct::GeoRef) -> Option<Sel> {
-    use solidcraft_engine::doc::construct::GeoRef;
+pub(crate) fn model_axis_sel(s: &Session, g: &orbe_engine::doc::construct::GeoRef) -> Option<Sel> {
+    use orbe_engine::doc::construct::GeoRef;
     let at = g.picked_point(&crate::open_meshing::session_world(s))?;
     match g {
         GeoRef::Edge { .. } => edge_sel(s, at),
@@ -9354,7 +9354,7 @@ pub(crate) fn axis_reference_pick(s: &Session, axis: &AxisRef, profile_sketch: O
         AxisRef::World { axis } => Some(Sel::Axis { name: axis.to_ascii_uppercase() }),
         AxisRef::SketchAxis { axis } => Some(Sel::Axis { name: axis.to_ascii_lowercase() }),
         AxisRef::SketchLine { curve, sketch } => Some(crate::selection::curve_pick(curve, sketch.or(profile_sketch)?, s.active_sketch)),
-        AxisRef::Model { geo: solidcraft_engine::doc::construct::GeoRef::Datum { datum } } => Some(Sel::Axis { name: datum.key() }),
+        AxisRef::Model { geo: orbe_engine::doc::construct::GeoRef::Datum { datum } } => Some(Sel::Axis { name: datum.key() }),
         AxisRef::Model { geo } => model_axis_sel(s, geo),
         AxisRef::Construction { name } => Some(Sel::Axis { name: name.to_string() }),
         AxisRef::Line { .. } => None,
@@ -9363,8 +9363,8 @@ pub(crate) fn axis_reference_pick(s: &Session, axis: &AxisRef, profile_sketch: O
 
 /// A saved construction reference shown as the pick it stands for. Edit Feature keeps the
 /// reference itself until a new pick replaces it, so a fixed point or the origin has a pick too.
-fn saved_pick(s: &Session, reference: &solidcraft_engine::doc::construct::GeoRef) -> Option<Sel> {
-    use solidcraft_engine::doc::construct::GeoRef;
+fn saved_pick(s: &Session, reference: &orbe_engine::doc::construct::GeoRef) -> Option<Sel> {
+    use orbe_engine::doc::construct::GeoRef;
     Some(match reference {
         GeoRef::World { axis } => Sel::Axis { name: axis.clone() },
         GeoRef::Axis { name } => Sel::Axis { name: name.to_string() },
@@ -9382,16 +9382,16 @@ fn saved_pick(s: &Session, reference: &solidcraft_engine::doc::construct::GeoRef
 
 /// A stored point reference as the pick it stands for, the vertex on its body where it can be
 /// found. Never none: a dialog that keeps the reference itself shows something for each one.
-pub(crate) fn point_pick(s: &Session, g: &solidcraft_engine::doc::construct::GeoRef) -> Sel {
+pub(crate) fn point_pick(s: &Session, g: &orbe_engine::doc::construct::GeoRef) -> Sel {
     // ponytail: a component O (`Datum`) shows at the origin; its reference is kept as saved.
     point_sel(s, g).or_else(|| saved_pick(s, g)).unwrap_or(Sel::Vertex { body: String::new(), point: Vec3::ZERO })
 }
 
 /// A stored construction reference back into a dialog pick.
-fn geo_sel(s: &Session, g: &solidcraft_engine::doc::construct::GeoRef) -> Option<Sel> {
+fn geo_sel(s: &Session, g: &orbe_engine::doc::construct::GeoRef) -> Option<Sel> {
     match g {
-        solidcraft_engine::doc::construct::GeoRef::Plane { plane } => plane_sel(s, plane),
-        solidcraft_engine::doc::construct::GeoRef::Face { at, .. } => face_sel(s, *at),
+        orbe_engine::doc::construct::GeoRef::Plane { plane } => plane_sel(s, plane),
+        orbe_engine::doc::construct::GeoRef::Face { at, .. } => face_sel(s, *at),
         _ => None,
     }
 }
@@ -9417,9 +9417,9 @@ fn refill_offset_base(s: &Session, d: &mut Dialog, component: u64, base: &PlaneR
             d.extra.insert(
                 "base".into(),
                 json!({
-                    "origin": pt(solidcraft_engine::doc::apply_point(&frame, plane.origin)),
-                    "x_dir": pt(solidcraft_engine::doc::apply_vector(&frame, plane.x)),
-                    "y_dir": pt(solidcraft_engine::doc::apply_vector(&frame, plane.y))
+                    "origin": pt(orbe_engine::doc::apply_point(&frame, plane.origin)),
+                    "x_dir": pt(orbe_engine::doc::apply_vector(&frame, plane.x)),
+                    "y_dir": pt(orbe_engine::doc::apply_vector(&frame, plane.y))
                 }),
             );
             None
@@ -9439,7 +9439,7 @@ fn refill_offset_base(s: &Session, d: &mut Dialog, component: u64, base: &PlaneR
                 "RIGHT" => "YZ",
                 _ => name,
             };
-            Some(Sel::Plane { name: if path.is_empty() { name.clone() } else { solidcraft_engine::origins::key(&path, item) } })
+            Some(Sel::Plane { name: if path.is_empty() { name.clone() } else { orbe_engine::origins::key(&path, item) } })
         }
         PlaneRef::Datum { datum } => {
             d.extra.insert("base".into(), json!(datum.key()));
@@ -9487,7 +9487,7 @@ fn cylinder_references_now(s: &Session, id: u64) -> Option<Vec<Value>> {
     let [x, y, z] = base.clone().map(|c| c.parse::<f64>().ok());
     let found = match (x, y, z, axis_now(s, &pt_expr(axis))) {
         (Some(x), Some(y), Some(z), Some(dir)) => {
-            solidcraft_engine::doc::hole_reference::reference_frame(&st, Vec3::new(x, y, z), -dir, &edges, false).ok()
+            orbe_engine::doc::hole_reference::reference_frame(&st, Vec3::new(x, y, z), -dir, &edges, false).ok()
         }
         _ => None,
     };
@@ -9508,11 +9508,11 @@ pub(crate) fn axis_now(s: &Session, axis: &Value) -> Option<Vec3> {
         Value::String(e) => s.doc.eval(e, ValueKind::Unitless).ok(),
         _ => None,
     };
-    solidcraft_engine::doc::unit_direction(Vec3::new(v(0)?, v(1)?, v(2)?))
+    orbe_engine::doc::unit_direction(Vec3::new(v(0)?, v(1)?, v(2)?))
 }
 
 /// A point of expressions: numbers as numbers, expressions as strings.
-pub(crate) fn pt_expr(p: &solidcraft_engine::doc::PointExpr) -> Value {
+pub(crate) fn pt_expr(p: &orbe_engine::doc::PointExpr) -> Value {
     Value::Array(p.iter().map(|e| e.parse::<f64>().ok().filter(|x| x.is_finite()).map_or_else(|| json!(e), |x| json!(x))).collect())
 }
 
@@ -9562,7 +9562,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
                 if let Some(point) = point {
                     set_object(&mut d.inputs, &mut d.active, label, true);
                     if let Some(input) = d.inputs.iter_mut().find(|i| i.label == label) {
-                        input.items = vec![Sel::Vertex { body: String::new(), point: solidcraft_engine::doc::apply_point(&frame, point.0) }];
+                        input.items = vec![Sel::Vertex { body: String::new(), point: orbe_engine::doc::apply_point(&frame, point.0) }];
                     }
                 }
             }
@@ -9608,7 +9608,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
             if let Some(point) = to {
                 set_to_object(&mut d.inputs, &mut d.active, true);
                 if let Some(input) = d.inputs.iter_mut().find(|i| i.label == TO_OBJECT) {
-                    input.items = vec![Sel::Vertex { body: String::new(), point: solidcraft_engine::doc::apply_point(&frame, point.0) }];
+                    input.items = vec![Sel::Vertex { body: String::new(), point: orbe_engine::doc::apply_point(&frame, point.0) }];
                 }
             }
             let items = st.sketch(sketch.0).map(|ss| profile_indices(ss, profiles)).unwrap_or_default();
@@ -9656,7 +9656,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
             }
             // the fillet's own turn, so editing it keeps it: Auto, the dialog's default, is not sent
             if let FeatureKind::Fillet { turn, .. } = &f.kind {
-                use solidcraft_engine::doc::FilletTurn;
+                use orbe_engine::doc::FilletTurn;
                 match turn {
                     // Auto is the default, so it is not sent.
                     FilletTurn::Auto => {
@@ -9672,7 +9672,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
             }
             // A fillet that reduces or tapers a radius too large for its edges.
             if let FeatureKind::Fillet { fit, .. } = &f.kind {
-                use solidcraft_engine::doc::FilletFit;
+                use orbe_engine::doc::FilletFit;
                 let mode = match fit {
                     FilletFit::Exact => None,
                     FilletFit::Reduce => Some("reduce"),
@@ -9844,7 +9844,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
                     // A saved drill other than the tap maker's for the size stays the hole's
                     // (an older design's d - P metric drill among them).
                     let saved = s.doc.eval(diameter, ValueKind::Length).ok();
-                    let tabulated = solidcraft_engine::doc::parse_tapped_thread(th).map(|t| t.tap_drill);
+                    let tabulated = orbe_engine::doc::parse_tapped_thread(th).map(|t| t.tap_drill);
                     if saved.zip(tabulated).is_none_or(|(a, b)| (a - b).abs() > 1e-9) {
                         opts.drill = Some(diameter.to_string());
                     }
@@ -9917,7 +9917,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
                     // direction when the body moves; seed the Face pick there too (#10689).
                     // Keep `position_exprs.point` as the stored value so expressions stay only
                     // when the pick is still that point (a moved face drops them for numbers).
-                    let on_face = solidcraft_engine::doc::hole_start(
+                    let on_face = orbe_engine::doc::hole_start(
                         &crate::open_meshing::session_world(s),
                         &f,
                         position.0,
@@ -10037,7 +10037,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
             operation,
             targets,
         } => {
-            use solidcraft_engine::doc::construct::GeoRef;
+            use orbe_engine::doc::construct::GeoRef;
 
             let mut d = start("solid.coil")?;
             // An edit starts from the saved Coil, including when the new dialog uses preselection.
@@ -10070,11 +10070,11 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
                 let profile_sketch = sketch.map(|id| id.0);
                 let pick = match reference {
                     AxisRef::Model { geo: geo @ GeoRef::PlacedEdge { .. } } => {
-                        solidcraft_engine::doc::construct::placed_edge_pick(&s.placed_document(), &s.model.state(), geo)
+                        orbe_engine::doc::construct::placed_edge_pick(&s.placed_document(), &s.model.state(), geo)
                             .map(|(body, index, point)| Sel::Edge { body, index, point })
                     }
                     AxisRef::Model { geo: GeoRef::Edge { at, name: Some(name) } } => {
-                        solidcraft_engine::doc::construct::named_edge_pick(&st, *at, name).map(|(body, index, point)| Sel::Edge {
+                        orbe_engine::doc::construct::named_edge_pick(&st, *at, name).map(|(body, index, point)| Sel::Edge {
                             body,
                             index,
                             point,
@@ -10111,7 +10111,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
             if *reversed {
                 d.extra.insert("reversed".into(), json!(true));
             }
-            if *section == solidcraft_engine::doc::CoilSection::Square {
+            if *section == orbe_engine::doc::CoilSection::Square {
                 d.extra.insert("section".into(), json!("square"));
             }
             match position {
@@ -10125,7 +10125,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
             if *clockwise {
                 d.extra.insert("clockwise".into(), json!(true));
             }
-            if *end_cut == solidcraft_engine::doc::CoilEndCut::Square {
+            if *end_cut == orbe_engine::doc::CoilEndCut::Square {
                 d.extra.insert("end_cut".into(), json!("square"));
             }
             if !targets.is_empty() {
@@ -10160,7 +10160,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
                 PlaneRef::Datum { datum } => Some(Sel::Plane { name: datum.key() }),
                 other => plane_sel(s, other),
             }));
-            let tool_names = solidcraft_engine::doc::plain(tools);
+            let tool_names = orbe_engine::doc::plain(tools);
             let fill_on = fill_planes(s, &items);
             let found = fill_cells(&before, &tool_names, &fill_on);
             let stored: Vec<Vec3> = cells.iter().map(|c| c.0).collect();
@@ -10184,7 +10184,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
                 operation: op_index(operation).max(1),
                 keep_tools: *keep_tools,
                 offset: offset.as_ref().map_or_else(|| "0 mm".to_string(), |e| e.as_str().to_string()),
-                round_edges: *offset_edges == solidcraft_engine::doc::OffsetEdges::Round,
+                round_edges: *offset_edges == orbe_engine::doc::OffsetEdges::Round,
                 picked_faces: !offset_faces.is_empty(),
                 radius: offset_radius.as_ref().map(|e| e.as_str().to_string()).unwrap_or_default(),
             };
@@ -10486,7 +10486,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
                     .into_iter()
                     .map(|mut pick| {
                         if let Sel::Vertex { point, .. } = &mut pick {
-                            *point = solidcraft_engine::doc::apply_point(&frame, *point);
+                            *point = orbe_engine::doc::apply_point(&frame, *point);
                         }
                         pick
                     })
@@ -10503,10 +10503,10 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
         FeatureKind::ConstructionPlane { plane: PlaneRef::AlongPath { path, t } } => {
             let mut d = start("construct.plane.along_path")?;
             let (item, sketch) = match path.as_ref() {
-                solidcraft_engine::doc::construct::GeoRef::SketchCurve { sketch, curve } => {
+                orbe_engine::doc::construct::GeoRef::SketchCurve { sketch, curve } => {
                     (crate::selection::curve_pick(curve, *sketch, s.active_sketch), Some(*sketch))
                 }
-                solidcraft_engine::doc::construct::GeoRef::Edge { at, name } => {
+                orbe_engine::doc::construct::GeoRef::Edge { at, name } => {
                     // Preserve the saved named reference until a replacement is picked.
                     d.extra.insert("path".into(), json!({"type":"edge","at":pt3(*at),"name":name}));
                     (Sel::Edge { body: String::new(), index: 0, point: *at }, None)
@@ -10520,13 +10520,13 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
             d
         }
         // Point along a path reopens with its path and position, like Plane along a path (#17154).
-        FeatureKind::ConstructionPoint { def: solidcraft_engine::doc::construct::PointDef::AlongPath { path, t } } => {
+        FeatureKind::ConstructionPoint { def: orbe_engine::doc::construct::PointDef::AlongPath { path, t } } => {
             let mut d = start("construct.point.along_path")?;
             let item = match path {
-                solidcraft_engine::doc::construct::GeoRef::SketchCurve { sketch, curve } => {
+                orbe_engine::doc::construct::GeoRef::SketchCurve { sketch, curve } => {
                     crate::selection::curve_pick(curve, *sketch, s.active_sketch)
                 }
-                solidcraft_engine::doc::construct::GeoRef::Edge { at, name } => {
+                orbe_engine::doc::construct::GeoRef::Edge { at, name } => {
                     // Preserve the saved named reference until a replacement is picked.
                     d.extra.insert("path".into(), json!({"type":"edge","at":pt3(*at),"name":name}));
                     Sel::Edge { body: String::new(), index: 0, point: *at }
@@ -10546,7 +10546,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
             let mut world = f.kind.clone();
             world.transform_geometry(&feature_frame(s, f.component));
             let FeatureKind::ConstructionPlane { plane } = &world else { return None };
-            let (command, refs) = solidcraft_engine::cmd::picked_plane_refs(plane)?;
+            let (command, refs) = orbe_engine::cmd::picked_plane_refs(plane)?;
             let mut d = start(command)?;
             let keys = match &d.kind {
                 Kind::Construct { keys, .. } => keys.clone(),
@@ -10654,9 +10654,9 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
                         json!({
                             "body": body, "index": index,
                             "fixed_plane": {
-                                "origin": pt(solidcraft_engine::doc::apply_point(&frame, plane.origin)),
-                                "x_dir": pt(solidcraft_engine::doc::apply_vector(&frame, plane.x)),
-                                "y_dir": pt(solidcraft_engine::doc::apply_vector(&frame, plane.y))
+                                "origin": pt(orbe_engine::doc::apply_point(&frame, plane.origin)),
+                                "x_dir": pt(orbe_engine::doc::apply_vector(&frame, plane.x)),
+                                "y_dir": pt(orbe_engine::doc::apply_vector(&frame, plane.y))
                             }
                         }),
                     );
@@ -10666,9 +10666,9 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
             // face's name in the feature's face names.
             if let Some(t) = tool {
                 let sheet = match tool_sheet {
-                    solidcraft_engine::doc::SplitSheet::Extended => 0,
-                    solidcraft_engine::doc::SplitSheet::Faces => 1,
-                    solidcraft_engine::doc::SplitSheet::Body => 2,
+                    orbe_engine::doc::SplitSheet::Extended => 0,
+                    orbe_engine::doc::SplitSheet::Faces => 1,
+                    orbe_engine::doc::SplitSheet::Body => 2,
                 };
                 d.kind = Kind::Split { sheet };
                 if sheet == 1 {
@@ -10699,10 +10699,10 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
             }
             // It keeps what it scales about: the bodies' centre, its reference, or a fixed point.
             match about {
-                Some(solidcraft_engine::doc::ScaleAbout::Centre) => {
+                Some(orbe_engine::doc::ScaleAbout::Centre) => {
                     d.extra.insert("about".into(), json!("centre"));
                 }
-                Some(solidcraft_engine::doc::ScaleAbout::Pick { at }) => {
+                Some(orbe_engine::doc::ScaleAbout::Pick { at }) => {
                     if let Ok(v) = serde_json::to_value(at) {
                         d.extra.insert("about".into(), v);
                     }
@@ -10827,7 +10827,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
             // feature's component. Refill the world distances that the command accepts.
             let frame = copy_frames
                 .first()
-                .map(|m| solidcraft_engine::doc::mat_mul(&feature_frame(s, f.component), m))
+                .map(|m| orbe_engine::doc::mat_mul(&feature_frame(s, f.component), m))
                 .or_else(|| {
                     bodies.first().and_then(|body| {
                         s.placed_document()
@@ -10911,7 +10911,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
 #[cfg(test)]
 mod param_refusal_tests {
     use super::*;
-    use solidcraft_engine::Session;
+    use orbe_engine::Session;
 
     #[test]
     fn a_refused_parameter_change_shows_why() {
@@ -11015,11 +11015,11 @@ mod refused_ok_tests {
         params["sketch"] = json!(sketches[0]);
         h.app.run(command, params).unwrap();
         let feature = h.app.session.doc.features.last().unwrap().id;
-        assert!(!solidcraft_engine::view::sketch_shown(&h.app.session, sketches[0]));
+        assert!(!orbe_engine::view::sketch_shown(&h.app.session, sketches[0]));
         h.app.edit_feature(feature);
         h.frames(1);
         assert_eq!(h.app.session.feature_edit_sketch, Some(sketches[0]), "{command}");
-        assert!(solidcraft_engine::view::sketch_shown(&h.app.session, sketches[0]), "{command}");
+        assert!(orbe_engine::view::sketch_shown(&h.app.session, sketches[0]), "{command}");
         (h, sketches[0])
     }
 
@@ -11043,7 +11043,7 @@ mod refused_ok_tests {
                 assert_eq!(h.app.session.feature_edit_sketch, None, "{command} {how}");
                 // A new design has no such sketch; in the edited one it is hidden again.
                 if h.app.session.doc.feature(sketch).is_some() {
-                    assert!(!solidcraft_engine::view::sketch_shown(&h.app.session, sketch), "{command} {how}");
+                    assert!(!orbe_engine::view::sketch_shown(&h.app.session, sketch), "{command} {how}");
                 }
             }
         }
@@ -11240,7 +11240,7 @@ mod refused_ok_tests {
                 .faces(0.01)
                 .unwrap()
                 .into_iter()
-                .find(|face| face.plane_normal.is_some_and(|n| n.dot(solidcore_record::Vec3::Y) > 0.999) && (face.centroid.y - 12.0).abs() < 1e-6)
+                .find(|face| face.plane_normal.is_some_and(|n| n.dot(orbecore_record::Vec3::Y) > 0.999) && (face.centroid.y - 12.0).abs() < 1e-6)
                 .unwrap();
             (face.index, face.centroid)
         };
@@ -11684,7 +11684,7 @@ mod awaiting_selection_tests {
             h.step(&serde_json::json!({"key":"Enter"})).unwrap();
             h.frames(2);
             assert_eq!(h.app.dialog.as_ref().and_then(|d| d.error.as_deref()), Some(english), "{command}");
-            let _japanese = solidcraft_ui_text::scope("ja");
+            let _japanese = orbe_ui_text::scope("ja");
             let shown = super::shown_error(english);
             assert!(shown != english && !shown.is_ascii(), "{command} shows {shown:?}");
         }
@@ -11729,7 +11729,7 @@ mod extrude_mixed_pick_tests {
         h.step(&json!({"key":"Enter"})).unwrap();
         assert!(h.app.dialog.is_none(), "OK: {:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
         let st = crate::open_meshing::session_world(&h.app.session);
-        let volume: f64 = st.bodies.iter().map(|b| solidcraft_engine::doc::kernel::measure(&b.body).unwrap().volume).sum();
+        let volume: f64 = st.bodies.iter().map(|b| orbe_engine::doc::kernel::measure(&b.body).unwrap().volume).sum();
         assert!((volume - 8000.0).abs() < 1e-6, "the box grown to 20 mm: {volume}");
     }
 }
@@ -11958,7 +11958,7 @@ mod construct_ask_tests {
         h.frames(2);
         assert!(h.app.dialog.is_none(), "Create closes the dialog: {:?}", status_error(&h.app));
         assert!(status_error(&h.app).is_none(), "{:?}", status_error(&h.app));
-        let axes = solidcraft_engine::view::construction_axes(&h.app.session);
+        let axes = orbe_engine::view::construction_axes(&h.app.session);
         assert!(axes.iter().any(|(_, _, _, dir)| dir.z.abs() > 1.0 - 1e-6), "an axis along the cylinder: {axes:?}");
     }
 
@@ -11975,7 +11975,7 @@ mod construct_ask_tests {
         h.frames(2);
         assert!(h.app.dialog.is_none(), "Create closes the dialog: {:?}", status_error(&h.app));
         assert!(status_error(&h.app).is_none(), "{:?}", status_error(&h.app));
-        assert!(!solidcraft_engine::view::construction_planes(&h.app.session).is_empty(), "the tangent plane is created");
+        assert!(!orbe_engine::view::construction_planes(&h.app.session).is_empty(), "the tangent plane is created");
     }
 
     /// #8822: a reference plane and an angle place the tangent plane, and editing it brings both back.
@@ -11995,7 +11995,7 @@ mod construct_ask_tests {
         h.step(&json!({"key": "Enter"})).unwrap();
         h.frames(2);
         assert!(h.app.dialog.is_none(), "Create closes the dialog: {:?}", status_error(&h.app));
-        let planes = solidcraft_engine::view::construction_planes(&h.app.session);
+        let planes = orbe_engine::view::construction_planes(&h.app.session);
         let (id, _, pl) = planes.last().expect("the tangent plane is created");
         // XZ faces ±Y; turned 30° about the axis (Z), on the side of the pick (+X).
         let n = Vec3::new(0.5, -(3f64.sqrt()) / 2.0, 0.0);
@@ -12108,7 +12108,7 @@ mod section_plane_tests {
     /// feature-first lookup only takes a construction plane that really carries the name.
     #[test]
     fn section_still_reaches_datums_and_origin_aliases() {
-        use solidcraft_engine::origins;
+        use orbe_engine::origins;
         let mut h = Harness::new();
         h.app.run("component.create", json!({"name":"Part","grounded":false})).unwrap();
         let occurrence = h.app.session.doc.occurrences.iter().find(|o| o.component != 0).unwrap().id;

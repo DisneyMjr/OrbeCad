@@ -1,7 +1,7 @@
 //! `cargo xtask fmt`: rustfmt over the files `cargo fmt --all` formats, a few at a time.
 //!
 //! `cargo fmt --all` hands the root file of every target of the workspace and of its local path
-//! dependencies (solidcore's crates) to one `rustfmt` process per edition. Here that is several
+//! dependencies (orbecore's crates) to one `rustfmt` process per edition. Here that is several
 //! hundred paths, and Windows starts no process whose command line is longer than 32,767
 //! characters: `The filename or extension is too long. (os error 206)`, before any file is read.
 //! Naming packages (`cargo fmt -p`) does not help, since one package's test files alone can be
@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn six_hundred_files_are_cut_into_runs_windows_can_start() {
         let files: Vec<PathBuf> = (0..600)
-            .map(|i| PathBuf::from(format!(r"C:\Users\someone\solidcraft\solidcore\crates\solidcore\tests\issue_{i:04}_a_long_test_name.rs")))
+            .map(|i| PathBuf::from(format!(r"C:\Users\someone\orbe\orbecore\crates\orbecore\tests\issue_{i:04}_a_long_test_name.rs")))
             .collect();
         assert!(files.iter().map(|f| argument_chars(f)).sum::<usize>() > 32_767, "one run would fit; this no longer covers the fault");
         let runs = batches(&files, ARGS_MAX);

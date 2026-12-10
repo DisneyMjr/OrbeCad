@@ -1,8 +1,8 @@
 //! Real 3D drawing and triad input in a rotated second component occurrence.
 
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_engine::geom::prelude::*;
 
 #[test]
 fn bridge_line_snaps_to_points_on_two_visible_sketch_planes() {
@@ -83,7 +83,7 @@ fn sketch_tools_never_pick_another_sketchs_point() {
         );
         let (at, id) = crate::viewport::sketch_point_at(&h.app, &proj, pos).unwrap();
         assert!(id.is_none(), "sketch_3d={sketch_3d}: snapped to foreign point id {id:?}");
-        assert!(at.dist(solidcore_record::Vec2::new(10.0, 20.0)) < 0.5, "{at:?}");
+        assert!(at.dist(orbecore_record::Vec2::new(10.0, 20.0)) < 0.5, "{at:?}");
         if !sketch_3d {
             let before = h.app.session.world_state().unwrap().sketch(other).unwrap().sketch.clone();
             // A real 2D line click there creates nothing tied to the other sketch's point.
@@ -269,7 +269,7 @@ fn move_kind(h: &crate::scenario::Harness) -> (String, String, String) {
 }
 
 fn mm(h: &crate::scenario::Harness, v: &str) -> f64 {
-    h.app.session.doc.eval(v, solidcraft_engine::doc::expr::Kind::Length).unwrap()
+    h.app.session.doc.eval(v, orbe_engine::doc::expr::Kind::Length).unwrap()
 }
 
 fn has(h: &mut crate::scenario::Harness, handle: &str) -> bool {
@@ -279,7 +279,7 @@ fn has(h: &mut crate::scenario::Harness, handle: &str) -> bool {
 /// The preference brings back the X Distance arrow alone, and a clicked point's own arrows.
 #[test]
 fn the_older_handles_preference_keeps_the_arrows_it_had() {
-    use solidcraft_engine::Sel;
+    use orbe_engine::Sel;
     let mut h = crate::scenario::Harness::new();
     let sketch = h.app.run("sketch.create", json!({"plane":"XY","name":"Top"})).unwrap()["sketch"].as_u64().unwrap();
     h.app.session.visibility.origin_hidden = Some(true);
@@ -318,7 +318,7 @@ fn the_older_handles_preference_keeps_the_arrows_it_had() {
 /// Seen straight down the Z arrow is drawn up and to the left, and its drag lifts by the drag's length.
 #[test]
 fn move_copy_triad_in_a_3d_sketch_lifts_and_moves_drawn_points() {
-    use solidcraft_engine::Sel;
+    use orbe_engine::Sel;
     let mut h = crate::scenario::Harness::new();
     let sketch = h.app.run("sketch.create", json!({"plane":"XY","name":"Top"})).unwrap()["sketch"].as_u64().unwrap();
     h.app.session.visibility.origin_hidden = Some(true);
@@ -363,7 +363,7 @@ fn move_copy_triad_in_a_3d_sketch_lifts_and_moves_drawn_points() {
     h.step(&json!({"key":"Enter"})).unwrap();
     h.settle();
     let moved = h.app.session.model.state().sketch(sketch).unwrap().sketch.wires.iter().find(|w| w.id == wire.id).unwrap().fit[0];
-    assert!(moved.dist(solidcore_record::Vec3::new(15.0, 5.0, lift)) < 1e-6, "{moved:?}");
+    assert!(moved.dist(orbecore_record::Vec3::new(15.0, 5.0, lift)) < 1e-6, "{moved:?}");
 }
 
 /// In a flat sketch the triad moves things in the sketch plane: X and Y arrows, the XY square,
@@ -371,7 +371,7 @@ fn move_copy_triad_in_a_3d_sketch_lifts_and_moves_drawn_points() {
 /// the square sets X and Y Distance, and the triad's centre follows.
 #[test]
 fn move_copy_triad_in_a_flat_sketch_moves_in_the_plane_and_follows() {
-    use solidcraft_engine::Sel;
+    use orbe_engine::Sel;
     let mut h = crate::scenario::Harness::new();
     let sketch = h.app.run("sketch.create", json!({"plane":"XY","name":"Flat"})).unwrap()["sketch"].as_u64().unwrap();
     h.app.session.visibility.origin_hidden = Some(true);
@@ -638,7 +638,7 @@ fn a_drawn_point_click_while_ok_computes_changes_nothing() {
 }
 
 fn flat_move(units: &str) -> crate::scenario::Harness {
-    use solidcraft_engine::Sel;
+    use orbe_engine::Sel;
     let mut h = crate::scenario::Harness::new();
     h.app.run("document.units", json!({"units":units})).unwrap();
     let sketch = h.app.run("sketch.create", json!({"plane":"XY","name":"Flat"})).unwrap()["sketch"].as_u64().unwrap();
@@ -653,7 +653,7 @@ fn flat_move(units: &str) -> crate::scenario::Harness {
     h
 }
 
-fn move_triad_centre(h: &crate::scenario::Harness) -> solidcore_record::Vec3 {
+fn move_triad_centre(h: &crate::scenario::Harness) -> orbecore_record::Vec3 {
     let d = h.app.dialog.as_ref().unwrap();
     let pivot = crate::canvas::anchor(&h.app, d).unwrap().0;
     crate::canvas::sketch_move_triad(&h.app, d, pivot).unwrap().center
@@ -749,7 +749,7 @@ fn control_point_spline_tool_leaves_the_plane_in_a_3d_sketch() {
     assert_eq!(h.app.tool.as_ref().map(|t| t.pts.len()), Some(3), "the planar tool took the clicks");
     h.step(&json!({"key": "Escape"})).unwrap();
     let planar_curves = {
-        use solidcraft_engine::sketch::CurveKind;
+        use orbe_engine::sketch::CurveKind;
 
         let state = crate::open_meshing::session_world(&h.app.session);
         let sk = &state.sketch(sketch).unwrap().sketch;
@@ -820,7 +820,7 @@ fn a_3d_control_point_drags_parallel_to_the_sketch_plane_in_one_undo_step() {
     assert!(moved.fit[1].dist(Vec3::new(24.0, 13.0, 10.0)) < 1e-5, "{:?}", moved.fit);
     assert!(moved.fit[0].dist(Vec3::new(10.0, 0.0, 10.0)) < 1e-9 && moved.fit[3].dist(Vec3::new(10.0, 10.0, 20.0)) < 1e-9, "{:?}", moved.fit);
     assert_eq!(moved.control.map(|c| c.degree), Some(3));
-    assert_eq!(moved.pts, solidcraft_engine::sketch::control_polyline(&moved.fit, 3));
+    assert_eq!(moved.pts, orbe_engine::sketch::control_polyline(&moved.fit, 3));
     assert_eq!(h.app.session.undo.len(), history + 1, "the drag is one undo step");
     h.app.run("edit.undo", json!({})).unwrap();
     assert!(wire(&h).fit[1].dist(Vec3::new(20.0, 10.0, 10.0)) < 1e-9);

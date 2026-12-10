@@ -13,12 +13,12 @@
 use crate::selection::SelectionExt as _;
 use crate::ui_kit::{choice_row, expr_row};
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::{Mat, apply_point, apply_vector, is_identity, mat_inverse, mat_mul, rigid};
-use solidcraft_engine::geom::Aabb3;
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_engine::Sel;
+use orbe_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::doc::{Mat, apply_point, apply_vector, is_identity, mat_inverse, mat_mul, rigid};
+use orbe_engine::geom::Aabb3;
+use orbe_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind};
@@ -39,7 +39,7 @@ pub const OBJECT_COMPONENTS: usize = 0;
 pub const OBJECT_BODIES: usize = 1;
 
 /// A fresh Move dialog of a type (all values zero).
-pub fn kind(mode: usize, doc: &solidcraft_engine::doc::Document) -> Kind {
+pub fn kind(mode: usize, doc: &orbe_engine::doc::Document) -> Kind {
     let z = || crate::length_input::default(doc, "0");
     let a = || "0 deg".to_string();
     Kind::Move { mode, x: z(), y: z(), z: z(), rx: a(), ry: a(), rz: a(), angle: a() }
@@ -153,7 +153,7 @@ fn one_kind(app: &SolveApp, d: &mut Dialog) {
 /// and a body outside every component is refused. With bodies picked, a component is refused,
 /// unless it holds one of them: then the whole component moves, so the picks become components
 /// and the ones inside it give way to it. Anything is taken while nothing is picked.
-pub(crate) fn admit(s: &solidcraft_engine::Session, d: &mut Dialog, sel: Sel) -> Option<Sel> {
+pub(crate) fn admit(s: &orbe_engine::Session, d: &mut Dialog, sel: Sel) -> Option<Sel> {
     if !matches!(d.kind, Kind::Move { .. }) || d.active != 0 || d.editing.is_some() {
         return Some(sel);
     }
@@ -210,7 +210,7 @@ fn switch_object(app: &SolveApp, d: &mut Dialog, o: usize) {
 /// The picks as components: a body stands for the component it is in, once for all its bodies,
 /// and a component inside another picked one moves with it. A body outside every component drops
 /// out.
-fn to_components(session: &solidcraft_engine::Session, d: &mut Dialog) {
+fn to_components(session: &orbe_engine::Session, d: &mut Dialog) {
     let Some(input) = d.inputs.first_mut() else { return };
     let mut paths: Vec<Vec<u64>> = Vec::new();
     for s in &input.items {
@@ -456,7 +456,7 @@ fn matrix_rows(m: &Mat) -> Vec<f64> {
 /// Whether a JSON string or array of strings references any user/model parameter.
 fn has_param_ref(v: &Value) -> bool {
     match v {
-        Value::String(s) => !solidcraft_engine::doc::expr::references(s).is_empty(),
+        Value::String(s) => !orbe_engine::doc::expr::references(s).is_empty(),
         Value::Array(items) => items.iter().any(has_param_ref),
         _ => false,
     }
@@ -701,7 +701,7 @@ fn sel_point(app: &SolveApp, d: &Dialog, s: Option<&Sel>) -> Option<Vec3> {
             // As every pick reads the placed model: one that cannot be placed has no bodies here.
             let st = match d.editing {
                 Some((id, _)) => std::sync::Arc::new(
-                    solidcraft_engine::doc::world_state(&app.session.doc, &app.session.model.state_before(id)).unwrap_or_default(),
+                    orbe_engine::doc::world_state(&app.session.doc, &app.session.model.state_before(id)).unwrap_or_default(),
                 ),
                 None => crate::open_meshing::session_world(&app.session),
             };
@@ -932,7 +932,7 @@ fn step(app: &SolveApp, d: &Dialog) -> Result<Step, String> {
             let a = [ang(app, rx)?, ang(app, ry)?, ang(app, rz)?];
             let turned: Vec<usize> = (0..3).filter(|i| a[*i].abs() > 1e-12).collect();
             let zero_param: Vec<usize> =
-                (0..3).filter(|i| a[*i].abs() <= 1e-12 && !solidcraft_engine::doc::expr::references([rx, ry, rz][*i]).is_empty()).collect();
+                (0..3).filter(|i| a[*i].abs() <= 1e-12 && !orbe_engine::doc::expr::references([rx, ry, rz][*i]).is_empty()).collect();
             if turned.is_empty() && zero_param.is_empty() {
                 p["translate"] = json!([x, y, z]);
                 // A rotation kept from an edited move about another axis.
@@ -1069,8 +1069,8 @@ fn kept_axis_line(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Vec3)> {
 pub fn kept_axis_note(ui: &mut egui::Ui, inputs: &[SelInput], extra: &serde_json::Map<String, Value>) {
     if kept_axis(inputs, extra).is_some() {
         let key = if extra.contains_key("about") { "dialog.move_kept_edge" } else { "dialog.move_kept_axis" };
-        let text = solidcraft_ui_text::tr(key);
-        ui.add(egui::Label::new(egui::RichText::new(text).color(solidcraft_theme::Tokens::get().text_dim)).wrap());
+        let text = orbe_ui_text::tr(key);
+        ui.add(egui::Label::new(egui::RichText::new(text).color(orbe_theme::Tokens::get().text_dim)).wrap());
     }
 }
 
@@ -1225,31 +1225,31 @@ pub(crate) fn euler_from_axis_angle(axis: Vec3, angle: f64) -> (f64, f64, f64) {
 /// through its saved pivot, its angle (another axis is shown as the Free Move angles that make
 /// the same turn, or kept as it is when the angle does not evaluate to a number).
 pub fn for_feature(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &orbe_engine::doc::Document,
     d: &mut Dialog,
-    feature: &solidcraft_engine::doc::FeatureKind,
-    frame: &solidcraft_engine::doc::Mat,
+    feature: &orbe_engine::doc::FeatureKind,
+    frame: &orbe_engine::doc::Mat,
 ) {
-    let solidcraft_engine::doc::FeatureKind::Move { bodies, translate, rotate_axis, rotate_about, origin, angle, copy, .. } = feature else { return };
+    let orbe_engine::doc::FeatureKind::Move { bodies, translate, rotate_axis, rotate_about, origin, angle, copy, .. } = feature else { return };
     let mut translate = translate.clone();
     let mut origin = origin.clone();
     let mut axis = rotate_axis.map(Vec3::from).unwrap_or(Vec3::Z);
-    if !solidcraft_engine::doc::is_identity(frame) {
-        solidcraft_engine::doc::map_vector_expr(frame, &mut translate);
+    if !orbe_engine::doc::is_identity(frame) {
+        orbe_engine::doc::map_vector_expr(frame, &mut translate);
         if angle.is_some() || origin.is_some() {
-            let pivot = origin.get_or_insert_with(|| solidcraft_engine::doc::point_expr(Vec3::ZERO));
-            solidcraft_engine::doc::map_point_expr(frame, pivot);
+            let pivot = origin.get_or_insert_with(|| orbe_engine::doc::point_expr(Vec3::ZERO));
+            orbe_engine::doc::map_point_expr(frame, pivot);
         }
-        axis = solidcraft_engine::doc::apply_vector(frame, axis);
+        axis = orbe_engine::doc::apply_vector(frame, axis);
     }
     let world = [Vec3::X, Vec3::Y, Vec3::Z].iter().position(|w| axis.cross(*w).len() < 1e-9 && axis.dot(*w) > 0.0);
     // No translation, and none that a parameter could bring back: Rotate does not keep one.
     let still = translate
         .iter()
-        .all(|e| solidcraft_engine::doc::expr::references(e).is_empty() && doc.eval(e, ValueKind::Length).is_ok_and(|v| v.abs() < 1e-12));
+        .all(|e| orbe_engine::doc::expr::references(e).is_empty() && doc.eval(e, ValueKind::Length).is_ok_and(|v| v.abs() < 1e-12));
     // The edge or face a turn was picked about (#17974), kept as saved. In a placed component the
     // dialog works in world space while the reference stays as saved, so it is not carried there.
-    let about = rotate_about.as_ref().filter(|_| solidcraft_engine::doc::is_identity(frame)).and_then(|g| serde_json::to_value(g).ok());
+    let about = rotate_about.as_ref().filter(|_| orbe_engine::doc::is_identity(frame)).and_then(|g| serde_json::to_value(g).ok());
     let mode = if angle.is_some() && (world.is_none() || about.is_some()) && still { ROTATE } else { FREE };
     let [x, y, z] = translate.map(String::from);
     let mut k = kind(mode, doc);
@@ -1262,7 +1262,7 @@ pub fn for_feature(
         // losing an expression such as `-tent`, and would drop the edge the turn follows.
         *ka = a.to_string();
         d.extra.insert("axis".into(), json!([axis.x, axis.y, axis.z]));
-        d.extra.insert("origin".into(), json!(origin.unwrap_or_else(|| solidcraft_engine::doc::point_expr(Vec3::ZERO))));
+        d.extra.insert("origin".into(), json!(origin.unwrap_or_else(|| orbe_engine::doc::point_expr(Vec3::ZERO))));
         if let Some(about) = about {
             d.extra.insert("about".into(), about);
         }
@@ -1287,8 +1287,8 @@ pub fn for_feature(
             }
         }
         if angle.is_some() || origin.is_some() {
-            let origin = origin.unwrap_or_else(|| solidcraft_engine::doc::point_expr(Vec3::ZERO));
-            let pivot = origin.iter().map(|e| doc.eval(e, solidcraft_engine::doc::expr::Kind::Length)).collect::<Result<Vec<_>, _>>();
+            let origin = origin.unwrap_or_else(|| orbe_engine::doc::point_expr(Vec3::ZERO));
+            let pivot = origin.iter().map(|e| doc.eval(e, orbe_engine::doc::expr::Kind::Length)).collect::<Result<Vec<_>, _>>();
             if let Ok(pivot) = pivot {
                 d.extra.insert("pivot".into(), json!(pivot));
             }

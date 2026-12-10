@@ -8,10 +8,10 @@
 //! colour, a collision per closed body, and one visual per decal whose material takes the image
 //! as its albedo map, as Gazebo's PBR materials do.
 
-use solidcore_record::Vec3;
-use solidcraft_doc::{Document, IDENTITY, ModelBody, ModelState};
-use solidcraft_geom::Mesh;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_doc::{Document, IDENTITY, ModelBody, ModelState};
+use orbe_geom::Mesh;
+use orbe_geom::prelude::*;
 
 use crate::urdf::{BodyMass, Names, attr, decal_dae, image_kind, inertial, metres, num, token, triple};
 use crate::{IoError, MeshQuality, Result};
@@ -171,7 +171,7 @@ pub fn sdf_model(doc: &Document, world: &ModelState, options: &SdfOptions) -> Re
         attr(&options.description)
     );
     let sdf = format!(
-        "<?xml version=\"1.0\"?>\n<!-- Exported by SolidCraft; units: m, kg -->\n<sdf version=\"{version}\">\n  <model name=\"{name_xml}\">\n    <static>{}</static>\n    <link name=\"link\">\n{inertial_xml}{visuals}    </link>\n  </model>\n</sdf>\n",
+        "<?xml version=\"1.0\"?>\n<!-- Exported by OrbeCad; units: m, kg -->\n<sdf version=\"{version}\">\n  <model name=\"{name_xml}\">\n    <static>{}</static>\n    <link name=\"link\">\n{inertial_xml}{visuals}    </link>\n  </model>\n</sdf>\n",
         options.is_static
     );
     out.files.push(("model.config".into(), config.into_bytes()));

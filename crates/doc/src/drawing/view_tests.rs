@@ -1,13 +1,13 @@
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::drawing_sheet::{self, Orientation, PaperSize};
-use solidcraft_geom::drawing_view::NamedView;
-use solidcraft_geom::paper::line::LineGroup;
+use orbecore_record::Vec3;
+use orbe_geom::cell::Projection;
+use orbe_geom::drawing_sheet::{self, Orientation, PaperSize};
+use orbe_geom::drawing_view::NamedView;
+use orbe_geom::paper::line::LineGroup;
 
 use super::*;
 use crate::drawing::cutting_line::{ArrowSide, CuttingLine, SectionKind};
@@ -782,7 +782,7 @@ fn complete_rim_uses_angular_union_not_sum() {
 fn auto_mark_grouping_requires_complete_rims_and_topological_association() {
     use crate::drawing::auto_marks::{CircularEdge, group_candidates};
     use crate::drawing::dimension::ModelEdge;
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     use std::f64::consts::{PI, TAU};
 
     let edge = |name: &str, radius, depth, faces: &[u32], path: &[u64], spans: Vec<(f64, f64)>| CircularEdge {
@@ -1418,7 +1418,7 @@ fn a_quarter_turn_maps_a_flat_exactly() {
     let want = [Vec2::new(100.0, 0.0), Vec2::new(0.0, 100.0), Vec2::new(-100.0, 0.0), Vec2::new(0.0, -100.0)];
     for (turn, want) in QuarterTurn::ALL.into_iter().zip(want) {
         let basis = turn.basis();
-        solidcraft_geom::section::validate_plane(&basis).unwrap();
+        orbe_geom::section::validate_plane(&basis).unwrap();
         assert_eq!(basis.to_local(Vec3::new(100.0, 0.0, 0.0)), want, "{turn:?}");
     }
 }

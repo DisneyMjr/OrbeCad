@@ -1,1 +1,1 @@
-| assets/locales/pending/dimension-window-parameters.json | SolidCraft contributors | Original dimension window parameter row labels and note | MIT OR Apache-2.0 |
+| assets/locales/pending/dimension-window-parameters.json | OrbeCad contributors | Original dimension window parameter row labels and note | MIT OR Apache-2.0 |

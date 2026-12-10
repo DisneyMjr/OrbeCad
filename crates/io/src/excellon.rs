@@ -27,7 +27,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcore_record::Vec2;
+use orbecore_record::Vec2;
 
 use crate::sketch2d::{MAX_DRAWING_BYTES, MAX_ENTITIES};
 use crate::{Geom2, IoError, Result};

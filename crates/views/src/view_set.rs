@@ -4,7 +4,7 @@
 //! `documents::apply_view`, the one place that knows what a kind means for the window.
 
 use serde_json::{Value, json};
-use solidcraft_viewport::ViewSpec;
+use orbe_viewport::ViewSpec;
 
 use crate::tiles::{Edge, Placement, Preset, Rect, Tiles};
 
@@ -1549,7 +1549,7 @@ mod tests {
 
     #[test]
     fn legacy_sketch_tabs_are_removed_from_every_window_and_closed_history() {
-        let spec = ViewSpec::new(solidcraft_viewport::Camera { yaw: 0.7, ..Default::default() });
+        let spec = ViewSpec::new(orbe_viewport::Camera { yaw: 0.7, ..Default::default() });
         let saved = json!({
             "views": [
                 {"id": 1, "kind": "model", "name": "Angle", "compass": false, "spec": spec},
@@ -1945,7 +1945,7 @@ mod tests {
     #[test]
     fn a_view_is_in_exactly_one_window_and_keeps_its_spec() {
         let mut set = models(3);
-        let spec = ViewSpec::new(solidcraft_viewport::Camera { yaw: 0.5, ..Default::default() });
+        let spec = ViewSpec::new(orbe_viewport::Camera { yaw: 0.5, ..Default::default() });
         assert!(set.set_spec(3, spec));
         set.set_layout(Preset::LargeAndTwo);
         let moved = set.move_to_window(3, new_window()).unwrap();
@@ -2640,7 +2640,7 @@ mod tests {
     fn a_views_spec_is_kept_copied_and_saved() {
         let mut set = ViewSet::new();
         let first = set.active().id;
-        let camera = solidcraft_viewport::Camera { yaw: 0.5, ..Default::default() };
+        let camera = orbe_viewport::Camera { yaw: 0.5, ..Default::default() };
         assert!(set.set_spec(first, ViewSpec::new(camera)));
         assert!(!set.set_spec(99, ViewSpec::new(camera)));
         let copy = set.duplicate(first).unwrap();
@@ -2652,7 +2652,7 @@ mod tests {
     #[test]
     fn a_saved_spec_with_unusable_numbers_is_dropped_not_drawn() {
         let mut saved = ViewSet::new().to_json();
-        let camera = solidcraft_viewport::Camera { distance: -5.0, ..Default::default() };
+        let camera = orbe_viewport::Camera { distance: -5.0, ..Default::default() };
         saved["views"][0]["spec"] = serde_json::to_value(ViewSpec::new(camera)).unwrap();
         assert_eq!(ViewSet::from_json(&saved).unwrap().active().spec, None);
         saved["views"][0]["spec"] = json!("nonsense");

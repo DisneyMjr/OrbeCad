@@ -1,4 +1,4 @@
-//! Multibody dynamics for SolidCraft (RFC #9719): rigid bodies with masses and inertias, held
+//! Multibody dynamics for OrbeCad (RFC #9719): rigid bodies with masses and inertias, held
 //! together by joints, moved by gravity, springs, dampers and loads, integrated in time.
 //!
 //! The crate knows nothing of documents or occurrences: a [`Model`] lists bodies (mass,
@@ -28,7 +28,7 @@ mod model;
 mod system;
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 pub use integrate::simulate;
 pub use math::Mat3;

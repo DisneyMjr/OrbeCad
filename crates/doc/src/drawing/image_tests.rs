@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_geom::drawing_sheet::{self, Orientation, PaperSize};
-use solidcraft_geom::title_block::CellKind;
+use orbe_geom::drawing_sheet::{self, Orientation, PaperSize};
+use orbe_geom::title_block::CellKind;
 
 use super::*;
 use crate::canvas::base64_encode;
@@ -268,7 +268,7 @@ fn with_blocks() -> (Drawing, IdSource) {
     let a3 = drawing_sheet::Sheet::standard(PaperSize::A3, Orientation::Landscape);
     let mut d =
         Drawing::new("Logos", "en", "Sheet 1", a3, Some(drawing_sheet::DrawingBorderProfile::iso()), &BTreeSet::new(), &mut id_source).unwrap();
-    Arc::make_mut(&mut d.sheets[0]).title_block = Some(solidcraft_geom::title_block::default_block());
+    Arc::make_mut(&mut d.sheets[0]).title_block = Some(orbe_geom::title_block::default_block());
     let second = d.allocate_id(&mut id_source).unwrap();
     d.sheets.push(Arc::new(drawing_sheet_copy(&d, second)));
     d.validate().unwrap();
@@ -353,7 +353,7 @@ fn a_logo_goes_with_the_block_a_template_replaces() {
     d.set_logo(None, "title", Some(ImageFile::from_file(id, &png(8, 8)).unwrap())).unwrap();
     // A template whose sheet has the built-in block, with no logo.
     let mut chosen = crate::drawing::template::built_in(crate::drawing::template::default_for(false)).unwrap().unwrap();
-    Arc::make_mut(&mut chosen.sheets[0]).title_block = Some(solidcraft_geom::title_block::default_block());
+    Arc::make_mut(&mut chosen.sheets[0]).title_block = Some(orbe_geom::title_block::default_block());
     let (applied, _) = crate::drawing::template::apply(&d, &chosen, &mut id_source).unwrap();
     assert!(applied.images.is_empty() && logo_of(&applied, 0).is_none());
 }
@@ -383,7 +383,7 @@ fn a_template_carries_its_logos_file() {
     let (mut other, _, _) = pictured(&png(99, 99));
     let (taken, placement) = (other.images.iter().next().unwrap().id, other.sheet_images.iter().next().unwrap().id);
     let mut seeded = IdSource::seeded(1);
-    Arc::make_mut(&mut other.sheets[0]).title_block = Some(solidcraft_geom::title_block::default_block());
+    Arc::make_mut(&mut other.sheets[0]).title_block = Some(orbe_geom::title_block::default_block());
     let mut clash = read.clone();
     let file = ImageFile { id: taken, ..(**clash.images.iter().next().unwrap()).clone() };
     clash.images = Default::default();

@@ -34,8 +34,8 @@
 
 use egui::Pos2;
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::Sel;
+use orbe_engine::geom::prelude::*;
 
 use crate::SolveApp;
 
@@ -110,12 +110,12 @@ pub fn something_to_copy(app: &SolveApp) -> bool {
 
 /// What another design copied or cut last, when that is what pastes here (this design's own
 /// clipboard is older).
-fn foreign(app: &SolveApp) -> Option<&std::sync::Arc<solidcraft_engine::ForeignCopy>> {
+fn foreign(app: &SolveApp) -> Option<&std::sync::Arc<orbe_engine::ForeignCopy>> {
     app.foreign_copy.as_ref().filter(|_| app.own_clipboard_stamp != app.clipboard_stamp)
 }
 
 /// Sketch geometry another design copied or cut last, when that is what pastes here.
-fn foreign_sketch(app: &SolveApp) -> Option<&solidcraft_engine::cmd::sketch_clipboard::SketchClip> {
+fn foreign_sketch(app: &SolveApp) -> Option<&orbe_engine::cmd::sketch_clipboard::SketchClip> {
     app.foreign_sketch_clip.as_ref().filter(|_| app.own_clipboard_stamp != app.clipboard_stamp)
 }
 
@@ -210,7 +210,7 @@ pub fn paste_into_group(app: &mut SolveApp, at: Option<Pos2>, into: Option<(u64,
             .into_iter()
             .flatten()
             .filter_map(|m| m.get("id").and_then(Value::as_u64))
-            .filter(|id| app.session.doc.feature(*id).is_some_and(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. })))
+            .filter(|id| app.session.doc.feature(*id).is_some_and(|f| matches!(f.kind, orbe_engine::doc::FeatureKind::Sketch { .. })))
             .map(|id| id.to_string())
             .collect();
         if !items.is_empty() {
@@ -329,7 +329,7 @@ pub fn copy(app: &mut SolveApp) -> bool {
         let names: Vec<String> = placements.iter().filter_map(|p| app.session.occurrence_placement(p).ok()).map(|p| p.name).collect();
         app.set_status(format!("Copied {} (Ctrl+V pastes an instance, Ctrl+Shift+V a new copy)", names.join(", ")), false);
         leave_text(app, format!("OrbeCad components: {}", names.join(", ")));
-        app.foreign_copy = solidcraft_engine::ForeignCopy::of(&app.session, Vec::new(), placements.clone()).ok().map(std::sync::Arc::new);
+        app.foreign_copy = orbe_engine::ForeignCopy::of(&app.session, Vec::new(), placements.clone()).ok().map(std::sync::Arc::new);
         app.copied_placements = placements;
         return true;
     }
@@ -339,7 +339,7 @@ pub fn copy(app: &mut SolveApp) -> bool {
         replace_clipboard(app);
         app.set_status(format!("Copied {}", bodies.join(", ")), false);
         leave_text(app, format!("OrbeCad bodies: {}", bodies.join(", ")));
-        app.foreign_copy = solidcraft_engine::ForeignCopy::of(&app.session, bodies.clone(), Vec::new()).ok().map(std::sync::Arc::new);
+        app.foreign_copy = orbe_engine::ForeignCopy::of(&app.session, bodies.clone(), Vec::new()).ok().map(std::sync::Arc::new);
         app.copied_bodies = bodies;
         return true;
     }
@@ -468,7 +468,7 @@ pub fn cut(app: &mut SolveApp) -> bool {
         // design: a cut that holds any feature leaves another design nothing to paste.
         if set.features.is_empty() {
             app.foreign_copy =
-                solidcraft_engine::ForeignCopy::of(&app.session, set.bodies.clone(), set.placements.clone()).ok().map(std::sync::Arc::new);
+                orbe_engine::ForeignCopy::of(&app.session, set.bodies.clone(), set.placements.clone()).ok().map(std::sync::Arc::new);
         }
         app.cut = set;
         // What is cut is the faded set; the selection that chose it would only muddy which that is.
@@ -579,8 +579,8 @@ pub fn paste_into(app: &mut SolveApp, at: Option<Pos2>, new_copy: bool, into: Op
             params["parent"] = json!(into.0);
         }
         // The copied design is one the user opened: its server is the user's choice.
-        let hosts: Vec<String> = solidcraft_engine::io::vfs::network_host(&path).into_iter().collect();
-        let pasted = solidcraft_engine::io::vfs::allowing_hosts(&hosts, || app.run("component.insert_design", params));
+        let hosts: Vec<String> = orbe_engine::io::vfs::network_host(&path).into_iter().collect();
+        let pasted = orbe_engine::io::vfs::allowing_hosts(&hosts, || app.run("component.insert_design", params));
         let Ok(out) = pasted else { return false };
         // Move/Copy opens on it, to place it.
         if let Some(id) = out.get("occurrence").and_then(Value::as_u64) {
@@ -624,8 +624,8 @@ pub fn paste_into(app: &mut SolveApp, at: Option<Pos2>, new_copy: bool, into: Op
 /// Place the copied design's origin on the pointed solid surface, otherwise its parent's
 /// XY plane. With no viewport point or a parallel/behind-camera ray, use the parent origin.
 fn paste_placement(app: &SolveApp, at: Option<Pos2>) -> (Vec<u64>, [f64; 3]) {
-    use solidcore_record::Vec3;
-    use solidcraft_engine::doc;
+    use orbecore_record::Vec3;
+    use orbe_engine::doc;
     let path = app.session.active_occurrence_path.clone().unwrap_or_else(|| app.session.doc.first_path(app.session.active_component));
     let frame = app.session.occurrence_placement(&path).map(|p| p.world).unwrap_or(doc::IDENTITY);
     let origin = doc::apply_point(&frame, Vec3::ZERO);
@@ -658,7 +658,7 @@ fn paste_placement(app: &SolveApp, at: Option<Pos2>) -> (Vec<u64>, [f64; 3]) {
 /// as imported bodies where they were in the world, or its components as independent copies,
 /// where they were in the world or, with `paste_components_at_origin`, at that component's
 /// origin; they are selected.
-fn paste_from_design(app: &mut SolveApp, copy: std::sync::Arc<solidcraft_engine::ForeignCopy>, (component, path): (u64, Vec<u64>)) -> bool {
+fn paste_from_design(app: &mut SolveApp, copy: std::sync::Arc<orbe_engine::ForeignCopy>, (component, path): (u64, Vec<u64>)) -> bool {
     if !copy.features.is_empty() {
         return paste_features(app, component, path).is_ok();
     }

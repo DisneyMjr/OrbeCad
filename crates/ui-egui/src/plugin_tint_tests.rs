@@ -11,7 +11,7 @@ fn example(name: &str) -> String {
 }
 
 /// The tint plugins to run: every tint among the docs' examples, and any folders
-/// `SOLIDCRAFT_TINT_PLUGINS` names (separated as `PATH` is), such as a plugin of one's own.
+/// `ORBE_TINT_PLUGINS` names (separated as `PATH` is), such as a plugin of one's own.
 fn tint_plugins() -> Vec<(String, String)> {
     let docs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/plugin-examples");
     let mut folders: Vec<String> = std::fs::read_dir(&docs)
@@ -22,7 +22,7 @@ fn tint_plugins() -> Vec<(String, String)> {
         .map(|p| p.to_string_lossy().into_owned())
         .collect();
     folders.sort();
-    if let Some(extra) = std::env::var_os("SOLIDCRAFT_TINT_PLUGINS") {
+    if let Some(extra) = std::env::var_os("ORBE_TINT_PLUGINS") {
         folders.extend(std::env::split_paths(&extra).map(|p| p.to_string_lossy().into_owned()));
     }
     folders
@@ -100,7 +100,7 @@ fn nothing_is_tinted_by_default_or_while_the_plugin_is_off() {
 #[test]
 fn the_host_uniforms_are_the_size_the_prelude_declares() {
     let ctx = egui::Context::default();
-    let bytes = host_uniforms(&ctx, 2.5, &solidcraft_theme::Tokens::get(), [7.0, 0.0, 0.0, 0.0]);
+    let bytes = host_uniforms(&ctx, 2.5, &orbe_theme::Tokens::get(), [7.0, 0.0, 0.0, 0.0]);
     assert_eq!(bytes.len(), shader::HOST_UNIFORM_BYTES);
     assert_eq!(f32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]), 2.5);
     assert_eq!(f32::from_le_bytes([bytes[144], bytes[145], bytes[146], bytes[147]]), 7.0, "sc.settings last");

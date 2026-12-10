@@ -6,8 +6,8 @@ use crate::{box_solid, cylinder};
 
 #[test]
 fn nearest_distance_uses_a_point_on_the_curve_not_its_chord() {
-    let curve = solidcore_record::brep::Curve::Circle {
-        frame: solidcore_record::brep::Frame { origin: [0.0, 0.0, 0.0], x_axis: [1.0, 0.0, 0.0], y_axis: [0.0, 1.0, 0.0] },
+    let curve = orbecore_record::brep::Curve::Circle {
+        frame: orbecore_record::brep::Frame { origin: [0.0, 0.0, 0.0], x_axis: [1.0, 0.0, 0.0], y_axis: [0.0, 1.0, 0.0] },
         radius: 1.0,
     };
     let end = std::f64::consts::FRAC_PI_2;
@@ -99,7 +99,7 @@ fn valley_between_cylinders(count: usize, r: f64) -> (Vec<Frame>, Vec<Frame>) {
 /// The edges of `body`'s face `face` chained into one loop (its outer loop, as it runs).
 fn loop_of(body: &Body, face: usize) -> Chain {
     let r = body.record();
-    let solidcore_record::brep::Loop::Edges { edges } = &r.faces[face].loops[0] else { panic!("a vertex loop") };
+    let orbecore_record::brep::Loop::Edges { edges } = &r.faces[face].loops[0] else { panic!("a vertex loop") };
     edges.iter().map(|u| (u.edge as usize, u.forward)).collect()
 }
 

@@ -1,10 +1,10 @@
 use super::*;
 use serde_json::{Value, json};
-use solidcraft_doc::{UserMaterial, appearance::Look, pbr_appearance::PbrParameters, physical_material::ValidatedCard};
+use orbe_doc::{UserMaterial, appearance::Look, pbr_appearance::PbrParameters, physical_material::ValidatedCard};
 
 // Exact bytes and revisions captured from the pre-v2 writer at 75e66eea.
 const V1: &str = r#"{
-  "format": "solidcraft-library/1",
+  "format": "orbe-library/1",
   "id": "user.test",
   "name": "Original v1 fixture",
   "entries": [
@@ -63,7 +63,7 @@ fn pinned_v1_bytes_revisions_and_scalar_material_canonical_fields_are_preserved(
     };
     let provenance = Provenance {
         license: "MIT OR Apache-2.0".into(),
-        author: Some("SolidCraft contributors".into()),
+        author: Some("OrbeCad contributors".into()),
         source_url: Some("https://example.invalid/original".into()),
     };
     let entry = Entry::new("user.test", Definition::Material(material), provenance).unwrap();

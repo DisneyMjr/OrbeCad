@@ -1,9 +1,9 @@
 //! Analytic regressions for lofted passages (#2435).
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::PI;
 
-use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
+use orbecore_record::{Loop2, Plane, Region2, Vec2, Vec3};
 
 use crate::{Body, loft_regions, measure, step_export, step_import};
 
@@ -27,7 +27,7 @@ fn loft_regions_preserve_a_tapered_round_passage_and_step() {
         let body = loft_regions(&secs).unwrap();
         check(&body, want, 1e-3);
         assert!(!body.mesh(&crate::MeshTolerance::chord(0.001)).unwrap().contains(Vec3::new(0.0, 0.0, 10.0)), "passage was filled");
-        let imported = step_import(&step_export(&[&body], "SolidCraft").unwrap()).unwrap();
+        let imported = step_import(&step_export(&[&body], "OrbeCad").unwrap()).unwrap();
         assert_eq!(imported.bodies.len(), 1);
         check(&imported.bodies[0].body, want, 1e-3);
     }
@@ -91,7 +91,7 @@ fn loft_regions_bound_segments_after_matching() {
     // would exceed it in every section. Refuse before allocating the topology.
     let circle = |x, n| Loop2 {
         segs: (0..n)
-            .map(|i| solidcore_record::Seg2::Arc {
+            .map(|i| orbecore_record::Seg2::Arc {
                 center: Vec2::new(x, 0.0),
                 radius: 1.0,
                 start: i as f64 * std::f64::consts::TAU / n as f64,
@@ -176,11 +176,11 @@ fn a_loft_through_three_squares_out_of_line_keeps_curved_walls() {
 fn a_loft_of_lines_and_an_arc_has_planar_walls_on_the_lines() {
     let d = |k: f64| {
         let (w, h) = (30.0 * k, 20.0 * k);
-        let line = |a: Vec2, b: Vec2| solidcore_record::Seg2::Line { a, b };
+        let line = |a: Vec2, b: Vec2| orbecore_record::Seg2::Line { a, b };
         Loop2 {
             segs: vec![
                 line(Vec2::new(-w, -h), Vec2::new(w, -h)),
-                solidcore_record::Seg2::Arc { center: Vec2::new(w, 0.0), radius: h, start: -PI / 2.0, sweep: PI },
+                orbecore_record::Seg2::Arc { center: Vec2::new(w, 0.0), radius: h, start: -PI / 2.0, sweep: PI },
                 line(Vec2::new(w, h), Vec2::new(-w, h)),
                 line(Vec2::new(-w, h), Vec2::new(-w, -h)),
             ],

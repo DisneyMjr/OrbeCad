@@ -2,10 +2,10 @@
 //! 13 characters of Crockford's base32, lowercase: digits and letters without i, l, o and u, the
 //! first `0` to `f` (`0000000000001`, `fzzzzzzzzzzzz`). [`encode`] writes it and [`decode`] reads
 //! only that spelling, so an id has one form in a file's text. A field holding an id says
-//! `#[serde(with = "solidcraft_geom::ids")]`, or [`option`] for one that may be none.
+//! `#[serde(with = "orbe_geom::ids")]`, or [`option`] for one that may be none.
 //!
 //! It is here, at the bottom, so data this crate defines and a drawing saves (a revision record's
-//! rows) writes its ids as every drawing id is written. `solidcraft_doc::ids` gives the ids.
+//! rows) writes its ids as every drawing id is written. `orbe_doc::ids` gives the ids.
 
 use serde::{Deserialize, Deserializer, Serializer};
 

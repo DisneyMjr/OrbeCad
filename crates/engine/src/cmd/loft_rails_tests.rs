@@ -7,7 +7,7 @@
 use std::f64::consts::PI;
 
 use serde_json::{Value, json};
-use solidcraft_geom::Vec3Geom;
+use orbe_geom::Vec3Geom;
 
 use crate::Session;
 
@@ -56,8 +56,8 @@ fn setup() -> Session {
     s
 }
 
-fn measure(s: &Session, body: &str) -> solidcraft_kernel::BodyMeasure {
-    solidcraft_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap()
+fn measure(s: &Session, body: &str) -> orbe_kernel::BodyMeasure {
+    orbe_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap()
 }
 
 fn loft(s: &mut Session, body: &str, extra: Value) -> Result<Value, String> {
@@ -95,7 +95,7 @@ fn a_rail_turns_a_loft_into_its_solid_of_revolution_and_stretching_is_an_edit() 
     assert!((m.bbox.max.x - 15.0).abs() < 1e-2, "{:?}", m.bbox);
     assert_eq!(face_names(&mut s, "Plain"), face_names(&mut s, "Vase"));
 
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let reopened = Session::new(doc);
     assert!((measure(&reopened, "Vase").volume - m.volume).abs() < 1e-9 * volume);
 
@@ -280,7 +280,7 @@ fn a_loft_to_a_point_follows_its_rail() {
     assert!((m.volume - cone).abs() < 1e-4 * cone, "volume {} vs {cone}", m.volume);
     assert!((m.bbox.max.z - 40.0).abs() < 1e-6, "{:?}", m.bbox);
     assert_eq!(face_names(&mut s, "Cone"), face_names(&mut s, "Railed"));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!((measure(&reopened, "Railed").volume - m.volume).abs() < 1e-9 * cone);
 
     run(&mut s, "solid.loft", to_point(json!([{"sketch": "Spine", "curves": ["bow"]}]), "Bowed"));

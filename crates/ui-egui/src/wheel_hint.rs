@@ -14,7 +14,7 @@
 use crate::SolveApp;
 use crate::prefs::BrowserScrollWheel;
 
-/// One bare-or-modified `wheel` event as the page saw it (`apps/solidcraft-web`).
+/// One bare-or-modified `wheel` event as the page saw it (`apps/orbe-web`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WheelSample {
     /// `deltaMode` is lines or pages: a notched wheel, which zooms already.
@@ -228,7 +228,7 @@ pub(crate) fn due(app: &mut SolveApp, ctx: &egui::Context) -> Option<String> {
         app.wheel_hint.hidden = true;
         return None;
     }
-    Some(solidcraft_ui_text::tr("ui.browser_wheel_hint").to_string())
+    Some(orbe_ui_text::tr("ui.browser_wheel_hint").to_string())
 }
 
 /// The share of the notice's time left, 1 to 0, for the ring around its close (x).
@@ -335,7 +335,7 @@ mod tests {
 
     fn new_app() -> (SolveApp, egui::Context) {
         let ctx = egui::Context::default();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.viewport.rect = Some(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
         (app, ctx)
     }
@@ -366,7 +366,7 @@ mod tests {
         assert_eq!(app.preferences.browser_scroll_wheel, BrowserScrollWheel::Automatic);
         let mut text = None;
         frame(&ctx, None, 0.2, |ctx| text = due(&mut app, ctx));
-        assert_eq!(text.as_deref(), Some(solidcraft_ui_text::tr("ui.browser_wheel_hint")));
+        assert_eq!(text.as_deref(), Some(orbe_ui_text::tr("ui.browser_wheel_hint")));
         // Make the wheel zoom: saved, and never asked again.
         act(&mut app, Action::Zoom);
         assert_eq!(app.preferences.browser_scroll_wheel, BrowserScrollWheel::AlwaysZoom);

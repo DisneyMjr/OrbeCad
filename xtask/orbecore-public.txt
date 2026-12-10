@@ -1,0 +1,13 @@
+# The orbecore crates OrbeCad may use directly, one a line (orbecore docs/layers.md §1).
+# `cargo xtask layers` reads this list; any other orbecore crate needs a line in
+# xtask/orbecore-seam.txt. After vendoring, orbecore owns the list as
+# orbecore/public-crates.txt (its CODEOWNERS), and the check reads that copy first.
+orbecore-ops
+orbecore-tess
+orbecore-record
+# STEP import and export, until its build is kernel primitives under an ops recipe (RFC 0003, 1.6).
+orbecore-step
+# CADIR read and write (crates/kernel only, which io reaches through orbe_kernel::services::cadir): CADIR read
+# into records through orbecore-step's assembly stage, until that stage is reached through an ops recipe as STEP
+# import will be (RFC 0003, 1.6).
+orbecore-cadir

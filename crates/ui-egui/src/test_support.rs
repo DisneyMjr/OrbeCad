@@ -1,7 +1,7 @@
 //! Headless test fixtures. Callers retain frame counts, input and command parameters.
 use crate::{Services, SolveApp, scenario::Harness};
 use serde_json::{Value, json};
-use solidcraft_engine::{Sel, Session};
+use orbe_engine::{Sel, Session};
 
 // The generic frame and event helpers are the kit's; OrbeCad's tests use them under these names.
 pub(crate) use crate::ui_kit::test_support::{each_shape, key, pointer, raw_frame as frame, text_shapes};
@@ -89,7 +89,7 @@ pub(crate) fn guard_file(name: &str) -> std::path::PathBuf {
 
 pub(crate) fn host_data() {
     crate::i18n::install();
-    solidcraft_look::install_tables();
+    orbe_look::install_tables();
     crate::workspace::install_tabs();
     crate::navigation_slots::install();
 }
@@ -101,7 +101,7 @@ pub(crate) fn app_with_script(script: Value) -> SolveApp {
 }
 
 pub(crate) fn sample_app() -> SolveApp {
-    app_with_script(solidcraft_engine::sample::script())
+    app_with_script(orbe_engine::sample::script())
 }
 
 pub(crate) fn run_all(app: &mut SolveApp, commands: Vec<(String, Value)>) {

@@ -22,7 +22,7 @@ use serde_json::json;
 
 use crate::SolveApp;
 use crate::viewport::{Hit, Proj};
-use solidcraft_engine::Sel;
+use orbe_engine::Sel;
 
 /// The longest touch that still counts as a tap, in seconds.
 const TAP_TIME: f64 = 0.4;
@@ -171,7 +171,7 @@ pub(crate) fn filter(app: &mut SolveApp, ctx: &egui::Context, raw: &mut RawInput
                 if let Some(c) = fingers.contacts.iter_mut().find(|c| c.device == device && c.id == id)
                     && pos.is_finite()
                 {
-                    c.moved |= solidcraft_kernel::points::point_distance(
+                    c.moved |= orbe_kernel::points::point_distance(
                         [f64::from(pos.x), f64::from(pos.y), 0.0],
                         [f64::from(c.start.x), f64::from(c.start.y), 0.0],
                     )

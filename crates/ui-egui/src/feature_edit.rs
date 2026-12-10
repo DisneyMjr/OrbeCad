@@ -1,6 +1,6 @@
 //! Prepare the original and rollback models when transferring a sketch's history marker.
 
-use solidcraft_engine::Session;
+use orbe_engine::Session;
 
 use crate::SolveApp;
 
@@ -54,7 +54,7 @@ impl SolveApp {
     /// it opens, as a double-click on that feature's row does (a fillet's or chamfer's arrow sits
     /// by the face clicked). A face of a component other than the active one, or one no feature
     /// made (imported or lost), leaves everything as it was. Whether an editor was started.
-    pub(crate) fn edit_feature_of_face(&mut self, body: &str, index: usize, point: solidcore_record::Vec3) -> bool {
+    pub(crate) fn edit_feature_of_face(&mut self, body: &str, index: usize, point: orbecore_record::Vec3) -> bool {
         if self.pending_feature_edit.is_some() {
             return false;
         }
@@ -76,8 +76,8 @@ impl SolveApp {
             .session
             .occurrence_placement(&path)
             .ok()
-            .and_then(|placed| solidcraft_engine::doc::mat_inverse(&placed.world))
-            .map_or(point, |to_model| solidcraft_engine::doc::apply_point(&to_model, point));
+            .and_then(|placed| orbe_engine::doc::mat_inverse(&placed.world))
+            .map_or(point, |to_model| orbe_engine::doc::apply_point(&to_model, point));
         let Some(feature) =
             crate::dialogs::blend_feature(&self.session, body, index).or_else(|| crate::dialogs::feature_of_face(&self.session, body, index, at))
         else {
@@ -85,7 +85,7 @@ impl SolveApp {
         };
         // An imported body has no editor of its own: nothing to open.
         if self.session.doc.feature(feature).is_none_or(|f| {
-            matches!(f.kind, solidcraft_engine::doc::FeatureKind::Import { .. } | solidcraft_engine::doc::FeatureKind::MeshImport { .. })
+            matches!(f.kind, orbe_engine::doc::FeatureKind::Import { .. } | orbe_engine::doc::FeatureKind::MeshImport { .. })
         }) {
             return false;
         }
@@ -96,7 +96,7 @@ impl SolveApp {
     pub(crate) fn prepare_feature_edit(&mut self, feature: u64, index: usize, marker: Option<usize>) {
         let source = self.session.scratch();
         let mut original = source.scratch();
-        let quality = solidcraft_engine::doc::display_quality::DisplayQuality::parse(&self.preferences.display_quality).unwrap_or_default();
+        let quality = orbe_engine::doc::display_quality::DisplayQuality::parse(&self.preferences.display_quality).unwrap_or_default();
         let compute = move || {
             let params = marker.map(|position| serde_json::json!({"position": position})).unwrap_or_else(|| serde_json::json!({}));
             original.execute("timeline.roll_to", &params).map_err(|error| error.to_string())?;

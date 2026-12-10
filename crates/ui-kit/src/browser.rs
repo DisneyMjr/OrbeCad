@@ -25,7 +25,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use egui::{Key, Modifiers, Pos2, Rect, Sense, Stroke, pos2, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 use crate::BackingTooltipExt as _;
 use crate::menu::{Item, Menu, MenuItem};
@@ -895,7 +895,7 @@ impl Rows<'_> {
                         continue;
                     }
                     let entry = MenuItem::from_item(&item, false).show(ui);
-                    solidcraft_ui_registry::publish_handle(&format!("browser:menu:{}", item.id), entry.rect.center());
+                    orbe_ui_registry::publish_handle(&format!("browser:menu:{}", item.id), entry.rect.center());
                     if entry.clicked() && item.enabled {
                         chosen = Some((item.id.clone(), item.params.clone()));
                         ui.close();
@@ -1118,7 +1118,7 @@ impl Rows<'_> {
         self.ui.painter().rect_filled(rect, Tokens::get().radius_sm, Tokens::get().field);
         let field = row.with("browser_rename");
         let response = crate::inline_name(self.ui, rect, field, &mut editor.text);
-        solidcraft_ui_registry::publish_handle(&format!("rename:{handle}"), rect.center());
+        orbe_ui_registry::publish_handle(&format!("rename:{handle}"), rect.center());
         let was_focused = editor.focused;
         if !editor.focused {
             if let Some(mut state) = egui::TextEdit::load_state(self.ui.ctx(), field) {
@@ -1246,8 +1246,8 @@ fn header_band(ui: &mut egui::Ui, header: &Header<'_>, state: &mut BrowserState)
     if let Some(hint) = header.search {
         let button = Rect::from_center_size(pos2(right - t.space_12, band.center().y), vec2(t.space_24, t.space_24));
         let response = crate::quiet_icon_button_at(ui, button, "zoom", hint);
-        solidcraft_ui_registry::publish_target("browser:search", button);
-        solidcraft_ui_registry::publish_handle("browser:search", button.center());
+        orbe_ui_registry::publish_target("browser:search", button);
+        orbe_ui_registry::publish_handle("browser:search", button.center());
         if response.clicked() {
             state.search_open = !state.search_open;
             if !state.search_open {
@@ -1264,8 +1264,8 @@ fn header_band(ui: &mut egui::Ui, header: &Header<'_>, state: &mut BrowserState)
         }
         crate::disclosure(ui.painter(), pos2(right - t.form_section_icon_size / 2.0, band.center().y), !state.collapsed, t.text_dim);
         right -= t.form_section_icon_size + t.space_6;
-        solidcraft_ui_registry::publish_handle("browser:header", fold.center());
-        let tip = if state.collapsed { solidcraft_ui_text::tr("ui.expand") } else { solidcraft_ui_text::tr("ui.collapse") };
+        orbe_ui_registry::publish_handle("browser:header", fold.center());
+        let tip = if state.collapsed { orbe_ui_text::tr("ui.expand") } else { orbe_ui_text::tr("ui.collapse") };
         if response.on_hover_cursor(egui::CursorIcon::PointingHand).backing_on_hover_text(tip).clicked() {
             state.collapsed = !state.collapsed;
         }

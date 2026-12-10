@@ -1,5 +1,5 @@
-//! Capability `themes@0.1`: a plugin adds colour themes to SolidCraft's theme picker. Each theme is
-//! a `solidcraft-theme/1` file in the plugin's folder, the format an imported theme uses, so the
+//! Capability `themes@0.1`: a plugin adds colour themes to OrbeCad's theme picker. Each theme is
+//! a `orbe-theme/1` file in the plugin's folder, the format an imported theme uses, so the
 //! host reads it with its own reader and lists it after the built-in themes.
 //!
 //! ```json
@@ -20,7 +20,7 @@ pub const MAX_THEMES: usize = 8;
 /// The largest theme file, in bytes.
 pub const MAX_THEME_BYTES: usize = 64 * 1024;
 /// The theme file format a plugin's theme must declare.
-pub const FORMAT: &str = "solidcraft-theme/1";
+pub const FORMAT: &str = "orbe-theme/1";
 
 /// One theme in a plugin's manifest (`"themes": [...]`).
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]

@@ -3,9 +3,9 @@
 //! corner (a clear error that leaves the sketch as it was).
 
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::CurveKind;
+use orbecore_record::Vec2;
+use orbe_geom::prelude::*;
+use orbe_sketch::CurveKind;
 
 use crate::Session;
 
@@ -26,7 +26,7 @@ fn curves(r: &Value) -> Vec<String> {
     r["curves"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
 
-fn sk(s: &Session) -> solidcraft_sketch::Sketch {
+fn sk(s: &Session) -> orbe_sketch::Sketch {
     s.model.state().sketch(s.active_sketch.unwrap()).unwrap().sketch.clone()
 }
 
@@ -200,13 +200,13 @@ fn chamfers_keep_input_dimensions() {
             };
             assert_eq!(params, ["chamfer_distance", second_name], "{cmd}");
             assert_eq!(params[0] == params[1], cmd.ends_with("equal_distance"));
-            assert_eq!(matches!(dims[1].kind, solidcraft_sketch::ConstraintKind::Angle { .. }), cmd.ends_with("distance_angle"));
+            assert_eq!(matches!(dims[1].kind, orbe_sketch::ConstraintKind::Angle { .. }), cmd.ends_with("distance_angle"));
             let after = s.doc.to_json();
             run(&mut s, "edit.undo", json!({}));
             assert_eq!(s.doc.to_json(), before);
             run(&mut s, "edit.redo", json!({}));
             assert_eq!(s.doc.to_json(), after);
-            let doc = solidcraft_doc::Document::from_json(&after).unwrap();
+            let doc = orbe_doc::Document::from_json(&after).unwrap();
             assert_eq!(doc.sketch(s.active_sketch.unwrap()).unwrap(), s.doc.sketch(s.active_sketch.unwrap()).unwrap());
             if fixed {
                 run(&mut s, "parameters.change", json!({"name": params[0], "expression": "5 mm"}));
@@ -253,17 +253,17 @@ fn chamfer_parameter_names_preserve_existing_parameters() {
         assert!(solved(&s));
     }
     assert_eq!(s.doc.param("chamfer_distance").unwrap().expr, "7 mm");
-    assert_eq!(s.doc.eval("chamfer_distance_2", solidcraft_doc::expr::Kind::Length).unwrap(), 30.0);
+    assert_eq!(s.doc.eval("chamfer_distance_2", orbe_doc::expr::Kind::Length).unwrap(), 30.0);
     assert_eq!(s.doc.text_param("chamfer_second_distance").unwrap().text, "label");
     assert_eq!(s.doc.features[0].param_names, ["chamfer_angle"]);
-    assert_eq!(s.doc.eval("chamfer_angle", solidcraft_doc::expr::Kind::Length).unwrap(), 10.0);
+    assert_eq!(s.doc.eval("chamfer_angle", orbe_doc::expr::Kind::Length).unwrap(), 10.0);
 }
 
 /// The entered angle is measured toward the sharp corner, regardless of line directions.
 #[test]
 fn chamfer_angle_dimensions_follow_line_directions() {
-    use solidcore_record::Vec2;
-    use solidcraft_sketch::ConstraintKind;
+    use orbecore_record::Vec2;
+    use orbe_sketch::ConstraintKind;
     for degrees in [-120f64, -90.0, -60.0, 60.0, 90.0, 120.0] {
         for reverse_a in [false, true] {
             for reverse_b in [false, true] {
@@ -320,7 +320,7 @@ fn chamfer_dimensions_keep_the_exact_entered_distances() {
             let k = sk(&s);
             for (id, expected) in out["created"]["dimensions"].as_array().unwrap().iter().zip([distance, 2.0 * distance]) {
                 let dimension = k.constraints.iter().find(|c| c.id == id.as_str().unwrap()).unwrap();
-                let value = s.doc.eval(dimension.param.as_ref().unwrap(), solidcraft_doc::expr::Kind::Length).unwrap();
+                let value = s.doc.eval(dimension.param.as_ref().unwrap(), orbe_doc::expr::Kind::Length).unwrap();
                 assert_eq!(value, expected, "{units}: {out}");
             }
         }
@@ -440,7 +440,7 @@ fn fully_defined_rectangles_keep_their_size_when_all_corners_are_filleted() {
             let expected = 50.0 * if square { 50.0 } else { height } - 4.0 * (9.0 - std::f64::consts::PI * 9.0 / 4.0);
             assert!((area(&s) - expected).abs() < 1e-5, "center={center}, square={square}: {} != {expected}", area(&s));
             let id = s.active_sketch.unwrap();
-            let saved = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+            let saved = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
             assert_eq!(saved.sketch(id).unwrap(), s.doc.sketch(id).unwrap());
             run(&mut s, "edit.undo", json!({}));
             run(&mut s, "edit.redo", json!({}));
@@ -495,9 +495,9 @@ fn a_fillet_keeps_the_dimensions_of_its_corner_on_a_virtual_sharp() {
     // The virtual corner sits where the corner was, and the part keeps its size.
     let k = sk(&s);
     let vc = k.point(k.point_index(&corner).unwrap()).unwrap();
-    assert!(vc.dist(solidcore_record::Vec2::new(0.0, 100.0)) < 1e-6, "{vc:?}");
+    assert!(vc.dist(orbecore_record::Vec2::new(0.0, 100.0)) < 1e-6, "{vc:?}");
     let top_end = k.point(k.resolve_point("top.end").unwrap()).unwrap();
-    assert!(top_end.dist(solidcore_record::Vec2::new(-80.0, 100.0)) < 1e-6, "{top_end:?}");
+    assert!(top_end.dist(orbecore_record::Vec2::new(-80.0, 100.0)) < 1e-6, "{top_end:?}");
     let (lo, hi) = k.bounds().unwrap();
     assert!((hi.x - lo.x - 80.0).abs() < 1e-6 && (hi.y - lo.y - 100.0).abs() < 1e-6, "{lo:?} {hi:?}");
     // It is drawn with extension lines from both lines' ends to it.
@@ -513,7 +513,7 @@ fn a_fillet_keeps_the_dimensions_of_its_corner_on_a_virtual_sharp() {
     assert!((hi.x - lo.x - 90.0).abs() < 1e-6 && (hi.y - lo.y - 120.0).abs() < 1e-6, "{lo:?} {hi:?}");
     // It is kept in the design file, and undo and redo take it away and bring it back.
     let id = s.active_sketch.unwrap();
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(doc.sketch(id).unwrap(), s.doc.sketch(id).unwrap());
     run(&mut s, "edit.undo", json!({}));
     run(&mut s, "edit.undo", json!({}));
@@ -553,7 +553,7 @@ fn a_fillet_of_a_nearly_straight_or_folded_corner_with_dimensions_does_not_panic
 /// by other geometry and a dimensioned length are refused, and change nothing.
 #[test]
 fn a_fillet_or_chamfer_brings_two_separate_lines_to_where_they_meet() {
-    use solidcraft_sketch::CurveKind;
+    use orbe_sketch::CurveKind;
     let lines = |s: &mut Session, a: [[f64; 2]; 2], b: [[f64; 2]; 2]| {
         let la = curves(&run(s, "sketch.line", json!({"points": a, "connect": false})))[0].clone();
         let lb = curves(&run(s, "sketch.line", json!({"points": b, "connect": false})))[0].clone();
@@ -611,7 +611,7 @@ fn a_fillet_or_chamfer_brings_two_separate_lines_to_where_they_meet() {
 /// are refused, and an ordinary corner fillet is as before.
 #[test]
 fn a_fillet_of_two_parallel_lines_is_a_half_circle() {
-    use solidcraft_sketch::{ConstraintKind, Shape};
+    use orbe_sketch::{ConstraintKind, Shape};
     use std::f64::consts::PI;
     let line = |s: &mut Session, a: [f64; 2], b: [f64; 2]| {
         curves(&run(s, "sketch.line", json!({"points": [a, b], "infer": false, "connect": false})))[0].clone()
@@ -621,7 +621,7 @@ fn a_fillet_of_two_parallel_lines_is_a_half_circle() {
         let CurveKind::Line { a, b } = k.curves[k.curve_index(id).unwrap()].kind else { panic!("a line") };
         (k.point(a).unwrap(), k.point(b).unwrap())
     };
-    let at = |p: solidcore_record::Vec2, x: f64, y: f64| (p.x - x).abs() < 1e-6 && (p.y - y).abs() < 1e-6;
+    let at = |p: orbecore_record::Vec2, x: f64, y: f64| (p.x - x).abs() < 1e-6 && (p.y - y).abs() < 1e-6;
     // Ten apart, the second line starting 5 in: the start end joins where both exist, at x = 5.
     for (end, cx, bulge) in [("start", 5.0, -1.0), ("end", 20.0, 1.0)] {
         let mut s = new_sketch();
@@ -677,13 +677,13 @@ fn a_fillet_of_two_parallel_lines_is_a_half_circle() {
 // Corners with a conic or a control point spline as a side (#9178)
 
 /// Distance from `q` to the nearest of the exact pieces `segs`.
-fn dist_to(segs: &[solidcore_record::Seg2], q: Vec2) -> f64 {
+fn dist_to(segs: &[orbecore_record::Seg2], q: Vec2) -> f64 {
     segs.iter().map(|s| s.point_at(s.closest_param(q)).dist(q)).fold(f64::INFINITY, f64::min)
 }
 
 /// The unit tangent of curve `ci` where it starts or ends at point `p`, in its direction of
 /// travel.
-fn end_tangent(k: &solidcraft_sketch::Sketch, ci: usize, p: usize) -> Vec2 {
+fn end_tangent(k: &orbe_sketch::Sketch, ci: usize, p: usize) -> Vec2 {
     let segs = k.exact_pieces(ci);
     let (a, _) = k.curves[ci].kind.ends().unwrap();
     let d = if a == p { segs.first().unwrap().derivative(0.0) } else { segs.last().unwrap().derivative(1.0) };
@@ -698,11 +698,11 @@ fn dof(s: &Session) -> usize {
 /// The checks every round of such a corner passes: the arc has radius `r`, each side keeps its id
 /// and ends where the arc does, tangent to it, and the whole kept side lies on the side's original
 /// curve (`before`), so the side was cut back and not reshaped. The sketch solves.
-fn check_round(s: &Session, before: &solidcraft_sketch::Sketch, arc_id: &str, sides: [&str; 2], r: f64) {
+fn check_round(s: &Session, before: &orbe_sketch::Sketch, arc_id: &str, sides: [&str; 2], r: f64) {
     assert!(solved(s), "the sketch solves after the round");
     let k = sk(s);
     let arc = k.curve_index(arc_id).unwrap();
-    let solidcraft_sketch::CurveKind::Arc { c, a, b } = k.curves[arc].kind else { panic!("{arc_id} is an arc") };
+    let orbe_sketch::CurveKind::Arc { c, a, b } = k.curves[arc].kind else { panic!("{arc_id} is an arc") };
     let centre = k.point(c).unwrap();
     for end in [a, b] {
         let q = k.point(end).unwrap();
@@ -754,7 +754,7 @@ fn a_conic_that_is_a_circular_arc_fillets_like_the_arc() {
         let arc = curves(&f)[0].clone();
         check_round(&s, &before, &arc, [&l, &c], 2.0);
         let k = sk(&s);
-        let solidcraft_sketch::CurveKind::Arc { c: ci, a, b } = k.curves[k.curve_index(&arc).unwrap()].kind else { panic!("an arc") };
+        let orbe_sketch::CurveKind::Arc { c: ci, a, b } = k.curves[k.curve_index(&arc).unwrap()].kind else { panic!("an arc") };
         let (centre, pa, pb) = (k.point(ci).unwrap(), k.point(a).unwrap(), k.point(b).unwrap());
         let (on_line, on_round) = if pa.x.abs() < pb.x.abs() { (pa, pb) } else { (pb, pa) };
         assert!(centre.dist(want_c) < 1e-9, "conic {conic}: centre {centre:?}");
@@ -762,7 +762,7 @@ fn a_conic_that_is_a_circular_arc_fillets_like_the_arc() {
         assert!(on_round.dist(want_round) < 1e-9, "conic {conic}: {on_round:?}");
         got.push((centre, on_line, on_round));
         if conic {
-            let solidcraft_sketch::CurveKind::Conic { rho: kept, .. } = k.curves[k.curve_index(&c).unwrap()].kind else {
+            let orbe_sketch::CurveKind::Conic { rho: kept, .. } = k.curves[k.curve_index(&c).unwrap()].kind else {
                 panic!("`{c}` stays a conic")
             };
             let (to_end, to_cut) = (Vec2::new(10.0, 0.0), on_round - Vec2::new(0.0, 10.0));
@@ -788,7 +788,7 @@ fn a_fillet_rounds_a_corner_of_two_conics() {
     run(&mut s, "sketch.insert_svg", json!({"text": CURVED_TIP_SVG}));
     let before = sk(&s);
     let dof_before = dof(&s);
-    assert!(matches!(before.curves[before.curve_index("n1").unwrap()].kind, solidcraft_sketch::CurveKind::Conic { .. }));
+    assert!(matches!(before.curves[before.curve_index("n1").unwrap()].kind, orbe_sketch::CurveKind::Conic { .. }));
     let n = before.curves.len();
     let f = run(&mut s, "sketch.fillet", json!({"point": "n1.end", "radius": 1}));
     let arc = curves(&f)[0].clone();
@@ -832,14 +832,14 @@ fn a_fillet_rounds_a_corner_of_a_line_with_a_conic_or_a_control_spline() {
         let sp = curves(&run(&mut s, "sketch.spline.control_point", json!({"points": points})))[0].clone();
         let (before, dof_before) = (sk(&s), dof(&s));
         let bi = before.curve_index(&sp).unwrap();
-        let solidcraft_sketch::CurveKind::Spline { pts: old, .. } = before.curves[bi].kind.clone() else { panic!("a spline") };
+        let orbe_sketch::CurveKind::Spline { pts: old, .. } = before.curves[bi].kind.clone() else { panic!("a spline") };
         // The two control points at the far end, by id.
         let far_ids: Vec<String> = if at_start { old[3..].iter() } else { old[..2].iter() }.map(|p| before.points[*p].id.clone()).collect();
         let f = run(&mut s, "sketch.fillet", json!({"point": corner, "radius": 1}));
         check_round(&s, &before, &curves(&f)[0], [&l, &sp], 1.0);
         let k = sk(&s);
         let si = k.curve_index(&sp).unwrap();
-        let solidcraft_sketch::CurveKind::Spline { pts, control, periodic, degree, .. } = &k.curves[si].kind else { panic!("`{sp}` stays a spline") };
+        let orbe_sketch::CurveKind::Spline { pts, control, periodic, degree, .. } = &k.curves[si].kind else { panic!("`{sp}` stays a spline") };
         assert!(*control && !*periodic && *degree == 3, "{:?}", k.curves[si].kind);
         for id in &far_ids {
             let p = k.point_index(id).unwrap_or_else(|| panic!("`{id}` stays"));
@@ -862,10 +862,10 @@ fn a_fillet_rounds_the_corner_of_an_imported_cubic() {
     let mut s = new_sketch();
     run(&mut s, "sketch.insert_svg", json!({"text": svg}));
     let before = sk(&s);
-    let cubic = before.curves.iter().find(|c| matches!(c.kind, solidcraft_sketch::CurveKind::Spline { .. })).expect("a spline").clone();
-    assert!(matches!(cubic.kind, solidcraft_sketch::CurveKind::Spline { control: true, .. }), "{:?}", cubic.kind);
+    let cubic = before.curves.iter().find(|c| matches!(c.kind, orbe_sketch::CurveKind::Spline { .. })).expect("a spline").clone();
+    assert!(matches!(cubic.kind, orbe_sketch::CurveKind::Spline { control: true, .. }), "{:?}", cubic.kind);
     let (a, _) = cubic.kind.ends().unwrap();
-    let line = before.curves.iter().find(|c| matches!(c.kind, solidcraft_sketch::CurveKind::Line { .. }) && c.kind.uses(a)).unwrap().id.clone();
+    let line = before.curves.iter().find(|c| matches!(c.kind, orbe_sketch::CurveKind::Line { .. }) && c.kind.uses(a)).unwrap().id.clone();
     let f = run(&mut s, "sketch.fillet", json!({"point": before.points[a].id, "radius": 1}));
     check_round(&s, &before, &curves(&f)[0], [&line, &cubic.id], 1.0);
 }
@@ -1001,7 +1001,7 @@ fn rounds_with_a_conic_or_spline_side_refuse_with_the_cause_named() {
         let ci = k.curve_index(&c).unwrap();
         k.constraints
             .iter()
-            .find(|x| matches!(x.kind, solidcraft_sketch::ConstraintKind::PointOnCurve { c, .. } if c == ci))
+            .find(|x| matches!(x.kind, orbe_sketch::ConstraintKind::PointOnCurve { c, .. } if c == ci))
             .expect("a point on the conic")
             .id
             .clone()
@@ -1052,9 +1052,9 @@ fn a_freeform_corner_keeps_what_its_line_side_and_its_partner_point_hold() {
     let sp = curves(&run(&mut s, "sketch.spline.control_point", json!({"points": [format!("{l}.end"), [15, 5], [20, 10]]})))[0].clone();
     let mut k = sk(&s);
     let ci = k.curve_index(&sp).unwrap();
-    if let Some(solidcraft_sketch::CurveKind::Spline { degree, nurbs, .. }) = k.curves.get_mut(ci).map(|c| &mut c.kind) {
+    if let Some(orbe_sketch::CurveKind::Spline { degree, nurbs, .. }) = k.curves.get_mut(ci).map(|c| &mut c.kind) {
         *degree = 2;
-        *nurbs = Some(solidcraft_sketch::Nurbs { knots: vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0], weights: vec![1.0, 2.0, 3.0] });
+        *nurbs = Some(orbe_sketch::Nurbs { knots: vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0], weights: vec![1.0, 2.0, 3.0] });
     }
     let e = crate::cmd::sketch_corner_freeform::round_freeform_corner(&mut k, &json!({"point": format!("{l}.end")}), 1.0, "sketch.fillet")
         .unwrap_err()
@@ -1084,12 +1084,12 @@ fn new_sketch_3d() -> Session {
 }
 
 /// The fit points of drawn 3D curve `id`.
-fn fit(s: &Session, id: &str) -> Vec<solidcore_record::Vec3> {
+fn fit(s: &Session, id: &str) -> Vec<orbecore_record::Vec3> {
     sk(s).wires.iter().find(|w| w.id == id).unwrap_or_else(|| panic!("no 3D curve {id}")).fit.clone()
 }
 
 /// The exact arc of drawn 3D curve `id`.
-fn arc3(s: &Session, id: &str) -> solidcraft_sketch::WireArc {
+fn arc3(s: &Session, id: &str) -> orbe_sketch::WireArc {
     sk(s).wires.iter().find(|w| w.id == id).and_then(|w| w.arc).unwrap_or_else(|| panic!("{id} is not a 3D arc"))
 }
 
@@ -1097,8 +1097,8 @@ fn wires_solved(s: &Session) -> bool {
     s.model.state().sketch(s.active_sketch.unwrap()).unwrap().report.wires_ok()
 }
 
-fn near3(a: solidcore_record::Vec3, b: [f64; 3]) -> bool {
-    a.dist(solidcore_record::Vec3::new(b[0], b[1], b[2])) < 1e-6
+fn near3(a: orbecore_record::Vec3, b: [f64; 3]) -> bool {
+    a.dist(orbecore_record::Vec3::new(b[0], b[1], b[2])) < 1e-6
 }
 
 /// #21319: Fillet on two drawn 3D lines that share an end point, for a tube bend. A line from
@@ -1120,19 +1120,19 @@ fn a_fillet_rounds_the_corner_of_two_3d_lines_with_a_tangent_arc() {
     assert!(near3(fit(&s, &c[1])[0], [100.0, 0.0, 20.0]) && near3(fit(&s, &c[1])[1], [100.0, 0.0, 80.0]), "{:?}", fit(&s, &c[1]));
     let a = arc3(&s, &arc);
     assert!(near3(a.center, [80.0, 0.0, 20.0]) && (a.radius - 20.0).abs() < 1e-9, "{a:?}");
-    assert!((solidcraft_sketch::arc_sweep(&a) - PI / 2.0).abs() < 1e-9, "{}", solidcraft_sketch::arc_sweep(&a));
+    assert!((orbe_sketch::arc_sweep(&a) - PI / 2.0).abs() < 1e-9, "{}", orbe_sketch::arc_sweep(&a));
     assert!(near3(a.start, [80.0, 0.0, 0.0]) && near3(a.end, [100.0, 0.0, 20.0]), "{a:?}");
     // Tangent to each line, and a radius dimension with a parameter of its own.
     let k = sk(&s);
     let tangents =
-        k.wire_constraints.iter().filter(|x| matches!(&x.kind, solidcraft_sketch::WireConstraintKind::Tangent { arc: on, .. } if *on == arc));
+        k.wire_constraints.iter().filter(|x| matches!(&x.kind, orbe_sketch::WireConstraintKind::Tangent { arc: on, .. } if *on == arc));
     assert_eq!(tangents.count(), 2, "{:?}", k.wire_constraints);
     let param = r["param"].as_str().expect("a radius parameter").to_string();
-    let radius = k.wire_constraints.iter().find(|x| matches!(&x.kind, solidcraft_sketch::WireConstraintKind::Radius { arc: on, .. } if *on == arc));
+    let radius = k.wire_constraints.iter().find(|x| matches!(&x.kind, orbe_sketch::WireConstraintKind::Radius { arc: on, .. } if *on == arc));
     assert_eq!(radius.and_then(|x| x.param.clone()), Some(param), "{:?}", k.wire_constraints);
     // The lines no longer meet at the corner: their joint is gone.
     assert!(
-        !k.wire_constraints.iter().any(|x| matches!(x.kind, solidcraft_sketch::WireConstraintKind::Coincident { .. })),
+        !k.wire_constraints.iter().any(|x| matches!(x.kind, orbe_sketch::WireConstraintKind::Coincident { .. })),
         "{:?}",
         k.wire_constraints
     );
@@ -1147,7 +1147,7 @@ fn a_fillet_rounds_the_corner_of_two_3d_lines_with_a_tangent_arc() {
     let sketch = s.doc.features.last().unwrap().id;
     run(&mut s, "solid.pipe", json!({"path_sketch": sketch, "path": [c[0], arc, c[1]], "diameter": 8, "wall": 1}));
     let world = s.world_state().unwrap();
-    let volume = solidcraft_kernel::measure(&world.bodies.last().unwrap().body).unwrap().volume;
+    let volume = orbe_kernel::measure(&world.bodies.last().unwrap().body).unwrap().volume;
     let expected = 7.0 * PI * (80.0 + 10.0 * PI + 60.0);
     assert!((volume - expected).abs() < 0.5, "{volume} against {expected}");
 }
@@ -1158,7 +1158,7 @@ fn a_fillet_rounds_the_corner_of_two_3d_lines_with_a_tangent_arc() {
 /// 10 / sin(θ/2) from the corner along the bisector, and its ends square to the lines.
 #[test]
 fn a_fillet_on_3d_lines_lies_in_the_plane_of_the_two_lines() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = new_sketch_3d();
     let c = curves(&run(&mut s, "sketch.line3d", json!({"points": [[0, 0, 0], [60, 0, 0], [90, 40, 30]]})));
     let r = run(&mut s, "sketch.fillet", json!({"a": c[1], "b": c[0], "radius": 10}));
@@ -1178,7 +1178,7 @@ fn a_fillet_on_3d_lines_lies_in_the_plane_of_the_two_lines() {
     assert!(a.start.dist(tb) < 1e-6 && a.end.dist(ta) < 1e-6, "{a:?}");
     assert!((a.start - a.center).dot(v).abs() < 1e-6 && (a.end - a.center).dot(u).abs() < 1e-6, "{a:?}");
     // The arc turns by the angle the path turns: π − θ.
-    assert!((solidcraft_sketch::arc_sweep(&a) - (std::f64::consts::PI - 2.0 * half)).abs() < 1e-9, "{}", solidcraft_sketch::arc_sweep(&a));
+    assert!((orbe_sketch::arc_sweep(&a) - (std::f64::consts::PI - 2.0 * half)).abs() < 1e-9, "{}", orbe_sketch::arc_sweep(&a));
 }
 
 /// #21319: the radius stays editable. A path placed by fixed points keeps its sharp corner as a
@@ -1202,7 +1202,7 @@ fn a_3d_fillet_radius_can_be_edited_and_a_fixed_corner_stays_as_a_point() {
     let fixed = |wire: &str, index: usize| {
         k.wire_constraints
             .iter()
-            .any(|x| matches!(&x.kind, solidcraft_sketch::WireConstraintKind::Fix { p, .. } if p.wire == wire && p.index == index))
+            .any(|x| matches!(&x.kind, orbe_sketch::WireConstraintKind::Fix { p, .. } if p.wire == wire && p.index == index))
     };
     assert!(fixed(&corner, 0) && !fixed(&c[0], 1), "the Fix moved to the corner point: {:?}", k.wire_constraints);
     run(&mut s, "parameters.change", json!({"name": r["param"], "expression": "30 mm"}));
@@ -1227,7 +1227,7 @@ fn a_fillet_rounds_several_3d_corners_with_one_radius() {
     let length = sk(&s)
         .wire_constraints
         .iter()
-        .find(|x| matches!(x.kind, solidcraft_sketch::WireConstraintKind::Distance { .. }))
+        .find(|x| matches!(x.kind, orbe_sketch::WireConstraintKind::Distance { .. }))
         .map(|x| x.id.clone())
         .expect("the length dimension is kept");
     assert_eq!(r["moved_to_virtual_corner"], json!([length]), "{r}");
@@ -1237,11 +1237,11 @@ fn a_fillet_rounds_several_3d_corners_with_one_radius() {
     assert!(near3(arc3(&s, &arcs[0]).center, [85.0, 0.0, 15.0]) && near3(arc3(&s, &arcs[1]).center, [100.0, 15.0, 65.0]));
     assert!(near3(fit(&s, &c[1])[0], [100.0, 0.0, 15.0]) && near3(fit(&s, &c[1])[1], [100.0, 0.0, 65.0]), "{:?}", fit(&s, &c[1]));
     let k = sk(&s);
-    let radii = k.wire_constraints.iter().filter(|x| matches!(x.kind, solidcraft_sketch::WireConstraintKind::Radius { .. })).count();
+    let radii = k.wire_constraints.iter().filter(|x| matches!(x.kind, orbe_sketch::WireConstraintKind::Radius { .. })).count();
     let equal = k
         .wire_constraints
         .iter()
-        .any(|x| matches!(&x.kind, solidcraft_sketch::WireConstraintKind::Equal { a, b, arcs: true } if *a == arcs[0] && *b == arcs[1]));
+        .any(|x| matches!(&x.kind, orbe_sketch::WireConstraintKind::Equal { a, b, arcs: true } if *a == arcs[0] && *b == arcs[1]));
     assert!(radii == 1 && equal, "{:?}", k.wire_constraints);
 }
 

@@ -17,7 +17,7 @@ use serde_json::json;
 use crate::SolveApp;
 
 fn tr(id: &'static str) -> &'static str {
-    solidcraft_ui_text::tr(id)
+    orbe_ui_text::tr(id)
 }
 
 /// The PDF's file name: the drawing's name, or the design's.
@@ -78,7 +78,7 @@ pub(crate) fn start(app: &mut SolveApp) {
         return;
     }
     // In a browser: made at once, its bytes as they are, then shown in a new tab.
-    let bytes = solidcraft_engine::print_pdf(&mut app.session).map_err(|e| format!("{}: {e}", tr("ui.drawing_print.failed")));
+    let bytes = orbe_engine::print_pdf(&mut app.session).map_err(|e| format!("{}: {e}", tr("ui.drawing_print.failed")));
     match (bytes, &app.services.open_bytes) {
         (Ok(bytes), Some(open)) => match open(&name, "application/pdf", &bytes) {
             Ok(()) => app.set_status(tr("ui.drawing_print.opened"), false),
@@ -98,7 +98,7 @@ pub(crate) fn written(app: &mut SolveApp, path: &str) {
     };
     match opened {
         Ok(()) => app.set_status(tr("ui.drawing_print.opened"), false),
-        Err(e) => app.set_status(solidcraft_ui_text::format("ui.drawing_print.not_opened", &[("path", path), ("reason", &e)]), true),
+        Err(e) => app.set_status(orbe_ui_text::format("ui.drawing_print.not_opened", &[("path", path), ("reason", &e)]), true),
     }
 }
 

@@ -58,7 +58,7 @@ fn create_event_loop(native_options: &mut epi::NativeOptions) -> Result<EventLoo
     profiling::scope!("EventLoopBuilder::build");
     let event_loop = builder.build()?;
 
-    // SolidCraft: hand the app the loop's proxy before the loop starts, so the app's own threads
+    // OrbeCad: hand the app the loop's proxy before the loop starts, so the app's own threads
     // can wake the loop (e.g. to serve a control request that would otherwise wait for the
     // compositor's next frame; `UserEvent::RunLogicNow`).
     if let Some(hook) = core::mem::take(&mut native_options.event_loop_ready) {
@@ -399,7 +399,7 @@ impl<T: WinitApp> ApplicationHandler<UserEvent> for WinitAppWrapper<T> {
                         Ok(EventResult::Wait) // old request - we've already repainted
                     }
                 }
-                // SolidCraft: run this viewport's logic pass now, without waiting for a
+                // OrbeCad: run this viewport's logic pass now, without waiting for a
                 // compositor frame callback and without the GPU paint: the pass serves the
                 // control request that sent this event (its answer goes over the socket, not
                 // the screen), and the compositor's next frame presents the result whenever

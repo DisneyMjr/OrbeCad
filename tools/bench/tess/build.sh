@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 #
-# Build the harness (meshbake, mkprims) in release against the SolidCraft tree it sits in, with
+# Build the harness (meshbake, mkprims) in release against the OrbeCad tree it sits in, with
 # that tree's Cargo.lock and its own target folder (never shared with another tree: a shared one
 # builds stale code). Prints the folder the binaries are in.
 #
-# Usage: tools/bench/tess/build.sh            (inside a SolidCraft tree; to bench another commit, check it
+# Usage: tools/bench/tess/build.sh            (inside a OrbeCad tree; to bench another commit, check it
 #                                        out as a worktree and copy tools/bench/tess/ into it first)
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

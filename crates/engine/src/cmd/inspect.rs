@@ -1,12 +1,12 @@
 //! Inspection: measure bodies, describe the document, sketches and model topology.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Weak};
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_sketch::CurveKind;
+use orbecore_record::Vec3;
+use orbe_sketch::CurveKind;
 
 use super::CommandSpec;
 use crate::params::{bad, bool_, str_, string_list, vec3};
@@ -226,18 +226,18 @@ pub static COMMANDS: &[CommandSpec] = &[
 /// triangles. Only that is asked: other findings of a full validity check (faces that don't
 /// mesh, tolerance gaps of an imported solid) don't take a closed body's volume away, and the
 /// check stays cheap for designs with many bodies.
-pub(crate) fn encloses_volume(body: &solidcraft_kernel::Body) -> bool {
+pub(crate) fn encloses_volume(body: &orbe_kernel::Body) -> bool {
     if body.is_mesh() { body.is_closed_mesh() } else { !body.is_surface() }
 }
 
-pub fn measure_json(b: &solidcraft_doc::ModelBody) -> Value {
+pub fn measure_json(b: &orbe_doc::ModelBody) -> Value {
     serde_json::to_value(measure_sheet(b, None)).unwrap_or_default()
 }
 
 pub(super) fn measure_body(
-    b: &solidcraft_doc::ModelBody,
-    definitions: Option<&solidcraft_doc::ModelState>,
-) -> Result<solidcraft_kernel::BodyMeasure> {
+    b: &orbe_doc::ModelBody,
+    definitions: Option<&orbe_doc::ModelState>,
+) -> Result<orbe_kernel::BodyMeasure> {
     let mut measured = b.measure()?;
     // A sheet's perforation fields (#732): their holes, which the body does not have, come off
     // what it measures.
@@ -247,15 +247,15 @@ pub(super) fn measure_body(
         let definition = state.body(b.definition_name()).ok_or_else(|| EngineError::Other(format!("missing sheet body `{}`", sheet.body)))?;
         // A body transfer moves the geometry and sheet metadata together. Apply only
         // the placement relative to the current definition, so holes move once.
-        let inverse = solidcraft_doc::mat_inverse(&definition.source_transform)
+        let inverse = orbe_doc::mat_inverse(&definition.source_transform)
             .ok_or_else(|| EngineError::Other(format!("invalid sheet placement for `{}`", sheet.body)))?;
-        let placement = solidcraft_doc::mat_mul(&b.source_transform, &inverse);
+        let placement = orbe_doc::mat_mul(&b.source_transform, &inverse);
         sheet.correct_perforation_properties(&mut measured, &placement)?;
     }
     Ok(measured)
 }
 
-fn measure_sheet(b: &solidcraft_doc::ModelBody, definitions: Option<&solidcraft_doc::ModelState>) -> BodyMeasurement {
+fn measure_sheet(b: &orbe_doc::ModelBody, definitions: Option<&orbe_doc::ModelState>) -> BodyMeasurement {
     let name = b.name.clone();
     match measure_body(b, definitions) {
         Ok(m) => {
@@ -306,7 +306,7 @@ impl BodyMeasurement {
 }
 
 /// Parse the region before any measurement; a malformed box must never become an unfiltered query.
-fn measure_region(p: &Value, cmd: &str) -> Result<Option<(solidcraft_geom::Aabb3, bool)>> {
+fn measure_region(p: &Value, cmd: &str) -> Result<Option<(orbe_geom::Aabb3, bool)>> {
     let Some(region) = p.get("within") else {
         if p.get("mode").is_some() {
             return Err(bad(cmd, "`mode` requires `within`"));
@@ -315,7 +315,7 @@ fn measure_region(p: &Value, cmd: &str) -> Result<Option<(solidcraft_geom::Aabb3
     };
     let min = region.get("min").and_then(vec3).ok_or_else(|| bad(cmd, "`within.min` must be a point [x, y, z]"))?;
     let max = region.get("max").and_then(vec3).ok_or_else(|| bad(cmd, "`within.max` must be a point [x, y, z]"))?;
-    let bounds = solidcraft_geom::Aabb3 { min, max };
+    let bounds = orbe_geom::Aabb3 { min, max };
     if bounds.is_empty() {
         return Err(bad(cmd, "`within.min` must not exceed `within.max`"));
     }
@@ -345,10 +345,10 @@ fn measure(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "unknown body name"));
     }
     if let Some((region, inside)) = region {
-        let bounds_list: Vec<solidcraft_kernel::Result<solidcraft_geom::Aabb3>> = if selected.len() > 1 {
-            solidcraft_kernel::map_on_threads(&selected, 16, |b| b.body.exact_bounds())
+        let bounds_list: Vec<orbe_kernel::Result<orbe_geom::Aabb3>> = if selected.len() > 1 {
+            orbe_kernel::map_on_threads(&selected, 16, |b| b.body.exact_bounds())
                 .into_iter()
-                .map(|r| r.unwrap_or_else(|| Err(solidcraft_kernel::KernelError::Internal("bounding this body failed".into()))))
+                .map(|r| r.unwrap_or_else(|| Err(orbe_kernel::KernelError::Internal("bounding this body failed".into()))))
                 .collect()
         } else {
             selected.iter().map(|b| b.body.exact_bounds()).collect()
@@ -369,7 +369,7 @@ fn measure(s: &mut Session, p: &Value) -> Result<Value> {
         return typed_reply(cmd, MeasureResult { measured, param_warnings: Vec::new() });
     }
     // Each body is measured on its own: on all cores, in body order.
-    let measurements: Vec<BodyMeasurement> = solidcraft_kernel::map_on_threads(&selected, 16, |b| measure_sheet(b, Some(&definitions)))
+    let measurements: Vec<BodyMeasurement> = orbe_kernel::map_on_threads(&selected, 16, |b| measure_sheet(b, Some(&definitions)))
         .into_iter()
         .zip(&selected)
         .map(|(m, b)| m.unwrap_or_else(|| measure_failed(b.name.clone(), "measuring this body failed".into())))
@@ -420,12 +420,12 @@ fn measure(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// A 2D position as the replies give it.
-fn at2(p: solidcore_record::Vec2) -> [f64; 2] {
+fn at2(p: orbecore_record::Vec2) -> [f64; 2] {
     [p.x, p.y]
 }
 
 /// Sketch `id`, placed where the placed model `world` has it (its component's placement).
-fn sketch_json(s: &Session, world: &solidcraft_doc::ModelState, id: u64) -> Option<SketchInspected> {
+fn sketch_json(s: &Session, world: &orbe_doc::ModelState, id: u64) -> Option<SketchInspected> {
     let state = s.model.state();
     let ss = state.sketch(id)?;
     let plane = world.sketch(id).map(|w| w.plane).unwrap_or(ss.plane);
@@ -538,8 +538,8 @@ fn sketch_json(s: &Session, world: &solidcraft_doc::ModelState, id: u64) -> Opti
             index: i,
             area_mm2: p.area,
             centroid_sketch: at2(p.centroid),
-            curves: solidcraft_sketch::distinct_curves(&p.outer_curves),
-            holes: p.hole_curves.iter().map(|h| solidcraft_sketch::distinct_curves(h)).collect(),
+            curves: orbe_sketch::distinct_curves(&p.outer_curves),
+            holes: p.hole_curves.iter().map(|h| orbe_sketch::distinct_curves(h)).collect(),
         })
         .collect();
     // Planar loops the 3D sketch curves close in planes of their own (#741): the plane is given
@@ -573,7 +573,7 @@ fn sketch_json(s: &Session, world: &solidcraft_doc::ModelState, id: u64) -> Opti
                 radius: a.radius,
                 start: a.start.into(),
                 end: a.end.into(),
-                sweep_deg: solidcraft_sketch::arc_sweep(&a).to_degrees(),
+                sweep_deg: orbe_sketch::arc_sweep(&a).to_degrees(),
             }),
             control: w.control.map(|c| WireControlInfo { degree: c.degree, points: w.fit.iter().map(|&p| p.into()).collect() }),
         })
@@ -633,9 +633,9 @@ fn sketch_inspect(s: &mut Session, p: &Value) -> Result<Value> {
 pub(crate) struct Followed {
     /// Held weakly: a design something holds weakly is never changed in place (`Arc::make_mut`
     /// moves it), and its address can't go to another design meanwhile.
-    doc: Weak<solidcraft_doc::Document>,
+    doc: Weak<orbe_doc::Document>,
     visibility: crate::Visibility,
-    pending_moves: BTreeMap<u64, solidcraft_doc::Mat>,
+    pending_moves: BTreeMap<u64, orbe_doc::Mat>,
     revision: u64,
 }
 
@@ -650,7 +650,7 @@ impl Session {
         match self.followed.as_ref().filter(|f| seen(f)) {
             Some(f) => f.revision,
             None => {
-                let revision = solidcraft_doc::ids::next_design_revision();
+                let revision = orbe_doc::ids::next_design_revision();
                 let (doc, visibility, pending_moves) = (Arc::downgrade(&self.doc), self.visibility.clone(), self.pending_moves.clone());
                 self.followed = Some(Followed { doc, visibility, pending_moves, revision });
                 revision
@@ -666,11 +666,11 @@ fn revision(s: &mut Session, _p: &Value) -> Result<Value> {
 }
 
 /// What imports found wrong with the bodies and components they made
-/// (`solidcraft_doc::import_defects`): each body's notes, then each component's parts that were
+/// (`orbe_doc::import_defects`): each body's notes, then each component's parts that were
 /// not imported.
 fn geometry_defects(s: &Session) -> Vec<GeometryDefect> {
-    use solidcraft_doc::import_defects;
-    let kind = |k: solidcraft_doc::kernel::IssueKind| serde_json::to_value(k).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
+    use orbe_doc::import_defects;
+    let kind = |k: orbe_doc::kernel::IssueKind| serde_json::to_value(k).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
     let st = s.model.state();
     let mut out: Vec<GeometryDefect> = st
         .bodies
@@ -783,7 +783,7 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
         // Only bodies given in full are measured; names alone never need their geometry measured.
         let with_measure = bool_(p, "measure").unwrap_or(false) && bodies_detail == BodiesDetail::Full;
         let mut measured =
-            if with_measure { solidcraft_kernel::map_on_threads(&world.bodies, 16, |b| measure_sheet(b, Some(&definitions))) } else { Vec::new() }
+            if with_measure { orbe_kernel::map_on_threads(&world.bodies, 16, |b| measure_sheet(b, Some(&definitions))) } else { Vec::new() }
                 .into_iter();
         let bodies: Vec<DocumentBody> = world
             .bodies
@@ -856,7 +856,7 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
     )
 }
 
-fn body_of<'a>(st: &'a solidcraft_doc::ModelState, p: &Value, cmd: &str) -> Result<&'a solidcraft_doc::ModelBody> {
+fn body_of<'a>(st: &'a orbe_doc::ModelState, p: &Value, cmd: &str) -> Result<&'a orbe_doc::ModelBody> {
     let n = str_(p, "body").ok_or_else(|| bad(cmd, "`body` is required"))?;
     st.body(n).ok_or_else(|| bad(cmd, format!("no body `{n}`")))
 }
@@ -865,7 +865,7 @@ fn model_edges(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.world_state()?;
     let b = body_of(&st, p, "model.edges")?;
     let tol = (b.body.size() * 2e-3).max(1e-3);
-    let names = solidcraft_doc::naming::edge_names(b);
+    let names = orbe_doc::naming::edge_names(b);
     let edges = b
         .body
         .edges(tol)?
@@ -889,7 +889,7 @@ fn reply(cmd: &str, reply: impl serde::Serialize) -> Result<Value> {
 /// Read the existing exact classifier; face choice and normal evaluation also stay in the kernel.
 fn classify_points(s: &mut Session, p: &Value) -> Result<Value> {
     use crate::schema::FaceRef;
-    use solidcraft_kernel::services::{ClassifiedPoint as KernelPoint, PointNormalFace};
+    use orbe_kernel::services::{ClassifiedPoint as KernelPoint, PointNormalFace};
 
     let cmd = "inspect.classify_points";
     let args: ClassifyPointsParams = serde_json::from_value(p.clone()).map_err(|e| bad(cmd, e.to_string()))?;
@@ -901,7 +901,7 @@ fn classify_points(s: &mut Session, p: &Value) -> Result<Value> {
     if b.body.is_mesh() {
         return Err(bad(cmd, "point classification requires an exact body; mesh bodies are not supported"));
     }
-    let names = solidcraft_doc::naming::face_names(b);
+    let names = orbe_doc::naming::face_names(b);
     let selected = match args.face {
         Some(FaceRef::Name(name)) => {
             let index = names.iter().position(|n| *n == name).ok_or_else(|| bad(cmd, format!("no face `{name}` on `{}`", b.name)))?;
@@ -912,7 +912,7 @@ fn classify_points(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let points: Vec<Vec3> = args.points.iter().map(|p| p.0).collect();
     let classes = b.body.classify_points_with_normals(&points, selected).map_err(|e| match e {
-        solidcraft_kernel::KernelError::Invalid(message) => bad(cmd, message),
+        orbe_kernel::KernelError::Invalid(message) => bad(cmd, message),
         e => e.into(),
     })?;
     let results = classes
@@ -932,9 +932,9 @@ fn classify_points(s: &mut Session, p: &Value) -> Result<Value> {
 fn model_faces(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.world_state()?;
     let b = body_of(&st, p, "model.faces")?;
-    let names = solidcraft_doc::naming::face_names(b);
+    let names = orbe_doc::naming::face_names(b);
     let tol = (b.body.size() * 2e-3).max(1e-3);
-    let spots = solidcraft_doc::naming::face_spots(b);
+    let spots = orbe_doc::naming::face_spots(b);
     let faces = b
         .body
         .faces(tol)?
@@ -942,15 +942,15 @@ fn model_faces(s: &mut Session, p: &Value) -> Result<Value> {
         .map(|f| {
             let spot = spots.get(f.index).copied().flatten();
             let cylinder = match spot.and_then(|x| x.surface) {
-                Some(solidcraft_kernel::FaceSurface::Cylinder { origin, axis, radius }) => {
-                    Some(FaceCylinder { origin: origin.into(), axis: solidcore_record::Vec3::from(axis).into(), radius })
+                Some(orbe_kernel::FaceSurface::Cylinder { origin, axis, radius }) => {
+                    Some(FaceCylinder { origin: origin.into(), axis: orbecore_record::Vec3::from(axis).into(), radius })
                 }
                 _ => None,
             };
             ModelFace {
                 index: f.index,
                 name: names.get(f.index).cloned(),
-                exact: solidcraft_doc::naming::face_name_exact(b, f.index),
+                exact: orbe_doc::naming::face_name_exact(b, f.index),
                 area: f.area,
                 centroid: f.centroid.into(),
                 plane_normal: f.plane_normal.map(Into::into),
@@ -1023,7 +1023,7 @@ fn physical_material(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let doc = s.doc_mut();
     for b in &bodies {
-        if canonical == solidcraft_doc::DEFAULT_MATERIAL && !doc.has_copy_material_lineage(b) {
+        if canonical == orbe_doc::DEFAULT_MATERIAL && !doc.has_copy_material_lineage(b) {
             doc.materials.remove(b);
         } else {
             doc.materials.insert(b.clone(), canonical.clone());
@@ -1069,7 +1069,7 @@ fn appearance_reply(cmd: &str, r: impl serde::Serialize) -> Result<Value> {
 }
 
 pub(super) fn appearance(s: &mut Session, p: &Value) -> Result<Value> {
-    use solidcraft_doc::appearance::FaceLook;
+    use orbe_doc::appearance::FaceLook;
     let cmd = "appearance.assign";
     let look = appearance_look(cmd, p)?;
     let bodies = string_list(cmd, p, "bodies")?;
@@ -1078,14 +1078,14 @@ pub(super) fn appearance(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "`bodies` must list existing bodies"));
     }
     // Faces: a point on each, on the named body or the nearest one.
-    let mut faces: Vec<(String, solidcore_record::Vec3)> = Vec::new();
+    let mut faces: Vec<(String, orbecore_record::Vec3)> = Vec::new();
     if let Some(list) = p.get("faces") {
         let list = list.as_array().filter(|a| a.len() <= 10_000).ok_or_else(|| bad(cmd, "`faces` must list points [x, y, z]"))?;
         for v in list {
             let pt = crate::params::vec3(v)
                 .or_else(|| v.get("point").and_then(crate::params::vec3))
                 .ok_or_else(|| bad(cmd, "`faces` must list points [x, y, z]"))?;
-            let on = |b: &solidcraft_doc::ModelBody| solidcraft_doc::appearance::face_index_at(b, pt).is_some();
+            let on = |b: &orbe_doc::ModelBody| orbe_doc::appearance::face_index_at(b, pt).is_some();
             let body = match v.get("body").and_then(Value::as_str).or_else(|| str_(p, "body")) {
                 Some(n) => st.body(n).filter(|b| on(b)).map(|b| b.name.clone()),
                 None => st.bodies.iter().filter(|b| on(b)).min_by(|a, b| dist_to(a, pt).total_cmp(&dist_to(b, pt))).map(|b| b.name.clone()),
@@ -1102,11 +1102,11 @@ pub(super) fn appearance(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "give `bodies`, `faces` or `components`"));
     }
     // Persistent names of the picked faces.
-    let st_names: Vec<(String, solidcore_record::Vec3, Option<String>)> = faces
+    let st_names: Vec<(String, orbecore_record::Vec3, Option<String>)> = faces
         .iter()
         .map(|(b, pt)| {
             let n = st.body(b).and_then(|mb| {
-                solidcraft_doc::appearance::face_index_at(mb, *pt).and_then(|i| solidcraft_doc::naming::face_names(mb).get(i).cloned())
+                orbe_doc::appearance::face_index_at(mb, *pt).and_then(|i| orbe_doc::naming::face_names(mb).get(i).cloned())
             });
             (b.clone(), *pt, n)
         })
@@ -1144,20 +1144,20 @@ pub(super) fn appearance(s: &mut Session, p: &Value) -> Result<Value> {
             .map(|(b, pt)| {
                 (
                     b.clone(),
-                    st.body(b).and_then(|mb| solidcraft_doc::appearance::face_index_at(mb, *pt)),
+                    st.body(b).and_then(|mb| orbe_doc::appearance::face_index_at(mb, *pt)),
                     st_names.iter().find(|(name, p, _)| name == b && p.dist(*pt) < 1e-12).and_then(|(_, _, name)| name.clone()),
                 )
             })
             .collect();
         doc.appearances.faces.retain(|f| {
-            let idx = st.body(&f.body).and_then(|mb| solidcraft_doc::appearance::face_index_at(mb, f.point));
+            let idx = st.body(&f.body).and_then(|mb| orbe_doc::appearance::face_index_at(mb, f.point));
             !picked.iter().any(|(b, i, name)| {
                 *b == f.body
                     && (f
                         .name
                         .as_ref()
                         .zip(name.as_ref())
-                        .is_some_and(|(a, b)| solidcraft_doc::naming::strip_piece(a) == solidcraft_doc::naming::strip_piece(b))
+                        .is_some_and(|(a, b)| orbe_doc::naming::strip_piece(a) == orbe_doc::naming::strip_piece(b))
                         || (!f.strict_name && i.is_some() && *i == idx))
             })
         });
@@ -1168,8 +1168,8 @@ pub(super) fn appearance(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Shared look parser for assignment and atomic replacement.
-pub(super) fn appearance_look(cmd: &str, p: &Value) -> Result<Option<solidcraft_doc::appearance::Look>> {
-    use solidcraft_doc::appearance::{Look, library};
+pub(super) fn appearance_look(cmd: &str, p: &Value) -> Result<Option<orbe_doc::appearance::Look>> {
+    use orbe_doc::appearance::{Look, library};
     // A saved label is data, not a request to resolve a recipe. Keep the explicit
     // appearance selector separate so an owned look may have any recipe's ID as its name.
     let copied_name = match p.get("name") {
@@ -1182,7 +1182,7 @@ pub(super) fn appearance_look(cmd: &str, p: &Value) -> Result<Option<solidcraft_
     }
     // Both the stable ID and a registered display name explicitly select a recipe.
     // Copied labels use `name`, so color overrides cannot bypass unsupported optics.
-    let preset = str_(p, "appearance").and_then(solidcraft_doc::appearance_pack::find);
+    let preset = str_(p, "appearance").and_then(orbe_doc::appearance_pack::find);
     let mut look: Option<Look> = if let Some(preset) = preset {
         // Refuse unsupported optics before any color/PBR/opacity override.
         let mut look = preset.opaque_look().map_err(|e| bad(cmd, e.to_string()))?;
@@ -1204,7 +1204,7 @@ pub(super) fn appearance_look(cmd: &str, p: &Value) -> Result<Option<solidcraft_
                 Some(l)
             }
             (Some(n), _) => {
-                let mut l = if let Some(preset) = solidcraft_doc::appearance_pack::find(n) {
+                let mut l = if let Some(preset) = orbe_doc::appearance_pack::find(n) {
                     preset.opaque_look().map_err(|e| bad(cmd, e.to_string()))?
                 } else {
                     library(n).ok_or_else(|| bad(cmd, format!("no appearance `{n}` in the library (appearance.library)")))?
@@ -1236,13 +1236,13 @@ pub(super) fn appearance_look(cmd: &str, p: &Value) -> Result<Option<solidcraft_
     Ok(look)
 }
 
-fn dist_to(b: &solidcraft_doc::ModelBody, p: solidcore_record::Vec3) -> f64 {
+fn dist_to(b: &orbe_doc::ModelBody, p: orbecore_record::Vec3) -> f64 {
     let bb = b.body.exact_bounds().unwrap_or_else(|_| b.outline_bounds());
-    let c = solidcore_record::Vec3::new(p.x.clamp(bb.min.x, bb.max.x), p.y.clamp(bb.min.y, bb.max.y), p.z.clamp(bb.min.z, bb.max.z));
+    let c = orbecore_record::Vec3::new(p.x.clamp(bb.min.x, bb.max.x), p.y.clamp(bb.min.y, bb.max.y), p.z.clamp(bb.min.z, bb.max.z));
     c.dist(p)
 }
 
-pub(super) fn look_json(l: &solidcraft_doc::appearance::Look) -> Value {
+pub(super) fn look_json(l: &orbe_doc::appearance::Look) -> Value {
     let mut value = json!({"name": l.name, "color": l.hex(), "opacity": l.opacity});
     if let Some(pbr) = l.pbr {
         value["pbr"] = json!(pbr);
@@ -1254,7 +1254,7 @@ pub(super) fn look_json(l: &solidcraft_doc::appearance::Look) -> Value {
 #[path = "pbr_appearance_tests.rs"]
 mod pbr_tests;
 
-pub(super) fn attach_pbr(cmd: &str, params: &Value, look: &mut solidcraft_doc::appearance::Look) -> Result<()> {
+pub(super) fn attach_pbr(cmd: &str, params: &Value, look: &mut orbe_doc::appearance::Look) -> Result<()> {
     if let Some(value) = params.get("pbr") {
         look.pbr = if value.is_null() {
             None
@@ -1265,7 +1265,7 @@ pub(super) fn attach_pbr(cmd: &str, params: &Value, look: &mut solidcraft_doc::a
                 .ok_or_else(|| bad(cmd, "`pbr` requires exactly metallic, roughness and dielectric_ior"))?;
             let number = |key: &str| object.get(key).and_then(Value::as_f64).ok_or_else(|| bad(cmd, format!("`pbr.{key}` must be a finite number")));
             Some(
-                solidcraft_doc::pbr_appearance::PbrParameters::new(number("metallic")?, number("roughness")?, number("dielectric_ior")?)
+                orbe_doc::pbr_appearance::PbrParameters::new(number("metallic")?, number("roughness")?, number("dielectric_ior")?)
                     .map_err(|e| bad(cmd, e.to_string()))?,
             )
         };
@@ -1287,18 +1287,18 @@ pub(super) fn attach_pbr(cmd: &str, params: &Value, look: &mut solidcraft_doc::a
 
 fn appearance_library(_s: &mut Session, _p: &Value) -> Result<Value> {
     let category = |name: &str| name.split(" - ").next().unwrap_or(name).to_string();
-    let mut list: Vec<LibraryAppearance> = solidcraft_doc::appearance::LIBRARY
+    let mut list: Vec<LibraryAppearance> = orbe_doc::appearance::LIBRARY
         .iter()
         .map(|(n, c, o)| {
             let look = LookReply { name: n.to_string(), color: format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]), opacity: *o, pbr: None };
             LibraryAppearance::Plain(PlainAppearance { look, category: category(n) })
         })
         .collect();
-    list.extend(solidcraft_doc::appearance::OPAQUE_FINISHES.iter().filter_map(|(name, ..)| {
-        let look = solidcraft_doc::appearance::library(name)?;
+    list.extend(orbe_doc::appearance::OPAQUE_FINISHES.iter().filter_map(|(name, ..)| {
+        let look = orbe_doc::appearance::library(name)?;
         Some(LibraryAppearance::Plain(PlainAppearance { look: LookReply::from(&look), category: category(name) }))
     }));
-    for preset in solidcraft_doc::appearance_pack::STARTER_PACK {
+    for preset in orbe_doc::appearance_pack::STARTER_PACK {
         let c = preset.preview_color();
         list.push(LibraryAppearance::Starter(StarterAppearance {
             id: preset.id.to_string(),
@@ -1322,9 +1322,9 @@ fn appearance_library(_s: &mut Session, _p: &Value) -> Result<Value> {
 fn appearance_list(s: &mut Session, p: &Value) -> Result<Value> {
     let a = &s.doc.appearances;
     // "In this design": each look used, with where.
-    type Used = Vec<(solidcraft_doc::appearance::Look, Vec<String>, Vec<FaceSpot>, Vec<u64>)>;
+    type Used = Vec<(orbe_doc::appearance::Look, Vec<String>, Vec<FaceSpot>, Vec<u64>)>;
     let mut used: Used = Vec::new();
-    fn slot(used: &mut Used, l: &solidcraft_doc::appearance::Look) -> usize {
+    fn slot(used: &mut Used, l: &orbe_doc::appearance::Look) -> usize {
         match used.iter().position(|(u, ..)| u == l) {
             Some(i) => i,
             None => {
@@ -1382,7 +1382,7 @@ fn appearance_list(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn material_list(s: &mut Session, _p: &Value) -> Result<Value> {
-    let built_in = solidcraft_doc::MATERIALS.iter().map(|(n, d)| ListedMaterial::BuiltIn { name: n.to_string(), density_g_cm3: *d });
+    let built_in = orbe_doc::MATERIALS.iter().map(|(n, d)| ListedMaterial::BuiltIn { name: n.to_string(), density_g_cm3: *d });
     let user = s
         .doc
         .user_materials

@@ -42,7 +42,7 @@ class Synthetic(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         r = self.root = self.tmp.name
-        write(r, "tests/kernel-cases/PATHS-ALL", "# shared\ncrates/geom/**\nsolidcore/**\n\n.github/workflows/kernel-rig.yml\n")
+        write(r, "tests/kernel-cases/PATHS-ALL", "# shared\ncrates/geom/**\norbecore/**\n\n.github/workflows/kernel-rig.yml\n")
         write(r, "tests/kernel-cases/fillets/PATHS", "# blends\ncrates/kernel/src/blend*.rs\n")
         write(r, "tests/kernel-cases/shell/PATHS", "crates/kernel/src/offset*.rs\ncrates/kernel/src/blend_smlib.rs\n")
         write(r, "tests/kernel-cases/ladder/ladder.json", "{}")
@@ -64,7 +64,7 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(self.select("tests/kernel-cases/ladder/golden.json"), (["ladder"], True))
 
     def test_the_shared_core_runs_every_area(self):
-        for p in ["crates/geom/src/brep.rs", "solidcore/crates/solidcore/src/kernel.rs", ".github/workflows/kernel-rig.yml"]:
+        for p in ["crates/geom/src/brep.rs", "orbecore/crates/orbecore/src/kernel.rs", ".github/workflows/kernel-rig.yml"]:
             self.assertEqual(self.select("docs/a.md", p), (["fillets", "shell", "ladder"], True), p)
 
     def test_unrelated_changes_run_nothing(self):
@@ -144,11 +144,11 @@ class Real(unittest.TestCase):
             with self.subTest(glob=g):
                 self.assertTrue(any(t.match(sample(g)) for t in triggers), f"{g}: not under the workflow's trigger paths")
 
-    def test_mesh_conversion_in_solidcore_runs_every_area(self):
+    def test_mesh_conversion_in_orbecore_runs_every_area(self):
         expected = ([*plan.areas(ROOT), plan.LADDER], True)
         for path in (
-            "solidcore/crates/solidcore/src/mesh_reconstruction/mod.rs",
-            "solidcore/crates/solidcore-ops/src/mesh.rs",
+            "orbecore/crates/orbecore/src/mesh_reconstruction/mod.rs",
+            "orbecore/crates/orbecore-ops/src/mesh.rs",
         ):
             with self.subTest(path=path):
                 self.assertEqual(plan.select(ROOT, [path]), expected)

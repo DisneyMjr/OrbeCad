@@ -1,5 +1,5 @@
 //! The shared viewport renderer's GPU work on wgpu (the camera, pictures and shading are
-//! `solidcraft-viewport`): its render pipelines ([`view`]), pictures drawn with them offscreen
+//! `orbe-viewport`): its render pipelines ([`view`]), pictures drawn with them offscreen
 //! ([`capture`]), and display tessellation plans evaluated in a compute shader.
 //!
 //! Plan evaluation: the surface point and normal at every vertex's parameters, in a compute
@@ -13,11 +13,11 @@
 //! with [`GpuMesh::indices`]; nothing comes back to the CPU.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 #[cfg(not(target_arch = "wasm32"))]
-use solidcore_tess::Mesh;
-use solidcore_tess::TessPlan;
-use solidcore_tess::{EvalCurve, EvalSurface};
+use orbecore_tess::Mesh;
+use orbecore_tess::TessPlan;
+use orbecore_tess::{EvalCurve, EvalSurface};
 
 pub mod capture;
 pub mod concurrent;
@@ -226,7 +226,7 @@ pub enum GpuError {
     #[error("not supported yet: {0}")]
     Unsupported(String),
     /// The GPU evaluation has no rule for a plan's pole nodes (a node emitted once per incident
-    /// triangle, [`solidcore_tess::PoleNode`]): such a plan is drawn from its CPU mesh.
+    /// triangle, [`orbecore_tess::PoleNode`]): such a plan is drawn from its CPU mesh.
     #[error("face {face} has pole nodes, which the GPU evaluation does not support yet")]
     PoleNodes { face: u32 },
     #[error("the GPU device was lost (the graphics driver was reset); it can't draw again")]
@@ -612,7 +612,7 @@ pub fn validate_plan(plan: &TessPlan) -> Result<()> {
     Ok(())
 }
 
-fn face_surface(plan: &TessPlan, face: &solidcore_tess::FacePlan) -> Result<u32> {
+fn face_surface(plan: &TessPlan, face: &orbecore_tess::FacePlan) -> Result<u32> {
     if !face.poles.is_empty() {
         return Err(GpuError::PoleNodes { face: face.face });
     }
@@ -650,9 +650,9 @@ fn pack(plans: &[&TessPlan]) -> Result<PackedPlans> {
             EvalSurface::Plane { origin, du, dv } => {
                 head[0] = 0;
                 head[8] = word(data.len())?;
-                push3(&mut data, solidcore_tess::record_vec3(*origin));
-                push3(&mut data, solidcore_tess::record_vec3(*du));
-                push3(&mut data, solidcore_tess::record_vec3(*dv));
+                push3(&mut data, orbecore_tess::record_vec3(*origin));
+                push3(&mut data, orbecore_tess::record_vec3(*du));
+                push3(&mut data, orbecore_tess::record_vec3(*dv));
             }
             EvalSurface::Nurbs { degree, knots, count, ctrl, closed } => {
                 head[0] = 1;
@@ -676,8 +676,8 @@ fn pack(plans: &[&TessPlan]) -> Result<PackedPlans> {
                 head[5] = k;
                 head[7] = c;
                 head[8] = word(data.len())?;
-                push3(&mut data, solidcore_tess::record_vec3(*origin));
-                push3(&mut data, solidcore_tess::record_vec3(*axis));
+                push3(&mut data, orbecore_tess::record_vec3(*origin));
+                push3(&mut data, orbecore_tess::record_vec3(*axis));
                 data.extend(transform.iter().flatten().map(|x| *x as f32));
                 head[9] = u32::from(*swap);
                 let m = transform;

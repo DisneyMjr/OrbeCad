@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used)]
 use crate::{ForeignCopy, Session};
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 use std::sync::Arc;
 
 fn run(s: &mut Session, cmd: &str, p: Value) -> Value {
@@ -60,12 +60,12 @@ fn a_component_from_another_design_pastes_with_its_history() {
     let is = s.world_state().unwrap().body("Cube").unwrap().mesh().bounds();
     assert!(was.min.dist(is.min) < 1e-6 && was.max.dist(is.max) < 1e-6, "{was:?} vs {is:?}");
     // Its history is its own: changing it here leaves the original as it was.
-    let copy = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap();
+    let copy = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::Box { .. })).unwrap();
     let parameter = copy.param_names[0].clone();
     run(&mut s, "parameters.change", json!({"name": parameter, "expression": "3 mm"}));
     assert!((volume(&mut s, new) - 24.0).abs() < 1e-6);
     assert!((volume(&mut source, assembly) - 16.0).abs() < 1e-6);
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.occurrences.iter().filter(|o| o.parent == new).count(), 2);
     run(&mut s, "edit.undo", json!({}));
     run(&mut s, "edit.undo", json!({}));
@@ -112,7 +112,7 @@ fn a_3d_point_placed_by_a_taken_parameter_follows_it_renamed() {
     run(&mut s, "parameters.add", json!({"name": "w", "expression": "10 mm"}));
     s.foreign_copy = copied(&source, vec![at]);
     run(&mut s, "component.paste_from_design", json!({}));
-    let sketch = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })).unwrap().id;
+    let sketch = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::Sketch { .. })).unwrap().id;
     let exprs = s
         .doc
         .sketch(sketch)
@@ -120,7 +120,7 @@ fn a_3d_point_placed_by_a_taken_parameter_follows_it_renamed() {
         .wire_constraints
         .iter()
         .find_map(|c| match &c.kind {
-            solidcraft_sketch::WireConstraintKind::Fix { exprs: Some(e), .. } => Some(e.clone()),
+            orbe_sketch::WireConstraintKind::Fix { exprs: Some(e), .. } => Some(e.clone()),
             _ => None,
         })
         .expect("the point's placing Fix came along");
@@ -293,7 +293,7 @@ fn components_pasted_at_the_origin_keep_their_own_origins() {
     let pasted = s.doc.components.iter().find(|c| c.name == "A").unwrap().id;
     let placed = s.doc.occurrences.iter().find(|o| o.component == pasted).unwrap();
     assert_eq!(placed.parent, target);
-    assert!(solidcraft_doc::is_identity(&placed.transform), "{:?}", placed.transform);
+    assert!(orbe_doc::is_identity(&placed.transform), "{:?}", placed.transform);
     let (is_a, is_b) = (bounds(&s, "CubeA"), bounds(&s, "CubeB"));
     // In the target (placed at x = 5): A's cube where it is from A's origin, B's where it was from A's.
     let shift = Vec3::new(5.0, -30.0, 0.0);

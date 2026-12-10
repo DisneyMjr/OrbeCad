@@ -4,9 +4,9 @@
 use super::{Group, Page};
 use crate::state;
 use egui::{Rect, pos2, vec2};
-use solidcraft_theme::{AccentRamp, TabAccent, Tokens};
-use solidcraft_ui_kit as ui_kit;
-use solidcraft_ui_kit::{app_bar, history_bar, ribbon, view_compass, window_chrome};
+use orbe_theme::{AccentRamp, TabAccent, Tokens};
+use orbe_ui_kit as ui_kit;
+use orbe_ui_kit::{app_bar, history_bar, ribbon, view_compass, window_chrome};
 
 pub const APP_BAR: Page = Page {
     id: "app-bar",
@@ -24,7 +24,7 @@ pub const APP_BAR: Page = Page {
     what: "The bar across the top of the window: the mark and name, Home, File, the file actions, search, help, settings and Report a bug. The app describes it each frame and runs the actions it returns.",
     usage: r#"
 let out = ui_kit::app_bar::show(ui, &ui_kit::app_bar::AppBar {
-    name: "SolidCraft", file: "File", home, actions: vec![save, undo], help, settings, report, /* â€¦ */
+    name: "OrbeCad", file: "File", home, actions: vec![save, undo], help, settings, report, /* â€¦ */
 }, bar_rect, content_rect);
 for action in out.actions { /* BarAction::Home, File { rect }, Button { id }, â€¦ */ }
 "#,
@@ -37,8 +37,8 @@ for action in out.actions { /* BarAction::Home, File { rect }, Button { id }, â€
         let data = app_bar::AppBar {
             items: None,
             quick_ids: &[],
-            mark: &|painter, at| solidcraft_look::glyphs::brand_mark(painter, at),
-            name: "SolidCraft",
+            mark: &|painter, at| orbe_look::glyphs::brand_mark(painter, at),
+            name: "OrbeCad",
             leading: None,
             home: app_bar::BarButton { narrow: false, ..button("home", "home", "Home") },
             file: "File",
@@ -56,7 +56,7 @@ for action in out.actions { /* BarAction::Home, File { rect }, Button { id }, â€
             search: false,
             search_shortcut: None,
             assistant: false,
-            version: Some(app_bar::Version { text: "v0.40", url: "https://docs.solidcraft.io/" }),
+            version: Some(app_bar::Version { text: "v0.40", url: "https://docs.orbe.io/" }),
             handles: app_bar::Handles {
                 home: &["gallery:bar:home"],
                 home_rect: &["gallery:bar:home"],
@@ -417,7 +417,7 @@ ui_kit::theme_card(ui, &ui_kit::ThemeCard { name: "Nord", note: "Built in", samp
         state(ui, "Cards", |ui| {
             ui.horizontal(|ui| {
                 for (i, (name, tokens, dark)) in
-                    [("Light", Tokens::light(), false), ("Dark", Tokens::dark(), true), ("Current", Tokens::get(), solidcraft_theme::is_dark())]
+                    [("Light", Tokens::light(), false), ("Dark", Tokens::dark(), true), ("Current", Tokens::get(), orbe_theme::is_dark())]
                         .into_iter()
                         .enumerate()
                 {

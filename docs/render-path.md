@@ -4,10 +4,10 @@ This integration is a draft. Final combined CPU, wasm and GPU verification and
 full-resolution showcase acceptance remain incomplete. Test descriptions below
 state intended coverage, not a claim that every backend has passed.
 
-Native applications can register `solidcraft_gpu::path::host()` alongside the
+Native applications can register `orbe_gpu::path::host()` alongside the
 existing CPU image host. `render.backends` then exposes `builtin/gpu-path` with
 Preview/Final, Image, PNG, Pbr, Progressive and Refraction. The browser keeps its CPU image host.
-Device discovery follows `SOLIDCRAFT_GPU` and `WGPU_BACKEND`; a device which cannot
+Device discovery follows `ORBE_GPU` and `WGPU_BACKEND`; a device which cannot
 create the compute pipeline does not register an available path executor.
 The native UI retains a factory for the viewport's selected adapter at installation,
 without opening another device or compiling path shaders in Design (including safe-mode startup).
@@ -90,7 +90,7 @@ Runtime request-only [glass overrides](render-transmission.md) and an optional
 Neither adds saved document fields. Positive aperture requires perspective.
 
 ```sh
-solidcraft-cli render examples/render-path-studio.json --out enclosure.png --progressive --samples 64 --max-depth 8 --seed 0 --width 800 --height 600
+orbe-cli render examples/render-path-studio.json --out enclosure.png --progressive --samples 64 --max-depth 8 --seed 0 --width 800 --height 600
 ```
 
 The CLI explicitly fails if a progressive request has no suitable device. Ordinary
@@ -165,9 +165,9 @@ pools and each retains the established two-entry queue bound; a document still
 has at most two live jobs across both executors.
 
 Validation lives in `gpu::path::tests` and engine render job tests. Set
-`SOLIDCRAFT_REQUIRE_GPU=1` to make absence of an adapter fail device tests rather
-than skip them. The shared viewport crates (`solidcraft-viewport`, `-gpu`, `-egui`) read none of SolidCraft's
-variables: its own GPU tests take `VIEWPORT_TEST_GPU` (the adapter policy, as `SOLIDCRAFT_GPU`)
+`ORBE_REQUIRE_GPU=1` to make absence of an adapter fail device tests rather
+than skip them. The shared viewport crates (`orbe-viewport`, `-gpu`, `-egui`) read none of OrbeCad's
+variables: its own GPU tests take `VIEWPORT_TEST_GPU` (the adapter policy, as `ORBE_GPU`)
 and `VIEWPORT_TEST_REQUIRE_GPU=1` (a missing adapter fails), and CI sets both beside the app's.
 
 On a Linux machine with a GPU, the `software` policy picks lavapipe, but the Vulkan loader still
@@ -183,7 +183,7 @@ linear buffers bit-for-bit; cross-adapter bitwise identity is not promised.
 
 The ignored `path_performance` test builds a 1,048,576-triangle procedural sphere
 and measures 1920×1080 dispatches, BVH construction and upload. Select sample count
-with `SOLIDCRAFT_PATH_BENCH_SAMPLES` (default 1). Run it explicitly with a clear GPU
+with `ORBE_PATH_BENCH_SAMPLES` (default 1). Run it explicitly with a clear GPU
 timing window; it is excluded from normal CI.
 
 ## Clamping indirect light

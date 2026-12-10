@@ -1,6 +1,6 @@
 use super::*;
 use egui::{Event, Key, Modifiers};
-use solidcraft_ui_registry as registry;
+use orbe_ui_registry as registry;
 
 /// A small in-memory table: rows of three cells (Name and Value editable, Note read-only).
 struct Sheet {
@@ -384,7 +384,7 @@ fn editing_grid_cell_has_one_inside_focus_or_error_ring_without_corner_fragments
     sheet.value_required = true;
     press(&ctx, &mut sheet, Key::ArrowRight, Modifiers::NONE);
     press(&ctx, &mut sheet, Key::F2, Modifiers::NONE);
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     for error in [false, true] {
         if error {
             frame(&ctx, &mut sheet, key_with(Key::Delete, Modifiers::NONE));

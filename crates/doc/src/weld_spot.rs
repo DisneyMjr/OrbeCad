@@ -2,7 +2,7 @@
 //! sheets ([`spot_weld`]), where a spot picked on a sheet's outer face sits ([`spot_site`]), and
 //! the named looks a weld tool offers ([`SpotLook`]).
 //!
-//! SolidCraft's own: solidcore and solidcore-ops hold no weld (jyviko and bherbruck on #18409,
+//! OrbeCad's own: orbecore and orbecore-ops hold no weld (jyviko and bherbruck on #18409,
 //! #21393). Every measurement and every body here is an ops call; what this module adds is the
 //! weld's rules and sizes. The `weld.spot` command and its storage come with #15131.
 //!
@@ -45,12 +45,12 @@
 
 use std::f64::consts::{FRAC_PI_2, TAU};
 
-use solidcore_record::brep::Curve as RecordCurve;
-use solidcraft_kernel::affine;
-use solidcraft_kernel::curves as curve;
-use solidcraft_kernel::services::measure::FaceHit;
-use solidcraft_kernel::services::sweep::{self, Curve};
-use solidcraft_kernel::services::{ExactBody as Body, Order, make_sphere};
+use orbecore_record::brep::Curve as RecordCurve;
+use orbe_kernel::affine;
+use orbe_kernel::curves as curve;
+use orbe_kernel::services::measure::FaceHit;
+use orbe_kernel::services::sweep::{self, Curve};
+use orbe_kernel::services::{ExactBody as Body, Order, make_sphere};
 
 /// Why a spot is refused.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
@@ -96,7 +96,7 @@ pub enum SpotRefusal {
     EdgeNotMeasured { sheet: usize, face: usize },
     /// An ops call failed.
     #[error(transparent)]
-    Ops(#[from] solidcraft_kernel::services::Error),
+    Ops(#[from] orbe_kernel::services::Error),
     /// A placement call refused its numbers, in the kernel's words.
     #[error(transparent)]
     Placement(#[from] affine::AffineRefused),
@@ -615,7 +615,7 @@ pub fn spot_site(sheets: &[(&Body, &Order)], picked: usize, face: usize, point: 
     if !positive(diameter) {
         return bad("a spot diameter that is not finite and positive");
     }
-    let copies = sheets.iter().map(|(b, o)| b.copy_with_order(o)).collect::<solidcraft_kernel::services::Result<Vec<_>>>()?;
+    let copies = sheets.iter().map(|(b, o)| b.copy_with_order(o)).collect::<orbe_kernel::services::Result<Vec<_>>>()?;
     let Some((body, order)) = copies.get(picked) else {
         return bad("a picked sheet not in the list");
     };

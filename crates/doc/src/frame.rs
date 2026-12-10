@@ -1,7 +1,7 @@
 //! Frames: the profile library structural members are made of (#4003).
 //!
 //! A profile is a closed cross-section, an outline and its holes, built in code from a few
-//! dimensions ([`Profile`]). Every built-in profile is SolidCraft's own parametric definition. A
+//! dimensions ([`Profile`]). Every built-in profile is OrbeCad's own parametric definition. A
 //! dimension left out takes a default worked out from the others, so `{"kind": "rect_tube",
 //! "width": 40, "height": 40, "wall": 3}` is a complete profile. Standard steel sizes have names
 //! ([`sizes`]): `{"size": "RSC 203x89"}` is that channel with its published dimensions. Any other
@@ -14,11 +14,11 @@
 //! of the profile's bounding box at the origin. The outline runs counter-clockwise and holes
 //! clockwise, as [`Region2`] expects.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
+use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
 
 use crate::expr::Kind;
 use crate::{DocError, Expr, Result};
@@ -45,7 +45,7 @@ pub fn within_profile_size(v: f64) -> bool {
 pub const MIN_PROFILE_DIMENSION: f64 = 0.01;
 /// How far from vertical (radians) a member's line may lean and still count as vertical for its
 /// orientation ([`member_axes`]).
-pub const VERTICAL_TOLERANCE: f64 = solidcraft_kernel::FRAME_VERTICAL_TOLERANCE;
+pub const VERTICAL_TOLERANCE: f64 = orbe_kernel::FRAME_VERTICAL_TOLERANCE;
 
 /// A built-in profile and its dimensions (mm). `Option` dimensions take a default worked out from
 /// the profile's size ([`Profile::filled`] says which).
@@ -383,7 +383,7 @@ pub fn parse_pair_id(id: &str) -> Option<u32> {
 }
 
 /// Where a frame member's cross-section comes from.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(tag = "source", rename_all = "snake_case")]
 pub enum MemberProfile {
     /// A built-in profile, from its dimensions.
@@ -403,7 +403,7 @@ pub enum MemberProfile {
 /// One member: the member a `FrameMember` feature lays on one of its lines. A member is known by
 /// its feature and line, not by its body, so its trims (and later its cut list row) stay with it
 /// when its body is rebuilt or renamed.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct TrimMemberRef {
     pub feature: crate::FeatureName,
     pub line: String,
@@ -421,7 +421,7 @@ pub enum Side {
 }
 
 /// What a member is trimmed (or extended) to.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TrimTarget {
     /// A side of another member (a butt joint), worked out from that member's line and profile,
@@ -474,13 +474,13 @@ pub struct MemberRecord {
     /// rotation or a modification entirely inside the outline. Saved states preserve whether
     /// the live body still shares this shape; old caches are evaluated again.
     #[serde(skip)]
-    pub(crate) built: Option<solidcraft_kernel::Body>,
+    pub(crate) built: Option<orbe_kernel::Body>,
 }
 
 impl MemberRecord {
     /// Whether this is the body last built by Frame Member or Trim/Extend.
     /// A later body operation, including a symmetric move, invalidates that identity.
-    pub fn is_unchanged(&self, body: &solidcraft_kernel::Body) -> bool {
+    pub fn is_unchanged(&self, body: &orbe_kernel::Body) -> bool {
         self.built.as_ref().is_some_and(|built| built.same(body))
     }
 }
@@ -1053,7 +1053,7 @@ pub fn mirrored(region: &Region2) -> Region2 {
 /// looking back from its end. `None` for a direction of no length. The kernel's member axes take
 /// world +Z as up; another up axis turns the world so that it is +Z and `across` is +X, and back.
 pub fn member_axes(d: Vec3, angle: f64, up: UpAxis) -> Option<(Vec3, Vec3)> {
-    let axes = |d| solidcraft_kernel::member_axes(d, angle).ok().flatten();
+    let axes = |d| orbe_kernel::member_axes(d, angle).ok().flatten();
     if up.is_z() {
         return axes(d);
     }
@@ -1108,7 +1108,7 @@ pub fn placed(region: &Region2, anchor: Vec2, at: Vec2, angle: f64) -> Region2 {
 /// One group of a frame member feature: lines whose members share a placement on the profile
 /// (#4003). This records placement; joined finishing across several groups is explicitly
 /// unsupported until its per-group joint rules are defined.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct MemberGroup {
     /// The lines, by curve id; none (only in a feature's single group): every straight line drawn
     /// in the frame sketch.

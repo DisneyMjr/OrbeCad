@@ -4,8 +4,8 @@
 //! a match is a modify, like Trim, Extend and Fair.
 
 use serde_json::Value;
-use solidcraft_doc::{BodyName, FacePick, FeatureKind, Position};
-use solidcraft_kernel::{Construction, Continuity};
+use orbe_doc::{BodyName, FacePick, FeatureKind, Position};
+use orbe_kernel::{Construction, Continuity};
 
 use super::CommandSpec;
 use super::features::add_feature;
@@ -41,12 +41,12 @@ fn match_surface(s: &mut Session, p: &Value) -> Result<Value> {
     if s.model.state().body(&target).is_none() {
         return Err(bad(cmd, format!("no body `{target}`")));
     }
-    let faces: Vec<solidcore_record::Vec3> =
+    let faces: Vec<orbecore_record::Vec3> =
         p.get("faces").and_then(Value::as_array).map(|a| a.iter().filter_map(vec3).collect()).unwrap_or_default();
     if faces.len() > 64 {
         return Err(bad(cmd, "too many points on the face to rebuild"));
     }
-    let edges: Vec<solidcore_record::Vec3> =
+    let edges: Vec<orbecore_record::Vec3> =
         p.get("edges").and_then(Value::as_array).map(|a| a.iter().filter_map(vec3).collect()).unwrap_or_default();
     if edges.is_empty() || edges.len() > 10_000 {
         return Err(bad(cmd, "`edges` must list 1 to 10000 points on the target's edge chain"));
@@ -73,7 +73,7 @@ mod tests {
     use super::*;
     use crate::Session;
     use serde_json::json;
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
 
     fn run(s: &mut Session, c: &str, p: Value) -> Value {
         s.execute(c, &p).unwrap_or_else(|e| panic!("{c}: {e}"))
@@ -122,7 +122,7 @@ mod tests {
         let st = s.world_state().unwrap();
         let made = st.body("Skirt").unwrap().body.clone();
         let target = st.body("Boss").unwrap().body.clone();
-        solidcraft_kernel::seam_continuity(&made, &target, &picks(s)).unwrap()
+        orbe_kernel::seam_continuity(&made, &target, &picks(s)).unwrap()
     }
 
     /// `surface.match`: a skirt meets a cylinder's wall seam at g2; the body keeps its name, undo
@@ -151,7 +151,7 @@ mod tests {
         assert!(seam(&s).0 > 0.5, "undo restores the original skirt");
         run(&mut s, "edit.redo", json!({}));
         assert!(seam(&s).1 < 0.05, "redo matches it again");
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!(seam(&cold).1 < 0.05, "a reopened design matches the same");
         // Refusals: an unknown body, no target, no picks on the target, a word that is no order,
         // and a body that is not a surface.

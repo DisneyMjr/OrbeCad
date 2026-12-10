@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-ui-kit"
+name = "orbe-ui-kit"
 description = "The UI kit and its components: tokenised egui controls, panels, menus and the ribbon, app bar, history bar, navigation bar, view compass, window chrome and theme files, drawn from plain data"
 version.workspace = true
 edition.workspace = true
@@ -15,17 +15,17 @@ test-support = ["dep:image"]
 
 [dependencies]
 # The same palette-role SVG parser used by plugin validation.
-solidcraft-icon-svg = { workspace = true }
+orbe-icon-svg = { workspace = true }
 # The token contract every control draws with.
-solidcraft-theme = { workspace = true }
-solidcraft-panel-layout = { workspace = true }
+orbe-theme = { workspace = true }
+orbe-panel-layout = { workspace = true }
 # The widget registry (handles, rects, counts) every control publishes into.
-solidcraft-ui-registry = { workspace = true }
-solidcraft-ui-text = { workspace = true }
-solidcraft-color = { workspace = true }
+orbe-ui-registry = { workspace = true }
+orbe-ui-text = { workspace = true }
+orbe-color = { workspace = true }
 # The blurred backing behind translucent panels: drawn over the viewport's GPU picture.
-solidcraft-viewport-egui = { workspace = true }
-solidcraft-viewport-gpu = { workspace = true }
+orbe-viewport-egui = { workspace = true }
+orbe-viewport-gpu = { workspace = true }
 egui = { workspace = true }
 egui-wgpu = { workspace = true }
 serde = { workspace = true }

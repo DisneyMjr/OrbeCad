@@ -7,12 +7,12 @@
 
 use egui::{Pos2, Stroke};
 use serde_json::json;
-use solidcore_record::Vec2;
-use solidcraft_engine::doc::ids;
-use solidcraft_engine::drawing_scene::SheetObject;
-use solidcraft_engine::geom::paper::ObjectKind;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_theme::Tokens;
+use orbecore_record::Vec2;
+use orbe_engine::doc::ids;
+use orbe_engine::drawing_scene::SheetObject;
+use orbe_engine::geom::paper::ObjectKind;
+use orbe_engine::geom::prelude::*;
+use orbe_theme::Tokens;
 
 use crate::SolveApp;
 use crate::drawing_sheet_page::OnScreen;
@@ -32,7 +32,7 @@ pub(crate) struct Draft {
 }
 
 fn tr(id: &'static str) -> &'static str {
-    solidcraft_ui_text::tr(id)
+    orbe_ui_text::tr(id)
 }
 
 /// The view whose region holds `point`, the topmost of those that do.
@@ -175,7 +175,7 @@ mod tests {
         assert_eq!(h.app.drawing_workspace.options, Some(super::super::Tool::Detail));
         let d = h.app.session.drawing("drawing.inspect").unwrap().clone();
         let sheet = d.sheets[0].id;
-        let objects = solidcraft_engine::drawing_scene::build(&h.app.session, &d, sheet).unwrap().objects;
+        let objects = orbe_engine::drawing_scene::build(&h.app.session, &d, sheet).unwrap().objects;
         let painter = egui::Painter::new(egui::Context::default(), egui::LayerId::background(), egui::Rect::EVERYTHING);
         let at = OnScreen::for_test();
         let centre = Vec2::new(150.0, 150.0);
@@ -185,7 +185,7 @@ mod tests {
         on_sheet(&mut h.app, &painter, at, &objects, sheet, Vec2::new(300.0, 100.0), true);
         let d = h.app.session.drawing("drawing.inspect").unwrap().clone();
         let detail =
-            d.views.iter().find(|v| matches!(v.kind, solidcraft_engine::doc::drawing::view::ViewKind::Detail { parent, .. } if parent == front));
+            d.views.iter().find(|v| matches!(v.kind, orbe_engine::doc::drawing::view::ViewKind::Detail { parent, .. } if parent == front));
         assert!(detail.is_some(), "a detail of the front view");
         assert!(h.app.drawing_workspace.options.is_none(), "the tool is put away");
         // Begun on one sheet, the tool starts again on another: no region joins a point there.
@@ -220,7 +220,7 @@ mod tests {
         h.frames(2);
         let d = h.app.session.drawing("drawing.inspect").unwrap().clone();
         let sheet = d.sheets[0].id;
-        let objects = solidcraft_engine::drawing_scene::build(&h.app.session, &d, sheet).unwrap().objects;
+        let objects = orbe_engine::drawing_scene::build(&h.app.session, &d, sheet).unwrap().objects;
         let painter = egui::Painter::new(egui::Context::default(), egui::LayerId::background(), egui::Rect::EVERYTHING);
         on_sheet(&mut h.app, &painter, OnScreen::for_test(), &objects, sheet, Vec2::new(150.0, 150.0), true);
         assert!(h.app.drawing_workspace.detail.and_then(|d| d.centre).is_some(), "the click inside the view picks a centre");

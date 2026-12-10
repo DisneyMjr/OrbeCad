@@ -1,11 +1,11 @@
 //! #2421: shelling a circular-meridian barrel must retain its curved wall through the rim.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::PI;
 
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel::history::FaceOrigin;
-use solidcraft_kernel::*;
+use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
+use orbe_kernel::history::FaceOrigin;
+use orbe_kernel::*;
 
 const RADIUS: f64 = 24.0;
 const CENTRE: f64 = -10.0;
@@ -56,8 +56,8 @@ fn shell_of_a_revolved_barrel() {
     for turn in [0.0, 1.0, 2.5, 4.0] {
         let (c, s) = (f64::cos(turn), f64::sin(turn));
         assert!(
-            barrel.classify_point(Vec3::new(13.8 * c, 13.8 * s, HALF_HEIGHT)).unwrap() == solidcraft_kernel::PointClass::Inside
-                && barrel.classify_point(Vec3::new(14.2 * c, 14.2 * s, HALF_HEIGHT)).unwrap() == solidcraft_kernel::PointClass::Outside
+            barrel.classify_point(Vec3::new(13.8 * c, 13.8 * s, HALF_HEIGHT)).unwrap() == orbe_kernel::PointClass::Inside
+                && barrel.classify_point(Vec3::new(14.2 * c, 14.2 * s, HALF_HEIGHT)).unwrap() == orbe_kernel::PointClass::Outside
         );
     }
     let result = shell(&barrel, &[Vec3::new(0.0, 0.0, 2.0 * HALF_HEIGHT)], 2.0).unwrap();

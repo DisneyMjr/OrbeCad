@@ -1,5 +1,5 @@
 //! Snap points (#5912): while a point input that takes them is active (Move's From and To,
-//! Measure), hovering an edge, a face or a sketch curve wakes the points it offers (`solidcraft_engine::snap`):
+//! Measure), hovering an edge, a face or a sketch curve wakes the points it offers (`orbe_engine::snap`):
 //! a hole's centre, an edge's middle and ends, a face's centre. Woken points are drawn as small
 //! glyphs and picked like vertices from further away, so a centre in empty space can be clicked.
 //! Sketch tools that place points take them too (#11229): a 2D tool's point lands on the
@@ -9,14 +9,14 @@
 //! (a face only replaces a face's points), or when the input stops taking them.
 
 use egui::{Painter, Pos2, Stroke};
-use solidcore_record::Vec3;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::snap::{SnapKind, SnapPoint};
+use orbecore_record::Vec3;
+use orbe_engine::Sel;
+use orbe_engine::geom::prelude::*;
+use orbe_engine::snap::{SnapKind, SnapPoint};
 
 use crate::SolveApp;
 use crate::viewport::{Hit, Proj};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// How far from the pointer a woken point is picked (screen points): twice a vertex's reach.
 pub const REACH: f32 = 16.0;
@@ -196,7 +196,7 @@ pub fn update(app: &mut SolveApp, hits: &[Hit], keep: bool, near: Option<(&Proj,
 /// The points an item offers, found where the design keeps it ([`in_model`]), and the holes'
 /// centres among them, each with a point on its rim (#11476).
 fn offered(app: &SolveApp, item: &Sel) -> (Vec<SnapPoint>, Vec<(Vec3, Vec3)>) {
-    let from = solidcraft_engine::snap::snap_points_from(&app.session, &in_model(app, item));
+    let from = orbe_engine::snap::snap_points_from(&app.session, &in_model(app, item));
     let rims = from.iter().filter(|(p, _)| p.kind == SnapKind::Centre).filter_map(|(p, source)| source.edge.map(|e| (p.at, e))).collect();
     (from.into_iter().map(|(p, _)| p).collect(), rims)
 }
@@ -307,10 +307,10 @@ fn in_reach(app: &SolveApp, proj: &Proj, pos: Pos2) -> bool {
 /// item is picked where the move so far draws the body (see [`shown`]), and its points are
 /// found on the design.
 fn in_model(app: &SolveApp, item: &Sel) -> Sel {
-    let Some((bodies, back)) = crate::dialogs_move::chained(app).and_then(|(b, m)| Some((b, solidcraft_engine::doc::mat_inverse(&m)?))) else {
+    let Some((bodies, back)) = crate::dialogs_move::chained(app).and_then(|(b, m)| Some((b, orbe_engine::doc::mat_inverse(&m)?))) else {
         return item.clone();
     };
-    let undo = |p: &Vec3| solidcraft_engine::doc::apply_point(&back, *p);
+    let undo = |p: &Vec3| orbe_engine::doc::apply_point(&back, *p);
     match item {
         Sel::Edge { body, index, point } if bodies.contains(body) => Sel::Edge { body: body.clone(), index: *index, point: undo(point) },
         Sel::Face { body, index, point } if bodies.contains(body) => Sel::Face { body: body.clone(), index: *index, point: undo(point) },
@@ -323,7 +323,7 @@ fn in_model(app: &SolveApp, item: &Sel) -> Sel {
 pub fn shown(app: &SolveApp) -> Vec<(Vec3, &SnapPoint)> {
     let moved = crate::dialogs_move::chained(app);
     let at = |p: &SnapPoint| match &moved {
-        Some((bodies, m)) if bodies.contains(&p.body) => solidcraft_engine::doc::apply_point(m, p.at),
+        Some((bodies, m)) if bodies.contains(&p.body) => orbe_engine::doc::apply_point(m, p.at),
         _ => p.at,
     };
     // A point of a body or sketch hidden since it woke is not shown or picked.
@@ -345,7 +345,7 @@ fn shown_rims(app: &SolveApp) -> Vec<(Vec3, Vec3)> {
     };
     match crate::dialogs_move::chained(app) {
         Some((bodies, m)) if bodies.iter().any(|b| b == body) => {
-            let at = |p: Vec3| solidcraft_engine::doc::apply_point(&m, p);
+            let at = |p: Vec3| orbe_engine::doc::apply_point(&m, p);
             w.rims.iter().map(|(c, e)| (at(*c), at(*e))).collect()
         }
         _ => w.rims.clone(),

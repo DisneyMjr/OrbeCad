@@ -1,9 +1,9 @@
 //! AP242 indexed triangles, read from the public EXPRESS entity definitions:
 //! <https://steptools.com/docs/stp_aim/html/t_triangulated_surface_set.html>.
 
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
-use solidcore_step::read::R;
+use orbecore_step::read::R;
 
 use super::{Body, Entity, Exchange, Param};
 

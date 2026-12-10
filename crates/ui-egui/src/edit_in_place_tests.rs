@@ -1,6 +1,6 @@
 use super::*;
 use serde_json::json;
-use solidcraft_engine::Session;
+use orbe_engine::Session;
 
 fn volume_of(session: &Session, prefix: &str) -> f64 {
     session
@@ -9,7 +9,7 @@ fn volume_of(session: &Session, prefix: &str) -> f64 {
         .bodies
         .iter()
         .filter(|b| b.name.starts_with(prefix))
-        .map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume)
+        .map(|b| orbe_engine::kernel::measure(&b.body).unwrap().volume)
         .sum()
 }
 
@@ -62,16 +62,16 @@ impl Drop for Fixture {
 /// An assembly that links a 10x20x30 plate placed 50 mm along X and a 10 mm post cube placed
 /// 100 mm the other way, saved next to them.
 fn assembly(name: &str) -> Fixture {
-    let folder = std::env::temp_dir().join(format!("solidcraft-edit-in-place-{name}-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("orbe-edit-in-place-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
-    let (plate_file, post_file) = (folder.join("plate.solidcraft"), folder.join("post.solidcraft"));
+    let (plate_file, post_file) = (folder.join("plate.orbe"), folder.join("post.orbe"));
     save_box(&plate_file, [10.0, 20.0, 30.0], false);
     save_box(&post_file, [10.0, 10.0, 10.0], false);
     let mut app = SolveApp::new(Session::default(), Default::default());
     let plate = app.run("component.insert_design", json!({"path": plate_file, "translate": [50, 0, 0]})).unwrap()["component"].as_u64().unwrap();
     app.run("component.insert_design", json!({"path": post_file, "translate": [-100, 0, 0]})).unwrap();
-    app.run("file.save", json!({"path": folder.join("case.solidcraft")})).unwrap();
+    app.run("file.save", json!({"path": folder.join("case.orbe")})).unwrap();
     assert!((volume(&app) - 7000.0).abs() < 1e-6);
     Fixture { app, folder, plate, plate_file, post_file }
 }
@@ -114,7 +114,7 @@ fn a_selected_configuration_refuses_edit_in_place_without_opening_another_row() 
     settle(&mut f.app);
     let expected_status = format!("Edit in Place: {message}");
     assert_eq!(f.app.status.as_ref().map(|status| status.0.as_str()), Some(expected_status.as_str()));
-    assert!(showing(&f.app, &f.folder.join("case.solidcraft")));
+    assert!(showing(&f.app, &f.folder.join("case.orbe")));
     assert_eq!(f.app.docs.count(), tabs);
     assert_eq!(f.app.session.doc, before);
     assert_eq!(f.app.session.undo.len(), undo);
@@ -142,7 +142,7 @@ fn a_linked_component_is_edited_in_place_and_finish_editing_updates_the_assembly
     settle(&mut f.app);
     assert!(f.app.edit_in_place.active.is_none());
     assert_eq!(f.app.docs.count(), 1);
-    assert!(f.app.session.path.as_deref().is_some_and(|p| p.ends_with("case.solidcraft")));
+    assert!(f.app.session.path.as_deref().is_some_and(|p| p.ends_with("case.orbe")));
     assert!((volume(&f.app) - 8000.0).abs() < 1e-6, "{}", volume(&f.app));
 }
 
@@ -247,11 +247,11 @@ fn finishing_a_part_saved_to_another_file_keeps_the_edit_and_says_so() {
     let mut f = assembly("elsewhere");
     double_click_component(&mut f.app, json!({"component": f.plate}));
     settle(&mut f.app);
-    f.app.run("file.save", json!({"path": f.folder.join("copy.solidcraft")})).unwrap();
+    f.app.run("file.save", json!({"path": f.folder.join("copy.orbe")})).unwrap();
     finish(&mut f.app);
     settle(&mut f.app);
     assert!(f.app.edit_in_place.active.is_some(), "the assembly still links the part, not the copy");
-    assert!(f.app.session.path.as_deref().is_some_and(|p| p.ends_with("copy.solidcraft")));
+    assert!(f.app.session.path.as_deref().is_some_and(|p| p.ends_with("copy.orbe")));
     assert!(f.app.status.as_ref().is_some_and(|(s, _, error)| *error && s.contains("plate")), "{:?}", f.app.status);
 }
 
@@ -314,7 +314,7 @@ fn a_part_already_open_is_reused_and_stays_open() {
     finish(&mut f.app);
     settle(&mut f.app);
     assert_eq!(f.app.docs.count(), 2, "the tab was there before the edit, so it stays");
-    assert!(f.app.session.path.as_deref().is_some_and(|p| p.ends_with("case.solidcraft")));
+    assert!(f.app.session.path.as_deref().is_some_and(|p| p.ends_with("case.orbe")));
 }
 
 #[test]
@@ -443,7 +443,7 @@ fn finish_editing_is_a_model_tab_button_only_while_a_part_is_edited_in_place() {
     // Under a press Finish Edit stays plain, as Finish Sketch does; the release finishes.
     let button = crate::scenario::rect_of("button:component.finish_edit").unwrap();
     h.frame_with(crate::test_support::pointer(button.center(), true));
-    let soft = solidcraft_theme::Tokens::get().accent_soft;
+    let soft = orbe_theme::Tokens::get().accent_soft;
     let lit = h.shapes.iter().any(|s| match &s.shape {
         egui::Shape::Rect(r) => r.rect == button && r.fill == soft,
         egui::Shape::Vec(v) => v.iter().any(|s| matches!(s, egui::Shape::Rect(r) if r.rect == button && r.fill == soft)),
@@ -703,11 +703,11 @@ fn what_is_done_in_the_assembly_while_it_refreshes_stays() {
 fn the_ribbon_button_reads_finish_edit_not_a_surface_finish() {
     crate::i18n::install();
     // A bare "Finish" is a surface finish in other catalogs (German "Oberfläche")
-    let label = crate::workspace::ribbon_button_label(solidcraft_engine::find_command("component.finish_edit").unwrap());
+    let label = crate::workspace::ribbon_button_label(orbe_engine::find_command("component.finish_edit").unwrap());
     assert_eq!(label, "Finish Edit");
-    assert_eq!(solidcraft_ui_text::Locale::for_language("de").label(label), "Bearbeitung beenden");
+    assert_eq!(orbe_ui_text::Locale::for_language("de").label(label), "Bearbeitung beenden");
     for language in ["ar", "he", "ja", "vi", "zh"] {
-        assert_ne!(solidcraft_ui_text::Locale::for_language(language).label(label), label, "{language}");
+        assert_ne!(orbe_ui_text::Locale::for_language(language).label(label), label, "{language}");
     }
 }
 
@@ -887,8 +887,8 @@ fn a_queued_edit_is_checked_when_asked_for_and_waits_for_what_runs() {
     let mut f = assembly("queued-checks");
     f.app.agent_chat.set_state(crate::agent_chat::State::Busy);
     // What would fail at the turn's end fails now, where the agent sees it
-    let gone = f.folder.join("post.solidcraft");
-    std::fs::rename(&gone, f.folder.join("moved.solidcraft")).unwrap();
+    let gone = f.folder.join("post.orbe");
+    std::fs::rename(&gone, f.folder.join("moved.orbe")).unwrap();
     let post = f.app.session.doc.links.keys().copied().find(|c| *c != f.plate).unwrap();
     assert!(f.app.run("component.edit_in_place", json!({"component": post})).is_err());
     assert_eq!(f.app.run("component.edit_in_place", json!({"component": f.plate})).unwrap()["queued"], json!(true));

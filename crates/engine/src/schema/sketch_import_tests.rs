@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use solidcraft_io::MAX_DRAWING_BYTES;
+use orbe_io::MAX_DRAWING_BYTES;
 
 use super::{
     AirfoilInserted, DrawingBoundsParams, DrawingBoundsResult, DrawingInserted, ExportDxfParams, ExportDxfResult, InsertAirfoilParams,
@@ -21,11 +21,11 @@ const DAT: &str = "Six\n1 0.002\n0.5 0.06\n0.1 0.04\n0 0\n0.1 -0.03\n0.5 -0.04\n
 const SVG_NO_SHEET: &str = r#"<svg xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="4" height="3"/></svg>"#;
 
 /// An SVG that names no size is read at 96 dpi: one of its user units is this many mm, which is
-/// what `solidcraft_io` scales by.
+/// what `orbe_io` scales by.
 const PX_MM: f64 = 25.4 / 96.0;
 
 fn temp_dir(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("solidcraft-12508-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-12508-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -93,7 +93,7 @@ fn strict_keeps_todays_errors() {
         ("sketch.insert_airfoil", json!({"chord": 100, "path": "  "})),
         ("sketch.insert_airfoil", json!({"chord": 100, "path": 5})),
         ("sketch.insert_airfoil", json!({"chord": 100, "path": "x".repeat(4096)})),
-        ("sketch.insert_airfoil", json!({"chord": 100, "text": "x".repeat(solidcraft_io::MAX_AIRFOIL_BYTES + 1)})),
+        ("sketch.insert_airfoil", json!({"chord": 100, "text": "x".repeat(orbe_io::MAX_AIRFOIL_BYTES + 1)})),
         ("sketch.insert_airfoil", json!({"chord": 0, "text": DAT})),
         ("sketch.insert_airfoil", json!({"chord": -5, "text": DAT})),
         ("sketch.insert_airfoil", json!({"chord": null, "text": DAT})),
@@ -321,7 +321,7 @@ fn the_schemas_take_what_the_handlers_read() {
 /// `sketch.drawing_bounds` answers with the box around the drawing, in millimetres, and with the
 /// SVG's sheet when the file names one: the same JSON the handler built by hand before it built
 /// its reply from `DrawingBoundsResult`. No `sheet` key for a DXF or for an SVG that says no
-/// sheet; an SVG's y axis points down, so its boxes come back in SolidCraft's y-up ones, and its
+/// sheet; an SVG's y axis points down, so its boxes come back in OrbeCad's y-up ones, and its
 /// user units are scaled by the size the file names (a file that names none is read at 96 dpi).
 #[test]
 fn drawing_bounds_replies_as_its_output_schema_says() {
@@ -347,7 +347,7 @@ fn drawing_bounds_replies_as_its_output_schema_says() {
     let r = bounds(&mut s, json!({"text": DXF, "format": "dxf"}));
     assert_eq!(r, json!({"min": [0.0, 0.0], "max": [30.0, 20.0], "width": 30.0, "height": 20.0, "edges": 4}), "{r}");
     // An SVG with a viewBox: the box around its geometry, and the sheet the viewBox names. The
-    // file's y axis points down, so both boxes come back in SolidCraft's y-up ones.
+    // file's y axis points down, so both boxes come back in OrbeCad's y-up ones.
     let r = bounds(&mut s, json!({"text": SVG}));
     assert_eq!(r["sheet"], json!({"min": [0.0, -10.0], "max": [20.0, 0.0], "width": 20.0, "height": 10.0}), "{r}");
     assert_eq!(r["min"], json!([0.0, -10.0]), "{r}");

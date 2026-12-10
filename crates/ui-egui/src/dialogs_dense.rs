@@ -3,7 +3,7 @@ use super::*;
 use crate::dialogs_surface::continuity_row_explained;
 use crate::ui_kit;
 use crate::ui_kit::{choice_row, expr_row, expr_row_positive, hint_row, hint_row_positive};
-use solidcraft_engine::kernel::Continuity;
+use orbe_engine::kernel::Continuity;
 
 /// The command whose icon and label head a dialog of `kind`, when it has one.
 pub(super) fn command(kind: &Kind) -> Option<&'static str> {
@@ -140,13 +140,13 @@ const FILLET_CORNERS: [(Continuity, &str); 2] =
 /// The default setback of a smooth-patch corner, as a multiple of the radius (the kernel's), as
 /// the messages show it.
 fn setback_factor() -> String {
-    solidcraft_engine::doc::kernel::DEFAULT_SETBACK_FACTOR.to_string()
+    orbe_engine::doc::kernel::DEFAULT_SETBACK_FACTOR.to_string()
 }
 
 /// The Corners row's hover text: a line for each choice.
 fn fillet_corner_tip() -> String {
     let factor = setback_factor();
-    FILLET_CORNERS.map(|(_, tip)| solidcraft_ui_text::format(tip, &[("factor", &factor)])).join("\n")
+    FILLET_CORNERS.map(|(_, tip)| orbe_ui_text::format(tip, &[("factor", &factor)])).join("\n")
 }
 
 /// What `solid.fillet` does with a radius too large for the faces beside an edge (`fit`): stop
@@ -222,7 +222,7 @@ fn settle_fillet_options(extra: &mut serde_json::Map<String, Value>, changed: &s
 /// corner where three or more rounded edges meet, or the fillet already has a smooth patch.
 fn fillet_corner_rows(
     ui: &mut egui::Ui,
-    s: &solidcraft_engine::Session,
+    s: &orbe_engine::Session,
     extra: &mut serde_json::Map<String, Value>,
     inputs: &[selection::SelInput],
     radius: &str,
@@ -247,22 +247,22 @@ fn fillet_corner_rows(
     }
     if extra.get("corner").and_then(Value::as_str) == Some("g2") {
         let factor = setback_factor();
-        let length = |text: &str| crate::length_input::eval(&s.doc, text, solidcraft_engine::doc::expr::Kind::Length).ok().filter(|v| v.is_finite());
+        let length = |text: &str| crate::length_input::eval(&s.doc, text, orbe_engine::doc::expr::Kind::Length).ok().filter(|v| v.is_finite());
         let r = length(radius).filter(|r| *r > 0.0);
         // Not typed, the field shows the command's default as a length, following the radius.
-        let default = r.map(|r| crate::length_input::shown(&s.doc, solidcraft_engine::doc::kernel::DEFAULT_SETBACK_FACTOR * r));
+        let default = r.map(|r| crate::length_input::shown(&s.doc, orbe_engine::doc::kernel::DEFAULT_SETBACK_FACTOR * r));
         let shown = setback.clone().or(default).unwrap_or_default();
         // A setback at or below the least the kernel takes there is flagged before OK.
         let least = r.and_then(|r| crate::dialogs::fillet_least_setback(ui.ctx(), s, items, &corners, r));
         let warning = least
             .filter(|least| length(&shown).is_some_and(|v| v <= least * (1.0 + 1e-9)))
-            .map(|least| solidcraft_ui_text::format("ui.fillet_setback_least", &[("least", &crate::length_input::shown(&s.doc, least))]));
+            .map(|least| orbe_ui_text::format("ui.fillet_setback_least", &[("least", &crate::length_input::shown(&s.doc, least))]));
         let mut text = shown.clone();
         let row = ui.scope(|ui| {
-            let hint = solidcraft_ui_text::format("ui.fillet_setback_hint", &[("factor", &factor)]);
+            let hint = orbe_ui_text::format("ui.fillet_setback_hint", &[("factor", &factor)]);
             ui_kit::checked_row(ui, "ui.fillet_setback", &mut text, &hint, warning.as_deref())
         });
-        row.response.backing_on_hover_text(solidcraft_ui_text::format("ui.fillet_setback_tip", &[("factor", &factor)]));
+        row.response.backing_on_hover_text(orbe_ui_text::format("ui.fillet_setback_tip", &[("factor", &factor)]));
         let (accepted, field) = row.inner;
         enter |= accepted;
         if text != shown {
@@ -322,7 +322,7 @@ fn expr_row_positive_if(ui: &mut egui::Ui, label: &str, value: &mut String, posi
 
 /// A solid pattern's quantity row, with step arrows from 1 to `MAX_PATTERN_INSTANCES`. The
 /// count goes to the command as typed, so it is evaluated as the document evaluates it.
-fn quantity_row(ui: &mut egui::Ui, doc: &solidcraft_engine::doc::Document, label: &str, value: &mut String) -> bool {
+fn quantity_row(ui: &mut egui::Ui, doc: &orbe_engine::doc::Document, label: &str, value: &mut String) -> bool {
     count_row_to(ui, doc, label, value, MAX_PATTERN_INSTANCES)
 }
 
@@ -332,8 +332,8 @@ const MAX_COIL_REVOLUTIONS: i64 = 200;
 /// A count row with step arrows by whole numbers from 1 to `max`, evaluated as the document
 /// evaluates it. A fraction still types in (a coil's revolutions); an arrow steps it to the next
 /// whole number.
-fn count_row_to(ui: &mut egui::Ui, doc: &solidcraft_engine::doc::Document, label: &str, value: &mut String, max: i64) -> bool {
-    let eval = |text: &str| doc.eval(text.trim(), solidcraft_engine::doc::expr::Kind::Unitless).ok();
+fn count_row_to(ui: &mut egui::Ui, doc: &orbe_engine::doc::Document, label: &str, value: &mut String, max: i64) -> bool {
+    let eval = |text: &str| doc.eval(text.trim(), orbe_engine::doc::expr::Kind::Unitless).ok();
     ui_kit::count_row(ui, label, value, &ui_kit::Count { min: 1, max, eval: &eval })
 }
 
@@ -452,7 +452,7 @@ pub(super) fn rows(app: &mut SolveApp, ctx: &egui::Context, d: &mut Dialog, ui: 
         ui_kit::text(ui, &prompt, ui_kit::Text::Hint("tool")).backing_on_hover_text(&prompt);
         if matches!(&d.kind, Kind::SketchModify(k) if k.previews()) {
             let label = d.active_input().map(|input| tr(input.label)).unwrap_or_else(|| tr("Objects"));
-            let step = solidcraft_ui_text::format(
+            let step = orbe_ui_text::format(
                 "dialog.selection_step",
                 &[("step", &(d.active + 1).to_string()), ("total", &d.inputs.len().to_string()), ("input", label)],
             );
@@ -546,7 +546,7 @@ pub(super) fn rows(app: &mut SolveApp, ctx: &egui::Context, d: &mut Dialog, ui: 
         Kind::Sketch => {
             let edge_on = edge_on_origin_planes(&app.cam);
             if !edge_on.is_empty() {
-                let text = solidcraft_ui_text::format("sketch_panel.edge_on_hint", &[("planes", &edge_on.join(", "))]);
+                let text = orbe_ui_text::format("sketch_panel.edge_on_hint", &[("planes", &edge_on.join(", "))]);
                 ui_kit::text(ui, &text, ui_kit::Text::Hint("edge_on"));
             }
             if d.error.is_some() && matches!(d.inputs.first().and_then(|i| i.items.first()), Some(Sel::Face { .. })) {
@@ -557,7 +557,7 @@ pub(super) fn rows(app: &mut SolveApp, ctx: &egui::Context, d: &mut Dialog, ui: 
                 );
                 // What the button does, said plainly: the sketch is made on the face's plane as it is
                 // now, and does not follow later edits of the face (#16523).
-                ui_kit::text(ui, solidcraft_ui_text::tr("ui.sketch_use_fixed_plane_explained"), ui_kit::Text::Hint("attachment"));
+                ui_kit::text(ui, orbe_ui_text::tr("ui.sketch_use_fixed_plane_explained"), ui_kit::Text::Hint("attachment"));
                 if ui_kit::button(ui, tr("Use fixed plane"), ui_kit::Button::Normal).clicked() {
                     d.extra.insert("fixed_plane".into(), json!(true));
                 }
@@ -578,9 +578,9 @@ pub(super) fn rows(app: &mut SolveApp, ctx: &egui::Context, d: &mut Dialog, ui: 
         }
         Kind::SketchProject { bodies, projection_link, construction } => {
             let response =
-                ui_kit::row(ui, solidcraft_ui_text::tr("ui.project_link_tools"), |ui| ui_kit::checkbox(ui, "", &mut app.ui.project_link_tools));
+                ui_kit::row(ui, orbe_ui_text::tr("ui.project_link_tools"), |ui| ui_kit::checkbox(ui, "", &mut app.ui.project_link_tools));
             crate::scenario::publish_handle("project:link-tools", response.rect.center());
-            response.backing_on_hover_text(solidcraft_ui_text::tr("ui.project_link_tools_note"));
+            response.backing_on_hover_text(orbe_ui_text::tr("ui.project_link_tools_note"));
             let mut selected = if *bodies { 1 } else { 0 };
             let changed = ui_kit::row(ui, tr("ui.sketch_intersect_selection_filter"), |ui| {
                 ui_kit::segmented(ui, &mut selected, &[tr("Geometry"), tr("Bodies")], Default::default())
@@ -654,7 +654,7 @@ pub(super) fn rows(app: &mut SolveApp, ctx: &egui::Context, d: &mut Dialog, ui: 
                         (d, _) => d,
                     };
                     // Selecting Symmetric applies the current total-distance semantics.
-                    d.extra.insert("convention".into(), json!(solidcraft_engine::doc::ExtrudeConvention::TotalDistance));
+                    d.extra.insert("convention".into(), json!(orbe_engine::doc::ExtrudeConvention::TotalDistance));
                     // An explicit direction ends the automatic choices (#1257).
                     smart.manual_dir = true;
                     *auto_op = false;
@@ -1190,7 +1190,7 @@ fn coil_section_rows(ui: &mut egui::Ui, extra: &mut serde_json::Map<String, Valu
 /// its unit, an expression is left as typed, and `max_deg` stops the step past it.
 pub(crate) fn angle_step(text: &str, delta: i64, step_deg: f64, max_deg: Option<f64>) -> Option<String> {
     let text = if text.trim().is_empty() { "0 deg" } else { text };
-    let next = crate::dim_view::window::stepped(text, delta as f64, solidcraft_engine::doc::expr::Kind::Angle, "", 0.0, step_deg)?;
+    let next = crate::dim_view::window::stepped(text, delta as f64, orbe_engine::doc::expr::Kind::Angle, "", 0.0, step_deg)?;
     match max_deg {
         Some(max) if delta > 0 && degrees(&next).is_some_and(|angle| angle > max + 1e-9) => None,
         _ => Some(next),
@@ -1204,8 +1204,8 @@ fn degrees(text: &str) -> Option<f64> {
     let split = text.find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+' | ' '))).unwrap_or(text.len());
     let (number, unit) = text.split_at(split);
     let value = ui_kit::parse_number(number)?;
-    let (kind, per_unit) = solidcraft_engine::doc::expr::unit_info(if unit.trim().is_empty() { "deg" } else { unit.trim() })?;
-    matches!(kind, solidcraft_engine::doc::expr::Kind::Angle).then(|| value * per_unit * 180.0 / std::f64::consts::PI)
+    let (kind, per_unit) = orbe_engine::doc::expr::unit_info(if unit.trim().is_empty() { "deg" } else { unit.trim() })?;
+    matches!(kind, orbe_engine::doc::expr::Kind::Angle).then(|| value * per_unit * 180.0 / std::f64::consts::PI)
 }
 
 fn additional_rows(app: &mut SolveApp, d: &mut Dialog, ui: &mut egui::Ui) -> bool {
@@ -1277,11 +1277,11 @@ fn additional_rows(app: &mut SolveApp, d: &mut Dialog, ui: &mut egui::Ui) -> boo
         Kind::Dome { spherical, reverse, .. } => {
             form_row(ui, "Shape", |ui| {
                 let mut i = usize::from(*spherical);
-                let labels = [solidcraft_ui_text::tr("ui.dome_elliptical"), solidcraft_ui_text::tr("ui.dome_spherical")];
+                let labels = [orbe_ui_text::tr("ui.dome_elliptical"), orbe_ui_text::tr("ui.dome_spherical")];
                 ui_kit::segmented(ui, &mut i, &labels, Default::default());
                 *spherical = i == 1;
             });
-            ui_kit::options(ui, "feature_options", &mut [(solidcraft_ui_text::tr("ui.dome_reverse"), reverse)]);
+            ui_kit::options(ui, "feature_options", &mut [(orbe_ui_text::tr("ui.dome_reverse"), reverse)]);
         }
         Kind::Mirror => {
             // Feature replay retains the source operation; Join is for body copies.
@@ -1314,8 +1314,8 @@ fn additional_rows(app: &mut SolveApp, d: &mut Dialog, ui: &mut egui::Ui) -> boo
         Kind::Split { sheet } => {
             let face_tool = d.inputs.get(1).and_then(|inp| inp.items.first()).is_some_and(|sel| matches!(sel, Sel::Face { .. }));
             if face_tool {
-                let options = SPLIT_SHEETS.map(solidcraft_ui_text::tr);
-                choice_row(ui, solidcraft_ui_text::tr("ui.split_body.cut_with"), "split_sheet", sheet, &options);
+                let options = SPLIT_SHEETS.map(orbe_ui_text::tr);
+                choice_row(ui, orbe_ui_text::tr("ui.split_body.cut_with"), "split_sheet", sheet, &options);
             }
             let more = face_tool && *sheet == 1;
             set_object_accepting(&mut d.inputs, &mut d.active, SPLIT_TOOL_FACES, FACES, more);
@@ -1367,7 +1367,7 @@ fn additional_rows(app: &mut SolveApp, d: &mut Dialog, ui: &mut egui::Ui) -> boo
             if *normal {
                 ui_kit::options(ui, "feature_options", &mut [("Flip", flip)]);
             } else {
-                let extend_label = solidcraft_ui_text::tr("ui.rib_extend_ends");
+                let extend_label = orbe_ui_text::tr("ui.rib_extend_ends");
                 ui_kit::options(ui, "feature_options", &mut [("Flip", flip), (extend_label, extend)]);
             }
         }
@@ -1383,7 +1383,7 @@ fn additional_rows(app: &mut SolveApp, d: &mut Dialog, ui: &mut egui::Ui) -> boo
             enter |= hint_row(ui, "Offset X", offset_x, tr("none"));
             enter |= hint_row(ui, "Offset Y", offset_y, tr("none"));
             enter |= hint_row(ui, "Angle", angle, tr("none"));
-            ui.add(egui::Label::new(solidcraft_ui_text::tr("ui.emboss_wrap_note")).wrap());
+            ui.add(egui::Label::new(orbe_ui_text::tr("ui.emboss_wrap_note")).wrap());
         }
         Kind::Align { flip, components, axes: [ax, ay, az], angle } => {
             // Where on the picked face or edge to snap: as picked (a face turns to meet
@@ -1531,7 +1531,7 @@ fn additional_rows(app: &mut SolveApp, d: &mut Dialog, ui: &mut egui::Ui) -> boo
             if shared {
                 ui_kit::text(
                     ui,
-                    solidcraft_ui_text::tr_label("This child is shared. Position changes apply to every copy of its parent."),
+                    orbe_ui_text::tr_label("This child is shared. Position changes apply to every copy of its parent."),
                     ui_kit::Text::Note("shared"),
                 );
             }
@@ -1786,7 +1786,7 @@ fn measure_rows(app: &SolveApp, ui: &mut egui::Ui, r: Option<&Value>, show: &mut
     for (i, it) in r["items"].as_array().into_iter().flatten().enumerate() {
         let lines = crate::quick_measure::item_lines_with_units(app, it, *dual);
         for (k, line) in lines.into_iter().enumerate() {
-            let label = if k == 0 { solidcraft_ui_text::format("measure.item", &[("number", &(i + 1).to_string())]) } else { String::new() };
+            let label = if k == 0 { orbe_ui_text::format("measure.item", &[("number", &(i + 1).to_string())]) } else { String::new() };
             // Coordinates need all three values; a fixed-height form cell elides the end.
             let text = if label.is_empty() { line } else { format!("{label}  {line}") };
             ui_kit::text(ui, &text, ui_kit::Text::Report(&format!("measure_item_{i}_{k}"), false));
@@ -1812,32 +1812,32 @@ fn measure_rows(app: &SolveApp, ui: &mut egui::Ui, r: Option<&Value>, show: &mut
             let text = crate::prefs::show_measure(app, d, 1, *dual);
             if *dual {
                 ui.horizontal_top(|ui| {
-                    let size = solidcraft_theme::Tokens::get().form_close_size;
+                    let size = orbe_theme::Tokens::get().form_close_size;
                     let width = (ui.available_width() - size - ui.spacing().item_spacing.x).max(0.0);
                     ui.allocate_ui_with_layout(egui::vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                         ui_kit::text(
                             ui,
-                            &format!("{}  {text}", solidcraft_ui_text::tr_label("Distance")),
+                            &format!("{}  {text}", orbe_ui_text::tr_label("Distance")),
                             ui_kit::Text::Report("measure_distance", false),
                         );
                     });
                     let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
-                    let copy = ui_kit::icon_button_at(ui, rect, "copy", solidcraft_ui_text::tr_label("Copy"));
+                    let copy = ui_kit::icon_button_at(ui, rect, "copy", orbe_ui_text::tr_label("Copy"));
                     crate::scenario::publish_handle("measure:copy:distance", copy.rect.center());
                     if copy.clicked() {
                         ui.ctx().copy_text(text.clone());
                     }
                 });
             } else {
-                form_row(ui, solidcraft_ui_text::tr_label("Distance"), |ui| {
-                    let size = solidcraft_theme::Tokens::get().form_close_size;
+                form_row(ui, orbe_ui_text::tr_label("Distance"), |ui| {
+                    let size = orbe_theme::Tokens::get().form_close_size;
                     // The value keeps the room left of the button, so the button stays inside the row.
                     ui.scope(|ui| {
                         ui.set_max_width((ui.available_width() - size).max(0.0));
                         ui_kit::text(ui, &text, ui_kit::Text::Cell);
                     });
                     let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
-                    let copy = ui_kit::icon_button_at(ui, rect, "copy", solidcraft_ui_text::tr_label("Copy"));
+                    let copy = ui_kit::icon_button_at(ui, rect, "copy", orbe_ui_text::tr_label("Copy"));
                     crate::scenario::publish_handle("measure:copy:distance", copy.rect.center());
                     if copy.clicked() {
                         ui.ctx().copy_text(text.clone());
@@ -1853,13 +1853,13 @@ fn measure_rows(app: &SolveApp, ui: &mut egui::Ui, r: Option<&Value>, show: &mut
     if let Some(a) = r["angle_deg"].as_f64()
         && r["items"].as_array().is_some_and(|v| v.len() == 2)
     {
-        value(ui, solidcraft_ui_text::tr_label("Angle"), &format!("{a:.3}°"));
+        value(ui, orbe_ui_text::tr_label("Angle"), &format!("{a:.3}°"));
     }
 }
 
 /// The origin planes the view sees edge-on, as lines with nothing to click (#17606): in a top
 /// view XZ and YZ, in a front view XY and YZ. Create Sketch then says where else to pick them.
-pub(crate) fn edge_on_origin_planes(cam: &solidcraft_viewport::Camera) -> Vec<&'static str> {
+pub(crate) fn edge_on_origin_planes(cam: &orbe_viewport::Camera) -> Vec<&'static str> {
     let back = cam.back();
     [("XY", back.z), ("XZ", back.y), ("YZ", back.x)].into_iter().filter(|(_, along_normal)| along_normal.abs() < 1e-2).map(|(name, _)| name).collect()
 }
@@ -1926,8 +1926,8 @@ mod tests {
     /// #17606: Create Sketch says how to pick a plane the view shows edge-on, and only then.
     #[test]
     fn create_sketch_hints_at_planes_seen_edge_on_only_when_there_are_some() {
-        use solidcraft_viewport::StandardView;
-        let mut cam = solidcraft_viewport::Camera::default();
+        use orbe_viewport::StandardView;
+        let mut cam = orbe_viewport::Camera::default();
         assert!(edge_on_origin_planes(&cam).is_empty(), "the iso view sees every origin plane");
         for (view, planes) in
             [(StandardView::Top, vec!["XZ", "YZ"]), (StandardView::Front, vec!["XY", "YZ"]), (StandardView::Right, vec!["XY", "XZ"])]
@@ -1947,7 +1947,7 @@ mod tests {
             }
         }
         let mut h = Harness::new();
-        let hint = solidcraft_ui_text::format("sketch_panel.edge_on_hint", &[("planes", "XZ, YZ")]);
+        let hint = orbe_ui_text::format("sketch_panel.edge_on_hint", &[("planes", "XZ, YZ")]);
         assert!(hint.starts_with("XZ, YZ are seen edge-on"), "{hint}");
         h.step(&json!({"start":"sketch.create"})).unwrap();
         h.frames(2);
@@ -2058,7 +2058,7 @@ mod tests {
     /// back edge runs on into the round's top edge, and that into the top right edge.
     #[test]
     fn a_fillet_with_tangent_chain_off_rounds_the_picked_edge_alone() {
-        use solidcraft_engine::geom::MeshGeom;
+        use orbe_engine::geom::MeshGeom;
         let volume = |h: &Harness| crate::open_meshing::session_world(&h.app.session).body("Body1").unwrap().mesh().measure().volume;
         let mut h = Harness::new();
         h.call("ui.resize", json!({"width":1400,"height":1000}));
@@ -2433,7 +2433,7 @@ mod tests {
             e.contains("take a constant radius")
                 || e.contains("is built for")
                 || e.contains("are built for")
-                || e.contains(solidcraft_engine::doc::SWEPT_TAKES)
+                || e.contains(orbe_engine::doc::SWEPT_TAKES)
         };
         // Each distinct command is run once.
         let ran = std::cell::RefCell::new(std::collections::BTreeSet::new());
@@ -2448,7 +2448,7 @@ mod tests {
             if !ran.borrow_mut().insert(p.to_string()) {
                 return;
             }
-            let mut copy = solidcraft_engine::Session::new((*h.app.session.doc).clone());
+            let mut copy = orbe_engine::Session::new((*h.app.session.doc).clone());
             if let Err(e) = copy.execute("solid.fillet", &p) {
                 assert!(!refused_for_options(&e.to_string()), "{what}: {p} refused for its options: {e}");
             }
@@ -2550,7 +2550,7 @@ mod tests {
         };
         let shown = |h: &Harness| {
             let tree = h.output.accesskit_update.as_ref().unwrap();
-            let label = solidcraft_ui_text::tr_label("ui.fillet_setback");
+            let label = orbe_ui_text::tr_label("ui.fillet_setback");
             tree.nodes.iter().find(|(_, n)| n.label() == Some(label)).and_then(|(_, n)| n.value()).unwrap_or_default().to_string()
         };
         let typed = |h: &Harness| match &h.app.dialog.as_ref().unwrap().kind {
@@ -2576,7 +2576,7 @@ mod tests {
         assert_eq!(shown(&h), "1.5 mm", "typed, it stays as typed");
         radius(&mut h, "2 mm");
         assert!(flagged(), "1.5 mm is not past the least, the 2 mm radius");
-        let mut copy = solidcraft_engine::Session::new((*h.app.session.doc).clone());
+        let mut copy = orbe_engine::Session::new((*h.app.session.doc).clone());
         let refused = copy.execute("solid.fillet", &parameters(&h)).unwrap_err().to_string();
         assert!(refused.contains("setback must be more than the radius (2 mm)"), "the kernel refuses what the field flags: {refused}");
         assert_eq!(
@@ -2599,7 +2599,7 @@ mod tests {
         assert!(!flagged(), "past the least");
         let p = parameters(&h);
         assert_eq!(p["setbacks"], json!([{"vertex": [10.0, 0.0, 5.0], "distance": "3 mm"}]));
-        let mut copy = solidcraft_engine::Session::new((*h.app.session.doc).clone());
+        let mut copy = orbe_engine::Session::new((*h.app.session.doc).clone());
         copy.execute("solid.fillet", &p).unwrap();
         let st = crate::open_meshing::session_world(&copy);
         assert!(st.bodies.iter().all(|b| b.body.validity().is_empty()), "a 3 mm setback on 2 mm rounds builds");
@@ -2612,10 +2612,10 @@ mod tests {
         crate::i18n::install();
         let coded = |text: &str| ["G0", "G1", "G2", "G3"].iter().any(|code| text.contains(code));
         for label in FILLET_TYPES.map(|(label, _)| label).into_iter().chain(FILLET_CORNERS.map(|(g, _)| g.label_id())) {
-            assert!(!coded(solidcraft_ui_text::tr_label(label)), "{label}: {}", solidcraft_ui_text::tr_label(label));
+            assert!(!coded(orbe_ui_text::tr_label(label)), "{label}: {}", orbe_ui_text::tr_label(label));
         }
         for (g, tip) in FILLET_CORNERS {
-            assert!(solidcraft_ui_text::tr(tip).contains(g.code()), "the hover text keeps the code for those who know it: {tip}");
+            assert!(orbe_ui_text::tr(tip).contains(g.code()), "the hover text keeps the code for those who know it: {tip}");
         }
         let tip = fillet_corner_tip();
         assert!(tip.contains("rolling") && tip.contains("1.5") && tip.contains("Setback"), "what each corner builds: {tip}");
@@ -2641,7 +2641,7 @@ mod tests {
         crate::i18n::install();
         let refused = format!(
             "invalid parameters for `solid.fillet`: the setback is too short for its corner: {}5.9620 mm (the corner's patch is convex only from there)",
-            solidcraft_engine::kernel::SETBACK_AT_LEAST
+            orbe_engine::kernel::SETBACK_AT_LEAST
         );
         match crate::dialogs::fillet_plain_error(&refused, true) {
             Some(crate::dialogs::FilletRefusal::Plain(plain)) => assert!(plain.contains("5.9620 mm"), "{plain}"),
@@ -2650,7 +2650,7 @@ mod tests {
         // A blend too large for its faces keeps its own words.
         assert_eq!(
             crate::dialogs::fillet_plain_error("the fillet is larger than the faces beside its edges allow", true),
-            Some(crate::dialogs::FilletRefusal::Plain(solidcraft_ui_text::tr("ui.fillet_error_too_large").to_string()))
+            Some(crate::dialogs::FilletRefusal::Plain(orbe_ui_text::tr("ui.fillet_error_too_large").to_string()))
         );
         // One that no smaller radius builds either is not told to try a smaller radius: the kernel
         // tried them down to its least.
@@ -2658,7 +2658,7 @@ mod tests {
                     (down to 0.001 mm: the operation failed: not supported yet: the fillet is larger than the faces beside its edges allow)";
         assert_eq!(
             crate::dialogs::fillet_plain_error(none, false),
-            Some(crate::dialogs::FilletRefusal::Plain(solidcraft_ui_text::tr("ui.fillet_error_no_radius").to_string()))
+            Some(crate::dialogs::FilletRefusal::Plain(orbe_ui_text::tr("ui.fillet_error_no_radius").to_string()))
         );
     }
 

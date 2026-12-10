@@ -1,31 +1,31 @@
 # Vendored third-party crates
 
-Copies of third-party crates that SolidCraft builds with local fixes, wired in with
+Copies of third-party crates that OrbeCad builds with local fixes, wired in with
 `[patch.crates-io]` in the workspace `Cargo.toml`. They keep their own licence; changed lines
-are marked `SolidCraft:` in the source.
+are marked `OrbeCad:` in the source.
 
 ## egui 0.37.0 (MIT OR Apache-2.0, Emil Ernerfeldt and contributors)
 
 `vendor/egui` is egui's whole repository at tag 0.37.0 (commit `841a328ba2`, https://github.com/emilk/egui),
-added with `git subtree add --squash`, so SolidCraft can carry its own changes to egui, eframe and
-egui-wgpu. Nothing of it is reorganised: SolidCraft's changes, listed below and marked `SolidCraft:`
+added with `git subtree add --squash`, so OrbeCad can carry its own changes to egui, eframe and
+egui-wgpu. Nothing of it is reorganised: OrbeCad's changes, listed below and marked `OrbeCad:`
 in the source, and the images left out (below) are the only difference from upstream, so a
 `git subtree pull` of a newer egui meets nothing but them. It keeps its own licences (both texts are
-in it), tooling and rules: SolidCraft's checks do not apply to it, and the workspace excludes
+in it), tooling and rules: OrbeCad's checks do not apply to it, and the workspace excludes
 `vendor/`.
 
-Every egui crate SolidCraft builds is patched to it in the workspace `Cargo.toml`: `ecolor`,
+Every egui crate OrbeCad builds is patched to it in the workspace `Cargo.toml`: `ecolor`,
 `eframe`, `egui`, `egui-wgpu`, `egui-winit`, `egui_glow`, `emath`, `epaint` and
 `epaint_default_fonts`. egui's own crates build and test there, for example
 `cargo test --manifest-path vendor/egui/Cargo.toml -p egui -p eframe --lib`.
 
 ### Images upstream keeps in Git LFS
 
-The vendored tree is plain files; SolidCraft uses no Git LFS. Upstream keeps some images in Git
+The vendored tree is plain files; OrbeCad uses no Git LFS. Upstream keeps some images in Git
 LFS (screenshot-test references, demo and media pictures, example screenshots, and the `images`
 example's `ferris.gif`), and a subtree import brings them as LFS pointer files whose contents only
 egui's own LFS storage has. They are left out of `vendor/egui`, with the `filter=lfs` lines of its
-`.gitattributes`. None is in a crate SolidCraft builds; the images those crates use
+`.gitattributes`. None is in a crate OrbeCad builds; the images those crates use
 (`crates/eframe/data`, `crates/egui/assets`) are plain files upstream too. Without them egui's
 screenshot tests have nothing to compare against and its `images` example does not build.
 
@@ -44,19 +44,19 @@ git grep -l 'git-lfs.github.com/spec' -- vendor/egui   # prints nothing
 `GIT_LFS_SKIP_SMUDGE=1` keeps Git LFS, where it is installed, from fetching the images while the
 pull checks them out.
 
-Conflicts can only come from SolidCraft's own changes and the images left out. Land the pull request
+Conflicts can only come from OrbeCad's own changes and the images left out. Land the pull request
 that does this with a merge commit, not a squash or a rebase: `git subtree` finds the last import by
-its squash commit, and a squash merge rewrites it away. SolidCraft's changes can go back to a fork
+its squash commit, and a squash merge rewrites it away. OrbeCad's changes can go back to a fork
 of egui the same way, with `git subtree split --prefix=vendor/egui` or `git subtree push
 --prefix=vendor/egui <egui fork> <branch>`.
 
-The shared viewport crate `solidcraft-viewport-egui` draws through egui-wgpu and relies on the
+The shared viewport crate `orbe-viewport-egui` draws through egui-wgpu and relies on the
 fixes below (above all, the drawable acquired before paint callbacks are prepared: without it the
 cached offscreen picture is never drawn). Another workspace that uses that crate patches the egui
 crates to this tree the same way, with
 `[patch.crates-io] egui-wgpu = { path = ".../vendor/egui/crates/egui-wgpu" }` and the same for the others.
 
-SolidCraft changes to egui and eframe:
+OrbeCad changes to egui and eframe:
 - `crates/egui/src/context.rs`, `crates/epaint/src/mutex.rs`: a `Context` read taken on a thread
   that already holds a read of the same context goes ahead of a waiting writer
   (`RwLock::read_recursive`). parking_lot holds new readers back behind a waiting writer, so a
@@ -64,7 +64,7 @@ SolidCraft changes to egui and eframe:
   window for good when a worker's `request_repaint` came between the two reads
   (#21091). The context tracks the locks each thread holds for this.
   `Context::record_nested_locks` reports nested ones so tests can keep them out; it builds only
-  with the `lock_nesting_report` feature (`crates/egui/Cargo.toml`), which SolidCraft's crates
+  with the `lock_nesting_report` feature (`crates/egui/Cargo.toml`), which OrbeCad's crates
   enable from their dev-dependencies. epaint's `RwLock::is_locked_exclusive` lets the egui test
   see the writer queue. Tests:
   `a_nested_read_does_not_wait_on_a_waiting_writer` (egui) and
@@ -76,7 +76,7 @@ SolidCraft changes to egui and eframe:
   `App::repaint_on_window_event` / `App::repaint_on_device_event` let a native app answer
   `Some(false)` to process a winit event without painting. The motion is still delivered with
   the next frame. Tests: `pointer_motion_repaints_unless_asked_not_to` (egui) and
-  `the_app_can_override_the_repaint_an_event_asks_for` (eframe). SolidCraft only: the two hooks
+  `the_app_can_override_the_repaint_an_event_asks_for` (eframe). OrbeCad only: the two hooks
   are asked about the root viewport's events alone, since the event does not name its window;
   another window's events keep eframe's answer.
 - `crates/egui-winit/src/lib.rs`: while no pointer button is held, queued pointer motion joins
@@ -92,8 +92,8 @@ SolidCraft changes to egui and eframe:
   the file always holds one whole save. Two windows saving at once each truncated and wrote the
   same file, and a shorter save left the tail of a longer one behind it (#4164). A rename the
   system refuses is tried again for up to 150 ms (Windows refuses while another process has the
-  file open). `lib.rs` re-exports `save_to_disk`, hidden, for SolidCraft's tests
-  (`settings_saved_at_once_from_two_windows_stay_whole` in `apps/solidcraft/src/startup.rs`).
+  file open). `lib.rs` re-exports `save_to_disk`, hidden, for OrbeCad's tests
+  (`settings_saved_at_once_from_two_windows_stay_whole` in `apps/orbe/src/startup.rs`).
 - `crates/eframe/src/epi.rs`, `crates/eframe/src/native/run.rs`,
   `crates/eframe/src/native/winit_integration.rs`: `NativeOptions::event_loop_ready` hands the app
   the event loop's proxy before the loop starts (dropped when the options are cloned, like the other
@@ -116,10 +116,10 @@ SolidCraft changes to egui and eframe:
   the handle each window, the main one and every pop-out, publishes its own bar for one window
   procedure to answer from (`crates/ui-kit/src/window_chrome/caption.rs`, #13996).
 
-The SolidCraft 3D view uses both to skip frames for pointer motion that changes nothing it
+The OrbeCad 3D view uses both to skip frames for pointer motion that changes nothing it
 draws (`viewport::follow_pointer_without_frame` in `crates/ui-egui`).
 
-SolidCraft changes to egui-wgpu (paths relative to `crates/egui-wgpu`; these lived in a
+OrbeCad changes to egui-wgpu (paths relative to `crates/egui-wgpu`; these lived in a
 separate copy at `vendor/egui-wgpu` before egui was vendored as a whole):
 - `src/setup.rs`, `src/lib.rs`: let a named adapter selector defer to the normal wgpu
   request when the requested card is unavailable or incompatible with the window surface.
@@ -208,7 +208,7 @@ and test targets are dropped (their sources are not vendored); the new gesture m
 tests stay in `src/platform_impl/linux/wayland/seat/pointer/pointer_gesture.rs`
 (`cargo test -p winit --lib -- pointer_gesture`).
 
-SolidCraft changes:
+OrbeCad changes:
 - `src/platform_impl/linux/wayland/seat/pointer/pointer_gesture.rs` (new): bind
   `zwp_pointer_gestures_v1` (versions 1..=3) when the compositor has it, create one pinch
   gesture object per pointer and destroy it before the pointer is released, and turn
@@ -234,7 +234,7 @@ SolidCraft changes:
   (`set_quiet_window_move`): a process-wide switch with which Windows' modal move and size loop
   (`WM_ENTERSIZEMOVE` … `WM_EXITSIZEMOVE`, entered when the title bar is dragged) no longer makes
   the app render once per move step. It is off by default, which is winit's own behaviour, so
-  anything built on this copy is unchanged until it opts in; SolidCraft turns it on only when
+  anything built on this copy is unchanged until it opts in; OrbeCad turns it on only when
   Preferences > Layout's `windows_smooth_window_drag` is on (off by default). It is read at each
   message, so a change applies at once, and a paint or a move held back before it is turned off is
   still sent when the loop ends. With it on, while the window only moves (its size unchanged):
@@ -260,7 +260,7 @@ SolidCraft changes:
   boundary and its size drifted (#9336). Same behaviour as rust-windowing/winit#4341 (winit 0.31
   only; the 0.30 backport rust-windowing/winit#4637 was closed), except that the maximized path
   stays as it was. On this path a size the application writes through the `InnerSizeWriter` of
-  `ScaleFactorChanged` is not applied; nothing in SolidCraft writes one. The version query in
+  `ScaleFactorChanged` is not applied; nothing in OrbeCad writes one. The version query in
   `dark_mode.rs` passes the structure size to `RtlGetVersion`, as its documentation requires,
   since this choice depends on the build number it returns. eframe 0.37 requires
   winit 0.30, so this cannot come from a newer winit.
@@ -294,12 +294,12 @@ SolidCraft changes:
   changes keep the client area's size. The two places must agree, which is why the calculation
   is here and not in the app. A window that cannot be resized (the preview of a view dragged out
   of the window) has no resize borders to keep and is winit's own, as is a maximized one. The
-  hit test itself is the app's (`apps/solidcraft/src/native_frame.rs`): nothing of it is in this
+  hit test itself is the app's (`apps/orbe/src/native_frame.rs`): nothing of it is in this
   copy.
 - `src/platform_impl/windows/event_loop.rs`, `util.rs`, `mod.rs`, `src/platform/windows.rs`
   (`set_touchpad_wheels`): a process-wide switch, off by default, which is winit's own behaviour.
   Windows sends a precision touchpad's two-finger scroll as the wheel messages a mouse sends, so
-  winit reported it as lines, and in the SolidCraft presets it zoomed (vertical) or did nothing
+  winit reported it as lines, and in the OrbeCad presets it zoomed (vertical) or did nothing
   (horizontal) (#15353). On, the event loop thread is registered with
   `RegisterTouchpadCapableThread` (looked up by name; absent or failing means off), touchpad
   `WM_POINTER` contacts go to `DefWindowProc` instead of becoming touches, and a touchpad's wheel

@@ -1,9 +1,9 @@
 use std::f64::consts::TAU;
 
 use serde_json::json;
-use solidcraft_doc::drawing::symbol::Piece;
-use solidcraft_geom::Seg2Geom;
-use solidcraft_geom::paper::MAX_SIDE_MM;
+use orbe_doc::drawing::symbol::Piece;
+use orbe_geom::Seg2Geom;
+use orbe_geom::paper::MAX_SIDE_MM;
 
 use super::*;
 use crate::schema::tests::conforms;
@@ -187,7 +187,7 @@ fn random_symbols_are_kept_on_paper_or_refused() {
     for symbol in &d.symbols {
         for piece in &symbol.pieces {
             if let Piece::Stroke { path, .. } | Piece::Fill { path } = piece {
-                let on_paper = |b: solidcraft_geom::Aabb2| [b.min.x, b.min.y, b.max.x, b.max.y].into_iter().all(|v| v.abs() <= MAX_SIDE_MM);
+                let on_paper = |b: orbe_geom::Aabb2| [b.min.x, b.min.y, b.max.x, b.max.y].into_iter().all(|v| v.abs() <= MAX_SIDE_MM);
                 assert!(path.iter().all(|seg| on_paper(seg.bounds())), "{}", symbol.name);
             }
         }

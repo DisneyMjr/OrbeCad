@@ -7,7 +7,7 @@
 //! edits it, and a right-click opens the item's menu ([`crate::context_menu`]).
 
 use crate::ui_kit::BackingTooltipExt as _;
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 
 #[path = "browser_cache.rs"]
 mod cache;
@@ -59,7 +59,7 @@ pub(crate) fn panel_open(app: &SolveApp) -> bool {
 
 /// Reveal a production panel and its tab so an explicit Find can reach the real rows.
 pub(crate) fn reveal_shared_panel(app: &mut SolveApp, name: &str) {
-    use solidcraft_engine::panels::{LayoutAction, Mutation};
+    use orbe_engine::panels::{LayoutAction, Mutation};
 
     let Some(layout) = app.panel_runtime().map(|runtime| runtime.layout().layout()) else { return };
     let Some(panel) = layout.instances.iter().find(|panel| panel.id.0 == name) else { return };
@@ -86,7 +86,7 @@ pub(crate) fn reveal_shared_panel(app: &mut SolveApp, name: &str) {
 /// Close a production panel in the layout, so the panel state follows the window's flag (#16058).
 /// A layout without that panel keeps the flag alone.
 pub(crate) fn close_shared_panel(app: &mut SolveApp, name: &str) {
-    use solidcraft_engine::panels::{LayoutAction, Mutation};
+    use orbe_engine::panels::{LayoutAction, Mutation};
 
     let Some(layout) = app.panel_runtime().map(|runtime| runtime.layout().layout()) else { return };
     let Some(panel) = layout.instances.iter().find(|panel| panel.id.0 == name) else { return };
@@ -196,7 +196,7 @@ pub(crate) fn reveal_construction(app: &mut SolveApp, id: u64) {
     if !f.kind.is_construction() {
         return;
     }
-    let (component, sel) = (f.component, solidcraft_engine::browser_find::construction_sel(f));
+    let (component, sel) = (f.component, orbe_engine::browser_find::construction_sel(f));
     let _ = app.run("select.set", json!({ "items": [sel] }));
     app.ui.show_browser = true;
     reveal_shared_panel(app, "browser");
@@ -261,7 +261,7 @@ fn body_placement(app: &SolveApp, body: &str) -> Option<(u64, String, Vec<u64>)>
 pub(crate) fn placement_named(app: &SolveApp, source: &str, component: u64, body: &str) -> Option<Vec<u64>> {
     let state = app.session.model.state();
     let doc = &app.session.doc;
-    let names = solidcraft_engine::doc::WorldNames::new(doc, &state);
+    let names = orbe_engine::doc::WorldNames::new(doc, &state);
     doc.placements().into_iter().find(|(owner, path, _)| *owner == component && names.name(source, component, path) == body).map(|(_, path, _)| path)
 }
 
@@ -279,12 +279,12 @@ use std::sync::{Arc, Weak};
 
 use egui::{Color32, FontId, Pos2, Rect, Sense, Stroke, pos2, vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::{BrowserEntry, Document, FeatureKind};
+use orbe_engine::Sel;
+use orbe_engine::doc::{BrowserEntry, Document, FeatureKind};
 
 use crate::context_menu::{Target, isolate_bodies_item};
 use crate::ui_kit::Item;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 use crate::SolveApp;
 
@@ -381,7 +381,7 @@ pub struct TreeState {
     pub capture_prompt: Option<String>,
     /// The design, undo depth and visibility when the button last went down: a drag over the eyes
     /// merges the steps it made into one (`eye_drag_frame`).
-    eye_press: Option<(u64, Arc<Document>, usize, solidcraft_engine::Visibility)>,
+    eye_press: Option<(u64, Arc<Document>, usize, orbe_engine::Visibility)>,
     pub(crate) content: crate::semantic_content::Frame,
     cache: Option<cache::Cache>,
     /// The tree key of each item row the panel has seen, by its id: a Shift range comes back as ids.
@@ -512,12 +512,12 @@ impl TreeState {
 // ---------------------------------------------------------------------------------------------
 
 /// Is a sketch shown itself (its eye)? A hidden Sketches folder or component still keeps it out
-/// of the viewport (`solidcraft_engine::view::sketch_shown`).
+/// of the viewport (`orbe_engine::view::sketch_shown`).
 pub fn sketch_visible(app: &SolveApp, id: u64) -> bool {
     if app.session.visibility.hidden_sketches.contains(&id) {
         return false;
     }
-    app.session.visibility.shown_sketches.contains(&id) || !solidcraft_engine::view::sketch_consumed(&app.session, id)
+    app.session.visibility.shown_sketches.contains(&id) || !orbe_engine::view::sketch_consumed(&app.session, id)
 }
 
 pub fn set_sketch_visible(app: &mut SolveApp, id: u64, on: bool) {
@@ -530,7 +530,7 @@ pub fn redefine_sketch(app: &mut SolveApp, id: u64) {
     app.tree.redefine_draft = Some(crate::sketch_attachment_ui::Draft::new(app, id));
 }
 
-fn find_group(app: &SolveApp, id: u64) -> Option<&solidcraft_engine::doc::BrowserGroup> {
+fn find_group(app: &SolveApp, id: u64) -> Option<&orbe_engine::doc::BrowserGroup> {
     app.session.doc.browser_groups.iter().find(|g| g.id == id)
 }
 
@@ -697,7 +697,7 @@ pub fn group_items(app: &SolveApp, id: u64, scope: &str) -> Vec<Item> {
         v.push(paste_item(app, g.component, scope, &g.folder, Some(id)));
     }
     // A group inside this one, unless it is already as deep as groups go.
-    if app.session.doc.group_level(id) < solidcraft_engine::doc::MAX_GROUP_NESTING {
+    if app.session.doc.group_level(id) < orbe_engine::doc::MAX_GROUP_NESTING {
         v.push(Item::action("ui.newGroup", "New Group", "folder").with(json!({ "component": g.component, "folder": g.folder, "parent": id })));
     }
     v.extend([
@@ -839,7 +839,7 @@ pub(crate) fn discard_eye_press(app: &mut SolveApp) {
 
 /// The Origin's own eye is not an undo step (`set_origin_shown`), so the drag's steps do not hold it:
 /// it is left out of the comparison.
-fn without_origin(mut visibility: solidcraft_engine::Visibility) -> solidcraft_engine::Visibility {
+fn without_origin(mut visibility: orbe_engine::Visibility) -> orbe_engine::Visibility {
     visibility.origin_hidden = None;
     visibility
 }
@@ -899,7 +899,7 @@ pub fn selection_group(app: &SolveApp, target: &Target) -> Option<Value> {
 fn group_chain(app: &SolveApp, component: u64, folder: &str, key: &str) -> Vec<u64> {
     let doc = &app.session.doc;
     std::iter::successors(doc.group_of_item(component, folder, key).map(|g| g.id), |id| doc.browser_group(*id).and_then(|g| g.parent))
-        .take(solidcraft_engine::doc::MAX_GROUP_NESTING + 1)
+        .take(orbe_engine::doc::MAX_GROUP_NESTING + 1)
         .collect()
 }
 
@@ -1201,13 +1201,13 @@ fn sel_of_key(k: &str) -> Option<Sel> {
     }
     if let Some(name) = k.strip_prefix("origin:") {
         return match name {
-            "O" => Some(Sel::Vertex { body: String::new(), point: solidcore_record::Vec3::ZERO }),
+            "O" => Some(Sel::Vertex { body: String::new(), point: orbecore_record::Vec3::ZERO }),
             "X" | "Y" | "Z" => Some(Sel::Axis { name: name.to_string() }),
             "XY" | "XZ" | "YZ" => Some(Sel::Plane { name: name.to_string() }),
             _ => None,
         };
     }
-    if let Some((_, item)) = solidcraft_engine::origins::item(k) {
+    if let Some((_, item)) = orbe_engine::origins::item(k) {
         return match item {
             "O" => Some(Sel::ConstructionPoint { name: k.to_string() }),
             "X" | "Y" | "Z" => Some(Sel::Axis { name: k.to_string() }),
@@ -1596,7 +1596,7 @@ impl Lit {
 
     /// The mark of a placement row: a faint bar when a lit body is placed in it or below it, or
     /// a lit sketch or plane belongs to its component or one inside it.
-    fn placement(&self, doc: &solidcraft_engine::doc::Document, path: &[u64], component: u64) -> Mark {
+    fn placement(&self, doc: &orbe_engine::doc::Document, path: &[u64], component: u64) -> Mark {
         let below = self.paths.iter().any(|p| p.starts_with(path)) || self.components.iter().any(|c| doc.component_within(*c, component));
         if below { Mark::Branch } else { Mark::None }
     }
@@ -1707,7 +1707,7 @@ pub(crate) fn placed_body_path(app: &SolveApp, body: &str) -> Option<Vec<u64>> {
     app.tree.model.as_ref().filter(|model| model.matches(&app.session))?.placed_path(body)
 }
 
-fn model_placement(app: &mut SolveApp, path: &[u64]) -> Option<std::sync::Arc<solidcraft_engine::occurrences::OccurrencePlacement>> {
+fn model_placement(app: &mut SolveApp, path: &[u64]) -> Option<std::sync::Arc<orbe_engine::occurrences::OccurrencePlacement>> {
     prepare_model(app);
     app.tree.model.as_mut()?.placement(&app.session, path)
 }
@@ -2459,7 +2459,7 @@ fn origin_rows_at(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: &
         return;
     }
     let component = !path.is_empty();
-    let folder = solidcraft_engine::origins::folder(path);
+    let folder = orbe_engine::origins::folder(path);
     let key = if component { folder.as_str() } else { "origin" };
     let shown = if component { !app.session.folder_hidden(key) } else { app.origin_shown() };
     let faded = !shown || (component && !app.session.occurrence_visible(path));
@@ -2468,7 +2468,7 @@ fn origin_rows_at(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: &
     let items: Vec<_> = origin_things()
         .into_iter()
         .map(|(k, icon, thing)| {
-            let name = if component { solidcraft_engine::origins::key(path, k) } else { k.into() };
+            let name = if component { orbe_engine::origins::key(path, k) } else { k.into() };
             let thing = if component {
                 Some(match icon {
                     "plane" => Thing::Plane(name.clone()),
@@ -2518,7 +2518,7 @@ fn origin_rows_at(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: &
             Target::Folder {
                 component: app.session.occurrence_placement(path).map_or(0, |p| p.component),
                 folder: "origin".into(),
-                scope: solidcraft_engine::Session::folder_scope(path),
+                scope: orbe_engine::Session::folder_scope(path),
             }
         } else {
             Target::Origin
@@ -2536,7 +2536,7 @@ fn origin_rows_at(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: &
             "plane" => Some(Sel::Plane { name: name.clone() }),
             "axis" => Some(Sel::Axis { name: name.clone() }),
             _ if component => Some(Sel::ConstructionPoint { name: name.clone() }),
-            _ => Some(Sel::Vertex { body: String::new(), point: solidcore_record::Vec3::ZERO }),
+            _ => Some(Sel::Vertex { body: String::new(), point: orbecore_record::Vec3::ZERO }),
         };
         let (selected, mark) = lit_row(lit(&thing));
         let item_key = if component { name.clone() } else { format!("origin:{name}") };
@@ -2846,7 +2846,7 @@ fn canvas_rows(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: &mut
         if r.slow_rename {
             start_inline_rename(app, crate::context_menu::RenameWhat::Canvas(id), r.name_at());
         } else if r.double && locked {
-            app.set_status(solidcraft_ui_text::tr("browser.canvas_locked"), true);
+            app.set_status(orbe_ui_text::tr("browser.canvas_locked"), true);
         } else if r.double {
             app.tree.canvas_panel = Some(CanvasPanel::new(app, id, false));
         }
@@ -2871,9 +2871,9 @@ pub fn canvas_items(app: &SolveApp, id: u64) -> Vec<Item> {
     let visible = canvas.is_some_and(|c| c.visible);
     // A locked canvas (#12310) is not moved, calibrated or deleted until it is unlocked.
     let locked = canvas.is_some_and(|c| c.locked);
-    let why = locked.then(|| solidcraft_ui_text::tr("browser.canvas_locked").to_string());
+    let why = locked.then(|| orbe_ui_text::tr("browser.canvas_locked").to_string());
     // An anchored canvas is placed by its sketch's points: change the sketch instead.
-    let follows = canvas.is_some_and(|c| c.anchor.is_some()).then(|| solidcraft_ui_text::tr("browser.canvas_anchored").to_string());
+    let follows = canvas.is_some_and(|c| c.anchor.is_some()).then(|| orbe_ui_text::tr("browser.canvas_anchored").to_string());
     let placed = why.clone().or(follows);
     vec![
         Item::action("ui.editCanvas", "Edit Canvas", "canvas").with(json!({ "canvas": id })).off_because(why.clone()),
@@ -3032,7 +3032,7 @@ fn pick_from_browser(app: &mut SolveApp, x: Sel) {
         return;
     }
     let hit = match &x {
-        Sel::Plane { name } => crate::viewport::Hit::Plane { name: name.clone(), point: solidcore_record::Vec3::ZERO },
+        Sel::Plane { name } => crate::viewport::Hit::Plane { name: name.clone(), point: orbecore_record::Vec3::ZERO },
         Sel::Axis { name } => crate::viewport::Hit::Axis { name: name.clone() },
         Sel::ConstructionPoint { name } => crate::viewport::Hit::ConstructionPoint { name: name.clone() },
         Sel::Vertex { body, point } if body.is_empty() => crate::viewport::Hit::Vertex { body: String::new(), point: *point },
@@ -3076,7 +3076,7 @@ struct Entry {
 }
 
 impl Entry {
-    fn body(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, world: String) -> Self {
+    fn body(app: &SolveApp, b: &orbe_engine::doc::ModelBody, world: String) -> Self {
         // A mesh body (an imported STL, 3MF, OBJ, …) has no faces to model on; an open shell is a
         // surface body, not a solid.
         let (icon, tip) = if b.body.is_mesh() {
@@ -3093,7 +3093,7 @@ impl Entry {
             patterns: None,
             // A part the modelling kernel refuses says so (Repair Part is in its menu).
             label: if b.body.smlib_refused().is_some() {
-                solidcraft_ui_text::format("browser.needs_repair", &[("name", &b.name)])
+                orbe_ui_text::format("browser.needs_repair", &[("name", &b.name)])
             } else {
                 b.name.clone()
             },
@@ -3111,12 +3111,12 @@ impl Entry {
         }
     }
 
-    fn sketch(app: &SolveApp, f: &solidcraft_engine::doc::Feature) -> Self {
+    fn sketch(app: &SolveApp, f: &orbe_engine::doc::Feature) -> Self {
         let t = Tokens::get();
         let active = app.session.active_sketch == Some(f.id);
         let sketch_state = app.session.model.state().sketch(f.id).map(crate::sketch_state::SketchState::of);
         let lost = app.session.model.result(f.id).is_some_and(|result| result.error.is_some())
-            && matches!(app.session.doc.sketch_face_attachment(f.id, &app.session.model), solidcraft_engine::doc::FaceAttachmentStatus::Lost { .. });
+            && matches!(app.session.doc.sketch_face_attachment(f.id, &app.session.model), orbe_engine::doc::FaceAttachmentStatus::Lost { .. });
         Self {
             key: f.id.to_string(),
             row_key: format!("s:{}", f.id),
@@ -3125,9 +3125,9 @@ impl Entry {
             patterns: (crate::sketch_pattern_tree::has_patterns(app, f.id) || crate::sketch_link_tree::has_links(app, f.id))
                 .then(|| format!("s:{}/patterns", f.id)),
             label: if lost {
-                solidcraft_ui_text::format("browser.sketch_attachment_lost", &[("name", &crate::i18n::tr_name(&f.name))])
+                orbe_ui_text::format("browser.sketch_attachment_lost", &[("name", &crate::i18n::tr_name(&f.name))])
             } else if active {
-                solidcraft_ui_text::format("browser.sketch_editing", &[("name", &crate::i18n::tr_name(&f.name))])
+                orbe_ui_text::format("browser.sketch_editing", &[("name", &crate::i18n::tr_name(&f.name))])
             } else {
                 f.name.clone()
             },
@@ -3145,8 +3145,8 @@ impl Entry {
         }
     }
 
-    fn plane(app: &SolveApp, f: &solidcraft_engine::doc::Feature) -> Self {
-        let sel = solidcraft_engine::browser_find::construction_sel(f);
+    fn plane(app: &SolveApp, f: &orbe_engine::doc::Feature) -> Self {
+        let sel = orbe_engine::browser_find::construction_sel(f);
         let thing = match &sel {
             Sel::Axis { name } => Thing::Axis(name.clone()),
             Sel::ConstructionPoint { name } => Thing::Point(name.clone()),
@@ -3240,9 +3240,9 @@ fn entries(app: &SolveApp, comp: u64, folder: &str) -> Vec<Entry> {
 /// A folder's rows in browser order (see `Document::ordered_entries`), then the items in no list
 /// in their natural order. A group's rows are ordered the same way by its own list. `prefix` is
 /// the scope the groups' tree keys start with.
-fn arrange(doc: &solidcraft_engine::doc::Document, comp: u64, folder: &str, prefix: &str, all: Vec<Entry>) -> Vec<cache::Row> {
+fn arrange(doc: &orbe_engine::doc::Document, comp: u64, folder: &str, prefix: &str, all: Vec<Entry>) -> Vec<cache::Row> {
     use cache::Row;
-    use solidcraft_engine::doc::BrowserEntry;
+    use orbe_engine::doc::BrowserEntry;
     let mut index: std::collections::HashMap<String, usize> = std::collections::HashMap::with_capacity(all.len());
     for (i, e) in all.iter().enumerate() {
         index.entry(e.key.clone()).or_insert(i);
@@ -3250,7 +3250,7 @@ fn arrange(doc: &solidcraft_engine::doc::Document, comp: u64, folder: &str, pref
     let mut pool: Vec<Option<Entry>> = all.into_iter().map(Some).collect();
     let mut take = |key: &str| index.get(key).and_then(|i| pool[*i].take()).map(|e| Row::Item(Box::new(e)));
     fn build(
-        doc: &solidcraft_engine::doc::Document,
+        doc: &orbe_engine::doc::Document,
         comp: u64,
         folder: &str,
         prefix: &str,
@@ -3275,7 +3275,7 @@ fn arrange(doc: &solidcraft_engine::doc::Document, comp: u64, folder: &str, pref
     let mut groups: std::collections::HashMap<u64, cache::Group> = std::collections::HashMap::new();
     for e in &order {
         if let BrowserEntry::Group(id) = e {
-            groups.extend(build(doc, comp, folder, prefix, *id, solidcraft_engine::doc::MAX_GROUP_NESTING, &mut take).map(|g| (*id, g)));
+            groups.extend(build(doc, comp, folder, prefix, *id, orbe_engine::doc::MAX_GROUP_NESTING, &mut take).map(|g| (*id, g)));
         }
     }
     let mut rows = Vec::new();
@@ -3500,12 +3500,12 @@ fn folder_level(
             &group.label
         };
         let count =
-            if render && !gopen { solidcraft_ui_text::format("render.tree_more", &[("count", &group.count.to_string())]) } else { String::new() };
+            if render && !gopen { orbe_ui_text::format("render.tree_more", &[("count", &group.count.to_string())]) } else { String::new() };
         // The top of the row puts the drop before the group; the rest puts it inside.
         let level_of = app.session.doc.group_level(id);
         let fits = |d: &ItemDrag, parent_level: usize| {
             let doc = &app.session.doc;
-            d.groups.iter().all(|g| !doc.group_within(id, *g) && parent_level + doc.group_height(*g) <= solidcraft_engine::doc::MAX_GROUP_NESTING)
+            d.groups.iter().all(|g| !doc.group_within(id, *g) && parent_level + doc.group_height(*g) <= orbe_engine::doc::MAX_GROUP_NESTING)
         };
         let accept = |d: &Dragged, zone: Zone| {
             same_document(app, d)
@@ -3719,7 +3719,7 @@ fn entry_row(
         let level = group.map_or(0, |g| doc.group_level(g));
         d.groups
             .iter()
-            .all(|g| group.is_none_or(|h| !doc.group_within(h, *g)) && level + doc.group_height(*g) <= solidcraft_engine::doc::MAX_GROUP_NESTING)
+            .all(|g| group.is_none_or(|h| !doc.group_within(h, *g)) && level + doc.group_height(*g) <= orbe_engine::doc::MAX_GROUP_NESTING)
     };
     let accept = |d: &Dragged, zone: Zone| {
         zone == Zone::Before
@@ -4043,8 +4043,8 @@ fn apply_drop(app: &mut SolveApp, d: DropAction) {
 /// panels and the ribbon over the viewport cover them (#16846). A double-click on a value edits
 /// it in place without editing the sketch (`crate::dim_view::model_double_click`).
 pub fn dims_overlay(app: &SolveApp, painter: &egui::Painter, proj: &crate::viewport::Proj) {
-    use solidcore_record::Vec2;
-    use solidcraft_engine::sketch::{DimFrame, chain_centres, default_text, dim_layout_reaching, dim_reach};
+    use orbecore_record::Vec2;
+    use orbe_engine::sketch::{DimFrame, chain_centres, default_text, dim_layout_reaching, dim_reach};
     crate::dim_view::set_model_drawn(Vec::new());
     let shown = &app.session.visibility.shown_dimensions;
     // Edit Dimensions' sketch is usually one a feature used up, so hidden: its dimensions show anyway.
@@ -4059,7 +4059,7 @@ pub fn dims_overlay(app: &SolveApp, painter: &egui::Painter, proj: &crate::viewp
     for id in shown
         .iter()
         .copied()
-        .filter(|id| solidcraft_engine::view::sketch_shown(&app.session, *id))
+        .filter(|id| orbe_engine::view::sketch_shown(&app.session, *id))
         .chain(edit)
         .filter(|id| app.session.active_sketch != Some(*id))
     {

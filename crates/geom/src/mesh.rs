@@ -1,7 +1,7 @@
 use crate::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 #[cfg(test)]
 thread_local! {
@@ -107,9 +107,9 @@ impl Extend<Vec3> for Aabb3 {
     }
 }
 
-/// The display mesh is solidcore-tess's: one type from the kernel's tessellation to the viewport,
+/// The display mesh is orbecore-tess's: one type from the kernel's tessellation to the viewport,
 /// with nothing converted on the way. Its geometry here is [`MeshGeom`].
-pub use solidcore_tess::Mesh;
+pub use orbecore_tess::Mesh;
 
 /// A triangle with its bounding box, as [`find_close_pair`] takes them.
 pub type BoxedTriangle = ([Vec3; 3], Aabb3);
@@ -302,9 +302,9 @@ pub struct MassProperties {
     pub inertia: [[f64; 3]; 3],
 }
 
-/// The geometry of a display mesh (solidcore-tess's [`Mesh`]): its measures, point and ray
+/// The geometry of a display mesh (orbecore-tess's [`Mesh`]): its measures, point and ray
 /// queries, and the edge chains and face patches picking extends to. In scope with
-/// `use solidcraft_geom::prelude::*`.
+/// `use orbe_geom::prelude::*`.
 pub trait MeshGeom {
     /// Generate angle-weighted corner normals without changing positions or connectivity.
     /// Only opposite, two-face manifold edges join a smoothing fan. A group of zero

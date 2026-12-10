@@ -1,13 +1,13 @@
 //! GLB export tests derived from glTF 2.0 and analytically known box geometry.
 
 use super::*;
-use solidcore_record::Vec3;
-use solidcraft_color::srgb::decode8;
-use solidcraft_doc::appearance::{FaceLook, Look};
-use solidcraft_doc::pbr_appearance::PbrParameters;
-use solidcraft_doc::render_optics::OpticalMaterial;
-use solidcraft_doc::{FeatureKind, Model, Operation, point_expr};
-use solidcraft_geom::Vec3Geom;
+use orbecore_record::Vec3;
+use orbe_color::srgb::decode8;
+use orbe_doc::appearance::{FaceLook, Look};
+use orbe_doc::pbr_appearance::PbrParameters;
+use orbe_doc::render_optics::OpticalMaterial;
+use orbe_doc::{FeatureKind, Model, Operation, point_expr};
+use orbe_geom::Vec3Geom;
 
 fn model(body_count: usize) -> (Document, Model) {
     let mut doc = Document::new("GLB box");
@@ -684,12 +684,12 @@ fn assembly() -> (Document, Model, ModelState) {
             .unwrap();
         doc.feature_mut(id).unwrap().component = component;
     }
-    let turned = solidcraft_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, std::f64::consts::FRAC_PI_2);
+    let turned = orbe_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, std::f64::consts::FRAC_PI_2);
     doc.occurrences.iter_mut().find(|o| o.component == needle).unwrap().transform = turned;
-    doc.add_occurrence(needle, frame, solidcraft_doc::rigid(Vec3::new(0.0, 50.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0)).unwrap();
+    doc.add_occurrence(needle, frame, orbe_doc::rigid(Vec3::new(0.0, 50.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0)).unwrap();
     let mut model = Model::new();
     model.evaluate(&doc);
-    let world = solidcraft_doc::world_state(&doc, &model.state()).unwrap();
+    let world = orbe_doc::world_state(&doc, &model.state()).unwrap();
     assert_eq!(world.bodies.len(), 3);
     (doc, model, world)
 }
@@ -878,7 +878,7 @@ fn bodies_that_differ_keep_their_own_meshes() {
     assert_eq!(nodes, vec![0, 0, 1, 2]);
 }
 
-/// Without `hierarchy` an assembly is written as SolidCraft 0.40 wrote it: every body a node of the
+/// Without `hierarchy` an assembly is written as OrbeCad 0.40 wrote it: every body a node of the
 /// root under its world name, its mesh where the world has it, and no occurrence nodes.
 #[test]
 fn without_hierarchy_an_assembly_is_flat_in_world_coordinates() {
@@ -931,7 +931,7 @@ fn reused_curved_collar_keeps_two_meshes() {
         doc.add_occurrence(
             part,
             0,
-            solidcraft_doc::rigid(Vec3::new(500.0 * i as f64, 0.0, 0.0), Vec3::ZERO, Vec3::Y, (17.0 * i as f64).to_radians()),
+            orbe_doc::rigid(Vec3::new(500.0 * i as f64, 0.0, 0.0), Vec3::ZERO, Vec3::Y, (17.0 * i as f64).to_radians()),
         )
         .unwrap();
     }
@@ -939,7 +939,7 @@ fn reused_curved_collar_keeps_two_meshes() {
     model.evaluate(&doc);
     assert!(model.results.iter().all(|r| r.error.is_none()), "{:?}", model.results.iter().map(|r| &r.error).collect::<Vec<_>>());
     assert_eq!(model.state().bodies.len(), 2, "the cross bore splits the collar");
-    let world = solidcraft_doc::world_state(&doc, &model.state()).unwrap();
+    let world = orbe_doc::world_state(&doc, &model.state()).unwrap();
     let mut calls = 0;
     let bytes = export_glb_with_mesh(&doc, &model.state(), &world, &[], "collar", &GlbOptions::new(MeshQuality::Standard, true), |body, quality| {
         calls += 1;
@@ -968,7 +968,7 @@ fn canonical_mesh_keeps_material_variants_separate() {
         strict_name: false,
         certificate: None,
     });
-    let world = solidcraft_doc::world_state(&doc, &model.state()).unwrap();
+    let world = orbe_doc::world_state(&doc, &model.state()).unwrap();
     let second = doc.occurrences.iter().find(|o| o.name == "Needle:2").unwrap().id;
     let name = doc.body_frames(&model.state()).into_iter().find(|(_, _, path, _)| path.last() == Some(&second)).unwrap().0;
     let mut opts = GlbOptions::new(MeshQuality::Standard, true);
@@ -1007,11 +1007,11 @@ fn canonical_mesh_keeps_material_variants_separate() {
 fn canonical_mesh_keeps_body_offset_and_normals() {
     let (mut doc, model, _) = assembly();
     let needle = model.state().bodies[1].name.clone();
-    let offset = solidcraft_doc::rigid(Vec3::new(7.0, 11.0, 13.0), Vec3::ZERO, Vec3::Z, 0.3);
+    let offset = orbe_doc::rigid(Vec3::new(7.0, 11.0, 13.0), Vec3::ZERO, Vec3::Z, 0.3);
     doc.body_offsets.insert(needle, offset);
-    let parent_transform = solidcraft_doc::rigid(Vec3::new(42.0, -11.0, 5.0), Vec3::ZERO, Vec3::Y, 0.43);
+    let parent_transform = orbe_doc::rigid(Vec3::new(42.0, -11.0, 5.0), Vec3::ZERO, Vec3::Y, 0.43);
     doc.occurrences.iter_mut().find(|o| o.name == "Frame:1").unwrap().transform = parent_transform;
-    let world = solidcraft_doc::world_state(&doc, &model.state()).unwrap();
+    let world = orbe_doc::world_state(&doc, &model.state()).unwrap();
     let bytes = export_glb(&doc, &model.state(), &world, &[], "offset", &GlbOptions::new(MeshQuality::Standard, true)).unwrap();
     let (gltf, bin) = parse(&bytes);
     assert_eq!(node_named(&gltf, "Frame:1").1["matrix"], json!(parent_transform.iter().flatten().copied().collect::<Vec<_>>()));
@@ -1021,7 +1021,7 @@ fn canonical_mesh_keeps_body_offset_and_normals() {
     let primitive = &gltf["meshes"][first as usize]["primitives"][0];
     let actual = bounds(vectors(&gltf, &bin, &primitive["attributes"]["POSITION"]));
     let expected = bounds([5.0, 15.0].into_iter().flat_map(|x| {
-        [0.0, 20.0].into_iter().flat_map(move |y| [0.0, 30.0].into_iter().map(move |z| solidcraft_doc::apply_point(&offset, Vec3::new(x, y, z))))
+        [0.0, 20.0].into_iter().flat_map(move |y| [0.0, 30.0].into_iter().map(move |z| orbe_doc::apply_point(&offset, Vec3::new(x, y, z))))
     }));
     for (a, e) in actual.0.into_iter().chain(actual.1).zip(expected.0.into_iter().chain(expected.1)) {
         assert!((a - e).abs() < 1e-5, "{a} != {e}");
@@ -1046,9 +1046,9 @@ fn same_name_in_different_components_keeps_different_definitions() {
         doc.feature_mut(body.feature).unwrap().component = part;
         body.source_name = Some("same".into());
         body.component = part;
-        doc.add_occurrence(part, 0, solidcraft_doc::rigid(Vec3::new(0.0, 80.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0)).unwrap();
+        doc.add_occurrence(part, 0, orbe_doc::rigid(Vec3::new(0.0, 80.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0)).unwrap();
     }
-    let world = solidcraft_doc::world_state(&doc, &state).unwrap();
+    let world = orbe_doc::world_state(&doc, &state).unwrap();
     assert_eq!(world.bodies.len(), 4);
     let mut calls = 0;
     let bytes = export_glb_with_mesh(&doc, &state, &world, &[], "same", &GlbOptions::new(MeshQuality::Standard, true), |body, quality| {
@@ -1082,19 +1082,19 @@ fn canonical_mesh_falls_back_without_a_safe_definition() {
     let state = model.state();
     let mut unkeyed = (*state).clone();
     for body in &mut unkeyed.bodies {
-        *body = solidcraft_doc::ModelBody::new(body.name.clone(), body.body.clone(), body.feature);
+        *body = orbe_doc::ModelBody::new(body.name.clone(), body.body.clone(), body.feature);
     }
     let mut ambiguous = (*state).clone();
     ambiguous.bodies.push(ambiguous.bodies[1].clone());
-    let unkeyed_world = solidcraft_doc::world_state(&doc, &unkeyed).unwrap();
+    let unkeyed_world = orbe_doc::world_state(&doc, &unkeyed).unwrap();
     assert!(unkeyed_world.bodies.iter().all(|b| b.source_key() == 0));
     let mut scaled = doc.clone();
-    let mut scale = solidcraft_doc::IDENTITY;
+    let mut scale = orbe_doc::IDENTITY;
     scale[0][0] = 2.0;
     for body in &state.bodies {
         scaled.body_offsets.insert(body.name.clone(), scale);
     }
-    let scaled_world = solidcraft_doc::world_state(&scaled, &state).unwrap();
+    let scaled_world = orbe_doc::world_state(&scaled, &state).unwrap();
     for (doc, state, world, hierarchy) in [
         (&doc, &*state, &world, false),
         (&doc, &ModelState::default(), &world, true),

@@ -13,7 +13,7 @@ use crate::SolveApp;
 pub(crate) fn start_selected(app: &mut SolveApp) {
     let mut components = app.tree.picked_components.clone();
     for selection in &app.session.selection {
-        if let solidcraft_engine::Sel::Occurrence { path } = selection
+        if let orbe_engine::Sel::Occurrence { path } = selection
             && let Ok(placement) = app.session.occurrence_placement(path)
         {
             components.push(placement.component);
@@ -47,7 +47,7 @@ pub(crate) fn start_with(app: &mut SolveApp, component: u64, occurrence: Option<
     }
     let document = app.session.doc.clone();
     // A design of any release, or a plain JSON design: what Insert Design takes.
-    let mut extensions = solidcraft_engine::io::DESIGN_EXTS.to_vec();
+    let mut extensions = orbe_engine::io::DESIGN_EXTS.to_vec();
     extensions.push("json");
     app.pick_open_for(&extensions, move |app, path| {
         let Some(path) = path else { return };
@@ -58,7 +58,7 @@ pub(crate) fn start_with(app: &mut SolveApp, component: u64, occurrence: Option<
             return;
         }
         // Picked in the file dialog: its server is the user's choice.
-        let hosts: Vec<String> = solidcraft_engine::io::vfs::network_host(&path).into_iter().collect();
+        let hosts: Vec<String> = orbe_engine::io::vfs::network_host(&path).into_iter().collect();
         let mut params = json!({"component": component, "path": path});
         if let Some(occurrence) = occurrence {
             params["occurrence"] = json!(occurrence);
@@ -66,7 +66,7 @@ pub(crate) fn start_with(app: &mut SolveApp, component: u64, occurrence: Option<
         if sync {
             params["names"] = json!("sync");
         }
-        let relinked = solidcraft_engine::io::vfs::allowing_hosts(&hosts, || app.run("component.relink", params));
+        let relinked = orbe_engine::io::vfs::allowing_hosts(&hosts, || app.run("component.relink", params));
         if let Ok(result) = relinked {
             let done = if occurrence.is_some() { app.tr_label("ui.relink_one_done") } else { app.tr_label("ui.relink_done") }.to_string();
             let warnings: Vec<&str> = result["warnings"].as_array().into_iter().flatten().filter_map(|w| w.as_str()).collect();
@@ -88,7 +88,7 @@ pub(crate) fn extract(app: &mut SolveApp, component: u64) {
     }
     let Some(name) = app.session.doc.components.iter().find(|c| c.id == component).map(|c| c.name.clone()) else { return };
     let document = app.session.doc.clone();
-    let ext = solidcraft_engine::io::DESIGN_EXT;
+    let ext = orbe_engine::io::DESIGN_EXT;
     app.pick_save(&format!("{name}.{ext}"), &[ext], move |app, path| {
         let Some(mut path) = path else { return };
         if !Arc::ptr_eq(&document, &app.session.doc) {
@@ -152,7 +152,7 @@ fn disk_stamps(app: &mut SolveApp) -> Vec<(u64, Stamp)> {
 }
 
 /// [`disk_stamps`] for any open design (`on`: the preference `update_changed_links`).
-pub(crate) fn stamps_of(session: &mut solidcraft_engine::Session, on: bool) -> Vec<(u64, Stamp)> {
+pub(crate) fn stamps_of(session: &mut orbe_engine::Session, on: bool) -> Vec<(u64, Stamp)> {
     if cfg!(target_arch = "wasm32") || !on || session.doc.links.is_empty() {
         return Vec::new();
     }
@@ -178,14 +178,14 @@ pub(crate) fn record(stamps: &mut Vec<(u64, Stamp)>, component: u64, stamp: Stam
 
 /// The shown design's linked components whose files are no longer what the design last read
 /// (`component.links` `changed`), as when one changed while the design was closed (#9739).
-fn changed_since_read(session: &mut solidcraft_engine::Session) -> Vec<u64> {
+fn changed_since_read(session: &mut orbe_engine::Session) -> Vec<u64> {
     let Ok(links) = session.execute("component.links", &json!({})) else { return Vec::new() };
     links["links"].as_array().into_iter().flatten().filter(|l| l["changed"].as_bool() == Some(true)).filter_map(|l| l["component"].as_u64()).collect()
 }
 
 /// The shown design's linked components with the files they read, as the engine resolves them
 /// (`component.links` `file`).
-fn read_files(session: &mut solidcraft_engine::Session) -> Vec<(u64, PathBuf)> {
+fn read_files(session: &mut orbe_engine::Session) -> Vec<(u64, PathBuf)> {
     let Ok(links) = session.execute("component.links", &json!({})) else { return Vec::new() };
     links["links"].as_array().into_iter().flatten().filter_map(|l| Some((l["component"].as_u64()?, PathBuf::from(l["file"].as_str()?)))).collect()
 }
@@ -391,7 +391,7 @@ pub(crate) fn read_again(app: &mut SolveApp, options: &serde_json::Map<String, V
 #[derive(Clone, Debug)]
 pub struct Copies {
     linked: u64,
-    document: Arc<solidcraft_engine::doc::Document>,
+    document: Arc<orbe_engine::doc::Document>,
     copies: Vec<(u64, String)>,
 }
 
@@ -413,10 +413,10 @@ pub fn show_copies(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(c) = app.menu.link_copies.clone() else { return };
     let name = app.session.doc.components.iter().find(|x| x.id == c.linked).map(|x| x.name.clone()).unwrap_or_default();
     let (closed, action) =
-        crate::ui_kit::Confirm::new(egui::Id::unique("sc_link_copies"), "help", solidcraft_ui_text::tr_label("Link Identical Copies"))
+        crate::ui_kit::Confirm::new(egui::Id::unique("sc_link_copies"), "help", orbe_ui_text::tr_label("Link Identical Copies"))
             .actions("Link", "Keep", None)
             .show(ctx, true, |ui| {
-                let text = solidcraft_ui_text::format("ui.link_copies_text", &[("name", &name)]);
+                let text = orbe_ui_text::format("ui.link_copies_text", &[("name", &name)]);
                 crate::ui_kit::text(ui, &text, crate::ui_kit::Text::Report("copies", false));
                 for (id, copy) in &c.copies {
                     crate::ui_kit::text(ui, &format!("  • {copy}"), crate::ui_kit::Text::Report(&format!("copy:{id}"), false));
@@ -435,14 +435,14 @@ pub fn show_copies(app: &mut SolveApp, ctx: &egui::Context) {
 mod tests {
     use super::*;
     use crate::context_menu::{self, Target};
-    use solidcraft_engine::Session;
+    use orbe_engine::Session;
     use std::path::PathBuf;
 
     fn fixture(name: &str) -> (SolveApp, u64, u64, PathBuf, PathBuf) {
-        let folder = std::env::temp_dir().join(format!("solidcraft-relink-ui-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("orbe-relink-ui-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
-        let source = folder.join("source.solidcraft");
-        let moved = folder.join("moved.solidcraft");
+        let source = folder.join("source.orbe");
+        let moved = folder.join("moved.orbe");
         let mut part = Session::default();
         part.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
         part.execute("file.save", &json!({"path": source})).unwrap();
@@ -460,7 +460,7 @@ mod tests {
 
     fn answer(app: &mut SolveApp, path: Option<String>) {
         app.services.pick_open = Some(Box::new(move |extensions| {
-            assert_eq!(extensions, &["sc", "solidcraft", "json"], "a design of any release, or a plain JSON design");
+            assert_eq!(extensions, &["sc", "orbe", "json"], "a design of any release, or a plain JSON design");
             let result = path.clone();
             Box::pin(async move { result })
         }));
@@ -482,7 +482,7 @@ mod tests {
         assert!(Arc::ptr_eq(&before, &app.session.doc), "choosing is not an edit");
         crate::file_picker::tick(&mut app, &egui::Context::default());
         assert!(!app.file_picker_busy());
-        assert!(app.session.doc.links[&component].path.ends_with("moved.solidcraft"));
+        assert!(app.session.doc.links[&component].path.ends_with("moved.orbe"));
         assert_eq!(app.session.doc.occurrences, occurrences);
         assert!(app.status.as_ref().is_some_and(|(s, _, error)| s.contains("all instances") && !error));
         app.run("edit.undo", json!({})).unwrap();
@@ -513,7 +513,7 @@ mod tests {
         let shows = |app: &SolveApp, o: u64| app.session.doc.occurrences.iter().find(|x| x.id == o).unwrap().component;
         assert_eq!(shows(&app, occurrence), component);
         assert_ne!(shows(&app, second), component);
-        assert!(app.session.doc.links[&shows(&app, second)].path.ends_with("moved.solidcraft"));
+        assert!(app.session.doc.links[&shows(&app, second)].path.ends_with("moved.orbe"));
         assert!(app.status.as_ref().is_some_and(|(s, _, error)| s.contains("this instance") && !error), "{:?}", app.status);
         let _ = std::fs::remove_dir_all(folder);
     }
@@ -528,7 +528,7 @@ mod tests {
         crate::file_picker::tick(&mut app, &egui::Context::default());
         assert_eq!(serde_json::to_value(&*app.session.doc).unwrap(), before);
         assert_eq!(app.session.undo.len(), undo);
-        answer(&mut app, Some(folder.join("missing.solidcraft").to_string_lossy().into_owned()));
+        answer(&mut app, Some(folder.join("missing.orbe").to_string_lossy().into_owned()));
         start(&mut app, component, None);
         crate::file_picker::tick(&mut app, &egui::Context::default());
         assert_eq!(serde_json::to_value(&*app.session.doc).unwrap(), before);
@@ -553,11 +553,11 @@ mod tests {
         app.start("component.relink");
         assert!(!app.file_picker_busy());
         assert!(app.status.as_ref().is_some_and(|(s, _, error)| s.contains("Select one linked") && *error));
-        app.session.selection = vec![solidcraft_engine::Sel::Occurrence { path: vec![occurrence] }];
+        app.session.selection = vec![orbe_engine::Sel::Occurrence { path: vec![occurrence] }];
         app.start("component.relink");
         assert!(app.file_picker_busy());
         crate::file_picker::tick(&mut app, &egui::Context::default());
-        assert!(app.session.doc.links[&component].path.ends_with("moved.solidcraft"));
+        assert!(app.session.doc.links[&component].path.ends_with("moved.orbe"));
         let _ = std::fs::remove_dir_all(folder);
     }
 
@@ -577,7 +577,7 @@ mod tests {
 
     #[test]
     fn extract_menu_asks_where_to_save_and_links_the_component_there() {
-        let folder = std::env::temp_dir().join(format!("solidcraft-extract-ui-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("orbe-extract-ui-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let mut app = SolveApp::new(Session::default(), Default::default());
         let made = app.run("component.create", json!({"name": "Bracket", "grounded": false})).unwrap();
@@ -621,7 +621,7 @@ mod tests {
 
     #[test]
     fn extract_offers_to_link_identical_copies() {
-        let folder = std::env::temp_dir().join(format!("solidcraft-extract-copies-ui-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("orbe-extract-copies-ui-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let mut app = SolveApp::new(Session::default(), Default::default());
         let made = app.run("component.create", json!({"name": "Bracket"})).unwrap();
@@ -630,7 +630,7 @@ mod tests {
         app.run("component.activate", json!({"component": 0})).unwrap();
         let copy = app.run("component.paste_new", json!({"component": component, "occurrence": occurrence, "translate": [50, 0, 0]})).unwrap();
         let (copy, copy_occurrence) = (copy["component"].as_u64().unwrap(), copy["occurrence"].as_u64().unwrap());
-        let chosen = folder.join("bracket.solidcraft").to_string_lossy().into_owned();
+        let chosen = folder.join("bracket.orbe").to_string_lossy().into_owned();
         app.services.pick_save = Some(Box::new(move |_, _| {
             let result = Some(chosen.clone());
             Box::pin(async move { result })
@@ -652,9 +652,9 @@ mod tests {
 
     #[test]
     fn changed_linked_designs_update_the_assembly_when_its_tab_returns() {
-        let folder = std::env::temp_dir().join(format!("solidcraft-changed-link-ui-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("orbe-changed-link-ui-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
-        let file = folder.join("plate.solidcraft");
+        let file = folder.join("plate.orbe");
         let mut part = Session::default();
         part.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
         part.execute("file.save", &json!({"path": file})).unwrap();
@@ -664,7 +664,7 @@ mod tests {
             crate::open_meshing::session_world(&app.session)
                 .bodies
                 .iter()
-                .map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume)
+                .map(|b| orbe_engine::kernel::measure(&b.body).unwrap().volume)
                 .sum::<f64>()
         };
         let ctx = egui::Context::default();
@@ -722,16 +722,16 @@ mod tests {
     /// second tab to step away to; the helpers save a part, settle the background work and
     /// measure the assembly.
     fn two_links(name: &str) -> (SolveApp, std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
-        let folder = std::env::temp_dir().join(format!("solidcraft-two-links-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("orbe-two-links-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
-        let (plate, cube) = (folder.join("plate.solidcraft"), folder.join("cube.solidcraft"));
+        let (plate, cube) = (folder.join("plate.orbe"), folder.join("cube.orbe"));
         save_part(&plate, [10.0, 20.0, 30.0], false);
         save_part(&cube, [10.0, 10.0, 10.0], false);
         let mut app = SolveApp::new(Session::default(), Default::default());
         app.run("component.insert_design", json!({"path": plate})).unwrap();
         app.run("component.insert_design", json!({"path": cube, "translate": [100, 0, 0]})).unwrap();
-        app.run("file.save", json!({"path": folder.join("case.solidcraft")})).unwrap();
+        app.run("file.save", json!({"path": folder.join("case.orbe")})).unwrap();
         crate::documents::open_tab(&mut app, Session::default()).unwrap();
         crate::documents::switch(&mut app, 0);
         (app, folder, plate, cube)
@@ -758,7 +758,7 @@ mod tests {
     }
 
     fn volume(app: &SolveApp) -> f64 {
-        crate::open_meshing::session_world(&app.session).bodies.iter().map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume).sum()
+        crate::open_meshing::session_world(&app.session).bodies.iter().map(|b| orbe_engine::kernel::measure(&b.body).unwrap().volume).sum()
     }
 
     /// Away to the blank tab and back to the assembly.
@@ -851,7 +851,7 @@ mod tests {
         drop(app);
         let mut app = SolveApp::new(Session::default(), Default::default());
         let mut opened = Session::default();
-        opened.execute("doc.open", &json!({"path": folder.join("case.solidcraft")})).unwrap();
+        opened.execute("doc.open", &json!({"path": folder.join("case.orbe")})).unwrap();
         crate::documents::adopt(&mut app, opened);
         assert_eq!(app.docs.count(), 1);
         save_part(&plate, [10.0, 20.0, 30.0], true);
@@ -868,7 +868,7 @@ mod tests {
     fn a_design_changed_while_the_assembly_was_closed_is_read_when_it_opens() {
         let (app, folder, plate, _) = two_links("closed");
         drop(app);
-        let case = folder.join("case.solidcraft");
+        let case = folder.join("case.orbe");
         let open = |in_tab: bool| {
             let mut app = SolveApp::new(Session::default(), Default::default());
             if in_tab {
@@ -897,12 +897,12 @@ mod tests {
     /// Links, so a received design can't copy another of the user's designs into itself.
     #[test]
     fn opening_a_design_reads_unasked_only_links_inside_its_folder() {
-        let folder = std::env::temp_dir().join(format!("solidcraft-links-outside-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("orbe-links-outside-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join("received")).unwrap();
-        let outside = folder.join("housing.solidcraft");
+        let outside = folder.join("housing.orbe");
         save_part(&outside, [10.0, 20.0, 30.0], false);
-        let case = folder.join("received").join("case.solidcraft");
+        let case = folder.join("received").join("case.orbe");
         let mut app = SolveApp::new(Session::default(), Default::default());
         app.run("component.insert_design", json!({"path": outside})).unwrap();
         app.run("file.save", json!({"path": case})).unwrap();
@@ -916,9 +916,9 @@ mod tests {
         assert!((volume(&app) - 6000.0).abs() < 1e-6, "{}", volume(&app));
         let links = app.session.execute("component.links", &json!({})).unwrap();
         assert_eq!(links["links"][0]["changed"], true, "it stays marked out of date");
-        let base = folder.join("received").join("case.solidcraft").to_string_lossy().into_owned();
+        let base = folder.join("received").join("case.orbe").to_string_lossy().into_owned();
         assert!(inside_design_folder(Some(&base), "part.sc") && inside_design_folder(Some(&base), "sub/../parts/a.sc"));
-        assert!(!inside_design_folder(Some(&base), "../housing.solidcraft") && !inside_design_folder(Some(&base), "parts/../../x.sc"));
+        assert!(!inside_design_folder(Some(&base), "../housing.orbe") && !inside_design_folder(Some(&base), "parts/../../x.sc"));
         assert!(!inside_design_folder(Some(&base), &outside.to_string_lossy()) && !inside_design_folder(None, "part.sc"));
         // A design opened through a symlinked folder: its links, kept with symlinks resolved, are
         // still inside; one out of the real folder is still out.
@@ -926,10 +926,10 @@ mod tests {
         {
             let alias = folder.join("alias");
             std::os::unix::fs::symlink(folder.join("received"), &alias).unwrap();
-            let through = alias.join("case.solidcraft").to_string_lossy().into_owned();
+            let through = alias.join("case.orbe").to_string_lossy().into_owned();
             let real = folder.join("received").canonicalize().unwrap();
             assert!(inside_design_folder(Some(&through), &real.join("part.sc").to_string_lossy()));
-            assert!(!inside_design_folder(Some(&through), &real.join("../housing.solidcraft").to_string_lossy()));
+            assert!(!inside_design_folder(Some(&through), &real.join("../housing.orbe").to_string_lossy()));
         }
         let _ = std::fs::remove_dir_all(folder);
     }
@@ -939,31 +939,31 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn resolves_like_the_reader_for_relative_links() {
-        let top = std::env::temp_dir().join(format!("solidcraft-links-reader-{}", std::process::id()));
+        let top = std::env::temp_dir().join(format!("orbe-links-reader-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&top);
         let real = top.join("a").join("r");
         std::fs::create_dir_all(real.join("sub")).unwrap();
         std::fs::create_dir_all(top.join("a").join("view")).unwrap();
-        let up = top.join("x.solidcraft");
-        let beside = top.join("a").join("view").join("x.solidcraft");
+        let up = top.join("x.orbe");
+        let beside = top.join("a").join("view").join("x.orbe");
         save_part(&up, [10.0, 20.0, 30.0], false);
         save_part(&beside, [10.0, 20.0, 30.0], false);
-        let case = real.join("case.solidcraft");
+        let case = real.join("case.orbe");
         let mut app = SolveApp::new(Session::default(), Default::default());
         app.run("component.insert_design", json!({"path": up})).unwrap();
         app.run("component.insert_design", json!({"path": beside})).unwrap();
         app.run("file.save", json!({"path": case})).unwrap();
         drop(app);
         // How the design keeps the links.
-        let (saved, _) = solidcraft_engine::io::read_design_file(&case.to_string_lossy(), None::<fn(solidcraft_engine::io::DesignPreview)>).unwrap();
+        let (saved, _) = orbe_engine::io::read_design_file(&case.to_string_lossy(), None::<fn(orbe_engine::io::DesignPreview)>).unwrap();
         let mut kept: Vec<&str> = saved.links.values().map(|l| l.path.as_str()).collect();
         kept.sort_unstable();
-        assert_eq!(kept, ["../../x.solidcraft", "../view/x.solidcraft"], "how the design keeps the links");
+        assert_eq!(kept, ["../../x.orbe", "../view/x.orbe"], "how the design keeps the links");
         save_part(&up, [10.0, 20.0, 30.0], true);
         save_part(&beside, [10.0, 20.0, 30.0], true);
         let view = real.join("sub").join("view");
         std::os::unix::fs::symlink(&real, &view).unwrap();
-        let through = view.join("case.solidcraft");
+        let through = view.join("case.orbe");
         let mut opened = Session::default();
         opened.execute("doc.open", &json!({"path": through})).unwrap();
         let mut app = SolveApp::new(Session::default(), Default::default());
@@ -981,16 +981,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(top);
     }
 
-    /// A received design in `<root>/received` linking `<root>/parts/housing.solidcraft`, whose file
+    /// A received design in `<root>/received` linking `<root>/parts/housing.orbe`, whose file
     /// changed after the design last read it (6000 mm³ when read, 6250 now).
     fn outside_link(name: &str) -> (std::path::PathBuf, std::path::PathBuf, String) {
-        let root = std::env::temp_dir().join(format!("solidcraft-link-folders-{name}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("orbe-link-folders-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("received")).unwrap();
         std::fs::create_dir_all(root.join("parts")).unwrap();
-        let housing = root.join("parts").join("housing.solidcraft");
+        let housing = root.join("parts").join("housing.orbe");
         save_part(&housing, [10.0, 20.0, 30.0], false);
-        let case = root.join("received").join("case.solidcraft");
+        let case = root.join("received").join("case.orbe");
         let mut app = SolveApp::new(Session::default(), Default::default());
         app.run("component.insert_design", json!({"path": housing})).unwrap();
         app.run("file.save", json!({"path": case})).unwrap();
@@ -1003,7 +1003,7 @@ mod tests {
     /// `dir` as the engine names it in a question: symlinks in it resolved, without the `\\?\`
     /// that `canonicalize` adds on Windows.
     fn engine_folder(dir: &std::path::Path) -> String {
-        solidcraft_engine::agent_setup::plain_path(&dir.canonicalize().unwrap())
+        orbe_engine::agent_setup::plain_path(&dir.canonicalize().unwrap())
     }
 
     /// Open `case` as File › Open does, or (`program`) as a control-channel caller does.
@@ -1051,13 +1051,13 @@ mod tests {
     /// no bodies until Load reads its file, which is the same question a changed file asks.
     #[test]
     fn a_design_saved_without_linked_bodies_asks_before_it_reads_a_link_in_another_folder() {
-        let root = std::env::temp_dir().join(format!("solidcraft-link-folders-left-out-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("orbe-link-folders-left-out-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("received")).unwrap();
         std::fs::create_dir_all(root.join("parts")).unwrap();
-        let housing = root.join("parts").join("housing.solidcraft");
+        let housing = root.join("parts").join("housing.orbe");
         save_part(&housing, [10.0, 20.0, 30.0], false);
-        let case = root.join("received").join("case.solidcraft");
+        let case = root.join("received").join("case.orbe");
         let mut saved = SolveApp::new(Session::default(), Default::default());
         saved.run("component.insert_design", json!({"path": housing})).unwrap();
         saved.run("file.save", json!({"path": case, "linked_bodies": false})).unwrap();
@@ -1082,13 +1082,13 @@ mod tests {
     /// another folder that the autosaved copy has no bodies of is not read until Load.
     #[test]
     fn recovering_a_design_saved_without_linked_bodies_asks_before_it_reads_a_link_in_another_folder() {
-        let root = std::env::temp_dir().join(format!("solidcraft-link-folders-left-out-recover-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("orbe-link-folders-left-out-recover-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("received")).unwrap();
         std::fs::create_dir_all(root.join("parts")).unwrap();
-        let housing = root.join("parts").join("housing.solidcraft");
+        let housing = root.join("parts").join("housing.orbe");
         save_part(&housing, [10.0, 20.0, 30.0], false);
-        let case = root.join("received").join("case.solidcraft");
+        let case = root.join("received").join("case.orbe");
         let mut saved = Session::default();
         saved.execute("component.insert_design", &json!({"path": housing})).unwrap();
         saved.execute("file.save", &json!({"path": case, "linked_bodies": false})).unwrap();
@@ -1097,10 +1097,10 @@ mod tests {
         stopped.execute("doc.open", &json!({"path": case, "linked_bodies": "folder"})).unwrap();
         stopped.execute("solid.box", &json!({"length": 5, "width": 5, "height": 5, "corner": [100, 0, 0]})).unwrap();
         let recovery = root.join("recovery");
-        let mut autosaver = solidcraft_engine::recovery::Autosaver::new(&recovery, std::time::Duration::ZERO).unwrap();
+        let mut autosaver = orbe_engine::recovery::Autosaver::new(&recovery, std::time::Duration::ZERO).unwrap();
         assert!(autosaver.save(&stopped).unwrap());
         drop(autosaver);
-        let entry = solidcraft_engine::recovery::orphans(&recovery).pop().unwrap();
+        let entry = orbe_engine::recovery::orphans(&recovery).pop().unwrap();
         let folder = engine_folder(&root.join("parts"));
 
         let mut app = SolveApp::new(Session::default(), Default::default());
@@ -1132,7 +1132,7 @@ mod tests {
         assert!(app.preferences.linked_file_folders.is_empty());
         // The file changes again while the design is open: coming back to its tab still reads
         // nothing, as the user hasn't allowed the folder.
-        let housing = root.join("parts").join("housing.solidcraft");
+        let housing = root.join("parts").join("housing.orbe");
         save_part(&housing, [10.0, 20.0, 40.0], false);
         update_changed(&mut app);
         assert!(app.file_load.idle() && app.link_folders_prompt.is_empty(), "not read, not asked again");
@@ -1217,7 +1217,7 @@ mod tests {
     #[test]
     fn removing_an_allowed_folder_stops_reading_its_links_by_themselves() {
         let (root, case, folder) = outside_link("removed");
-        let housing = root.join("parts").join("housing.solidcraft");
+        let housing = root.join("parts").join("housing.orbe");
         let mut app = SolveApp::new(Session::default(), Default::default());
         app.preferences.linked_file_folders = vec![folder];
         open(&mut app, &case, false);
@@ -1288,7 +1288,7 @@ mod tests {
         let mut app = SolveApp::new(unsaved, Default::default());
         crate::documents::open_tab(&mut app, Session::default()).unwrap();
         let mut opened = Session::default();
-        opened.execute("doc.open", &json!({"path": folder.join("case.solidcraft")})).unwrap();
+        opened.execute("doc.open", &json!({"path": folder.join("case.orbe")})).unwrap();
         crate::documents::open_tab(&mut app, opened).unwrap();
         settle(&mut app);
         crate::documents::switch(&mut app, 1);
@@ -1299,7 +1299,7 @@ mod tests {
         assert!(app.file_load.idle());
         crate::documents::answer_prompt(&mut app, crate::documents::Answer::Cancel);
         settle(&mut app);
-        assert!(app.session.path.as_deref().is_some_and(|p| p.ends_with("case.solidcraft")));
+        assert!(app.session.path.as_deref().is_some_and(|p| p.ends_with("case.orbe")));
         assert!((volume(&app) - 7250.0).abs() < 1e-6, "{}", volume(&app));
         let _ = std::fs::remove_dir_all(folder);
     }
@@ -1311,7 +1311,7 @@ mod tests {
         std::fs::remove_file(&plate).unwrap();
         let mut app = SolveApp::new(Session::default(), Default::default());
         let mut opened = Session::default();
-        opened.execute("doc.open", &json!({"path": folder.join("case.solidcraft")})).unwrap();
+        opened.execute("doc.open", &json!({"path": folder.join("case.orbe")})).unwrap();
         crate::documents::adopt(&mut app, opened);
         crate::documents::open_tab(&mut app, Session::default()).unwrap();
         crate::documents::switch(&mut app, 0);
@@ -1364,7 +1364,7 @@ mod tests {
     #[test]
     fn relink_source_and_use_its_names_takes_the_new_sources_body_names() {
         let (mut app, component, _, folder, _) = fixture("names");
-        let named = folder.join("named.solidcraft");
+        let named = folder.join("named.orbe");
         let mut part = Session::default();
         part.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30, "body_name": "Plate"})).unwrap();
         part.execute("file.save", &json!({"path": named})).unwrap();
@@ -1397,9 +1397,9 @@ mod tests {
     #[test]
     fn the_two_relink_rows_differ_at_the_start_in_german() {
         crate::i18n::install();
-        let _de = solidcraft_ui_text::scope("de");
-        let all = solidcraft_ui_text::tr_command("ui.relinkSource", "Relink Source (All Instances)…");
-        let names = solidcraft_ui_text::tr_command("ui.relinkSourceNames", "Relink Source and Use Its Names…");
+        let _de = orbe_ui_text::scope("de");
+        let all = orbe_ui_text::tr_command("ui.relinkSource", "Relink Source (All Instances)…");
+        let names = orbe_ui_text::tr_command("ui.relinkSourceNames", "Relink Source and Use Its Names…");
         assert_eq!(names, "Mit Quellnamen neu verknüpfen…");
         let start = |s: &str| s.chars().take(8).collect::<String>();
         assert_ne!(start(all), start(names), "{all:?} and {names:?} read alike when cut");
@@ -1411,7 +1411,7 @@ mod tests {
     /// design, which has no folder).
     #[test]
     fn a_saved_designs_step_link_outside_its_folder_asks_on_tab_return_and_reads_nothing() {
-        let root = std::env::temp_dir().join(format!("solidcraft-step-link-folders-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("orbe-step-link-folders-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("received")).unwrap();
         std::fs::create_dir_all(root.join("parts")).unwrap();
@@ -1422,7 +1422,7 @@ mod tests {
             part.execute("file.export", &json!({"path": source})).unwrap();
         };
         export(10);
-        let case = root.join("received").join("case.solidcraft");
+        let case = root.join("received").join("case.orbe");
         let mut app = SolveApp::new(Session::default(), Default::default());
         app.run("file.insert_step", json!({"path": source})).unwrap();
         app.run("file.save", json!({"path": case})).unwrap();
@@ -1443,7 +1443,7 @@ mod tests {
 
     #[test]
     fn a_link_read_by_an_importer_plugin_waits_for_update_links_on_tab_return() {
-        let folder = std::env::temp_dir().join(format!("solidcraft-importer-links-ui-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("orbe-importer-links-ui-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let source = folder.join("bracket.step");
         let export = |length| {
@@ -1454,7 +1454,7 @@ mod tests {
         export(10);
         let mut app = SolveApp::new(Session::default(), Default::default());
         let linked = app.run("file.insert_step", json!({"path": source})).unwrap()["component"].as_u64().unwrap();
-        let named = solidcraft_engine::doc::LinkImporter { format: "smp.convert".into(), ..Default::default() };
+        let named = orbe_engine::doc::LinkImporter { format: "smp.convert".into(), ..Default::default() };
         app.session.doc_mut().links.get_mut(&linked).unwrap().importer = Some(named);
         // Its folder is allowed, so that only the plugin's turn is left to wait for.
         app.session.plugin_state.link_folders.push(folder.clone());
@@ -1469,12 +1469,12 @@ mod tests {
     #[test]
     fn step_links_refresh_on_tab_return_obey_preferences_and_offer_link_actions() {
         let shot = |app: &mut SolveApp, name: &str| {
-            if let Some(folder) = solidcraft_engine::geom::env::var("SCENARIO_SHOTS") {
+            if let Some(folder) = orbe_engine::geom::env::var("SCENARIO_SHOTS") {
                 #[cfg(not(target_arch = "wasm32"))]
-                if solidcraft_engine::capture::installed().is_none() {
-                    solidcraft_engine::capture::install(Arc::new(|scene, cam, width, height| {
-                        let (rgba, renderer) = solidcraft_gpu::env::headless_rgba(scene, cam, width, height)?;
-                        Ok(solidcraft_engine::capture::Picture { rgba, renderer })
+                if orbe_engine::capture::installed().is_none() {
+                    orbe_engine::capture::install(Arc::new(|scene, cam, width, height| {
+                        let (rgba, renderer) = orbe_gpu::env::headless_rgba(scene, cam, width, height)?;
+                        Ok(orbe_engine::capture::Picture { rgba, renderer })
                     }));
                 }
                 std::fs::create_dir_all(&folder).unwrap();
@@ -1490,7 +1490,7 @@ mod tests {
                 }
             }
         };
-        let folder = std::env::temp_dir().join(format!("solidcraft-step-links-ui-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("orbe-step-links-ui-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let source = folder.join("bracket.step");
         let export = |length| {
@@ -1526,7 +1526,7 @@ mod tests {
         assert!(app.file_load.idle());
         let feature = app.session.doc.links[&linked].feature;
         let volume = |app: &SolveApp| {
-            solidcraft_engine::kernel::measure(&app.session.model.state().bodies.iter().find(|b| b.feature == feature).unwrap().body).unwrap().volume
+            orbe_engine::kernel::measure(&app.session.model.state().bodies.iter().find(|b| b.feature == feature).unwrap().body).unwrap().volume
         };
         assert!((volume(&app) - 1000.0).abs() < 1e-6);
         app.preferences.update_changed_links = true;

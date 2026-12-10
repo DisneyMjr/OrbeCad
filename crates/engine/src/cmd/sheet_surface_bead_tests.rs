@@ -2,7 +2,7 @@
 //! built in the panel's frame and sewn with its faces in the folded solid, which the model names
 //! after the bead feature and its centreline (#7990).
 
-use solidcore_record::Vec2;
+use orbecore_record::Vec2;
 
 use super::*;
 
@@ -39,7 +39,7 @@ fn bead(s: &mut Session, sketch: &str, flip: bool) -> Value {
 /// highest z.
 fn measured(s: &Session) -> (f64, usize, usize, f64, f64) {
     let b = s.model.state().bodies.iter().find(|b| b.name == "Plate").map(|b| b.body.clone()).expect("the plate");
-    let m = solidcraft_kernel::measure(&b).expect("measured");
+    let m = orbe_kernel::measure(&b).expect("measured");
     (b.volume_at(1e-4).unwrap_or(f64::NAN), m.shells, b.face_count(), m.bbox.min.z, m.bbox.max.z)
 }
 

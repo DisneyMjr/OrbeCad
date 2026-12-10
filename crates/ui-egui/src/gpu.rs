@@ -1,13 +1,13 @@
-//! The GPU viewport in egui: the viewport's pipelines ([`solidcraft_viewport_gpu::view`]) drawn in an
+//! The GPU viewport in egui: the viewport's pipelines ([`orbe_viewport_gpu::view`]) drawn in an
 //! `egui_wgpu` paint callback. Everything that draws lives in the GPU crate, so headless pictures
-//! (`solidcraft-cli snapshot`, MCP screenshots, `ui.render`) use the same pipelines; this is the
+//! (`orbe-cli snapshot`, MCP screenshots, `ui.render`) use the same pipelines; this is the
 //! glue that hands them egui's device and render pass.
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 use std::sync::{Arc, Mutex};
 
 use egui_wgpu::wgpu;
-pub use solidcraft_viewport_gpu::view::{
+pub use orbe_viewport_gpu::view::{
     AccessMap, BlockBuilder, BlockBytes, BlockTris, DrawStats, DrawStatsHandle, Frame, GpuImage, GpuScene, GpuTarget, INSTANCE_SIZE, InstanceLook,
     InstancedMesh, LINE_SIZE, LOD_PX, LitEdges, MAX_MOTIONS, MAX_PALETTE, Material, MotionRows, Motions, MovingLayer, PBR_SIZE, Palette,
     PaletteIndex, PlannedBody, Renderer, SHARED_SIZE, SceneBlock, SceneSlot, SharedEdges, SharedTris, TRI_SIZE, TriClass, UNMOVED_SLOT, UploadError,
@@ -27,7 +27,7 @@ fn background_uv(image: egui::Vec2, rect: egui::Rect, window: egui::Rect) -> egu
 fn decode_background(bytes: &[u8], limit: u32) -> Result<egui::ColorImage, String> {
     // Upright, as every viewer shows it: a photo stored turned by its EXIF orientation (#19138).
     let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| e.to_string())?;
-    let (mut image, _) = solidcraft_engine::upright_image::decode_upright(reader).map_err(|e| e.to_string())?;
+    let (mut image, _) = orbe_engine::upright_image::decode_upright(reader).map_err(|e| e.to_string())?;
     if image.width().max(image.height()) > limit {
         image = image.resize(limit, limit, image::imageops::FilterType::Triangle);
     }
@@ -68,7 +68,7 @@ pub(crate) fn paint_background_picture(app: &mut crate::SolveApp, painter: &egui
             let options = egui::TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..egui::TextureOptions::LINEAR };
             picture.texture = Some(ctx.load_texture("background-picture", image, options));
         }
-        Some(Err(error)) => app.set_status(format!("{}: {error}", solidcraft_ui_text::tr("prefs.background_unreadable")), true),
+        Some(Err(error)) => app.set_status(format!("{}: {error}", orbe_ui_text::tr("prefs.background_unreadable")), true),
         None => {}
     }
     if let Some(texture) = &picture.texture {
@@ -78,24 +78,24 @@ pub(crate) fn paint_background_picture(app: &mut crate::SolveApp, painter: &egui
 }
 
 /// Draw bodies from their plans on the GPU from the frame the evaluation shader has compiled
-/// ([`solidcraft_viewport_egui::install`]); until then, and where it never does, they are built on the CPU.
+/// ([`orbe_viewport_egui::install`]); until then, and where it never does, they are built on the CPU.
 pub(crate) fn tick_tessellation(app: &mut crate::SolveApp) {
     if app.viewport.tess_ready.as_ref().is_some_and(|ready| ready.get().is_some()) {
         app.viewport.tess_ready = None;
         if let Some(gpu) = app.viewport.gpu.as_mut() {
             gpu.tess = true;
             #[cfg(not(target_arch = "wasm32"))]
-            solidcraft_engine::note!("OrbeCad graphics: GPU tessellation ready; bodies are evaluated on the GPU from now on");
+            orbe_engine::note!("OrbeCad graphics: GPU tessellation ready; bodies are evaluated on the GPU from now on");
         }
     }
 }
 
 /// OrbeCad's report of a GPU error no error scope caught
-/// ([`solidcraft_viewport_egui::log_uncaptured_errors`] logs it too): a line on stderr, which a
+/// ([`orbe_viewport_egui::log_uncaptured_errors`] logs it too): a line on stderr, which a
 /// terminal or crash report shows beside the app's own lines.
 pub(crate) fn report_gpu_error(e: &wgpu::Error) {
     #[cfg(not(target_arch = "wasm32"))]
-    solidcraft_engine::note!("OrbeCad graphics: {e}");
+    orbe_engine::note!("OrbeCad graphics: {e}");
     #[cfg(target_arch = "wasm32")]
     let _ = e;
 }
@@ -131,7 +131,7 @@ pub fn scene_sample_choices(backend: wgpu::Backend, supported: Vec<u32>) -> Vec<
 /// rasterizer draws them.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn install_picture_renderer(rs: &egui_wgpu::RenderState) {
-    match solidcraft_viewport_gpu::capture::Capturer::new(&rs.adapter, rs.device.clone(), rs.queue.clone()) {
+    match orbe_viewport_gpu::capture::Capturer::new(&rs.adapter, rs.device.clone(), rs.queue.clone()) {
         Ok(capturer) => install_capturer(capturer.watching(rs.device_lost.flag())),
         Err(e) => {
             log::warn!("pictures of the model are drawn by the CPU rasterizer: the GPU cannot draw them: {e}");
@@ -143,30 +143,30 @@ pub fn install_picture_renderer(rs: &egui_wgpu::RenderState) {
 /// Draw this process's headless pictures with `capturer`; once its device is lost (the graphics
 /// driver was reset, #4172) the CPU rasterizer draws them, so saving still writes a thumbnail.
 #[cfg(not(target_arch = "wasm32"))]
-fn install_capturer(capturer: solidcraft_viewport_gpu::capture::Capturer) {
+fn install_capturer(capturer: orbe_viewport_gpu::capture::Capturer) {
     let capturer = std::sync::Arc::new(capturer);
-    solidcraft_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| picture(&capturer, scene, cam, w, h)));
+    orbe_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| picture(&capturer, scene, cam, w, h)));
 }
 
 /// `scene` drawn by `capturer`, or by the CPU rasterizer if the device is lost or the picture is invisible.
 #[cfg(not(target_arch = "wasm32"))]
 fn picture(
-    capturer: &solidcraft_viewport_gpu::capture::Capturer,
-    scene: &solidcraft_viewport::Scene,
-    cam: &solidcraft_viewport::Camera,
+    capturer: &orbe_viewport_gpu::capture::Capturer,
+    scene: &orbe_viewport::Scene,
+    cam: &orbe_viewport::Camera,
     w: u32,
     h: u32,
-) -> Result<solidcraft_engine::capture::Picture, String> {
+) -> Result<orbe_engine::capture::Picture, String> {
     picture_result(capturer.rgba(scene, cam, w, h), capturer.renderer(), || cpu_picture(scene, cam, w, h))
 }
 
 /// Keep a captured picture or draw its CPU replacement when the device is lost or returns no visible pixels.
 #[cfg(not(target_arch = "wasm32"))]
 fn picture_result(
-    captured: solidcraft_viewport_gpu::Result<Vec<u8>>,
+    captured: orbe_viewport_gpu::Result<Vec<u8>>,
     renderer: &'static str,
-    cpu: impl FnOnce() -> solidcraft_engine::capture::Picture,
-) -> Result<solidcraft_engine::capture::Picture, String> {
+    cpu: impl FnOnce() -> orbe_engine::capture::Picture,
+) -> Result<orbe_engine::capture::Picture, String> {
     match captured {
         // Capturer draws an opaque backdrop before the model. An entirely transparent picture
         // cannot be a successful capture, even when the readback reports no error (#15986).
@@ -174,8 +174,8 @@ fn picture_result(
             log::warn!("GPU picture was fully transparent; drawing it with the CPU rasterizer");
             Ok(cpu())
         }
-        Ok(rgba) => Ok(solidcraft_engine::capture::Picture { rgba, renderer }),
-        Err(solidcraft_viewport_gpu::GpuError::DeviceLost) => Ok(cpu()),
+        Ok(rgba) => Ok(orbe_engine::capture::Picture { rgba, renderer }),
+        Err(orbe_viewport_gpu::GpuError::DeviceLost) => Ok(cpu()),
         Err(e) => Err(e.to_string()),
     }
 }
@@ -184,13 +184,13 @@ fn picture_result(
 /// picture says so. The app uses it when its device cannot draw pictures; the web app always
 /// does, since a browser cannot wait for the GPU to hand a picture back.
 pub fn install_cpu_picture_renderer() {
-    solidcraft_engine::capture::install(std::sync::Arc::new(|scene, cam, w, h| Ok(cpu_picture(scene, cam, w, h))));
+    orbe_engine::capture::install(std::sync::Arc::new(|scene, cam, w, h| Ok(cpu_picture(scene, cam, w, h))));
 }
 
-fn cpu_picture(scene: &solidcraft_viewport::Scene, cam: &solidcraft_viewport::Camera, w: u32, h: u32) -> solidcraft_engine::capture::Picture {
+fn cpu_picture(scene: &orbe_viewport::Scene, cam: &orbe_viewport::Camera, w: u32, h: u32) -> orbe_engine::capture::Picture {
     // A scene with no backdrop (a parts library card) comes back premultiplied, as from the GPU.
-    let canvas = solidcraft_viewport::render_picture(scene, cam, w as usize, h as usize);
-    solidcraft_engine::capture::Picture { rgba: canvas.rgba, renderer: "cpu" }
+    let canvas = orbe_viewport::render_picture(scene, cam, w as usize, h as usize);
+    orbe_engine::capture::Picture { rgba: canvas.rgba, renderer: "cpu" }
 }
 
 #[cfg(test)]
@@ -199,12 +199,12 @@ mod cpu_picture_tests {
     /// backdrop over transparent pixels, as the GPU does: a part's library card shows no backdrop.
     #[test]
     fn a_cpu_picture_with_no_backdrop_is_clear_around_the_part() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &serde_json::json!({"length": 20, "width": 20, "height": 20})).unwrap();
-        let cam = solidcraft_engine::view::home_camera(&s).unwrap();
+        let cam = orbe_engine::view::home_camera(&s).unwrap();
         // As a library card draws it (`home::cutout`): no grid or axes.
-        let guides = solidcraft_engine::view::Guides { grid: false, axes: false };
-        let mut scene = solidcraft_engine::view::scene_with_guides(&s, &cam, &s.section, guides).unwrap();
+        let guides = orbe_engine::view::Guides { grid: false, axes: false };
+        let mut scene = orbe_engine::view::scene_with_guides(&s, &cam, &s.section, guides).unwrap();
         let backdrop = super::cpu_picture(&scene, &cam, 64, 64);
         assert_eq!(backdrop.rgba[3], 255, "with a backdrop, every pixel is opaque");
         scene.transparent = true;
@@ -234,14 +234,14 @@ mod test_support {
         pub(crate) fn new(app: &mut crate::SolveApp, size: [u32; 2]) -> Option<Self> {
             use super::*;
             let Some((_, device, queue)) = offscreen_device() else {
-                assert!(std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none(), "GPU adapter required for egui fixture");
+                assert!(std::env::var_os("ORBE_REQUIRE_GPU").is_none(), "GPU adapter required for egui fixture");
                 eprintln!("skipped egui fixture: no admitted adapter/device");
                 return None;
             };
             let format = wgpu::TextureFormat::Rgba8UnormSrgb;
             let renderer = Arc::new(egui::epaint::mutex::RwLock::new(egui_wgpu::Renderer::new(&device, format, Default::default())));
             let window = GpuTarget { format, depth: None, samples: 1, tess: false, oit: false, edges: false };
-            let scene = GpuTarget { depth: Some(solidcraft_viewport_gpu::depth_format(&device, true)), ..window };
+            let scene = GpuTarget { depth: Some(orbe_viewport_gpu::depth_format(&device, true)), ..window };
             let view = Renderer::with_window_target(&device, scene, window, None);
             let installed = view.target();
             app.viewport.gpu = Some(installed);
@@ -282,8 +282,8 @@ mod test_support {
                         && let Some(callback) = callback.callback.downcast_ref::<egui_wgpu::Callback>()
                     {
                         self.product_highlight_callbacks +=
-                            usize::from(callback.downcast_ref::<solidcraft_viewport_egui::ProductHighlightCallback>().is_some());
-                        self.viewport_callbacks += usize::from(callback.downcast_ref::<solidcraft_viewport_egui::ViewportCallback>().is_some());
+                            usize::from(callback.downcast_ref::<orbe_viewport_egui::ProductHighlightCallback>().is_some());
+                        self.viewport_callbacks += usize::from(callback.downcast_ref::<orbe_viewport_egui::ViewportCallback>().is_some());
                     }
                 });
             }
@@ -395,16 +395,16 @@ mod test_support {
     /// the reason printed, on a machine without a GPU adapter, and the test skips.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn test_picture_renderer() -> bool {
-        match solidcraft_viewport_gpu::capture::shared(solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
+        match orbe_viewport_gpu::capture::shared(orbe_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
             Ok(c) => {
-                solidcraft_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| {
+                orbe_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| {
                     c.rgba(scene, cam, w, h)
-                        .map(|rgba| solidcraft_engine::capture::Picture { rgba, renderer: c.renderer() })
+                        .map(|rgba| orbe_engine::capture::Picture { rgba, renderer: c.renderer() })
                         .map_err(|e| e.to_string())
                 }));
                 true
             }
-            Err(e @ solidcraft_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
+            Err(e @ orbe_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("ORBE_REQUIRE_GPU").is_none() => {
                 eprintln!("skipping: {e}");
                 false
             }
@@ -416,44 +416,44 @@ mod test_support {
 pub(crate) use test_support::{EguiFixture, test_picture_renderer};
 
 /// The shader's analysis colours and flags for the theme's colours.
-pub fn analysis_colors(c: &solidcraft_color::AnalysisColors) -> [f32; 36] {
-    solidcraft_viewport_gpu::view::analysis_colors(c)
+pub fn analysis_colors(c: &orbe_color::AnalysisColors) -> [f32; 36] {
+    orbe_viewport_gpu::view::analysis_colors(c)
 }
 
 /// The backends the offscreen tests start: the headless ones
-/// (`solidcraft_viewport_gpu::select::native_backends`), as for headless pictures.
+/// (`orbe_viewport_gpu::select::native_backends`), as for headless pictures.
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) fn offscreen_backends() -> wgpu::Backends {
-    solidcraft_viewport_gpu::select::native_backends()
+    orbe_viewport_gpu::select::native_backends()
 }
 
 /// Held while a test starts an instance, adapter or device: starting an instance scans the Vulkan
 /// drivers, and tests doing that side by side crashed the test process inside the Vulkan loader
 /// (`loader_icd_scan`). Rendering on the devices still runs side by side. The instance itself
 /// starts through `select::start_instance`, so it also waits for an instance that
-/// `solidcraft-viewport-gpu` is starting in the same test process (#10232).
+/// `orbe-viewport-gpu` is starting in the same test process (#10232).
 #[cfg(all(test, not(target_arch = "wasm32")))]
 fn offscreen_starting() -> std::sync::MutexGuard<'static, ()> {
     static STARTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
     STARTING.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// The adapter an offscreen test opens under `policy` (`SOLIDCRAFT_GPU`, #9040), on
+/// The adapter an offscreen test opens under `policy` (`ORBE_GPU`, #9040), on
 /// [`offscreen_backends`]; call it holding [`offscreen_starting`]. Under `auto` (the variable
 /// unset) wgpu's default adapter, as before; under `hardware` or `software` the one
-/// `solidcraft_viewport_gpu::select` picks for headless pictures of that tier, so `software` keeps the
+/// `orbe_viewport_gpu::select` picks for headless pictures of that tier, so `software` keeps the
 /// tests off the hardware GPU; under `cpu`, as for pictures, none. `None` when none qualifies.
 #[cfg(all(test, not(target_arch = "wasm32")))]
-fn offscreen_adapter(policy: solidcraft_viewport_gpu::select::Policy) -> Option<wgpu::Adapter> {
-    use solidcraft_viewport_gpu::select::Policy;
-    let mut desc = solidcraft_viewport_gpu::instance_descriptor_from_env();
+fn offscreen_adapter(policy: orbe_viewport_gpu::select::Policy) -> Option<wgpu::Adapter> {
+    use orbe_viewport_gpu::select::Policy;
+    let mut desc = orbe_viewport_gpu::instance_descriptor_from_env();
     desc.backends = offscreen_backends();
-    let instance = solidcraft_viewport_gpu::select::start_instance(desc);
+    let instance = orbe_viewport_gpu::select::start_instance(desc);
     match policy {
         Policy::Auto => pollster::block_on(instance.request_adapter(&Default::default())).ok(),
         Policy::Hardware | Policy::Software => {
             let found = pollster::block_on(instance.enumerate_adapters(offscreen_backends()));
-            solidcraft_viewport_gpu::select::pick_among(found, policy).map(|(adapter, _)| adapter)
+            orbe_viewport_gpu::select::pick_among(found, policy).map(|(adapter, _)| adapter)
         }
         Policy::Cpu => None,
     }
@@ -476,18 +476,18 @@ pub(crate) fn offscreen_device() -> Option<(wgpu::Adapter, wgpu::Device, wgpu::Q
     shared.clone()
 }
 
-/// A device of its own for an offscreen test (`None` without a GPU adapter the `SOLIDCRAFT_GPU`
-/// policy admits, or when the variable names no policy: [`solidcraft_gpu::env`]), on [`offscreen_backends`]. One test at a
+/// A device of its own for an offscreen test (`None` without a GPU adapter the `ORBE_GPU`
+/// policy admits, or when the variable names no policy: [`orbe_gpu::env`]), on [`offscreen_backends`]. One test at a
 /// time starts its instance, adapter and device ([`offscreen_starting`]).
 #[cfg(all(test, not(target_arch = "wasm32")))]
 // Test-only (`allow-print-in-tests` does not see a `cfg(all(test, ..))`).
 #[allow(clippy::print_stderr)]
 pub(crate) fn offscreen_own_device() -> Option<(wgpu::Adapter, wgpu::Device, wgpu::Queue)> {
-    let policy = solidcraft_gpu::env::policy().map_err(|e| eprintln!("no offscreen device: {e}")).ok()?;
+    let policy = orbe_gpu::env::policy().map_err(|e| eprintln!("no offscreen device: {e}")).ok()?;
     let _one_at_a_time = offscreen_starting();
     let adapter = offscreen_adapter(policy)?;
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        required_features: solidcraft_viewport_gpu::depth_features(&adapter),
+        required_features: orbe_viewport_gpu::depth_features(&adapter),
         required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
         ..Default::default()
     }))
@@ -500,7 +500,7 @@ pub(crate) fn offscreen_own_device() -> Option<(wgpu::Adapter, wgpu::Device, wgp
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) fn offscreen_tessellates(shader: &str) -> Option<bool> {
     let (adapter, device, queue) = offscreen_device()?;
-    Some(solidcraft_viewport_gpu::view::tessellation(&adapter, &device, &queue, shader, solidcraft_gpu::env::force_cpu_tessellation()).is_some())
+    Some(orbe_viewport_gpu::view::tessellation(&adapter, &device, &queue, shader, orbe_gpu::env::force_cpu_tessellation()).is_some())
 }
 
 /// Render `scene` offscreen on a device of its own, through the viewport's real resources and
@@ -539,7 +539,7 @@ pub(crate) fn render_offscreen(
             analysis_colors: colors,
             ssaa: 1.0,
             ao_radius: 0.0,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: orbe_viewport_gpu::view::AO_SAMPLES,
             preview: None,
             moving: None,
         },
@@ -573,7 +573,7 @@ pub(crate) fn render_product_offscreen(
             analysis_colors: [0.0; 36],
             ssaa: 1.0,
             ao_radius: 0.0,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: orbe_viewport_gpu::view::AO_SAMPLES,
             preview: None,
             moving: None,
         },
@@ -628,7 +628,7 @@ pub(crate) fn render_offscreen_preview(
             analysis_colors: [0.0; 36],
             ssaa: 1.0,
             ao_radius: 0.0,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: orbe_viewport_gpu::view::AO_SAMPLES,
             preview: Some(preview),
             moving,
         },
@@ -661,7 +661,7 @@ pub(crate) fn render_ao_offscreen(
             analysis_colors: [0.0; 36],
             ssaa: 1.0,
             ao_radius,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: orbe_viewport_gpu::view::AO_SAMPLES,
             preview: None,
             moving: None,
         },
@@ -694,7 +694,7 @@ pub(crate) fn render_offscreen_ssaa(
             analysis_colors: [0.0; 36],
             ssaa,
             ao_radius: 0.0,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: orbe_viewport_gpu::view::AO_SAMPLES,
             preview: None,
             moving: None,
         },
@@ -766,7 +766,7 @@ pub(crate) fn render_offscreen_layers(
             analysis_colors: colors,
             ssaa: 1.0,
             ao_radius: 0.0,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: orbe_viewport_gpu::view::AO_SAMPLES,
             preview: None,
             moving: None,
         },
@@ -804,14 +804,14 @@ fn offscreen_layers(
     let (adapter, device, queue) = offscreen_device()?;
     eprintln!("offscreen adapter: {:?}", adapter.get_info().backend);
     let format = if srgb { wgpu::TextureFormat::Rgba8UnormSrgb } else { wgpu::TextureFormat::Rgba8Unorm };
-    let depth = solidcraft_viewport_gpu::depth_format(&device, true);
+    let depth = orbe_viewport_gpu::depth_format(&device, true);
     let compute = tess.and_then(|shader| {
-        solidcraft_viewport_gpu::view::tessellation(&adapter, &device, &queue, shader, solidcraft_gpu::env::force_cpu_tessellation())
+        orbe_viewport_gpu::view::tessellation(&adapter, &device, &queue, shader, orbe_gpu::env::force_cpu_tessellation())
     });
     let target = GpuTarget { format, depth: Some(depth), samples: 1, tess: compute.is_some(), oit: false, edges: false };
     let mut resources = egui_wgpu::CallbackResources::default();
     resources.insert(Renderer::new(&device, target, compute));
-    let cb = solidcraft_viewport_egui::ViewportCallback(Frame {
+    let cb = orbe_viewport_egui::ViewportCallback(Frame {
         // A preview frame with no session: no whole-body selection.
         selection_all: false,
         hover_body: None,
@@ -832,8 +832,8 @@ fn offscreen_layers(
         turned_depth: None,
         back,
         size_px: [size as f32; 2],
-        clip: [[0.0; 4]; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
-        clip_hatch: [0; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
+        clip: [[0.0; 4]; orbe_viewport_gpu::view::MAX_SECTION_PLANES],
+        clip_hatch: [0; orbe_viewport_gpu::view::MAX_SECTION_PLANES],
         cap: [0.0; 4],
         images: Vec::new(),
         clouds: Vec::new(),
@@ -845,7 +845,7 @@ fn offscreen_layers(
         ao_radius,
         ao_samples,
         occlusion: false,
-        edge_px: solidcraft_viewport_gpu::view::EDGE_PX,
+        edge_px: orbe_viewport_gpu::view::EDGE_PX,
         ssaa,
         sky: [0.0; 4],
         hover_tint: [0.0; 3],
@@ -937,14 +937,14 @@ impl OffscreenFrames {
     pub(crate) fn new(size: u32, tess: bool) -> Option<OffscreenFrames> {
         let (adapter, device, queue) = offscreen_device()?;
         let format = wgpu::TextureFormat::Rgba8Unorm;
-        let depth = solidcraft_viewport_gpu::depth_format(&device, true);
+        let depth = orbe_viewport_gpu::depth_format(&device, true);
         let compute = if tess {
-            solidcraft_viewport_gpu::view::tessellation(
+            orbe_viewport_gpu::view::tessellation(
                 &adapter,
                 &device,
                 &queue,
-                solidcraft_viewport_gpu::SHADER,
-                solidcraft_gpu::env::force_cpu_tessellation(),
+                orbe_viewport_gpu::SHADER,
+                orbe_gpu::env::force_cpu_tessellation(),
             )
         } else {
             None
@@ -993,7 +993,7 @@ impl OffscreenFrames {
     pub(crate) fn frame_parts(&mut self, frame: Frame) -> [f64; 3] {
         let ms = |t: std::time::Instant| t.elapsed().as_secs_f64() * 1000.0;
         let started = std::time::Instant::now();
-        let cb = solidcraft_viewport_egui::ViewportCallback(frame);
+        let cb = orbe_viewport_egui::ViewportCallback(frame);
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let screen = egui_wgpu::ScreenDescriptor { size_in_pixels: [self.size, self.size], pixels_per_point: 1.0 };
         let extra = egui_wgpu::CallbackTrait::prepare(&cb, &self.device, &self.queue, &screen, &mut encoder, &mut self.resources);
@@ -1031,12 +1031,12 @@ impl OffscreenFrames {
     }
 
     /// What the model scene's last change uploaded.
-    pub(crate) fn uploads(&self) -> solidcraft_viewport_gpu::view::UploadStats {
+    pub(crate) fn uploads(&self) -> orbe_viewport_gpu::view::UploadStats {
         self.resources.get::<Renderer>().map(Renderer::uploads).unwrap_or_default()
     }
 
     /// What the highlight scene's last change uploaded.
-    pub(crate) fn highlight_uploads(&self) -> solidcraft_viewport_gpu::view::UploadStats {
+    pub(crate) fn highlight_uploads(&self) -> orbe_viewport_gpu::view::UploadStats {
         self.resources.get::<Renderer>().map(Renderer::highlight_uploads).unwrap_or_default()
     }
 
@@ -1226,7 +1226,7 @@ mod tests {
         fn new(srgb: bool, policy: crate::blur::FixturePolicy) -> Option<Self> {
             use super::*;
             let Some((adapter, device, queue)) = offscreen_device() else {
-                assert!(std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none(), "GPU adapter required for blur fixture");
+                assert!(std::env::var_os("ORBE_REQUIRE_GPU").is_none(), "GPU adapter required for blur fixture");
                 eprintln!("skipped blur fixture: no admitted adapter/device");
                 return None;
             };
@@ -1242,9 +1242,9 @@ mod tests {
             // These fixtures check blur caching against stable display geometry.
             app.viewport.suspend_refinement = true;
             app.cam.distance = 110.0;
-            app.cam.target = solidcore_record::Vec3::new(20.0, 15.0, 12.5);
+            app.cam.target = orbecore_record::Vec3::new(20.0, 15.0, 12.5);
             let window = GpuTarget { format, depth: None, samples: 1, tess: false, oit: false, edges: false };
-            let scene = GpuTarget { depth: Some(solidcraft_viewport_gpu::depth_format(&device, true)), ..window };
+            let scene = GpuTarget { depth: Some(orbe_viewport_gpu::depth_format(&device, true)), ..window };
             let view = Renderer::with_window_target(&device, scene, window, None);
             app.viewport.gpu = Some(view.target());
             app.viewport.draw_stats = Some(view.stats());
@@ -1317,8 +1317,8 @@ mod tests {
         }
 
         fn evidence(&self, name: &str) {
-            let directory = std::env::var_os("SOLIDCRAFT_BLUR_EVIDENCE");
-            let goldens = std::env::var_os("SOLIDCRAFT_BLUR_GOLDENS");
+            let directory = std::env::var_os("ORBE_BLUR_EVIDENCE");
+            let goldens = std::env::var_os("ORBE_BLUR_GOLDENS");
             if directory.is_none() && goldens.is_none() {
                 return;
             }
@@ -1341,7 +1341,7 @@ mod tests {
     fn blur_production_policy_rejects_software_adapter() {
         use crate::blur::{Capability, FixturePolicy};
         let Some(mut f) = BlurFixture::new(false, FixturePolicy::Production) else { return };
-        if solidcraft_viewport_gpu::select::tier_of(f.adapter.get_info().device_type) != solidcraft_viewport_gpu::select::Tier::Software {
+        if orbe_viewport_gpu::select::tier_of(f.adapter.get_info().device_type) != orbe_viewport_gpu::select::Tier::Software {
             eprintln!("skipped software policy assertion: selected adapter is not software");
             return;
         }
@@ -1371,7 +1371,7 @@ mod tests {
         crate::prefs::control(
             &mut f.app,
             &serde_json::json!({"theme_import":{
-                "format":"solidcraft-theme/1", "name":"Zero blur", "base":"dark",
+                "format":"orbe-theme/1", "name":"Zero blur", "base":"dark",
                 "options":[{"id":"blur","type":"range","default":0}]
             }}),
         )
@@ -1850,7 +1850,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn plans_are_drawn_on_the_gpu_once_the_evaluation_has_compiled() {
-        let Ok(tess) = solidcraft_gpu::env::headless_tessellation() else {
+        let Ok(tess) = orbe_gpu::env::headless_tessellation() else {
             eprintln!("skipped: no GPU adapter that builds the evaluation");
             return;
         };
@@ -1863,7 +1863,7 @@ mod tests {
             oit: false,
             edges: false,
         });
-        let ready = solidcraft_viewport_egui::TessReady::default();
+        let ready = orbe_viewport_egui::TessReady::default();
         app.viewport.tess_ready = Some(ready.clone());
         super::tick_tessellation(&mut app);
         assert!(app.viewport.gpu.is_some_and(|g| !g.tess), "still compiling: built on the CPU");
@@ -1880,7 +1880,7 @@ mod tests {
     fn offscreen_tests_start_the_headless_backends() {
         use egui_wgpu::wgpu::Backends;
         let chosen = super::offscreen_backends();
-        assert_eq!(chosen, solidcraft_viewport_gpu::select::native_backends());
+        assert_eq!(chosen, orbe_viewport_gpu::select::native_backends());
         assert!(!chosen.contains(Backends::GL), "{chosen:?}");
         // And the offscreen device is made on them (skipped without a GPU adapter).
         if let Some((adapter, _, _)) = super::offscreen_device() {
@@ -1888,14 +1888,14 @@ mod tests {
             assert!(chosen.contains(used), "the offscreen device runs on {used:?}, not on {chosen:?}");
         }
     }
-    /// `SOLIDCRAFT_GPU` picks the offscreen tests' adapter as it picks headless pictures' (#9040):
+    /// `ORBE_GPU` picks the offscreen tests' adapter as it picks headless pictures' (#9040):
     /// `software` never a hardware GPU (it did, and the tests crashed one), `hardware` never a
     /// software rasterizer, `cpu` none. A tier without an adapter here is skipped. Only adapters
     /// are picked: no device is opened.
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn offscreen_tests_pick_their_adapter_by_the_gpu_policy() {
-        use solidcraft_viewport_gpu::select::Policy;
+        use orbe_viewport_gpu::select::Policy;
         let _one_at_a_time = super::offscreen_starting();
         assert!(super::offscreen_adapter(Policy::Cpu).is_none(), "cpu opens no adapter");
         for (policy, software) in [(Policy::Software, true), (Policy::Hardware, false)] {
@@ -1920,7 +1920,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_fully_transparent_gpu_picture_falls_back_to_the_cpu() {
-        let (scene, cam) = (solidcraft_viewport::Scene::default(), solidcraft_viewport::Camera::default());
+        let (scene, cam) = (orbe_viewport::Scene::default(), orbe_viewport::Camera::default());
         let expected = super::cpu_picture(&scene, &cam, 4, 2);
         for pixel in [[0, 0, 0, 0], [120, 180, 240, 0]] {
             let calls = std::cell::Cell::new(0);
@@ -1951,8 +1951,8 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn picture_errors_keep_device_loss_recovery_and_other_errors() {
-        use solidcraft_viewport_gpu::GpuError;
-        let (scene, cam) = (solidcraft_viewport::Scene::default(), solidcraft_viewport::Camera::default());
+        use orbe_viewport_gpu::GpuError;
+        let (scene, cam) = (orbe_viewport::Scene::default(), orbe_viewport::Camera::default());
         let calls = std::cell::Cell::new(0);
         let picture = super::picture_result(Err(GpuError::DeviceLost), "gpu", || {
             calls.set(calls.get() + 1);
@@ -1982,8 +1982,8 @@ mod tests {
             return;
         };
         let lost = egui_wgpu::DeviceLost::watch(&device);
-        let capturer = solidcraft_viewport_gpu::capture::Capturer::new(&adapter, device.clone(), queue.clone()).unwrap().watching(lost.flag());
-        let (scene, cam) = (solidcraft_viewport::Scene::default(), solidcraft_viewport::Camera::default());
+        let capturer = orbe_viewport_gpu::capture::Capturer::new(&adapter, device.clone(), queue.clone()).unwrap().watching(lost.flag());
+        let (scene, cam) = (orbe_viewport::Scene::default(), orbe_viewport::Camera::default());
         assert_ne!(super::picture(&capturer, &scene, &cam, 16, 16).unwrap().renderer, "cpu");
         assert!(!lost.probe(&device, &queue), "a working device isn't lost");
 
@@ -2022,11 +2022,11 @@ mod tests {
             return;
         };
         let lost = egui_wgpu::DeviceLost::watch(&device);
-        let capturer = solidcraft_viewport_gpu::capture::Capturer::new(&adapter, device.clone(), queue.clone()).unwrap().watching(lost.flag());
+        let capturer = orbe_viewport_gpu::capture::Capturer::new(&adapter, device.clone(), queue.clone()).unwrap().watching(lost.flag());
         let mut renderer = egui_wgpu::Renderer::new(&device, wgpu::TextureFormat::Rgba8Unorm, Default::default());
         let image = egui::ImageData::Color(std::sync::Arc::new(egui::ColorImage::filled([4, 4], egui::Color32::WHITE)));
         let delta = egui::epaint::ImageDelta::full(image, egui::TextureOptions::LINEAR);
-        let (scene, cam) = (solidcraft_viewport::Scene::default(), solidcraft_viewport::Camera::default());
+        let (scene, cam) = (orbe_viewport::Scene::default(), orbe_viewport::Camera::default());
         for frame in 0..3 {
             // The probe, then a queue write, as a frame after a survived panic makes them.
             let (was_lost, error) = egui_wgpu::capture_errors(&device, || {

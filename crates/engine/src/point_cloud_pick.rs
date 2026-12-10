@@ -3,10 +3,10 @@
 //! bodies. Used by headless `view.pick`, the running app's `view.pick`, and interactive viewport
 //! picking so every path agrees on which point is picked.
 
-use solidcore_record::Vec3;
-use solidcraft_doc::point_cloud::PointCloud;
-use solidcraft_geom::PointCloudIndex;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_doc::point_cloud::PointCloud;
+use orbe_geom::PointCloudIndex;
+use orbe_geom::prelude::*;
 
 use crate::SectionPlane;
 

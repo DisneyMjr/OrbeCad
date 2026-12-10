@@ -575,7 +575,7 @@ mod tests {
     #[test]
     fn a_site_is_a_file_under_its_source_path() {
         let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("solidcraft-mesh-list-{}-{unique}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-mesh-list-{}-{unique}", std::process::id()));
         std::fs::create_dir_all(dir.join("crates/doc/src/sheet.rs")).unwrap();
         std::fs::create_dir_all(dir.join("crates/doc/src/a.rs")).unwrap();
         std::fs::write(dir.join("crates/doc/src/sheet.rs/Sheet.near.txt"), "nears by the mesh\n").unwrap();
@@ -592,7 +592,7 @@ mod tests {
     #[test]
     fn the_module_tree_leaves_out_test_modules_and_follows_paths() {
         let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("solidcraft-mesh-decisions-{}-{unique}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("orbe-mesh-decisions-{}-{unique}", std::process::id()));
         let src = root.join("crates/doc/src");
         std::fs::create_dir_all(src.join("eval")).unwrap();
         std::fs::create_dir_all(root.join("crates/engine/src")).unwrap();

@@ -3,7 +3,7 @@ outline points, a modeller's sketch coordinates) are the case and have no genera
 writes them unchanged. Plain Python 3, standard library only."""
 import json
 
-# tangency-labs/solidcraft#4623: pleated_union.py (24 pleats), two pleated skins (a loft between
+# tangency-labs/orbe#4623: pleated_union.py (24 pleats), two pleated skins (a loft between
 # star outlines less the same loft moved in 1.1 mm) joined where they cross.
 PLEATED_SKINS = json.loads(r"""[
  {"command": "sketch.create", "params": {"plane": "XY", "offset": "-1", "name": "ConeLo"}},
@@ -39,7 +39,7 @@ PLEATED_SKINS = json.loads(r"""[
  {"command": "solid.combine", "params": {"target": "Cone", "tools": ["Lip"], "operation": "join"}}
 ]""")
 
-# tangency-labs/solidcraft#4092, reduced: a cap's neck, oval transition loft and chamber, a handle
+# tangency-labs/orbe#4092, reduced: a cap's neck, oval transition loft and chamber, a handle
 # ring, two ribs and a rounded pad joined onto them (without the report's top flange).
 LOFT_RIBS_PAD = json.loads(r"""[
  {"command": "file.new", "params": {"name": "Native_loft_pad_union_repro"}},

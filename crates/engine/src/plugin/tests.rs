@@ -6,12 +6,12 @@ fn edit_form_prefill_validates_fields_and_programmatic_open_is_refused() {
     let mut s = Session::default();
     let schema = json!({"type":"object","required":["depth","edges"],"properties":{
         "depth":{"type":"number","minimum":0,"maximum":20},
-        "edges":{"type":"array","x-solidcraft-selection":{"version":1,"accept":["edge"]}}
+        "edges":{"type":"array","x-orbe-selection":{"version":1,"accept":["edge"]}}
     }});
     assert!(form_errors(&s, &schema, &json!({"depth":5,"edges":[]})).is_empty());
     let errors = form_errors(&s, &schema, &json!({"depth":-1,"edges":[{"type":"edge","body":"gone","index":0,"point":[0,0,0]}]}));
     assert!(errors.contains_key("depth") && errors.contains_key("edges"), "{errors:?}");
-    let face_schema = json!({"type":"object","properties":{"face":{"type":"array","x-solidcraft-selection":{"version":1,"accept":["face"]}}}});
+    let face_schema = json!({"type":"object","properties":{"face":{"type":"array","x-orbe-selection":{"version":1,"accept":["face"]}}}});
     assert!(matches!(
         form_errors(&s, &face_schema, &json!({"face":[{"type":"face","body":"gone","index":0,"point":[0,0,0]}]})).get("face"),
         Some(crate::schema::plugin::FormFieldError::MissingPick)
@@ -36,15 +36,15 @@ fn edit_form_prefill_uses_visible_controllers_and_reports_condition_errors() {
     let s = Session::default();
     let mut schema = json!({"type":"object","required":["secret"],"properties":{
         "gate":{"type":"boolean"},
-        "mode":{"type":"boolean","x-solidcraft-visible-when":{"field":"gate","eq":true}},
-        "secret":{"type":"integer","x-solidcraft-visible-when":{"field":"mode","eq":true}}
+        "mode":{"type":"boolean","x-orbe-visible-when":{"field":"gate","eq":true}},
+        "secret":{"type":"integer","x-orbe-visible-when":{"field":"mode","eq":true}}
     }});
     let before = s.doc.clone();
     assert!(form_errors(&s, &schema, &json!({"gate":false,"mode":true,"secret":"hidden"})).is_empty());
     assert!(form_errors(&s, &schema, &json!({"gate":false,"mode":true})).is_empty());
     assert!(form_errors(&s, &schema, &json!({"gate":true,"mode":true,"secret":"invalid"})).contains_key("secret"));
     assert!(form_errors(&s, &schema, &json!({"gate":true,"mode":true})).contains_key("secret"));
-    schema["properties"]["mode"]["x-solidcraft-visible-when"] = json!({"field":"missing","eq":true});
+    schema["properties"]["mode"]["x-orbe-visible-when"] = json!({"field":"missing","eq":true});
     let errors = form_errors(&s, &schema, &json!({"gate":false,"mode":true}));
     assert!(matches!(errors.get("params"), Some(crate::schema::plugin::FormFieldError::InvalidValue { .. })));
     assert_eq!(s.doc, before, "validating visibility never changes the design");
@@ -55,11 +55,11 @@ fn edit_form_validates_conditional_root_alternatives_under_the_field_key() {
     let s = Session::default();
     let schema = json!({"type":"object","additionalProperties":true,"properties":{
         "gate":{"type":"boolean"},
-        "mode":{"type":"boolean","x-solidcraft-visible-when":{"field":"gate","eq":true}}
+        "mode":{"type":"boolean","x-orbe-visible-when":{"field":"gate","eq":true}}
     },"oneOf":[{
         "type":"object","properties":{
             "mode":{"type":"boolean"},
-            "secret":{"type":"integer","x-solidcraft-visible-when":{"field":"mode","eq":true}}
+            "secret":{"type":"integer","x-orbe-visible-when":{"field":"mode","eq":true}}
         }
     }]});
     let invalid = json!({"gate":true,"mode":true,"secret":"invalid"});
@@ -110,8 +110,8 @@ fn edit_form_checks_pick_existence_in_selection_array_alternatives() {
     for composition in ["oneOf", "anyOf"] {
         let schema = json!({"type":"object","properties":{
             "enabled":{"type":"boolean"},
-            "picks":{composition:[{"type":"array","items":{"type":"object"}}],"x-solidcraft-selection":{"version":1,"accept":["body"]},
-                "x-solidcraft-visible-when":{"field":"enabled","eq":true}}
+            "picks":{composition:[{"type":"array","items":{"type":"object"}}],"x-orbe-selection":{"version":1,"accept":["body"]},
+                "x-orbe-visible-when":{"field":"enabled","eq":true}}
         }});
         let values = json!({"enabled":true,"picks":[{"type":"body","name":"Stock"}]});
         assert!(check_input(&schema, &values).is_ok());
@@ -122,8 +122,8 @@ fn edit_form_checks_pick_existence_in_selection_array_alternatives() {
     }
     let filtered = json!({"type":"object","properties":{
         "enabled":{"type":"boolean"},
-        "picks":{"x-solidcraft-selection":{"version":1,"accept":["body"]},"oneOf":[{
-            "type":"array","items":{"type":"object"},"x-solidcraft-when":{"field":"enabled","eq":true}
+        "picks":{"x-orbe-selection":{"version":1,"accept":["body"]},"oneOf":[{
+            "type":"array","items":{"type":"object"},"x-orbe-when":{"field":"enabled","eq":true}
         }]}
     }});
     assert!(form_errors(&s, &filtered, &json!({"enabled":true,"picks":[{"type":"body","name":"Stock"}]})).is_empty());
@@ -135,7 +135,7 @@ fn edit_form_checks_pick_existence_in_selection_array_alternatives() {
 
 #[test]
 fn edit_form_accepts_approximate_pick_coordinates_without_substituting_indices() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     s.execute("solid.cylinder", &json!({"radius":10,"height":20,"body_name":"Stock"})).unwrap();
     let state = s.model.state();
@@ -145,8 +145,8 @@ fn edit_form_accepts_approximate_pick_coordinates_without_substituting_indices()
     let bottom = crate::kernel::blend_edges(&body.body, &[Vec3::new(10.0, 0.0, 0.0)]).unwrap()[0];
     let top = crate::kernel::blend_edges(&body.body, &[Vec3::new(10.0, 0.0, 20.0)]).unwrap()[0];
     let schema = json!({"type":"object","properties":{
-        "faces":{"type":"array","items":{"type":"object"},"x-solidcraft-selection":{"version":1,"accept":["face"]}},
-        "edges":{"type":"array","items":{"type":"object"},"x-solidcraft-selection":{"version":1,"accept":["edge"]}}
+        "faces":{"type":"array","items":{"type":"object"},"x-orbe-selection":{"version":1,"accept":["face"]}},
+        "edges":{"type":"array","items":{"type":"object"},"x-orbe-selection":{"version":1,"accept":["edge"]}}
     }});
     // A 1 micrometre chord inset is larger than the modelling tolerance but smaller than
     // the shared pick coordinate allowance (0.1% of this 20 x 20 x 20 mm body's exact bounds).
@@ -166,7 +166,7 @@ fn edit_form_accepts_approximate_pick_coordinates_without_substituting_indices()
 
 #[test]
 fn deferred_forms_are_scoped_to_interactive_plugin_entries_and_rollback() {
-    let mut host = SolidCraftHost {
+    let mut host = OrbeCadHost {
         user_data: None,
         session: Session::default(),
         input_folders: Vec::new(),
@@ -266,7 +266,7 @@ fn manifest_is_inert_bounded_and_refuses_unknown_capabilities() {
         |m: &mut Value| m["runtime"]["limits"]["memory_mib"] = json!(4097),
         |m: &mut Value| m["runtime"]["limits"]["fuel"] = json!(0),
         |m: &mut Value| m["runtime"]["limits"]["deadline_ms"] = json!(0),
-        |m: &mut Value| m["runtime"]["api"] = json!("solidcraft:plugin@1.0.0"),
+        |m: &mut Value| m["runtime"]["api"] = json!("orbe:plugin@1.0.0"),
         |m: &mut Value| m["capabilities"] = json!(["commands@0.3"]),
         |m: &mut Value| m["capabilities"] = json!([]),
         |m: &mut Value| m["runtime"]["commands"] = json!(["solid.no_such_command"]),
@@ -292,7 +292,7 @@ fn manifest_checks_the_host_version_before_unknown_fields_and_capabilities() {
     let refused = parse_manifest(&serde_json::to_vec(&m).unwrap(), "sample").unwrap_err();
     assert!(matches!(refused.host_error(), Some(HostError::InvalidManifest { field, .. }) if field == "min_host_version"), "{refused}");
     let text = refused.to_string();
-    assert!(text.contains("SolidCraft") && text.contains("999999.0.0") && text.contains(env!("CARGO_PKG_VERSION")), "{text}");
+    assert!(text.contains("OrbeCad") && text.contains("999999.0.0") && text.contains(env!("CARGO_PKG_VERSION")), "{text}");
 }
 
 #[test]
@@ -338,7 +338,7 @@ fn panel_manifest() -> Value {
     m
 }
 
-fn panel_host() -> SolidCraftHost {
+fn panel_host() -> OrbeCadHost {
     let package = Package {
         manifest: parse_manifest(panel_manifest().to_string().as_bytes(), "sample").unwrap(),
         approval: "approved".into(),
@@ -347,7 +347,7 @@ fn panel_host() -> SolidCraftHost {
     let mut session = Session::default();
     panels::register_package(&mut session, &package).unwrap();
     session.plugin_state.ui_caller = Some("sample".into());
-    SolidCraftHost {
+    OrbeCadHost {
         user_data: None,
         session,
         input_folders: Vec::new(),
@@ -432,12 +432,12 @@ fn panel_outer_cancellation_restores_published_data_and_visibility() {
     let command = crate::cmd::CommandSpec::new("plugin.run", "Run Plugin", |session, _| {
         panels::set_data(Some(&mut *session), "jobs", &[ui::Datum { path: "/after".into(), value: ui::UiValue::Flag(true) }])?;
         panels::show_panel(Some(&mut *session), "jobs", false)?;
-        solidcraft_doc::progress::current().unwrap().cancel();
+        orbe_doc::progress::current().unwrap().cancel();
         Ok(json!({}))
     })
     .icon("play");
-    let progress = std::sync::Arc::new(solidcraft_doc::progress::Progress::default());
-    let result = solidcraft_doc::progress::watch(progress, || session.execute_spec(&command, &json!({})));
+    let progress = std::sync::Arc::new(orbe_doc::progress::Progress::default());
+    let result = orbe_doc::progress::watch(progress, || session.execute_spec(&command, &json!({})));
     assert!(matches!(result, Err(EngineError::Cancelled(_))), "{result:?}");
     assert_eq!(session.plugin_state.panels, before, "the outer cancellation discards data and visibility published by the runtime");
     session.merge_plugin_panel_data();
@@ -478,22 +478,22 @@ fn panel_named_calls_keep_the_explicit_event_envelope_separate_from_entry_params
 }
 
 #[test]
-fn capability_refusals_are_plain_and_name_solidcraft() {
+fn capability_refusals_are_plain_and_name_orbe() {
     let refusal = |capabilities: Value| {
         let mut m = manifest();
         m["capabilities"] = capabilities;
         parse_manifest(&serde_json::to_vec(&m).unwrap(), "sample").unwrap_err().to_string()
     };
-    assert_eq!(refusal(json!(["commands@0.3"])), "plugin: needs commands 0.3; update SolidCraft or the plugin");
-    assert!(refusal(json!(["commands@0.1", "viewport@0.1"])).contains("needs viewport 0.1, which this version of SolidCraft does not have"));
+    assert_eq!(refusal(json!(["commands@0.3"])), "plugin: needs commands 0.3; update OrbeCad or the plugin");
+    assert!(refusal(json!(["commands@0.1", "viewport@0.1"])).contains("needs viewport 0.1, which this version of OrbeCad does not have"));
     let mut old = manifest();
-    old["runtime"]["api"] = json!("solidcraft:plugin@1.0.0");
+    old["runtime"]["api"] = json!("orbe:plugin@1.0.0");
     let old = parse_manifest(&serde_json::to_vec(&old).unwrap(), "sample").unwrap_err().to_string();
-    assert!(old.contains("was built for solidcraft:plugin@1.0.0") && old.contains("update the plugin"), "{old}");
+    assert!(old.contains("was built for orbe:plugin@1.0.0") && old.contains("update the plugin"), "{old}");
 }
 #[test]
 fn an_importer_checks_its_own_design_apart_from_the_open_one() {
-    let mut host = SolidCraftHost {
+    let mut host = OrbeCadHost {
         input_folders: Vec::new(),
         session: Session::default(),
         transaction: None,
@@ -508,9 +508,9 @@ fn an_importer_checks_its_own_design_apart_from_the_open_one() {
         messages: Vec::new(),
         user_data: None,
     };
-    let mut made = Session::new(solidcraft_doc::Document::new("Bracket"));
+    let mut made = Session::new(orbe_doc::Document::new("Bracket"));
     made.execute("solid.box", &json!({"length":10,"width":20,"height":5})).unwrap();
-    host.evaluate_open(&solidcraft_io::write_design(&made.doc).unwrap()).unwrap();
+    host.evaluate_open(&orbe_io::write_design(&made.doc).unwrap()).unwrap();
     let measured = host.evaluate_run("inspect.measure", &json!({})).unwrap();
     assert_eq!(measured["bodies"].as_array().map(Vec::len), Some(1), "{measured}");
     assert!(host.evaluate_run("document.inspect", &json!({})).unwrap()["timeline"].is_array());
@@ -528,7 +528,7 @@ fn an_importer_checks_its_own_design_apart_from_the_open_one() {
 
 #[test]
 fn every_built_command_is_reachable_and_sensitive_ones_need_their_group() {
-    let host = SolidCraftHost {
+    let host = OrbeCadHost {
         input_folders: Vec::new(),
         session: Session::default(),
         transaction: None,
@@ -582,7 +582,7 @@ fn every_built_command_is_reachable_and_sensitive_ones_need_their_group() {
 
 #[test]
 fn plugin_log_messages_accumulate_with_levels_and_appear_in_run_result() {
-    let mut host = SolidCraftHost {
+    let mut host = OrbeCadHost {
         session: Session::default(),
         transaction: None,
         sketch_exits: Vec::new(),
@@ -616,7 +616,7 @@ fn plugin_log_messages_accumulate_with_levels_and_appear_in_run_result() {
 /// Both the user's grant and the package's manifest must allow the intended operation.
 #[test]
 fn file_scopes_require_separate_read_and_write_approvals() {
-    let folder = solidcraft_io::vfs::temp_dir().join("sc-readonly-grant-18793");
+    let folder = orbe_io::vfs::temp_dir().join("sc-readonly-grant-18793");
     let approved = vec![FileGrant { name: "data".into(), folder: folder.clone(), read: true, write: false }];
     let manifest = vec![craft_plugin::FilePermission { name: "data".into(), read: true, write: false }];
     assert_eq!(approved_file_folders(&approved, &manifest, false), vec![folder.clone()]);
@@ -653,7 +653,7 @@ fn file_scopes_require_separate_read_and_write_approvals() {
 /// read-only command succeeds, write commands must not gain access to the same folder.
 #[test]
 fn read_only_folder_allows_step_insert_but_refuses_file_writes() {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("sc-plugin-read-scope-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("sc-plugin-read-scope-{}", std::process::id()));
     let read = root.join("read");
     std::fs::create_dir_all(&read).unwrap();
     let source_path = read.join("source.step");
@@ -662,7 +662,7 @@ fn read_only_folder_allows_step_insert_but_refuses_file_writes() {
     source.execute("file.export_step", &json!({"path":source_path})).unwrap();
     assert!(source_path.is_file());
 
-    let mut host = SolidCraftHost {
+    let mut host = OrbeCadHost {
         input_folders: Vec::new(),
         session: Session::default(),
         transaction: None,
@@ -696,11 +696,11 @@ fn read_only_folder_allows_step_insert_but_refuses_file_writes() {
 /// A read-only grant serves only input readers; a name the command may not use is refused first.
 #[test]
 fn file_commands_name_files_in_granted_folders_by_the_grants_name() {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("sc-plugin-grant-paths-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("sc-plugin-grant-paths-{}", std::process::id()));
     let (outbox, input) = (root.join("outbox"), root.join("input"));
     std::fs::create_dir_all(&outbox).unwrap();
     std::fs::create_dir_all(&input).unwrap();
-    let mut host = SolidCraftHost {
+    let mut host = OrbeCadHost {
         session: Session::default(),
         transaction: None,
         sketch_exits: Vec::new(),
@@ -749,10 +749,10 @@ fn file_commands_name_files_in_granted_folders_by_the_grants_name() {
 
 #[test]
 fn a_sensitive_command_is_refused_unless_granted_and_a_granted_file_command_sees_only_its_folders() {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-plugin-groups-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("orbe-plugin-groups-{}", std::process::id()));
     let granted = root.join("granted");
     std::fs::create_dir_all(&granted).unwrap();
-    let mut host = SolidCraftHost {
+    let mut host = OrbeCadHost {
         input_folders: Vec::new(),
         session: Session::default(),
         transaction: None,
@@ -769,7 +769,7 @@ fn a_sensitive_command_is_refused_unless_granted_and_a_granted_file_command_sees
     };
     host.begin_transaction().unwrap();
     s_box(&mut host);
-    let save = |host: &mut SolidCraftHost, path: &std::path::Path| host.run_command("file.save_as", &json!({"path": path.to_string_lossy()}));
+    let save = |host: &mut OrbeCadHost, path: &std::path::Path| host.run_command("file.save_as", &json!({"path": path.to_string_lossy()}));
     let refused = save(&mut host, &granted.join("a.sc")).unwrap_err();
     assert!(matches!(&refused, HostError::PermissionDenied { permission } if permission.contains("`file` permission")), "{refused}");
     for id in ["doc.open", "plugin.list"] {
@@ -788,7 +788,7 @@ fn a_sensitive_command_is_refused_unless_granted_and_a_granted_file_command_sees
 fn nested_plugin_edits_save_their_current_token_without_retagging_at_acceptance() {
     let folder = crate::tests::Folder::new("nested-plugin-save-token");
     let path = folder.path("edited.sc");
-    let mut host = SolidCraftHost {
+    let mut host = OrbeCadHost {
         forms: Vec::new(),
         form_source: None,
         input_folders: Vec::new(),
@@ -817,7 +817,7 @@ fn nested_plugin_edits_save_their_current_token_without_retagging_at_acceptance(
     let edited = host.transaction.as_ref().unwrap().design_token();
     assert_ne!(edited, added, "each nested mutation receives a distinct token");
     host.run_command("file.save_as", &json!({"path": path})).unwrap();
-    let saved = solidcraft_io::read_design(&std::fs::read(&path).unwrap()).unwrap();
+    let saved = orbe_io::read_design(&std::fs::read(&path).unwrap()).unwrap();
     assert_eq!(saved.to_json(), host.transaction.as_ref().unwrap().doc.to_json());
     assert_eq!(host.transaction.as_ref().unwrap().design_token(), edited);
     host.commit_transaction().unwrap();
@@ -832,7 +832,7 @@ fn nested_plugin_edits_save_their_current_token_without_retagging_at_acceptance(
 /// past a command group, nor a manifest list a command under another spelling.
 #[test]
 fn a_command_in_another_spelling_is_never_granted() {
-    let mut host = SolidCraftHost {
+    let mut host = OrbeCadHost {
         input_folders: Vec::new(),
         session: Session::default(),
         transaction: None,
@@ -878,7 +878,7 @@ fn a_command_in_another_spelling_is_never_granted() {
     let catalog = host.command_catalog();
     assert!(catalog.iter().all(|c| crate::find_command(&c.name).is_some_and(|spec| spec.id == c.name)), "the catalog lists registered ids");
 }
-fn s_box(host: &mut SolidCraftHost) {
+fn s_box(host: &mut OrbeCadHost) {
     host.run_command("solid.box", &json!({"length":10,"width":10,"height":10})).unwrap();
 }
 #[test]
@@ -925,7 +925,7 @@ mod native {
     impl Fixture {
         fn new(code: &str) -> Self {
             let root =
-                solidcraft_io::vfs::temp_dir().join(format!("solidcraft-plugin-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+                orbe_io::vfs::temp_dir().join(format!("orbe-plugin-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
             let dir = root.join("sample");
             std::fs::create_dir_all(&dir).unwrap();
             std::fs::write(dir.join("plugin.json"), serde_json::to_vec(&manifest()).unwrap()).unwrap();
@@ -940,7 +940,7 @@ mod native {
             s.execute("plugin.run", &json!({"path":self.path(),"approval":approval,"entry":"make","params":{}}))
         }
         fn install(&self, s: &mut Session, approve: Value) -> String {
-            let bytes = solidcraft_io::safe_zip::write(&[
+            let bytes = orbe_io::safe_zip::write(&[
                 ("plugin.json", &std::fs::read(self.0.join("sample/plugin.json")).unwrap()),
                 ("plugin.wasm", &std::fs::read(self.0.join("sample/plugin.wasm")).unwrap()),
             ])
@@ -954,7 +954,7 @@ mod native {
     /// A 0.41 plugin runs as before, alone and with a background shader added.
     #[test]
     fn a_commands_plugin_from_041_installs_and_runs_unchanged_beside_shaders() {
-        let root = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-plugin-041-{}", std::process::id()));
+        let root = orbe_io::vfs::temp_dir().join(format!("orbe-plugin-041-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let mut s = Session::default();
         s.plugin_state.plugins_dir = Some(root.join("plugins"));
@@ -968,7 +968,7 @@ mod native {
         with_shader["shaders"] = json!([{"id": "plain", "name": "Plain", "kind": "background", "source": "plain.wgsl"}]);
         for (id, plugin) in [("sample", manifest()), ("shaded", with_shader)] {
             let text = serde_json::to_vec(&plugin).unwrap();
-            let zip = solidcraft_io::safe_zip::write(&[("plugin.json", &text[..]), ("plugin.wasm", &wasm[..]), ("plain.wgsl", &shader[..])]).unwrap();
+            let zip = orbe_io::safe_zip::write(&[("plugin.json", &text[..]), ("plugin.wasm", &wasm[..]), ("plain.wgsl", &shader[..])]).unwrap();
             let path = root.join(format!("{id}.zip"));
             std::fs::write(&path, zip).unwrap();
             let installed = s.execute("plugin.install", &json!({"path": path.to_string_lossy()})).unwrap();
@@ -986,24 +986,24 @@ mod native {
     /// theme file is missing, or is not a theme file, does not.
     #[test]
     fn a_theme_only_plugin_installs_and_a_bad_theme_file_does_not() {
-        let root = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-plugin-themes-{}", std::process::id()));
+        let root = orbe_io::vfs::temp_dir().join(format!("orbe-plugin-themes-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let mut s = Session::default();
         s.plugin_state.plugins_dir = Some(root.join("plugins"));
         let plugin = json!({"id":"tints","name":"Tints","version":"1","capabilities":["themes@0.1"],"themes":[{"id":"night","source":"night.json"}]});
         let text = serde_json::to_vec(&plugin).unwrap();
-        let theme: &[u8] = br#"{"format":"solidcraft-theme/1","name":"Night","base":"dark"}"#;
+        let theme: &[u8] = br#"{"format":"orbe-theme/1","name":"Night","base":"dark"}"#;
         let not_a_theme: &[u8] = br#"{"name":"Night"}"#;
         let packages =
             [("missing.zip", vec![("plugin.json", &text[..])]), ("bad.zip", vec![("plugin.json", &text[..]), ("night.json", not_a_theme)])];
         for (name, files) in packages {
-            let zip = solidcraft_io::safe_zip::write(&files).unwrap();
+            let zip = orbe_io::safe_zip::write(&files).unwrap();
             let path = root.join(name);
             std::fs::write(&path, zip).unwrap();
             assert!(s.execute("plugin.install", &json!({"path": path.to_string_lossy()})).is_err(), "{name} is refused");
         }
-        let zip = solidcraft_io::safe_zip::write(&[("plugin.json", &text[..]), ("night.json", theme)]).unwrap();
+        let zip = orbe_io::safe_zip::write(&[("plugin.json", &text[..]), ("night.json", theme)]).unwrap();
         let path = root.join("good.zip");
         std::fs::write(&path, zip).unwrap();
         let dry = s.execute("plugin.install", &json!({"path": path.to_string_lossy(), "dry_run": true})).unwrap();
@@ -1017,14 +1017,14 @@ mod native {
     /// theme list, not about the component.
     #[test]
     fn check_reports_a_missing_theme_file_under_themes() {
-        let root = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-plugin-theme-check-{}", std::process::id()));
+        let root = orbe_io::vfs::temp_dir().join(format!("orbe-plugin-theme-check-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let mut s = Session::default();
         let plugin = json!({"id":"tints","name":"Tints","version":"1","capabilities":["themes@0.1"],"themes":[{"id":"night","source":"night.json"}]});
         let text = serde_json::to_vec(&plugin).unwrap();
         let path = root.join("tints.zip");
-        std::fs::write(&path, solidcraft_io::safe_zip::write(&[("plugin.json", &text[..])]).unwrap()).unwrap();
+        std::fs::write(&path, orbe_io::safe_zip::write(&[("plugin.json", &text[..])]).unwrap()).unwrap();
         let reply = s.execute("plugin.check", &json!({"path": path.to_string_lossy()})).unwrap();
         assert_eq!(reply["ok"], false, "{reply}");
         let problem = &reply["problems"][0];
@@ -1279,7 +1279,7 @@ mod native {
         let inspection = s.execute("plugin.inspect", &json!({"path":f.path()})).unwrap();
         assert_eq!(inspection["within_host_limits"], false);
         assert_eq!(inspection["host_limits"]["max_memory_mib"], 128);
-        let refusal = "Sample: it asks for 200000000000 fuel, and plugins may use 100000000000. Install the plugin again and allow its fuel request, or raise Max plugin fuel in Preferences › Plugins (in solidcraft-cli, max_fuel in the --plugin-limits file).";
+        let refusal = "Sample: it asks for 200000000000 fuel, and plugins may use 100000000000. Install the plugin again and allow its fuel request, or raise Max plugin fuel in Preferences › Plugins (in orbe-cli, max_fuel in the --plugin-limits file).";
         assert_eq!(inspection["limits_error"], refusal);
         let before = s.doc.to_json();
         let error = f.run(&mut s).unwrap_err();
@@ -1410,7 +1410,7 @@ mod native {
         let put_component = |code: &str| {
             std::fs::write(f.0.join("sample/plugin.wasm"), wat::parse_str(fixture.replace("__CODE__", code)).unwrap()).unwrap();
         };
-        let mut first = Session::new(solidcraft_doc::Document::new("First design"));
+        let mut first = Session::new(orbe_doc::Document::new("First design"));
         first.plugin_state.user.user_settings_dir = Some(settings.clone());
         let before = first.doc.clone();
         put_component(write);
@@ -1418,7 +1418,7 @@ mod native {
         assert!(std::sync::Arc::ptr_eq(&before, &first.doc) && first.undo.is_empty());
         assert!(first.doc.plugin_data.is_empty());
         drop(first);
-        let mut second = Session::new(solidcraft_doc::Document::new("Another design"));
+        let mut second = Session::new(orbe_doc::Document::new("Another design"));
         second.plugin_state.user.user_settings_dir = Some(settings.clone());
         put_component("i32.const 512 i32.const 5 i32.const 128 call $get i32.const 132 i32.load i32.const 1 i32.ne if unreachable end");
         f.run(&mut second).unwrap();
@@ -1463,7 +1463,7 @@ mod native {
         assert_eq!(s.doc.to_json(), saved);
         assert_eq!(s.undo.len(), undo + 1);
         drop(f);
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
         assert_eq!(reopened.execute("inspect.measure", &json!({})).unwrap()["total"]["volume_mm3"], 72.);
     }
     #[test]
@@ -1493,7 +1493,7 @@ mod native {
                 assert_eq!(std::fs::read(&secret).unwrap(), b"private contents");
                 assert_eq!(s.doc.to_json(), before);
                 assert_eq!((s.undo.len(), s.redo.len()), history);
-                assert_eq!(solidcraft_io::vfs::current_scope(), None);
+                assert_eq!(orbe_io::vfs::current_scope(), None);
             }
         }
     }
@@ -1539,7 +1539,7 @@ mod native {
             assert_eq!(s.doc.to_json(), before, "{code}");
             assert_eq!((s.undo.len(), s.redo.len()), history, "{code}");
             assert_eq!(s.active_sketch, None);
-            assert_eq!(solidcraft_io::vfs::current_scope(), None);
+            assert_eq!(orbe_io::vfs::current_scope(), None);
         }
     }
     #[test]
@@ -1585,7 +1585,7 @@ mod native {
         s.disabled_plugins.insert("sample".into());
         assert!(f.run(&mut s).unwrap_err().to_string().contains("disabled"));
         assert!(s.doc.features.is_empty());
-        solidcraft_io::vfs::scoped(Some(Default::default()), || {
+        orbe_io::vfs::scoped(Some(Default::default()), || {
             assert!(s.execute("plugin.inspect", &json!({"path":f.path()})).is_err());
         });
     }
@@ -1771,8 +1771,8 @@ mod native {
         m["runtime"]["entries"] = json!([{"name":"make","effect":"read","input_schema":{
         "type":"object","required":["shelves"],"properties":{
             "storage":{"type":"string","enum":["shelves","drawers"]},
-            "shelves":{"type":"integer","x-solidcraft-visible-when":{"field":"storage","eq":"shelves"}},
-            "size":{"type":"string","oneOf":[{"const":"small","x-solidcraft-when":{"field":"storage","eq":"shelves"}},{"const":"large"}]}
+            "shelves":{"type":"integer","x-orbe-visible-when":{"field":"storage","eq":"shelves"}},
+            "size":{"type":"string","oneOf":[{"const":"small","x-orbe-when":{"field":"storage","eq":"shelves"}},{"const":"large"}]}
         }}}]);
         std::fs::write(f.0.join("sample/plugin.json"), m.to_string()).unwrap();
         let mut s = Session::default();
@@ -2075,8 +2075,8 @@ mod native {
         assert!(s.plugin_state.listener_data.is_empty(), "a links-only listener is not invoked when every unread source is outside its folders");
         // The session's own scope narrows the grant too: with the granted folder outside it, the
         // unread link inside that folder stays hidden.
-        let session_scope = solidcraft_io::vfs::PathScope::new(vec![outside.clone()]);
-        solidcraft_io::vfs::scoped(Some(session_scope), || design_notifications(&mut s, Some(token.clone()), false, &links));
+        let session_scope = orbe_io::vfs::PathScope::new(vec![outside.clone()]);
+        orbe_io::vfs::scoped(Some(session_scope), || design_notifications(&mut s, Some(token.clone()), false, &links));
         assert!(s.plugin_state.listener_data.is_empty(), "a granted folder outside the session's scope reveals nothing unread");
         #[cfg(unix)]
         {
@@ -2348,7 +2348,7 @@ mod native {
     fn design_listeners_refuse_point_cloud_work_before_it_starts() {
         let mut session = Session::default();
         session.plugin_state.listener_design = Some(Some(session.design_token()));
-        let mut host = SolidCraftHost {
+        let mut host = OrbeCadHost {
             forms: Vec::new(),
             form_source: None,
             input_folders: Vec::new(),
@@ -2513,16 +2513,16 @@ mod native {
                         input_folder: false,
                     },
                 );
-                let scope = solidcraft_io::vfs::PathScope::default().with_design_folder(&f.0);
+                let scope = orbe_io::vfs::PathScope::default().with_design_folder(&f.0);
                 assert!(scope.check(&f.path()).is_ok());
                 for scope in [None, Some(scope)] {
-                    solidcraft_io::vfs::scoped(scope, || {
+                    orbe_io::vfs::scoped(scope, || {
                         let error = f.run(&mut s).unwrap_err();
                         assert!(matches!(error.host_error(), Some(HostError::PermissionDenied { .. })), "{write} {name}: {error}");
                     });
                     assert_eq!(std::fs::read(&target).unwrap(), b"private contents");
                 }
-                let host = SolidCraftHost {
+                let host = OrbeCadHost {
                     input_folders: Vec::new(),
                     session: s,
                     transaction: None,
@@ -2537,7 +2537,7 @@ mod native {
                     messages: Vec::new(),
                     user_data: None,
                 };
-                solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([f.0.clone()])), || {
+                orbe_io::vfs::scoped(Some(orbe_io::vfs::PathScope::new([f.0.clone()])), || {
                     assert!(host.authorize_file_path(&target, write).is_ok(), "explicit scope grants hidden access");
                 });
             }
@@ -2632,7 +2632,7 @@ mod native {
         let error = f.run(&mut s).unwrap_err();
         assert!(matches!(error.host_error(), Some(HostError::PermissionDenied { permission }) if permission.contains("app")), "{error}");
         let bytes =
-            solidcraft_io::safe_zip::write(&[("plugin.json", &serde_json::to_vec(&m).unwrap()), ("plugin.wasm", &wat::parse_str(&source).unwrap())])
+            orbe_io::safe_zip::write(&[("plugin.json", &serde_json::to_vec(&m).unwrap()), ("plugin.wasm", &wat::parse_str(&source).unwrap())])
                 .unwrap();
         let zip = f.0.join("package.zip");
         std::fs::write(&zip, bytes).unwrap();
@@ -2704,7 +2704,7 @@ mod native {
         let zip = |manifest: &Value, component: &[u8]| {
             let path = f.0.join("package.zip");
             let manifest = serde_json::to_vec(manifest).unwrap();
-            std::fs::write(&path, solidcraft_io::safe_zip::write(&[("plugin.json", &manifest), ("plugin.wasm", component)]).unwrap()).unwrap();
+            std::fs::write(&path, orbe_io::safe_zip::write(&[("plugin.json", &manifest), ("plugin.wasm", component)]).unwrap()).unwrap();
             path.to_string_lossy().into_owned()
         };
         let zipped = check(&mut s, &zip(&manifest(), &component));
@@ -2877,13 +2877,13 @@ mod native {
                 assert_eq!(folder["problems"].as_array().unwrap().len(), usize::from(warning), "{folder}");
                 if warning {
                     assert_eq!(folder["problems"][0]["severity"], "warning");
-                    assert_eq!(folder["problems"][0]["field"], "runtime.entries.make.input_schema.x-solidcraft-icon");
+                    assert_eq!(folder["problems"][0]["field"], "runtime.entries.make.input_schema.x-orbe-icon");
                     assert!(folder["problems"][0]["fix"].as_str().unwrap().contains("generic plugin icon"));
                 }
                 let mut zipped = vec![("plugin.json", manifest.as_slice()), ("plugin.wasm", component.as_slice())];
                 zipped.extend(files.iter().copied());
                 let path = f.0.join("package.zip");
-                std::fs::write(&path, solidcraft_io::safe_zip::write(&zipped).unwrap()).unwrap();
+                std::fs::write(&path, orbe_io::safe_zip::write(&zipped).unwrap()).unwrap();
                 let zip = s.execute("plugin.check", &json!({"path":path})).unwrap();
                 assert_eq!(zip["problems"], folder["problems"], "a folder and its zip use the same image checks");
                 actual.push(folder["problems"].clone());
@@ -2892,7 +2892,7 @@ mod native {
                 .map(|index| {
                     let name = format!("option-{index:02}.svg");
                     std::fs::write(f.0.join("sample").join(&name), valid).unwrap();
-                    json!({"const":index.to_string(),"x-solidcraft-icon":name})
+                    json!({"const":index.to_string(),"x-orbe-icon":name})
                 })
                 .collect();
             m["runtime"]["entries"][0]["input_schema"] = json!({"type":"object","properties":{"choice":{"type":"string","oneOf":options}}});
@@ -2900,7 +2900,7 @@ mod native {
             let crowded = s.execute("plugin.check", &json!({"path":f.path()})).unwrap();
             assert_eq!(crowded["ok"], true);
             assert_eq!(crowded["problems"].as_array().unwrap().len(), 1, "only images after the limit are left out");
-            assert_eq!(crowded["problems"][0]["field"], "runtime.entries.make.input_schema.properties.choice.oneOf.64.x-solidcraft-icon");
+            assert_eq!(crowded["problems"][0]["field"], "runtime.entries.make.input_schema.properties.choice.oneOf.64.x-orbe-icon");
             actual.push(crowded["problems"].clone());
             if kind == "command" {
                 command_problems = actual;
@@ -2917,7 +2917,7 @@ mod native {
         let mut m = manifest();
         m["runtime"]["permissions"] = json!({"files":[{"name":"project","read":true,"write":false}]});
         let bytes =
-            solidcraft_io::safe_zip::write(&[("plugin.json", &serde_json::to_vec(&m).unwrap()), ("plugin.wasm", &file_component(false))]).unwrap();
+            orbe_io::safe_zip::write(&[("plugin.json", &serde_json::to_vec(&m).unwrap()), ("plugin.wasm", &file_component(false))]).unwrap();
         let zip = f.0.join("package.zip");
         std::fs::write(&zip, bytes).unwrap();
         let mut s = Session::default();
@@ -3081,7 +3081,7 @@ mod native {
         m["runtime"]["data_format"] = json!(1);
         m["runtime"]["entries"] = json!([{"name":"make","input_schema":{"type":"object","properties":{
             "depth":{"type":"number","minimum":0},
-            "edges":{"type":"array","x-solidcraft-selection":{"version":1,"accept":["edge"]}}
+            "edges":{"type":"array","x-orbe-selection":{"version":1,"accept":["edge"]}}
         }}}]);
         std::fs::write(f.0.join("sample/plugin.json"), m.to_string()).unwrap();
         let mut s = Session::default();
@@ -3147,7 +3147,7 @@ mod native {
         s.execute("edit.undo", &json!({})).unwrap();
         assert!(s.doc.plugin_data.is_empty(), "one undo takes the data out again");
         s.execute("edit.redo", &json!({})).unwrap();
-        let saved = solidcraft_io::write_design_container(&s.doc).unwrap();
+        let saved = orbe_io::write_design_container(&s.doc).unwrap();
         // A plain JSON design can't carry the data: saving one is refused, and nothing is written.
         let json = f.0.join("with-data.json");
         let refused = s.execute("file.save", &json!({"path": json.to_string_lossy(), "format": "json"})).unwrap_err().to_string();
@@ -3155,7 +3155,7 @@ mod native {
         assert!(!json.exists());
 
         // Opened where the plugin is not installed, the data is kept and says whose it is.
-        let mut elsewhere = Session::new(solidcraft_io::read_design(&saved).unwrap());
+        let mut elsewhere = Session::new(orbe_io::read_design(&saved).unwrap());
         elsewhere.plugin_state.plugins_dir = Some(f.0.join("installed"));
         let listed = elsewhere.execute("storage.list", &json!({})).unwrap();
         assert_eq!(listed["plugins"][0]["status"], "missing");
@@ -3212,13 +3212,13 @@ mod native {
         let before = s.doc.to_json();
         // Cancelled from the operations panel (its watch), it stops and nothing of it lands. The
         // job's own deadline is tested in the runtime crate.
-        let progress = std::sync::Arc::new(solidcraft_doc::progress::Progress::default());
+        let progress = std::sync::Arc::new(orbe_doc::progress::Progress::default());
         let stop = progress.clone();
         let canceller = std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(300));
             stop.cancel();
         });
-        let failure = solidcraft_doc::progress::watch(progress, || f.run(&mut s)).unwrap_err().to_string();
+        let failure = orbe_doc::progress::watch(progress, || f.run(&mut s)).unwrap_err().to_string();
         canceller.join().unwrap();
         assert!(failure.contains("cancelled"), "{failure}");
         assert_eq!((s.doc.to_json(), s.undo.len()), (before, 0));
@@ -3246,7 +3246,7 @@ mod native {
         let mut s = Session::default();
         s.plugin_state.plugins_dir = installed.plugin_state.plugins_dir.clone();
         assert!(s.plugin_state.packages.is_empty());
-        solidcraft_io::vfs::scoped(Some(Default::default()), || {
+        orbe_io::vfs::scoped(Some(Default::default()), || {
             let listed = s.execute("plugin.list", &json!({})).unwrap();
             assert_eq!(listed["plugins"].as_array().unwrap().len(), 1, "{listed}");
             assert_eq!(listed["plugins"][0]["commands"], json!(["sample.make"]));
@@ -3378,11 +3378,11 @@ fn evaluated_mesh_transfer_is_bounded_and_does_not_edit_the_design() {
 
 #[test]
 fn evaluated_mesh_transfer_refuses_an_oversized_input_without_truncation() {
-    let mut doc = solidcraft_doc::Document::default();
+    let mut doc = orbe_doc::Document::default();
     doc.add_feature(
-        solidcraft_doc::FeatureKind::MeshImport {
+        orbe_doc::FeatureKind::MeshImport {
             file: "budget.stl".into(),
-            meshes: vec![solidcraft_doc::MeshData {
+            meshes: vec![orbe_doc::MeshData {
                 name: "Many".into(),
                 positions: (0..8193).flat_map(|i| [i as f64, (i % 2) as f64, 0.]).collect(),
                 triangles: (0..2731).flat_map(|i| [3 * i, 3 * i + 1, 3 * i + 2]).collect(),
@@ -3413,11 +3413,11 @@ fn strip_of_unshared_triangles(triangles: u32, period: u32) -> Session {
         })
         .flatten()
         .collect();
-    let mut doc = solidcraft_doc::Document::default();
+    let mut doc = orbe_doc::Document::default();
     doc.add_feature(
-        solidcraft_doc::FeatureKind::MeshImport {
+        orbe_doc::FeatureKind::MeshImport {
             file: "strip.stl".into(),
-            meshes: vec![solidcraft_doc::MeshData {
+            meshes: vec![orbe_doc::MeshData {
                 name: "Strip".into(),
                 positions: positions.into(),
                 triangles: (0..3 * triangles).collect(),
@@ -3529,7 +3529,7 @@ fn host_resource_policy_is_exact_user_state_and_never_design_data() {
 
 #[test]
 fn command_effects_are_explicit_and_independent_of_undo() {
-    let mut host = SolidCraftHost {
+    let mut host = OrbeCadHost {
         input_folders: Vec::new(),
         session: Session::default(),
         transaction: None,
@@ -3593,13 +3593,13 @@ fn command_effects_are_explicit_and_independent_of_undo() {
 
 #[test]
 fn granted_roots_allow_hidden_ancestors_but_exclude_hidden_descendants() {
-    let root = solidcraft_io::vfs::temp_dir().join(".settings/AppData/granted");
+    let root = orbe_io::vfs::temp_dir().join(".settings/AppData/granted");
     let mut session = Session::default();
     session.plugin_state.file_grants = vec![
         FileGrant { name: "project".into(), folder: root.clone(), read: true, write: true },
         FileGrant { name: "hidden".into(), folder: root.join(".hidden"), read: true, write: false },
     ];
-    let host = SolidCraftHost {
+    let host = OrbeCadHost {
         input_folders: Vec::new(),
         session,
         transaction: None,
@@ -3614,7 +3614,7 @@ fn granted_roots_allow_hidden_ancestors_but_exclude_hidden_descendants() {
         messages: Vec::new(),
         user_data: None,
     };
-    solidcraft_io::vfs::scoped(None, || {
+    orbe_io::vfs::scoped(None, || {
         for write in [false, true] {
             assert!(host.authorize_file_path(&root.join("public.txt"), write).is_ok());
             assert!(host.authorize_file_path(&root.join(".env"), write).is_err());
@@ -3629,15 +3629,15 @@ fn granted_roots_allow_hidden_ancestors_but_exclude_hidden_descendants() {
 #[test]
 fn a_write_may_reach_a_missing_folder_exactly_when_its_nearest_existing_folder_is_in_scope() {
     // #20493: under `--allow-path`, `New/Deep/x.json` in an allowed folder needs folders that do not exist yet.
-    let root = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-plugin-new-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("orbe-plugin-new-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    let outside = root.with_file_name(format!("solidcraft-plugin-new-outside-{}", std::process::id()));
+    let outside = root.with_file_name(format!("orbe-plugin-new-outside-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&outside);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::create_dir_all(&outside).unwrap();
     let mut session = Session::default();
     session.plugin_state.file_grants = vec![FileGrant { name: "project".into(), folder: root.clone(), read: true, write: true }];
-    let host = SolidCraftHost {
+    let host = OrbeCadHost {
         session,
         transaction: None,
         sketch_exits: Vec::new(),
@@ -3652,7 +3652,7 @@ fn a_write_may_reach_a_missing_folder_exactly_when_its_nearest_existing_folder_i
         messages: Vec::new(),
         user_data: None,
     };
-    solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([root.clone()])), || {
+    orbe_io::vfs::scoped(Some(orbe_io::vfs::PathScope::new([root.clone()])), || {
         assert!(host.authorize_file_path(&root.join("New/Deep/x.json"), true).is_ok(), "two missing levels inside the scope");
         assert!(host.authorize_file_path(&root.join("New/Deep/x.json"), false).is_err(), "a read still needs the path to exist");
         assert!(host.authorize_file_path(&root.join("../elsewhere/New/x.json"), true).is_err(), "outside the scope");
@@ -3681,7 +3681,7 @@ mod importers {
     /// A session whose plugins folder holds the original importer fixture as `id`, and a folder of
     /// files to open. The fixture copies the start of the file it imports into the design.
     fn installed(name: &str, plugins: &[(&str, &[&str], bool)]) -> (Session, std::path::PathBuf) {
-        let root = solidcraft_io::vfs::temp_dir().join(format!("sc-plugin-importer-{}-{name}", std::process::id()));
+        let root = orbe_io::vfs::temp_dir().join(format!("sc-plugin-importer-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let (package, version) = API.split_once('@').unwrap();
         let component = wat::parse_str(include_str!("importer_fixture.wat").replace("__PACKAGE__", package).replace("__VERSION__", version)).unwrap();
@@ -3698,9 +3698,9 @@ mod importers {
     }
     /// A small design's file bytes: what the fixture hands back as the imported design.
     fn design() -> Vec<u8> {
-        let mut made = Session::new(solidcraft_doc::Document::new("Bracket"));
+        let mut made = Session::new(orbe_doc::Document::new("Bracket"));
         made.execute("solid.box", &json!({"length":10,"width":20,"height":5})).unwrap();
-        solidcraft_io::write_design(&made.doc).unwrap()
+        orbe_io::write_design(&made.doc).unwrap()
     }
     fn put(root: &Path, name: &str, bytes: &[u8]) -> String {
         let path = root.join("files").join(name);
@@ -3724,7 +3724,7 @@ mod importers {
         assert_eq!(opened["loss_report"]["items"][0]["severity"], "dropped");
         assert_eq!(s.doc.name, "Bracket");
         assert!(s.path.is_none() && s.is_dirty() && s.undo.is_empty(), "a new design, not saved anywhere yet");
-        // SolidCraft reads .stl itself: doc.open keeps its own reader, file.import uses the plugin.
+        // OrbeCad reads .stl itself: doc.open keeps its own reader, file.import uses the plugin.
         let stl = put(&root, "part.stl", &design());
         assert!(s.execute("doc.open", &json!({"path": stl})).map_or(true, |r| r.get("loss_report").is_none()));
         assert_eq!(s.execute("file.import", &json!({"path": stl})).unwrap()["format"], "smp.convert");
@@ -3750,7 +3750,7 @@ mod importers {
         let importer = link.importer.as_ref().unwrap();
         assert_eq!((importer.format.as_str(), importer.plugin.as_deref(), importer.version.as_deref()), ("smp.convert", Some("smp"), Some("1")));
         assert!(importer.options.is_null() && link.step_names.is_none() && !link.is_design());
-        assert_eq!(link.file_sha256, Some(solidcraft_doc::DesignLink::file_digest(&std::fs::read(&file).unwrap())));
+        assert_eq!(link.file_sha256, Some(orbe_doc::DesignLink::file_digest(&std::fs::read(&file).unwrap())));
         let listed = s.execute("component.links", &json!({})).unwrap();
         assert_eq!(listed["links"][0]["importer"], json!({"format": "smp.convert", "plugin": "smp", "version": "1", "available": true}), "{listed}");
         assert_eq!(listed["links"][0]["changed"], false, "{listed}");
@@ -3769,9 +3769,9 @@ mod importers {
 
     /// A design's file bytes with a box of the given size: what the fixture hands back.
     fn sized_design(length: f64) -> Vec<u8> {
-        let mut made = Session::new(solidcraft_doc::Document::new("Bracket"));
+        let mut made = Session::new(orbe_doc::Document::new("Bracket"));
         made.execute("solid.box", &json!({"length": length, "width": 20, "height": 5})).unwrap();
-        solidcraft_io::write_design(&made.doc).unwrap()
+        orbe_io::write_design(&made.doc).unwrap()
     }
     fn total_volume(s: &mut Session) -> f64 {
         s.execute("inspect.measure", &json!({})).unwrap()["total"]["volume_mm3"].as_f64().unwrap()
@@ -4075,8 +4075,8 @@ mod importers {
         manifest["capabilities"] = json!(["formats@0.2", "folders@0.1"]);
         manifest["optional_capabilities"] = json!(["user-storage@0.1"]);
         manifest["runtime"]["entries"][0]["input_schema"] = json!({"type":"object","properties":{
-            "library":{"type":"string","format":"directory","x-solidcraft-grant":"read",
-                "x-solidcraft-visible-when":{"file":"extension","eq":"smp"}}
+            "library":{"type":"string","format":"directory","x-orbe-grant":"read",
+                "x-orbe-visible-when":{"file":"extension","eq":"smp"}}
         }});
         std::fs::write(plugin.join("plugin.json"), manifest.to_string()).unwrap();
         let folder = plugin.to_string_lossy();
@@ -4226,8 +4226,8 @@ mod importers {
             let (mut s, root) = storage_importer(&format!("user-storage-remove-{remove}"), STORE_OPTIONS, true);
             s.execute("doc.open", &json!({"path":put(&root, "bracket.smp", &design())})).unwrap();
             let settings = root.join("settings");
-            let scope = solidcraft_io::vfs::PathScope::new([root.join("plugins")]);
-            solidcraft_io::vfs::scoped(Some(scope), || {
+            let scope = orbe_io::vfs::PathScope::new([root.join("plugins")]);
+            orbe_io::vfs::scoped(Some(scope), || {
                 let failure = s.execute("plugin.remove", &json!({"id":"smp", "remove_user_data":true})).unwrap_err();
                 assert!(matches!(failure.host_error(), Some(HostError::PermissionDenied { .. })), "{failure}");
                 assert!(root.join("plugins/smp").is_dir());
@@ -4248,7 +4248,7 @@ mod importers {
         let mut manifest = importer_manifest("smp", &["smp"], false);
         manifest["capabilities"] = json!(["formats@0.2", "folders@0.1"]);
         manifest["runtime"]["entries"][0]["input_schema"] = json!({"type":"object","properties":{
-            "library":{"type":"string","format":"directory","x-solidcraft-grant":"read"}
+            "library":{"type":"string","format":"directory","x-orbe-grant":"read"}
         }});
         std::fs::write(root.join("plugins/smp/plugin.json"), manifest.to_string()).unwrap();
         let package = read_package(&root.join("plugins/smp").to_string_lossy()).unwrap();
@@ -4290,10 +4290,10 @@ mod importers {
         let mut manifest = importer_manifest("smp", &["smp"], false);
         manifest["runtime"]["entries"][0]["input_schema"] = json!({"type":"object","properties":{
             "mode":{"type":"boolean"},
-            "count":{"type":"integer","x-solidcraft-visible-when":{"field":"mode","eq":true}},
+            "count":{"type":"integer","x-orbe-visible-when":{"field":"mode","eq":true}},
             "size":{"type":"string","oneOf":[
-                {"const":"small","x-solidcraft-when":{"field":"mode","eq":true}},
-                {"const":"large","x-solidcraft-when":{"field":"mode","eq":false}}]}
+                {"const":"small","x-orbe-when":{"field":"mode","eq":true}},
+                {"const":"large","x-orbe-when":{"field":"mode","eq":false}}]}
         }});
         std::fs::write(root.join("plugins/smp/plugin.json"), manifest.to_string()).unwrap();
         (s, root)
@@ -4360,7 +4360,7 @@ mod importers {
         let (mut session, root) = installed("dialog-file-facts", &[("smp", &["smp", "other"], false)]);
         let mut manifest = importer_manifest("smp", &["smp", "other"], false);
         manifest["runtime"]["entries"][0]["input_schema"] = json!({"type":"object","required":["parts"],"properties":{
-            "parts":{"type":"integer","minimum":1,"x-solidcraft-visible-when":{"file":"extension","eq":"smp"}}
+            "parts":{"type":"integer","minimum":1,"x-orbe-visible-when":{"file":"extension","eq":"smp"}}
         }});
         let folder = root.join("plugins/smp").to_string_lossy().into_owned();
         std::fs::write(root.join("plugins/smp/plugin.json"), manifest.to_string()).unwrap();
@@ -4402,8 +4402,8 @@ mod importers {
             !import_dialog(&session, &folder, &package.approval, "convert", &file, 11, &json!({})).unwrap().hook,
             "unsupported optional hooks are ignored"
         );
-        let scope = solidcraft_io::vfs::PathScope::new(vec![root.join("plugins")]);
-        solidcraft_io::vfs::scoped(Some(scope), || {
+        let scope = orbe_io::vfs::PathScope::new(vec![root.join("plugins")]);
+        orbe_io::vfs::scoped(Some(scope), || {
             assert!(file_facts(&file, "smp.convert", 10).is_err(), "dialog facts obey the caller's file scope");
         });
         std::fs::remove_dir_all(root).unwrap();
@@ -4420,8 +4420,8 @@ mod importers {
         std::fs::create_dir_all(&elsewhere).unwrap();
         let outside = elsewhere.join("other.smp");
         std::fs::write(&outside, design()).unwrap();
-        let scope = solidcraft_io::vfs::PathScope::new([root.join("files")]);
-        solidcraft_io::vfs::scoped(Some(scope), || {
+        let scope = orbe_io::vfs::PathScope::new([root.join("files")]);
+        orbe_io::vfs::scoped(Some(scope), || {
             let listed = s.execute("plugin.list", &json!({})).unwrap();
             assert_eq!(listed["importers"][0]["id"], "smp.convert", "{listed}");
             assert_eq!(listed["plugins"].as_array().unwrap().len(), 1, "{listed}");
@@ -4500,7 +4500,7 @@ mod importers {
         let error = s.execute("doc.open", &json!({"path": put(&root, "big.smp", &design())})).unwrap_err();
         assert_eq!(
             error.to_string(),
-            "Sample Importer could not open big.smp: it asks for 2048 MiB of memory, and plugins may use 128 MiB. Install the plugin again and allow its memory request, or raise Max plugin memory (MiB) in Preferences › Plugins (in solidcraft-cli, max_memory_mib in the --plugin-limits file)."
+            "Sample Importer could not open big.smp: it asks for 2048 MiB of memory, and plugins may use 128 MiB. Install the plugin again and allow its memory request, or raise Max plugin memory (MiB) in Preferences › Plugins (in orbe-cli, max_memory_mib in the --plugin-limits file)."
         );
         // The time limit, in seconds.
         m["runtime"]["limits"] = json!({"fuel":100_000_000_000_u64,"memory_mib":2,"deadline_ms":50,"stack_kib":16384});
@@ -4508,7 +4508,7 @@ mod importers {
         let error = s.execute("doc.open", &json!({"path": put(&root, "slow.smp", b"L")})).unwrap_err();
         assert_eq!(
             error.to_string(),
-            "Sample Importer could not open slow.smp: it used all 0.05 s of guest time it asks for and was stopped. Ask its author to raise runtime.limits.deadline_ms; if needed, raise Max plugin guest time (ms) in Preferences › Plugins (in solidcraft-cli, max_deadline_ms in the --plugin-limits file)."
+            "Sample Importer could not open slow.smp: it used all 0.05 s of guest time it asks for and was stopped. Ask its author to raise runtime.limits.deadline_ms; if needed, raise Max plugin guest time (ms) in Preferences › Plugins (in orbe-cli, max_deadline_ms in the --plugin-limits file)."
         );
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -4568,7 +4568,7 @@ mod importers {
         let (package, version) = API.split_once('@').unwrap();
         let component = wat::parse_str(include_str!("importer_fixture.wat").replace("__PACKAGE__", package).replace("__VERSION__", version)).unwrap();
         let manifest = importer_manifest("smp", &["smp"], true).to_string();
-        let zip = |component: &[u8]| solidcraft_io::safe_zip::write(&[("plugin.json", manifest.as_bytes()), ("importer.wasm", component)]).unwrap();
+        let zip = |component: &[u8]| orbe_io::safe_zip::write(&[("plugin.json", manifest.as_bytes()), ("importer.wasm", component)]).unwrap();
         let original = put(&root, "smp.zip", &zip(&component));
         put(&root, "part.bin", &design());
         let assembly = put(&root, "assembly.smp", b"S");
@@ -4618,15 +4618,15 @@ mod importers {
         let (package, version) = API.split_once('@').unwrap();
         let component = wat::parse_str(include_str!("importer_fixture.wat").replace("__PACKAGE__", package).replace("__VERSION__", version)).unwrap();
         let manifest = importer_manifest("smp", &["smp"], true).to_string();
-        let zip = solidcraft_io::safe_zip::write(&[("plugin.json", manifest.as_bytes()), ("importer.wasm", &component)]).unwrap();
+        let zip = orbe_io::safe_zip::write(&[("plugin.json", manifest.as_bytes()), ("importer.wasm", &component)]).unwrap();
         let original = put(&root, "smp.zip", &zip);
         stored_session(&plugins).execute("plugin.install", &json!({"path": original, "approve": {"input_folder": true}})).unwrap();
         let record = plugins.join(".grants/smp.json");
         // A file scope that reaches the package but not the grant store: the record cannot be
         // deleted, so nothing is removed and the error says why.
         let mut s = stored_session(&plugins);
-        let scope = solidcraft_io::vfs::PathScope::new([plugins.join("smp")]);
-        let refused = solidcraft_io::vfs::scoped(Some(scope), || s.execute("plugin.remove", &json!({"id": "smp","remove_user_data":false})));
+        let scope = orbe_io::vfs::PathScope::new([plugins.join("smp")]);
+        let refused = orbe_io::vfs::scoped(Some(scope), || s.execute("plugin.remove", &json!({"id": "smp","remove_user_data":false})));
         assert!(refused.unwrap_err().to_string().contains("approvals"));
         assert!(record.is_file() && plugins.join("smp/plugin.json").is_file());
         s.execute("plugin.remove", &json!({"id": "smp","remove_user_data":false})).unwrap();
@@ -4650,7 +4650,7 @@ mod exporters {
     struct Fixture(std::path::PathBuf);
     impl Fixture {
         fn new(name: &str) -> Self {
-            let root = Self(solidcraft_io::vfs::temp_dir().join(format!("sc-plugin-exporter-{}-{name}", std::process::id())));
+            let root = Self(orbe_io::vfs::temp_dir().join(format!("sc-plugin-exporter-{}-{name}", std::process::id())));
             let _ = std::fs::remove_dir_all(&root.0);
             root
         }
@@ -4679,7 +4679,7 @@ mod exporters {
         std::fs::write(dir.join("plugin.json"), exporter_manifest(json!(["document.inspect"])).to_string()).unwrap();
         std::fs::write(dir.join("exporter.wasm"), &component).unwrap();
         std::fs::create_dir_all(root.join("files")).unwrap();
-        let mut s = Session::new(solidcraft_doc::Document::new("Bracket"));
+        let mut s = Session::new(orbe_doc::Document::new("Bracket"));
         s.execute("solid.box", &json!({"length":10,"width":20,"height":5})).unwrap();
         s.plugin_state.plugins_dir = Some(root.join("plugins"));
         (s, root)
@@ -4733,7 +4733,7 @@ mod exporters {
         assert_eq!(listed["exporters"][0]["id"], "smp.copy");
         assert_eq!(listed["plugins"][0]["commands"], json!([]), "an exporter is not a command");
         // An agent's output folder grants no access to the installed package itself.
-        solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([root.join("files")])), || {
+        orbe_io::vfs::scoped(Some(orbe_io::vfs::PathScope::new([root.join("files")])), || {
             let tools = s.execute("plugin.tools", &json!({"name":"smp.copy"})).unwrap();
             assert_eq!(tools["tools"][0]["kind"], "exporter");
             assert!(tools["tools"][0].get("approval").is_none(), "format tools use the package's stored grants");
@@ -4747,7 +4747,7 @@ mod exporters {
         assert_eq!(inspected["undo"], 1);
         inspected["undo"] = json!(0);
         // The extension picks the slot; the file holds exactly what the plugin read.
-        let reply = solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([root.join("files")])), || {
+        let reply = orbe_io::vfs::scoped(Some(orbe_io::vfs::PathScope::new([root.join("files")])), || {
             s.execute("file.export", &json!({"path": at(&root, "bracket.smp")}))
         })
         .unwrap();
@@ -4756,12 +4756,12 @@ mod exporters {
         assert_eq!(written, inspected);
         assert_eq!(reply["bytes"].as_u64(), Some(std::fs::metadata(at(&root, "bracket.smp")).unwrap().len()));
         assert_eq!((s.doc.to_json(), s.undo.len()), (before, undo), "an export leaves the design and its history alone");
-        // `format` names a slot even for an extension SolidCraft writes; without it, SolidCraft does.
+        // `format` names a slot even for an extension OrbeCad writes; without it, OrbeCad does.
         assert_eq!(s.execute("file.export", &json!({"path": at(&root, "copy.json"), "format": "smp.copy"})).unwrap()["format"], "smp.copy");
         assert_eq!(s.execute("file.export", &json!({"path": at(&root, "own.json")})).unwrap()["format"], "Design");
         assert!(s.execute("file.export", &json!({"path": at(&root, "own.stl"), "options": {}})).is_err(), "options are a plugin's");
         assert!(s.execute("file.export", &json!({"path": at(&root, "b.smp"), "bodies": ["Box"]})).is_err());
-        // A plugin writes its own mesh: SolidCraft's mesh controls are refused, not dropped (#20393).
+        // A plugin writes its own mesh: OrbeCad's mesh controls are refused, not dropped (#20393).
         for key in [json!({"quality": "fine"}), json!({"chord": 0.05})] {
             let mut p = json!({"path": at(&root, "c.smp")});
             p.as_object_mut().unwrap().extend(key.as_object().unwrap().clone());
@@ -4863,7 +4863,7 @@ mod exporters {
         grants["runtime"]["permissions"] = json!({"files":[{"name":"out","write":true}]});
         assert!(parse_manifest(grants.to_string().as_bytes(), "smp").is_err());
         // The caller's file scope decides where an export may go, before any plugin code runs.
-        let outside = solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([root.join("plugins")])), || {
+        let outside = orbe_io::vfs::scoped(Some(orbe_io::vfs::PathScope::new([root.join("plugins")])), || {
             s.execute("file.export", &json!({"path": at(&root, "y.smp")}))
         });
         assert!(outside.is_err());
@@ -4874,7 +4874,7 @@ mod exporters {
 mod install_zip {
     use super::*;
     use crate::plugin::install::{InstallError, unpack};
-    use solidcraft_io::safe_zip;
+    use orbe_io::safe_zip;
 
     fn manifest_bytes(id: &str, capabilities: Value) -> Vec<u8> {
         let mut m = manifest();
@@ -4922,8 +4922,8 @@ mod install_zip {
         s.plugin_state.persist_stored().unwrap();
         let record = plugins.join(".grants/sample.json");
         let approval = std::fs::read(&record).unwrap();
-        let scope = solidcraft_io::vfs::PathScope::new([plugins.join("sample"), plugins.join(".grants")]);
-        solidcraft_io::vfs::scoped(Some(scope), || {
+        let scope = orbe_io::vfs::PathScope::new([plugins.join("sample"), plugins.join(".grants")]);
+        orbe_io::vfs::scoped(Some(scope), || {
             let error = s.execute("plugin.remove", &json!({"id":"sample", "remove_user_data":true})).unwrap_err();
             assert!(matches!(error.host_error(), Some(HostError::PermissionDenied { .. })), "{error}");
             assert!(plugins.join("sample").is_dir());
@@ -4939,7 +4939,7 @@ mod install_zip {
 
     /// A session whose plugins folder is a fresh temporary one, and the folder of the zip files.
     fn session(name: &str) -> (Session, std::path::PathBuf) {
-        let root = solidcraft_io::vfs::temp_dir().join(format!("sc-plugin-install-{}-{name}", std::process::id()));
+        let root = orbe_io::vfs::temp_dir().join(format!("sc-plugin-install-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("zips")).unwrap();
         let mut s = Session::default();
@@ -4973,7 +4973,7 @@ mod install_zip {
         let (mut s, root) = session("swatches");
         let mut m: Value = serde_json::from_slice(&manifest_bytes("gears", json!(["commands@0.1"]))).unwrap();
         m["runtime"]["entries"] = json!([{"name":"make","input_schema":{"type":"object","properties":{"finish":{"type":"string","oneOf":[
-            {"const":"oak","x-solidcraft-swatch":"bad.png"}, {"const":"plain","x-solidcraft-swatch":"../outside.png"}
+            {"const":"oak","x-orbe-swatch":"bad.png"}, {"const":"plain","x-orbe-swatch":"../outside.png"}
         ]}}}}]);
         let (package, version) = API.split_once('@').unwrap();
         let component = wat::parse_str(include_str!("fixture.wat").replace("__PACKAGE__", package).replace("__VERSION__", version)).unwrap();
@@ -4983,7 +4983,7 @@ mod install_zip {
         assert_eq!(dry["param_warnings"].as_array().unwrap().len(), 2);
         let checked = s.execute("plugin.check", &json!({"path":path})).unwrap();
         assert_eq!(checked["ok"], true, "{checked}");
-        let warnings: Vec<_> = checked["problems"].as_array().unwrap().iter().filter(|p| p["field"] == "x-solidcraft-swatch").collect();
+        let warnings: Vec<_> = checked["problems"].as_array().unwrap().iter().filter(|p| p["field"] == "x-orbe-swatch").collect();
         assert_eq!(warnings.len(), 2);
         assert!(warnings.iter().all(|p| p["severity"] == "warning"));
         let installed = s.execute("plugin.install", &json!({"path":path})).unwrap();
@@ -4992,7 +4992,7 @@ mod install_zip {
         let checked_folder = s.execute("plugin.check", &json!({"path":folder})).unwrap();
         assert_eq!(checked_folder["ok"], true, "{checked_folder}");
         // Builds without plugin execution also report an unrelated component warning.
-        let folder_warnings: Vec<_> = checked_folder["problems"].as_array().unwrap().iter().filter(|p| p["field"] == "x-solidcraft-swatch").collect();
+        let folder_warnings: Vec<_> = checked_folder["problems"].as_array().unwrap().iter().filter(|p| p["field"] == "x-orbe-swatch").collect();
         assert_eq!(folder_warnings.len(), 2);
         assert!(folder_warnings.iter().all(|p| p["severity"] == "warning"));
         std::fs::remove_dir_all(root).unwrap();
@@ -5151,7 +5151,7 @@ fn background(px: ScPixel) -> vec4<f32> { return sc.top; }
             let refused = s.execute("plugin.install", &json!({"path":path,"dry_run":dry_run})).unwrap_err();
             assert!(matches!(refused.host_error(), Some(HostError::InvalidManifest { field, .. }) if field == "min_host_version"), "{refused}");
             let text = refused.to_string();
-            assert!(text.contains("SolidCraft") && text.contains("999999.0.0") && text.contains(env!("CARGO_PKG_VERSION")), "{text}");
+            assert!(text.contains("OrbeCad") && text.contains("999999.0.0") && text.contains(env!("CARGO_PKG_VERSION")), "{text}");
             assert!(!root.join("plugins").exists() && s.plugin_state.grants.is_empty());
         }
         std::fs::remove_dir_all(root).unwrap();
@@ -5409,27 +5409,27 @@ fn background(px: ScPixel) -> vec4<f32> { return sc.top; }
         let approve = json!({"folders":[{"name":"project","path":root,"read":true,"write":true}]});
         assert!(s.execute("plugin.install", &json!([path, false, false, approve])).is_err(), "install parameters must be an object");
         assert!(!root.join("plugins").exists());
-        solidcraft_io::vfs::scoped(Some(Default::default()), || {
+        orbe_io::vfs::scoped(Some(Default::default()), || {
             assert!(s.execute("plugin.install", &json!({"path":path,"approve":approve})).is_err());
         });
-        solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([root.join("zips")])), || {
+        orbe_io::vfs::scoped(Some(orbe_io::vfs::PathScope::new([root.join("zips")])), || {
             assert!(s.execute("plugin.install", &json!({"path":path,"approve":approve})).is_err(), "folder approval retains caller scope");
         });
         assert!(!root.join("plugins").exists());
         s.execute("plugin.install", &json!({"path":path,"approve":approve})).unwrap();
         let hidden = root.join("plugins/sample/.private");
         std::fs::write(&hidden, "private").unwrap();
-        solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::default().with_design_folder(&root)), || {
+        orbe_io::vfs::scoped(Some(orbe_io::vfs::PathScope::default().with_design_folder(&root)), || {
             assert!(s.execute("plugin.remove", &json!({"id":"sample","remove_user_data":false})).is_err());
         });
         // Replacement must not erase hidden descendants that this caller cannot remove.
         let prior_grants = s.plugin_state.grants["sample"].clone();
-        solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::default().with_design_folder(&root)), || {
+        orbe_io::vfs::scoped(Some(orbe_io::vfs::PathScope::default().with_design_folder(&root)), || {
             assert!(s.execute("plugin.install", &json!({"path":path,"replace":true})).is_err());
         });
         assert_eq!(s.plugin_state.grants["sample"], prior_grants);
         assert!(hidden.exists() && s.plugin_state.grants.contains_key("sample"));
-        solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([root.join("plugins")])), || {
+        orbe_io::vfs::scoped(Some(orbe_io::vfs::PathScope::new([root.join("plugins")])), || {
             s.execute("plugin.remove", &json!({"id":"sample","remove_user_data":false})).unwrap();
         });
         let hidden_zip = put(
@@ -5437,7 +5437,7 @@ fn background(px: ScPixel) -> vec4<f32> { return sc.top; }
             "hidden.zip",
             &zip(&[("plugin.json", &serde_json::to_vec(&manifest()).unwrap()), ("plugin.wasm", b"x"), (".private", b"new private data")]),
         );
-        solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::default().with_design_folder(&root)), || {
+        orbe_io::vfs::scoped(Some(orbe_io::vfs::PathScope::default().with_design_folder(&root)), || {
             assert!(s.execute("plugin.install", &json!({"path":hidden_zip})).is_err());
         });
         assert!(!root.join("plugins/sample").exists());
@@ -5480,7 +5480,7 @@ fn background(px: ScPixel) -> vec4<f32> { return sc.top; }
         assert_eq!(unpack(&deep).unwrap_err(), InstallError::NotOnePlugin);
         let newer = unpack(&zip(&[("plugin.json", &manifest_bytes("gears", json!(["commands@0.3"]))[..]), ("plugin.wasm", b"x")])).unwrap_err();
         assert!(matches!(&newer, InstallError::Manifest(HostError::UnsupportedCapability { .. })), "{newer}");
-        assert_eq!(newer.to_string(), "needs commands 0.3; update SolidCraft or the plugin");
+        assert_eq!(newer.to_string(), "needs commands 0.3; update OrbeCad or the plugin");
         // Through the command: refused, and the plugins folder is never created.
         let (mut s, root) = session("refused");
         let path = put(&root, "slip.zip", &zip(&[("plugin.json", good), ("plugin.wasm", b"x"), ("../evil", b"x")]));
@@ -5493,11 +5493,11 @@ fn background(px: ScPixel) -> vec4<f32> { return sc.top; }
     }
 }
 
-fn user_storage_host(root: &Path, id: &str) -> SolidCraftHost {
-    let mut session = Session::new(solidcraft_doc::Document::new("A different design"));
+fn user_storage_host(root: &Path, id: &str) -> OrbeCadHost {
+    let mut session = Session::new(orbe_doc::Document::new("A different design"));
     session.plugin_state.user.user_settings_dir = Some(root.to_path_buf());
     session.plugin_state.user.user_storage_caller = Some(id.into());
-    SolidCraftHost {
+    OrbeCadHost {
         input_folders: Vec::new(),
         forms: Vec::new(),
         form_source: None,
@@ -5516,7 +5516,7 @@ fn user_storage_host(root: &Path, id: &str) -> SolidCraftHost {
 
 #[test]
 fn user_storage_persists_across_sessions_and_designs_and_is_private_and_undo_free() {
-    let root = std::env::temp_dir().join(format!("solidcraft-user-storage-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orbe-user-storage-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let mut host = user_storage_host(&root, "gears");
     let original = host.session.doc.clone();
@@ -5555,7 +5555,7 @@ fn user_storage_persists_across_sessions_and_designs_and_is_private_and_undo_fre
 
 #[test]
 fn user_storage_stale_commits_conflict_without_losing_keys_and_can_be_retried() {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-user-storage-conflict-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("orbe-user-storage-conflict-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     for initial in [None, Some(BTreeMap::from([("existing".into(), json!(0))]))] {
         if let Some(data) = &initial {
@@ -5601,7 +5601,7 @@ fn user_storage_stale_commits_conflict_without_losing_keys_and_can_be_retried() 
 
 #[test]
 fn user_storage_serialises_publication_and_refuses_a_deleted_snapshot() {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-user-storage-lock-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("orbe-user-storage-lock-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     user_storage::save(&root, "gears", &BTreeMap::from([("existing".into(), json!(0))])).unwrap();
     let mut host = user_storage_host(&root, "gears");
@@ -5624,7 +5624,7 @@ fn user_storage_serialises_publication_and_refuses_a_deleted_snapshot() {
 
 #[test]
 fn user_storage_bounds_hostile_files_and_keys_before_writing() {
-    let root = std::env::temp_dir().join(format!("solidcraft-user-storage-limits-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orbe-user-storage-limits-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let mut host = user_storage_host(&root, "gears");
     host.begin_transaction().unwrap();
@@ -5673,7 +5673,7 @@ fn storage_commands_reach_only_the_running_plugins_data_within_its_limits() {
     let data = s.execute("storage.get", &json!({})).unwrap();
     assert_eq!(data["document"], json!({"teeth":30,"module":{"value":2},"name":"spur"}));
     assert_eq!((data["format"].clone(), data["plugin_format"].clone(), data["read_only"].clone()), (json!(3), json!(3), json!(false)));
-    let meta = solidcraft_doc::plugin_data::meta(&s.doc.plugin_data, "gears");
+    let meta = orbe_doc::plugin_data::meta(&s.doc.plugin_data, "gears");
     assert_eq!((meta.name.as_str(), meta.plugin_version.as_str(), meta.format), ("Gears", "1.4.0", 3));
     // A plugin reads only its own data, and never changes another's.
     assert!(s.execute("storage.get", &json!({"plugin":"other-tool"})).unwrap_err().to_string().contains("only its own data"));
@@ -5746,7 +5746,7 @@ fn storage_large_main_document_reads_in_bounded_parts() {
 // Fill a quota with one shared chunk, keeping boundary tests small in memory.
 fn fill_storage_bytes(s: &mut Session, bytes: u64) {
     let chunk = 1 << 20;
-    let shared = solidcraft_doc::blob::Blob::from(vec![0; chunk]);
+    let shared = orbe_doc::blob::Blob::from(vec![0; chunk]);
     for i in 0..bytes / chunk as u64 {
         s.doc_mut().plugin_data.insert(format!("filler/blobs/{i}"), shared.clone());
     }
@@ -5774,11 +5774,11 @@ fn storage_category_replacement_uses_final_file_and_byte_counts() {
     let mut s = Session::default();
     s.plugin_state.storage_caller = Some(storage::StorageCaller { id: "gears".into(), name: "Gears".into(), version: "1".into(), data_format: 1 });
     storage::write_blob(&mut s, "tool.bin", &[1, 2, 3], false, false).unwrap();
-    for i in 0..solidcraft_doc::plugin_data::MAX_FILES - 2 {
+    for i in 0..orbe_doc::plugin_data::MAX_FILES - 2 {
         s.doc_mut().plugin_data.insert(format!("filler/blobs/{i}"), Default::default());
     }
     storage::write_blob(&mut s, "tool.bin", &[4], true, false).unwrap();
-    assert_eq!(s.doc.plugin_data.len(), solidcraft_doc::plugin_data::MAX_FILES);
+    assert_eq!(s.doc.plugin_data.len(), orbe_doc::plugin_data::MAX_FILES);
     assert_eq!(storage::blob(&s.doc, "gears", "cache/tool.bin"), Some(&[4][..]));
     let before = s.doc.plugin_data.clone();
     assert!(storage::write_blob(&mut s, "new.bin", &[], false, false).is_err());
@@ -5831,7 +5831,7 @@ mod stored_grants {
     use crate::plugin::grant_store::{self, Synced};
 
     fn root(name: &str) -> PathBuf {
-        let root = solidcraft_io::vfs::temp_dir().join(format!("sc-plugin-grant-store-{}-{name}", std::process::id()));
+        let root = orbe_io::vfs::temp_dir().join(format!("sc-plugin-grant-store-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         root
@@ -5876,7 +5876,7 @@ mod stored_grants {
         grant_store::write(&plugins, "gears", &approved(&["file"])).unwrap();
         let (mut synced, mut working) = (Synced::default(), BTreeMap::new());
         synced.refresh(&plugins, &mut working);
-        solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([elsewhere.clone()])), || {
+        orbe_io::vfs::scoped(Some(orbe_io::vfs::PathScope::new([elsewhere.clone()])), || {
             assert!(grant_store::read_all(&plugins).is_empty());
             assert!(grant_store::write(&plugins, "bolts", &approved(&[])).is_err());
             assert!(grant_store::delete(&plugins, "gears").is_err());
@@ -5919,7 +5919,7 @@ mod stored_grants {
 
 #[test]
 fn annotated_folders_need_bound_ui_consent_or_a_current_read_approval() {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("sc-entry-folders-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("sc-entry-folders-{}", std::process::id()));
     let library = root.join("library");
     let other = root.join("other");
     std::fs::create_dir_all(library.join("parts")).unwrap();
@@ -5928,8 +5928,8 @@ fn annotated_folders_need_bound_ui_consent_or_a_current_read_approval() {
     let other = std::fs::canonicalize(other).unwrap();
     let schema = json!({"type":"object","properties":{
         "use_library":{"type":"boolean"},
-        "library":{"type":"string","format":"directory","x-solidcraft-grant":"read",
-            "x-solidcraft-visible-when":{"field":"use_library","eq":true}}
+        "library":{"type":"string","format":"directory","x-orbe-grant":"read",
+            "x-orbe-visible-when":{"field":"use_library","eq":true}}
     }});
     let manifest = parse_manifest(
         json!({"id":"sample","name":"Sample","version":"1","capabilities":["commands@0.2","folders@0.1"],
@@ -5946,7 +5946,7 @@ fn annotated_folders_need_bound_ui_consent_or_a_current_read_approval() {
     assert!(folders::for_entry(&s, &package, "make", &params, None).is_err(), "a field value grants nothing");
     let grant = FileGrant { name: "library".into(), folder: library.clone(), read: true, write: false };
     let consent = folders::DialogFolders { plugin: "sample".into(), approval: "reviewed".into(), entry: "make".into(), folders: vec![grant.clone()] };
-    let host = SolidCraftHost {
+    let host = OrbeCadHost {
         messages: Vec::new(),
         user_data: None,
         session: Session::default(),
@@ -5988,14 +5988,14 @@ fn annotated_folders_need_bound_ui_consent_or_a_current_read_approval() {
     for path in [Path::new("relative"), Path::new("/missing-folder-for-plugin-test")] {
         assert!(folders::directory(path).is_err());
     }
-    let scoped = solidcraft_io::vfs::PathScope::new([root.join("other")]);
-    solidcraft_io::vfs::scoped(Some(scoped), || assert!(folders::for_entry(&s, &package, "make", &params, Some(&consent)).is_err()));
+    let scoped = orbe_io::vfs::PathScope::new([root.join("other")]);
+    orbe_io::vfs::scoped(Some(scoped), || assert!(folders::for_entry(&s, &package, "make", &params, Some(&consent)).is_err()));
     std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
 fn a_settings_batch_conflict_publishes_none_of_its_records() {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("sc-settings-batch-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("sc-settings-batch-{}", std::process::id()));
     // An earlier failed or interrupted run may have left records that would become the base.
     let _ = std::fs::remove_dir_all(&root);
     let mut state = AppState::default();
@@ -6013,7 +6013,7 @@ fn a_settings_batch_conflict_publishes_none_of_its_records() {
 
 #[test]
 fn a_failed_settings_save_in_a_batch_restores_the_records_already_replaced() {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("sc-settings-batch-io-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("sc-settings-batch-io-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let before = BTreeMap::from([("keep".into(), json!(1))]);
     user_storage::save(&root, "first", &before).unwrap();
@@ -6038,7 +6038,7 @@ fn a_failed_settings_save_in_a_batch_restores_the_records_already_replaced() {
 
 #[test]
 fn user_settings_are_published_only_after_the_files_and_a_failed_publication_leaves_them() {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("sc-settings-after-files-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("sc-settings-after-files-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let mut host = user_storage_host(&root, "gears");
     host.begin_transaction().unwrap();
@@ -6059,7 +6059,7 @@ fn user_settings_are_published_only_after_the_files_and_a_failed_publication_lea
 
 #[test]
 fn settings_staged_by_a_nested_import_survive_the_outer_commit() {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("sc-settings-nested-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("sc-settings-nested-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let mut host = user_storage_host(&root, "gears");
     host.session.plugin_state.user.defer_user_settings = true;
@@ -6083,7 +6083,7 @@ fn settings_staged_by_a_nested_import_survive_the_outer_commit() {
 
 #[test]
 fn a_clean_nested_settings_read_does_not_replace_the_outer_write() {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("sc-settings-nested-read-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("sc-settings-nested-read-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let mut host = user_storage_host(&root, "gears");
     host.session.plugin_state.user.defer_user_settings = true;
@@ -6100,7 +6100,7 @@ fn a_clean_nested_settings_read_does_not_replace_the_outer_write() {
 
 #[test]
 fn a_failed_batch_save_restores_a_formatted_record_so_the_batch_can_retry() {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("sc-settings-formatted-{}", std::process::id()));
+    let root = orbe_io::vfs::temp_dir().join(format!("sc-settings-formatted-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     user_storage::save(&root, "first", &BTreeMap::from([("keep".into(), json!(1))])).unwrap();
     let record = root.join("plugin-user-data").join("first.json");
@@ -6199,7 +6199,7 @@ fn a_body_a_plugin_run_hides_stays_hidden_beside_one_hidden_meanwhile() {
     }
     live.execute("browser.visibility", &json!({"items": ["Door"], "visible": false})).unwrap();
     let command = crate::cmd::CommandSpec::new("plugin.run", "Run Plugin", |session, _| {
-        let mut host = SolidCraftHost { session: session.scratch(), ..panel_host() };
+        let mut host = OrbeCadHost { session: session.scratch(), ..panel_host() };
         host.begin_transaction().unwrap();
         host.run_command("browser.visibility", &json!({"items": ["Master"], "visible": false})).unwrap();
         host.run_command("browser.visibility", &json!({"items": ["Door"], "visible": true})).unwrap();

@@ -504,7 +504,7 @@ fn a_roller_pressed_into_a_large_plate_is_reported() {
 
 /// Two STL copies of a cube inserted into a design. Returns the names of the two mesh bodies.
 fn insert_two_mesh_cubes(s: &mut Session, tag: &str) -> Vec<String> {
-    let dir = std::env::temp_dir().join(format!("solidcraft-mesh-unchecked-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mesh-unchecked-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let stl = dir.join("cube.stl");
@@ -609,8 +609,8 @@ fn a_pin_through_a_d_bore_of_its_size_overlaps_the_flat() {
 fn unchecked_pairs_are_excluded_from_nearest() {
     use std::cell::RefCell;
 
-    use solidcore_record::Vec3;
-    use solidcraft_geom::Aabb3;
+    use orbecore_record::Vec3;
+    use orbe_geom::Aabb3;
 
     use super::{PairContext, PairResult, collect_pair_results};
 
@@ -626,7 +626,7 @@ fn unchecked_pairs_are_excluded_from_nearest() {
     let close = [(0, 1), (3, 0)];
     let results = [
         Ok(PairResult { unchecked: Some("an intersection was missed".into()), ..PairResult::default() }),
-        Err(solidcraft_kernel::KernelError::Failed("boolean failed".into())),
+        Err(orbe_kernel::KernelError::Failed("boolean failed".into())),
     ];
     let mut unchecked = Vec::new();
     let asked = RefCell::new(Vec::new());
@@ -735,7 +735,7 @@ fn save_linked_cylinder_and_rib_parts(dir: &std::path::Path) -> (std::path::Path
 /// no vertex of either solid is strictly inside the other) and the 0 mm touching-face contact.
 #[test]
 fn linked_subassembly_with_rotated_part_detects_rib_overlap_and_touching_face() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-clearance-linked-1level-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-clearance-linked-1level-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let (cyl_path, rib_path, touch_path) = save_linked_cylinder_and_rib_parts(&dir);
@@ -802,7 +802,7 @@ fn linked_subassembly_with_rotated_part_detects_rib_overlap_and_touching_face() 
 /// sub-assembly component (2-level occurrence path) with non-identity matrices at both levels.
 #[test]
 fn nested_two_level_linked_subassembly_detects_overlap() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-clearance-linked-2level-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-clearance-linked-2level-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let (cyl_path, rib_path, _) = save_linked_cylinder_and_rib_parts(&dir);
@@ -868,7 +868,7 @@ fn nested_two_level_linked_subassembly_detects_overlap() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `solidcraft_kernel::overlap_witness` detects interior overlap when a rib pierces a cylinder
+/// `orbe_kernel::overlap_witness` detects interior overlap when a rib pierces a cylinder
 /// wall without any vertex of either solid lying inside the other, and returns `None` when two
 /// solids only touch along a planar face (0 mm gap).
 #[test]
@@ -882,13 +882,13 @@ fn overlap_witness_catches_rib_penetrating_cylinder_without_interior_vertices() 
     let rib = st.body("Rib").unwrap();
     let touch = st.body("Touch").unwrap();
     let (mc, mr, mt) = (cyl.mesh(), rib.mesh(), touch.mesh());
-    let sc = solidcraft_kernel::DistanceShape::new(&cyl.body, &mc, cyl.display_tol());
-    let sr = solidcraft_kernel::DistanceShape::new(&rib.body, &mr, rib.display_tol());
-    let stouch = solidcraft_kernel::DistanceShape::new(&touch.body, &mt, touch.display_tol());
+    let sc = orbe_kernel::DistanceShape::new(&cyl.body, &mc, cyl.display_tol());
+    let sr = orbe_kernel::DistanceShape::new(&rib.body, &mr, rib.display_tol());
+    let stouch = orbe_kernel::DistanceShape::new(&touch.body, &mt, touch.display_tol());
 
-    let witness = solidcraft_kernel::overlap_witness(&sc, &sr).unwrap();
+    let witness = orbe_kernel::overlap_witness(&sc, &sr).unwrap();
     assert!(witness.is_some(), "rib penetrating cylinder wall must yield an exact overlap witness");
-    let no_witness = solidcraft_kernel::overlap_witness(&sc, &stouch).unwrap();
+    let no_witness = orbe_kernel::overlap_witness(&sc, &stouch).unwrap();
     assert!(no_witness.is_none(), "touching-only solids must not produce an overlap witness: {no_witness:?}");
 }
 
@@ -1057,9 +1057,9 @@ fn flush_tenon_in_slot_is_contact_and_penetration_is_overlap() {
 /// `overlaps`, `near`, and `nearest` (#21554).
 #[test]
 fn unchecked_pair_carries_non_boolean_distance_while_staying_excluded_from_nearest() {
-    use solidcore_record::Vec3;
-    use solidcraft_geom::Aabb3;
-    use solidcraft_kernel::BodyDistance;
+    use orbecore_record::Vec3;
+    use orbe_geom::Aabb3;
+    use orbe_kernel::BodyDistance;
 
     use super::{PairContext, PairResult, collect_pair_results};
 

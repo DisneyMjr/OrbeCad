@@ -20,7 +20,7 @@ pub fn check_directory_path(path: &Path) -> craft_plugin::Result<()> {
         });
     }
     if cfg!(windows)
-        && let Some(reason) = solidcraft_io::vfs::windows_refusal(&text)
+        && let Some(reason) = orbe_io::vfs::windows_refusal(&text)
     {
         return Err(HostError::PermissionDenied { permission: reason.into() });
     }
@@ -32,12 +32,12 @@ pub fn check_directory_path(path: &Path) -> craft_plugin::Result<()> {
 pub fn directory(path: &Path) -> craft_plugin::Result<PathBuf> {
     check_directory_path(path)?;
     let text = path.to_string_lossy();
-    solidcraft_io::vfs::check(&text).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
+    orbe_io::vfs::check(&text).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
     let folder = std::fs::canonicalize(path).map_err(|e| HostError::InvalidInput { field: "folder".into(), reason: e.to_string() })?;
     if !folder.is_dir() {
         return Err(HostError::InvalidInput { field: "folder".into(), reason: "not a directory".into() });
     }
-    solidcraft_io::vfs::check(&folder.to_string_lossy()).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
+    orbe_io::vfs::check(&folder.to_string_lossy()).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
     Ok(folder)
 }
 

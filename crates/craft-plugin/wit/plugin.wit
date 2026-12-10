@@ -142,7 +142,7 @@ interface source {
     // matches it ignoring case, else none. Needs `input_folder` for any path but "".
     resolve: func(path: string) -> result<option<string>, plugin-error>;
 }
-// Where an importer writes its result: a SolidCraft design file, in order, at most 1 MiB per call.
+// Where an importer writes its result: a OrbeCad design file, in order, at most 1 MiB per call.
 interface design {
     use types.{plugin-error};
     write: func(bytes: list<u8>) -> result<_, plugin-error>;
@@ -156,7 +156,7 @@ interface evaluate {
     // new design.
     stage: func(bytes: list<u8>) -> result<_, plugin-error>;
     // Runs one command on the staged design, opening it on the first run. The app names the
-    // commands it allows (SolidCraft: document.inspect, inspect.measure, model.edges, model.faces
+    // commands it allows (OrbeCad: document.inspect, inspect.measure, model.edges, model.faces
     // and timeline.roll_to). A command that fails returns {"error": "..."}; a design the app
     // can't open fails the call.
     run: func(command: string, args: json) -> result<json, plugin-error>;

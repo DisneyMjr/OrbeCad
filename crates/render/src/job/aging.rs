@@ -4,8 +4,8 @@
 use super::{ErrorCode, JobError, Result};
 use crate::ProductScene;
 use serde::{Deserialize, Serialize, de, ser::SerializeSeq};
-use solidcraft_geom::MeshGeom;
-use solidcraft_viewport::surface::srgb8_to_linear;
+use orbe_geom::MeshGeom;
+use orbe_viewport::surface::srgb8_to_linear;
 use std::fmt;
 
 pub const MAX_AGING_LAYERS: usize = 8;

@@ -1,6 +1,6 @@
 # Interface fonts
 
-SolidCraft bundles IBM Plex Sans as its default interface font on desktop and web.
+OrbeCad bundles IBM Plex Sans as its default interface font on desktop and web.
 The unmodified variable font provides regular (400), medium (500), semibold (600)
 and bold (700) faces. Titles and selected labels use semibold; compass letters
 and the primary OK action use bold. Selection fields and status messages use
@@ -13,7 +13,7 @@ are in `crates/look/fonts/ibm-plex-sans/OFL.txt` and
 
 The `ui_font` preference puts the chosen font first in every sans family. The
 three weighted families take a heavier sibling file first when one is there
-(below). Without one, a chosen static font keeps its own weight; SolidCraft
+(below). Without one, a chosen static font keeps its own weight; OrbeCad
 does not simulate bold by drawing text twice. Clearing the
 preference restores Plex. Monospace fields keep Plex Mono.
 
@@ -59,4 +59,4 @@ The `font_literals_tests` source guard scans production Rust, including the
 viewport icon sources, and rejects numeric font sizes, private font families
 outside `ui_kit/type_face.rs`, and direct dense-form spacing literals. Its small per-file
 allowance table documents graphic spinner diameters; it permits no text sizes.
-Run it with `cargo test -p solidcraft-ui-egui --lib font_literals_tests`.
+Run it with `cargo test -p orbe-ui-egui --lib font_literals_tests`.

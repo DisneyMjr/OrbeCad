@@ -159,7 +159,7 @@ fn channel_read_back(length: f64, width: f64, t: f64, height: f64, holes: &[[f64
         run(&mut a, "solid.extrude", json!({"sketch": "Holes", "through_all": true, "direction": "symmetric", "operation": "cut"}));
         run(&mut a, "sheet.refold", json!({}));
     }
-    let path = std::env::temp_dir().join(format!("solidcraft-channel-read-back-{}-{}.step", holes.len(), std::process::id()));
+    let path = std::env::temp_dir().join(format!("orbe-channel-read-back-{}-{}.step", holes.len(), std::process::id()));
     run(&mut a, "file.export", json!({"path": path.to_string_lossy()}));
     let mut s = Session::default();
     run(&mut s, "file.insert_step", json!({"path": path.to_string_lossy()}));

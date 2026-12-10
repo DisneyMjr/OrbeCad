@@ -2,10 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use serde_json::json;
-use solidcraft_geom::cell::Format;
-use solidcraft_geom::drawing_sheet::{self, DrawingBorderProfile, Orientation, PaperSize};
-use solidcraft_geom::drawing_view::{NamedView, ProjectedSide};
-use solidcraft_geom::title_block::default_block;
+use orbe_geom::cell::Format;
+use orbe_geom::drawing_sheet::{self, DrawingBorderProfile, Orientation, PaperSize};
+use orbe_geom::drawing_view::{NamedView, ProjectedSide};
+use orbe_geom::title_block::default_block;
 
 use super::*;
 use crate::drawing::view::{View, ViewKind, ViewPlace};

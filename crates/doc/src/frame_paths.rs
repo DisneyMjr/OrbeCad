@@ -1,15 +1,15 @@
 //! Exact selected line/arc paths beside the ordinary Auto frame evaluator.
 //! Plain straight frames, pairs and corner processing stay in the parent module.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 
-use solidcore_record::frame::{PieceData, Segment};
-use solidcore_record::{Plane, Region2, Vec2, Vec3};
-use solidcraft_kernel as kernel;
-use solidcraft_kernel::{PathFailure, PathRefusal};
-use solidcraft_sketch::CurveKind;
+use orbecore_record::frame::{PieceData, Segment};
+use orbecore_record::{Plane, Region2, Vec2, Vec3};
+use orbe_kernel as kernel;
+use orbe_kernel::{PathFailure, PathRefusal};
+use orbe_sketch::CurveKind;
 
 use super::{ModelBody, ModelState, SolvedSketch, new_name, path_in_frame, sketch_in_feature_frame};
 use crate::expr::Value;
@@ -244,7 +244,7 @@ fn path_keys(paths: &[Vec<Piece>], continuous: bool) -> Vec<String> {
     if continuous { vec!["$path".into()] } else { paths.iter().filter_map(|p| p.first().map(|p| p.id.clone())).collect() }
 }
 
-/// A sketch identity paired with exact geometry validated and prepared by solidcore.
+/// A sketch identity paired with exact geometry validated and prepared by orbecore.
 struct Piece {
     id: String,
     geometry: PieceData,
@@ -364,7 +364,7 @@ fn default_member_lines(ss: &SolvedSketch) -> Result<Vec<Piece>> {
 }
 
 /// A drawn line's defining points, or one linked exact line on its retained interval.
-pub(super) fn wire_line(w: &solidcraft_sketch::Wire) -> Result<Option<PieceData>> {
+pub(super) fn wire_line(w: &orbe_sketch::Wire) -> Result<Option<PieceData>> {
     if w.arc.is_some() {
         return Ok(None);
     }
@@ -373,7 +373,7 @@ pub(super) fn wire_line(w: &solidcraft_sketch::Wire) -> Result<Option<PieceData>
         && let [a, b] = w.fit.as_slice()
     {
         kernel::stock_line(*a, *b)
-    } else if let [solidcraft_sketch::WireCurve { curve: solidcore_record::brep::Curve::Line { start, end }, interval }] = w.exact.as_slice() {
+    } else if let [orbe_sketch::WireCurve { curve: orbecore_record::brep::Curve::Line { start, end }, interval }] = w.exact.as_slice() {
         kernel::stock_retained_line(Vec3::from(*start), Vec3::from(*end), *interval)
     } else {
         return Ok(None);

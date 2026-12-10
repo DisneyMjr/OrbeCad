@@ -1,6 +1,6 @@
 //! The projection symbol a title block's cell holds (ISO 5456-2, figures A.1 and A.2), drawn on
 //! paper in the drawing's projection. The block's layout says which cells hold it and at what size
-//! ([`solidcraft_geom::title_block`]); this draws it there, beside the block's lines
+//! ([`orbe_geom::title_block`]); this draws it there, beside the block's lines
 //! ([`title_block_paper`]).
 //!
 //! - The symbol is a truncated cone and the cone seen end on, `h` apart, with their outlines `h / 10`
@@ -9,10 +9,10 @@
 //!   dash of 24 line widths, a gap of 3, a dot and a gap of 3. They run `h / 4` past the outlines
 //!   and cross on a long dash. Strokes have butt caps, so the dot is one line width long.
 
-use solidcore_record::{Loop2, Seg2, Vec2};
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::paper::{Dashes, Group, Item};
-use solidcraft_geom::title_block::TitleBlockLayout;
+use orbecore_record::{Loop2, Seg2, Vec2};
+use orbe_geom::cell::Projection;
+use orbe_geom::paper::{Dashes, Group, Item};
+use orbe_geom::title_block::TitleBlockLayout;
 
 /// The block as one paper group of `object` (its sheet): its lines ([`TitleBlockLayout::paper`]),
 /// then the projection symbol in `projection` centred in each cell that holds it. Every title block

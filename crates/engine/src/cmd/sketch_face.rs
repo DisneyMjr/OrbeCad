@@ -2,10 +2,10 @@
 use crate::params::{bad, vec3};
 use crate::{Result, Session};
 use serde_json::Value;
-use solidcore_record::Plane;
-use solidcraft_doc::{EmbossFace, PlaneRef, apply_point, apply_vector, mat_inverse, mat_mul};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::SketchPlane;
+use orbecore_record::Plane;
+use orbe_doc::{EmbossFace, PlaneRef, apply_point, apply_vector, mat_inverse, mat_mul};
+use orbe_geom::prelude::*;
+use orbe_kernel::SketchPlane;
 
 pub(in crate::cmd) fn is_face(p: &Value) -> bool {
     p.get("plane").and_then(|plane| plane.get("face")).is_some()
@@ -41,7 +41,7 @@ pub(in crate::cmd) fn capture_internal(s: &Session, value: &Value, cmd: &str) ->
 /// looks at the design.
 pub(crate) struct FacePickForm<'a> {
     /// The picked point, in world coordinates.
-    pub point: solidcore_record::Vec3,
+    pub point: orbecore_record::Vec3,
     /// Keep the plane as it is now instead of following the face.
     pub fixed: bool,
     /// The exact pick: the world body and the face's index, given together.
@@ -264,10 +264,10 @@ fn capture_impl(s: &Session, value: &Value, cmd: &str, internal: bool, use_index
         return Ok(Ok(PlaneRef::Custom { plane }));
     }
     let at = apply_point(&author_inverse, point);
-    let name = solidcraft_doc::naming::face_names(body).get(index).cloned();
+    let name = orbe_doc::naming::face_names(body).get(index).cloned();
     let anchor = match doc.capture_face_anchor(body, index, &plane, &path, s.active_component, &author_path) {
         Ok(anchor) => Some(Box::new(anchor)),
-        Err(solidcraft_doc::DocError::Invalid(message))
+        Err(orbe_doc::DocError::Invalid(message))
             if internal
                 && matches!(
                     message.as_str(),
@@ -280,7 +280,7 @@ fn capture_impl(s: &Session, value: &Value, cmd: &str, internal: bool, use_index
             }
             None
         }
-        Err(solidcraft_doc::DocError::Invalid(message))
+        Err(orbe_doc::DocError::Invalid(message))
             if matches!(
                 message.as_str(),
                 "this face has no exact planar source; choose a fixed plane instead"
@@ -300,7 +300,7 @@ fn capture_impl(s: &Session, value: &Value, cmd: &str, internal: bool, use_index
 }
 
 /// The sole durable face attachment beneath an offset/angle wrapper.
-pub(in crate::cmd) fn anchor(mut plane: &PlaneRef) -> Option<&solidcraft_doc::FaceAnchor> {
+pub(in crate::cmd) fn anchor(mut plane: &PlaneRef) -> Option<&orbe_doc::FaceAnchor> {
     loop {
         match plane {
             PlaneRef::Offset { base, .. } | PlaneRef::ThroughPoint { base, .. } | PlaneRef::AtAngle { base, .. } | PlaneRef::Flipped { base, .. } => {
@@ -312,7 +312,7 @@ pub(in crate::cmd) fn anchor(mut plane: &PlaneRef) -> Option<&solidcraft_doc::Fa
     }
 }
 
-pub(in crate::cmd) fn anchor_mut(mut plane: &mut PlaneRef) -> Option<&mut solidcraft_doc::FaceAnchor> {
+pub(in crate::cmd) fn anchor_mut(mut plane: &mut PlaneRef) -> Option<&mut orbe_doc::FaceAnchor> {
     loop {
         match plane {
             PlaneRef::Offset { base, .. } | PlaneRef::ThroughPoint { base, .. } | PlaneRef::AtAngle { base, .. } | PlaneRef::Flipped { base, .. } => {

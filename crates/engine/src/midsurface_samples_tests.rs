@@ -5,7 +5,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use solidcraft_doc::midsurface::{
+use orbe_doc::midsurface::{
     Analysis, Confidence, Options, Reason, analyze, completeness, confident, report, sheets, surface_body, thickness_clusters,
 };
 
@@ -38,7 +38,7 @@ fn reasons(a: &Analysis) -> String {
 }
 
 /// One body at one limit: a line for the table, or the panic's message.
-fn survey(body: &solidcraft_kernel::Body, max: f64) -> Result<String, String> {
+fn survey(body: &orbe_kernel::Body, max: f64) -> Result<String, String> {
     let opts = Options { min_thickness: 0.0, max_thickness: max, min_aspect: 5.0, tolerance: 0.0 };
     let run = catch_unwind(AssertUnwindSafe(|| -> String {
         let a = match analyze(body, &opts) {
@@ -58,7 +58,7 @@ fn survey(body: &solidcraft_kernel::Body, max: f64) -> Result<String, String> {
                 match surface_body(&s) {
                     Err(e) => line.push_str(&format!("; surface refused: {e}")),
                     Ok(b) => {
-                        match solidcraft_kernel::measure(&b) {
+                        match orbe_kernel::measure(&b) {
                             Ok(m) => line.push_str(&format!(
                                 "; surface body {} faces, area {:.1} mm2, {} open edges",
                                 m.faces,
@@ -96,8 +96,8 @@ fn the_sheet_metal_brackets_midsurface_is_its_volume_over_its_thickness() {
     let c = completeness(&a, &confident(&a));
     assert!(c.reported.is_empty() && c.accounts_for_every_face(), "{c:?}");
     let surface = surface_body(&sheets(body, &confident(&a)).unwrap()).unwrap();
-    let volume = solidcraft_kernel::measure(body).unwrap().volume;
-    let area = solidcraft_kernel::measure(&surface).unwrap().area;
+    let volume = orbe_kernel::measure(body).unwrap().volume;
+    let area = orbe_kernel::measure(&surface).unwrap().area;
     let expected = volume / 2.0;
     assert!((area - expected).abs() < expected * 1e-4, "mid-surface {area} mm2 against volume / t = {expected} mm2");
 }

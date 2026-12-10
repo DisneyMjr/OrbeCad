@@ -194,7 +194,7 @@ impl crate::Storage for FileStorage {
     }
 }
 
-// SolidCraft: written to a temporary file beside `file_path`, synced and renamed over it, so the
+// OrbeCad: written to a temporary file beside `file_path`, synced and renamed over it, so the
 // file always holds one whole save, the last one written (#4164). Two windows saving at once each
 // truncated and wrote the same file, and a shorter save left a longer one's tail behind it.
 #[doc(hidden)]
@@ -208,7 +208,7 @@ pub fn save_to_disk(file_path: &PathBuf, kv: &HashMap<String, String>) {
         log::warn!("Failed to create directory {}: {err}", parent_dir.display());
     }
 
-    // SolidCraft: one temporary name per process and thread, so concurrent saves never share one.
+    // OrbeCad: one temporary name per process and thread, so concurrent saves never share one.
     let name = file_path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let thread = format!("{:?}", std::thread::current().id()).replace(|c: char| !c.is_ascii_alphanumeric(), "");
     let tmp_path = file_path.with_file_name(format!(".{name}.{}-{thread}.tmp", std::process::id()));
@@ -240,14 +240,14 @@ pub fn save_to_disk(file_path: &PathBuf, kv: &HashMap<String, String>) {
     }
 }
 
-// SolidCraft: Windows refuses to replace a file another process has open, as a second window does
+// OrbeCad: Windows refuses to replace a file another process has open, as a second window does
 // while it reads or saves the settings. That passes in moments, so try again before giving up. This
 // runs on the save thread, and the longest wait is 150 ms.
 fn rename_with_retries(from: &Path, to: &Path) -> std::io::Result<()> {
     with_retries(|| std::fs::rename(from, to), |_| true)
 }
 
-/// SolidCraft: reads the settings file the way a starting window does. On Windows, opening it
+/// OrbeCad: reads the settings file the way a starting window does. On Windows, opening it
 /// while another window renames a fresh save over it can fail for a moment (the file being replaced
 /// is shared out or pending delete). Read as "no settings", that started the window on defaults,
 /// and its first save then wrote those defaults over the real settings. A missing file and any
@@ -321,7 +321,7 @@ mod tests {
         }
     }
 
-    // SolidCraft: a read or rename that fails for a moment is tried again; other errors are not.
+    // OrbeCad: a read or rename that fails for a moment is tried again; other errors are not.
     #[test]
     fn only_errors_that_pass_are_tried_again() {
         let busy = || std::io::Error::other("busy");

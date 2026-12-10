@@ -1,5 +1,5 @@
 //! A title block's text (#3875, #4890 B3): what each text cell shows on a sheet, and the block's
-//! labels and values set on paper by the cell text rule ([`solidcraft_geom::cell`]), in the
+//! labels and values set on paper by the cell text rule ([`orbe_geom::cell`]), in the
 //! drawing's font and language.
 //!
 //! - [`shown`] works out each text cell's text: the text typed over it on the sheet, or its content
@@ -14,17 +14,17 @@
 //!   `drawing.inspect` reads the notes; the sheet scene sets what was measured ([`Laid::set`]),
 //!   without measuring again.
 
-use solidcore_record::Vec2;
-use solidcraft_doc::Document;
-use solidcraft_doc::bom::{Mass, Tree};
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::fields::{Component, Documented, SHEET_METAL, SheetBody, SheetMetal, Values};
-use solidcraft_geom::cell::{Content, HAlign, Part, Source, Warning, place_lines};
-use solidcraft_geom::drawing_sheet::{LabelAlign, SheetLayout};
-use solidcraft_geom::paper::text::{Font, TextRun};
-use solidcraft_geom::title_block::{CellKind, TextCell, TitleBlock, TitleBlockLayout};
-use solidcraft_geom::{Aabb2, EPS, Seg2Geom};
-use solidcraft_sketch::{Outcome, PaperFonts, PaperLines, SketchError, TextAlign, TextStyle};
+use orbecore_record::Vec2;
+use orbe_doc::Document;
+use orbe_doc::bom::{Mass, Tree};
+use orbe_doc::drawing::Drawing;
+use orbe_doc::drawing::fields::{Component, Documented, SHEET_METAL, SheetBody, SheetMetal, Values};
+use orbe_geom::cell::{Content, HAlign, Part, Source, Warning, place_lines};
+use orbe_geom::drawing_sheet::{LabelAlign, SheetLayout};
+use orbe_geom::paper::text::{Font, TextRun};
+use orbe_geom::title_block::{CellKind, TextCell, TitleBlock, TitleBlockLayout};
+use orbe_geom::{Aabb2, EPS, Seg2Geom};
+use orbe_sketch::{Outcome, PaperFonts, PaperLines, SketchError, TextAlign, TextStyle};
 
 use crate::Session;
 
@@ -199,7 +199,7 @@ fn sheet_metal(design: &Session, d: &Drawing, id: u64) -> SheetMetal {
 /// A sheet metal body as a component's fields read it: its rule, thickness and K-factor; the
 /// radius its bend table's bends share; and its flat's exact extent. The bends and the flat only
 /// while the flat describes the body (`sheet.flat_pattern` refuses it otherwise).
-fn sheet_body(sheet: &solidcraft_doc::SurfaceSheet) -> SheetBody<'_> {
+fn sheet_body(sheet: &orbe_doc::SurfaceSheet) -> SheetBody<'_> {
     let described = sheet.flat_matches_body().is_ok();
     let radii: Vec<f64> = if described { sheet.bend_infos().iter().map(|bend| bend.radius).collect() } else { Vec::new() };
     let bend_radius = radii.first().copied().filter(|first| radii.iter().all(|r| (r - first).abs() <= EPS));

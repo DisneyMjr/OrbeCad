@@ -1,6 +1,6 @@
-use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::tess::EvaluateMesh as _;
+use orbecore_record::{Loop2, Plane, Region2, Vec2, Vec3};
+use orbe_geom::prelude::*;
+use orbe_geom::tess::EvaluateMesh as _;
 
 use super::*;
 use crate::{BoolOp, boolean, box_solid, cylinder, extrude, fillet, measure, revolve, sphere, step_export, torus};
@@ -225,7 +225,7 @@ fn seam_only_sphere_void_is_turned_inside_out() {
     assert!(rel(m.area, area) < 1e-3, "area {} vs {area}", m.area);
 }
 
-/// A block with a closed cavity, written as BREP_WITH_VOIDS. SolidCraft writes the void's
+/// A block with a closed cavity, written as BREP_WITH_VOIDS. OrbeCad writes the void's
 /// shell facing into the cavity with ORIENTED_CLOSED_SHELL `.T.`; some exporters write the
 /// same faces with `.F.` (#3730), which turned the void inside out and added its volume. Either
 /// way the cavity is taken out.
@@ -371,7 +371,7 @@ fn a_torus_bounded_by_seam_edges_imports_as_a_whole_ring() {
     }
 }
 
-/// A torus (R 12, r 2) as SolidCraft 0.30.1 wrote it (#17930): two faces sharing one loop, a
+/// A torus (R 12, r 2) as OrbeCad 0.30.1 wrote it (#17930): two faces sharing one loop, a
 /// patch a third of the way round and half way round the tube, and the rest of the torus round
 /// it, each on its own TOROIDAL_SURFACE, both as written. The rest runs clockwise round the
 /// patch: it is the outside of its loop, and was read as the patch turned over, both faces on
@@ -403,7 +403,7 @@ fn a_torus_written_as_a_patch_and_the_rest_round_it_imports_whole() {
 
 /// A 5 mm ball written as two faces on its sphere that share one loop off the sphere's axis
 /// (#15046): a cap beyond the circle x = 3 (radius 4 about +x) and the rest of the sphere round
-/// it, as some exporters write a ball (SolidCraft 0.30.1 re-exporting an inserted one among
+/// it, as some exporters write a ball (OrbeCad 0.30.1 re-exporting an inserted one among
 /// them). The rest runs clockwise round the cap: it is the outside of its loop, and was read as
 /// the cap turned over, both faces on the cap, no mass, and the cap drawn twice. Also with the
 /// loop's senses the other way round (the face named Cap is then the outside), and with the rest
@@ -627,7 +627,7 @@ fn two_rings_written_as_a_torus_less_a_disc_each_import_whole() {
     }
 }
 
-/// A 30 × 30 × 10 block with a Ø14 hole through it, its top edge rounded at 1 mm, as SolidCraft
+/// A 30 × 30 × 10 block with a Ø14 hole through it, its top edge rounded at 1 mm, as OrbeCad
 /// 0.30.1 wrote it after reading its own file (#17929): the round on a SURFACE_OF_REVOLUTION of
 /// a rational circle, which got no pcurves, so the block came in open. The round reads as a
 /// torus and the block is closed: the box less the hole, 9000 − 490π, less the round's corner,
@@ -695,8 +695,8 @@ fn a_closed_edge_off_its_curves_start_keeps_the_solids_volume() {
 #[test]
 #[ignore = "manual STEP import timing; run without concurrent builds"]
 fn benchmark_independent_step_solids() {
-    let count = solidcraft_geom::env::var("STEP_BENCH_COUNT").map(|s| s.parse::<usize>().unwrap().clamp(1, 512)).unwrap_or(48);
-    let kind = solidcraft_geom::env::var("STEP_BENCH_KIND").unwrap_or_else(|| "cylinder".into());
+    let count = orbe_geom::env::var("STEP_BENCH_COUNT").map(|s| s.parse::<usize>().unwrap().clamp(1, 512)).unwrap_or(48);
+    let kind = orbe_geom::env::var("STEP_BENCH_KIND").unwrap_or_else(|| "cylinder".into());
     let bodies: Vec<_> = (0..count)
         .map(|i| {
             let at = Vec3::new((i % 8) as f64 * 60.0, (i / 8) as f64 * 60.0, 0.0);
@@ -708,7 +708,7 @@ fn benchmark_independent_step_solids() {
         })
         .collect();
     let text = step_export(&bodies.iter().collect::<Vec<_>>(), "independent bodies").unwrap();
-    if let Ok(path) = solidcraft_geom::env::var("STEP_BENCH_FIXTURE").ok_or(()) {
+    if let Ok(path) = orbe_geom::env::var("STEP_BENCH_FIXTURE").ok_or(()) {
         std::fs::write(path, &text).unwrap();
     }
     let start = std::time::Instant::now();
@@ -717,7 +717,7 @@ fn benchmark_independent_step_solids() {
     let mut items: Vec<_> = ex.entities.iter().filter(|(_, e)| e.name() == "MANIFOLD_SOLID_BREP").map(|(id, _)| *id).collect();
     items.sort();
     let start = std::time::Instant::now();
-    let solids: Vec<_> = items.iter().map(|id| solidcore_step::topology::read_solid(&ex, *id, Units::default()).unwrap()).collect();
+    let solids: Vec<_> = items.iter().map(|id| orbecore_step::topology::read_solid(&ex, *id, Units::default()).unwrap()).collect();
     let read = start.elapsed();
     let start = std::time::Instant::now();
     for solid in solids {
@@ -1008,7 +1008,7 @@ fn shelled_three_quarter_tube_round_trips() {
 /// which SMLib does not take for a torus: the part came in as a mesh of its faces.
 #[test]
 fn half_tube_a_hair_off_its_torus_imports_as_a_solid() {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     use std::f64::consts::PI;
     let (major, minor) = (10.75, 1.25);
     let d = Loop2 {
@@ -1361,7 +1361,7 @@ fn a_part_smlibs_check_fails_is_reported_at_import_by_name() {
     let body = &imp.bodies[0].body;
     assert!(body.smlib_refusal().is_none(), "SMLib takes the part");
     assert_eq!((body.face_count(), body.edge_count(), body.vertex_count()), (6, 13, 9), "the block's topology as the file writes it");
-    let check = body.smlib().unwrap().check(solidcraft_smlib::CheckLevel::All).unwrap();
+    let check = body.smlib().unwrap().check(orbe_smlib::CheckLevel::All).unwrap();
     assert!(!check.is_valid(), "the check fails it");
     let summary = crate::validation::CheckFailure::of(&check).unwrap().to_string();
     let issue = imp.report.issues.iter().find(|i| i.kind == IssueKind::NeedsRepair).unwrap_or_else(|| panic!("{:?}", imp.warnings));
@@ -1378,7 +1378,7 @@ fn a_part_smlibs_check_fails_is_reported_at_import_by_name() {
     assert_eq!(clean.bodies.len(), 1, "{:?}", clean.warnings);
     let b = &clean.bodies[0].body;
     assert_eq!((b.face_count(), b.edge_count(), b.vertex_count()), (6, 13, 9), "the same topology with the edge on its face");
-    assert!(clean.bodies[0].body.smlib().unwrap().check(solidcraft_smlib::CheckLevel::All).unwrap().is_valid());
+    assert!(clean.bodies[0].body.smlib().unwrap().check(orbe_smlib::CheckLevel::All).unwrap().is_valid());
     assert!(clean.report.issues.iter().all(|i| i.kind != IssueKind::NeedsRepair), "{:?}", clean.warnings);
 }
 
@@ -1562,7 +1562,7 @@ fn checked_blocks() -> (Body, Body) {
 fn a_stopped_import_stops_in_the_check() {
     let (fails, _) = checked_blocks();
     let jobs = || vec![check_job(&fails, "Bloco", 1), check_job(&fails, "Bloco", 1)];
-    let stop = solidcraft_smlib::stop::Stop::new();
+    let stop = orbe_smlib::stop::Stop::new();
     stop.stop();
     assert!(stop.within(|| jobs().iter().all(|j| matches!(checks::check(j), checks::Outcome::Stopped))), "the check stops with the work");
     assert_eq!(ImportChecks::start(jobs(), checks::Heals::default(), 2, Some(stop)).wait(), None, "checks stopped by the caller's token say so");
@@ -3094,7 +3094,7 @@ fn glued_halves_export_as_whole_faces() {
 /// Read back, the part has its exact volume.
 #[test]
 fn rounded_slot_exports_cylinders() {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     use std::f64::consts::{FRAC_PI_2, PI};
     let outer = Loop2 {
         segs: vec![
@@ -3129,7 +3129,7 @@ fn rounded_slot_exports_cylinders() {
 /// by its surfaces saw a 60 mm part as 130 mm long), and the part reads back whole.
 #[test]
 fn ramp_cut_slot_exports_sheets_bounded_by_their_faces() {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     use std::f64::consts::{FRAC_PI_2, PI};
     let outer = Loop2 {
         segs: vec![
@@ -3200,7 +3200,7 @@ fn knot_multiplicities_are_checked_before_they_are_expanded() {
     };
     let read = |text: &str| {
         let ex = p21::parse(text).unwrap();
-        solidcore_step::read::Reader::new(&ex, Default::default()).curve(3).map(|_| ())
+        orbecore_step::read::Reader::new(&ex, Default::default()).curve(3).map(|_| ())
     };
     // These diagnostics come from the checks before expansion; wall-clock time depends on CI load.
     let error = read(&curve(1_000_000, 64)).unwrap_err();
@@ -3678,7 +3678,7 @@ fn a_surface_model_with_an_edge_of_three_faces_imports_as_one_open_body() {
     let mut uses = vec![0usize; record.edges.len()];
     for face in &record.faces {
         for l in &face.loops {
-            if let solidcore_record::brep::Loop::Edges { edges } = l {
+            if let orbecore_record::brep::Loop::Edges { edges } = l {
                 for u in edges {
                     uses[u.edge as usize] += 1;
                 }
@@ -3755,7 +3755,7 @@ fn step_conformance_parts_read_back_their_exact_shape() {
         assert_eq!(added, Some(seams), "{name}: {:?}", imp.warnings);
         assert_eq!(imp.bodies.len(), bodies, "{name}");
         let (mut v, mut n) = (0.0, 0);
-        let mut b = solidcraft_geom::Aabb3::EMPTY;
+        let mut b = orbe_geom::Aabb3::EMPTY;
         for body in &imp.bodies {
             let m = measure(&body.body).unwrap_or_else(|e| panic!("{name}: {e}"));
             v += m.volume;
@@ -3960,12 +3960,12 @@ fn a_closed_spline_wall_with_a_curved_seam_keeps_all_faces() {
         assert_eq!(m.faces, 3);
         assert!(rel(m.volume, 100.0 * std::f64::consts::PI) < 1e-6, "{}", m.volume);
         assert_periodic_trim_domains_and_seams(&imp.bodies[0].body);
-        let check = imp.bodies[0].body.smlib().unwrap().check(solidcraft_smlib::CheckLevel::All).unwrap();
+        let check = imp.bodies[0].body.smlib().unwrap().check(orbe_smlib::CheckLevel::All).unwrap();
         assert!(check.is_valid(), "start {start}: {check}");
     }
 }
 
-/// The last wall of a circle of radius 5 swept along a 3D spline, as SolidCraft exports it, with its
+/// The last wall of a circle of radius 5 swept along a 3D spline, as OrbeCad exports it, with its
 /// two caps (#21379; `tests/step-regressions/swept_tube_last_wall.step`). The wall is a spline closed
 /// round u whose seam edge is its first control column, on the knots' start. The seam, a nearly
 /// straight rational cubic, was read as a circle 8.6 km in radius lying about 4 µm off the wall, so
@@ -3991,13 +3991,13 @@ fn a_swept_tube_wall_with_its_seam_on_the_knots_start_reads_whole() {
         .faces
         .iter()
         .filter_map(|face| {
-            let domain = solidcraft_geom::brep::eval::SurfaceEval::new(face.nurbs.as_ref().unwrap_or(&face.surface)).unwrap().domain();
+            let domain = orbe_geom::brep::eval::SurfaceEval::new(face.nurbs.as_ref().unwrap_or(&face.surface)).unwrap().domain();
             domain.period[0].map(|period| (domain.range[0], period))
         })
         .collect();
     assert_eq!(ranges, vec![(Some((0.0, 1.0)), 1.0)]);
     assert_periodic_trim_domains_and_seams(&imp.bodies[0].body);
-    let check = imp.bodies[0].body.smlib().unwrap().check(solidcraft_smlib::CheckLevel::All).unwrap();
+    let check = imp.bodies[0].body.smlib().unwrap().check(orbe_smlib::CheckLevel::All).unwrap();
     assert!(check.is_valid(), "{check}");
 }
 
@@ -4005,7 +4005,7 @@ fn a_swept_tube_wall_with_its_seam_on_the_knots_start_reads_whole() {
 /// trim, including between samples. Seam uses share an edge and its vertices, run oppositely,
 /// and lie on opposite sides of the surface's base period.
 fn assert_periodic_trim_domains_and_seams(body: &Body) {
-    use solidcore_record::brep::{Curve2, Loop};
+    use orbecore_record::brep::{Curve2, Loop};
 
     let controls = |pc: &Curve2| -> Vec<[f64; 2]> {
         match pc {
@@ -4022,7 +4022,7 @@ fn assert_periodic_trim_domains_and_seams(body: &Body) {
     let record = body.record();
     let mut seams = 0;
     for (fi, face) in record.faces.iter().enumerate() {
-        let domain = solidcraft_geom::brep::eval::SurfaceEval::new(face.nurbs.as_ref().unwrap_or(&face.surface)).unwrap().domain();
+        let domain = orbe_geom::brep::eval::SurfaceEval::new(face.nurbs.as_ref().unwrap_or(&face.surface)).unwrap().domain();
         for l in &face.loops {
             let Loop::Edges { edges } = l else { continue };
             for u in edges {
@@ -4048,7 +4048,7 @@ fn assert_periodic_trim_domains_and_seams(body: &Body) {
             if a.face as usize != fi || b.face as usize != fi {
                 continue;
             }
-            let use_at = |r: &solidcore_record::brep::EdgeUseRef| {
+            let use_at = |r: &orbecore_record::brep::EdgeUseRef| {
                 let Loop::Edges { edges } = &face.loops[r.r#loop as usize] else { panic!("a seam use must be on an edge loop") };
                 &edges[r.position as usize]
             };
@@ -4073,11 +4073,11 @@ fn assert_periodic_trim_domains_and_seams(body: &Body) {
     assert!(seams > 0, "the closed spline wall must have a seam edge");
 }
 
-/// The volume of the one solid `solidcore_step::topology` reads from `text` into schema 4,
+/// The volume of the one solid `orbecore_step::topology` reads from `text` into schema 4,
 /// measured as the body of that record.
 pub(super) fn schema_4_volume(text: &str) -> f64 {
-    let ex = solidcore_step::p21::parse(text).unwrap();
-    let r = solidcore_step::topology::read_solids_with(&ex, &solidcraft_smlib::pcurves::SmlibImportTrims);
+    let ex = orbecore_step::p21::parse(text).unwrap();
+    let r = orbecore_step::topology::read_solids_with(&ex, &orbe_smlib::pcurves::SmlibImportTrims);
     assert!(r.failures.is_empty() && r.solids.len() == 1, "{:?}", r.failures);
     measure(&Body::from_record(r.solids[0].brep.clone()).unwrap()).unwrap().volume
 }
@@ -4102,7 +4102,7 @@ fn step_conformance_parts_read_into_smlib() {
     ];
     for (name, volume, faces) in parts {
         let text = std::fs::read_to_string(dir.join(format!("{name}.step"))).unwrap();
-        let ex = solidcore_step::p21::parse(&text).unwrap();
+        let ex = orbecore_step::p21::parse(&text).unwrap();
         // The file's one representation context, as the import reads it.
         let ctx = ex.entities.iter().find(|(_, e)| e.record("GLOBAL_UNIT_ASSIGNED_CONTEXT").is_some()).map(|(id, _)| *id);
         let units = context_units(&ex, ctx, &mut HashMap::new());
@@ -4415,13 +4415,13 @@ fn a_file_whose_only_face_cannot_be_made_names_it_and_how_far_off() {
     assert!(err.contains("only face, #15") && err.contains("1.5") && err.contains("off the face's surface"), "{err}");
 }
 
-/// solidcore's step-brep read this Discord fillet operand (a reported part, its fillet the
-/// subject of #2595) as one closed solid; SolidCraft's reader does too, its spline faces trimmed
+/// orbecore's step-brep read this Discord fillet operand (a reported part, its fillet the
+/// subject of #2595) as one closed solid; OrbeCad's reader does too, its spline faces trimmed
 /// by SMLib. Ported from step-brep's `tests/discord_fillet.rs`, with its fixture, now
-/// solidcore-step's.
+/// orbecore-step's.
 #[test]
 fn discord_fillet_operand_reads_as_one_closed_solid() {
-    let text = include_str!("../../../../solidcore/crates/solidcore-step/tests/fixtures/discord-2026-10-30-fillet.step");
+    let text = include_str!("../../../../orbecore/crates/orbecore-step/tests/fixtures/discord-2026-10-30-fillet.step");
     let imp = step_import(text).unwrap();
     assert_eq!(imp.bodies.len(), 1, "{:?}", imp.warnings);
     let b = &imp.bodies[0];
@@ -4474,10 +4474,10 @@ fn a_face_no_shell_lists_is_a_one_face_sheet() {
 /// out and the import's warning says which: "face #1202".
 #[test]
 fn a_face_smlib_refuses_by_its_index_is_named_as_the_files_face() {
-    let msg = "SMLib: solidcore: flat arrays: face 2: a NURBS form that is not its analytic surface";
+    let msg = "SMLib: orbecore: flat arrays: face 2: a NURBS form that is not its analytic surface";
     let named = super::parallel::name_record_face(msg, &[15, 20, 1202]);
     assert_eq!(named, format!("face #1202: {msg}"));
-    assert_eq!(solidcore_step::topology::named_face(&named), Some(1202));
+    assert_eq!(orbecore_step::topology::named_face(&named), Some(1202));
     // An index past the record's faces, or no index, leaves the message as it is.
     assert_eq!(super::parallel::name_record_face(msg, &[15]), msg);
     assert_eq!(super::parallel::name_record_face("SMLib: no face here", &[15]), "SMLib: no face here");
@@ -4513,7 +4513,7 @@ fn a_refused_solid_comes_in_as_a_surface_body_of_the_faces_that_read() {
         .shells
         .iter()
         .flat_map(|s| match s {
-            solidcore_record::brep::Shell::Faces { faces, .. } => faces.iter().filter(|f| f.face as usize == bottom).map(|f| f.forward).collect(),
+            orbecore_record::brep::Shell::Faces { faces, .. } => faces.iter().filter(|f| f.face as usize == bottom).map(|f| f.forward).collect(),
             _ => Vec::new(),
         })
         .collect();
@@ -4727,7 +4727,7 @@ fn a_round_face_off_its_frames_quarter_lines_is_formed_within_one_turn() {
         let b = &imp.bodies[0];
         assert!(b.closed && b.refused.is_none(), "{start} {sweep}: {:?} {:?}", b.refused, imp.warnings);
         let wall = b.face_origin.iter().position(|f| *f == 53).unwrap();
-        let Some(solidcore_record::brep::Surface::RationalSpline { u_knots, .. }) = &b.body.record().faces[wall].nurbs else {
+        let Some(orbecore_record::brep::Surface::RationalSpline { u_knots, .. }) = &b.body.record().faces[wall].nurbs else {
             panic!("the wall's form")
         };
         assert!(u_knots[u_knots.len() - 1] - u_knots[0] <= 4.0, "{start}: the wall's form spans {u_knots:?}");
@@ -4843,7 +4843,7 @@ fn a_balls_halves_with_seams_off_each_others_quarter_lines_each_form_within_one_
         let meshed = b.body.faces(0.005).unwrap();
         for half in [56, 66] {
             let fi = b.face_origin.iter().position(|f| *f == half).unwrap();
-            let Some(solidcore_record::brep::Surface::RationalSpline { u_knots, .. }) = &b.body.record().faces[fi].nurbs else {
+            let Some(orbecore_record::brep::Surface::RationalSpline { u_knots, .. }) = &b.body.record().faces[fi].nurbs else {
                 panic!("the half's form")
             };
             assert!(u_knots[u_knots.len() - 1] - u_knots[0] <= 4.0, "{lower_first}: face #{half}'s form spans {u_knots:?}");
@@ -5082,7 +5082,7 @@ fn a_torus_face_round_most_of_its_tube_is_formed_within_one_turn_of_it() {
         assert!(b.closed && b.refused.is_none(), "{tube:?}: {:?} {:?}", b.refused, imp.warnings);
         let face = b.face_origin.iter().position(|f| *f == 53).unwrap();
         let record = b.body.record();
-        let Some(solidcore_record::brep::Surface::RationalSpline { v_knots, .. }) = &record.faces[face].nurbs else { panic!("the tube's form") };
+        let Some(orbecore_record::brep::Surface::RationalSpline { v_knots, .. }) = &record.faces[face].nurbs else { panic!("the tube's form") };
         assert!(v_knots[v_knots.len() - 1] - v_knots[0] <= 4.0, "{tube:?}: the tube's form spans {v_knots:?}");
         let m = measure(&b.body).unwrap();
         let (volume, area) = match tube {
@@ -5478,7 +5478,7 @@ fn an_unknown_ap242_edition_is_read_with_a_warning() {
     let body = box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap();
     let ours = step_export(&[&body], "edition").unwrap();
     let edition_1 = "{ 1 0 10303 442 1 1 4 }";
-    assert!(ours.contains(edition_1), "SolidCraft writes an AP242 identifier");
+    assert!(ours.contains(edition_1), "OrbeCad writes an AP242 identifier");
     for (id, warned) in [(edition_1, false), ("{ 1 0 10303 442 7 1 4 }", false), ("{ 1 0 10303 442 9 1 4 }", true)] {
         let imp = step_import(&ours.replace(edition_1, id)).unwrap();
         assert_eq!(imp.bodies.len(), 1, "{id}: {:?}", imp.warnings);
@@ -5516,7 +5516,7 @@ fn a_solid_with_edges_shorter_than_the_stated_tolerance_is_read_at_its_own() {
     assert_eq!(imp.warnings, [note]);
     let body = &imp.bodies[0].body;
     assert_eq!(body.record().tolerance, 1e-3);
-    let report = body.smlib().unwrap().check(solidcraft_smlib::CheckLevel::All).unwrap();
+    let report = body.smlib().unwrap().check(orbe_smlib::CheckLevel::All).unwrap();
     assert!(report.is_valid(), "{report}");
     let m = measure(body).unwrap();
     assert!(rel(m.volume, 0.4) < 1e-9, "volume {}", m.volume);
@@ -5534,8 +5534,8 @@ fn a_solid_with_edges_shorter_than_the_stated_tolerance_is_read_at_its_own() {
 /// A closed polyhedron record from its corners and its faces (cycles of corner indices,
 /// counter-clockwise seen from outside): planar faces, straight edges and pcurves, every edge
 /// and vertex at `tol` and the body at a fiftieth of it.
-fn polyhedron_record(corners: &[[f64; 3]], cycles: &[&[usize]], tol: f64) -> solidcore_record::brep::Brep {
-    use solidcore_record::brep::{Curve, Curve2, Edge, EdgeUseRef, Face, Loop, OrientedEdge, OrientedFace, Region, Shell, Surface, Vertex};
+fn polyhedron_record(corners: &[[f64; 3]], cycles: &[&[usize]], tol: f64) -> orbecore_record::brep::Brep {
+    use orbecore_record::brep::{Curve, Curve2, Edge, EdgeUseRef, Face, Loop, OrientedEdge, OrientedFace, Region, Shell, Surface, Vertex};
     let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
     let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let cross = |a: [f64; 3], b: [f64; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -5603,8 +5603,8 @@ fn polyhedron_record(corners: &[[f64; 3]], cycles: &[&[usize]], tol: f64) -> sol
             Edge { nurbs: None, curve: Curve::Line { start: corners[s], end: corners[t] }, interval: [0.0, 1.0], vertices: vs, tolerance: tol, uses }
         })
         .collect();
-    solidcore_record::brep::Brep {
-        version: solidcore_record::brep::VERSION,
+    orbecore_record::brep::Brep {
+        version: orbecore_record::brep::VERSION,
         tolerance: tol / 50.0,
         regions: vec![Region { shells: vec![0], void: false }, Region { shells: vec![0], void: false }],
         shells: vec![Shell::Faces { faces: (0..cycles.len() as u32).map(|face| OrientedFace { face, forward: true }).collect(), wires: vec![] }],
@@ -5716,8 +5716,8 @@ fn an_imported_part_whose_check_fails_is_healed_where_it_is_read() {
     assert_eq!(kept, [100, 101, 103, 104, 105, 106, 107]);
     // each face keeps its own file face: it lies on that face's plane (the heal moves no
     // surface; the two tops are parallel planes 3e-4 apart, so a swap is caught)
-    let plane = |f: &solidcore_record::brep::Face| match f.surface {
-        solidcore_record::brep::Surface::Plane { origin, u_axis, v_axis } => {
+    let plane = |f: &orbecore_record::brep::Face| match f.surface {
+        orbecore_record::brep::Surface::Plane { origin, u_axis, v_axis } => {
             let n = [
                 u_axis[1] * v_axis[2] - u_axis[2] * v_axis[1],
                 u_axis[2] * v_axis[0] - u_axis[0] * v_axis[2],
@@ -5841,7 +5841,7 @@ fn a_scaled_instance_that_fails_as_placed_heals_nothing() {
     assert_eq!(issues.len(), 1, "{issues:?}");
 }
 
-/// #17689: a heal is stopped by the token over the import's work (solidcore-ops' calls run under
+/// #17689: a heal is stopped by the token over the import's work (orbecore-ops' calls run under
 /// it), and a stopped heal changes nothing: the part stays as read, and the import's checks,
 /// stopped, heal nothing and say they were stopped. Repair stops with it too.
 #[test]
@@ -5850,7 +5850,7 @@ fn a_stopped_heal_changes_nothing() {
     let hair = hair_step_body(3e-4, 1e-3);
     let source = hair.record().clone();
     assert!(crate::validation::failing_check(&hair).unwrap().is_some());
-    let stop = solidcraft_smlib::stop::Stop::new();
+    let stop = orbe_smlib::stop::Stop::new();
     stop.stop();
     assert_eq!(stop.within(|| crate::heal_tolerance_defects(&hair)).err(), Some(KernelError::Heal(crate::HealFailure::Stopped)));
     let part = Part { closed: true, file_faces: 8, face_origin: (0..8).collect(), refused: None, split_edges: 0, body: hair.clone() };
@@ -5931,7 +5931,7 @@ fn hair_step_with_a_lifted_corner() -> Body {
 #[test]
 fn the_heal_of_an_imported_part_reuses_the_imports_check_of_it() {
     const TEST: &str = "step_in::tests::the_heal_of_an_imported_part_reuses_the_imports_check_of_it";
-    const CHILD: &str = "SOLIDCRAFT_KERNEL_HEAL_REUSE_CHILD";
+    const CHILD: &str = "ORBE_KERNEL_HEAL_REUSE_CHILD";
     if std::env::var_os("NEXTEST_EXECUTION_MODE").is_none() && std::env::var_os(CHILD).is_none() {
         let output = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", TEST, "--nocapture", "--test-threads=1"])
@@ -5963,12 +5963,12 @@ fn the_heal_of_an_imported_part_reuses_the_imports_check_of_it() {
     // keeps the part as it was.
     assert!(crate::tolerance_heal::heal_given_check(&part, Some(left)).unwrap().is_none());
 
-    solidcraft_profile::set_enabled(true);
+    orbe_profile::set_enabled(true);
     for workers in [1, 2] {
-        let mark = solidcraft_profile::mark();
+        let mark = orbe_profile::mark();
         let (issues, heals) = heal_run(&part, &[IDENTITY], workers);
         let rep = mark.report();
-        let checks = rep.rows.iter().filter(|r| r.category == "solidcore" && r.name == "check").map(|r| r.count).sum::<u64>();
+        let checks = rep.rows.iter().filter(|r| r.category == "orbecore" && r.name == "check").map(|r| r.count).sum::<u64>();
         assert_eq!(checks, 2, "{workers} workers: the import's check of the part and the heal's of the healed part");
         assert_eq!(heals.expect("healed").body(0).expect("the instance is healed").body.record(), body.record());
         let kinds: Vec<IssueKind> = issues.iter().map(|i| i.kind).collect();
@@ -6032,7 +6032,7 @@ fn the_instance_a_part_is_read_at_never_decides_its_heal() {
 fn a_stopped_heal_at_a_stretched_placement_stops_the_import() {
     let stretch: M4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 3.0, 0.0], [100.0, 0.0, 0.0, 1.0]];
     let ring = torus(Vec3::new(0.0, 0.0, 0.0), 10.0, 2.0).unwrap();
-    let stop = solidcraft_smlib::stop::Stop::new();
+    let stop = orbe_smlib::stop::Stop::new();
     stop.stop();
     for part in [ring, hair_step_body(3e-4, 1e-3)] {
         let (jobs, heals) = part_jobs(&part, &[stretch]);
@@ -6166,7 +6166,7 @@ fn a_token_stopped_after_the_heals_stops_the_run() {
     let hair = hair_step_body(3e-4, 1e-3);
     let (jobs, heals) = part_jobs(&hair, &[IDENTITY]);
     let outcomes = || vec![checks::Outcome::CouldNotRun("SMLib's check could not run".into())];
-    let stop = solidcraft_smlib::stop::Stop::new();
+    let stop = orbe_smlib::stop::Stop::new();
     stop.stop();
     let run = stop.within(|| ImportChecks::ran(&jobs, outcomes(), &heals));
     assert!(run.stopped());
@@ -6198,7 +6198,7 @@ fn a_heal_stopped_with_one_worker_fails_the_import_uncached() {
     };
     let cached = |key: (u64, usize)| RECENT.lock().unwrap().iter().any(|r| r.key == key && r.import.strong_count() > 0);
     let (key, read) = reading("stopped heal, one worker");
-    let stop = solidcraft_smlib::stop::Stop::new();
+    let stop = orbe_smlib::stop::Stop::new();
     stop.stop();
     let err = stop.within(|| read.finish_shared()).expect_err("the stopped heal stops the import");
     assert!(err.to_string().contains("cancelled"), "{err}");

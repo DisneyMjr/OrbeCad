@@ -129,7 +129,7 @@ fn the_card_sits_at_the_bottom_of_the_free_part() {
     }
     assert!((centre.rect.center().x - free.center().x).abs() < 0.5, "centred: {:?}", centre.rect);
     assert!((corner.rect.width() - WIDTH).abs() < 0.5 && (corner.rect.right() - free.right()).abs() < 0.5, "in the corner: {:?}", corner.rect);
-    assert!(solidcraft_ui_registry::handle_at("toast:test:close").is_some(), "the × publishes its handle");
+    assert!(orbe_ui_registry::handle_at("toast:test:close").is_some(), "the × publishes its handle");
 }
 
 #[test]
@@ -213,15 +213,15 @@ fn compact_notice_is_bottom_centred_polite_and_its_link_is_keyboard_reachable() 
 #[test]
 fn compact_notice_link_uses_readable_main_ramp_ink_in_both_themes() {
     for t in [Tokens::light(), Tokens::dark()] {
-        let ink = solidcraft_theme::TabAccent::for_ramp(&t, solidcraft_theme::AccentRamp::Main).ink;
-        assert!(solidcraft_theme::contrast_ratio(ink, t.panel) >= 4.5);
+        let ink = orbe_theme::TabAccent::for_ramp(&t, orbe_theme::AccentRamp::Main).ink;
+        assert!(orbe_theme::contrast_ratio(ink, t.panel) >= 4.5);
     }
 }
 
 #[test]
 fn compact_notice_measurement_matches_painted_bounds_in_both_themes_and_narrow_spaces() {
     for t in [Tokens::light(), Tokens::dark()] {
-        let _theme = solidcraft_theme::scoped_tokens(t);
+        let _theme = orbe_theme::scoped_tokens(t);
         let ctx = context();
         for width in [80.0, 160.0, 700.0] {
             let free = Rect::from_min_size(pos2(50.0, 40.0), vec2(width, 500.0));

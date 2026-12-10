@@ -9,7 +9,7 @@
 //! about the component's origin. Occurrences of one part (a reused component, #19468) write its
 //! mesh once and their body nodes all point at it, since the mesh is in the component's frame.
 //! Without `hierarchy`, every body is a node of the root in world coordinates under its world
-//! name, as SolidCraft 0.40 wrote it.
+//! name, as OrbeCad 0.40 wrote it.
 //!
 //! A look that is not opaque is alpha blended (#5296). Glass a render setup gives a body is
 //! written with glTF's transmission, IOR and volume extensions, and dispersion and a thin film
@@ -19,9 +19,9 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
-use solidcraft_doc::render_optics::{OpticalBoundary, OpticalMaterial};
-use solidcraft_doc::{Document, Mat, ModelState};
-use solidcraft_geom::Mesh;
+use orbe_doc::render_optics::{OpticalBoundary, OpticalMaterial};
+use orbe_doc::{Document, Mat, ModelState};
+use orbe_geom::Mesh;
 
 use crate::{IoError, MeshQuality, Result, display_mesh_at, selected};
 
@@ -75,7 +75,7 @@ pub(crate) struct GlbGlass {
 
 impl GlbMaterial {
     /// The material of a look, its opacity written as alpha blending.
-    fn of_look(look: &solidcraft_doc::appearance::Look) -> GlbMaterial {
+    fn of_look(look: &orbe_doc::appearance::Look) -> GlbMaterial {
         let (metallic, roughness, ior) =
             look.pbr.map_or((PLAIN_METALLIC, PLAIN_ROUGHNESS, DEFAULT_IOR), |p| (p.metallic(), p.roughness(), p.dielectric_ior()));
         GlbMaterial { name: look.name.clone(), color: look.color, metallic, roughness, ior, alpha: unit(look.opacity), glass: None }
@@ -121,7 +121,7 @@ impl GlbMaterial {
     fn json(&self) -> Value {
         let [r, g, b] = match &self.glass {
             Some(glass) => glass.tint.map(unit),
-            None => self.color.map(solidcraft_color::srgb::decode8),
+            None => self.color.map(orbe_color::srgb::decode8),
         };
         let mut m = json!({
             "name": self.name,
@@ -174,7 +174,7 @@ impl GlbMaterial {
 /// A closed body's thickness for glTF's volume: the smallest side of its mesh's bounding box (0
 /// when it has no points), which a viewer without the geometry uses to darken light through it.
 fn thickness(mesh: &Mesh) -> f64 {
-    let b = solidcraft_geom::MeshGeom::bounds(mesh);
+    let b = orbe_geom::MeshGeom::bounds(mesh);
     let side = (b.max.x - b.min.x).min(b.max.y - b.min.y).min(b.max.z - b.min.z);
     if side.is_finite() { side.max(0.0) } else { 0.0 }
 }
@@ -217,14 +217,14 @@ impl Tree {
     /// not made yet) and its world transform. `None` when the path no longer exists or an
     /// occurrence on it is not a rigid placement, so its bodies are written in the world.
     fn node(&mut self, doc: &Document, path: &[u64]) -> Option<(usize, Mat)> {
-        if path.is_empty() || path.len() > solidcraft_doc::MAX_PLACEMENT_DEPTH + 1 {
+        if path.is_empty() || path.len() > orbe_doc::MAX_PLACEMENT_DEPTH + 1 {
             return None;
         }
         if let Some(found) = self.by_path.get(path) {
             return Some(*found);
         }
         let (parent, above, component) = match path.split_last() {
-            Some((_, [])) => (None, solidcraft_doc::IDENTITY, 0),
+            Some((_, [])) => (None, orbe_doc::IDENTITY, 0),
             Some((_, before)) => {
                 let (node, m) = self.node(doc, before)?;
                 (Some(node), m, doc.path_placement(before)?.0)
@@ -233,10 +233,10 @@ impl Tree {
         };
         let id = *path.last()?;
         let o = doc.occurrences.iter().find(|o| o.id == id && o.parent == component)?;
-        if !solidcraft_doc::is_placement(&o.transform) {
+        if !orbe_doc::is_placement(&o.transform) {
             return None;
         }
-        let m = solidcraft_doc::mat_mul(&above, &o.transform);
+        let m = orbe_doc::mat_mul(&above, &o.transform);
         self.nodes.push(GlbNode { name: o.name.clone(), parent, matrix: o.transform });
         let found = (self.nodes.len() - 1, m);
         self.by_path.insert(path.to_vec(), found);
@@ -247,10 +247,10 @@ impl Tree {
 /// `mesh` moved by `m` (an inverse placement: a rotation and a translation), its normals turned.
 fn moved(mut mesh: Mesh, m: &Mat) -> Mesh {
     for p in &mut mesh.positions {
-        *p = solidcraft_doc::apply_point(m, *p);
+        *p = orbe_doc::apply_point(m, *p);
     }
     for n in &mut mesh.normals {
-        *n = solidcraft_doc::apply_vector(m, *n);
+        *n = orbe_doc::apply_vector(m, *n);
     }
     mesh
 }
@@ -292,9 +292,9 @@ fn export_glb_with_mesh(
     bodies: &[String],
     name: &str,
     opts: &GlbOptions,
-    mut mesh_at: impl FnMut(&solidcraft_kernel::Body, MeshQuality) -> Result<Mesh>,
+    mut mesh_at: impl FnMut(&orbe_kernel::Body, MeshQuality) -> Result<Mesh>,
 ) -> Result<Vec<u8>> {
-    let _span = solidcraft_profile::span("io", "export_glb");
+    let _span = orbe_profile::span("io", "export_glb");
     let sel = selected(world, bodies)?;
     // Each placed body's definition, owner and occurrence path, by its world name.
     let frames: BTreeMap<_, _> = if !opts.hierarchy || doc.occurrences.is_empty() {
@@ -329,7 +329,7 @@ fn export_glb_with_mesh(
         let placed = frames
             .get(&b.name)
             .and_then(|(_, _, path)| tree.node(doc, path))
-            .and_then(|(node, m)| solidcraft_doc::mat_inverse(&m).map(|inv| (node, inv)));
+            .and_then(|(node, m)| orbe_doc::mat_inverse(&m).map(|inv| (node, inv)));
         let (body_name, mesh, parent, source_id) = match placed {
             Some((node, inv)) => {
                 let source = frames
@@ -340,7 +340,7 @@ fn export_glb_with_mesh(
                         b.source_key() != 0
                             && source.geometry_key() == Some(b.source_key())
                             && source.definition_name() == b.definition_name()
-                            && doc.model_body_offset(source).is_none_or(solidcraft_doc::is_placement)
+                            && doc.model_body_offset(source).is_none_or(orbe_doc::is_placement)
                     });
                 let mesh = match source {
                     Some((id, source)) => match canonical.get(&id).and_then(|&first| out.get(first)) {
@@ -647,7 +647,7 @@ pub(crate) fn glb(name: &str, tree: &[GlbNode], bodies: &[GlbBody], materials: &
     let root = json!({"name": name, "children": children[0], "rotation": [-half, 0.0, 0.0, half], "scale": [0.001, 0.001, 0.001]});
     nodes.insert(0, root);
     let mut gltf = json!({
-        "asset": {"version": "2.0", "generator": concat!("SolidCraft ", env!("CARGO_PKG_VERSION"))},
+        "asset": {"version": "2.0", "generator": concat!("OrbeCad ", env!("CARGO_PKG_VERSION"))},
         "scene": 0,
         "scenes": [{"name": name, "nodes": [0]}],
         "nodes": nodes,

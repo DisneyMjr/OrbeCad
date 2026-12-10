@@ -1,6 +1,6 @@
 [package]
-name = "solidcraft-sketch"
-description = "SolidCraft sketches: points, curves, geometric constraints and dimensions, the constraint solver, and profile detection"
+name = "orbe-sketch"
+description = "OrbeCad sketches: points, curves, geometric constraints and dimensions, the constraint solver, and profile detection"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,10 +19,10 @@ name = "solve_profile"
 required-features = ["solver-profiling"]
 
 [dependencies]
-solidcore-record = { workspace = true }
-solidcraft-kernel = { workspace = true }
+orbecore-record = { workspace = true }
+orbe-kernel = { workspace = true }
 harfrust = "0.12"
-solidcraft-geom = { workspace = true }
+orbe-geom = { workspace = true }
 serde = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }

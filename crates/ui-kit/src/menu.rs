@@ -4,7 +4,7 @@ use crate::{Container, Icon, Surface};
 use egui::{Color32, FontId, Rect, Response, Sense, Stroke, TextureId, Ui, pos2, vec2};
 use serde::Serialize;
 use serde_json::Value;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 use std::sync::Arc;
 
 /// The picture on an [`Item`]: a name in the kit's icon set, or a host's own picture. An item
@@ -109,7 +109,7 @@ const KEY_ROOM: f32 = 0.5;
 
 /// Lays out the note on the right of a menu row, elided to `room` points.
 fn laid_out_key(painter: &egui::Painter, text: &str, room: f32, t: &Tokens) -> Arc<egui::Galley> {
-    let mut job = egui::text::LayoutJob::simple(solidcraft_ui_text::tr_label(text).to_string(), FontId::monospace(t.font_small), t.text_dim, room);
+    let mut job = egui::text::LayoutJob::simple(orbe_ui_text::tr_label(text).to_string(), FontId::monospace(t.font_small), t.text_dim, room);
     job.wrap.max_rows = 1;
     job.wrap.break_anywhere = true;
     job.wrap.overflow_character = Some('\u{2026}');
@@ -207,7 +207,7 @@ impl Menu {
     pub fn separator_stroke(t: &Tokens) -> Stroke {
         let stroke = t.tertiary_border(t.dialog_rule);
         let visible = |c: Color32| {
-            solidcraft_theme::contrast_ratio(solidcraft_theme::composite(c, t.dialog_body), t.dialog_body) >= Self::SEPARATOR_MIN_CONTRAST
+            orbe_theme::contrast_ratio(orbe_theme::composite(c, t.dialog_body), t.dialog_body) >= Self::SEPARATOR_MIN_CONTRAST
         };
         if stroke.width <= 0.0 || stroke.color == Color32::TRANSPARENT || visible(stroke.color) {
             return stroke;
@@ -421,7 +421,7 @@ impl Menu {
         let t = Tokens::get();
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), t.space_24), Sense::hover());
         let mut job = egui::text::LayoutJob::simple_singleline(
-            solidcraft_ui_text::tr_label(label).to_uppercase(),
+            orbe_ui_text::tr_label(label).to_uppercase(),
             crate::type_face::semibold(t.font_small),
             t.form_dim,
         );
@@ -534,7 +534,7 @@ impl<'a> MenuItem<'a> {
         // width would make a flipped submenu cover its parent and consume the opening click.
         let width = if ui.is_sizing_pass() {
             let label = ui.painter().layout_no_wrap(
-                solidcraft_ui_text::tr_command(self.id, self.label).to_string(),
+                orbe_ui_text::tr_command(self.id, self.label).to_string(),
                 FontId::proportional(t.font_label),
                 t.form_ink,
             );
@@ -593,7 +593,7 @@ impl<'a> MenuItem<'a> {
                 plain => plain.paint_plain(&painter, icon, 1.0),
             }
         }
-        let label = solidcraft_ui_text::tr_command(self.id, self.label);
+        let label = orbe_ui_text::tr_command(self.id, self.label);
         let mut right = r.right() - t.space_8 - trailing;
         if self.submenu {
             let c = pos2(right - t.space_4, r.center().y);
@@ -616,7 +616,7 @@ impl<'a> MenuItem<'a> {
             // laid out with no width at all: a long name grew leftwards over the row's label
             // (#17302). Cap it to a share of the row and elide what does not fit.
             let room = (r.width() * KEY_ROOM).max(0.0);
-            let whole = solidcraft_ui_text::tr_label(self.shortcut).to_string();
+            let whole = orbe_ui_text::tr_label(self.shortcut).to_string();
             let untruncated = painter.layout_no_wrap(whole.clone(), FontId::monospace(t.font_small), dim);
             let fits = untruncated.size().x <= room + 0.5;
             let key = if fits { untruncated } else { laid_out_key(&painter, self.shortcut, room, &t) };
@@ -637,7 +637,7 @@ impl<'a> MenuItem<'a> {
         let galley = painter.layout_job(job);
         painter.galley(pos2(left, r.center().y - galley.size().y / 2.0), galley, ink);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
-        solidcraft_ui_registry::publish_target(&format!("menu:{}", self.id), r);
+        orbe_ui_registry::publish_target(&format!("menu:{}", self.id), r);
         if enabled && response.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
@@ -730,7 +730,7 @@ fn scroll_bar(ui: &mut Ui, id: egui::Id, up: bool, active: bool) -> Response {
     ui.painter().add(egui::Shape::line(vec![c + vec2(-w, -h / 2.0), c + vec2(0.0, h / 2.0), c + vec2(w, -h / 2.0)], Stroke::new(1.5, ink)));
     let label = if up { "Scroll up" } else { "Scroll down" };
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, active, label));
-    solidcraft_ui_registry::publish_target(&format!("menu:scroll_{}", if up { "up" } else { "down" }), r);
+    orbe_ui_registry::publish_target(&format!("menu:scroll_{}", if up { "up" } else { "down" }), r);
     if active && response.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -777,7 +777,7 @@ pub struct WorkspaceStyle {
     pub slug: &'static str,
     pub description: &'static str,
     pub tabs: Option<&'static str>,
-    pub ramp: Option<solidcraft_theme::AccentRamp>,
+    pub ramp: Option<orbe_theme::AccentRamp>,
 }
 
 /// The host's workspace menu: its entries, how each is shown (an entry without a style is not
@@ -797,8 +797,8 @@ pub fn workspace_menu(ui: &mut egui::Ui, menu: &WorkspaceMenu<'_>, key_row: Opti
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.add_space(t.space_4);
         ui.label(
-            egui::RichText::new(solidcraft_ui_text::tr("ui.ribbon_workspace").to_uppercase())
-                .size(solidcraft_theme::Tokens::get().font_small)
+            egui::RichText::new(orbe_ui_text::tr("ui.ribbon_workspace").to_uppercase())
+                .size(orbe_theme::Tokens::get().font_small)
                 .semibold()
                 .color(t.text_dim),
         );
@@ -810,7 +810,7 @@ pub fn workspace_menu(ui: &mut egui::Ui, menu: &WorkspaceMenu<'_>, key_row: Opti
                 let current = item.shortcut == "current";
                 let (accent, soft) = match ramp.filter(|_| !planned) {
                     Some(ramp) => {
-                        let accent = solidcraft_theme::TabAccent::for_ramp(&t, ramp);
+                        let accent = orbe_theme::TabAccent::for_ramp(&t, ramp);
                         (accent.color, accent.soft)
                     }
                     None => {
@@ -823,7 +823,7 @@ pub fn workspace_menu(ui: &mut egui::Ui, menu: &WorkspaceMenu<'_>, key_row: Opti
                     if item.enabled { Sense::click() } else { Sense::hover() },
                 );
                 for handle in [format!("menu:{}", item.id), format!("workspace:menu:{slug}")] {
-                    solidcraft_ui_registry::publish_target(&handle, r);
+                    orbe_ui_registry::publish_target(&handle, r);
                 }
                 if current || (item.enabled && (resp.hovered() || key_row == Some(k))) {
                     ui.painter().rect_filled(r, t.control_radius.saturating_sub(1), soft);
@@ -844,11 +844,11 @@ pub fn workspace_menu(ui: &mut egui::Ui, menu: &WorkspaceMenu<'_>, key_row: Opti
                     icon.paint_plain(ui.painter(), tile.shrink(t.space_6 + 1.0), opacity);
                 }
                 let text = if item.enabled { t.text } else { t.text_dim };
-                let name = solidcraft_ui_text::tr_command(&item.id, &item.label);
+                let name = orbe_ui_text::tr_command(&item.id, &item.label);
                 let x = r.left() + 74.0;
                 let y = r.top() + 17.0;
                 let galley =
-                    egui::WidgetText::from(egui::RichText::new(name).semibold().size(solidcraft_theme::Tokens::get().font_heading).color(text))
+                    egui::WidgetText::from(egui::RichText::new(name).semibold().size(orbe_theme::Tokens::get().font_heading).color(text))
                         .into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Button);
                 let badge_x = x + galley.size().x + 9.0;
                 let origin = pos2(x, y - galley.size().y / 2.0);
@@ -866,8 +866,8 @@ pub fn workspace_menu(ui: &mut egui::Ui, menu: &WorkspaceMenu<'_>, key_row: Opti
                 };
                 if let Some(badge) = badge {
                     let badge = ui.painter().layout_no_wrap(
-                        solidcraft_ui_text::tr(badge).to_string(),
-                        FontId::proportional(solidcraft_theme::Tokens::get().font_small),
+                        orbe_ui_text::tr(badge).to_string(),
+                        FontId::proportional(orbe_theme::Tokens::get().font_small),
                         if current { t.on_accent } else { accent },
                     );
                     let badge_rect = Rect::from_min_size(pos2(badge_x, y - 8.0), badge.size() + vec2(t.space_12, t.space_3));
@@ -876,19 +876,19 @@ pub fn workspace_menu(ui: &mut egui::Ui, menu: &WorkspaceMenu<'_>, key_row: Opti
                 }
                 let line = |content: String, y: f32| {
                     let mut job =
-                        egui::text::LayoutJob::simple_singleline(content, FontId::proportional(solidcraft_theme::Tokens::get().font_body), text);
+                        egui::text::LayoutJob::simple_singleline(content, FontId::proportional(orbe_theme::Tokens::get().font_body), text);
                     job.wrap.max_width = r.right() - x - 6.0;
                     job.wrap.max_rows = 1;
                     job.wrap.break_anywhere = false;
                     let galley = ui.painter().layout_job(job);
                     ui.painter().galley(pos2(x, y), galley, text);
                 };
-                line(solidcraft_ui_text::tr(description).to_string(), r.top() + 29.0);
+                line(orbe_ui_text::tr(description).to_string(), r.top() + 29.0);
                 if let Some(tabs) = tabs {
                     // Translate each tab even when this composed message falls back to English.
-                    let labels = solidcraft_ui_text::tr(tabs)
+                    let labels = orbe_ui_text::tr(tabs)
                         .split('·')
-                        .map(|label| solidcraft_ui_text::tr_label(label.trim()))
+                        .map(|label| orbe_ui_text::tr_label(label.trim()))
                         .collect::<Vec<_>>()
                         .join(" · ");
                     line(labels, r.top() + 47.0);
@@ -902,7 +902,7 @@ pub fn workspace_menu(ui: &mut egui::Ui, menu: &WorkspaceMenu<'_>, key_row: Opti
         ui.add_space(t.space_2);
         Menu::separator(ui);
         ui.add_space(t.space_2);
-        ui.add(egui::Label::new(egui::RichText::new(menu.footer).size(solidcraft_theme::Tokens::get().font_small).color(t.text_dim)).wrap());
+        ui.add(egui::Label::new(egui::RichText::new(menu.footer).size(orbe_theme::Tokens::get().font_small).color(t.text_dim)).wrap());
         ui.add_space(t.space_4);
     });
     picked
@@ -918,7 +918,7 @@ pub fn rename_menu(ui: &mut Ui, value: &mut String, focused: &mut bool) -> Optio
             let id = egui::Id::unique("sc_rename_text");
             let response = ui.add(super::fields::text_input(egui::TextEdit::singleline(value).id(id)).desired_width(ui.available_width()));
             t.input_bevel(ui, &response);
-            solidcraft_ui_registry::publish_target("rename:name", response.rect);
+            orbe_ui_registry::publish_target("rename:name", response.rect);
             if !*focused {
                 if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), id) {
                     state.cursor.set_char_range(Some(egui::text::CCursorRange::two(
@@ -1173,7 +1173,7 @@ mod tests {
         for base in [Tokens::light(), Tokens::dark()] {
             let stroke = Menu::separator_stroke(&base);
             assert_eq!(stroke, base.tertiary_border(base.dialog_rule));
-            assert!(solidcraft_theme::contrast_ratio(stroke.color, base.dialog_body) >= Menu::SEPARATOR_MIN_CONTRAST);
+            assert!(orbe_theme::contrast_ratio(stroke.color, base.dialog_body) >= Menu::SEPARATOR_MIN_CONTRAST);
         }
 
         let mut hidden_zero = Tokens::dark();

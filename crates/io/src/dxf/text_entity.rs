@@ -1,7 +1,7 @@
 //! TEXT and MTEXT adapter over the real parsed Ent. No parser or glyph layout.
 //! Registration and the production call remain with the parent dxf module owner.
 
-use solidcore_record::Vec2;
+use orbecore_record::Vec2;
 
 use super::text_value::{decode_mtext_values, decode_text_value};
 use super::{Ent, MAX_WORK, layered_array_budget, layered_number, layered_required, layered_text};
@@ -148,7 +148,7 @@ pub(super) fn read_text_entity(
     }
     let Placement { source, horizontal, vertical, angle_deg } = if mtext { mtext_placement(entity)? } else { text_placement(entity)? };
     let at = super::scale_point(source, k);
-    if !at.is_finite() || solidcraft_kernel::services::dxf::import::collapsed_coordinate(source, at) {
+    if !at.is_finite() || orbe_kernel::services::dxf::import::collapsed_coordinate(source, at) {
         return Err(invalid("nonfinite or collapsed scaled insertion point"));
     }
     let raw_height = required(entity, 40)?;
@@ -156,7 +156,7 @@ pub(super) fn read_text_entity(
     if raw_height <= 0.0 || !height.is_finite() || height <= 0.0 {
         return Err(invalid("height must remain finite and positive after scaling"));
     }
-    if !solidcraft_kernel::services::dxf::import::finite_degrees(angle_deg) {
+    if !orbe_kernel::services::dxf::import::finite_degrees(angle_deg) {
         return Err(invalid("invalid rotation angle"));
     }
     // TEXT holds its value in group 1; MTEXT in group 3 chunks, then a group 1 tail.

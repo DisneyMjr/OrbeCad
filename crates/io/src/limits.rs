@@ -1,4 +1,4 @@
-//! The largest files SolidCraft reads (#4086). [`crate::MAX_STEP_BYTES`] and
+//! The largest files OrbeCad reads (#4086). [`crate::MAX_STEP_BYTES`] and
 //! [`crate::MAX_DESIGN_BYTES`] are the defaults; the desktop app may raise them (Preferences ›
 //! General › Largest file to open, saved by the app) or for one run (`--max-file-size`), never
 //! past [`CEILING`]. Every read site asks [`max_step_bytes`] / [`max_design_bytes`] for the limit
@@ -24,7 +24,7 @@ pub const ADJUSTABLE: bool = cfg!(not(target_arch = "wasm32"));
 pub enum Kind {
     /// STEP, IGES and the other CAD files read as an Import feature.
     Step,
-    /// Design files (`.sc`, older `.solidcraft`, JSON).
+    /// Design files (`.sc`, older `.orbe`, JSON).
     Design,
     /// Point cloud files (`.ply`, `.pcd`, `.e57`, `.xyz`, `.pts`, `.asc`).
     PointCloud,
@@ -70,7 +70,7 @@ impl Default for FileLimits {
 }
 
 impl FileLimits {
-    /// The limits SolidCraft has always had.
+    /// The limits OrbeCad has always had.
     pub const DEFAULT: Self = Self { step: crate::MAX_STEP_BYTES as u64, design: crate::MAX_DESIGN_BYTES as u64 };
 
     /// Limits from whole megabytes, as the preference keeps them.
@@ -157,7 +157,7 @@ pub fn set_override(bytes: Option<u64>) -> Result<(), String> {
 /// Tell the STEP parser the limit now in force: the size check here lets a file through, and
 /// the parser has its own cap, which must not refuse it again (#13329).
 fn sync_parser() {
-    solidcraft_kernel::set_step_max_bytes(max_step_bytes());
+    orbe_kernel::set_step_max_bytes(max_step_bytes());
 }
 
 /// The `--max-file-size` this run started with, in bytes.
@@ -219,7 +219,7 @@ const BROWSER_NOTE: &str = "the web app can't open larger files: a browser tab c
 /// How to raise a limit, for the messages that refuse a file.
 pub fn how_to_raise() -> &'static str {
     if ADJUSTABLE {
-        "Raise the limit in Preferences > General > Largest file to open, or start SolidCraft with --max-file-size (for example --max-file-size 2GB)."
+        "Raise the limit in Preferences > General > Largest file to open, or start OrbeCad with --max-file-size (for example --max-file-size 2GB)."
     } else {
         "The web app can't open larger files; the desktop app can raise the limit."
     }
@@ -246,8 +246,8 @@ pub fn memory_short(path: &str, size: u64) -> Option<(u64, u64)> {
     if !step {
         return None;
     }
-    match solidcraft_kernel::step_check_memory(usize::try_from(size).unwrap_or(usize::MAX)) {
-        Err(solidcore_record::step::p21::Error::NeedsMemory { needed, available }) => Some((needed as u64, available as u64)),
+    match orbe_kernel::step_check_memory(usize::try_from(size).unwrap_or(usize::MAX)) {
+        Err(orbecore_record::step::p21::Error::NeedsMemory { needed, available }) => Some((needed as u64, available as u64)),
         _ => None,
     }
 }
@@ -258,8 +258,8 @@ pub fn memory_short(path: &str, size: u64) -> Option<(u64, u64)> {
 pub fn memory_warning(path: &str, size: u64) -> Option<String> {
     let (needed, available) = memory_short(path, size)?;
     let message = format!(
-        "{}; opening it anyway, but SolidCraft may slow down or run out of memory",
-        solidcore_record::step::p21::Error::NeedsMemory { needed: needed as usize, available: available as usize }
+        "{}; opening it anyway, but OrbeCad may slow down or run out of memory",
+        orbecore_record::step::p21::Error::NeedsMemory { needed: needed as usize, available: available as usize }
     );
     log::warn!("{path}: {message}");
     Some(message)
@@ -423,9 +423,9 @@ mod tests {
     /// measured this way.
     #[test]
     fn a_step_file_that_may_need_more_memory_than_there_is_is_warned_about() {
-        let peak = solidcore_record::step::p21::PEAK_PER_BYTE as u64;
+        let peak = orbecore_record::step::p21::PEAK_PER_BYTE as u64;
         // As if the machine could spare 64 MB: a 2 MB file is over it.
-        solidcraft_kernel::step_with_memory_to_spare(64 << 20, || {
+        orbe_kernel::step_with_memory_to_spare(64 << 20, || {
             assert_eq!(memory_short("small.step", MB), None);
             let size = 2 * MB + 1;
             assert_eq!(memory_short("big.step", size), Some((size * peak, 64 << 20)));

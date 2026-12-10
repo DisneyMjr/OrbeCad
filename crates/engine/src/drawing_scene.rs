@@ -70,39 +70,39 @@
 //! Lines stand where the design places its parts: an occurrence move not captured yet is left out,
 //! as dimensions leave it out.
 //!
-//! [`SheetLayout::paper`]: solidcraft_geom::drawing_sheet::SheetLayout::paper
+//! [`SheetLayout::paper`]: orbe_geom::drawing_sheet::SheetLayout::paper
 //! [`groups`]: crate::drawing_pictures::groups
-//! [`title_block_paper`]: solidcraft_doc::drawing::projection_symbol::title_block_paper
+//! [`title_block_paper`]: orbe_doc::drawing::projection_symbol::title_block_paper
 
 use std::borrow::Borrow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use solidcore_record::{Loop2, Region2, Seg2, Vec2};
-use solidcraft_doc::bom::{Tree, Unlisted};
-use solidcraft_doc::drawing::balloon::{Balloon, RowRead, balloon_rows};
-use solidcraft_doc::drawing::dimension::{self, Dimension};
-use solidcraft_doc::drawing::note::{Anchor, Note};
-use solidcraft_doc::drawing::view::{FlatOf, ResolvedView, View, ViewKind, ViewPlace};
-use solidcraft_doc::drawing::{Drawing, FillRegionStatus, ResolvedSketchFill, Sheet, SheetSketch, SketchFill, Updates};
-use solidcraft_doc::drawing_view::TangentEdges;
-use solidcraft_doc::{DocError, Document, ModelState, ThreadInfo, expr::ParamDef, ids};
-use solidcraft_geom::cell::{Part, Projection};
-use solidcraft_geom::drawing_detail::{Boundary, Shape};
-use solidcraft_geom::drawing_view::{Scale, ViewFrame, is_paper_coordinate};
-use solidcraft_geom::paper::line::{LineGroup, LineKind};
-use solidcraft_geom::paper::text::{Font, TextRun, font_in};
-use solidcraft_geom::paper::{Clip, DrawnFor, Group, Item, MAX_COORDINATE_MM, MAX_RECORDS, ObjectKind, Picture, Scene, check_path};
-use solidcraft_geom::pixel_grid::{GridWindow, PixelGrid, PixelGridError};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{Aabb2, ArcMap};
-use solidcraft_kernel::hlr::Source;
-use solidcraft_render::job::MAX_PICTURE_PIXEL_TESTS;
-use solidcraft_render::transmission::Transmission;
-use solidcraft_render::{FaceAppearance, ProductScene};
-use solidcraft_sketch::PaperFonts;
-use solidcraft_viewport::surface::OpaqueSurface;
+use orbecore_record::{Loop2, Region2, Seg2, Vec2};
+use orbe_doc::bom::{Tree, Unlisted};
+use orbe_doc::drawing::balloon::{Balloon, RowRead, balloon_rows};
+use orbe_doc::drawing::dimension::{self, Dimension};
+use orbe_doc::drawing::note::{Anchor, Note};
+use orbe_doc::drawing::view::{FlatOf, ResolvedView, View, ViewKind, ViewPlace};
+use orbe_doc::drawing::{Drawing, FillRegionStatus, ResolvedSketchFill, Sheet, SheetSketch, SketchFill, Updates};
+use orbe_doc::drawing_view::TangentEdges;
+use orbe_doc::{DocError, Document, ModelState, ThreadInfo, expr::ParamDef, ids};
+use orbe_geom::cell::{Part, Projection};
+use orbe_geom::drawing_detail::{Boundary, Shape};
+use orbe_geom::drawing_view::{Scale, ViewFrame, is_paper_coordinate};
+use orbe_geom::paper::line::{LineGroup, LineKind};
+use orbe_geom::paper::text::{Font, TextRun, font_in};
+use orbe_geom::paper::{Clip, DrawnFor, Group, Item, MAX_COORDINATE_MM, MAX_RECORDS, ObjectKind, Picture, Scene, check_path};
+use orbe_geom::pixel_grid::{GridWindow, PixelGrid, PixelGridError};
+use orbe_geom::prelude::*;
+use orbe_geom::{Aabb2, ArcMap};
+use orbe_kernel::hlr::Source;
+use orbe_render::job::MAX_PICTURE_PIXEL_TESTS;
+use orbe_render::transmission::Transmission;
+use orbe_render::{FaceAppearance, ProductScene};
+use orbe_sketch::PaperFonts;
+use orbe_viewport::surface::OpaqueSurface;
 
 use crate::drawing_picture::{PictureRows, over_budget, picture_items, view_parts, view_pictures};
 use crate::drawing_table_paper::SheetTables;
@@ -124,7 +124,7 @@ use marks::Mark;
 mod marks;
 
 /// Eligible automatic-mark sources on one view, before exclusions.
-pub(crate) fn automatic_mark_candidates(s: &Session, view: u64) -> Result<Vec<solidcraft_doc::drawing::auto_marks::MarkCandidate>> {
+pub(crate) fn automatic_mark_candidates(s: &Session, view: u64) -> Result<Vec<orbe_doc::drawing::auto_marks::MarkCandidate>> {
     marks::candidates(s, view)
 }
 
@@ -1060,7 +1060,7 @@ fn draw(
     }
 }
 
-/// `group`'s items cut to `window`, one at a time ([`solidcraft_geom::paper::clip::clipped`]), and
+/// `group`'s items cut to `window`, one at a time ([`orbe_geom::paper::clip::clipped`]), and
 /// for each part the line of `drew` its item drew.
 fn cut_to_window(group: &Group, drew: &[Option<usize>], window: &Shape) -> std::result::Result<(Group, Vec<Option<usize>>), String> {
     let clip = Clip::from(*window);
@@ -1068,7 +1068,7 @@ fn cut_to_window(group: &Group, drew: &[Option<usize>], window: &Shape) -> std::
     let mut owners = Vec::with_capacity(drew.len());
     for (at, item) in group.items.iter().enumerate() {
         let one = Group { object: group.object, kind: group.kind, items: vec![item.clone()] };
-        let cut = solidcraft_geom::paper::clip::clipped(&one, &clip).map_err(|e| format!("its region can't be cut: {e}"))?;
+        let cut = orbe_geom::paper::clip::clipped(&one, &clip).map_err(|e| format!("its region can't be cut: {e}"))?;
         owners.extend(std::iter::repeat_n(drew.get(at).copied().flatten(), cut.items.len()));
         items.extend(cut.items);
     }
@@ -1131,8 +1131,8 @@ fn read_with<T>(
     sessions: Option<&mut ViewSessions>,
     d: &Drawing,
     records: &[(u64, u64)],
-    read: impl Fn(&solidcraft_doc::Document, &solidcraft_doc::Model, &Drawing, &[u64]) -> solidcraft_doc::Result<Vec<T>>,
-) -> solidcraft_doc::Result<Vec<T>> {
+    read: impl Fn(&orbe_doc::Document, &orbe_doc::Model, &Drawing, &[u64]) -> orbe_doc::Result<Vec<T>>,
+) -> orbe_doc::Result<Vec<T>> {
     match sessions {
         Some(sessions) => sessions.read_on(d, records, read),
         None => read(&s.doc, &s.model, d, &records.iter().map(|(id, _)| *id).collect::<Vec<_>>()),
@@ -1154,7 +1154,7 @@ fn draw_dimensions(
     let notes: Vec<&Arc<Note>> = wanted.iter().filter_map(|a| if let Annotation::Note(n, _) = a { Some(n) } else { None }).collect();
     let balloons: Vec<&Arc<Balloon>> = wanted.iter().filter_map(|a| if let Annotation::Balloon(b) = a { Some(b) } else { None }).collect();
     let on: Vec<(u64, u64)> = records.iter().map(|record| (record.id, record.view)).collect();
-    let read = read_with(s, sessions.as_deref_mut(), d, &on, solidcraft_doc::Document::resolve_dimensions);
+    let read = read_with(s, sessions.as_deref_mut(), d, &on, orbe_doc::Document::resolve_dimensions);
     let lettering = PaperFonts::new(&d.font, &d.language, wait);
     let mut noted = drawn_notes(s, sessions.as_deref_mut(), d, &notes, &frame, &lettering).into_iter();
     let mut ballooned = drawn_balloons(s, sessions, d, &balloons, &frame, &lettering).into_iter();
@@ -1242,7 +1242,7 @@ fn drawn_notes(
         return Vec::new();
     }
     let on: Vec<(u64, u64)> = notes.iter().map(|note| (note.id, note.anchor.view().unwrap_or_default())).collect();
-    let read = read_with(s, sessions, d, &on, solidcraft_doc::Document::resolve_notes);
+    let read = read_with(s, sessions, d, &on, orbe_doc::Document::resolve_notes);
     let state = s.model.state();
     let mut tree = Tree::new(&s.doc, &state);
     let one = |at: usize, note: &Arc<Note>, tree: &mut Tree<'_>| {
@@ -1295,7 +1295,7 @@ fn drawn_balloons(
         return Vec::new();
     }
     let on: Vec<(u64, u64)> = balloons.iter().map(|balloon| (balloon.id, balloon.view)).collect();
-    let read = read_with(s, sessions, d, &on, solidcraft_doc::Document::resolve_balloons);
+    let read = read_with(s, sessions, d, &on, orbe_doc::Document::resolve_balloons);
     let records: Vec<&Balloon> = balloons.iter().map(|balloon| balloon.as_ref()).collect();
     let rows = balloon_rows(d, &records, |source| s.source_design(d, source));
     let one = |(at, (balloon, row)): (usize, (&Balloon, RowRead))| {
@@ -1425,7 +1425,7 @@ struct SetLabel {
 }
 
 /// What a detail view draws on its parent: the outline of its region, thin, and its letter beside
-/// it (ISO 128-30), as [`solidcraft_geom::drawing_detail::Detail`] places them on the parent's
+/// it (ISO 128-30), as [`orbe_geom::drawing_detail::Detail`] places them on the parent's
 /// paper.
 #[derive(Clone, Debug, PartialEq)]
 struct DetailMark {
@@ -1565,7 +1565,7 @@ struct Assembly {
     dimensions: Vec<DimensionState>,
     notes: Vec<NoteState>,
     annotation_failures: Vec<AnnotationFailure>,
-    gap_obstacles: solidcraft_kernel::drawing_centre_mark::GapObstacles,
+    gap_obstacles: orbe_kernel::drawing_centre_mark::GapObstacles,
     gap_checks: usize,
     balloons: Vec<BalloonState>,
     tags: Vec<TagState>,
@@ -1758,7 +1758,7 @@ impl Assembly {
     /// letter. Nothing is drawn while the parent isn't on the sheet, or the region doesn't fit it.
     fn add_mark(&mut self, view: u64, mark: &DetailMark) {
         let Some((frame, centre)) = self.placed.get(&mark.parent).copied() else { return };
-        let Ok(detail) = solidcraft_geom::drawing_detail::Detail::new(&frame, mark.boundary, mark.scale, Vec2::ZERO) else { return };
+        let Ok(detail) = orbe_geom::drawing_detail::Detail::new(&frame, mark.boundary, mark.scale, Vec2::ZERO) else { return };
         let Ok(anchor) = detail.label_anchor(MARK_DIRECTION, MARK_GAP_MM) else { return };
         let width_mm = LineKind::Thin.width_mm(mark.line_group);
         let mut items = vec![Item::Stroke { path: detail.outline(), closed: true, width_mm, pattern: None }];
@@ -1889,7 +1889,7 @@ fn assemble<D: Borrow<Drawn>>(
     let block = match (&record.title_block, &layout) {
         (Some(block), Some(layout)) => {
             let placed = block.layout(layout).map_err(|e| bad(CMD, e.to_string()))?;
-            let mut group = solidcraft_doc::drawing::projection_symbol::title_block_paper(&placed, record.id, projection);
+            let mut group = orbe_doc::drawing::projection_symbol::title_block_paper(&placed, record.id, projection);
             group.items.splice(0..0, logos.iter().cloned());
             group.items.extend(text.runs.iter().cloned().map(Item::Text));
             Some(group)
@@ -2366,10 +2366,10 @@ impl Looks {
     /// `scene`'s, the bodies of world state `state` in its order.
     fn of(state: &ModelState, scene: Option<&ProductScene>) -> Looks {
         let Some(scene) = scene.filter(|scene| scene.meshes.len() == state.bodies.len()) else { return Looks(None) };
-        let look = |(body, mesh): (&solidcraft_doc::ModelBody, &solidcraft_render::ProductMesh)| {
+        let look = |(body, mesh): (&orbe_doc::ModelBody, &orbe_render::ProductMesh)| {
             // Every field named, so a field the renderer gains stops the build here, to be decided: the
             // name never changes pixels, and the geometry key stands for the mesh.
-            let solidcraft_render::ProductMesh { name: _, mesh: _, color, opacity, surface, transmission, faces } = mesh;
+            let orbe_render::ProductMesh { name: _, mesh: _, color, opacity, surface, transmission, faces } = mesh;
             Some((body.geometry_key()?, (*color, *opacity, *surface, *transmission, faces.clone())))
         };
         Looks(state.bodies.iter().zip(&scene.meshes).map(look).collect())
@@ -2429,13 +2429,13 @@ struct Inputs {
     logos: Vec<Item>,
     views: Vec<(u64, u64, Vec2)>,
     dimensions: Vec<(u64, u64)>,
-    marks: Vec<Arc<solidcraft_doc::drawing::centre_mark::CentreMark>>,
-    lines: Vec<Arc<solidcraft_doc::drawing::centre_line::CentreLine>>,
+    marks: Vec<Arc<orbe_doc::drawing::centre_mark::CentreMark>>,
+    lines: Vec<Arc<orbe_doc::drawing::centre_line::CentreLine>>,
     /// Views whose centre references cannot be read from the host design.
     centre_foreign_views: Vec<u64>,
     /// Views whose flat pattern has no model edges for centre references.
     centre_flat_views: Vec<u64>,
-    automatic: Vec<(u64, solidcraft_doc::drawing::view::AutoMarks)>,
+    automatic: Vec<(u64, orbe_doc::drawing::view::AutoMarks)>,
     sketches: Vec<(u64, u64)>,
     fills: Vec<(u64, u64)>,
 }
@@ -3818,9 +3818,9 @@ fn live_scene_drawings(s: &Session) -> BTreeSet<u64> {
     s.view_context
         .descriptors()
         .iter()
-        .take(solidcraft_views::MAX_VIEWS)
+        .take(orbe_views::MAX_VIEWS)
         .filter_map(|view| {
-            if view.kind != solidcraft_views::ViewKind::Sheet {
+            if view.kind != orbe_views::ViewKind::Sheet {
                 return None;
             }
             let subject = view.subject.as_deref()?;

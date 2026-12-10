@@ -1,5 +1,5 @@
 use super::*;
-use solidcraft_engine::sketch::CurveKind;
+use orbe_engine::sketch::CurveKind;
 
 #[test]
 fn three_point_arc_follows_its_snapped_through_point_after_dimension_change() {
@@ -84,7 +84,7 @@ fn clicked_periodic_fit_closes_at_start_and_right_click_keeps_natural() {
     assert_eq!(sk.curves.len(), 1, "{:?}", h.app.status);
     assert!(matches!(sk.curves[0].kind, CurveKind::Spline { periodic: true, .. }));
     sk.validate_periodic_splines().unwrap();
-    assert_eq!(solidcraft_engine::sketch::find_profiles(&sk).len(), 1);
+    assert_eq!(orbe_engine::sketch::find_profiles(&sk).len(), 1);
     assert!(h.app.tool.as_ref().unwrap().pts.is_empty());
     for point in [[15, 2, 0], [20, 2, 0], [20, 6, 0]] {
         h.step(&json!({"click":{"world":point}})).unwrap();
@@ -102,7 +102,7 @@ fn dialog_curves(h: &crate::scenario::Harness) -> Vec<String> {
         .as_ref()
         .and_then(|d| d.inputs.first())
         .map(|i| {
-            i.items.iter().filter_map(|x| if let solidcraft_engine::Sel::SketchCurve { id, .. } = x { Some(id.clone()) } else { None }).collect()
+            i.items.iter().filter_map(|x| if let orbe_engine::Sel::SketchCurve { id, .. } = x { Some(id.clone()) } else { None }).collect()
         })
         .unwrap_or_default()
 }
@@ -145,7 +145,7 @@ fn offset_window_distance_and_flip_offset_an_ellipse_exactly_and_undo_restores()
     assert_eq!(sk.freeform_offsets.len(), 2, "{:?}", h.app.status);
     assert!((sk.freeform_offsets[1].distance + 0.5).abs() < 1e-4, "{:?}", sk.freeform_offsets[1].distance);
     assert!(sk.freeform_offsets.iter().all(|r| r.certificate == 2));
-    assert_eq!(solidcraft_engine::sketch::find_profiles(&sk).len(), 3);
+    assert_eq!(orbe_engine::sketch::find_profiles(&sk).len(), 3);
     let last = sk.curve_index(&sk.freeform_offsets[1].output).unwrap();
     assert!(sk.exact_segs(last).unwrap()[0].point_at(0.0).dist(Vec2::new(11.5, 0.0)) < 1e-4);
     h.app.run("edit.undo", json!({})).unwrap();
@@ -193,7 +193,7 @@ fn derived_offset_context_action_releases_geometry_and_undo_restores() {
     h.app.run("sketch.ellipse", json!({"center":[0,0],"major":[10,0],"minor_radius":5})).unwrap();
     let out = h.app.run("sketch.offset", json!({"curves":["e1"],"distance":-1,"chain":false})).unwrap();
     let id = out["curves"][0].as_str().unwrap().to_string();
-    h.app.session.selection = vec![solidcraft_engine::Sel::SketchCurve { id: id.clone(), sketch: None }];
+    h.app.session.selection = vec![orbe_engine::Sel::SketchCurve { id: id.clone(), sketch: None }];
     let items = crate::context_menu::items(&h.app, &crate::context_menu::Target::Viewport);
     let item = items.iter().find(|item| item.id == "sketch.offset.break").unwrap();
     assert_eq!(item.params, Some(json!({"curve":id})));
@@ -426,7 +426,7 @@ fn fillet_window_reads_design_units_and_preserves_explicit_units_and_parameters(
             retype(&mut h, "dialog:Radius", text);
             apply(&mut h);
             assert!(h.app.dialog.is_none(), "{units}, {text}, lines {lines}: {:?}", h.app.status);
-            let check = |session: &solidcraft_engine::Session, expected: f64| {
+            let check = |session: &orbe_engine::Session, expected: f64| {
                 let state = session.world_state().unwrap();
                 let ss = state.sketch(1).unwrap();
                 let arc = ss
@@ -451,7 +451,7 @@ fn fillet_window_reads_design_units_and_preserves_explicit_units_and_parameters(
                 h.app.run("parameters.change", json!({"name":"rounding", "expression":"4 mm"})).unwrap();
                 check(&h.app.session, 4.0);
             }
-            let reopened = solidcraft_engine::Session::new(solidcraft_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap());
+            let reopened = orbe_engine::Session::new(orbe_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap());
             check(&reopened, if text == "rounding" { 4.0 } else { radius });
         }
     }
@@ -845,7 +845,7 @@ fn trim_and_extend_hovers_follow_the_cursor_and_a_changed_sketch() {
     let piece = trim_hover_piece(&h.app, sid, &line).unwrap();
     assert!(near(ends(&piece), [24.0, 30.0]), "the new line cuts: {piece:?}");
     let at = h.app.tool.as_ref().and_then(|t| t.hover.as_ref()).map(|h| h.0).unwrap();
-    let fresh = solidcraft_engine::cmd::trim_piece(&h.app.session.world_state().unwrap().sketch(sid).unwrap().sketch, &line, at);
+    let fresh = orbe_engine::cmd::trim_piece(&h.app.session.world_state().unwrap().sketch(sid).unwrap().sketch, &line, at);
     assert_eq!(Some(piece), fresh, "the kept cuts are those of the sketch as it is");
     h.step(&json!({"key":"Escape"})).unwrap();
 
@@ -936,12 +936,12 @@ fn centre_circle_clicked_through_a_line_end_stays_on_it() {
     let circle = sk.curves.iter().position(|c| matches!(c.kind, CurveKind::Circle { .. })).unwrap();
     let end = sk.resolve_point("l1.end").unwrap();
     assert!(
-        sk.constraints.iter().any(|k| matches!(k.kind, solidcraft_engine::sketch::ConstraintKind::Midpoint { l: 0, .. })),
+        sk.constraints.iter().any(|k| matches!(k.kind, orbe_engine::sketch::ConstraintKind::Midpoint { l: 0, .. })),
         "{:?}",
         sk.constraints
     );
     assert!(
-        sk.constraints.iter().any(|k| k.kind == solidcraft_engine::sketch::ConstraintKind::PointOnCurve { p: end, c: circle }),
+        sk.constraints.iter().any(|k| k.kind == orbe_engine::sketch::ConstraintKind::PointOnCurve { p: end, c: circle }),
         "the circle stays on the line's end: {:?}",
         sk.constraints
     );
@@ -952,7 +952,7 @@ fn centre_circle_clicked_through_a_line_end_stays_on_it() {
 /// as its centre.
 #[test]
 fn centre_arc_on_an_existing_point_is_tied_by_a_coincident() {
-    use solidcraft_engine::sketch::ConstraintKind;
+    use orbe_engine::sketch::ConstraintKind;
     let mut h = crate::scenario::Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     h.app.run("sketch.rectangle.two_point", json!({"p0":[10,10],"p1":[40,30]})).unwrap();
@@ -995,7 +995,7 @@ fn a_point_clicked_on_a_line_midpoint_is_held_there() {
     let sid = h.app.session.active_sketch.unwrap();
     let state = h.app.session.model.state();
     let sk = &state.sketch(sid).unwrap().sketch;
-    let held = sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Midpoint { .. }));
+    let held = sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Midpoint { .. }));
     assert!(held, "no MidPoint constraint: {:?}", sk.constraints.iter().map(|c| &c.kind).collect::<Vec<_>>());
 }
 
@@ -1003,7 +1003,7 @@ fn a_point_clicked_on_a_line_midpoint_is_held_there() {
 /// (`PointOnCurve` on each), not a free point that happens to sit at their intersection.
 #[test]
 fn a_point_clicked_on_a_line_crossing_is_held_on_both() {
-    use solidcraft_engine::sketch::ConstraintKind;
+    use orbe_engine::sketch::ConstraintKind;
     let mut h = crate::scenario::Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     h.app.run("sketch.line", json!({"points":[[0,0],[20,20]],"ids":["a"],"infer":false})).unwrap();
@@ -1027,7 +1027,7 @@ fn a_point_clicked_on_a_line_crossing_is_held_on_both() {
 /// deleted), not by quietly sharing the corner as its centre.
 #[test]
 fn centre_circle_on_an_existing_point_is_tied_by_a_coincident() {
-    use solidcraft_engine::sketch::ConstraintKind;
+    use orbe_engine::sketch::ConstraintKind;
     let mut h = crate::scenario::Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     h.app.run("sketch.rectangle.two_point", json!({"p0":[10,10],"p1":[40,30]})).unwrap();
@@ -1081,7 +1081,7 @@ fn corner_candidates_agree_with_engine_spatial_curve_filter() {
         for id in [&line, &spline, &linked, &"side".to_owned()] {
             let state = crate::open_meshing::session_world(&h.app.session);
             let sk = &state.sketch(sketch).unwrap().sketch;
-            let hit = Hit::SketchCurve { sketch, id: id.clone(), straight: true, point: solidcore_record::Vec3::ZERO };
+            let hit = Hit::SketchCurve { sketch, id: id.clone(), straight: true, point: orbecore_record::Vec3::ZERO };
             let offered = candidate(h.app.dialog.as_ref().unwrap(), &h.app.session, &hit).is_some();
             // Fillet takes a drawn 3D line, to round the corner it makes with another (#21319).
             let fillet_line = cmd == "sketch.fillet" && *id == line;
@@ -1134,7 +1134,7 @@ fn line_arc_fillet_preview_and_apply_work_in_both_pick_orders() {
 /// they share with a 3D arc tangent to both, in one undo step.
 #[test]
 fn fillet_tool_rounds_the_corner_of_two_picked_3d_lines() {
-    use solidcraft_engine::sketch::WireConstraintKind;
+    use orbe_engine::sketch::WireConstraintKind;
     let mut h = crate::scenario::Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     h.app.run("sketch.options", json!({"sketch_3d":true})).unwrap();
@@ -1214,7 +1214,7 @@ fn a_conic_or_spline_corner_is_offered_to_fillet_only() {
 /// A sketch on XY with a horizontal line `base` (y = 0, x 0 to 60) and a vertical line `side`
 /// (x = 50, y -10 to 40), both fixed, and the drawing tool `tool` clicked at each of `clicks`.
 /// Returns the sketch as the clicks left it.
-fn rectangle_clicked_on_lines(tool: &str, clicks: &[[i32; 3]]) -> solidcraft_engine::sketch::Sketch {
+fn rectangle_clicked_on_lines(tool: &str, clicks: &[[i32; 3]]) -> orbe_engine::sketch::Sketch {
     let mut h = crate::scenario::Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     h.app.run("sketch.line", json!({"points":[[0,0],[60,0]],"ids":["base"]})).unwrap();
@@ -1235,12 +1235,12 @@ fn rectangle_clicked_on_lines(tool: &str, clicks: &[[i32; 3]]) -> solidcraft_eng
 
 /// The points of `sk` held on curve `id` by a Coincident (point on curve), where they are (as
 /// clicked: within what a pixel of the view is in the sketch).
-fn held_on(sk: &solidcraft_engine::sketch::Sketch, id: &str) -> Vec<Vec2> {
+fn held_on(sk: &orbe_engine::sketch::Sketch, id: &str) -> Vec<Vec2> {
     let curve = sk.curve_index(id).unwrap();
     sk.constraints
         .iter()
         .filter_map(|k| match k.kind {
-            solidcraft_engine::sketch::ConstraintKind::PointOnCurve { p, c } if c == curve => sk.point(p),
+            orbe_engine::sketch::ConstraintKind::PointOnCurve { p, c } if c == curve => sk.point(p),
             _ => None,
         })
         .collect()
@@ -1289,7 +1289,7 @@ fn a_rectangle_corner_clicked_on_a_line_stays_on_it_with_a_drawing_open() {
     h.app.ui.tab = "MODEL".into();
     // Setup only: drawing.create focuses the new Sheet view, and a sketch drawn in the Model view
     // takes input only while that view is focused; the drawing stays open in its Sheet view.
-    let model = h.app.docs.views.views().iter().find(|view| view.kind == solidcraft_views::ViewKind::Model).unwrap().id;
+    let model = h.app.docs.views.views().iter().find(|view| view.kind == orbe_views::ViewKind::Model).unwrap().id;
     assert!(crate::documents::view_activate(&mut h.app, model));
     h.settle();
     assert!(h.app.session.open_drawing.is_some());
@@ -1320,7 +1320,7 @@ fn a_two_point_rectangle_corner_clicked_on_a_midpoint_is_held_there() {
         .constraints
         .iter()
         .filter_map(|k| match k.kind {
-            solidcraft_engine::sketch::ConstraintKind::Midpoint { p, l } if l == base => Some(p),
+            orbe_engine::sketch::ConstraintKind::Midpoint { p, l } if l == base => Some(p),
             _ => None,
         })
         .collect();
@@ -1353,7 +1353,7 @@ fn a_two_point_rectangle_corner_clicked_on_a_projected_edge_stays_on_it() {
         .constraints
         .iter()
         .filter_map(|k| match k.kind {
-            solidcraft_engine::sketch::ConstraintKind::PointOnCurve { p, c } if sk.is_linked_curve(c) => sk.point(p),
+            orbe_engine::sketch::ConstraintKind::PointOnCurve { p, c } if sk.is_linked_curve(c) => sk.point(p),
             _ => None,
         })
         .collect();
@@ -1384,12 +1384,12 @@ fn a_two_point_rectangle_corner_clicked_on_a_body_vertex_is_joined_to_it() {
     let state = h.app.session.model.state();
     let ss = state.sketch(sid).unwrap();
     let sk = &ss.sketch;
-    let joined = sk.constraints.iter().filter(|k| matches!(k.kind, solidcraft_engine::sketch::ConstraintKind::Coincident { .. })).count();
+    let joined = sk.constraints.iter().filter(|k| matches!(k.kind, orbe_engine::sketch::ConstraintKind::Coincident { .. })).count();
     assert_eq!(joined, 1, "the corner joined to the projected vertex: {:?}", sk.constraints);
     let aligned = sk.constraints.iter().any(|k| {
         matches!(
             k.kind,
-            solidcraft_engine::sketch::ConstraintKind::HorizontalPoints { .. } | solidcraft_engine::sketch::ConstraintKind::VerticalPoints { .. }
+            orbe_engine::sketch::ConstraintKind::HorizontalPoints { .. } | orbe_engine::sketch::ConstraintKind::VerticalPoints { .. }
         )
     });
     assert!(!aligned, "no alignment was added for the vertex click: {:?}", sk.constraints);

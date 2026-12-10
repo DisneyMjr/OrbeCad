@@ -1,11 +1,11 @@
 //! Exact orthographic hidden lines for placed portable B-rep bodies, and the silhouettes of their
-//! curved faces: solidcore's (`solidcore_ops::hlr`), through the kernel adapter. See
+//! curved faces: orbecore's (`orbecore_ops::hlr`), through the kernel adapter. See
 //! `docs/drawing-hlr.md` for the contract and its measured limits. The kernel starts no threads;
 //! the application's [`hidden_lines`] runs its work on [`Threads`].
 
-pub use solidcore_ops::hlr::*;
+pub use orbecore_ops::hlr::*;
 
-/// Worker threads for the kernel's hidden lines, named `solidcraft-hlr`. The browser build has
+/// Worker threads for the kernel's hidden lines, named `orbe-hlr`. The browser build has
 /// none: there the work runs on the calling thread.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Threads;
@@ -15,7 +15,7 @@ impl Workers for Threads {
     fn run(&self, count: usize, work: &(dyn Fn() + Sync)) -> bool {
         std::thread::scope(|scope| {
             let started: Vec<_> =
-                (0..count).filter_map(|_| std::thread::Builder::new().name("solidcraft-hlr".into()).spawn_scoped(scope, work).ok()).collect();
+                (0..count).filter_map(|_| std::thread::Builder::new().name("orbe-hlr".into()).spawn_scoped(scope, work).ok()).collect();
             let any = !started.is_empty();
             for worker in started {
                 // A worker that panicked lost its items, which the kernel reports as an error.
@@ -31,7 +31,7 @@ impl Workers for Threads {
     }
 }
 
-/// The hidden-line drawing of the scene ([`solidcore_ops::hlr::hidden_lines`]), its work on up
+/// The hidden-line drawing of the scene ([`orbecore_ops::hlr::hidden_lines`]), its work on up
 /// to [`Options::threads`] [`Threads`].
 ///
 /// # Errors
@@ -48,16 +48,16 @@ pub fn hidden_lines(
 
 /// A curve's accuracy on a view's paper: its deviation scaled as the view scales the curve
 /// ([`scaled`] by the paper map's scale).
-pub fn accuracy_on_paper(frame: &solidcraft_geom::drawing_view::ViewFrame, accuracy: CurveAccuracy) -> CurveAccuracy {
+pub fn accuracy_on_paper(frame: &orbe_geom::drawing_view::ViewFrame, accuracy: CurveAccuracy) -> CurveAccuracy {
     scaled(accuracy, frame.paper_map().scale())
 }
 
 #[cfg(test)]
 mod tests {
-    /// A drawing's hidden lines (solidcore's) take as many items as a section: one aggregate limit.
+    /// A drawing's hidden lines (orbecore's) take as many items as a section: one aggregate limit.
     #[test]
     fn hidden_lines_share_the_section_item_limit() {
-        use solidcraft_geom::section::MAX_ITEMS;
+        use orbe_geom::section::MAX_ITEMS;
         assert_eq!(super::MAX_ITEMS, MAX_ITEMS);
         assert_eq!(super::Options::default().max_tracks, MAX_ITEMS);
     }
@@ -65,9 +65,9 @@ mod tests {
     /// On a 2:1 view a bound doubles, and an analytic curve stays analytic.
     #[test]
     fn an_accuracy_on_paper_scales_with_the_view() {
-        use solidcore_record::Vec2;
-        use solidcraft_geom::drawing_view::{NamedView, ViewFrame};
-        use solidcraft_geom::section::CurveAccuracy;
+        use orbecore_record::Vec2;
+        use orbe_geom::drawing_view::{NamedView, ViewFrame};
+        use orbe_geom::section::CurveAccuracy;
         let frame = ViewFrame::new(NamedView::Front.basis(), "2:1".parse().unwrap(), Vec2::new(50.0, 10.0), Vec2::new(210.0, 148.5)).unwrap();
         let bounded = CurveAccuracy::Bounded { max_deviation_mm: 0.01 };
         assert_eq!(super::accuracy_on_paper(&frame, bounded), CurveAccuracy::Bounded { max_deviation_mm: 0.02 });

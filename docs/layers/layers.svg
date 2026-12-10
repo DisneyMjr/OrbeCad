@@ -4,7 +4,7 @@
   <rect x="0" y="0" width="1120" height="900" fill="#ffffff"/>
   <text x="40" y="44" font-family="Helvetica" font-size="20" font-weight="bold" fill="#000000">One click through the layers</text>
   <rect x="120" y="80" width="580" height="56" rx="8" fill="#f0f0f0" stroke="#000000" stroke-width="1.5"/>
-  <text x="132" y="104" font-family="Helvetica" font-size="15" font-weight="bold" fill="#000000">Apps: solidcraft, solidcraft-cli</text>
+  <text x="132" y="104" font-family="Helvetica" font-size="15" font-weight="bold" fill="#000000">Apps: orbe, orbe-cli</text>
   <text x="132" y="124" font-family="Helvetica" font-size="12" fill="#000000">Start the window or the headless CLI. Exempt from the layer rules.</text>
   <rect x="120" y="164" width="580" height="72" rx="8" fill="#f0f0f0" stroke="#000000" stroke-width="1.5"/>
   <text x="132" y="188" font-family="Helvetica" font-size="15" font-weight="bold" fill="#000000">L5  ui-egui, gpu, mcp</text>
@@ -48,24 +48,24 @@
   <text x="776" y="504" font-family="Helvetica" font-size="12" font-weight="bold" fill="#000000">mcp-server</text>
   <text x="776" y="518" font-family="Helvetica" font-size="11" fill="#333333">the MCP server machinery</text>
   <text x="776" y="572" font-family="Helvetica" font-size="11" fill="#555555">Any crate may use them. They use only each</text>
-  <text x="776" y="589" font-family="Helvetica" font-size="11" fill="#555555">other, solidcore's public crates and external</text>
+  <text x="776" y="589" font-family="Helvetica" font-size="11" fill="#555555">other, orbecore's public crates and external</text>
   <text x="776" y="606" font-family="Helvetica" font-size="11" fill="#555555">crates (UI toolkits included). Each builds and</text>
   <text x="776" y="623" font-family="Helvetica" font-size="11" fill="#555555">tests on its own: cargo xtask shared.</text>
   <path d="M30 690 L1090 690" fill="none" stroke="#999999" stroke-width="1.5" stroke-dasharray="8 6"/>
-  <text x="40" y="682" font-family="Helvetica" font-size="12" font-weight="bold" fill="#555555">SolidCraft</text>
-  <text x="40" y="710" font-family="Helvetica" font-size="12" font-weight="bold" fill="#555555">solidcore</text>
-  <text x="560" y="682" font-family="Helvetica" font-size="12" text-anchor="middle" fill="#555555">crossed only through solidcore-ops, -tess and -record</text>
+  <text x="40" y="682" font-family="Helvetica" font-size="12" font-weight="bold" fill="#555555">OrbeCad</text>
+  <text x="40" y="710" font-family="Helvetica" font-size="12" font-weight="bold" fill="#555555">orbecore</text>
+  <text x="560" y="682" font-family="Helvetica" font-size="12" text-anchor="middle" fill="#555555">crossed only through orbecore-ops, -tess and -record</text>
   <rect x="100" y="726" width="240" height="64" rx="8" fill="#f0f0f0" stroke="#000000" stroke-width="1.5"/>
-  <text x="112" y="750" font-family="Helvetica" font-size="15" font-weight="bold" fill="#000000">solidcore-ops</text>
+  <text x="112" y="750" font-family="Helvetica" font-size="15" font-weight="bold" fill="#000000">orbecore-ops</text>
   <text x="112" y="770" font-family="Helvetica" font-size="12" fill="#000000">every modelling operation, as kernel calls</text>
   <rect x="370" y="726" width="240" height="64" rx="8" fill="#f0f0f0" stroke="#000000" stroke-width="1.5"/>
-  <text x="382" y="750" font-family="Helvetica" font-size="15" font-weight="bold" fill="#000000">solidcore-record</text>
+  <text x="382" y="750" font-family="Helvetica" font-size="15" font-weight="bold" fill="#000000">orbecore-record</text>
   <text x="382" y="770" font-family="Helvetica" font-size="12" fill="#000000">geometry as data</text>
   <rect x="640" y="726" width="240" height="64" rx="8" fill="#f0f0f0" stroke="#000000" stroke-width="1.5"/>
-  <text x="652" y="750" font-family="Helvetica" font-size="15" font-weight="bold" fill="#000000">solidcore-tess</text>
+  <text x="652" y="750" font-family="Helvetica" font-size="15" font-weight="bold" fill="#000000">orbecore-tess</text>
   <text x="652" y="770" font-family="Helvetica" font-size="12" fill="#000000">the display mesher and its plans</text>
   <rect x="100" y="812" width="780" height="48" rx="8" fill="#ffffff" stroke="#999999" stroke-width="1.5" stroke-dasharray="6 4"/>
-  <text x="112" y="841" font-family="Helvetica" font-size="12" fill="#555555">solidcore and solidcore-convert: the kernel and its conversions, private to solidcore. Never used here directly.</text>
+  <text x="112" y="841" font-family="Helvetica" font-size="12" fill="#555555">orbecore and orbecore-convert: the kernel and its conversions, private to orbecore. Never used here directly.</text>
   <path d="M180 236 L180 264" fill="none" stroke="#000000" stroke-width="1.5"/>
   <path d="M180 264 L174 254 L186 254 Z" fill="#000000"/>
   <circle cx="205" cy="250" r="11" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>

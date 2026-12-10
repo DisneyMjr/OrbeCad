@@ -1,12 +1,12 @@
 //! Reference triangles belong to a definition, even while its occurrences move. Keep one lazy
 //! source mesh and map it into each pose; retain the exact placed B-rep separately in ModelBody.
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::sync::{Arc, OnceLock};
 
-use solidcore_record::Vec3;
-use solidcraft_geom::Mesh;
-use solidcraft_geom::tess::TessPlan;
-use solidcraft_kernel::{self as kernel, Body};
+use orbecore_record::Vec3;
+use orbe_geom::Mesh;
+use orbe_geom::tess::TessPlan;
+use orbe_kernel::{self as kernel, Body};
 
 use super::ModelBody;
 
@@ -208,8 +208,8 @@ pub(super) fn definition_plan(
     name: &str,
 ) -> Option<Arc<TessPlan>> {
     // Shared: an imported part keeps the plan its import's check made at Normal quality
-    // ([`solidcraft_kernel::Body::keeping_plans`]), which this takes rather than planning again.
-    cell.get_or_init(|| match body.mesh_plan_shared(&solidcraft_kernel::MeshTolerance { chord: q.chord(body.size()), angle: Some(q.angle()) }) {
+    // ([`orbe_kernel::Body::keeping_plans`]), which this takes rather than planning again.
+    cell.get_or_init(|| match body.mesh_plan_shared(&orbe_kernel::MeshTolerance { chord: q.chord(body.size()), angle: Some(q.angle()) }) {
         Ok(plan) => Some(plan),
         Err(e) => {
             log::debug!("{name}: no display plan ({e})");
@@ -221,7 +221,7 @@ pub(super) fn definition_plan(
 
 pub(super) fn reference_mesh(body: &Body, mesh: &OnceLock<Arc<Mesh>>, tolerance: f64) -> Arc<Mesh> {
     mesh.get_or_init(|| {
-        let mut mesh = body.mesh(&solidcraft_kernel::MeshTolerance { chord: tolerance, angle: Some(kernel::DISPLAY_ANGLE) }).unwrap_or_default();
+        let mut mesh = body.mesh(&orbe_kernel::MeshTolerance { chord: tolerance, angle: Some(kernel::DISPLAY_ANGLE) }).unwrap_or_default();
         if let Some((positions, triangles)) = body.triangle_mesh() {
             mesh.edges = mesh_outlines(positions, triangles);
             mesh.display_only_edges = true;
@@ -326,10 +326,10 @@ fn proper_rigid(m: &crate::Mat) -> bool {
 }
 #[cfg(test)]
 mod tests {
-    use solidcore_record::{Plane, Vec2};
+    use orbecore_record::{Plane, Vec2};
 
     use super::*;
-    use solidcraft_geom::tess::EvaluateMesh as _;
+    use orbe_geom::tess::EvaluateMesh as _;
 
     #[test]
     fn mesh_outlines_keep_boundaries_and_creases_without_smooth_facet_lines() {
@@ -467,7 +467,7 @@ mod tests {
             assert!(cached.min.dist(seen.min) < 1e-9 && cached.max.dist(seen.max) < 1e-9, "a meshed placement measures its own mesh the same");
             let exact = moved.bounds();
             assert!(bounds.min.dist(exact.min) < 1e-9 && bounds.max.dist(exact.max) < 1e-9, "{bounds:?} vs {exact:?}");
-            let on_plane = moved.positions.iter().fold(solidcraft_geom::Aabb2::EMPTY, |mut b, q| {
+            let on_plane = moved.positions.iter().fold(orbe_geom::Aabb2::EMPTY, |mut b, q| {
                 b.add(tilted.to_local(*q));
                 b
             });

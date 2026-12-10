@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const triage = require('./triage.js');
 
-const repo = { owner: 'tangency-labs', repo: 'solidcraft' };
+const repo = { owner: 'tangency-labs', repo: 'orbe' };
 
 // A fake github-script client that records writes. `world` describes the repo.
 function fake(world = {}) {
@@ -79,7 +79,7 @@ test('classifyPaths maps changed files to areas', () => {
     ['area:infra', 'area:kernel', 'area:ui'],
   );
   assert.deepEqual(triage.classifyPaths(['crates/engine/src/cmd/x.rs']), []);
-  assert.deepEqual(triage.classifyPaths(['solidcore/crates/solidcore/src/lib.rs']), ['area:kernel']);
+  assert.deepEqual(triage.classifyPaths(['orbecore/crates/orbecore/src/lib.rs']), ['area:kernel']);
 });
 
 test('parseTriage', () => {

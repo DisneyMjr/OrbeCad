@@ -9,8 +9,8 @@ use crate::{
     ProductScene,
     job::{CancelToken, DielectricBoundary, ImageRequest, RaytraceOptions},
 };
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 use std::mem::size_of;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -314,11 +314,11 @@ fn copy_and_paste_replies_match_the_output_schema() {
 
 /// Set in the child process that [`add_and_export_replies_match_the_output_schema`] runs in a
 /// temporary folder, for its relative path.
-const RELATIVE_CHILD: &str = "SOLIDCRAFT_TIMELINE_RELATIVE_CHILD";
+const RELATIVE_CHILD: &str = "ORBE_TIMELINE_RELATIVE_CHILD";
 
 /// A new temporary folder for one test, removed when it goes out of scope, a panic included.
 fn temp_folder() -> tempfile::TempDir {
-    tempfile::Builder::new().prefix("solidcraft-timeline-schema-").tempdir_in(solidcraft_io::vfs::temp_dir()).unwrap_or_else(|e| panic!("{e}"))
+    tempfile::Builder::new().prefix("orbe-timeline-schema-").tempdir_in(orbe_io::vfs::temp_dir()).unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// Add every step of a design's script in Warn, with its parameters: each `timeline.add` reply
@@ -401,7 +401,7 @@ fn add_and_export_replies_match_the_output_schema() {
         assert!(out.status.success() && text.contains("1 passed"), "{text}");
         return;
     }
-    let relative = format!("solidcraft-timeline-relative-{}.json", std::process::id());
+    let relative = format!("orbe-timeline-relative-{}.json", std::process::id());
     let here = run(&mut s, "timeline.export_script", json!({"path": relative}));
     let full = std::env::current_dir().map(|d| d.join(&relative)).unwrap_or_else(|e| panic!("{e}"));
     let written_here = std::fs::read_to_string(&full).unwrap_or_default();

@@ -1,5 +1,5 @@
 //! `drawing.table.add`, `.edit` and `.delete` (#3874): a parts list or a revision table saved on a
-//! sheet of the open drawing. Its definition is the record's ([`solidcraft_doc::drawing::table`]).
+//! sheet of the open drawing. Its definition is the record's ([`orbe_doc::drawing::table`]).
 //! Each is one undo step of the drawing, and none evaluates the model. `drawing.table.inspect` says
 //! where a table sits and what it shows, laid out as the sheet draws it
 //! ([`crate::drawing_table_paper`]), or why it can't be.
@@ -12,13 +12,13 @@
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_doc::drawing::table::{Kind, MassFormat, PartsList, SheetTable};
-use solidcraft_doc::drawing::{Drawing, OnSheet, SheetComponent};
-use solidcraft_doc::ids;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::cell::Warning;
-use solidcraft_geom::table::BALLOONED;
-use solidcraft_sketch::PaperFonts;
+use orbe_doc::drawing::table::{Kind, MassFormat, PartsList, SheetTable};
+use orbe_doc::drawing::{Drawing, OnSheet, SheetComponent};
+use orbe_doc::ids;
+use orbe_geom::Aabb2;
+use orbe_geom::cell::Warning;
+use orbe_geom::table::BALLOONED;
+use orbe_sketch::PaperFonts;
 
 use super::CommandSpec;
 use crate::drawing_scene::sheet_id;

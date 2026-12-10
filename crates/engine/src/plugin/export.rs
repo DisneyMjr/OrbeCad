@@ -60,7 +60,7 @@ fn convert(session: &mut Session, exporter: &FormatSlot, path: &str, options: &V
         return Err(HostError::InvalidInput { field: "path".into(), reason: "choose a named, visible file".into() }.into());
     }
     // The caller's file scope decides where the file may go; the plugin itself reaches no file.
-    solidcraft_io::vfs::check(path).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
+    orbe_io::vfs::check(path).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
     let package = checked_package(session, exporter)?;
     let runtime = package.manifest.runtime.as_ref().ok_or_else(|| error("no executable runtime"))?;
     let declared = runtime.entries.iter().find(|entry| entry.name == exporter.entry).ok_or_else(|| error("unknown entry"))?;
@@ -81,7 +81,7 @@ fn convert(session: &mut Session, exporter: &FormatSlot, path: &str, options: &V
     }
     #[cfg(all(feature = "plugins", any(target_arch = "x86_64", target_arch = "aarch64")))]
     {
-        let host = SolidCraftHost {
+        let host = OrbeCadHost {
             session: session.scratch(),
             input_folders: Vec::new(),
             transaction: None,
@@ -99,7 +99,7 @@ fn convert(session: &mut Session, exporter: &FormatSlot, path: &str, options: &V
         // The guest's stack is on this thread's: run it on a thread with room for the stack the
         // exporter asks for and the host's own calls, as an import does.
         let stack = runtime.limits.stack_kib.map_or(512 * 1024, |kib| kib as usize * 1024).saturating_add(8 << 20);
-        let progress = solidcraft_doc::progress::current();
+        let progress = orbe_doc::progress::current();
         let result = std::thread::scope(|scope| {
             std::thread::Builder::new()
                 .name("plugin-export".into())
@@ -107,12 +107,12 @@ fn convert(session: &mut Session, exporter: &FormatSlot, path: &str, options: &V
                 .spawn_scoped(scope, || {
                     // No command an exporter runs reaches a file, not even a font or a linked design.
                     let export = || {
-                        solidcraft_io::vfs::scoped(Some(Default::default()), || {
+                        orbe_io::vfs::scoped(Some(Default::default()), || {
                             craft_plugin_wasm::run_export(host, &package.manifest, &package.component, &exporter.entry, options).1
                         })
                     };
                     match progress {
-                        Some(progress) => solidcraft_doc::progress::watch(progress, export),
+                        Some(progress) => orbe_doc::progress::watch(progress, export),
                         None => export(),
                     }
                 })
@@ -121,10 +121,10 @@ fn convert(session: &mut Session, exporter: &FormatSlot, path: &str, options: &V
                 .map_err(|_| HostError::Trap { reason: "the export stopped unexpectedly".into() })?
         });
         let bytes = result?;
-        if solidcraft_doc::progress::cancelled() {
+        if orbe_doc::progress::cancelled() {
             return Err(HostError::Cancelled.into());
         }
-        solidcraft_io::write_atomic(Path::new(path), &bytes, false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        orbe_io::write_atomic(Path::new(path), &bytes, false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
         Ok(ExportedFile {
             path: path.into(),
             bytes: bytes.len(),

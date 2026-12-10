@@ -3,8 +3,8 @@
 #[path = "support/raster.rs"]
 mod raster;
 
-use solidcraft_theme as theme;
-use solidcraft_ui_egui::{
+use orbe_theme as theme;
+use orbe_ui_egui::{
     broken_view_preview::BreakPreview,
     scenario::Harness,
     ui_kit::{Container, Surface},
@@ -15,7 +15,7 @@ use std::collections::HashMap;
 fn render_oblique_sample_for_alignment_review() {
     let mut h = Harness::new();
     h.ctx = egui::Context::default();
-    solidcraft_ui_egui::fonts::setup_fonts(&h.ctx);
+    orbe_ui_egui::fonts::setup_fonts(&h.ctx);
     theme::set_dark(true);
     theme::apply(&h.ctx);
     let mut preview = BreakPreview::oblique_sample();
@@ -32,7 +32,7 @@ fn render_oblique_sample_for_alignment_review() {
                 let ctx = ui.ctx().clone();
                 let tokens = theme::Tokens::get();
                 Container::new(&ctx, Surface::Viewport)
-                    .frame(&ctx, tokens.panel, solidcraft_ui_egui::frame::Side::Right)
+                    .frame(&ctx, tokens.panel, orbe_ui_egui::frame::Side::Right)
                     .inner_margin(tokens.space_12)
                     .show(ui, |ui| preview.show(ui));
             },

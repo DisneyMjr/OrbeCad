@@ -1,7 +1,7 @@
 {
  "sources": [
-  "tangency-labs/solidcraft#396",
-  "tangency-labs/solidcraft#577"
+  "tangency-labs/orbe#396",
+  "tangency-labs/orbe#577"
  ],
  "what": "a conical loft standing on a box top face, joined to the box (one body reported, two touching shells in the result)",
  "source": "analytic",

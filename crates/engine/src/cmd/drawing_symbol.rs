@@ -1,13 +1,13 @@
 //! `drawing.symbol.define`, `.edit` and `.delete` (#13063): a drawing's symbols of its own, each a
 //! shape of strokes, fills and text made once to be placed many times. The drawing's rules check
-//! each definition ([`solidcraft_doc::drawing::symbol`]). Each command is one undo step of the
+//! each definition ([`orbe_doc::drawing::symbol`]). Each command is one undo step of the
 //! drawing, none when nothing changes, and none evaluates the model.
 
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_doc::drawing::symbol::Symbol;
-use solidcraft_doc::ids;
+use orbe_doc::drawing::symbol::Symbol;
+use orbe_doc::ids;
 
 use super::CommandSpec;
 use crate::params::bad;

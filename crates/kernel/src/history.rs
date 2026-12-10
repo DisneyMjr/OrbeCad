@@ -9,26 +9,26 @@
 //!
 //! This is what persistent names and face attachments stand on. The document composes each
 //! feature's histories into face names (`F5:side:l1`, `F7:blend:…`, `F4:top@F6.2`, see
-//! `solidcraft_doc::history_names`); a name is exact only when every operation on the way
+//! `orbe_doc::history_names`); a name is exact only when every operation on the way
 //! reported its history. A flat face with an exact name takes a durable sketch attachment by that
 //! name (`FaceCertificate::Lineage`, docs/face-attachments.md), so an operation that records its
 //! history here gives its faces attachments with no attachment code of its own. An operation
 //! that can't should leave its result without one (`Body::without_history`), never guess.
 
-pub use solidcore_record::brep::history::{Change, EdgeOrigin, EdgeProv, FaceOrigin, FaceProv, History, Side};
+pub use orbecore_record::brep::history::{Change, EdgeOrigin, EdgeProv, FaceOrigin, FaceProv, History, Side};
 
 use crate::body::{Body, FaceSource};
 use crate::{KernelError, Result};
-use solidcore_record::brep::{Brep, Edge, part::Part};
+use orbecore_record::brep::{Brep, Edge, part::Part};
 
-impl From<solidcore_record::brep::history::Failed> for KernelError {
-    fn from(e: solidcore_record::brep::history::Failed) -> KernelError {
+impl From<orbecore_record::brep::history::Failed> for KernelError {
+    fn from(e: orbecore_record::brep::history::Failed) -> KernelError {
         KernelError::Failed(e.to_string())
     }
 }
 
 /// What a [`History`] needs a kernel body for: the history types belong to
-/// `solidcore_record::brep::history`, so a backend can report them without this crate.
+/// `orbecore_record::brep::history`, so a backend can report them without this crate.
 pub trait BodyHistory {
     /// The history of an operation that keeps every face and edge of its one operand in place
     /// (a rigid move, a rebuild that keeps the topology's order).

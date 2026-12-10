@@ -7,7 +7,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
+use orbecore_record::Vec2;
 
 use super::check::whole;
 use super::sketch_ends::SketchTarget;
@@ -240,7 +240,7 @@ pub struct DrawId(pub String);
 
 /// `id`, or an entry of `ids`, as `named_id` refuses it (the entry's position is not named).
 fn id_problem(id: &str) -> Option<String> {
-    (!solidcraft_doc::persistent_name::text_fits_name(id))
+    (!orbe_doc::persistent_name::text_fits_name(id))
         .then(|| format!("the id `{id}` cannot be written into a name whole; give an id without `|`, `,`, `~`, `#`, `]`, `(` or `)`"))
 }
 

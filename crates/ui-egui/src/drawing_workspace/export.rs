@@ -5,7 +5,7 @@
 //! ([`crate::file_load::Kind::ExportSheet`]), so a large sheet doesn't stop the window.
 
 use serde_json::{Value, json};
-use solidcraft_engine::doc::ids;
+use orbe_engine::doc::ids;
 
 use crate::SolveApp;
 use crate::drawing_sheet_page::active_sheet;
@@ -31,7 +31,7 @@ pub(crate) struct ExportForm {
 }
 
 fn tr(id: &'static str) -> &'static str {
-    solidcraft_ui_text::tr(id)
+    orbe_ui_text::tr(id)
 }
 
 /// The `drawing.export` parameters for `form` on the sheet `sheet`, without the path.

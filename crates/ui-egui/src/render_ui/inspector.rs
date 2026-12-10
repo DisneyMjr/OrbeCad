@@ -51,7 +51,7 @@ fn body(app: &mut SolveApp, ui: &mut egui::Ui, selection: &RenderSelection) {
     } else if *selection == RenderSelection::Output {
         let labels = [
             app.tr("cmd.render_start").to_owned(),
-            solidcraft_ui_text::format("render.batch_all_shots", &[("count", &app.session.doc.render.setups.len().to_string())]),
+            orbe_ui_text::format("render.batch_all_shots", &[("count", &app.session.doc.render.setups.len().to_string())]),
         ];
         let stacked = ui_kit::icon_label_width(ui, &labels[0], Some("play"), true)
             + ui.spacing().item_spacing.x
@@ -149,8 +149,8 @@ fn title(app: &SolveApp, selection: &RenderSelection) -> (String, &'static str) 
             let name = items
                 .last()
                 .and_then(|item| match item {
-                    solidcraft_engine::Sel::Body { name } | solidcraft_engine::Sel::Face { body: name, .. } => Some(name.clone()),
-                    solidcraft_engine::Sel::Occurrence { path } => app.session.occurrence_placement(path).ok().map(|p| p.name),
+                    orbe_engine::Sel::Body { name } | orbe_engine::Sel::Face { body: name, .. } => Some(name.clone()),
+                    orbe_engine::Sel::Occurrence { path } => app.session.occurrence_placement(path).ok().map(|p| p.name),
                     _ => None,
                 })
                 .unwrap_or_else(|| app.tr("render.page_appearance").to_owned());

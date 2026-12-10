@@ -2,15 +2,15 @@
 //! Captured ordinal/name and mesh face tag must match. Strict plane equality is
 //! conservative: rotated or imported roundoff may refuse instead of guessing.
 
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 
 use crate::{
     ProductScene,
     anisotropic_surface::{AnisotropicSurface, VisualFrame},
     job::{self, AnisotropicOrientation, ErrorCode, JobError, RaytraceOptions},
 };
-use solidcraft_viewport::surface::OpaqueSurface;
+use orbe_viewport::surface::OpaqueSurface;
 
 use super::{TraceError, Triangle, lighting::Lighting};
 

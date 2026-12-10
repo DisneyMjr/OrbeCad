@@ -1,18 +1,18 @@
 //! An overview sheet of the joint symbols: every joint type in every `joint_symbols` style, and
 //! how a revolute joint draws when its parts can't move, when suppressed, with a limit, picked
 //! and piled on another, in either theme. Drawn by the same code as the viewport and written as
-//! SVG when `SOLIDCRAFT_JOINT_SHEET` names a folder:
+//! SVG when `ORBE_JOINT_SHEET` names a folder:
 //!
 //! ```text
-//! SOLIDCRAFT_JOINT_SHEET=target/joint-sheet cargo test -p solidcraft-ui-egui --lib joint_symbol_sheet
+//! ORBE_JOINT_SHEET=target/joint-sheet cargo test -p orbe-ui-egui --lib joint_symbol_sheet
 //! ```
 
 use egui::{Color32, Pos2, Shape, pos2, vec2};
-use solidcraft_engine::doc::joints::JointKind;
+use orbe_engine::doc::joints::JointKind;
 
 use crate::dialogs_assembly::{JointGlyph, TYPES, kind_label, lit_strokes, ring_shapes};
 use crate::joint_symbols::{Family, Mood, RING_AND_AXIS, STYLES, badge, badge_shapes, family};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 const LABEL: f32 = 190.0;
 const COLUMN: f32 = 92.0;
@@ -219,7 +219,7 @@ fn sheet(t: &Tokens, theme: &str) -> (String, Vec<Vec<Vec<Shape>>>) {
 }
 
 /// Every style draws every type and state in both themes, each badge's symbol apart from its fill;
-/// with `SOLIDCRAFT_JOINT_SHEET` set, the sheet is written there.
+/// with `ORBE_JOINT_SHEET` set, the sheet is written there.
 #[test]
 fn joint_symbol_sheet_draws_every_type_in_every_style() {
     for (t, theme) in [(Tokens::dark(), "dark"), (Tokens::light(), "light")] {
@@ -237,7 +237,7 @@ fn joint_symbol_sheet_draws_every_type_in_every_style() {
                 assert!(look.ink.width > 0.0 || look.half == 0.0, "{theme}: {} {kind:?} draws no symbol", STYLES[style as usize]);
             }
         }
-        if let Some(dir) = std::env::var_os("SOLIDCRAFT_JOINT_SHEET") {
+        if let Some(dir) = std::env::var_os("ORBE_JOINT_SHEET") {
             let dir = std::path::PathBuf::from(dir);
             std::fs::create_dir_all(&dir).unwrap();
             std::fs::write(dir.join(format!("joint-symbols-{theme}.svg")), svg).unwrap();

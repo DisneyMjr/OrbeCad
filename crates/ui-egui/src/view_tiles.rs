@@ -14,11 +14,11 @@
 //! on); the cards stand in for it while they are drawn ([`crate::documents::with_view_look`]), so
 //! a tile needs no code of its own for orbiting, picking or analysing. A press inside a view makes
 //! it the focused one. Every view reaches the GPU as a tile of its own
-//! ([`solidcraft_viewport_egui::TileCallback`]).
+//! ([`orbe_viewport_egui::TileCallback`]).
 
 use egui::{CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, UiBuilder, pos2, vec2};
-use solidcraft_theme::Tokens;
-use solidcraft_views::{Axis, Edge, Placement, Rect as TileRect, Tiles, ViewKind, ViewSet};
+use orbe_theme::Tokens;
+use orbe_views::{Axis, Edge, Placement, Rect as TileRect, Tiles, ViewKind, ViewSet};
 
 use crate::SolveApp;
 use crate::ui_kit::BackingTooltipExt as _;
@@ -154,7 +154,7 @@ fn layout_bounds(app: &SolveApp, area: Rect) -> (Rect, Rect) {
 /// while the real layout stays intact until a drop succeeds.
 fn without_lifted(views: &ViewSet, view: u64) -> Option<ViewSet> {
     let tiles = views.tiles()?;
-    let neighbor = tiles.views().into_iter().find(|id| *id != view && *id != solidcraft_views::EMPTY)?;
+    let neighbor = tiles.views().into_iter().find(|id| *id != view && *id != orbe_views::EMPTY)?;
     if !tiles.contains(view) {
         return None;
     }
@@ -210,8 +210,8 @@ fn show_views(app: &mut SolveApp, ui: &mut egui::Ui) {
     // projection for the panels) is what the rest of the frame reads.
     places.sort_by_key(|(id, _)| *id == focus);
     // The cells with no view in them ask what to show instead of drawing one.
-    let empties: Vec<Rect> = places.iter().filter(|(id, _)| *id == solidcraft_views::EMPTY).map(|(_, cell)| *cell).collect();
-    places.retain(|(id, _)| *id != solidcraft_views::EMPTY);
+    let empties: Vec<Rect> = places.iter().filter(|(id, _)| *id == orbe_views::EMPTY).map(|(_, cell)| *cell).collect();
+    places.retain(|(id, _)| *id != orbe_views::EMPTY);
     // A foreground popover (such as a card's display menu) owns presses over the canvas.
     let press = ui
         .input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten())
@@ -223,10 +223,10 @@ fn show_views(app: &mut SolveApp, ui: &mut egui::Ui) {
     let layer = ui.layer_id();
     if render_ground {
         let (top, middle, bottom) = crate::render_workspace::tile_background(app);
-        solidcraft_viewport_egui::paint_background(ui.painter(), area, top, middle, bottom);
+        orbe_viewport_egui::paint_background(ui.painter(), area, top, middle, bottom);
     } else if crate::view_window_drag::unanchored(app, ui.ctx(), focus) {
         let t = Tokens::get();
-        solidcraft_viewport_egui::paint_background(ui.painter(), area, t.viewport_top, t.viewport_middle, t.viewport_bottom);
+        orbe_viewport_egui::paint_background(ui.painter(), area, t.viewport_top, t.viewport_middle, t.viewport_bottom);
     }
     let slots: Vec<_> = (0..BACKDROP_SLOTS).map(|_| ui.painter().add(egui::Shape::Noop)).collect();
     for (id, cell) in places {
@@ -276,7 +276,7 @@ fn show_views(app: &mut SolveApp, ui: &mut egui::Ui) {
             } else {
                 CornerRadius::same(CARD_RADIUS)
             };
-            solidcraft_viewport_egui::clip_card(tile.painter(), paint_start, frame, radius);
+            orbe_viewport_egui::clip_card(tile.painter(), paint_start, frame, radius);
             app.viewport.backdrop = None;
             cards.push((id, frame));
         }
@@ -289,7 +289,7 @@ fn show_views(app: &mut SolveApp, ui: &mut egui::Ui) {
     let mut chosen = None;
     for (id, body) in cards.iter().filter(|_| !clean) {
         let card = Rect::from_min_max(body.min - vec2(0.0, HEADER), body.max);
-        if let Some(action) = card_chrome(app, ui, *id, card, if several { headers } else { solidcraft_views::CardHeaders::Hidden }) {
+        if let Some(action) = card_chrome(app, ui, *id, card, if several { headers } else { orbe_views::CardHeaders::Hidden }) {
             chosen = Some((*id, action));
         }
     }
@@ -328,7 +328,7 @@ fn show_views(app: &mut SolveApp, ui: &mut egui::Ui) {
         Some((id, CardAction::Maximise)) => {
             // This view alone in the window; the others stay open, reached from the bar.
             crate::documents::focus_view(app, id);
-            crate::documents::view_layout(app, solidcraft_views::Preset::Single);
+            crate::documents::view_layout(app, orbe_views::Preset::Single);
         }
         Some((id, CardAction::Remove)) => {
             crate::documents::view_unshow(app, id);
@@ -388,7 +388,7 @@ pub(crate) fn dock_targets(app: &SolveApp, view: u64) -> Vec<DockTarget> {
     zones_for_kind(&app.docs.views, view.id, view.kind, cells, ground, &crate::shell::covered_rects(app))
 }
 
-pub(crate) fn incoming_dock_targets(app: &SolveApp, view: &solidcraft_views::DesignView, covers: &[Rect]) -> Vec<DockTarget> {
+pub(crate) fn incoming_dock_targets(app: &SolveApp, view: &orbe_views::DesignView, covers: &[Rect]) -> Vec<DockTarget> {
     let Some(area) = app.shell.content.filter(|r| r.is_finite() && r.is_positive()) else { return Vec::new() };
     let (cells, ground) = layout_bounds(app, area);
     let visible = without_lifted(&app.docs.views, view.id);
@@ -422,7 +422,7 @@ fn zones(views: &ViewSet, view: u64, area: Rect, ground: Rect, covers: &[Rect]) 
     views.get(view).map_or_else(Vec::new, |view| zones_for_kind(views, view.id, view.kind, area, ground, covers))
 }
 
-fn zones_for_kind(views: &ViewSet, view: u64, kind: solidcraft_views::ViewKind, area: Rect, ground: Rect, covers: &[Rect]) -> Vec<DockTarget> {
+fn zones_for_kind(views: &ViewSet, view: u64, kind: orbe_views::ViewKind, area: Rect, ground: Rect, covers: &[Rect]) -> Vec<DockTarget> {
     let active = views.active().id;
     let single = Tiles::Leaf(active);
     let tiled = views.tiles().filter(|_| views.is_tiled());
@@ -451,7 +451,7 @@ fn zones_for_kind(views: &ViewSet, view: u64, kind: solidcraft_views::ViewKind, 
     let zone_extent = if tiled.is_none() { ground } else { area };
     for (id, rect) in tiles.rects(to_tile(zone_extent), GUTTER) {
         let cell = from_tile(rect);
-        if id == solidcraft_views::EMPTY {
+        if id == orbe_views::EMPTY {
             empty_cells.push(cell);
             continue;
         }
@@ -473,7 +473,7 @@ fn zones_for_kind(views: &ViewSet, view: u64, kind: solidcraft_views::ViewKind, 
 }
 
 fn dock_label(views: &ViewSet, placement: Placement, shown: bool, blocked: bool) -> String {
-    use solidcraft_ui_text::{format, tr};
+    use orbe_ui_text::{format, tr};
     if blocked {
         return tr("multi_window.drag_small").to_owned();
     }
@@ -494,7 +494,7 @@ fn dock_label(views: &ViewSet, placement: Placement, shown: bool, blocked: bool)
 }
 
 pub(crate) fn commit_dock(app: &mut SolveApp, view: u64, placement: Placement) -> Result<(), String> {
-    use solidcraft_engine::schema::tab_views::TabViewPlacement;
+    use orbe_engine::schema::tab_views::TabViewPlacement;
     let window = app.view_windows.current_window();
     app.run("tab.view.beside", serde_json::json!({ "id": view, "window": window, "placement": TabViewPlacement::from(placement) })).map(|_| ())
 }
@@ -544,7 +544,7 @@ pub(crate) fn placement_overlay(app: &mut SolveApp, ctx: &egui::Context) {
             .show(ctx, |ui| {
                 let rect = Rect::from_min_size(ui.next_widget_position(), size);
                 let response =
-                    crate::ui_kit::button_at(ui, "view_placement_zone", rect, solidcraft_ui_text::tr(label), crate::ui_kit::Button::Normal);
+                    crate::ui_kit::button_at(ui, "view_placement_zone", rect, orbe_ui_text::tr(label), crate::ui_kit::Button::Normal);
                 if response.hovered() || response.has_focus() {
                     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::unique("view_tile_preview")));
                     paint_preview(&painter, zone.rect);
@@ -597,7 +597,7 @@ fn target_area(cell: Rect, covers: &[Rect]) -> Option<Rect> {
 }
 
 fn unobstructed(rect: Rect, covers: &[Rect], aspect: f32) -> Option<Rect> {
-    use solidcraft_engine::panels::Point;
+    use orbe_engine::panels::Point;
     let center = rect.center();
     safe_region(rect, covers)?.fit_rect_with_clearance(aspect, Point { x: center.x, y: center.y }, MARGIN).map(crate::panel_runtime::egui_rect)
 }
@@ -610,7 +610,7 @@ fn button_rect(card: Rect, slot: f32) -> Rect {
 /// What an empty cell's picker asks for.
 enum EmptyAction {
     /// A new view looking from a standard angle.
-    Angle(solidcraft_viewport::StandardView),
+    Angle(orbe_viewport::StandardView),
     /// A view that is open already.
     Open(u64),
     /// Close the cell.
@@ -620,7 +620,7 @@ enum EmptyAction {
 /// An empty cell: a dashed frame that asks what to show there. The standard angles, then the
 /// open views that can join the layout, and a button that closes the cell.
 fn empty_picker(app: &SolveApp, ui: &mut egui::Ui, ordinal: usize, cell: Rect) -> Option<EmptyAction> {
-    use solidcraft_viewport::StandardView;
+    use orbe_viewport::StandardView;
     let t = Tokens::get();
     let painter = ui.painter().clone();
     painter.rect_filled(cell, CornerRadius::same(CARD_RADIUS), t.panel_header.gamma_multiply(0.7));
@@ -631,7 +631,7 @@ fn empty_picker(app: &SolveApp, ui: &mut egui::Ui, ordinal: usize, cell: Rect) -
         app.docs.views.views().iter().filter(|view| app.docs.views.can_show_beside(view.id)).map(|view| (view.id, view.name.as_str())).collect();
     let height = 22.0 + 2.0 * 34.0 + if open.is_empty() { 0.0 } else { 6.0 + open.len().min(4) as f32 * 34.0 };
     let width = (cell.width() - 48.0).clamp(120.0, 300.0);
-    let title = solidcraft_ui_text::tr_label("Show a view here");
+    let title = orbe_ui_text::tr_label("Show a view here");
     let covers = crate::shell::covered_rects(app);
     let ideal = Rect::from_center_size(cell.center(), vec2(width, height));
     let close = Rect::from_center_size(cell.right_top() + vec2(-18.0, 18.0), vec2(22.0, 22.0));
@@ -654,7 +654,7 @@ fn empty_picker(app: &SolveApp, ui: &mut egui::Ui, ordinal: usize, cell: Rect) -
             },
             |ui| {
                 for (angle, label) in angles {
-                    if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr_label(label), "").clicked() {
+                    if crate::ui_kit::menu::button(ui, orbe_ui_text::tr_label(label), "").clicked() {
                         chosen = Some(EmptyAction::Angle(angle));
                         ui.close();
                     }
@@ -671,7 +671,7 @@ fn empty_picker(app: &SolveApp, ui: &mut egui::Ui, ordinal: usize, cell: Rect) -
                     });
                 }
                 ui.separator();
-                if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr_label("Close this cell"), "").clicked() {
+                if crate::ui_kit::menu::button(ui, orbe_ui_text::tr_label("Close this cell"), "").clicked() {
                     chosen = Some(EmptyAction::Close);
                     ui.close();
                 }
@@ -695,7 +695,7 @@ fn empty_picker(app: &SolveApp, ui: &mut egui::Ui, ordinal: usize, cell: Rect) -
     for (i, (angle, label)) in angles.into_iter().enumerate() {
         let (col, row) = (i % 2, i / 2);
         let rect = Rect::from_min_size(pos2(left + col as f32 * (half + 6.0), y + row as f32 * 34.0), vec2(half, 28.0));
-        let label = solidcraft_ui_text::tr_label(label);
+        let label = orbe_ui_text::tr_label(label);
         if button(ui, rect, (0, i as u64), label) {
             action = Some(EmptyAction::Angle(angle));
         }
@@ -710,7 +710,7 @@ fn empty_picker(app: &SolveApp, ui: &mut egui::Ui, ordinal: usize, cell: Rect) -
     }
     let resp = ui
         .interact(close, ui.scope_id().with(("empty_cell_close", ordinal)), Sense::click())
-        .backing_on_hover_text(solidcraft_ui_text::tr_label("Close this cell"));
+        .backing_on_hover_text(orbe_ui_text::tr_label("Close this cell"));
     let ink = Stroke::new(1.6, if resp.hovered() { t.text } else { t.text_dim });
     let c = close.center();
     painter.line_segment([c + vec2(-4.5, -4.5), c + vec2(4.5, 4.5)], ink);
@@ -788,8 +788,8 @@ pub(crate) fn card_shadow(card: Rect, radius: CornerRadius) -> egui::epaint::Rec
     egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: egui::Color32::from_black_alpha(70) }.as_shape(card, radius)
 }
 
-fn card_header_visible(ui: &egui::Ui, card: Rect, id: u64, headers: solidcraft_views::CardHeaders) -> bool {
-    use solidcraft_views::CardHeaders;
+fn card_header_visible(ui: &egui::Ui, card: Rect, id: u64, headers: orbe_views::CardHeaders) -> bool {
+    use orbe_views::CardHeaders;
     match headers {
         CardHeaders::Always => true,
         CardHeaders::Hidden => false,
@@ -807,11 +807,11 @@ fn sketch_header_name(app: &SolveApp, id: u64) -> Option<String> {
     let view = app.docs.views.get(id)?;
     view.editing.as_ref()?;
     let name = crate::sketch_view::name(app, id)?;
-    Some(solidcraft_ui_text::format("sketch_mode.view_name", &[("view", &view.name), ("sketch", &name)]))
+    Some(orbe_ui_text::format("sketch_mode.view_name", &[("view", &view.name), ("sketch", &name)]))
 }
 
 /// A card lifted off the focused view: its soft shadow, frame, and optional header.
-fn card_chrome(app: &mut SolveApp, ui: &mut egui::Ui, id: u64, cell: Rect, headers: solidcraft_views::CardHeaders) -> Option<CardAction> {
+fn card_chrome(app: &mut SolveApp, ui: &mut egui::Ui, id: u64, cell: Rect, headers: orbe_views::CardHeaders) -> Option<CardAction> {
     let visible = card_header_visible(ui, cell, id, headers);
     // View framing is independent of whether the title and controls are drawn.
     let card = if visible { cell } else { frame_of(cell) };
@@ -854,7 +854,7 @@ fn card_chrome(app: &mut SolveApp, ui: &mut egui::Ui, id: u64, cell: Rect, heade
         }
     }
     painter.rect_stroke(card.shrink(0.5), radius, Stroke::new(1.0, t.border), StrokeKind::Inside);
-    if headers == solidcraft_views::CardHeaders::Hidden {
+    if headers == orbe_views::CardHeaders::Hidden {
         return None;
     }
     // Hover mode leaves the controls reachable with Tab. Focus reveals the header.
@@ -867,9 +867,9 @@ fn card_chrome(app: &mut SolveApp, ui: &mut egui::Ui, id: u64, cell: Rect, heade
         let rect = button_rect(cell, slot);
         let resp = ui.interact(rect, ui.scope_id().with(("card_button", id, slot as i32)), Sense::click());
         let tip = match kind {
-            CardAction::Maximise => solidcraft_ui_text::tr_label("Maximise this view"),
-            CardAction::Remove => solidcraft_ui_text::tr_label("Remove from this window"),
-            CardAction::Close => solidcraft_ui_text::tr_label("Close view"),
+            CardAction::Maximise => orbe_ui_text::tr_label("Maximise this view"),
+            CardAction::Remove => orbe_ui_text::tr_label("Remove from this window"),
+            CardAction::Close => orbe_ui_text::tr_label("Close view"),
         };
         let resp = resp.backing_on_hover_text(tip);
         if resp.hovered() {
@@ -963,7 +963,7 @@ fn view_title_drag(app: &mut SolveApp, ui: &egui::Ui, id: u64, title: Rect) -> b
         && state == app.tr("sheet_views.fit")
     {
         let name = app.docs.views.get(id).map_or("", |view| view.name.as_str());
-        let label = solidcraft_ui_text::format("sheet_views.fitted", &[("name", name)]);
+        let label = orbe_ui_text::format("sheet_views.fitted", &[("name", name)]);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), label.as_str()));
     }
     if response.drag_started_by(egui::PointerButton::Primary) {
@@ -972,15 +972,15 @@ fn view_title_drag(app: &mut SolveApp, ui: &egui::Ui, id: u64, title: Rect) -> b
     }
     if let Some(name) = sketch_header_name(app, id) {
         let name = crate::sketch_view::owner_label(app, id)
-            .map_or(name.clone(), |owner| solidcraft_ui_text::format("sketch_mode.view_name", &[("view", &name), ("sketch", &owner)]));
-        let name = solidcraft_ui_text::format("sketch_mode.announcement", &[("view", &name)]);
+            .map_or(name.clone(), |owner| orbe_ui_text::format("sketch_mode.view_name", &[("view", &name), ("sketch", &owner)]));
+        let name = orbe_ui_text::format("sketch_mode.announcement", &[("view", &name)]);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.as_str()));
     }
     response.clicked()
 }
 
 /// The gutter between two sides of a split: drag it to move the split.
-fn splitter_handle(app: &mut SolveApp, ui: &mut egui::Ui, splitter: &solidcraft_views::Splitter) {
+fn splitter_handle(app: &mut SolveApp, ui: &mut egui::Ui, splitter: &orbe_views::Splitter) {
     let t = Tokens::get();
     let rect = from_tile(splitter.rect);
     let hit = rect.expand(2.0);
@@ -1047,8 +1047,8 @@ mod tests {
             "active": ids[0],
             "views": ids.iter().enumerate().map(|(index, id)| json!({"id": id, "kind": "model", "name": format!("Model {index}")})).collect::<Vec<_>>()
         });
-        let mut views = solidcraft_views::ViewSet::from_json(&saved).unwrap();
-        assert_eq!(views.set_layout(solidcraft_views::Preset::Grid), 4);
+        let mut views = orbe_views::ViewSet::from_json(&saved).unwrap();
+        assert_eq!(views.set_layout(orbe_views::Preset::Grid), 4);
         let slots: Vec<_> = views.tiles().unwrap().views().into_iter().map(slot).collect();
         assert_eq!(slots, ids, "picture callbacks keep the complete saved view identity");
         assert_eq!(slots.iter().copied().collect::<std::collections::HashSet<_>>().len(), 4);
@@ -1100,7 +1100,7 @@ mod tests {
         let mut views = ViewSet::new();
         let first = views.active().id;
         let second = views.open(ViewKind::Model, None, false);
-        views.set_layout_padded(solidcraft_views::Preset::SideBySide);
+        views.set_layout_padded(orbe_views::Preset::SideBySide);
         let original = views.to_json();
         let visible = without_lifted(&views, second).unwrap();
         assert_eq!(visible.active().id, first);
@@ -1121,7 +1121,7 @@ mod tests {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         let first = h.app.docs.views.active().id;
-        crate::documents::view_layout(&mut h.app, solidcraft_views::Preset::SideBySide);
+        crate::documents::view_layout(&mut h.app, orbe_views::Preset::SideBySide);
         let dragged = h.app.docs.views.views().iter().find(|view| view.id != first).unwrap().id;
         crate::documents::focus_view(&mut h.app, dragged);
         let old_camera = h.app.cam;
@@ -1142,7 +1142,7 @@ mod tests {
         let second = views.open(ViewKind::Model, None, false);
         let third = views.open(ViewKind::Model, None, false);
         let fourth = views.open(ViewKind::Model, None, false);
-        views.set_layout_padded(solidcraft_views::Preset::Grid);
+        views.set_layout_padded(orbe_views::Preset::Grid);
         let visible = without_lifted(&views, fourth).unwrap();
         let area = TileRect { x: 0.0, y: 0.0, w: 1000.0, h: 700.0 };
         let cells = visible.tiles().unwrap().rects(area, GUTTER);
@@ -1237,7 +1237,7 @@ mod tests {
         let ground = views.active().id;
         let dragged = views.open(ViewKind::Model, None, false);
         assert!(views.activate(ground));
-        views.set_layout_padded(solidcraft_views::Preset::Grid);
+        views.set_layout_padded(orbe_views::Preset::Grid);
         let area = Rect::from_min_size(pos2(8.0, 40.0), vec2(900.0, 700.0));
         let cells = views.tiles().unwrap().rects(to_tile(area), GUTTER);
         let cell = |target| cells.iter().find(|(id, _)| *id == target).map(|(_, rect)| from_tile(*rect)).unwrap();
@@ -1267,7 +1267,7 @@ mod tests {
         h.app.ui.visual_style = 1;
         h.app.preferences.navigation_bar.slots = vec!["projection".into(), "visual_style".into()];
         let ground = h.app.docs.views.active().id;
-        assert_eq!(crate::documents::view_layout(&mut h.app, solidcraft_views::Preset::SideBySide), 2);
+        assert_eq!(crate::documents::view_layout(&mut h.app, orbe_views::Preset::SideBySide), 2);
         h.frames(4);
         let (card, rect) = h.app.viewport.cards[0];
         let ctx = h.ctx.clone();
@@ -1303,7 +1303,7 @@ mod tests {
         h.app.preferences.navigator_style = crate::prefs::NavigatorStyle::Axes;
         h.app.preferences.orbit_cursor_wrap = false;
         let ground = h.app.docs.views.active().id;
-        assert_eq!(crate::documents::view_layout(&mut h.app, solidcraft_views::Preset::SideBySide), 2);
+        assert_eq!(crate::documents::view_layout(&mut h.app, orbe_views::Preset::SideBySide), 2);
         h.frames(4);
         let (card, rect) = h.app.viewport.cards[0];
         let ground_rect = h.app.viewport.rect.unwrap();
@@ -1367,7 +1367,7 @@ mod tests {
             edges: false,
         });
         h.app.ui.visual_style = 1;
-        assert_eq!(crate::documents::view_layout(&mut h.app, solidcraft_views::Preset::SideBySide), 2);
+        assert_eq!(crate::documents::view_layout(&mut h.app, orbe_views::Preset::SideBySide), 2);
         h.frames(4);
         let card = h.app.viewport.cards[0].0;
         crate::documents::with_view_look(&mut h.app, card, |app| {

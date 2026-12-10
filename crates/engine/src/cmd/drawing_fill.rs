@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use serde::Serialize;
 use serde_json::Value;
-use solidcore_record::Region2;
-use solidcraft_doc::drawing::hatch::Pattern;
-use solidcraft_doc::drawing::{Drawing, FillPaint, FillRegionStatus, PatternSnapshot, ResolvedSketchFill, SketchFill};
-use solidcraft_doc::ids;
+use orbecore_record::Region2;
+use orbe_doc::drawing::hatch::Pattern;
+use orbe_doc::drawing::{Drawing, FillPaint, FillRegionStatus, PatternSnapshot, ResolvedSketchFill, SketchFill};
+use orbe_doc::ids;
 
 use super::CommandSpec;
 use crate::params::bad;
@@ -235,12 +235,12 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "drawing.pattern.import";
     let p: contract::PatternImport = crate::schema::read(cmd, p)?;
     let patterns = match p {
-        contract::PatternImport::Pat { source, units, scale } => solidcraft_io::read_pat(
+        contract::PatternImport::Pat { source, units, scale } => orbe_io::read_pat(
             source.as_bytes(),
-            solidcraft_io::PatImportOptions {
+            orbe_io::PatImportOptions {
                 units: match units {
-                    contract::Units::Mm => solidcraft_io::PatUnits::Millimetres,
-                    contract::Units::Inches => solidcraft_io::PatUnits::Inches,
+                    contract::Units::Mm => orbe_io::PatUnits::Millimetres,
+                    contract::Units::Inches => orbe_io::PatUnits::Inches,
                 },
                 scale,
             },

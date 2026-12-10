@@ -9,9 +9,9 @@
 use std::f64::consts::TAU;
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::{Seg2, Vec2, Vec3};
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Seg2, Vec2, Vec3};
+use orbe_geom::Aabb2;
+use orbe_geom::prelude::*;
 
 use crate::model::{Curve, CurveKind, Result, Sketch, SketchError, in_range, radius_in_range};
 
@@ -468,7 +468,7 @@ impl LinkGeom {
                     && nurbs.as_ref().is_none_or(|k| *control && !*periodic && k.check(pts.len(), *degree).is_ok())
                     && (2..=crate::curves::MAX_SPLINE_POINTS).contains(&pts.len())
                     && pts.iter().all(ok)
-                    && (1..=solidcore_record::MAX_BEZIER_DEGREE as u8).contains(degree)
+                    && (1..=orbecore_record::MAX_BEZIER_DEGREE as u8).contains(degree)
             }
         }
     }
@@ -1508,7 +1508,7 @@ impl Sketch {
             parameters_agree
                 && old
                     .zip(fresh)
-                    .is_some_and(|(old, fresh)| solidcraft_kernel::curves::ordered_nearby_points(&old, &fresh, 1e-6, 4_000_000).unwrap_or(false))
+                    .is_some_and(|(old, fresh)| orbe_kernel::curves::ordered_nearby_points(&old, &fresh, 1e-6, 4_000_000).unwrap_or(false))
         } else {
             false
         };

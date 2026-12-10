@@ -25,7 +25,7 @@ macro_rules! assistant_preferences {
             /// only when a message is sent or Connect is pressed, and the panel opens when asked for.
             agent_connect_at_start: bool = false, PAGE_ASSISTANT;
             /// Let AI agents connect: the localhost control channel (MCP) listens on
-            /// `agent_control_port`, unless `--control`/`SOLIDCRAFT_CONTROL_PORT` name one for the run.
+            /// `agent_control_port`, unless `--control`/`ORBE_CONTROL_PORT` name one for the run.
             /// Turning it on or off, or changing the port, takes effect at once ([`crate::control_switch`]).
             /// Off until the user turns it on, so a new install listens on no port.
             agent_control: bool = false, PAGE_ASSISTANT;
@@ -52,7 +52,7 @@ macro_rules! assistant_preferences {
             /// Add OrbeCad's MCP server to the AI apps installed on this computer at start-up
             /// ([`crate::ai_connect`]); off takes the entries out again.
             connect_ai_apps: bool = true, PAGE_ASSISTANT;
-            /// Compact output for agents connected through the MCP server (`solidcraft-cli mcp`, docs/mcp.md):
+            /// Compact output for agents connected through the MCP server (`orbe-cli mcp`, docs/mcp.md):
             /// `inspect_design` summarises sketches and tool JSON is not pretty-printed. Off: as always.
             /// The server asks once per agent session (`mcp.options`), so a change applies to the next one.
             mcp_compact: bool = false, PAGE_ASSISTANT;

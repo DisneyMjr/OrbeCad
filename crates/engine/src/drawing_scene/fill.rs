@@ -2,23 +2,23 @@
 //! D6 clips hatch centre-lines and dot centres; explicit physical pen width
 //! paints lines and filled circular dots. No zero becomes a degenerate stroke.
 
-use solidcore_record::{Seg2, Vec2};
-use solidcraft_doc::drawing::{Drawing, FillPaint, ResolvedSketchFill};
-use solidcraft_doc::ids;
-use solidcraft_geom::paper::{GridItem, Group, Item, MAX_RECORDS, ObjectKind, Piece, Scene};
-use solidcraft_kernel::services::profile::Mark;
+use orbecore_record::{Seg2, Vec2};
+use orbe_doc::drawing::{Drawing, FillPaint, ResolvedSketchFill};
+use orbe_doc::ids;
+use orbe_geom::paper::{GridItem, Group, Item, MAX_RECORDS, ObjectKind, Piece, Scene};
+use orbe_kernel::services::profile::Mark;
 
 use crate::Result;
 
 fn dot_item(at: Vec2, width: f64) -> std::result::Result<Item, String> {
-    let region = solidcraft_kernel::services::profile::dot_region(at, width)
+    let region = orbe_kernel::services::profile::dot_region(at, width)
         .ok_or_else(|| "pen width cannot represent a finite positive filled disk at the dot centre".to_string())?;
     let item = Item::Fill { region };
     let scene = Scene::new(Vec2::new(1.0, 1.0), vec![Group { object: 1, kind: ObjectKind::Fill, items: vec![item.clone()] }]);
     let prepared = scene.prepare().map_err(|error| format!("dot disk: {error}"))?;
     // Every paper writer's grid, as io lists them. Refuse precision loss here
     // while the item is still known to be a hatch dot.
-    let grids = solidcraft_io::paper::writer_grids().map_err(|error| format!("dot disk: {error}"))?;
+    let grids = orbe_io::paper::writer_grids().map_err(|error| format!("dot disk: {error}"))?;
     for grid in grids {
         let on = prepared.on_grid(grid).map_err(|error| format!("dot disk on {} steps/mm: {error}", grid.per_mm()))?;
         let survives = on.report.pieces_merged == 0

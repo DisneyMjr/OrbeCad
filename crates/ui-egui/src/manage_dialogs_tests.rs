@@ -5,8 +5,8 @@ use crate::{
     ui_kit::LayoutMode,
 };
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_theme::Tokens;
+use orbe_engine::Sel;
+use orbe_theme::Tokens;
 
 fn fixture() -> Harness {
     let mut h = Harness::new();
@@ -573,7 +573,7 @@ fn configuration_add_column_menu_filters_as_typed_and_resets_on_close() {
     h.step(&json!({"key":"Enter"})).unwrap();
     h.frames(3);
     assert!(
-        h.app.session.doc.configs.columns.iter().any(|c| matches!(c, solidcraft_engine::doc::config::Column::Suppress(_))),
+        h.app.session.doc.configs.columns.iter().any(|c| matches!(c, orbe_engine::doc::config::Column::Suppress(_))),
         "Enter picks the one match"
     );
     assert!(h.app.dialog.is_some(), "Enter in the filter does not submit the card");
@@ -811,7 +811,7 @@ fn physical_material_clicked_save_then_cancel_persists_without_assigning_or_chan
     assert!(h.app.dialog.is_none());
     assert_eq!(h.app.session.doc.materials, assignments);
     assert_eq!(h.app.run("component.properties", json!({})).unwrap(), mass);
-    let reopened = solidcraft_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap();
+    let reopened = orbe_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap();
     assert_eq!(reopened.user_materials, h.app.session.doc.user_materials);
     h.app.run("edit.undo", json!({})).unwrap();
     assert!(h.app.session.doc.user_material("Unassigned authored material").is_none());
@@ -964,7 +964,7 @@ fn physical_material_editor_preserves_all_sources_conditions_anisotropy_and_pbr_
     let mut editor = crate::material_editor::Editor::default();
     editor.begin(&h.app.session.doc, Some("Renamed complete substrate"), false);
     assert!(editor.draft.as_ref().unwrap().command(&h.app.session.doc).unwrap().is_none());
-    let reopened = solidcraft_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap();
+    let reopened = orbe_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap();
     assert_eq!(reopened.user_materials, h.app.session.doc.user_materials);
     h.app.run("edit.undo", json!({})).unwrap();
     assert_eq!(h.app.session.doc.user_material("Complete substrate"), Some(&original));
@@ -1038,7 +1038,7 @@ fn a_new_cards_density_takes_the_assigned_density_and_can_be_saved() {
     assert_eq!(density.values, vec!["7850".to_string()]);
     assert_eq!(draft.card.sources.len(), 1, "{:?}", draft.card.sources);
     let source = &draft.card.sources[0];
-    assert_eq!(source.kind, solidcraft_engine::doc::physical_material::SourceKind::UserSupplied);
+    assert_eq!(source.kind, orbe_engine::doc::physical_material::SourceKind::UserSupplied);
     assert_eq!(density.source_id, source.id);
     assert!(!source.title.trim().is_empty());
     assert!(draft.command(&doc).is_ok(), "{:?}", draft.command(&doc));
@@ -1140,7 +1140,7 @@ fn configuration_escape_discards_a_cell_edit() {
     assert_eq!(config_cell(&h, &first, 0), before, "Escape discards");
 }
 
-/// A suppression column is a check box ([T-692](https://tickets.solidcraft.io/t/692)): a click or
+/// A suppression column is a check box ([T-692](https://tickets.orbe.io/t/692)): a click or
 /// Space toggles it, and Tab and Enter move on from it, as from a value cell, without toggling.
 #[test]
 fn configuration_suppression_cells_are_check_boxes() {
@@ -1173,7 +1173,7 @@ fn configuration_suppression_cells_are_check_boxes() {
 
 /// The Configurations card resizes by its edges and remembers it; a column's header divider sets
 /// that column's width, kept by its column so adding another column doesn't move it; and long
-/// headings get room for their names ([T-693](https://tickets.solidcraft.io/t/693)).
+/// headings get room for their names ([T-693](https://tickets.orbe.io/t/693)).
 #[test]
 fn configuration_card_and_columns_resize_and_remember() {
     let mut h = fixture();
@@ -1219,7 +1219,7 @@ fn configuration_card_and_columns_resize_and_remember() {
 
 /// When the design no longer matches the active configuration, Update sits beside Apply and takes
 /// the design's values into the row; a change the table has no column for is named below it
-/// ([T-686](https://tickets.solidcraft.io/t/686)).
+/// ([T-686](https://tickets.orbe.io/t/686)).
 #[test]
 fn configuration_update_takes_the_designs_values_into_the_active_row() {
     let mut h = fixture();
@@ -1239,7 +1239,7 @@ fn configuration_update_takes_the_designs_values_into_the_active_row() {
     assert!(scenario::rect_of("dialog:report:not_captured").is_some(), "the suppression without a column is named");
 }
 
-/// Configurations as columns ([T-690](https://tickets.solidcraft.io/t/690)): the same table the
+/// Configurations as columns ([T-690](https://tickets.orbe.io/t/690)): the same table the
 /// other way round, a row per parameter and a column per configuration. Cells edit as before;
 /// Enter goes down to the configuration's next value and Tab across to the next configuration.
 #[test]

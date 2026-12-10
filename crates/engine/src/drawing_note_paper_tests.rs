@@ -1,8 +1,8 @@
-use solidcraft_doc::drawing::note::Anchor;
-use solidcraft_geom::cell::{Content, HAlign, Part};
-use solidcraft_geom::paper::text::TextRun;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{TextMetrics, TextStyle, font_data};
+use orbe_doc::drawing::note::Anchor;
+use orbe_geom::cell::{Content, HAlign, Part};
+use orbe_geom::paper::text::TextRun;
+use orbe_geom::prelude::*;
+use orbe_sketch::{TextMetrics, TextStyle, font_data};
 
 use super::*;
 
@@ -182,7 +182,7 @@ fn leaders_from_one_side_meet_at_its_landing() {
     let knee = |side: f64| Vec2::new(side * (half + landing), 0.0);
     let text = |side: f64| Vec2::new(side * half, 0.0);
     // Each line starts at its arrowhead's base, an arrowhead's length from the tip towards the knee.
-    let solidcraft_geom::paper::annotate::Terminator::Arrow { length_mm: arrow, .. } = ARROW else { panic!("a dimension's arrowhead") };
+    let orbe_geom::paper::annotate::Terminator::Arrow { length_mm: arrow, .. } = ARROW else { panic!("a dimension's arrowhead") };
     let base = |tip: Vec2, to: Vec2| tip + (to - tip) * (arrow / tip.dist(to));
     let expected = [
         vec![base(tips[0], knee(-1.0)), knee(-1.0), text(-1.0)],

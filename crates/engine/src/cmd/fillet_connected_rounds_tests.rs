@@ -90,7 +90,7 @@ fn rounds_or_says_why(s: &mut Session, body: &str, params: Value) {
 /// A 4 mm round on a block's top edge where a 10 mm boss stands across that edge (its axis 1 mm
 /// inside it) runs along the edge and ends at the boss wall. Today SMLib's corner fails
 /// ("Fillet Corner Error: Corner Geometry Computation Failure", status 1001)
-/// ([T-95](https://tickets.solidcraft.io/t/95), #17590).
+/// ([T-95](https://tickets.orbe.io/t/95), #17590).
 #[test]
 fn a_round_on_an_edge_a_boss_stands_across_ends_at_the_boss() {
     let mut s = Session::default();
@@ -104,7 +104,7 @@ fn a_round_on_an_edge_a_boss_stands_across_ends_at_the_boss() {
 /// round as with it off, since the base circle meets the pipe's at sharp corners and has no
 /// tangent neighbour to add. Today the chain makes it "larger than the faces beside its edges
 /// allow" at every radius, while `tangent_chain: false` builds
-/// ([T-96](https://tickets.solidcraft.io/t/96), #17591).
+/// ([T-96](https://tickets.orbe.io/t/96), #17591).
 #[test]
 fn a_tube_to_flange_round_beside_a_crossing_pipe_is_the_same_with_the_tangent_chain() {
     let part = |s: &mut Session| {
@@ -126,7 +126,7 @@ fn a_tube_to_flange_round_beside_a_crossing_pipe_is_the_same_with_the_tangent_ch
 /// A 1.5 mm round on the vertical edge of a shallow (about 176°) outline corner where a pocket's
 /// wall starts, so the edge ends on the pocket's floor, runs up to that floor. Without the pocket
 /// it builds; with it SMLib's corner fails ("Fillet Corner Error: Unable to Make Topology",
-/// status 1001) ([T-103](https://tickets.solidcraft.io/t/103), #17600).
+/// status 1001) ([T-103](https://tickets.orbe.io/t/103), #17600).
 #[test]
 fn a_round_on_an_outline_edge_ending_at_a_pocket_floor_builds() {
     let mut s = Session::default();
@@ -231,9 +231,9 @@ fn a_refused_fillet_carries_the_kernel_calls_code() {
 /// #22148: a failure's code carries its class into the timeline JSON. A can (a cylinder of radius
 /// 10, open at its top) shelled thicker than its radius is refused by the operations library
 /// itself, before the kernel builds anything ("the wall is too thick: it leaves no room inside
-/// the body", kind 0, `NoRoom`); solidcore classes only its own errors, so the class is
+/// the body", kind 0, `NoRoom`); orbecore classes only its own errors, so the class is
 /// `unclassed`, in the command's error and in the timeline JSON, in full and in short. (The
-/// kernel's classes reach the code through the same copy: `solidcraft_kernel::failure`'s tests.)
+/// kernel's classes reach the code through the same copy: `orbe_kernel::failure`'s tests.)
 #[test]
 fn a_failures_class_reaches_the_timeline_json() {
     let mut s = Session::default();
@@ -260,7 +260,7 @@ fn a_failures_class_reaches_the_timeline_json() {
     }
     // a kernel class reaches the reply as the code names it, never as `unclassed`
     for class in ["refusal", "defect", "port_failure"] {
-        let code = solidcraft_kernel::ErrorCode { call: "blend".into(), kind: 6, operation: "blend::op".into(), class: class.into() };
+        let code = orbe_kernel::ErrorCode { call: "blend".into(), kind: 6, operation: "blend::op".into(), class: class.into() };
         let reply = crate::schema::inspect::ErrorCodeReply::from(&code);
         assert_eq!(json!(reply)["class"], class);
     }

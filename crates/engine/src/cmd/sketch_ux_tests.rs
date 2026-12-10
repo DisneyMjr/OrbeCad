@@ -2,8 +2,8 @@
 //! which entity moves when a two-entity constraint is applied.
 
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{DimFrame, Sketch, dim_frame, dim_layout};
+use orbe_geom::prelude::*;
+use orbe_sketch::{DimFrame, Sketch, dim_frame, dim_layout};
 
 use crate::Session;
 
@@ -54,7 +54,7 @@ fn every_dimension_kind_has_a_drawable_frame() {
     let mut kinds = Vec::new();
     for c in dims {
         let f = dim_frame(&sk, &c.kind).unwrap_or_else(|| panic!("no frame for {c:?}"));
-        let l = dim_layout(&f, None, 0.1, solidcore_record::Vec2::new(1.0, 0.5));
+        let l = dim_layout(&f, None, 0.1, orbecore_record::Vec2::new(1.0, 0.5));
         assert!(!l.lines.is_empty() && !l.arrows.is_empty(), "{c:?}");
         assert!(l.text.is_finite());
         kinds.push(std::mem::discriminant(&f));
@@ -81,10 +81,10 @@ fn dimension_text_is_stored_relative_to_the_dimension_and_follows_it() {
         let f = dim_frame(&sk, &c.kind).expect("frame");
         dim_layout(&f, c.text, 0.1, Default::default()).text
     };
-    assert!(text(&s).dist(solidcore_record::Vec2::new(20.0, -8.0)) < 1e-9);
+    assert!(text(&s).dist(orbecore_record::Vec2::new(20.0, -8.0)) < 1e-9);
     // Moved by the parameter name; then the line moves and the text goes with it.
     run(&mut s, "sketch.dimension_text", json!({"dimension": param, "at": [30, 12]}));
-    assert!(text(&s).dist(solidcore_record::Vec2::new(30.0, 12.0)) < 1e-9);
+    assert!(text(&s).dist(orbecore_record::Vec2::new(30.0, 12.0)) < 1e-9);
     run(&mut s, "sketch.move_point", json!({"point": "l1.start", "to": [0, 10]}));
     run(&mut s, "sketch.move_point", json!({"point": "l1.end", "to": [40, 10]}));
     // Still 10 along and 12 across from the middle of the (moved) line.
@@ -106,8 +106,8 @@ fn dimension_text_is_stored_relative_to_the_dimension_and_follows_it() {
 /// supplement, not only the one beside the longer line (#11800).
 #[test]
 fn an_angle_dimension_measures_and_draws_the_sector_its_text_is_in() {
-    use solidcore_record::Vec2;
-    use solidcraft_sketch::dim_frame_at;
+    use orbecore_record::Vec2;
+    use orbe_sketch::dim_frame_at;
     // A 100 long base running left from the corner, a slanted line up and right from it: 135°
     // inside, 45° to the base's extension past the corner.
     let corner = |at: [f64; 2], value: Option<&str>| {
@@ -146,7 +146,7 @@ fn an_angle_dimension_measures_and_draws_the_sector_its_text_is_in() {
     assert!(in_sector(d0, sweep, Vec2::new(20.0, 5.0) - vertex), "{d0:?} {sweep}");
     // Without a text the arc keeps to the rays that point at the lines.
     let Some(DimFrame::Angular { d0: plain, .. }) = dim_frame_at(&sk, &c.kind, None) else { panic!("an angular frame") };
-    assert!(Some(DimFrame::Angular { vertex, d0: plain, sweep }) == solidcraft_sketch::dim_frame(&sk, &c.kind));
+    assert!(Some(DimFrame::Angular { vertex, d0: plain, sweep }) == orbe_sketch::dim_frame(&sk, &c.kind));
 }
 
 #[test]
@@ -164,7 +164,7 @@ fn deleting_a_dimension_frees_its_parameter() {
 // ---------------------------------------------------------------------------------------------
 // Fix / Unfix
 
-fn pt(s: &Session, id: &str) -> solidcore_record::Vec2 {
+fn pt(s: &Session, id: &str) -> orbecore_record::Vec2 {
     let sk = sketch(s);
     sk.resolve_point(id).and_then(|i| sk.point(i)).unwrap_or_else(|| panic!("no point {id}"))
 }
@@ -214,7 +214,7 @@ fn fixing_curves_holds_their_points_and_radius() {
     assert!(si["curves"].as_array().is_some_and(|c| c.iter().filter(|c| c["construction"] != true).all(|c| c["fixed"] == true)), "{si}");
     // A fixed circle keeps centre and radius; a dimension on it conflicts.
     run(&mut s, "sketch.move_point", json!({"point": "c1.center", "to": [0, 0]}));
-    assert_eq!(pt(&s, "c1.center"), solidcore_record::Vec2::new(10.0, 10.0));
+    assert_eq!(pt(&s, "c1.center"), orbecore_record::Vec2::new(10.0, 10.0));
     assert!(s.execute("sketch.dimension", &json!({"entities": ["c1"], "value": 20})).is_err());
     let r0 = sketch(&s).radius(0);
     assert_eq!(r0, Some(5.0));
@@ -348,7 +348,7 @@ fn projected_geometry_can_become_construction() {
 // Two-entity constraints: the first pick stays, the second moves
 
 /// Positions of an entity's points (and its radius).
-fn snap(s: &Session, id: &str) -> (Vec<solidcore_record::Vec2>, Option<f64>) {
+fn snap(s: &Session, id: &str) -> (Vec<orbecore_record::Vec2>, Option<f64>) {
     let sk = sketch(s);
     if let Some(i) = sk.curve_index(id) {
         let pts = sk.curves[i].kind.point_ids().into_iter().filter_map(|p| sk.point(p)).collect();
@@ -357,7 +357,7 @@ fn snap(s: &Session, id: &str) -> (Vec<solidcore_record::Vec2>, Option<f64>) {
     (vec![pt(s, id)], None)
 }
 
-fn same(a: &(Vec<solidcore_record::Vec2>, Option<f64>), b: &(Vec<solidcore_record::Vec2>, Option<f64>)) -> bool {
+fn same(a: &(Vec<orbecore_record::Vec2>, Option<f64>), b: &(Vec<orbecore_record::Vec2>, Option<f64>)) -> bool {
     a.0.len() == b.0.len() && a.0.iter().zip(&b.0).all(|(p, q)| p.dist(*q) < 1e-9) && a.1.zip(b.1).is_none_or(|(x, y)| (x - y).abs() < 1e-9)
 }
 
@@ -414,7 +414,7 @@ fn tangent_at_a_lines_end_puts_the_end_on_the_circle() {
         assert!((end - 5.0).abs() < 1e-6 && (line - 5.0).abs() < 1e-6, "{a}, {b}: end {end}, line {line} from the centre");
         assert!(same(&snap(&s, "c1"), &circle), "{a}, {b}: the circle moved");
         let start = pt(&s, "l1.start");
-        assert!(start.dist(solidcore_record::Vec2::new(5.0, 3.0)) < 1e-9, "{a}, {b}: the line's other end moved to {start:?}");
+        assert!(start.dist(orbecore_record::Vec2::new(5.0, 3.0)) < 1e-9, "{a}, {b}: the line's other end moved to {start:?}");
         assert_eq!(s.undo.len(), undo + 1, "{a}, {b}: one undo step");
     }
     // A point that ends no curve names no curve to be tangent: the refusal says what to pick.
@@ -608,7 +608,7 @@ fn point_constraints_keep_the_first_pick() {
     let (a0, l0) = (snap(&s, "p1"), snap(&s, "l1"));
     run(&mut s, "sketch.constraint.symmetry", json!({"a": "p1", "b": "p2", "line": "l1"}));
     assert!(same(&snap(&s, "p1"), &a0) && same(&snap(&s, "l1"), &l0));
-    assert!(pt(&s, "p2").dist(solidcore_record::Vec2::new(3.0, -7.0)) < 1e-6, "{:?}", pt(&s, "p2"));
+    assert!(pt(&s, "p2").dist(orbecore_record::Vec2::new(3.0, -7.0)) < 1e-6, "{:?}", pt(&s, "p2"));
 }
 
 #[test]
@@ -663,7 +663,7 @@ fn palette_options_are_kept_with_each_sketch() {
     let first = s.active_sketch.expect("sketch");
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "sketch.create", json!({"plane": "XZ"}));
-    assert_eq!(sketch(&s).view, solidcraft_sketch::SketchView::default());
+    assert_eq!(sketch(&s).view, orbe_sketch::SketchView::default());
     let o = run(&mut s, "sketch.options", json!({"sketch": first}));
     assert_eq!(o["options"]["show_dimensions"], false);
     // Saved with the design.
@@ -741,13 +741,13 @@ fn drag(s: &mut Session, e: &str, from: [f64; 2], to: [f64; 2]) {
     run(s, "sketch.drag", json!({"entity": e, "from": from, "to": to}));
 }
 
-fn v(x: f64, y: f64) -> solidcore_record::Vec2 {
-    solidcore_record::Vec2::new(x, y)
+fn v(x: f64, y: f64) -> orbecore_record::Vec2 {
+    orbecore_record::Vec2::new(x, y)
 }
 
 /// The corners of the polygon drawn by `out`, in order, and its support circle's centre and radius.
-fn polygon_shape(s: &Session, out: &Value) -> (Vec<solidcore_record::Vec2>, solidcore_record::Vec2, f64) {
-    use solidcraft_sketch::CurveKind;
+fn polygon_shape(s: &Session, out: &Value) -> (Vec<orbecore_record::Vec2>, orbecore_record::Vec2, f64) {
+    use orbe_sketch::CurveKind;
     let sk = sketch(s);
     let corners = out["curves"]
         .as_array()
@@ -764,7 +764,7 @@ fn polygon_shape(s: &Session, out: &Value) -> (Vec<solidcore_record::Vec2>, soli
 }
 
 /// A regular polygon: corners equally far from `c`, sides equally long.
-fn assert_regular(corners: &[solidcore_record::Vec2], c: solidcore_record::Vec2, what: &str) {
+fn assert_regular(corners: &[orbecore_record::Vec2], c: orbecore_record::Vec2, what: &str) {
     let n = corners.len();
     let reach: Vec<f64> = corners.iter().map(|q| q.dist(c)).collect();
     let sides: Vec<f64> = (0..n).map(|i| corners[i].dist(corners[(i + 1) % n])).collect();
@@ -882,7 +882,7 @@ fn dragging_a_conic_reads_rho_off_the_cursor_and_its_apex_slides_like_any_point(
     let mut s = new_sketch();
     run(&mut s, "sketch.conic", json!({"start": [0, 0], "end": [40, 0], "apex": [20, 20]}));
     let rho = |s: &Session| match sketch(s).curves[0].kind {
-        solidcraft_sketch::CurveKind::Conic { rho, .. } => rho,
+        orbe_sketch::CurveKind::Conic { rho, .. } => rho,
         ref k => panic!("not a conic: {k:?}"),
     };
     assert!((rho(&s) - 0.5).abs() < 1e-9, "default rho: {}", rho(&s));
@@ -979,7 +979,7 @@ fn arm_drags(links: Links) -> (usize, usize) {
         let v3 = v2 + v(b * (th1 + bend).cos(), b * (th1 + bend).sin());
         let (tr, tt) = (lo + rnd() * (hi - lo), rnd() * TAU);
         let to = o + v(tr * tt.cos(), tr * tt.sin());
-        let clear = |p: solidcore_record::Vec2| (lo..=hi).contains(&p.dist(o));
+        let clear = |p: orbecore_record::Vec2| (lo..=hi).contains(&p.dist(o));
         if !(0..=100).all(|i| clear(v3 + (to - v3) * (i as f64 / 100.0))) {
             continue;
         }
@@ -1066,13 +1066,13 @@ fn hanging_triangle_flips(n: usize) -> usize {
         let v3 = v2 + v(b * (th1 + bend).cos(), b * (th1 + bend).sin());
         let (tr, tt) = (lo + rnd() * (hi - lo), rnd() * TAU);
         let to = o + v(tr * tt.cos(), tr * tt.sin());
-        let clear = |p: solidcore_record::Vec2| (lo..=hi).contains(&p.dist(o));
+        let clear = |p: orbecore_record::Vec2| (lo..=hi).contains(&p.dist(o));
         if !(0..=100).all(|i| clear(v3 + (to - v3) * (i as f64 / 100.0))) {
             continue;
         }
         kept += 1;
         let turn = rnd() * TAU;
-        let u = solidcore_record::Vec2::from_angle(turn);
+        let u = orbecore_record::Vec2::from_angle(turn);
         let normal = u.perp() * if rnd() < 0.5 { 1.0 } else { -1.0 };
         let (tq, tr) = (v3 + u * 3.9, v3 + u * 1.95 + normal * (4.0f64 - 1.95 * 1.95).sqrt());
         {
@@ -1190,7 +1190,7 @@ fn the_step_cap_leaves_the_plan_and_is_restored() {
 /// Stored (counter-clockwise) sweep of an arc, degrees in [0, 360).
 fn sweep_deg(s: &Session, arc: &str) -> f64 {
     let sk = sketch(s);
-    let Some(solidcraft_sketch::CurveKind::Arc { c, a, b }) = sk.curve_index(arc).map(|i| sk.curves[i].kind.clone()) else { panic!("no arc {arc}") };
+    let Some(orbe_sketch::CurveKind::Arc { c, a, b }) = sk.curve_index(arc).map(|i| sk.curves[i].kind.clone()) else { panic!("no arc {arc}") };
     let (c, a, b) = (sk.points[c].pos, sk.points[a].pos, sk.points[b].pos);
     ((b - c).angle() - (a - c).angle()).rem_euclid(std::f64::consts::TAU).to_degrees()
 }
@@ -1262,11 +1262,11 @@ fn a_dragged_fillet_stays_in_its_corner() {
         run(&mut s, "sketch.constraint.fix", json!({"entities": ["l1.start"]}));
         run(&mut s, "sketch.constraint.horizontal_vertical", json!({"line": "l1", "mode": "horizontal"}));
         let sk0 = sketch(&s);
-        let arc = sk0.curves.iter().position(|c| matches!(c.kind, solidcraft_sketch::CurveKind::Arc { .. })).expect("fillet arc");
+        let arc = sk0.curves.iter().position(|c| matches!(c.kind, orbe_sketch::CurveKind::Arc { .. })).expect("fillet arc");
         let arc_id = sk0.curves[arc].id.clone();
         let inside = |s: &Session| {
             let sk = sketch(s);
-            let side = |p: solidcore_record::Vec2, a: solidcore_record::Vec2, b: solidcore_record::Vec2| (b - a).cross(p - a).signum();
+            let side = |p: orbecore_record::Vec2, a: orbecore_record::Vec2, b: orbecore_record::Vec2| (b - a).cross(p - a).signum();
             let c = sk.center(arc).expect("centre");
             let (p0, k1, k2, p3) = (pt(s, "l1.start"), pt(s, "l1.end"), pt(s, "l2.start"), pt(s, "l2.end"));
             let r = sk.radius(arc).unwrap_or(0.0);
@@ -1398,7 +1398,7 @@ fn the_drag_step_counts_every_held_size_but_the_dragged_length() {
     run(&mut s, "sketch.line", json!({"points": [[100, 100], [100, 110]], "ids": ["la"]}));
     run(&mut s, "sketch.line", json!({"points": [[100.05, 120], [110, 120]], "ids": ["lb"], "connect": false}));
     run(&mut s, "sketch.dimension", json!({"entities": ["la.start", "lb.start"], "type": "horizontal", "value": 0.05}));
-    assert!(sketch(&s).constraints.iter().any(|c| matches!(c.kind, solidcraft_sketch::ConstraintKind::DistanceX { .. })));
+    assert!(sketch(&s).constraints.iter().any(|c| matches!(c.kind, orbe_sketch::ConstraintKind::DistanceX { .. })));
     let steps = drag_steps(&s, "la.start", [100.0, 100.0], [101.0, 100.0]);
     drag(&mut s, "la.start", [100.0, 100.0], [101.0, 100.0]);
     let (a, b) = (pt(&s, "la.start"), pt(&s, "lb.start"));
@@ -1416,7 +1416,7 @@ fn a_circle_centred_on_a_dragged_end_does_not_set_the_step() {
     run(&mut s, "sketch.constraint.fix", json!({"entities": ["la.start"]}));
     run(&mut s, "sketch.dimension", json!({"entities": ["la"], "value": 20}));
     run(&mut s, "sketch.circle.center", json!({"center": [120, 100], "radius": 0.01}));
-    assert!(sketch(&s).constraints.iter().any(|c| matches!(c.kind, solidcraft_sketch::ConstraintKind::Coincident { .. })));
+    assert!(sketch(&s).constraints.iter().any(|c| matches!(c.kind, orbe_sketch::ConstraintKind::Coincident { .. })));
     let steps = drag_steps(&s, "la.end", [120.0, 100.0], [120.0, 101.0]);
     eprintln!("1 mm drag next to a 0.01 mm circle on the end: {steps} steps");
     assert_eq!(steps, 1);
@@ -1577,8 +1577,8 @@ fn three_d_curves_need_the_option_and_move_joined() {
     let sk = sketch(&s);
     let w = &sk.wires[sk.wire_index(&sid).expect("spline")];
     assert!(w.pts.len() > 10);
-    assert!(w.pts.first().expect("p").dist(solidcore_record::Vec3::new(10.0, 0.0, 10.0)) < 1e-12);
-    assert!(w.pts.last().expect("p").dist(solidcore_record::Vec3::new(20.0, 0.0, 20.0)) < 1e-12);
+    assert!(w.pts.first().expect("p").dist(orbecore_record::Vec3::new(10.0, 0.0, 10.0)) < 1e-12);
+    assert!(w.pts.last().expect("p").dist(orbecore_record::Vec3::new(20.0, 0.0, 20.0)) < 1e-12);
     // The shared corner moves for both lines (and the spline that starts there).
     let r = run(&mut s, "sketch.move3d", json!({"wire": ids[1], "index": 1, "by": [0, 0, 5]}));
     assert_eq!(r["moved"], 2);
@@ -1623,7 +1623,7 @@ fn pipe_and_sweep_follow_3d_sketch_curves() {
 /// horizontal distance, sideways the vertical one (#257, #7295).
 #[test]
 fn auto_dimension_orientation_follows_where_its_text_is_placed() {
-    use solidcraft_sketch::ConstraintKind;
+    use orbe_sketch::ConstraintKind;
     let dimension = |start: [f64; 2], end: [f64; 2], entities: Value, extra: Value| {
         let mut s = new_sketch();
         run(&mut s, "sketch.line", json!({"points": [start, end], "connect": false}));
@@ -1729,7 +1729,7 @@ fn ellipse_with_axes(s: &mut Session, turn: bool) -> (String, String, String) {
         .curves
         .iter()
         .filter_map(|c| match c.kind {
-            solidcraft_sketch::CurveKind::Line { a, b } if c.construction => Some((sk.point(a)?.dist(sk.point(b)?), c.id.clone())),
+            orbe_sketch::CurveKind::Line { a, b } if c.construction => Some((sk.point(a)?.dist(sk.point(b)?), c.id.clone())),
             _ => None,
         })
         .collect();
@@ -1745,7 +1745,7 @@ fn ellipse_with_axes(s: &mut Session, turn: bool) -> (String, String, String) {
 /// whole axis. An ellipse without axes keeps its minor radius.
 #[test]
 fn an_ellipse_half_axis_dimension_follows_where_its_text_is_pulled() {
-    use solidcraft_sketch::ConstraintKind;
+    use orbe_sketch::ConstraintKind;
     let dimension = |turn: bool, extra: Value| {
         let mut s = new_sketch();
         let (e, ..) = ellipse_with_axes(&mut s, turn);
@@ -1860,7 +1860,7 @@ fn an_ellipse_half_axis_dimension_follows_where_its_text_is_pulled() {
             match (gone, expected) {
                 ("minor", "minor") => assert!(end.is_none(), "the minor radius: {r}"),
                 ("major", "major") => {
-                    let m = solidcore_record::Vec2::new(20.0, 20.0) * std::f64::consts::FRAC_1_SQRT_2;
+                    let m = orbecore_record::Vec2::new(20.0, 20.0) * std::f64::consts::FRAC_1_SQRT_2;
                     assert!(end.is_some_and(|q| q.dist(m) < 1e-6), "the major end: {r}")
                 }
                 _ => assert!(
@@ -2037,7 +2037,7 @@ fn hung_elbow_side(s: &Session) -> f64 {
 }
 
 /// The hand of `hung_arm` swung by `angle` about the shoulder.
-fn hung_hand_target(s: &Session, angle: f64, scale: f64) -> solidcore_record::Vec2 {
+fn hung_hand_target(s: &Session, angle: f64, scale: f64) -> orbecore_record::Vec2 {
     let (b, h) = (pt(s, "ab.end"), pt(s, "eh.end"));
     let r = h - b;
     let (c, si) = (angle.cos(), angle.sin());
@@ -2334,7 +2334,7 @@ fn the_first_dimension_of_a_lone_circle_keeps_its_centre() {
         let sk = sketch(&s);
         let c = sk.curves.iter().position(|c| c.id == circle).unwrap();
         let centre = sk.center(c).unwrap();
-        assert!(centre.dist(solidcore_record::Vec2::new(-9.0, 40.5)) < 1e-6, "{ty}: the centre moved to {centre:?}");
+        assert!(centre.dist(orbecore_record::Vec2::new(-9.0, 40.5)) < 1e-6, "{ty}: the centre moved to {centre:?}");
         let want = if ty == "diameter" { 3.25 } else { 6.5 };
         assert!((sk.radius(c).unwrap() - want).abs() < 1e-6, "{ty}: radius {:?}", sk.radius(c));
     }
@@ -2348,7 +2348,7 @@ fn the_first_dimension_of_a_lone_circle_keeps_its_centre() {
         let sk = sketch(&s);
         let c = sk.curves.iter().position(|c| c.id == circle).unwrap();
         let centre = sk.center(c).unwrap();
-        assert!(centre.dist(solidcore_record::Vec2::new(12.0, -7.0)) < 1e-9, "{ty}: the centre moved to {centre:?}");
+        assert!(centre.dist(orbecore_record::Vec2::new(12.0, -7.0)) < 1e-9, "{ty}: the centre moved to {centre:?}");
         assert!((sk.radius(c).unwrap() - want).abs() < 1e-12, "{ty}: radius {:?}", sk.radius(c));
     }
     // A first distance from the origin to the centre still scales the lone circle (#1365).
@@ -2360,7 +2360,7 @@ fn the_first_dimension_of_a_lone_circle_keeps_its_centre() {
     let sk = sketch(&s);
     let c = sk.curves.iter().position(|c| c.id == circle).unwrap();
     let centre = sk.center(c).unwrap();
-    assert!(centre.dist(solidcore_record::Vec2::new(60.0, 80.0)) < 1e-6, "the centre is at {centre:?}");
+    assert!(centre.dist(orbecore_record::Vec2::new(60.0, 80.0)) < 1e-6, "the centre is at {centre:?}");
     assert!((sk.radius(c).unwrap() - 10.0).abs() < 1e-6, "radius {:?}", sk.radius(c));
     // A sketch axis the centre is held on is not a second curve: the diameter sizes the circle in place.
     let mut s = new_sketch();
@@ -2372,7 +2372,7 @@ fn the_first_dimension_of_a_lone_circle_keeps_its_centre() {
     let sk = sketch(&s);
     let c = sk.curves.iter().position(|c| c.id == circle).unwrap();
     let centre = sk.center(c).unwrap();
-    assert!(centre.dist(solidcore_record::Vec2::new(0.0, 40.0)) < 1e-6, "the centre moved to {centre:?}");
+    assert!(centre.dist(orbecore_record::Vec2::new(0.0, 40.0)) < 1e-6, "the centre moved to {centre:?}");
     assert!((sk.radius(c).unwrap() - 10.0).abs() < 1e-6, "radius {:?}", sk.radius(c));
 }
 
@@ -2569,7 +2569,7 @@ fn editing_a_mid_timeline_sketch_rebuilds_later_features_once_at_finish() {
         doc.name.clone_from(&before.name);
         doc == before
     };
-    let dir = std::env::temp_dir().join(format!("solidcraft-mid-edit-save-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mid-edit-save-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     run(&mut s, "sketch.edit", json!({"sketch": id}));
     for y in [20, 30] {
@@ -2579,9 +2579,9 @@ fn editing_a_mid_timeline_sketch_rebuilds_later_features_once_at_finish() {
         assert_eq!(shown, Some(s.doc.sketch(id).unwrap().curves.len()), "the sketch's own solve is shown");
     }
     // A save during the edit holds the whole timeline, not the temporary rollback.
-    let path = dir.join("Mid edit.solidcraft");
+    let path = dir.join("Mid edit.orbe");
     run(&mut s, "file.save_as", json!({"path": path.to_string_lossy()}));
-    let saved = solidcraft_io::read_design(&std::fs::read(&path).unwrap()).unwrap();
+    let saved = orbe_io::read_design(&std::fs::read(&path).unwrap()).unwrap();
     assert_eq!((saved.name.as_str(), saved.marker), ("Mid edit", None));
     assert_eq!(saved.sketch(id).unwrap().curves.len(), 6);
     run(&mut s, "sketch.finish", json!({}));
@@ -2596,7 +2596,7 @@ fn editing_a_mid_timeline_sketch_rebuilds_later_features_once_at_finish() {
     // Cancel puts the timeline back as well, a save during the edit included.
     run(&mut s, "sketch.edit", json!({"sketch": id}));
     run(&mut s, "sketch.line", json!({"points": [[0, 20], [10, 20]]}));
-    run(&mut s, "file.save_as", json!({"path": dir.join("Renamed.solidcraft").to_string_lossy()}));
+    run(&mut s, "file.save_as", json!({"path": dir.join("Renamed.orbe").to_string_lossy()}));
     run(&mut s, "sketch.cancel", json!({}));
     assert!(unchanged(&s));
     assert_eq!(s.model.state().bodies.len(), bodies);
@@ -2697,7 +2697,7 @@ fn dragging_an_end_of_a_tangent_line_leaves_its_other_end_still() {
     drag(&mut s, &format!("{l}.end"), [20.0, 10.0], [5.0, 12.0]);
     assert!(at(&s, &format!("{l}.start")).dist(start) < 1e-7, "the far end moved: {:?}", at(&s, &format!("{l}.start")));
     assert!(
-        at(&s, &format!("{l}.end")).dist(solidcore_record::Vec2::new(5.0, 12.0)) < 1e-6,
+        at(&s, &format!("{l}.end")).dist(orbecore_record::Vec2::new(5.0, 12.0)) < 1e-6,
         "the end went where dragged: {:?}",
         at(&s, &format!("{l}.end"))
     );
@@ -2781,12 +2781,12 @@ fn a_changed_length_dimension_keeps_its_first_point() {
     let width = run(&mut s, "sketch.dimension", json!({"entities": [bottom]}))["param"].as_str().unwrap().to_string();
     let height = run(&mut s, "sketch.dimension", json!({"entities": [right]}))["param"].as_str().unwrap().to_string();
     run(&mut s, "parameters.change", json!({"name": width, "expression": "60 mm"}));
-    assert!(at(&s, "p1").dist(solidcore_record::Vec2::new(10.0, 10.0)) < 1e-6, "the first corner stays: {:?}", at(&s, "p1"));
-    assert!(at(&s, "p2").dist(solidcore_record::Vec2::new(70.0, 10.0)) < 1e-6, "the far corner moves: {:?}", at(&s, "p2"));
+    assert!(at(&s, "p1").dist(orbecore_record::Vec2::new(10.0, 10.0)) < 1e-6, "the first corner stays: {:?}", at(&s, "p1"));
+    assert!(at(&s, "p2").dist(orbecore_record::Vec2::new(70.0, 10.0)) < 1e-6, "the far corner moves: {:?}", at(&s, "p2"));
     // Several at once: the right side grows up from its start, the bottom-right corner.
     run(&mut s, "parameters.change", json!({"changes": {height: "25 mm"}}));
-    assert!(at(&s, "p2").dist(solidcore_record::Vec2::new(70.0, 10.0)) < 1e-6, "{:?}", at(&s, "p2"));
-    assert!(at(&s, "p3").dist(solidcore_record::Vec2::new(70.0, 35.0)) < 1e-6, "{:?}", at(&s, "p3"));
+    assert!(at(&s, "p2").dist(orbecore_record::Vec2::new(70.0, 10.0)) < 1e-6, "{:?}", at(&s, "p2"));
+    assert!(at(&s, "p3").dist(orbecore_record::Vec2::new(70.0, 35.0)) < 1e-6, "{:?}", at(&s, "p3"));
 
     // Centred on the Y axis: holding a corner can't keep it symmetric, so both ends move.
     let mut s = new_sketch();
@@ -2860,14 +2860,14 @@ fn move_points_moves_each_point_to_its_own_target() {
     assert_eq!(moved[1]["to"], json!([20.0, -5.0]));
     let sk = sketch(&s);
     let at = |id: &str| sk.point(sk.resolve_point(id).unwrap()).unwrap();
-    assert!(at("l1.end").dist(solidcore_record::Vec2::new(10.0, 5.0)) < 1e-9);
-    assert!(at("l2.end").dist(solidcore_record::Vec2::new(20.0, -5.0)) < 1e-9);
-    assert!(at("l3.end").dist(solidcore_record::Vec2::new(30.0, 0.0)) < 1e-9, "the other points stay");
+    assert!(at("l1.end").dist(orbecore_record::Vec2::new(10.0, 5.0)) < 1e-9);
+    assert!(at("l2.end").dist(orbecore_record::Vec2::new(20.0, -5.0)) < 1e-9);
+    assert!(at("l3.end").dist(orbecore_record::Vec2::new(30.0, 0.0)) < 1e-9, "the other points stay");
     // One undo step takes both back.
     let undo_after = run(&mut s, "document.inspect", json!({}))["undo"].as_u64().unwrap();
     assert_eq!(undo_after, undo_before.as_u64().unwrap() + 1);
     run(&mut s, "edit.undo", json!({}));
-    assert!(pt(&s, "l1.end").dist(solidcore_record::Vec2::new(10.0, 0.0)) < 1e-9);
+    assert!(pt(&s, "l1.end").dist(orbecore_record::Vec2::new(10.0, 0.0)) < 1e-9);
     // `near` that finds nothing, or a malformed move, is refused and moves nothing.
     for bad in [
         json!({"moves": [{"near": [100, 100], "to": [0, 0]}]}),

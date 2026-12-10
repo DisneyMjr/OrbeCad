@@ -1,8 +1,8 @@
 use serde::Serialize;
-use solidcore_record::Vec3;
-use solidcore_record::brep::{self, Brep, Curve, Loop, Shell, Surface};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{Aabb3, Mesh};
+use orbecore_record::Vec3;
+use orbecore_record::brep::{self, Brep, Curve, Loop, Shell, Surface};
+use orbe_geom::prelude::*;
+use orbe_geom::{Aabb3, Mesh};
 
 use crate::form_cell::FormCell;
 use crate::history::BodyHistory;
@@ -165,7 +165,7 @@ impl From<std::sync::Arc<Brep>> for RecordCell {
 /// 3MF or STL: it renders, measures and exports, but B-rep features cannot use it). Cheap to
 /// clone; never mutated in place.
 ///
-/// A solid body is its schema 4 record ([`solidcraft_geom::brep`]): faces, edges and vertices
+/// A solid body is its schema 4 record ([`orbe_geom::brep`]): faces, edges and vertices
 /// in the record's canonical order are the body's own, everywhere (history, naming, meshes).
 /// SMLib works on the same body built from that record, made once and shared by clones.
 #[derive(Clone, Debug)]
@@ -176,10 +176,10 @@ pub struct Body {
     pub(crate) placing: std::sync::Arc<Placing>,
     /// The body in SMLib, built from `record` on first use and shared by clones because they
     /// share the record ([`FormCell`]).
-    pub(crate) smlib: std::sync::Arc<FormCell<solidcraft_smlib::Brep, Refusal>>,
-    /// The record as solidcore-ops' body, for the kernel's answers about its faces
+    pub(crate) smlib: std::sync::Arc<FormCell<orbe_smlib::Brep, Refusal>>,
+    /// The record as orbecore-ops' body, for the kernel's answers about its faces
     /// ([`Body::flat_spline_face`]): made on first use, shared by clones as `smlib` is.
-    pub(crate) ops: std::sync::Arc<FormCell<(solidcore_ops::Body, solidcore_ops::Order), ()>>,
+    pub(crate) ops: std::sync::Arc<FormCell<(orbecore_ops::Body, orbecore_ops::Order), ()>>,
     /// The record prepared for its outline ([`Body::outline_prepared`]): made on first use,
     /// shared by clones as `smlib` is.
     pub(crate) outline: std::sync::Arc<OutlinePrep>,
@@ -230,15 +230,15 @@ pub struct Body {
     pub(crate) rounds: Option<std::sync::Arc<crate::blend_corner::Rounds>>,
 }
 
-/// A body's record as solidcore-ops' body, with the order of its entities ([`Body::ops_body`]).
-pub(crate) type OpsForm = std::sync::Arc<(solidcore_ops::Body, solidcore_ops::Order)>;
+/// A body's record as orbecore-ops' body, with the order of its entities ([`Body::ops_body`]).
+pub(crate) type OpsForm = std::sync::Arc<(orbecore_ops::Body, orbecore_ops::Order)>;
 
 /// A body's kernel forms ([`Body::kernel_forms`]) without the body: what lets them go once the
 /// body is only kept somewhere to find its result again. It keeps neither the body nor its forms.
 #[derive(Clone, Debug)]
 pub struct KernelForms {
-    smlib: std::sync::Weak<FormCell<solidcraft_smlib::Brep, Refusal>>,
-    ops: std::sync::Weak<FormCell<(solidcore_ops::Body, solidcore_ops::Order), ()>>,
+    smlib: std::sync::Weak<FormCell<orbe_smlib::Brep, Refusal>>,
+    ops: std::sync::Weak<FormCell<(orbecore_ops::Body, orbecore_ops::Order), ()>>,
 }
 
 impl KernelForms {
@@ -289,7 +289,7 @@ pub(crate) struct MeshMemo {
     /// Meshes are kept ([`Body::keeping_meshes`]).
     meshes: bool,
     /// Plans are kept ([`Body::keeping_plans`]).
-    pub(crate) plans: Option<Remembered<solidcraft_geom::tess::TessPlan>>,
+    pub(crate) plans: Option<Remembered<orbe_geom::tess::TessPlan>>,
 }
 
 /// Meshes a [`MeshMemo`] keeps at most (the oldest goes first).
@@ -321,7 +321,7 @@ fn remembered<T>(kept: &Remembered<T>, t: &MeshTolerance, make: impl FnOnce() ->
 pub(crate) struct SharedDisplay {
     pub(crate) original: Body,
     meshes: Remembered,
-    plans: Remembered<solidcraft_geom::tess::TessPlan>,
+    plans: Remembered<orbe_geom::tess::TessPlan>,
 }
 
 impl SharedDisplay {
@@ -377,20 +377,20 @@ pub fn placed_mesh(m: &Mesh, t: &[[f64; 4]; 4]) -> Option<Mesh> {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum FaceSource {
     ExtrudeSide {
-        segment: solidcore_record::Seg2,
-        plane: Option<solidcore_record::Plane>,
+        segment: orbecore_record::Seg2,
+        plane: Option<orbecore_record::Plane>,
         coalesced: bool,
     },
     CertifiedExtrudeSide {
         producer: u64,
         sketch: u64,
         curve: String,
-        plane: Option<solidcore_record::Plane>,
+        plane: Option<orbecore_record::Plane>,
     },
     ExtrudeCap {
         high: bool,
-        region: solidcore_record::Region2,
-        plane: solidcore_record::Plane,
+        region: orbecore_record::Region2,
+        plane: orbecore_record::Plane,
     },
     CertifiedExtrudeCap {
         producer: u64,
@@ -398,25 +398,25 @@ pub enum FaceSource {
         high: bool,
         outer: Vec<String>,
         holes: Vec<Vec<String>>,
-        plane: solidcore_record::Plane,
+        plane: orbecore_record::Plane,
     },
     Box {
         producer: Option<u64>,
         axis: u8,
         high: bool,
-        plane: solidcore_record::Plane,
+        plane: orbecore_record::Plane,
     },
     /// A cylinder primitive's cap: `high` at the far end (its `top`), else at the base.
     CylinderCap {
         producer: u64,
         high: bool,
-        plane: solidcore_record::Plane,
+        plane: orbecore_record::Plane,
     },
     ShellPlanar {
         producer: Option<u64>,
         source: Box<FaceSource>,
         inner: bool,
-        plane: solidcore_record::Plane,
+        plane: orbecore_record::Plane,
     },
     Imported {
         item: u64,
@@ -441,7 +441,7 @@ impl FaceSource {
         }
     }
 
-    fn plane_mut(&mut self) -> Option<&mut solidcore_record::Plane> {
+    fn plane_mut(&mut self) -> Option<&mut orbecore_record::Plane> {
         match self {
             Self::ExtrudeSide { plane, .. } | Self::CertifiedExtrudeSide { plane, .. } => plane.as_mut(),
             Self::ExtrudeCap { plane, .. }
@@ -510,10 +510,10 @@ pub struct FaceInfo {
 }
 
 /// How closely [`Body::mesh`] follows the exact surfaces, and the facet angle a viewport draws
-/// at: the mesher's own (solidcore-tess).
-pub use solidcore_tess::{DISPLAY_ANGLE, MeshTolerance};
+/// at: the mesher's own (orbecore-tess).
+pub use orbecore_tess::{DISPLAY_ANGLE, MeshTolerance};
 /// How [`Body::export_mesh`] meshes (the mesh path's spec and its default smallest angle), and what it reports.
-pub use solidcore_tess::{MESH_MIN_ANGLE, MeshSpec, PlanStats};
+pub use orbecore_tess::{MESH_MIN_ANGLE, MeshSpec, PlanStats};
 
 pub(crate) fn v3(p: [f64; 3]) -> Vec3 {
     Vec3::new(p[0], p[1], p[2])
@@ -555,7 +555,7 @@ pub fn display_tolerance(size: f64) -> MeshTolerance {
 fn span_of(record: &Brep) -> f64 {
     let mut bounds: Aabb3 = record.vertices.iter().map(|v| v3(v.point)).collect();
     for e in &record.edges {
-        if let Ok(c) = solidcraft_geom::brep::eval::CurveEval::new(e.parameters()) {
+        if let Ok(c) = orbe_geom::brep::eval::CurveEval::new(e.parameters()) {
             let [t0, t1] = e.interval;
             for i in 1..4 {
                 if let Some(p) = c.point(t0 + (t1 - t0) * f64::from(i) / 4.0)
@@ -583,7 +583,7 @@ fn same_shared<T: PartialEq>(a: &Option<std::sync::Arc<T>>, b: &Option<std::sync
 /// canonical order) and at least one face. A solid's faces bound material; a surface body's lie
 /// in open shells.
 fn solid_record(record: Brep) -> Result<Brep> {
-    solidcore_ops::record_check::validate_built(&record).map_err(|e| KernelError::Invalid(e.to_string()))?;
+    orbecore_ops::record_check::validate_built(&record).map_err(|e| KernelError::Invalid(e.to_string()))?;
     if record.faces.is_empty() {
         return Err(KernelError::Failed("empty result".into()));
     }
@@ -647,18 +647,18 @@ pub enum PointClass {
 }
 
 /// SMLib's class of a point as the kernel's.
-fn point_class(c: solidcraft_smlib::PointClass) -> PointClass {
+fn point_class(c: orbe_smlib::PointClass) -> PointClass {
     match c {
-        solidcraft_smlib::PointClass::Inside => PointClass::Inside,
-        solidcraft_smlib::PointClass::Outside => PointClass::Outside,
-        solidcraft_smlib::PointClass::OnBoundary => PointClass::OnBoundary,
+        orbe_smlib::PointClass::Inside => PointClass::Inside,
+        orbe_smlib::PointClass::Outside => PointClass::Outside,
+        orbe_smlib::PointClass::OnBoundary => PointClass::OnBoundary,
     }
 }
 
 /// Whether a face lies in a plane, for a sketch on it ([`Body::sketch_plane_of_face`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SketchPlane {
-    Flat(solidcore_record::Plane),
+    Flat(orbecore_record::Plane),
     NotFlat,
     /// The kernel was stopped or re-entered before it decided: not an answer to keep.
     Undecided,
@@ -681,16 +681,16 @@ const MAX_REFUSAL_PROBES: usize = 20_000;
 
 impl Refusal {
     /// The refusal of `record` for `error`, with the face SMLib refuses on its own.
-    pub(crate) fn of(record: &Brep, error: &solidcraft_smlib::Error) -> Refusal {
-        if let solidcraft_smlib::Error::Internal(why) = error {
+    pub(crate) fn of(record: &Brep, error: &orbe_smlib::Error) -> Refusal {
+        if let orbe_smlib::Error::Internal(why) = error {
             return Refusal { face: None, surface: None, why: why.clone(), internal: true };
         }
-        let _span = solidcraft_profile::span("kernel", "smlib_refusal_face");
+        let _span = orbe_profile::span("kernel", "smlib_refusal_face");
         // It is kept with the body for every later reader: a stopped job's probes must not decide it.
-        let face = solidcraft_smlib::stop::unstoppable(|| {
+        let face = orbe_smlib::stop::unstoppable(|| {
             let alone = |f: usize| crate::surfaces::Parts::of(record, &[(f, false)]).and_then(|p| p.canonical()).map(|c| c.brep);
             (record.faces.len() <= MAX_REFUSAL_PROBES)
-                .then(|| (0..record.faces.len()).find(|&f| alone(f).is_ok_and(|r| solidcraft_smlib::Brep::from_record(&r, true).is_err())))
+                .then(|| (0..record.faces.len()).find(|&f| alone(f).is_ok_and(|r| orbe_smlib::Brep::from_record(&r, true).is_err())))
                 .flatten()
         });
         let surface = face.and_then(|f| record.faces.get(f)).map(|f| SurfaceKind::of(&f.surface));
@@ -699,8 +699,8 @@ impl Refusal {
 }
 
 impl SurfaceKind {
-    pub(crate) fn of(surface: &solidcore_record::brep::Surface) -> SurfaceKind {
-        use solidcore_record::brep::Surface as S;
+    pub(crate) fn of(surface: &orbecore_record::brep::Surface) -> SurfaceKind {
+        use orbecore_record::brep::Surface as S;
         match surface {
             S::Plane { .. } | S::PlaneThrough { .. } => SurfaceKind::Plane,
             S::Cylinder { .. } => SurfaceKind::Cylinder,
@@ -780,7 +780,7 @@ impl Body {
 
     /// This body with `result`, the SMLib result of the step `what` (of `operands`) it was decoded
     /// from, whose check that step left to the end of its feature ([`crate::validation::check_kept`]).
-    pub(crate) fn left_unchecked(self, what: &str, how: crate::validation::Checked, result: solidcraft_smlib::Brep, operands: &[&Body]) -> Body {
+    pub(crate) fn left_unchecked(self, what: &str, how: crate::validation::Checked, result: orbe_smlib::Brep, operands: &[&Body]) -> Body {
         let unchecked = crate::validation::Unchecked::new(self.record.arc(), what, how, result, operands);
         Body { unchecked: Some(std::sync::Arc::new(unchecked)), ..self }
     }
@@ -815,7 +815,7 @@ impl Body {
     /// The body in SMLib, built from its record the first time it is asked for. The record is
     /// SMLib's own form (`SmBrepData`), imported as given: a record SMLib refuses is an error that
     /// names why, never repaired here.
-    pub fn smlib(&self) -> Result<std::sync::Arc<solidcraft_smlib::Brep>> {
+    pub fn smlib(&self) -> Result<std::sync::Arc<orbe_smlib::Brep>> {
         self.require_brep("an SMLib operation")?;
         let refused = |r: &Refusal| {
             if r.internal { KernelError::Internal(format!("SMLib: {}", r.why)) } else { KernelError::Failed(format!("SMLib: {}", r.why)) }
@@ -834,7 +834,7 @@ impl Body {
             return answer;
         }
         let releases = self.smlib.releases();
-        match solidcraft_smlib::stop::unstoppable(|| solidcraft_smlib::Brep::from_record(&self.record, true)) {
+        match orbe_smlib::stop::unstoppable(|| orbe_smlib::Brep::from_record(&self.record, true)) {
             Ok(b) => Ok(self.smlib.keep(b, releases)),
             Err(e) => {
                 let why = Refusal::of(&self.record, &e);
@@ -853,12 +853,12 @@ impl Body {
     /// keeps one, else one made from the record now and not kept, so that the operation may take
     /// it over rather than copy it. Made as [`Body::smlib`] makes it, so it is the same form; a
     /// record SMLib refuses is refused, and kept refused, as there.
-    pub(crate) fn smlib_to_consume(&self) -> Result<std::sync::Arc<solidcraft_smlib::Brep>> {
+    pub(crate) fn smlib_to_consume(&self) -> Result<std::sync::Arc<orbe_smlib::Brep>> {
         self.require_brep("an SMLib operation")?;
         if self.smlib.refusal().is_some() || self.smlib.get().is_some() {
             return self.smlib();
         }
-        match solidcraft_smlib::stop::unstoppable(|| solidcraft_smlib::Brep::from_record(&self.record, true)) {
+        match orbe_smlib::stop::unstoppable(|| orbe_smlib::Brep::from_record(&self.record, true)) {
             Ok(b) => Ok(std::sync::Arc::new(b)),
             // the refusal as [`Body::smlib`] gives it, and keeps it
             Err(_) => self.smlib(),
@@ -866,7 +866,7 @@ impl Body {
     }
 
     /// Lets go of the body's kernel forms, its SMLib form ([`Body::smlib`]) and its
-    /// solidcore-ops form ([`Body::ops_body`]): the kernel's own topology of it and everything
+    /// orbecore-ops form ([`Body::ops_body`]): the kernel's own topology of it and everything
     /// its operations kept there (curve and surface caches, analyses), several times the
     /// record. The record gives each again on its next use, as a design opened again makes
     /// them. For a body that left the model and is only kept so that its result is found
@@ -1053,7 +1053,7 @@ impl Body {
     }
 
     /// An exact construction/import plane; never inferred from tessellation.
-    pub fn face_plane(&self, index: usize) -> Option<solidcore_record::Plane> {
+    pub fn face_plane(&self, index: usize) -> Option<orbecore_record::Plane> {
         if index >= 50_000 {
             return None;
         }
@@ -1072,7 +1072,7 @@ impl Body {
     /// Exact current planar surface for an explicitly fixed snapshot, without source lineage: the
     /// face's plane as the face faces (out of the material in a closed shell). A plane surface,
     /// or a B-spline face the kernel finds flat ([`Body::flat_spline_face`], #14346).
-    pub fn planar_face(&self, index: usize) -> Option<solidcore_record::Plane> {
+    pub fn planar_face(&self, index: usize) -> Option<orbecore_record::Plane> {
         let face = self.record.faces.get(index)?;
         let (o, u, v) = match &face.surface {
             Surface::Plane { origin, u_axis, v_axis } => (v3(*origin), v3(*u_axis), v3(*v_axis)),
@@ -1084,15 +1084,15 @@ impl Body {
             _ => return None,
         };
         let v = if self.face_forward(index) { v } else { -v };
-        solidcore_record::Plane::new(o, u, v)
+        orbecore_record::Plane::new(o, u, v)
     }
 
     /// The plane of B-spline face `index` when the kernel finds it flat: SMLib's `IsPlanar` at
     /// the face's own tolerance, with the normal facing out of the material as the face is used
-    /// ([`solidcore_ops::Body::face_plane_normal`]), through the face's first vertex. A loft's
+    /// ([`orbecore_ops::Body::face_plane_normal`]), through the face's first vertex. A loft's
     /// side through three or more sections is skinned as a B-spline patch even when it is flat,
     /// as a face of an imported design can be (#14346).
-    fn flat_spline_face(&self, index: usize) -> Option<solidcore_record::Plane> {
+    fn flat_spline_face(&self, index: usize) -> Option<orbecore_record::Plane> {
         let face = self.record.faces.get(index)?;
         let vertex = face.loops.iter().find_map(|l| match l {
             Loop::Edges { edges } => edges.first().and_then(|u| self.record.edges.get(u.edge as usize)).and_then(|e| e.vertices.first().copied()),
@@ -1102,7 +1102,7 @@ impl Body {
         let form = self.ops_body()?;
         let (body, order) = &*form;
         let normal = body.face_plane_normal(order, index).ok()??;
-        solidcore_record::Plane::from_normal(point, v3(normal.value))
+        orbecore_record::Plane::from_normal(point, v3(normal.value))
     }
 
     /// The plane a sketch on face `index` lies in, for New Sketch's picker. A blend or a
@@ -1121,7 +1121,7 @@ impl Body {
         let normal = match body.face_plane_normal(order, index) {
             Ok(Some(normal)) => normal,
             Ok(None) => return SketchPlane::NotFlat,
-            Err(solidcore_ops::Error::Reentered | solidcore_ops::Error::Cancelled | solidcore_ops::Error::OutOfFuel { .. }) => {
+            Err(orbecore_ops::Error::Reentered | orbecore_ops::Error::Cancelled | orbecore_ops::Error::OutOfFuel { .. }) => {
                 return SketchPlane::Undecided;
             }
             Err(_) => return SketchPlane::NotFlat,
@@ -1133,15 +1133,15 @@ impl Body {
         let Some(point) = vertex.and_then(|v| self.record.vertices.get(v as usize)).map(|v| v3(v.point)) else {
             return SketchPlane::NotFlat;
         };
-        solidcore_record::Plane::from_normal(point, v3(normal.value)).map_or(SketchPlane::NotFlat, SketchPlane::Flat)
+        orbecore_record::Plane::from_normal(point, v3(normal.value)).map_or(SketchPlane::NotFlat, SketchPlane::Flat)
     }
 
-    /// The record as solidcore-ops' body and the order of its entities, made on first use and
+    /// The record as orbecore-ops' body and the order of its entities, made on first use and
     /// kept for every later face ([`Body::release_kernel_form`] lets it go, and the next use
     /// makes it again). A refusal of the record is kept too, as `smlib`'s is: the same
     /// record is refused the same way again. A refusal of the moment is not kept, so a later
-    /// query tries again: a call from inside a kernel call or from solidcore-ops' failure
-    /// callback ([`solidcore_ops::Error::Reentered`]), a cancelled one, or one that ran out of
+    /// query tries again: a call from inside a kernel call or from orbecore-ops' failure
+    /// callback ([`orbecore_ops::Error::Reentered`]), a cancelled one, or one that ran out of
     /// the fuel its caller gave it. None for a mesh body.
     pub(crate) fn ops_body(&self) -> Option<OpsForm> {
         if self.is_mesh() || self.ops.refusal().is_some() {
@@ -1151,12 +1151,12 @@ impl Body {
             return Some(form);
         }
         let releases = self.ops.releases();
-        // solidcore-ops' calls on this body run with the kernel's fix set.
-        solidcraft_smlib::start();
+        // orbecore-ops' calls on this body run with the kernel's fix set.
+        orbe_smlib::start();
         // Converted outside the cell, and without taking the turn to make it: a failure callback
         // that asked about this body again would otherwise wait for the form it is part of making.
-        match solidcraft_smlib::stop::unstoppable(|| solidcore_ops::Body::from_record(&self.record, true)) {
-            Err(solidcore_ops::Error::Reentered | solidcore_ops::Error::Cancelled | solidcore_ops::Error::OutOfFuel { .. }) => None,
+        match orbe_smlib::stop::unstoppable(|| orbecore_ops::Body::from_record(&self.record, true)) {
+            Err(orbecore_ops::Error::Reentered | orbecore_ops::Error::Cancelled | orbecore_ops::Error::OutOfFuel { .. }) => None,
             Err(_) => {
                 self.ops.refuse(());
                 None
@@ -1182,7 +1182,7 @@ impl Body {
         let Ok(mut res) = ops.classify_points(&[[p.x, p.y, p.z]]) else {
             return false;
         };
-        matches!(res.pop().and_then(std::result::Result::ok), Some(solidcore_ops::PointClass::Inside | solidcore_ops::PointClass::OnBoundary))
+        matches!(res.pop().and_then(std::result::Result::ok), Some(orbecore_ops::PointClass::Inside | orbecore_ops::PointClass::OnBoundary))
     }
 
     /// Every edge of `self` drawn as a polyline within a thousandth of the body's size, for
@@ -1264,16 +1264,16 @@ impl Body {
 
     /// Where the rim of `faces` cuts `outline`, a curve over `interval` lying in the plane through
     /// `point` square to `normal`: the outline's parameters, in order, each exact on the surface
-    /// across the rim ([`solidcore_ops::Body::outline_cuts`]). `Err` for a mesh body and for each
+    /// across the rim ([`orbecore_ops::Body::outline_cuts`]). `Err` for a mesh body and for each
     /// refusal, by its cause.
     pub fn outline_cuts(&self, faces: &[usize], outline: &Curve, interval: [f64; 2], point: Vec3, normal: Vec3) -> Result<Vec<f64>> {
         let form = self.ops_body().ok_or_else(|| KernelError::Invalid("outline cuts need an exact body".into()))?;
         let (body, order) = &*form;
         body.outline_cuts(order, faces, outline, interval, point.into(), normal.into()).map_err(|e| match e {
-            solidcore_ops::Error::Argument => KernelError::Invalid(
+            orbecore_ops::Error::Argument => KernelError::Invalid(
                 "outline cuts: an index past the faces, a face with no side that faces out, a coordinate that is not finite, or an outline the kernel can't hold".into(),
             ),
-            solidcore_ops::Error::Unsupported(why) => KernelError::Invalid(format!("outline cuts: {why}")),
+            orbecore_ops::Error::Unsupported(why) => KernelError::Invalid(format!("outline cuts: {why}")),
             e => KernelError::Failed(format!("outline cuts: {e}")),
         })
     }
@@ -1423,7 +1423,7 @@ impl Body {
         let mut sources = sources.as_ref().clone();
         for source in sources.iter_mut().flatten() {
             if let Some(plane) = source.plane_mut() {
-                *plane = solidcore_record::Plane::new(
+                *plane = orbecore_record::Plane::new(
                     vector(plane.origin) + translation,
                     vector(plane.x),
                     vector(plane.y) * if reflected { -1. } else { 1. },
@@ -1550,7 +1550,7 @@ impl Body {
             let identity = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
             let source = self.record.lazy().map_or_else(|| self.record.arc().clone(), |m| m.source().clone());
             let moves = crate::placement::Rigid::of_matrix(&identity).and_then(|id| crate::placement::moved(&source, &id)).is_some();
-            let blended = source.faces.iter().any(|f| matches!(f.surface, solidcore_record::brep::Surface::Blend { .. }));
+            let blended = source.faces.iter().any(|f| matches!(f.surface, orbecore_record::brep::Surface::Blend { .. }));
             match (moves, blended) {
                 (false, _) => Movable::No,
                 (true, true) => Movable::Exactly,
@@ -1564,11 +1564,11 @@ impl Body {
         // A placed copy of a part another body shows (an assembly's instance) still shows it,
         // placed by both: it is meshed and planned from the part's, not on its own.
         let display_of = match self.display_of.as_deref() {
-            Some((shared, t)) => Some(std::sync::Arc::new((shared.clone(), solidcore_ops::affine::then(t, &matrix).ok()?))),
+            Some((shared, t)) => Some(std::sync::Arc::new((shared.clone(), orbecore_ops::affine::then(t, &matrix).ok()?))),
             None => None,
         };
         let (source, matrix) = match self.record.lazy().filter(|_| self.record.pending()) {
-            Some(inner) => (inner.source().clone(), solidcore_ops::affine::then(&inner.matrix, &matrix).ok()?),
+            Some(inner) => (inner.source().clone(), orbecore_ops::affine::then(&inner.matrix, &matrix).ok()?),
             None => (self.record.arc().clone(), matrix),
         };
         let motion = crate::placement::Rigid::of_matrix(&matrix).filter(|m| movable.by(m))?;
@@ -1690,7 +1690,7 @@ impl Body {
                 return part;
             }
             if let Ok((lo, hi)) =
-                solidcore_ops::affine::transformed_box(&lazy.matrix, [part.min.x, part.min.y, part.min.z], [part.max.x, part.max.y, part.max.z])
+                orbecore_ops::affine::transformed_box(&lazy.matrix, [part.min.x, part.min.y, part.min.z], [part.max.x, part.max.y, part.max.z])
             {
                 return Aabb3 { min: v3(lo), max: v3(hi) };
             }
@@ -1749,13 +1749,13 @@ impl Body {
     }
 
     /// The volume a check of this body compares: a faceted solid's exactly
-    /// ([`solidcore_ops::faceted_volume`]: every face flat, every edge straight, closed shells),
+    /// ([`orbecore_ops::faceted_volume`]: every face flat, every edge straight, closed shells),
     /// else [`Body::measured_volume`]. The validity check and Convert Mesh's volume check, which
     /// a faceted solid passes or fails by its volume's sign and size, integrated its mass
     /// properties for it: about 2 s for a mesh of 4,000 triangles (#18458).
     pub(crate) fn validated_volume(&self) -> Result<f64> {
         if self.mesh.is_none()
-            && let Ok(Some(volume)) = solidcore_ops::faceted_volume(self.record())
+            && let Ok(Some(volume)) = orbecore_ops::faceted_volume(self.record())
         {
             return Ok(volume);
         }
@@ -1777,7 +1777,7 @@ impl Body {
         self.record.faces.len() * 2048 + uses * (512 + 96)
     }
 
-    /// The body's triangles, `t` from its exact surfaces: SolidCraft's one mesher (the planner,
+    /// The body's triangles, `t` from its exact surfaces: OrbeCad's one mesher (the planner,
     /// [`crate::tess`]), evaluated on the CPU, with its edges flagged for display (seams, tangent
     /// joins, protected creases). Triangles carry their face index and the edges their polylines,
     /// in the record's order; neighbouring faces share every boundary node, so the mesh is
@@ -1816,18 +1816,18 @@ impl Body {
     /// The plan [`Body::mesh`] evaluates: every face's triangulation in its own parameters, each
     /// edge sampled once so faces meet exactly. For an evaluator of its own (the GPU viewport);
     /// [`Body::mesh_of`] gives its mesh without planning again.
-    pub fn mesh_plan(&self, t: &MeshTolerance) -> Result<solidcraft_geom::tess::TessPlan> {
+    pub fn mesh_plan(&self, t: &MeshTolerance) -> Result<orbe_geom::tess::TessPlan> {
         self.mesh_plan_shared(t).map(std::sync::Arc::unwrap_or_clone)
     }
 
     /// [`Body::mesh_plan`], shared: a body keeping its display plan ([`Body::keeping_plans`])
     /// gives the plan it made at [`display_tolerance`] before, the same allocation, rather than
     /// planning again. A plan at any other tolerance is made each time, as before.
-    pub fn mesh_plan_shared(&self, t: &MeshTolerance) -> Result<std::sync::Arc<solidcraft_geom::tess::TessPlan>> {
+    pub fn mesh_plan_shared(&self, t: &MeshTolerance) -> Result<std::sync::Arc<orbe_geom::tess::TessPlan>> {
         self.mesh_plan_shared_untimed(t)
     }
 
-    fn mesh_plan_shared_untimed(&self, t: &MeshTolerance) -> Result<std::sync::Arc<solidcraft_geom::tess::TessPlan>> {
+    fn mesh_plan_shared_untimed(&self, t: &MeshTolerance) -> Result<std::sync::Arc<orbe_geom::tess::TessPlan>> {
         let plan = || crate::profile::timed(crate::profile::Kind::Tessellate, "mesh_plan", || self.mesh_plan_untimed(t));
         match self.memo().and_then(|memo| memo.plans.as_ref()) {
             // Only the display plan: other qualities' plans and the coarse check's are made for
@@ -1839,7 +1839,7 @@ impl Body {
         }
     }
 
-    fn mesh_plan_untimed(&self, t: &MeshTolerance) -> Result<solidcraft_geom::tess::TessPlan> {
+    fn mesh_plan_untimed(&self, t: &MeshTolerance) -> Result<orbe_geom::tess::TessPlan> {
         if self.is_mesh() {
             return Err(KernelError::Invalid("a mesh body has no surfaces to mesh".into()));
         }
@@ -1851,7 +1851,7 @@ impl Body {
             return Ok(remembered(&shared.plans, t, || shared.original.mesh_plan_untimed(t))?.transformed(m));
         }
         let size = self.size();
-        let (plan, stats) = guard("mesh", || solidcore_tess::plan(&self.record, t, size).map_err(KernelError::from))?;
+        let (plan, stats) = guard("mesh", || orbecore_tess::plan(&self.record, t, size).map_err(KernelError::from))?;
         // A face filled leniently has no hole on screen, but its pcurves or seams are still wrong:
         // it is reported, never silent.
         for f in &stats.lenient {
@@ -1866,11 +1866,11 @@ impl Body {
 
     /// The mesh of `plan`, a plan [`Body::mesh_plan`] made of this body: what [`Body::mesh`]
     /// gives at the plan's tolerance.
-    pub fn mesh_of(&self, plan: &solidcraft_geom::tess::TessPlan) -> Result<Mesh> {
-        self.flagged(solidcraft_geom::tess::EvaluateMesh::evaluate_mesh(plan))
+    pub fn mesh_of(&self, plan: &orbe_geom::tess::TessPlan) -> Result<Mesh> {
+        self.flagged(orbe_geom::tess::EvaluateMesh::evaluate_mesh(plan))
     }
 
-    /// The body meshed on the mesh path (solidcore-tess's `mesh`) to `spec`, with what it reported
+    /// The body meshed on the mesh path (orbecore-tess's `mesh`) to `spec`, with what it reported
     /// about the faces: for export, never the viewport ([`Body::mesh`]). Strict: a face it cannot
     /// mesh or evaluate is an error naming it. A mesh body gives its own triangles.
     pub fn export_mesh(&self, spec: &MeshSpec) -> Result<(Mesh, PlanStats)> {
@@ -1878,7 +1878,7 @@ impl Body {
             if let Some(m) = &self.mesh {
                 return Ok((m.to_mesh(), PlanStats::default()));
             }
-            let (plan, stats) = guard("export mesh", || solidcore_tess::mesh(&self.record, spec, self.size(), None).map_err(KernelError::from))?;
+            let (plan, stats) = guard("export mesh", || orbecore_tess::mesh(&self.record, spec, self.size(), None).map_err(KernelError::from))?;
             let (mesh, refused) = plan.evaluate();
             match refused.first() {
                 Some(f) => Err(KernelError::Failed(format!("mesh: face {}: {}", f.face, f.reason))),
@@ -2088,7 +2088,7 @@ impl Body {
     /// in a plane parallel to `plane`, except a cylinder's rim read along its axis
     /// ([`Body::cylinder_edge_projection`]). Nonparallel curves, unreadable edges and mesh
     /// bodies return `None`; drawing measurements must not measure a flattened image.
-    pub fn planar_edges(&self, plane: &solidcore_record::Plane, indices: &[usize]) -> Vec<Option<Vec<crate::PlanarPiece>>> {
+    pub fn planar_edges(&self, plane: &orbecore_record::Plane, indices: &[usize]) -> Vec<Option<Vec<crate::PlanarPiece>>> {
         if self.is_mesh() {
             return vec![None; indices.len()];
         }
@@ -2096,8 +2096,8 @@ impl Body {
         indices
             .iter()
             .map(|i| {
-                if solidcore_ops::spline_projection::has_parallel_projection(&self.record, plane, *i, tol) {
-                    solidcore_ops::spline_projection::project_edges(&self.record, plane, &[*i], tol).pop().flatten()
+                if orbecore_ops::spline_projection::has_parallel_projection(&self.record, plane, *i, tol) {
+                    orbecore_ops::spline_projection::project_edges(&self.record, plane, &[*i], tol).pop().flatten()
                 } else {
                     self.cylinder_edge_projection(plane, *i)
                 }
@@ -2108,12 +2108,12 @@ impl Body {
     /// The circle or arc of a cylinder bounded by this edge, viewed along its axis.
     /// Uses the body's existing tolerance and the kernel's monotone-turn certificate, then the
     /// kernel's certified circular reading of the native curve.
-    pub fn cylinder_edge_projection(&self, plane: &solidcore_record::Plane, edge: usize) -> Option<Vec<crate::PlanarPiece>> {
+    pub fn cylinder_edge_projection(&self, plane: &orbecore_record::Plane, edge: usize) -> Option<Vec<crate::PlanarPiece>> {
         if self.is_mesh() {
             return None;
         }
         let tol = self.planar_edges_tolerance();
-        if !solidcore_ops::spline_projection::has_parallel_projection(&self.record, plane, edge, tol) {
+        if !orbecore_ops::spline_projection::has_parallel_projection(&self.record, plane, edge, tol) {
             // An edge on a cylinder whose axis is the view, such as an intersection curve held
             // only approximately: its image is that cylinder's circle (sampled, then proved by
             // the turn).
@@ -2122,7 +2122,7 @@ impl Body {
         }
         // A planar rim readable in the view: the kernel's certified circular reading of the
         // complete native curve, which finds a shelled wall's marched rim as its circle (#20280).
-        solidcore_ops::spline_projection::cylinder_edge_projection(&self.record, plane, edge, tol)
+        orbecore_ops::spline_projection::cylinder_edge_projection(&self.record, plane, edge, tol)
     }
 
     /// Edge `edge` projected on `plane` as the arc it covers of the circle of a cylinder it
@@ -2133,8 +2133,8 @@ impl Body {
     /// is one arc right round, which a sketch takes as the circle, as it took the rim fitted.
     /// `None` when no such cylinder holds the edge within `tol`, or the edge turns back round
     /// the axis.
-    fn projected_on_cylinder(&self, plane: &solidcore_record::Plane, edge: usize, faces: &[usize], tol: f64) -> Option<Vec<solidcore_record::Seg2>> {
-        use solidcraft_geom::brep::eval::CurveEval;
+    fn projected_on_cylinder(&self, plane: &orbecore_record::Plane, edge: usize, faces: &[usize], tol: f64) -> Option<Vec<orbecore_record::Seg2>> {
+        use orbe_geom::brep::eval::CurveEval;
         const SAMPLES: u16 = 32;
         let e = self.record.edges.get(edge)?;
         let curve = CurveEval::new(e.parameters()).ok()?;
@@ -2179,9 +2179,9 @@ impl Body {
             if sampled.abs() > std::f64::consts::TAU + tol / radius {
                 return None;
             }
-            // The proof (solidcore): the edge turns one way round the axis all along its
+            // The proof (orbecore): the edge turns one way round the axis all along its
             // interval, the same way the samples went; else no arc, and the caller fits.
-            let turn = solidcore_ops::curve_knots::turn_about_axis(e.parameters(), e.interval, [origin.x, origin.y, origin.z], [n.x, n.y, n.z])
+            let turn = orbecore_ops::curve_knots::turn_about_axis(e.parameters(), e.interval, [origin.x, origin.y, origin.z], [n.x, n.y, n.z])
                 .ok()
                 .flatten()?;
             if turn != sign {
@@ -2206,7 +2206,7 @@ impl Body {
             if (sampled - sweep).abs() > std::f64::consts::FRAC_PI_2 {
                 return None;
             }
-            Some(vec![solidcore_record::Seg2::Arc { center, radius, start, sweep }])
+            Some(vec![orbecore_record::Seg2::Arc { center, radius, start, sweep }])
         })
     }
 
@@ -2276,7 +2276,7 @@ impl Body {
                 .triangles
                 .iter()
                 .filter_map(|t| mesh.tri(t))
-                .any(|[a, b, c]| solidcraft_geom::compare::closest_on_triangle(p, a, b, c).dist(p) <= self.record.tolerance);
+                .any(|[a, b, c]| orbe_geom::compare::closest_on_triangle(p, a, b, c).dist(p) <= self.record.tolerance);
             return Ok(if near {
                 PointClass::OnBoundary
             } else if mesh.contains(p) {
@@ -2290,8 +2290,8 @@ impl Body {
     }
 
     /// The point of face `face_index` nearest `point`, when `point` lies on that face itself
-    /// within `tolerance`, else `None`: solidcore decides it exactly on the face's surface and
-    /// trim ([`solidcore_ops::Body::point_on_face`]), no mesh. `None` too for a mesh body, an
+    /// within `tolerance`, else `None`: orbecore decides it exactly on the face's surface and
+    /// trim ([`orbecore_ops::Body::point_on_face`]), no mesh. `None` too for a mesh body, an
     /// index out of range, a point or tolerance that is not usable; `Err` for the kernel's
     /// failure.
     pub fn point_lies_on_face(&self, face_index: usize, point: Vec3, tolerance: f64) -> Result<Option<Vec3>> {
@@ -2302,14 +2302,14 @@ impl Body {
         }
         match body.point_on_face(order, face_index, [point.x, point.y, point.z], tolerance) {
             Ok(found) => Ok(found.map(|p| Vec3::new(p[0], p[1], p[2]))),
-            Err(solidcore_ops::Error::Argument) => Ok(None),
+            Err(orbecore_ops::Error::Argument) => Ok(None),
             Err(e) => Err(KernelError::Failed(format!("point on face: {e}"))),
         }
     }
 
     /// The unit normal of face `face_index` at `point`, a point of that face (within the body's
     /// modelling tolerance): exact, from the face's own surface and trim
-    /// ([`solidcore_ops::Body::face_normal_at_point`]), no mesh. It points out of the material,
+    /// ([`orbecore_ops::Body::face_normal_at_point`]), no mesh. It points out of the material,
     /// or for a face of a surface body to the side its surface faces. `None` for a point off
     /// the face, a mesh body, an index out of range or a point that is not finite.
     ///
@@ -2325,9 +2325,9 @@ impl Body {
         }
         match body.face_normal_at_point(order, face_index, [point.x, point.y, point.z]) {
             Ok(found) => Ok(found.map(|n| Vec3::from(n.value))),
-            Err(solidcore_ops::Error::Argument) => Ok(None),
-            Err(solidcore_ops::Error::Degenerate) => Err(KernelError::Invalid("the face has no normal at that point".into())),
-            Err(solidcore_ops::Error::Unsupported(why)) => Err(KernelError::Invalid(format!("the face has no side that faces out: {why}"))),
+            Err(orbecore_ops::Error::Argument) => Ok(None),
+            Err(orbecore_ops::Error::Degenerate) => Err(KernelError::Invalid("the face has no normal at that point".into())),
+            Err(orbecore_ops::Error::Unsupported(why)) => Err(KernelError::Invalid(format!("the face has no side that faces out: {why}"))),
             Err(e) => Err(KernelError::Failed(format!("face normal: {e}"))),
         }
     }
@@ -2338,53 +2338,53 @@ impl Body {
     pub fn classify_points_with_normals(
         &self,
         points: &[Vec3],
-        face: Option<solidcore_ops::PointNormalFace>,
-    ) -> Result<Vec<solidcore_ops::ClassifiedPoint>> {
+        face: Option<orbecore_ops::PointNormalFace>,
+    ) -> Result<Vec<orbecore_ops::ClassifiedPoint>> {
         let form = self.ops_body().ok_or_else(|| KernelError::Invalid("point classification needs an exact body".into()))?;
         let (body, order) = &*form;
         let points: Vec<[f64; 3]> = points.iter().copied().map(Into::into).collect();
         body.classify_points_with_normals(order, &points, face).map_err(|e| match e {
-            solidcore_ops::Error::Argument => {
+            orbecore_ops::Error::Argument => {
                 KernelError::Invalid("the point must lie on the selected face, or on an exact boundary face when face is omitted".into())
             }
-            solidcore_ops::Error::Internal(message) => KernelError::Internal(format!("classify points with normals: {message}")),
+            orbecore_ops::Error::Internal(message) => KernelError::Internal(format!("classify points with normals: {message}")),
             e => KernelError::Failed(format!("classify points with normals: {e}")),
         })
     }
 
     /// Which sides of the plane through `p` with normal `normal` immediately enter material of
     /// `self`: `negative` for `-normal`, `positive` for `+normal`
-    /// ([`solidcore_ops::Body::material_sides_at`]). Decided on exact B-rep classification and
+    /// ([`orbecore_ops::Body::material_sides_at`]). Decided on exact B-rep classification and
     /// outward face normals (no display mesh); a mesh body's triangles are its exact shape and
     /// are probed via [`Self::classify_point`].
-    pub fn material_sides_at(&self, p: Vec3, normal: Vec3) -> Result<solidcore_ops::MaterialSides> {
+    pub fn material_sides_at(&self, p: Vec3, normal: Vec3) -> Result<orbecore_ops::MaterialSides> {
         if !p.is_finite() || !normal.is_finite() {
-            return Ok(solidcore_ops::MaterialSides::default());
+            return Ok(orbecore_ops::MaterialSides::default());
         }
         if self.is_mesh() {
-            let Some(unit) = solidcore_ops::unit_direction([normal.x, normal.y, normal.z]) else {
-                return Ok(solidcore_ops::MaterialSides::default());
+            let Some(unit) = orbecore_ops::unit_direction([normal.x, normal.y, normal.z]) else {
+                return Ok(orbecore_ops::MaterialSides::default());
             };
             let step = (self.size() * 1e-5).max(self.record.tolerance * 4.0).max(1e-5);
             let in_dir = |s: f64| {
-                solidcore_ops::point_along_line([p.x, p.y, p.z], unit, s)
+                orbecore_ops::point_along_line([p.x, p.y, p.z], unit, s)
                     .map(|q| Vec3::new(q[0], q[1], q[2]))
                     .is_some_and(|q| matches!(self.classify_point(q), Ok(PointClass::Inside)))
             };
-            return Ok(solidcore_ops::MaterialSides { negative: in_dir(-step), positive: in_dir(step) });
+            return Ok(orbecore_ops::MaterialSides { negative: in_dir(-step), positive: in_dir(step) });
         }
-        let Some(form) = self.ops_body() else { return Ok(solidcore_ops::MaterialSides::default()) };
+        let Some(form) = self.ops_body() else { return Ok(orbecore_ops::MaterialSides::default()) };
         let (ops, order) = &*form;
         match ops.material_sides_at(order, [p.x, p.y, p.z], [normal.x, normal.y, normal.z]) {
             Ok(sides) => Ok(sides),
-            Err(solidcore_ops::Error::Argument) => Ok(solidcore_ops::MaterialSides::default()),
+            Err(orbecore_ops::Error::Argument) => Ok(orbecore_ops::MaterialSides::default()),
             Err(e) => Err(KernelError::Failed(format!("material sides: {e}"))),
         }
     }
 
     /// Where the line through `through` along `direction` meets face `face_index`, of its
     /// meetings the nearest `through` on either side, decided exactly on the face's surface and
-    /// trim ([`solidcore_ops::Body::face_line_hits`]), no mesh. Meetings as near as each other
+    /// trim ([`orbecore_ops::Body::face_line_hits`]), no mesh. Meetings as near as each other
     /// within a hair of the body's size (1e-9 of it, at least 1e-9) are a tie, which goes to the
     /// one furthest along `direction`: ahead of `through` rather than behind it (a line through a
     /// cylinder's axis meets its side ahead). A mesh body's triangles are its exact shape (its one
@@ -2394,15 +2394,15 @@ impl Body {
     pub fn face_line_hit(&self, face_index: usize, through: Vec3, direction: Vec3) -> Result<Option<Vec3>> {
         let (through_a, direction_a) = ([through.x, through.y, through.z], [direction.x, direction.y, direction.z]);
         if let Some(m) = &self.mesh {
-            let Some(unit) = solidcore_ops::unit_direction(direction_a).filter(|_| through_a.iter().all(|x| x.is_finite())) else { return Ok(None) };
+            let Some(unit) = orbecore_ops::unit_direction(direction_a).filter(|_| through_a.iter().all(|x| x.is_finite())) else { return Ok(None) };
             if face_index != 0 {
                 return Ok(None);
             }
             let d = Vec3::new(unit[0], unit[1], unit[2]);
             let ahead = crate::meshbody::mesh_ray(m, through, d).map(|(t, _)| t);
             let behind = crate::meshbody::mesh_ray(m, through, d * -1.0).map(|(t, _)| t);
-            return Ok(solidcore_ops::nearer_line_meeting(ahead, behind)
-                .and_then(|t| solidcore_ops::point_along_line(through_a, unit, t))
+            return Ok(orbecore_ops::nearer_line_meeting(ahead, behind)
+                .and_then(|t| orbecore_ops::point_along_line(through_a, unit, t))
                 .map(|p| Vec3::new(p[0], p[1], p[2])));
         }
         if face_index >= self.record.faces.len() {
@@ -2415,31 +2415,31 @@ impl Body {
         let tie = (self.size() * 1e-9).max(1e-9);
         match body.face_line_nearest(order, face_index, through_a, direction_a, tie) {
             Ok(hit) => Ok(hit.map(|p| Vec3::new(p[0], p[1], p[2]))),
-            Err(solidcore_ops::Error::Argument) => Ok(None),
+            Err(orbecore_ops::Error::Argument) => Ok(None),
             Err(e) => Err(KernelError::Failed(format!("line meets face: {e}"))),
         }
     }
 
     /// How far `q` lies from `p` measured across a surface whose nearest point to `p` is `foot`
-    /// ([`solidcore_ops::distance_across_surface`]).
+    /// ([`orbecore_ops::distance_across_surface`]).
     #[must_use]
     pub fn distance_across_surface(p: Vec3, foot: Vec3, q: Vec3) -> f64 {
-        solidcore_ops::distance_across_surface([p.x, p.y, p.z], [foot.x, foot.y, foot.z], [q.x, q.y, q.z]).unwrap_or(f64::INFINITY)
+        orbecore_ops::distance_across_surface([p.x, p.y, p.z], [foot.x, foot.y, foot.z], [q.x, q.y, q.z]).unwrap_or(f64::INFINITY)
     }
 
     /// Where face `face_index` lies along `direction` when it is a plane square to it: its level
-    /// from `origin` and the face's own tolerance ([`solidcore_ops::Body::face_square_level`]),
+    /// from `origin` and the face's own tolerance ([`orbecore_ops::Body::face_square_level`]),
     /// exact, no mesh. `None` for a face that is not, a mesh body, an index out of range or a
     /// direction or origin that is not usable; `Err` for the kernel's failure.
-    pub fn face_square_level(&self, face_index: usize, direction: Vec3, origin: Vec3) -> Result<Option<solidcraft_kernel_api::SquareFaceLevel>> {
+    pub fn face_square_level(&self, face_index: usize, direction: Vec3, origin: Vec3) -> Result<Option<orbe_kernel_api::SquareFaceLevel>> {
         let Some(form) = self.ops_body() else { return Ok(None) };
         let (body, order) = &*form;
         if face_index >= self.record.faces.len() {
             return Ok(None);
         }
         match body.face_square_level(order, face_index, [direction.x, direction.y, direction.z], [origin.x, origin.y, origin.z]) {
-            Ok(found) => Ok(found.map(|f| solidcraft_kernel_api::SquareFaceLevel { level: f.level, tolerance: f.tolerance })),
-            Err(solidcore_ops::Error::Argument) => Ok(None),
+            Ok(found) => Ok(found.map(|f| orbe_kernel_api::SquareFaceLevel { level: f.level, tolerance: f.tolerance })),
+            Err(orbecore_ops::Error::Argument) => Ok(None),
             Err(e) => Err(KernelError::Failed(format!("face square level: {e}"))),
         }
     }
@@ -2468,7 +2468,7 @@ impl Body {
         if bb.is_empty() {
             return true;
         }
-        solidcore_ops::affine::ray_meets_box(
+        orbecore_ops::affine::ray_meets_box(
             [bb.min.x, bb.min.y, bb.min.z],
             [bb.max.x, bb.max.y, bb.max.z],
             [origin.x, origin.y, origin.z],
@@ -2478,7 +2478,7 @@ impl Body {
     }
 
     /// Where the ray from `origin` along `dir` first meets the body, decided exactly on its faces'
-    /// surfaces, edges' curves and vertices (solidcore's ray fire at the body's own tolerance, no
+    /// surfaces, edges' curves and vertices (orbecore's ray fire at the body's own tolerance, no
     /// mesh). `None` where the ray meets nothing in front of its origin. A mesh body's triangles
     /// are its exact shape.
     ///
@@ -2501,16 +2501,16 @@ impl Body {
                 depth: t,
             }));
         }
-        let form = self.ops_body().ok_or_else(|| KernelError::Failed("ray: the body has no solidcore form".into()))?;
+        let form = self.ops_body().ok_or_else(|| KernelError::Failed("ray: the body has no orbecore form".into()))?;
         let (ops, order) = &*form;
         let hit = ops.fire_ray(order, [origin.x, origin.y, origin.z], [d.x, d.y, d.z]).map_err(|e| KernelError::Failed(format!("ray: {e}")))?;
         let Some(hit) = hit else { return Ok(None) };
         let faces = crate::blend::Faces::of(self)?;
         let point = origin + d * hit.distance;
         let (edge, vertex, candidates): (_, _, Vec<usize>) = match hit.entity {
-            solidcore_ops::RayEntity::Face(f) => (None, None, vec![f]),
-            solidcore_ops::RayEntity::Edge(e) => (Some(e), None, faces.faces_of(e).into_iter().map(|f| f as usize).collect()),
-            solidcore_ops::RayEntity::Vertex(v) => {
+            orbecore_ops::RayEntity::Face(f) => (None, None, vec![f]),
+            orbecore_ops::RayEntity::Edge(e) => (Some(e), None, faces.faces_of(e).into_iter().map(|f| f as usize).collect()),
+            orbecore_ops::RayEntity::Vertex(v) => {
                 let on: std::collections::BTreeSet<u32> = (0..faces.rec.edges.len())
                     .filter(|e| faces.rec.edges.get(*e).is_some_and(|x| x.vertices.contains(&(v as u32))))
                     .flat_map(|e| faces.faces_of(e))
@@ -2695,7 +2695,7 @@ impl EdgeLines {
 /// rest at the evaluator's points (capped).
 fn edge_points(e: &brep::Edge, chord: f64) -> Result<Vec<Vec3>> {
     const MAX_POINTS: usize = 4096;
-    let curve = solidcraft_geom::brep::eval::CurveEval::new(e.parameters()).map_err(|err| KernelError::Invalid(err.to_string()))?;
+    let curve = orbe_geom::brep::eval::CurveEval::new(e.parameters()).map_err(|err| KernelError::Invalid(err.to_string()))?;
     let [t0, t1] = e.interval;
     let at = |t: f64| curve.point(t).ok_or_else(|| KernelError::Invalid(format!("edge curve has no point at {t}")));
     if let Curve::Line { .. } = e.curve {
@@ -2723,7 +2723,7 @@ fn edge_points(e: &brep::Edge, chord: f64) -> Result<Vec<Vec3>> {
 fn curve_hull(c: &Curve, interval: [f64; 2], b: &mut Aabb3) {
     match c {
         Curve::Line { .. } | Curve::Circle { .. } | Curve::Ellipse { .. } => {
-            if let Ok(e) = solidcraft_geom::brep::eval::CurveEval::new(c) {
+            if let Ok(e) = orbe_geom::brep::eval::CurveEval::new(c) {
                 let [t0, t1] = interval;
                 for i in 0..=16 {
                     if let Some(p) = e.point(t0 + (t1 - t0) * f64::from(i) / 16.0) {

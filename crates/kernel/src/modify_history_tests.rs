@@ -2,11 +2,11 @@
 //! face and edge origin checked against the geometry of the operands (in tests only: the history
 //! itself is recorded, never sampled), and the exact origins asserted where the outcome is known.
 
-#[path = "../../../solidcore/crates/solidcore/tests/support/annular_samples.rs"]
+#[path = "../../../orbecore/crates/orbecore/tests/support/annular_samples.rs"]
 mod annular_samples;
 
-use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Loop2, Plane, Region2, Vec2, Vec3};
+use orbe_geom::prelude::*;
 
 use crate::body::Body;
 use crate::boolean_record::tests::{self, Reach, changes, to_edge, to_face};
@@ -570,7 +570,7 @@ mod smlib {
     use super::*;
     use crate::offset_backend;
 
-    /// tangency-labs/solidcore#380: a closed shell whose wall leaves no room inside the body is
+    /// tangency-labs/orbecore#380: a closed shell whose wall leaves no room inside the body is
     /// refused before SMLib's offset sees it, by the body's own inradius (the L's legs are 15
     /// wide, the largest ball fits at the inner corner: 15 * sqrt(2) / (1 + sqrt(2)) = 8.79),
     /// never by its box (whose half extent, 10, the old guard used).
@@ -618,7 +618,7 @@ mod smlib {
     #[test]
     fn a_refused_shell_names_only_a_wall_that_builds() {
         use crate::offset_backend::{thinner_shell_hint, thinner_walls};
-        use solidcraft_smlib::Error as SmError;
+        use orbe_smlib::Error as SmError;
         let walls = thinner_walls(2.0, Some(0.8));
         assert_eq!(walls.len(), 3);
         assert!(walls.iter().all(|w| *w < 0.8 && *w > 0.0), "{walls:?}");

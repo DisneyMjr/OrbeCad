@@ -1,8 +1,8 @@
 # W23a workshop plate: W13/W14 drawing update acceptance recipes
 
 **Scope:** Follow-up to the merged [workshop plate oracles](../../oracle/W23a-workshop-acceptance.md)
-from #4962; coordinated with [#4892](https://github.com/tangency-labs/solidcraft/issues/4892)
-and [CamWight's invitation](https://github.com/tangency-labs/solidcraft/issues/4892#issuecomment-6471076927).
+from #4962; coordinated with [#4892](https://github.com/tangency-labs/orbe/issues/4892)
+and [CamWight's invitation](https://github.com/tangency-labs/orbe/issues/4892#issuecomment-6471076927).
 
 These are four written end-to-end acceptance recipes in `cases.json`, plus **fifteen runnable native Rust tests** in the existing `crates/engine/src/cmd/drawing_dimension_tests.rs` file. They are Engine-level subsets, **not** complete U2/UI tests or new W13/W14 production code. Source model oracles 84, 86 and 87 (with 85 as a width cross-check) remain the analytic reference.
 
@@ -24,7 +24,7 @@ These are four written end-to-end acceptance recipes in `cases.json`, plus **fif
 
 All fifteen reuse CamWight's `examples/acceptance/drawing_m2.json` from #9821 (stacked on #9254), via `Session::run_script`. No duplicate model script or per-case Rust test file was added.
 
-**Verified native integration CI (2 Nov 2026):** [Test #56](https://github.com/Benny1496/solidcraft/actions/runs/41430987707) ran the clean integration commit `4b0f664f7e53462aedfbee93448f3410b64804b5` on official `drawings@d5fd14135f0e220b45171010722a0064683c63f1`: **28/28** dimension (including all five W23a E2E tests), **55/55** view, **4/4** view schema, **4/4** export and **2/2** doc-view tests passed. **93 distinct targeted native Rust tests, zero failed or ignored**, plus Rust formatting and static contract validation. This is not the full engine or rendered/UI test suite.
+**Verified native integration CI (2 Nov 2026):** [Test #56](https://github.com/Benny1496/orbe/actions/runs/41430987707) ran the clean integration commit `4b0f664f7e53462aedfbee93448f3410b64804b5` on official `drawings@d5fd14135f0e220b45171010722a0064683c63f1`: **28/28** dimension (including all five W23a E2E tests), **55/55** view, **4/4** view schema, **4/4** export and **2/2** doc-view tests passed. **93 distinct targeted native Rust tests, zero failed or ignored**, plus Rust formatting and static contract validation. This is not the full engine or rendered/UI test suite.
 
 Only the Engine/dimension-inspection portions are runnable today. **All four complete rendered-paper/UI E2E scenarios, U2 automatic refresh, dimension text on paper and publication semantics remain NOT RUN.** R1 and R2 are measured at Engine level (the plate-width and centres tests), and the sheet's lines and arrowheads through `drawing.scene` and `drawing.export`, without text. `cases.json` keeps the full acceptance rows at `NOT_RUN` and documents which native subsets are implemented.
 
@@ -50,7 +50,7 @@ first-release user flow. Native engine session-level tests are a separate
 contract: they do not demonstrate a rendered UI refresh. The four complete UI
 scenarios remain **NOT RUN**.
 
-CamWight confirmed this workflow in [the PR #8288 review](https://github.com/tangency-labs/solidcraft/pull/8288#issuecomment-6599897742).
+CamWight confirmed this workflow in [the PR #8288 review](https://github.com/tangency-labs/orbe/pull/8288#issuecomment-6599897742).
 
 ## Intended user-facing behaviour
 

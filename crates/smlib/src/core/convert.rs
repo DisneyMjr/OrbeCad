@@ -1,4 +1,4 @@
-//! solidcore's B-rep to and from the C API's flat arrays ([`crate::flat`]): ports of
+//! orbecore's B-rep to and from the C API's flat arrays ([`crate::flat`]): ports of
 //! `capi/src/smlib_flat.cpp`, so a body converts exactly as it does through the C++ kernel.
 //! - [`to_arrays`]: `FlatFromBrep` (SmBrep, through `SmBrepData::FromBrep`, to arrays): the same
 //!   ids, the same face, edge and vertex order (`GetFaces`, `GetEdges`), analytic kinds with
@@ -27,38 +27,38 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use solidcore::curve::curve::p1::ApproximateCurveOptions;
-use solidcore::curve::curve::{Curve, CurveKind};
-use solidcore::curve::ellipse::{Ellipse, EllipseOptions};
-use solidcore::curve::line::Line;
-use solidcore::geom::attribute::{AttributeStore, ObjectKey};
-use solidcore::geom::axis2_placement::Axis2Placement;
-use solidcore::geom::extent1d::Extent1d;
-use solidcore::geom::extent2d::Extent2d;
-use solidcore::geom::object::ObjectRef;
-use solidcore::geom::tol::approx_tol3d;
-use solidcore::nurbs::b_spline_curve::{BSplineCurve, BSplineCurveForm, CanonicalData, KnotType};
-use solidcore::nurbs::b_spline_surface::{BSplineSurface, BSplineSurfaceForm, CanonicalSurfaceData};
-use solidcore::nurbs::crv_basic::Curve as NurbCurve;
-use solidcore::nurbs::math::{CPoint, NOW, NOZ};
-use solidcore::nurbs::srf_basic::Surface as NurbSurface;
-use solidcore::query::brep::{BoundingBoxOptions, calculate_bounding_box};
-use solidcore::surface::ball_patch::BallPatch;
-use solidcore::surface::cone::Cone;
-use solidcore::surface::plane::Plane;
-use solidcore::surface::sphere::Sphere;
-use solidcore::surface::surface::{Surface, SurfaceKind};
-use solidcore::surface::torus::{Torus, TorusOptions};
-use solidcore::topology::brep::p1 as bl;
-use solidcore::topology::brep::p10::{HEALER_VERSION, MakeTopologyOptions, TopologyEnv, make_topology_from_data};
-use solidcore::topology::brep_data::{
+use orbecore::curve::curve::p1::ApproximateCurveOptions;
+use orbecore::curve::curve::{Curve, CurveKind};
+use orbecore::curve::ellipse::{Ellipse, EllipseOptions};
+use orbecore::curve::line::Line;
+use orbecore::geom::attribute::{AttributeStore, ObjectKey};
+use orbecore::geom::axis2_placement::Axis2Placement;
+use orbecore::geom::extent1d::Extent1d;
+use orbecore::geom::extent2d::Extent2d;
+use orbecore::geom::object::ObjectRef;
+use orbecore::geom::tol::approx_tol3d;
+use orbecore::nurbs::b_spline_curve::{BSplineCurve, BSplineCurveForm, CanonicalData, KnotType};
+use orbecore::nurbs::b_spline_surface::{BSplineSurface, BSplineSurfaceForm, CanonicalSurfaceData};
+use orbecore::nurbs::crv_basic::Curve as NurbCurve;
+use orbecore::nurbs::math::{CPoint, NOW, NOZ};
+use orbecore::nurbs::srf_basic::Surface as NurbSurface;
+use orbecore::query::brep::{BoundingBoxOptions, calculate_bounding_box};
+use orbecore::surface::ball_patch::BallPatch;
+use orbecore::surface::cone::Cone;
+use orbecore::surface::plane::Plane;
+use orbecore::surface::sphere::Sphere;
+use orbecore::surface::surface::{Surface, SurfaceKind};
+use orbecore::surface::torus::{Torus, TorusOptions};
+use orbecore::topology::brep::p1 as bl;
+use orbecore::topology::brep::p10::{HEALER_VERSION, MakeTopologyOptions, TopologyEnv, make_topology_from_data};
+use orbecore::topology::brep_data::{
     BrepData, DataSourceType, EdgeData, EuData, FaceData, FaceuseData, Keyed, LoopData, NO_OBJECT, RegionData, ShellData, UNDEF_ULONG, UNSURE,
     VertexData,
 };
-use solidcore::topology::brep_data_write::FromBrepEnv;
-use solidcore::topology::topology::NotifyRecords;
-use solidcore::topology::{Brep, EdgeId, EdgeuseId, FaceId, ShellId, VertexId, edge, shell, vertex};
-use solidcore::{EntityRef, Kernel, Point2, Point3, SolidError, Vec3};
+use orbecore::topology::brep_data_write::FromBrepEnv;
+use orbecore::topology::topology::NotifyRecords;
+use orbecore::topology::{Brep, EdgeId, EdgeuseId, FaceId, ShellId, VertexId, edge, shell, vertex};
+use orbecore::{EntityRef, Kernel, Point2, Point3, SolidError, Vec3};
 
 use crate::flat::*;
 use crate::import::Arrays;
@@ -68,14 +68,14 @@ use super::{Body, answer, run, with_body, with_own_body};
 
 // ---- shared ------------------------------------------------------------------------------------
 
-/// A solidcore error from `call`.
+/// A orbecore error from `call`.
 fn sc(call: &'static str) -> impl Fn(SolidError) -> Error {
-    move |e| Error::Solidcore(format!("{call}: {e}"))
+    move |e| Error::Orbecore(format!("{call}: {e}"))
 }
 
 /// The arrays (or the body) are not what the conversion can carry: SMLib's `SM_ERR`.
 fn bad(what: &str) -> Error {
-    Error::Solidcore(format!("flat arrays: {what}"))
+    Error::Orbecore(format!("flat arrays: {what}"))
 }
 
 fn get<T: Copy>(v: &[T], i: usize) -> Result<T> {
@@ -275,8 +275,8 @@ pub(super) fn bspline_curve_part<'c>(k: &Kernel, c: &'c Curve) -> Result<Option<
 pub(super) fn bspline_surface_part<'s>(k: &Kernel, s: &'s Surface) -> Result<Option<&'s BSplineSurface>> {
     Ok(match s.kind_with_nurb(k).map_err(sc("SmSurface::GetOrCreateGwNurbPointer"))? {
         SurfaceKind::BSpline(b) => Some(b),
-        // A procedural round (solidcore#2274) and a Ball corner's
-        // patch (solidcore#2319, `fixes.fillet_blend_corner`) are their nets, as the fork casts them
+        // A procedural round (orbecore#2274) and a Ball corner's
+        // patch (orbecore#2319, `fixes.fillet_blend_corner`) are their nets, as the fork casts them
         // to `SmBSplineSurface`: the face goes out as that NURBS, exactly.
         SurfaceKind::BallPatch(bp) => Some(bp.net()),
         SurfaceKind::ProceduralBlend(pb) => Some(pb.net()),
@@ -299,7 +299,7 @@ pub(crate) fn to_arrays(body: &Body) -> Result<Arrays> {
 
 /// [`to_arrays`] of a body made to read a file's trims from: the trims it builds raise their
 /// edges by upstream's sampled distance, not a proved one, through
-/// [`solidcore::Kernel::with_sampled_trim_raise`], which restores the proved raise after the
+/// [`orbecore::Kernel::with_sampled_trim_raise`], which restores the proved raise after the
 /// call: proving every trim of every face a file translates cost many times the translation.
 /// The body is a sheet made only for this call ([`crate::pcurves`]), so the token over this
 /// thread's work stops it ([`with_own_body`]): a work limit there stops a trim whose edge never
@@ -446,7 +446,7 @@ fn build_analytic_edge_curve(k: &Kernel, ty: i64, d_min: f64, d_max: f64, center
     analytic_edge_curve(k, ty, d_min, d_max, center, axis, refd, r1, r2).map_err(|(call, e)| sc(call)(e))
 }
 
-/// [`build_analytic_edge_curve`] with solidcore's own error, and the call that gave it.
+/// [`build_analytic_edge_curve`] with orbecore's own error, and the call that gave it.
 #[allow(clippy::too_many_arguments)] // BuildAnalyticEdgeCurve's
 fn analytic_edge_curve(
     k: &Kernel,
@@ -511,7 +511,7 @@ const NURBS_EXPORT: EdgeExport = EdgeExport {
 /// builds from it ([`build_analytic_edge_curve`]) matches it pointwise at the edge's ends and
 /// along the STEP parameter; anything else NURBS. A curve whose STEP parameter runs against its
 /// NURBS one goes with its axis reversed and its range negated. A call that returns a status
-/// other than success makes the edge NURBS, as there ([`answer`]); any other solidcore error
+/// other than success makes the edge NURBS, as there ([`answer`]); any other orbecore error
 /// fails the export. A circle also needs its NURBS to pass the import's circle test
 /// ([`circle_test_finds`]), so the import's circle test does not refuse an edge written as a
 /// circle; a circle the test cannot find, such as an arc under about 1e-6 of its radius, goes as
@@ -724,7 +724,7 @@ fn write_edge_curve(k: &Kernel, o: &mut Out, ids: &EdgeIds, e: &EdgeExport, c: O
 
 /// `SmFace::GetTolerance`: the face's own zone tolerance.
 fn face_tolerance(b: &Brep, f: FaceId) -> Result<f64> {
-    solidcore::topology::face::p2::tolerance(b, f).map_err(sc("SmFace::GetTolerance"))
+    orbecore::topology::face::p2::tolerance(b, f).map_err(sc("SmFace::GetTolerance"))
 }
 
 /// `ZoneTolWithFaces`: `own` or, where larger, the B-rep's tolerance or that of a face round it.
@@ -774,7 +774,7 @@ fn face_approx_tol(b: &Brep, f: FaceId, xsect: f64) -> Result<f64> {
 
 /// The B-spline written for a face surface with no B-spline form, within `tol` of it (#21926).
 /// An implicit offset surface gets the kernel's certified net of it, proved within `tol` at
-/// every parameter ([`solidcore_ops::offset::certified_offset_net`], the net a shell or a thicken
+/// every parameter ([`orbecore_ops::offset::certified_offset_net`], the net a shell or a thicken
 /// puts in an offset face's place). Where no certificate is made (an offset of an offset, a base
 /// with no B-spline form, a pole) and for every other kind, `SmSurface::ApproximateSurface`
 /// fits it to `tol`, splitting its spans up to 5 times and checking it at sampled points only;
@@ -791,7 +791,7 @@ fn face_approx_tol(b: &Brep, f: FaceId, xsect: f64) -> Result<f64> {
 /// sheet: an emboss's slab) then meets a knot it cannot prove tangent continuous and refuses the
 /// face as creased, though the face is smooth.
 fn approximate_face_surface(k: &Kernel, surface: &Surface, tol: f64) -> Result<Surface> {
-    match solidcore_ops::offset::certified_offset_net(k, surface, tol) {
+    match orbecore_ops::offset::certified_offset_net(k, surface, tol) {
         Ok(Some((net, bound))) if bound <= tol && !has_interior_c0_knot(k, &net)? => return Ok(net),
         Err(e) if e.is_unported_or_cancelled() => return Err(sc("certified_offset_net")(e)),
         Ok(_) | Err(_) => {}
@@ -863,7 +863,7 @@ pub(crate) fn key_of(e: EntityRef) -> ObjectRef {
 /// vertices and point-shell vertices, edgeuses and wire edgeuses are split apart, every index
 /// compacted for the split.
 fn flat_from_brep(k: &mut Kernel, b: &mut Brep) -> Result<Arrays> {
-    solidcore::topology::brep::create_missing_uv_trim_curves(k, b).map_err(sc("GetOrCreateUVTrimCurve"))?;
+    orbecore::topology::brep::create_missing_uv_trim_curves(k, b).map_err(sc("GetOrCreateUVTrimCurve"))?;
     let b: &Brep = b;
 
     // the BrepData; its records keep the B-rep's lists' order
@@ -2282,7 +2282,7 @@ fn flat_to_brep_data(k: &Kernel, f: &In<'_>, s: &Shape) -> Result<BrepData> {
         ObjectKey(next_key - 1)
     };
     let (n_edges, n_wire, n_point) = (s.edges as u64, s.wire_edges as u64, s.point_shells as u64);
-    let undefined = |t: &mut solidcore::topology::brep_data::TopologyData| {
+    let undefined = |t: &mut orbecore::topology::brep_data::TopologyData| {
         t.flags = 0;
         t.user_index1 = 0;
         t.user_index2 = 0;
@@ -2416,7 +2416,7 @@ fn flat_to_brep_data(k: &Kernel, f: &In<'_>, s: &Shape) -> Result<BrepData> {
                 // gives: its tube shows too short an arc for SMLib's test to find it, and the
                 // arrays' own numbers are not proved on the form.
                 None if ty == SURFACE_CONE_I || ty == SURFACE_TORUS_I => Surface::from(nurbs),
-                None => return Err(Error::Solidcore(format!("flat arrays: face {i}: a NURBS form that is not its analytic surface"))),
+                None => return Err(Error::Orbecore(format!("flat arrays: face {i}: a NURBS form that is not its analytic surface"))),
             }
         } else if ty == SURFACE_SPHERE_I {
             let j = i_sphere;
@@ -2721,10 +2721,10 @@ const MAX_CONTAINMENT_TESTS: usize = 1 << 16;
 /// can be computed, largest box first (a stable sort: equal boxes keep the arrays' order). Only
 /// `SM_TRUE` counts as inside: `SM_FALSE` and `SM_UNSURE` rule the candidate out, as the capi's
 /// `== TRUE`, and a region where no candidate is shown to enclose the others keeps its order.
-/// solidcore errors the C++ has no counterpart for (a call without a port, a dangling id) refuse
+/// orbecore errors the C++ has no counterpart for (a call without a port, a dangling id) refuse
 /// the conversion, as does a body needing more than [`MAX_CONTAINMENT_TESTS`] containment tests.
 fn put_enclosing_shells_first(k: &mut Kernel, b: &mut Brep) -> Result<bool> {
-    use solidcore::query::face::p1::calculate_shell_bounding_box;
+    use orbecore::query::face::p1::calculate_shell_bounding_box;
     let infinite = b.infinite_region();
     let mut tests = 0usize;
     let mut proven = true;

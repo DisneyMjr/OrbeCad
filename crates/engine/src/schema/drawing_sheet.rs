@@ -29,7 +29,7 @@ fn text<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
 /// A paper size, as `SheetSize` reads it.
 fn size<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error> {
     let v = Value::deserialize(d)?;
-    match serde_json::from_value::<solidcraft_geom::drawing_sheet::SheetSize>(v.clone()) {
+    match serde_json::from_value::<orbe_geom::drawing_sheet::SheetSize>(v.clone()) {
         Ok(_) => Ok(Some(v)),
         Err(_) => Err(serde::de::Error::custom(whole("`size` is {\"standard\": \"a3\"} or {\"custom\": {\"sides_mm\": [w, h]}}"))),
     }
@@ -47,7 +47,7 @@ fn orientation<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Err
 fn title_block<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error> {
     let v = Value::deserialize(d)?;
     if !v.is_null() && !matches!(v.as_str(), Some("built-in" | "compact")) {
-        serde_json::from_value::<solidcraft_geom::title_block::TitleBlock>(v.clone())
+        serde_json::from_value::<orbe_geom::title_block::TitleBlock>(v.clone())
             .map_err(|e| serde::de::Error::custom(whole(format!("`title_block`: {e}"))))?;
     }
     Ok(Some(v))
@@ -67,7 +67,7 @@ fn documents<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error>
     if v.is_null() {
         return Ok(Some(v));
     }
-    if v.get("source").and_then(Value::as_str).and_then(solidcraft_doc::ids::decode).is_none() {
+    if v.get("source").and_then(Value::as_str).and_then(orbe_doc::ids::decode).is_none() {
         return Err(serde::de::Error::custom(whole("`documents.source` must be a source's id")));
     }
     if v.get("component").is_some_and(|c| c.as_u64().is_none()) {
@@ -106,7 +106,7 @@ fn every_sheet<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error>
     let every = || serde::de::Error::custom(whole("`sheets` must list every sheet's id once"));
     let Value::Array(ids) = Value::deserialize(d)? else { return Err(every()) };
     ids.into_iter()
-        .map(|id| id.as_str().filter(|s| solidcraft_doc::ids::decode(s).is_some()).map(str::to_string))
+        .map(|id| id.as_str().filter(|s| orbe_doc::ids::decode(s).is_some()).map(str::to_string))
         .collect::<Option<_>>()
         .ok_or_else(every)
 }

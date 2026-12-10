@@ -2,8 +2,8 @@
 
 use egui::{Rect, RichText, Sense, Stroke, pos2, vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::geom::drawing_sheet::{DrawingBorderProfile, Orientation, PaperSize, Sheet, SheetSize};
-use solidcraft_theme::Tokens;
+use orbe_engine::geom::drawing_sheet::{DrawingBorderProfile, Orientation, PaperSize, Sheet, SheetSize};
+use orbe_theme::Tokens;
 
 use crate::SolveApp;
 use crate::ui_kit::{self, BackingTooltipExt as _, Container, Surface, type_face::RichTextExt as _};
@@ -18,7 +18,7 @@ pub(super) struct BlankSheet {
 
 impl BlankSheet {
     fn new(app: &SolveApp) -> Self {
-        let size = if solidcraft_engine::doc::drawing::template::is_assembly(&app.session.doc) { PaperSize::A2 } else { PaperSize::A3 };
+        let size = if orbe_engine::doc::drawing::template::is_assembly(&app.session.doc) { PaperSize::A2 } else { PaperSize::A3 };
         Self {
             paper: PaperChoice::new(Sheet { size: SheetSize::Standard(size), orientation: Orientation::Landscape }),
             name: String::new(),
@@ -34,7 +34,7 @@ enum Choice {
 }
 
 fn tr(key: &str) -> &str {
-    solidcraft_ui_text::tr(key)
+    orbe_ui_text::tr(key)
 }
 
 fn can_create(app: &SolveApp) -> bool {
@@ -63,7 +63,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, bounds: Rect) {
                     let subtitle = if app.session.doc.features.is_empty() {
                         tr("ui.drawing_first.empty_model").to_owned()
                     } else {
-                        solidcraft_ui_text::format("ui.drawing_first.subtitle", &[("name", &app.session.doc.name)])
+                        orbe_ui_text::format("ui.drawing_first.subtitle", &[("name", &app.session.doc.name)])
                     };
                     ui.label(RichText::new(subtitle).size(t.font_heading).color(t.form_dim));
                 });
@@ -80,7 +80,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, bounds: Rect) {
                 if enabled && let Some(Sheet { size: SheetSize::Standard(size), .. }) = blank.paper.selected() {
                     ui.add_space(t.space_12);
                     let paper = super::panels::size_caption(size);
-                    let defaults = solidcraft_ui_text::format("ui.drawing_first.defaults", &[("paper", &paper)]);
+                    let defaults = orbe_ui_text::format("ui.drawing_first.defaults", &[("paper", &paper)]);
                     ui.vertical_centered(|ui| ui.label(RichText::new(defaults).size(t.font_caption).color(t.form_dim)));
                 }
                 match chosen {

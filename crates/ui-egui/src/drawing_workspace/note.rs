@@ -1,11 +1,11 @@
 //! Placement and editing of plain-text sheet notes.
 use serde_json::json;
-use solidcore_record::Vec2;
-use solidcraft_engine::{
+use orbecore_record::Vec2;
+use orbe_engine::{
     doc::ids,
     geom::cell::{HAlign, MAX_TEXT_BYTES, Part},
 };
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 use super::close_panel;
 use crate::{
@@ -48,7 +48,7 @@ pub(super) struct Draft {
 const PREVIEW_TOLERANCE_MM: f64 = 0.01;
 
 fn tr(key: &'static str) -> &'static str {
-    solidcraft_ui_text::tr(key)
+    orbe_ui_text::tr(key)
 }
 
 fn ready(text: &str) -> bool {
@@ -142,7 +142,7 @@ pub(crate) fn on_sheet(app: &mut SolveApp, painter: &egui::Painter, at: crate::d
     let fresh =
         draft.shown.as_ref().is_some_and(|(text, at, on, align, _)| *text == draft.text && *at == point && *on == sheet && *align == draft.align);
     if !fresh {
-        let marks = solidcraft_engine::drawing_scene::note_preview_scene(&app.session, &params)
+        let marks = orbe_engine::drawing_scene::note_preview_scene(&app.session, &params)
             .ok()
             .map(|scene| crate::drawing_sheet_page::Marks::of(&scene, 0, PREVIEW_TOLERANCE_MM));
         draft.shown = Some((draft.text.clone(), point, sheet, draft.align, marks));

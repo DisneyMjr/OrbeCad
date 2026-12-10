@@ -1,4 +1,4 @@
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 use super::*;
 
@@ -99,11 +99,11 @@ fn tessellation_without_vertices_does_not_dispatch() {
     let Some(gpu) = gpu() else { return };
     let plan = TessPlan {
         surfaces: vec![EvalSurface::Plane {
-            origin: solidcore_tess::vec3(Vec3::ZERO),
-            du: solidcore_tess::vec3(Vec3::X),
-            dv: solidcore_tess::vec3(Vec3::Y),
+            origin: orbecore_tess::vec3(Vec3::ZERO),
+            du: orbecore_tess::vec3(Vec3::X),
+            dv: orbecore_tess::vec3(Vec3::Y),
         }],
-        faces: vec![solidcore_tess::FacePlan { surface: Some(0), ..Default::default() }],
+        faces: vec![orbecore_tess::FacePlan { surface: Some(0), ..Default::default() }],
         ..Default::default()
     };
     check_empty_tessellation(&gpu, &plan);
@@ -119,11 +119,11 @@ fn tessellation_without_surfaces_does_not_dispatch() {
 fn plan_validation_matches_the_packing_refusals() {
     let plan = TessPlan {
         surfaces: vec![EvalSurface::Plane {
-            origin: solidcore_tess::vec3(Vec3::ZERO),
-            du: solidcore_tess::vec3(Vec3::X),
-            dv: solidcore_tess::vec3(Vec3::Y),
+            origin: orbecore_tess::vec3(Vec3::ZERO),
+            du: orbecore_tess::vec3(Vec3::X),
+            dv: orbecore_tess::vec3(Vec3::Y),
         }],
-        faces: vec![solidcore_tess::FacePlan { face: 7, surface: Some(0), ..Default::default() }],
+        faces: vec![orbecore_tess::FacePlan { face: 7, surface: Some(0), ..Default::default() }],
         ..Default::default()
     };
     assert!(validate_plan(&plan).is_ok());
@@ -132,7 +132,7 @@ fn plan_validation_matches_the_packing_refusals() {
         let mut refused = plan.clone();
         let face = &mut refused.faces[0];
         match reason {
-            "pole" => face.poles.push(solidcore_tess::PoleNode { node: 0, rule: solidcore_tess::PoleRule::Averaged }),
+            "pole" => face.poles.push(orbecore_tess::PoleNode { node: 0, rule: orbecore_tess::PoleRule::Averaged }),
             "fixed" => face.surface = None,
             _ => face.surface = Some(1),
         }

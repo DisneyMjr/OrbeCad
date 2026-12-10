@@ -64,7 +64,7 @@ fn read_record(path: &Path) -> Option<Grants> {
 /// Whether the active file scope lets this session reach the store of `plugins`. A store outside
 /// the scope is neither read nor written, as any other file there.
 fn in_scope(plugins: &Path) -> bool {
-    solidcraft_io::vfs::check(&folder(plugins).to_string_lossy()).is_ok()
+    orbe_io::vfs::check(&folder(plugins).to_string_lossy()).is_ok()
 }
 
 /// Every readable record in the store of `plugins`, by plugin id. An absent store, or one outside
@@ -95,7 +95,7 @@ pub fn write(plugins: &Path, id: &str, grants: &Grants) -> Result<(), String> {
     }
     let dir = folder(plugins);
     // The scope must allow the record before its folder is created.
-    solidcraft_io::vfs::check_new(&dir.join(format!("{id}.json")).to_string_lossy()).map_err(|e| e.to_string())?;
+    orbe_io::vfs::check_new(&dir.join(format!("{id}.json")).to_string_lossy()).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut grants = grants.clone();
     grants.folders.sort_by(|a, b| a.name.cmp(&b.name));
@@ -121,7 +121,7 @@ pub fn delete(plugins: &Path, id: &str) -> Result<(), String> {
         return Err(format!("`{id}` is not a plugin id"));
     }
     let record = folder(plugins).join(format!("{id}.json"));
-    solidcraft_io::vfs::check_new(&record.to_string_lossy()).map_err(|e| e.to_string())?;
+    orbe_io::vfs::check_new(&record.to_string_lossy()).map_err(|e| e.to_string())?;
     match std::fs::remove_file(record) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
         _ => Ok(()),

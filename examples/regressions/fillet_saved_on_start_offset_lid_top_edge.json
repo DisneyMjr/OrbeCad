@@ -1,7 +1,7 @@
 {
   "description": "Issue #22230: a lid extruded from a rounded outline with a start offset, both caps named `top` and told apart by #1/#2, and a fillet saved by 0.47.0 on the top edge as `F44:side:l1|F44:top#1`, its pick on that edge. The round stays on the top edge (0.47.0: rounds at z 22.21, centre of mass z 20.347).",
   "about": {
-    "format": "solidcraft/65",
+    "format": "orbe/65",
     "version": "0.47.0"
   },
   "commands": [

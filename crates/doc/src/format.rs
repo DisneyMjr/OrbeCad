@@ -1,6 +1,6 @@
 //! The design file format version and the migrations that bring older files up to date.
 //!
-//! A design file starts with `"format": "solidcraft/N"`. A file of an older format is read and
+//! A design file starts with `"format": "orbe/N"`. A file of an older format is read and
 //! upgraded step by step (N → N+1 → … → current): JSON-level steps first, for changes in the
 //! file's shape, then document-level steps. A file a newer build saved opens too, with a warning:
 //! what this build reads is read, what it doesn't is reported by name and kept for the next save
@@ -234,7 +234,7 @@
 //!   in `format_pending`, so a later build applies just the steps a file is missing. At release
 //!   time `scripts/fold-format-pending.sh` moves them into the next `v<N>/`.
 //!
-//! Drawings (`solidcraft-drawing/N`, #3890) are versioned by the same code ([`Family`]) from their
+//! Drawings (`orbe-drawing/N`, #3890) are versioned by the same code ([`Family`]) from their
 //! own first format, 1 (the record in [`crate::drawing`]): each later change is one file in
 //! `src/drawing/format/`, in `v<N>/` or `pending/` as above, and the release script folds that
 //! folder too.
@@ -243,27 +243,27 @@ use serde_json::Value;
 
 use crate::{DocError, Document, Result};
 
-pub use solidcraft_format::{Alias, Newer};
+pub use orbe_format::{Alias, Newer};
 
 /// A kind of file whose format is versioned here: designs, and drawings (#3890). Each family has
 /// its own format tag, its own numbers and its own folder of change files (`build.rs` lists them);
 /// reading a file's format, telling a file a newer build saved and the upgrade are the same code
-/// for every family, the shared `solidcraft_format`.
-pub type Family<'a> = solidcraft_format::Family<'a, DocError>;
+/// for every family, the shared `orbe_format`.
+pub type Family<'a> = orbe_format::Family<'a, DocError>;
 
 /// A family's upgrade path: the steps written out by hand (designs' up to [`HAND_WRITTEN`]), the
 /// folded formats after them (each a list of changes) and the pending changes, which make the
 /// next format.
-pub(crate) type Formats<'a> = solidcraft_format::Formats<'a, DocError>;
+pub(crate) type Formats<'a> = orbe_format::Formats<'a, DocError>;
 
 /// One change to a family's file format: a file in its `v<N>/` or `pending/` folder.
-pub(crate) type Part = solidcraft_format::Part<DocError>;
+pub(crate) type Part = orbe_format::Part<DocError>;
 
-impl From<solidcraft_format::FormatError> for DocError {
-    fn from(e: solidcraft_format::FormatError) -> Self {
+impl From<orbe_format::FormatError> for DocError {
+    fn from(e: orbe_format::FormatError) -> Self {
         match e {
-            solidcraft_format::FormatError::Invalid(why) => DocError::Invalid(why),
-            solidcraft_format::FormatError::Cancelled => DocError::Invalid("cancelled".into()),
+            orbe_format::FormatError::Invalid(why) => DocError::Invalid(why),
+            orbe_format::FormatError::Cancelled => DocError::Invalid("cancelled".into()),
         }
     }
 }
@@ -285,25 +285,25 @@ const FORMATS: Formats<'static> = Formats { hand: &JSON_STEPS, folded: FOLDED, p
 /// grant support to another reader, so it counts only while this build has the change.
 const DESIGN_ALIASES: [Alias; 1] = [Alias { format: 29, name: "physical-material-cards", known_as: "material-engineering-cards" }];
 
-/// Designs (`solidcraft/N`): the upgrade steps written out up to format 22, then the change files
+/// Designs (`orbe/N`): the upgrade steps written out up to format 22, then the change files
 /// in `src/format/`.
 pub const DESIGN: Family<'static> = Family {
-    app: "SolidCraft",
+    app: "OrbeCad",
     noun: "design",
-    prefix: "solidcraft/",
-    legacy_prefix: Some(LEGACY_FORMAT_PREFIX),
+    prefix: "orbe/",
+    legacy_prefixes: &LEGACY_FORMAT_PREFIXES,
     untagged: Some(1),
     aliases: &DESIGN_ALIASES,
     formats: FORMATS,
 };
 
-/// Drawings (`solidcraft-drawing/N`, #3890): format 1 is the first drawing record, and every later
+/// Drawings (`orbe-drawing/N`, #3890): format 1 is the first drawing record, and every later
 /// change is a file in `src/drawing/format/`.
 pub const DRAWING: Family<'static> = Family {
-    app: "SolidCraft",
+    app: "OrbeCad",
     noun: "drawing",
-    prefix: "solidcraft-drawing/",
-    legacy_prefix: None,
+    prefix: "orbe-drawing/",
+    legacy_prefixes: &[],
     untagged: None,
     aliases: &[],
     formats: Formats { hand: &[], folded: DRAWING_FOLDED, pending: DRAWING_PENDING },
@@ -334,18 +334,18 @@ pub fn format_string(n: u32) -> String {
     DESIGN.format_string(n)
 }
 
-/// The format tag of designs saved before the rename. Compatibility shim (docs/compatibility.md):
-/// read, never written.
-pub const LEGACY_FORMAT_PREFIX: &str = "solvecraft/";
+/// The format tags of designs saved before the renames to SolidCraft and to OrbeCad.
+/// Compatibility shim (docs/compatibility.md): read, never written.
+pub const LEGACY_FORMAT_PREFIXES: [&str; 2] = ["solidcraft/", "solvecraft/"];
 
-/// The version in a design's format string (`solidcraft/N`, or the legacy `solvecraft/N`).
+/// The version in a design's format string (`orbe/N`, or a legacy `solidcraft/N` / `solvecraft/N`).
 pub fn version_of(s: &str) -> Option<u32> {
     DESIGN.version_of(s)
 }
 
 /// JSON-level upgrades up to [`HAND_WRITTEN`]: entry `i` turns format `i + 1` into `i + 2`.
 /// Never add to it: a new format is a file in `src/format/pending/`.
-type JsonStep = solidcraft_format::Step<DocError>;
+type JsonStep = orbe_format::Step<DocError>;
 const JSON_STEPS: [JsonStep; HAND_WRITTEN as usize - 1] = [
     |_| Ok(()),
     v2_to_v3,
@@ -549,14 +549,14 @@ fn v2_to_v3(v: &mut Value) -> Result<()> {
 
 /// Read a design file's JSON, upgrading older formats.
 pub fn read(s: &str) -> Result<Document> {
-    let mut v: Value = serde_json::from_str(s).map_err(|e| DocError::Invalid(format!("not a SolidCraft design: {e}")))?;
+    let mut v: Value = serde_json::from_str(s).map_err(|e| DocError::Invalid(format!("not a OrbeCad design: {e}")))?;
     let drawings = if v.get("drawings").is_some() {
         #[derive(serde::Deserialize)]
         struct Inline<'a> {
             #[serde(borrow)]
             drawings: &'a serde_json::value::RawValue,
         }
-        let raw: Inline<'_> = serde_json::from_str(s).map_err(|e| DocError::Invalid(format!("not a SolidCraft design: {e}")))?;
+        let raw: Inline<'_> = serde_json::from_str(s).map_err(|e| DocError::Invalid(format!("not a OrbeCad design: {e}")))?;
         serde_json::from_str::<Vec<&serde_json::value::RawValue>>(raw.drawings.get()).ok()
     } else {
         None
@@ -629,7 +629,7 @@ pub(crate) fn decode(
         if let Some(crate::Feature { kind: crate::FeatureKind::Sketch { sketch, .. }, .. }) = d.features.get_mut(feature_index) {
             let mut spaces = std::collections::BTreeMap::new();
             for link in &sketch.links {
-                spaces.entry(link.id.as_str()).or_insert_with(|| solidcraft_sketch::WireSpace::from_legacy_link(link));
+                spaces.entry(link.id.as_str()).or_insert_with(|| orbe_sketch::WireSpace::from_legacy_link(link));
             }
             for wire_index in wire_indices {
                 if let Some(wire) = sketch.wires.get_mut(wire_index) {
@@ -838,7 +838,7 @@ fn all_unique(ids: impl Iterator<Item = u64>) -> bool {
     ids.into_iter().all(|id| seen.insert(id))
 }
 
-/// The sketch ceilings ([`solidcraft_sketch::CEILING_POINTS`] and the others, the highest the
+/// The sketch ceilings ([`orbe_sketch::CEILING_POINTS`] and the others, the highest the
 /// limit interactive editing enforces may be raised to), applied to the raw JSON so an oversized
 /// sketch is never deserialised. Every sketch in the timeline is solved when the design opens, and the
 /// solver sizes its dense matrices by the sketch, so a file with hundreds of thousands of
@@ -854,13 +854,13 @@ fn validate_sketch_sizes(value: &Value) -> Result<()> {
         let Some(sketch) = feature.get("sketch") else { continue };
         let len = |key: &str| sketch.get(key).and_then(Value::as_array).map_or(0, Vec::len);
         // The ceilings, not the limits in force: a design made where the limit was raised opens (#10874).
-        if len("points") > solidcraft_sketch::CEILING_POINTS
-            || len("curves") > solidcraft_sketch::CEILING_CURVES
-            || len("constraints") > solidcraft_sketch::CEILING_CONSTRAINTS
-            || len("patterns") > solidcraft_sketch::CEILING_CONSTRAINTS
+        if len("points") > orbe_sketch::CEILING_POINTS
+            || len("curves") > orbe_sketch::CEILING_CURVES
+            || len("constraints") > orbe_sketch::CEILING_CONSTRAINTS
+            || len("patterns") > orbe_sketch::CEILING_CONSTRAINTS
             // The 3D constraints too (#10608): refused here, before a typed list is built or
             // stale entries are pruned from it.
-            || len("wire_constraints") > solidcraft_sketch::CEILING_CONSTRAINTS
+            || len("wire_constraints") > orbe_sketch::CEILING_CONSTRAINTS
         {
             return Err(invalid());
         }
@@ -871,7 +871,7 @@ fn validate_sketch_sizes(value: &Value) -> Result<()> {
                     if let Some(points) = curve.get(key) {
                         let Some(points) = points.as_array() else { return Err(invalid()) };
                         point_references = point_references.saturating_add(points.len());
-                        if points.len() > solidcraft_sketch::MAX_SPLINE_POINTS || point_references > 1_000_000 {
+                        if points.len() > orbe_sketch::MAX_SPLINE_POINTS || point_references > 1_000_000 {
                             return Err(invalid());
                         }
                     }
@@ -890,7 +890,7 @@ fn validate_sketch_sizes(value: &Value) -> Result<()> {
             for pattern in patterns {
                 let Some(entities) = pattern.get("entities").and_then(Value::as_array) else { return Err(invalid()) };
                 let Some(instances) = pattern.get("instances").and_then(Value::as_array) else { return Err(invalid()) };
-                if entities.len() > solidcraft_sketch::CEILING_CURVES + solidcraft_sketch::CEILING_POINTS || instances.len() >= 500 {
+                if entities.len() > orbe_sketch::CEILING_CURVES + orbe_sketch::CEILING_POINTS || instances.len() >= 500 {
                     return Err(invalid());
                 }
                 for instance in instances {
@@ -898,9 +898,9 @@ fn validate_sketch_sizes(value: &Value) -> Result<()> {
                     points = points.saturating_add(size("points"));
                     curves = curves.saturating_add(size("curves"));
                     constraints = constraints.saturating_add(size("constraints"));
-                    if points > solidcraft_sketch::CEILING_POINTS
-                        || curves > solidcraft_sketch::CEILING_CURVES
-                        || constraints > solidcraft_sketch::CEILING_CONSTRAINTS
+                    if points > orbe_sketch::CEILING_POINTS
+                        || curves > orbe_sketch::CEILING_CURVES
+                        || constraints > orbe_sketch::CEILING_CONSTRAINTS
                     {
                         return Err(invalid());
                     }
@@ -1106,7 +1106,7 @@ fn validate_versioned_geometry(value: &Value) -> Result<()> {
                     if pins.as_array().is_none_or(|pins| pins.len() > crate::project::MAX_SKETCH_PLACEMENTS) {
                         return Err(invalid());
                     }
-                    let link: solidcraft_sketch::Link = serde_json::from_value(link.clone()).map_err(|_| invalid())?;
+                    let link: orbe_sketch::Link = serde_json::from_value(link.clone()).map_err(|_| invalid())?;
                     crate::project::validate_link_sketch_placements(&link)?;
                 }
             }
@@ -1138,8 +1138,8 @@ fn validate_versioned_geometry(value: &Value) -> Result<()> {
             }
             if control {
                 // A closed control spline: its own degree and count rule.
-                solidcraft_sketch::validate_closed_control(indices.len(), degree).map_err(|_| invalid())?;
-            } else if !(4..=solidcraft_sketch::MAX_SPLINE_POINTS).contains(&indices.len()) || degree != 3 {
+                orbe_sketch::validate_closed_control(indices.len(), degree).map_err(|_| invalid())?;
+            } else if !(4..=orbe_sketch::MAX_SPLINE_POINTS).contains(&indices.len()) || degree != 3 {
                 return Err(invalid());
             }
             let count = points.ok_or_else(invalid)?.len();
@@ -1212,7 +1212,7 @@ fn validate_freeform_offsets(value: &Value) -> Result<()> {
             if !(1..=256).contains(&divisions)
                 || !divisions.is_power_of_two()
                 || !(1..=256).contains(&pieces)
-                || pieces * divisions >= solidcraft_sketch::MAX_SPLINE_POINTS as u64
+                || pieces * divisions >= orbe_sketch::MAX_SPLINE_POINTS as u64
                 || !distance.is_finite()
                 || !(1e-9..=MAX_REAL).contains(&distance.abs())
                 || !tolerance.is_finite()
@@ -1379,7 +1379,7 @@ fn normalise(d: &mut Document) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
 
     #[test]
     fn captured_sketch_reference_placements_reject_damaged_metadata() {
@@ -1464,11 +1464,11 @@ mod tests {
             }
         }))
         .unwrap();
-        let sketch = document.add_feature(crate::FeatureKind::Sketch { plane, sketch: solidcraft_sketch::Sketch::new() }, Some("Attached")).unwrap();
+        let sketch = document.add_feature(crate::FeatureKind::Sketch { plane, sketch: orbe_sketch::Sketch::new() }, Some("Attached")).unwrap();
         document.feature_mut(sketch).unwrap().component = component;
         let mut file: Value = serde_json::from_str(&document.to_json()).unwrap();
         // Predates the sketch-reference migration, including after its pending file is folded.
-        file["format"] = Value::from("solidcraft/56");
+        file["format"] = Value::from("orbe/56");
         file.as_object_mut().unwrap().remove("format_pending");
         (file, sketch)
     }
@@ -1783,28 +1783,28 @@ mod tests {
             assert_eq!(DRAWING.version_of(&DRAWING.format_string(n)), Some(n));
             assert_eq!(DRAWING.version_of(&DESIGN.format_string(n)), None, "{n}");
             assert_eq!(DESIGN.version_of(&DRAWING.format_string(n)), None, "{n}");
-            assert_eq!(DRAWING.version_of(&format!("{LEGACY_FORMAT_PREFIX}{n}")), None, "{n}: the legacy tag is a design's");
+            assert_eq!(DRAWING.version_of(&format!("{}{n}", LEGACY_FORMAT_PREFIXES[0])), None, "{n}: the legacy tag is a design's");
         }
         for tag in [
             "",
-            "solidcraft-drawing/",
-            "solidcraft-drawing",
-            "solidcraft-drawing/x",
-            "solidcraft-drawing/-1",
-            "solidcraft-drawing/4294967296",
-            "Solidcraft-drawing/1",
-            "solidcraft-drawing/1 ",
-            "solidcraft-drawings/1",
-            "solidcraft/drawing/1",
+            "orbe-drawing/",
+            "orbe-drawing",
+            "orbe-drawing/x",
+            "orbe-drawing/-1",
+            "orbe-drawing/4294967296",
+            "Orbecad-drawing/1",
+            "orbe-drawing/1 ",
+            "orbe-drawings/1",
+            "orbe/drawing/1",
         ] {
             assert_eq!(DRAWING.version_of(tag), None, "{tag:?}");
         }
         // The number reads as Rust reads a `u32`, a leading `+` included, as in a design's tag.
-        assert_eq!(DRAWING.version_of("solidcraft-drawing/+1"), Some(1));
+        assert_eq!(DRAWING.version_of("orbe-drawing/+1"), Some(1));
         let error = DRAWING.take_version(&mut serde_json::json!({"format": format_string(FORMAT)})).unwrap_err().to_string();
-        assert_eq!(error, format!("not a SolidCraft drawing (format `solidcraft/{FORMAT}`)"));
+        assert_eq!(error, format!("not a OrbeCad drawing (format `orbe/{FORMAT}`)"));
         let error = read(&serde_json::json!({"format": DRAWING.format_string(1)}).to_string()).unwrap_err().to_string();
-        assert_eq!(error, "not a SolidCraft design (format `solidcraft-drawing/1`)");
+        assert_eq!(error, "not a OrbeCad design (format `orbe-drawing/1`)");
     }
 
     /// Every refusal names its family: a design's read exactly as they did before drawings had one
@@ -1832,10 +1832,10 @@ mod tests {
             assert_eq!(says(&DRAWING, tagged(&DRAWING, n)), Some(Newer { format: n, reads_up_to: current, unknown_changes: vec![] }));
         }
         for (family, noun) in [(&DESIGN, "design"), (&DRAWING, "drawing")] {
-            assert_eq!(refusal(family, tagged(family, 0)), format!("not a SolidCraft {noun} (format 0)"));
-            assert_eq!(refusal(family, json!([])), format!("not a SolidCraft {noun} (expected a JSON object)"));
-            assert_eq!(refusal(family, json!({"format": 1})), format!("not a SolidCraft {noun} (format is not a string)"));
-            assert_eq!(refusal(family, json!({"format": ""})), format!("not a SolidCraft {noun} (format ``)"));
+            assert_eq!(refusal(family, tagged(family, 0)), format!("not a OrbeCad {noun} (format 0)"));
+            assert_eq!(refusal(family, json!([])), format!("not a OrbeCad {noun} (expected a JSON object)"));
+            assert_eq!(refusal(family, json!({"format": 1})), format!("not a OrbeCad {noun} (format is not a string)"));
+            assert_eq!(refusal(family, json!({"format": ""})), format!("not a OrbeCad {noun} (format ``)"));
             // `format_pending`'s caps, on both sides of each.
             let mut file = tagged(family, 1);
             file["format_pending"] = vec!["x".repeat(128); 1000].into();
@@ -1853,7 +1853,7 @@ mod tests {
         let file = json!({"format": format_string(next), "format_pending": ["c-later"]});
         assert_eq!(says(&design, file), Some(Newer { format: next, reads_up_to: next, unknown_changes: vec!["c-later".into()] }));
         assert!(matches!(DESIGN.take_version(&mut json!({})), Ok((1, None))));
-        assert_eq!(refusal(&DRAWING, json!({})), "not a SolidCraft drawing (no format)");
+        assert_eq!(refusal(&DRAWING, json!({})), "not a OrbeCad drawing (no format)");
     }
 
     /// One drawing change pending, as a drawing's first change will be: the build writes format 2
@@ -1865,7 +1865,7 @@ mod tests {
         use serde_json::json;
         let pending = [traced("a-first")];
         let drawing = Family { formats: Formats { hand: &[], folded: &[], pending: &pending }, ..DRAWING };
-        assert_eq!((drawing.current(), drawing.format_string(drawing.current())), (2, "solidcraft-drawing/2".to_string()));
+        assert_eq!((drawing.current(), drawing.format_string(drawing.current())), (2, "orbe-drawing/2".to_string()));
         assert_eq!(drawing.pending_names(), ["a-first"]);
         let open = |mut file: Value| -> Result<Vec<String>> {
             let (version, applied) = drawing.take_version(&mut file)?;
@@ -1873,19 +1873,19 @@ mod tests {
             drawing.upgrade(&mut file, version, applied.as_deref())?;
             Ok(trace_of(&file).into_iter().map(str::to_string).collect())
         };
-        assert_eq!(open(json!({"format": "solidcraft-drawing/1"})).unwrap(), ["a"]);
-        assert_eq!(open(json!({"format": "solidcraft-drawing/2", "format_pending": []})).unwrap(), ["a"]);
-        assert_eq!(open(json!({"format": "solidcraft-drawing/2", "format_pending": ["a-first"]})).unwrap(), Vec::<String>::new());
+        assert_eq!(open(json!({"format": "orbe-drawing/1"})).unwrap(), ["a"]);
+        assert_eq!(open(json!({"format": "orbe-drawing/2", "format_pending": []})).unwrap(), ["a"]);
+        assert_eq!(open(json!({"format": "orbe-drawing/2", "format_pending": ["a-first"]})).unwrap(), Vec::<String>::new());
         // A list beside format 1 means nothing: the step still runs.
-        assert_eq!(open(json!({"format": "solidcraft-drawing/1", "format_pending": ["c-later"]})).unwrap(), ["a"]);
+        assert_eq!(open(json!({"format": "orbe-drawing/1", "format_pending": ["c-later"]})).unwrap(), ["a"]);
         // Of a newer build: said, and what can run runs.
         let list = ["a-first".to_string(), "c-later".to_string()];
         assert_eq!(drawing.newer(2, Some(&list)).unwrap().unknown_changes, ["c-later"]);
-        assert_eq!(open(json!({"format": "solidcraft-drawing/2", "format_pending": list})).unwrap(), Vec::<String>::new());
+        assert_eq!(open(json!({"format": "orbe-drawing/2", "format_pending": list})).unwrap(), Vec::<String>::new());
         assert_eq!(drawing.newer(3, None).unwrap(), Newer { format: 3, reads_up_to: 2, unknown_changes: vec![] });
-        assert_eq!(open(json!({"format": "solidcraft-drawing/3"})).unwrap(), Vec::<String>::new());
+        assert_eq!(open(json!({"format": "orbe-drawing/3"})).unwrap(), Vec::<String>::new());
         // An upgrade called without `take_version` still says format 0 isn't one.
-        assert_eq!(drawing.upgrade(&mut json!({}), 0, None).unwrap_err().to_string(), "not a SolidCraft drawing (format 0)");
+        assert_eq!(drawing.upgrade(&mut json!({}), 0, None).unwrap_err().to_string(), "not a OrbeCad drawing (format 0)");
     }
 
     /// `format_pending` is read and checked: a damaged list is refused, a list of changes this
@@ -1911,7 +1911,7 @@ mod tests {
     #[test]
     fn version_twenty_three_designs_open_and_an_edge_flange_relief_is_saved_in_twenty_four() {
         let flange = |shape: Option<&str>, size: Option<&str>| crate::FeatureKind::SheetFlange {
-            edges: vec![crate::FlangeEdge::at(solidcore_record::Vec3::ZERO)],
+            edges: vec![crate::FlangeEdge::at(orbecore_record::Vec3::ZERO)],
             height: "10 mm".into(),
             angle: "90 deg".into(),
             radius: None,
@@ -1931,7 +1931,7 @@ mod tests {
         let feature = file["features"].as_array().and_then(|f| f.last()).cloned().unwrap();
         assert_eq!(feature["type"], "sheet_flange");
         assert!(feature.get("corner_relief_shape").is_none() && feature.get("corner_relief").is_none(), "{feature}");
-        file["format"] = Value::from("solidcraft/23");
+        file["format"] = Value::from("orbe/23");
         let opened = read(&file.to_string()).unwrap();
         assert_eq!(opened.format, format_string(FORMAT));
         let mut kept = plain.features.clone();
@@ -1951,7 +1951,7 @@ mod tests {
     #[test]
     fn version_thirteen_names_keep_their_meaning_under_the_legacy_mark() {
         let file = serde_json::json!({
-            "format": "solidcraft/13",
+            "format": "orbe/13",
             "features": [
                 {"type": "fillet", "edge_names": ["F2:side:l2|F2:top#2~1", ""], "face_names": ["F2:top#1", ""]},
                 {"type": "sheet_flange", "edge_names": ["base:l1:top"]},
@@ -1998,7 +1998,7 @@ mod tests {
     #[test]
     fn version_thirteen_marking_targets_name_fields_not_key_names() {
         let file = serde_json::json!({
-            "format": "solidcraft/13",
+            "format": "orbe/13",
             "features": [
                 {"type": "extrude", "options": {"face": "flat", "face_name": "label", "face_names": ["a"]}},
                 {"type": "fillet", "settings": {"edge_names": ["kept"]}},
@@ -2018,8 +2018,8 @@ mod tests {
 
     #[test]
     fn version_nine_wire_spaces_preserve_saved_points_and_explicit_markers() {
-        use solidcore_record::Vec3;
-        use solidcraft_sketch::{LinkKind, LinkSource, Sketch, WireSpace};
+        use orbecore_record::Vec3;
+        use orbe_sketch::{LinkKind, LinkSource, Sketch, WireSpace};
         let mut sketch = Sketch::new();
         sketch.add_drawn_wire(&[Vec3::new(12.0, 3.0, 4.0)]).unwrap();
         let link = sketch
@@ -2034,7 +2034,7 @@ mod tests {
         let mut doc = Document::new("legacy wire spaces");
         doc.add_feature(crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch }, None).unwrap();
         let mut json: Value = serde_json::from_str(&doc.to_json()).unwrap();
-        json["format"] = Value::from("solidcraft/9");
+        json["format"] = Value::from("orbe/9");
         for wire in json["features"][0]["sketch"]["wires"].as_array_mut().unwrap() {
             wire.as_object_mut().unwrap().remove("space");
         }
@@ -2115,7 +2115,7 @@ mod tests {
         let mut document = Document::new("legacy named extent");
         document.set_param("offset", "2", Some("mm"), None).unwrap();
         let sketch = document
-            .add_feature(FeatureKind::Sketch { plane: PlaneRef::Origin { name: "XY".into() }, sketch: solidcraft_sketch::Sketch::new() }, None)
+            .add_feature(FeatureKind::Sketch { plane: PlaneRef::Origin { name: "XY".into() }, sketch: orbe_sketch::Sketch::new() }, None)
             .unwrap();
         document
             .add_feature(
@@ -2134,9 +2134,9 @@ mod tests {
                         second_follows_first: false,
                         taper: Some("0 deg".into()),
                         corner: Default::default(),
-                        to: Some(crate::FacePick(solidcore_record::Vec3::new(0.0, 0.0, 10.0))),
+                        to: Some(crate::FacePick(orbecore_record::Vec3::new(0.0, 0.0, 10.0))),
                         to_offset: Some("offset + 1 mm".into()),
-                        from: Some(crate::FacePick(solidcore_record::Vec3::new(0.0, 0.0, 5.0))),
+                        from: Some(crate::FacePick(orbecore_record::Vec3::new(0.0, 0.0, 5.0))),
                         to_body_apart: false,
                         through_all2: false,
                         to2: None,
@@ -2165,7 +2165,7 @@ mod tests {
             )
             .unwrap();
         let mut legacy: Value = serde_json::from_str(&document.to_json()).unwrap();
-        legacy["format"] = Value::from("solidcraft/8");
+        legacy["format"] = Value::from("orbe/8");
         // Version 8 exposed distance and taper, but had no model slot for To Offset.
         legacy["features"][1]["param_names"] = serde_json::json!(["d1", "d2"]);
         legacy["features"][2]["param_names"] = serde_json::json!(["d3", "d4", "d5"]);
@@ -2192,8 +2192,8 @@ mod tests {
 
     #[test]
     fn saved_offset_cannot_alias_and_overwrite_its_source_geometry() {
-        use solidcore_record::Vec2;
-        use solidcraft_sketch::{CurveKind, Sketch};
+        use orbecore_record::Vec2;
+        use orbe_sketch::{CurveKind, Sketch};
         let mut sketch = Sketch::new();
         let center = sketch.add_point(Vec2::ZERO, None).unwrap();
         let major = sketch.add_point(Vec2::new(10.0, 0.0), None).unwrap();
@@ -2216,7 +2216,7 @@ mod tests {
         let mut document = Document::new("missing offset geometry");
         document
             .add_feature(
-                crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch: solidcraft_sketch::Sketch::new() },
+                crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch: orbe_sketch::Sketch::new() },
                 None,
             )
             .unwrap();
@@ -2292,7 +2292,7 @@ mod tests {
             ("degree", serde_json::json!(2)),
             ("pts", serde_json::json!([0, 1, 2])),
             ("pts", serde_json::json!([0, 1, 2, u64::MAX])),
-            ("pts", serde_json::json!(vec![0; solidcraft_sketch::MAX_SPLINE_POINTS + 1])),
+            ("pts", serde_json::json!(vec![0; orbe_sketch::MAX_SPLINE_POINTS + 1])),
         ] {
             let mut damaged = curve.clone();
             damaged[key] = malformed;
@@ -2335,8 +2335,8 @@ mod tests {
 
     #[test]
     fn periodic_file_validation_refuses_damaged_closed_geometry() {
-        use solidcore_record::Vec2;
-        use solidcraft_sketch::{CurveKind, Sketch};
+        use orbecore_record::Vec2;
+        use orbe_sketch::{CurveKind, Sketch};
         let mut sketch = Sketch::new();
         let mut pts = Vec::new();
         for point in [Vec2::ZERO, Vec2::new(10.0, 0.0), Vec2::new(0.0, 10.0), Vec2::ZERO] {
@@ -2445,7 +2445,7 @@ mod tests {
         ];
         d.configs.active = Some("Default".into());
         let mut legacy: Value = serde_json::from_str(&d.to_json()).unwrap();
-        legacy["format"] = Value::from("solidcraft/6");
+        legacy["format"] = Value::from("orbe/6");
         let original_table = legacy["configs"].clone();
         let upgraded = read(&legacy.to_string()).unwrap();
         d.features.iter_mut().for_each(|f| (f.shell_piece_order, f.kernel_piece_order, f.least_face_piece_order) = (true, true, true));
@@ -2471,7 +2471,7 @@ mod tests {
         }];
         d.apply_configuration("Blue steel").unwrap();
         let mut value: Value = serde_json::from_str(&d.to_json()).unwrap();
-        value["format"] = Value::from("solidcraft/7");
+        value["format"] = Value::from("orbe/7");
         let original_table = value["configs"].clone();
         let roundtrip = read(&value.to_string()).unwrap();
         assert_eq!(roundtrip, d);
@@ -2490,8 +2490,8 @@ mod tests {
 
     #[test]
     fn version_seven_origin_sketch_keeps_geometry_dimension_ids_and_expressions() {
-        use solidcore_record::Vec2;
-        use solidcraft_sketch::{ConstraintKind, Sketch};
+        use orbecore_record::Vec2;
+        use orbe_sketch::{ConstraintKind, Sketch};
         let mut d = Document::new("legacy origin dimensions");
         d.set_param("reach", "25 mm", Some("mm"), None).unwrap();
         let dim = d.new_model_param("reach", "mm");
@@ -2502,7 +2502,7 @@ mod tests {
         sketch.add_constraint(ConstraintKind::Length { l: line, value: 25.0 }, Some(dim)).unwrap();
         d.add_feature(crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch }, Some("Dimensioned")).unwrap();
         let mut legacy: Value = serde_json::from_str(&d.to_json()).unwrap();
-        legacy["format"] = Value::from("solidcraft/7");
+        legacy["format"] = Value::from("orbe/7");
         let mut features = legacy["features"].clone();
         pieces_in_shell_order(&mut features);
         for f in features.as_array_mut().into_iter().flatten() {
@@ -2521,8 +2521,8 @@ mod tests {
 
     #[test]
     fn version_eight_persistent_angle_sweep_and_slot_dimensions_roundtrip() {
-        use solidcore_record::Vec2;
-        use solidcraft_sketch::{ConstraintKind, Sketch};
+        use orbecore_record::Vec2;
+        use orbe_sketch::{ConstraintKind, Sketch};
         let mut d = Document::new("persistent typed dimensions");
         let heading = d.new_model_param("45 deg", "deg");
         let sweep = d.new_model_param("180 deg", "deg");
@@ -2733,7 +2733,7 @@ mod tests {
     fn bulk_input_repair_gives_the_names_of_the_repair_that_restarted_its_search() {
         let mut kinds_doc = Document::new("kinds");
         let at = || ["0".into(), "0".into(), "0".into()];
-        let sketch = crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch: solidcraft_sketch::Sketch::new() };
+        let sketch = crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch: orbe_sketch::Sketch::new() };
         let sphere = crate::FeatureKind::Sphere { center: at(), radius: "5".into(), operation: crate::Operation::NewBody };
         let torus = crate::FeatureKind::Torus { center: at(), major: "10".into(), minor: "2".into(), operation: crate::Operation::NewBody };
         for kind in [sketch, sphere, torus, input_repair_box()] {
@@ -2809,9 +2809,10 @@ mod tests {
 
     #[test]
     fn versions() {
-        assert_eq!(version_of("solidcraft/1"), Some(1));
-        assert_eq!(version_of("solidcraft/x"), None);
-        // Compatibility shim: files saved before the rename carry the legacy tag.
+        assert_eq!(version_of("orbe/1"), Some(1));
+        assert_eq!(version_of("orbe/x"), None);
+        // Compatibility shim: files saved before the renames carry a legacy tag.
+        assert_eq!(version_of("solidcraft/13"), Some(13));
         assert_eq!(version_of("solvecraft/13"), Some(13));
         assert_eq!(version_of("solvecraftx/13"), None);
         let d = Document::new("A");
@@ -2832,43 +2833,43 @@ mod tests {
             )
             .unwrap();
         let mut json: Value = serde_json::from_str(&doc.to_json()).unwrap();
-        json["format"] = Value::from("solidcraft/5");
+        json["format"] = Value::from("orbe/5");
         let migrated = read(&json.to_string()).unwrap();
         let crate::FeatureKind::ConstructionPlane { plane } = &migrated.feature(id).unwrap().kind else { panic!("plane") };
         let (values, errors) = migrated.param_values();
         assert!(errors.is_empty());
         let p = migrated.resolve_plane(&values, plane, 0).unwrap();
-        assert_eq!(p.y, solidcore_record::Vec3::Z);
-        assert_eq!(p.normal(), -solidcore_record::Vec3::Y);
-        assert_eq!(p.origin, solidcore_record::Vec3::new(0.0, -7.0, 0.0));
+        assert_eq!(p.y, orbecore_record::Vec3::Z);
+        assert_eq!(p.normal(), -orbecore_record::Vec3::Y);
+        assert_eq!(p.origin, orbecore_record::Vec3::new(0.0, -7.0, 0.0));
         assert_eq!(read(&migrated.to_json()).unwrap(), migrated);
         let fresh = doc.resolve_plane(&values, &crate::PlaneRef::Origin { name: "XZ".into() }, 0).unwrap();
-        assert_eq!(fresh.normal(), solidcore_record::Vec3::Y);
+        assert_eq!(fresh.normal(), orbecore_record::Vec3::Y);
     }
 
     #[test]
     fn older_upgraded_newer_opened_others_rejected() {
         let mut v: Value = serde_json::from_str(&Document::new("A").to_json()).unwrap();
-        v["format"] = Value::from("solidcraft/1");
+        v["format"] = Value::from("orbe/1");
         assert_eq!(read(&v.to_string()).unwrap().format, format_string(FORMAT));
         v.as_object_mut().unwrap().remove("format");
         assert!(read(&v.to_string()).is_ok(), "a file without a format is format 1");
         v["format"] = Value::from(format_string(FORMAT + 1));
         assert_eq!(read(&v.to_string()).unwrap().newer_file.unwrap().format, FORMAT + 1);
-        for bad in ["solidcraft/0", "acad/3", "solidcraft/-1", "solidcraft/99999999999999999999"] {
+        for bad in ["orbe/0", "acad/3", "orbe/-1", "orbe/99999999999999999999"] {
             v["format"] = Value::from(bad);
             assert!(read(&v.to_string()).is_err(), "{bad}");
         }
         assert!(read("[]").is_err());
         // Format 2 body colours become body appearances.
         let mut old: Value = serde_json::from_str(&Document::new("A").to_json()).unwrap();
-        old["format"] = Value::from("solidcraft/2");
+        old["format"] = Value::from("orbe/2");
         old["appearances"] = serde_json::json!({"Body1": [200, 10, 20]});
         let d = read(&old.to_string()).unwrap();
         let l = d.appearances.bodies.get("Body1").unwrap();
         // Format 3 joints (aligned unless flipped) keep their placement.
         let mut j: Value = serde_json::from_str(&Document::new("A").to_json()).unwrap();
-        j["format"] = Value::from("solidcraft/3");
+        j["format"] = Value::from("orbe/3");
         j["assembly"] = serde_json::json!({"joints": [{"id": 1, "name": "J", "kind": "rigid", "a": {"occurrence": 0, "snap": {"type": "point", "point": [0, 0, 0]}}, "b": {"occurrence": 0, "snap": {"type": "point", "point": [0, 0, 0]}}}]});
         let dj = read(&j.to_string()).unwrap();
         assert!(dj.assembly.joints[0].flip, "aligned before = not mated now");
@@ -2884,14 +2885,14 @@ mod tests {
     /// file too, before the arrays are deserialised.
     #[test]
     fn oversized_sketches_are_refused_before_typed_decoding() {
-        use solidcraft_sketch::{CEILING_CONSTRAINTS, CEILING_CURVES, CEILING_POINTS, MAX_POINTS, Sketch};
+        use orbe_sketch::{CEILING_CONSTRAINTS, CEILING_CURVES, CEILING_POINTS, MAX_POINTS, Sketch};
 
         // A sketch right at the point cap, chained by coincident constraints.
         let mut sketch = Sketch::new();
         let mut previous = 0;
         while sketch.points.len() < MAX_POINTS {
-            let i = sketch.add_point(solidcore_record::Vec2::new(0.001 * sketch.points.len() as f64, 0.0), None).unwrap();
-            sketch.add_constraint(solidcraft_sketch::ConstraintKind::Coincident { p: previous, q: i }, None).unwrap();
+            let i = sketch.add_point(orbecore_record::Vec2::new(0.001 * sketch.points.len() as f64, 0.0), None).unwrap();
+            sketch.add_constraint(orbe_sketch::ConstraintKind::Coincident { p: previous, q: i }, None).unwrap();
             previous = i;
         }
         let mut doc = Document::new("big sketch");
@@ -2913,10 +2914,10 @@ mod tests {
         // pruned as the design opens, up to the ceiling; one past the ceiling is refused first, so a huge
         // list is neither built nor pruned away.
         let mut sketch = Sketch::new();
-        let v = solidcore_record::Vec3::new;
-        let w = sketch.add_drawn_wire_in(&[v(0.0, 0.0, 0.0), v(10.0, 0.0, 0.0)], solidcraft_sketch::WireSpace::Component).unwrap();
-        let p = solidcraft_sketch::WirePoint { wire: w, index: 0 };
-        sketch.add_wire_constraint(solidcraft_sketch::WireConstraintKind::Fix { p, at: v(0.0, 0.0, 0.0), exprs: None }).unwrap();
+        let v = orbecore_record::Vec3::new;
+        let w = sketch.add_drawn_wire_in(&[v(0.0, 0.0, 0.0), v(10.0, 0.0, 0.0)], orbe_sketch::WireSpace::Component).unwrap();
+        let p = orbe_sketch::WirePoint { wire: w, index: 0 };
+        sketch.add_wire_constraint(orbe_sketch::WireConstraintKind::Fix { p, at: v(0.0, 0.0, 0.0), exprs: None }).unwrap();
         let mut doc = Document::new("3D constraints");
         doc.add_feature(crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch }, None).unwrap();
         let mut stale: Value = serde_json::from_str(&doc.to_json()).unwrap();
@@ -2942,7 +2943,7 @@ mod tests {
     /// Largest sketch was raised) passes the size check when it opens, whatever the limit here.
     #[test]
     fn a_sketch_past_the_default_limit_opens() {
-        use solidcraft_sketch::{MAX_CURVES, MAX_POINTS};
+        use orbe_sketch::{MAX_CURVES, MAX_POINTS};
         let points: Vec<Value> = (0..MAX_POINTS + 1).map(|i| serde_json::json!({"id": format!("p{}", i + 1), "pos": [i as f64, 0.0]})).collect();
         let curves: Vec<Value> =
             (0..MAX_CURVES + 1).map(|i| serde_json::json!({"id": format!("l{}", i + 1), "kind": {"type": "line", "a": i, "b": i + 1}})).collect();
@@ -3390,11 +3391,11 @@ mod tests {
     }
 
     /// An integer-valued coordinate is range-checked like a float one, while ids and counters
-    /// may still be large integers (solidcraft#5021).
+    /// may still be large integers (orbe#5021).
     #[test]
     fn integer_valued_coordinates_are_range_checked_and_large_ids_still_load() {
-        let mut sketch = solidcraft_sketch::Sketch::new();
-        sketch.add_point(solidcore_record::Vec2::new(40.0, 0.0), None).unwrap();
+        let mut sketch = orbe_sketch::Sketch::new();
+        sketch.add_point(orbecore_record::Vec2::new(40.0, 0.0), None).unwrap();
         let mut d = Document::new("range");
         d.add_feature(crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch }, None).unwrap();
         let last = |v: &Value| v["features"][0]["sketch"]["points"].as_array().map_or(0, |a| a.len() - 1);
@@ -3451,7 +3452,7 @@ mod tests {
             "orientation": {"direction": [0.0, 1.0, 0.0]}, "twist": "90 deg", "scale": "0.5"});
         let k: FeatureKind = serde_json::from_value(new.clone()).unwrap();
         let FeatureKind::SurfaceSweep { orientation, .. } = &k else { panic!("{k:?}") };
-        assert_eq!(*orientation, SweepOrientation::Direction(crate::Dir(solidcore_record::Vec3::Y)));
+        assert_eq!(*orientation, SweepOrientation::Direction(crate::Dir(orbecore_record::Vec3::Y)));
         assert_eq!(serde_json::to_value(&k).unwrap(), new);
         let parallel: SweepOrientation = serde_json::from_value(serde_json::json!("parallel")).unwrap();
         assert_eq!(parallel, SweepOrientation::Parallel);

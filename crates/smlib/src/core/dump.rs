@@ -1,4 +1,4 @@
-//! What a failing solidcore call leaves behind, and which one is running: `smlib_set_dump_dir` and
+//! What a failing orbecore call leaves behind, and which one is running: `smlib_set_dump_dir` and
 //! `smlib_current_call` for this kernel. While a folder is set, a call that fails leaves its B-rep
 //! inputs in it: `<n>-<call>.txt`, what failed, and `<n>-<call>-<input>.smb`, each input as a
 //! binary `.smb`, which `Brep::read` reads back. The inputs are the caller's bodies, which it keeps
@@ -9,11 +9,11 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-use solidcore::geom::attribute::{AttributeStore, ObjectKey};
-use solidcore::kernel::Kernel;
-use solidcore::topology::brep_data_write::FromBrepEnv;
-use solidcore::topology::topology::NotifyRecords;
-use solidcore::topology::{Brep, EdgeId, EdgeuseId, FaceId};
+use orbecore::geom::attribute::{AttributeStore, ObjectKey};
+use orbecore::kernel::Kernel;
+use orbecore::topology::brep_data_write::FromBrepEnv;
+use orbecore::topology::topology::NotifyRecords;
+use orbecore::topology::{Brep, EdgeId, EdgeuseId, FaceId};
 
 use super::convert::key_of;
 
@@ -44,10 +44,10 @@ fn serialise(k: &Kernel, b: &Brep) -> std::result::Result<Vec<u8>, String> {
     bytes(k, b).map_err(|e| e.to_string())
 }
 
-/// `b` as the contents of a binary `.smb` file, the bytes [`solidcore_ops::Body::to_smb`] writes.
+/// `b` as the contents of a binary `.smb` file, the bytes [`orbecore_ops::Body::to_smb`] writes.
 /// Kept on the kernel the failed call ran on, with the session: a body a panic left unfinished is
-/// still written, where solidcore-ops refuses to read it.
-fn bytes(k: &Kernel, b: &Brep) -> solidcore::Result<Vec<u8>> {
+/// still written, where orbecore-ops refuses to read it.
+fn bytes(k: &Kernel, b: &Brep) -> orbecore::Result<Vec<u8>> {
     let store = AttributeStore::default();
     let records = NotifyRecords::new();
     let env = FromBrepEnv {
@@ -58,7 +58,7 @@ fn bytes(k: &Kernel, b: &Brep) -> solidcore::Result<Vec<u8>> {
         uv_curve_key: &|_: EdgeuseId| ObjectKey(0),
         surface_key: &|_: FaceId| ObjectKey(0),
     };
-    solidcore::topology::api_files::write_brep_to_file(k, Some(b), &env, false)
+    orbecore::topology::api_files::write_brep_to_file(k, Some(b), &env, false)
 }
 
 fn safe(call: &str) -> String {
@@ -75,7 +75,7 @@ pub(super) fn failed(k: &Kernel, call: &str, why: &str, inputs: Inputs<'_>) {
     written(call, why, &inputs);
 }
 
-/// A solidcore-ops call failed ([`super::call::ops_on`]): its `inputs`, the caller's own bodies
+/// A orbecore-ops call failed ([`super::call::ops_on`]): its `inputs`, the caller's own bodies
 /// (the call was handed copies where it consumes its operands), go to the folder as they are.
 /// They are serialised only now, so a call that answers costs nothing more than with no folder.
 /// Whether a failed call's inputs are written to a folder ([`failed_ops`]): an operation that
@@ -151,7 +151,7 @@ plain!(
     Vec<u8>,
     Vec<[f64; 3]>,
     Brep,
-    solidcore::geom::vector3d::Point3,
+    orbecore::geom::vector3d::Point3,
     crate::history::Raw,
     crate::MassProperties,
     Vec<crate::trace::Pick>

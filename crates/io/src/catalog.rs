@@ -2,14 +2,14 @@
 //! This file is the single-file envelope; the entry rules both envelopes share are in [`entry`].
 use crate::Result;
 use serde::{Deserialize, Serialize};
-use solidcraft_doc::Document;
+use orbe_doc::Document;
 use std::collections::BTreeMap;
 
 mod entry;
 pub use entry::*;
 
-pub const FORMAT: &str = "solidcraft-library/2";
-pub const V1_FORMAT: &str = "solidcraft-library/1";
+pub const FORMAT: &str = "orbe-library/2";
+pub const V1_FORMAT: &str = "orbe-library/1";
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_ENTRIES: usize = 1024;
 /// Bound source inspection even when many assignments reuse the same definition.

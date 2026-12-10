@@ -7,7 +7,7 @@ use crate::{
     ui_kit::{Count, choice_row, count_row, expr_row_positive, row},
 };
 use serde_json::{Value, json};
-use solidcraft_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::doc::expr::Kind as ValueKind;
 
 /// The profiles, in the order the dialog lists them: (command id, name, default belt width).
 const PROFILES: [(&str, &str, &str); 3] = [("gt2", "GT2 (2 mm)", "6 mm"), ("htd3m", "HTD 3M", "9 mm"), ("htd5m", "HTD 5M", "15 mm")];

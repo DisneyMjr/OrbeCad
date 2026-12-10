@@ -92,7 +92,7 @@ fn page(h: &mut crate::scenario::Harness, size: egui::Vec2, evidence: Option<&st
         crate::ui_kit::test_textures_update(&mut textures, &output.textures_delta);
         output.textures_delta.clear();
         if frame == 5
-            && let (Some(name), Ok(folder)) = (evidence, std::env::var("SOLIDCRAFT_PLUGINS_EVIDENCE"))
+            && let (Some(name), Ok(folder)) = (evidence, std::env::var("ORBE_PLUGINS_EVIDENCE"))
         {
             let image = crate::ui_kit::test_raster(&ctx, output.shapes, output.pixels_per_point, bounds, &textures);
             std::fs::create_dir_all(&folder).unwrap();
@@ -114,7 +114,7 @@ fn review_dialog(h: &mut crate::scenario::Harness, evidence: &str) -> String {
         output.textures_delta.clear();
         if frame == 5 {
             text = crate::test_support::text_shapes(&output).map(|shape| shape.galley.text().to_owned()).collect::<Vec<_>>().join("\n");
-            if let Ok(folder) = std::env::var("SOLIDCRAFT_PLUGINS_EVIDENCE") {
+            if let Ok(folder) = std::env::var("ORBE_PLUGINS_EVIDENCE") {
                 let image = crate::ui_kit::test_raster(&ctx, output.shapes, output.pixels_per_point, bounds, &textures);
                 std::fs::create_dir_all(&folder).unwrap();
                 image.save(Path::new(&folder).join(evidence)).unwrap();

@@ -3,9 +3,9 @@ use crate::scenario::Harness;
 use crate::sketch_modify_ui::{Mod, candidate};
 use crate::viewport::Hit;
 use serde_json::{Value, json};
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::{Vec2, Vec3};
+use orbe_engine::Sel;
+use orbe_engine::geom::prelude::*;
 
 fn step(h: &mut Harness, value: Value) {
     h.step(&value).unwrap();
@@ -115,7 +115,7 @@ fn sketch_dialog_offset_precise_distance_flip_and_editable_dimension() {
     let state = h.app.session.world_state().unwrap();
     let sk = &state.sketch(1).unwrap().sketch;
     assert_eq!(sk.offsets[0].distance, -3.0);
-    assert!(sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::OffsetDistance { .. })));
+    assert!(sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::OffsetDistance { .. })));
 }
 
 #[test]
@@ -165,7 +165,7 @@ fn sketch_modify_inputs_refuse_other_sketches_without_changing_hole_points() {
         h.app.start(command);
         let d = h.app.dialog.as_ref().unwrap();
         assert!(candidate(d, &h.app.session, &Hit::SketchCurve { sketch: 2, id: "l1".into(), straight: true, point: Vec3::ZERO }).is_none());
-        assert!(candidate(d, &h.app.session, &Hit::SketchPoint { sketch: 2, id: "p1".into(), at: solidcore_record::Vec2::ZERO }).is_none());
+        assert!(candidate(d, &h.app.session, &Hit::SketchPoint { sketch: 2, id: "p1".into(), at: orbecore_record::Vec2::ZERO }).is_none());
         if command != "sketch.offset" {
             assert!(d.inputs[0].accept & crate::selection::SKETCH_POINTS != 0);
             assert_eq!(d.inputs[0].accept & crate::selection::POINTS, 0);
@@ -173,7 +173,7 @@ fn sketch_modify_inputs_refuse_other_sketches_without_changing_hole_points() {
     }
     let input = crate::selection::SelInput::new("Hole points", crate::selection::POINTS, true);
     assert_eq!(
-        input.accepts(&Hit::SketchPoint { sketch: 2, id: "p1".into(), at: solidcore_record::Vec2::ZERO }, None, |_, _| false),
+        input.accepts(&Hit::SketchPoint { sketch: 2, id: "p1".into(), at: orbecore_record::Vec2::ZERO }, None, |_, _| false),
         Some(Sel::SketchPoint { id: "2:p1".into() })
     );
     h.app.start("sketch.pattern.circular");
@@ -193,7 +193,7 @@ fn sketch_preselected_points_toggle_once_and_empty_shift_box_keeps_reference() {
     let d = h.app.dialog.as_mut().unwrap();
     assert_eq!(d.inputs[0].items, vec![Sel::SketchPoint { id: point.clone() }]);
     d.active = 0;
-    let selected = candidate(d, &h.app.session, &Hit::SketchPoint { sketch: 1, id: point, at: solidcore_record::Vec2::ZERO }).unwrap();
+    let selected = candidate(d, &h.app.session, &Hit::SketchPoint { sketch: 1, id: point, at: orbecore_record::Vec2::ZERO }).unwrap();
     d.pick(&h.app.session, selected);
     assert!(d.inputs[0].items.is_empty(), "clicking a preselection removes it instead of duplicating it");
     d.active = 1;
@@ -217,7 +217,7 @@ fn sketch_modify_previews_use_the_active_occurrences_world_placement() {
         .run("occurrence.move", json!({"occurrence":part["occurrence"],"translate":[100,30,20],"axis":[0,0,1],"angle":"35 deg","capture":false}))
         .unwrap();
     let original = h.app.session.doc.to_json();
-    let colors = crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get());
+    let colors = crate::preview::Colors::from_tokens(&orbe_theme::Tokens::get());
     for (command, params) in [
         ("sketch.mirror", json!({"entities":["l1"],"line":"l2"})),
         ("sketch.pattern.rectangular", json!({"entities":["l1"],"count":3,"spacing":10})),
@@ -286,7 +286,7 @@ fn tracking_fixture() -> Harness {
 
 #[test]
 fn centre_and_midpoint_tracking_is_visual_in_idle_and_drawing_modes() {
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     let mut h = tracking_fixture();
     let before = h.app.session.doc.to_json();
     let undo = h.app.session.undo.len();
@@ -313,7 +313,7 @@ fn centre_and_midpoint_tracking_is_visual_in_idle_and_drawing_modes() {
 /// midpoint does; idle hovering and the preference turned off keep the old centre/MID-only guides.
 #[test]
 fn a_corner_starts_a_guide_while_drawing_unless_turned_off() {
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     let mut h = tracking_fixture();
     assert!(h.app.preferences.sketch_tracking_points, "on by default");
     let before = h.app.session.doc.to_json();
@@ -342,7 +342,7 @@ fn a_corner_starts_a_guide_while_drawing_unless_turned_off() {
 
 #[test]
 fn a_rectangle_snaps_to_an_infinite_line_crossing() {
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     let mut h = Harness::new();
     h.app.preferences.look_at_anim = false;
     for (command, params) in [
@@ -367,7 +367,7 @@ fn a_rectangle_snaps_to_an_infinite_line_crossing() {
 
 #[test]
 fn two_recent_midpoints_snap_where_their_guides_meet() {
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     let mut h = tracking_fixture();
     // Grid snap at this zoom already rounds a nearby cursor onto the origin. Snap off leaves
     // the cursor where it is, so only the remembered crossing can pull it to (0, 0).
@@ -485,10 +485,10 @@ fn lining_up_fixture(points: &[(&str, Value)]) -> Harness {
 /// The active sketch's point at `at`, and the points level (`Horizontal`) or plumb (`Vertical`)
 /// constraints tie it to.
 fn point_and_alignments(h: &Harness, at: [f64; 2]) -> Option<(String, Vec<(&'static str, String)>)> {
-    use solidcraft_engine::sketch::ConstraintKind::{HorizontalPoints, VerticalPoints};
+    use orbe_engine::sketch::ConstraintKind::{HorizontalPoints, VerticalPoints};
     let st = crate::open_meshing::session_world(&h.app.session);
     let sk = &st.sketch(h.app.session.active_sketch?)?.sketch;
-    let at = solidcore_record::Vec2::new(at[0], at[1]);
+    let at = orbecore_record::Vec2::new(at[0], at[1]);
     let i = sk.points.iter().position(|p| p.pos.dist(at) < 1e-9)?;
     let id = |k: usize| sk.points.get(k).map(|p| p.id.clone()).unwrap_or_default();
     let tied = sk
@@ -506,7 +506,7 @@ fn point_and_alignments(h: &Harness, at: [f64; 2]) -> Option<(String, Vec<(&'sta
 #[test]
 fn line_up_takes_the_nearest_point_on_each_axis_on_its_own() {
     use crate::sketch_tools::{Lined, line_up};
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     let points = [(Some("a".to_string()), Vec2::new(0.0, 10.4)), (Some("b".to_string()), Vec2::new(50.3, -30.0)), (None, Vec2::new(5.0, 10.2))];
     let (level, plumb) = line_up(&points, Vec2::new(50.0, 10.0), 0.5);
     assert_eq!(level, Some(Lined { id: None, at: Vec2::new(5.0, 10.2), horizontal: true }), "the nearer of the two level points");
@@ -555,7 +555,7 @@ fn a_rectangle_corner_lines_up_with_two_points_at_once_and_keeps_both() {
 /// preference off, the guide only places the point, as before.
 #[test]
 fn a_point_on_a_midpoint_guide_stays_lined_up_with_the_midpoint() {
-    use solidcraft_engine::sketch::ConstraintKind::{Midpoint, VerticalPoints};
+    use orbe_engine::sketch::ConstraintKind::{Midpoint, VerticalPoints};
     for aligning in [true, false] {
         let mut h = lining_up_fixture(&[("sketch.line", json!({"points":[[10.37,5.21],[30.37,5.21]],"infer":false}))]);
         h.app.preferences.sketch_align_points = aligning;
@@ -597,7 +597,7 @@ fn a_point_on_a_midpoint_guide_stays_lined_up_with_the_midpoint() {
 /// the point, as before.
 #[test]
 fn a_point_where_two_midpoint_guides_cross_stays_lined_up_with_both() {
-    use solidcraft_engine::sketch::ConstraintKind::Midpoint;
+    use orbe_engine::sketch::ConstraintKind::Midpoint;
     for (aligning, crossing) in [(true, true), (true, false), (false, true)] {
         let mut h = lining_up_fixture(&[
             ("sketch.rectangle.two_point", json!({"p0":[20,10],"p1":[100,50]})),
@@ -633,7 +633,7 @@ fn a_point_where_two_midpoint_guides_cross_stays_lined_up_with_both() {
             let (i, pos) = at(other).expect("the tied point is in the sketch");
             assert!(midpoint(i), "{case}: {kind} ties to an edge's midpoint");
             let expected = if *kind == "Vertical" { [60.0, 50.0] } else { [100.0, 30.0] };
-            assert!(pos.dist(solidcore_record::Vec2::new(expected[0], expected[1])) < 1e-6, "{case}: {kind} to {pos:?}");
+            assert!(pos.dist(orbecore_record::Vec2::new(expected[0], expected[1])) < 1e-6, "{case}: {kind} to {pos:?}");
         }
         drop(st);
         assert_eq!(h.app.session.undo.len(), undo + 1, "{case}: the constraints are in the point's undo step");
@@ -657,7 +657,7 @@ fn a_horizontal_line_ends_plumb_with_a_point_above_and_keeps_both() {
     let st = crate::open_meshing::session_world(&h.app.session);
     let sk = &st.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
     assert!(
-        sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Horizontal { .. })),
+        sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Horizontal { .. })),
         "the line stays horizontal"
     );
 }
@@ -667,13 +667,13 @@ fn a_horizontal_line_ends_plumb_with_a_point_above_and_keeps_both() {
 /// the user can see, so a point placed on an intersection landed beside it.
 #[test]
 fn a_point_near_a_visible_grid_intersection_snaps_to_it_7114() {
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     let mut h = Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     h.settle();
     h.step(&json!({"start":"sketch.point"})).unwrap();
     // The drawn grid's own spacing, and a crossing of its lines.
-    let minor = solidcraft_engine::view::grid_step(h.app.cam.half_height()).0;
+    let minor = orbe_engine::view::grid_step(h.app.cam.half_height()).0;
     let at = Vec2::new(minor * 4.0, minor * 4.0);
     // A little off that crossing: on the hidden finer lattice the point would land beside it,
     // on the grid the user can see it lands on it.
@@ -700,7 +700,7 @@ fn holed_box_sketch() -> Harness {
     h
 }
 
-fn sketch_points(h: &Harness) -> Vec<solidcore_record::Vec2> {
+fn sketch_points(h: &Harness) -> Vec<orbecore_record::Vec2> {
     let st = h.app.session.world_state().unwrap();
     st.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch.points.iter().map(|p| p.pos).collect()
 }
@@ -710,7 +710,7 @@ fn sketch_points(h: &Harness) -> Vec<solidcore_record::Vec2> {
 /// off the click stays where it is.
 #[test]
 fn sketch_point_snaps_to_a_model_holes_woken_centre() {
-    let centre = solidcore_record::Vec2::new(15.0, 20.0);
+    let centre = orbecore_record::Vec2::new(15.0, 20.0);
     for on in [true, false] {
         let mut h = holed_box_sketch();
         h.call("ui.prefs", json!({"snap_points": on}));
@@ -761,7 +761,7 @@ fn drawn_rectangle(cmd: &str, a: [f64; 2], b: [f64; 2], square: bool, preference
             hi = Vec2::new(hi.x.max(p.x), hi.y.max(p.y));
         }
     }
-    let equal = sketch.constraints.iter().any(|k| matches!(k.kind, solidcraft_engine::sketch::ConstraintKind::Equal { .. }));
+    let equal = sketch.constraints.iter().any(|k| matches!(k.kind, orbe_engine::sketch::ConstraintKind::Equal { .. }));
     ((hi.x - lo.x, hi.y - lo.y), equal)
 }
 
@@ -803,7 +803,7 @@ fn typed_sizes_win_over_shift_and_leave_no_failed_equal() {
     let sketch = &world.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
     assert!(sketch.curves.len() >= 7, "the 10 x 25 rectangle was drawn");
     assert!(
-        !sketch.constraints.iter().any(|k| matches!(k.kind, solidcraft_engine::sketch::ConstraintKind::Equal { .. })),
+        !sketch.constraints.iter().any(|k| matches!(k.kind, orbe_engine::sketch::ConstraintKind::Equal { .. })),
         "the typed sizes define it, no Equal beside them"
     );
 }

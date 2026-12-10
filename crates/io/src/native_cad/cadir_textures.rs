@@ -21,7 +21,7 @@ use cadmpeg_ir::assets::{Asset, AssetContent, AssetData, AssetId};
 use cadmpeg_ir::scalar::{Angle, FiniteReal, Length};
 use cadmpeg_ir::tessellation::{TextureCoordinateAddressing, TextureCoordinates};
 use cadmpeg_ir::units::FinitePoint2;
-use solidcraft_doc::{Mat, apply_point, apply_vector};
+use orbe_doc::{Mat, apply_point, apply_vector};
 
 use crate::SurfacePlan;
 
@@ -30,12 +30,12 @@ const COORDINATES: &str = "st";
 
 /// The texture coordinates of `positions` (in the frame `to_mesh` takes the body's definition
 /// frame to) under `plan`'s projection; `None` when the projection or a point is not finite.
-pub(super) fn coordinates(positions: &[solidcore_record::Vec3], plan: &SurfacePlan, to_mesh: &Mat) -> Option<TextureCoordinates> {
-    let v3 = |a: [f64; 3]| solidcore_record::Vec3::new(a[0], a[1], a[2]);
+pub(super) fn coordinates(positions: &[orbecore_record::Vec3], plan: &SurfacePlan, to_mesh: &Mat) -> Option<TextureCoordinates> {
+    let v3 = |a: [f64; 3]| orbecore_record::Vec3::new(a[0], a[1], a[2]);
     let origin = apply_point(to_mesh, v3(plan.origin));
     let (u, v) = (apply_vector(to_mesh, v3(plan.u)), apply_vector(to_mesh, v3(plan.v)));
     // The projection's own layout maths, written out: no model decision is made here.
-    let dot = |a: solidcore_record::Vec3, b: solidcore_record::Vec3| a.x * b.x + a.y * b.y + a.z * b.z;
+    let dot = |a: orbecore_record::Vec3, b: orbecore_record::Vec3| a.x * b.x + a.y * b.y + a.z * b.z;
     let (uu, vv) = (dot(u, u), dot(v, v));
     if !(uu > 0.0 && vv > 0.0 && uu.is_finite() && vv.is_finite()) {
         return None;
@@ -71,7 +71,7 @@ impl Assets {
         } else {
             return None;
         };
-        let id = AssetId::try_from(format!("solidcraft:design:texture#{}", map.sha256)).ok()?;
+        let id = AssetId::try_from(format!("orbe:design:texture#{}", map.sha256)).ok()?;
         let content = AssetContent::Embedded { data: AssetData::new(map.bytes.to_vec())? };
         let asset = Asset::try_new(id.clone(), Some(format!("{}.{extension}", map.sha256)), Some(media.into()), content, None).ok()?;
         assets.push(asset);
@@ -149,7 +149,7 @@ const DECAL_LIFT_MM: f64 = 0.2;
 /// whichever way the face does) and its texture coordinates (the image's bottom-left at (0, 0),
 /// its top-right at (1, 1)). `None` when the corners give no plane.
 pub(super) fn decal_quad(corners: [[f64; 3]; 4]) -> Option<(Vec<[f64; 3]>, Vec<[f64; 3]>, Vec<[u32; 3]>, TextureCoordinates)> {
-    let (normal, front, back) = solidcraft_kernel::affine::offset_quad(corners, DECAL_LIFT_MM)?;
+    let (normal, front, back) = orbe_kernel::affine::offset_quad(corners, DECAL_LIFT_MM)?;
     let points: Vec<[f64; 3]> = front.into_iter().chain(back).collect();
     let flipped = normal.map(|x| -x);
     let normals: Vec<[f64; 3]> = std::iter::repeat_n(normal, 4).chain(std::iter::repeat_n(flipped, 4)).collect();
@@ -253,7 +253,7 @@ pub(super) fn same(a: &SurfacePlan, b: &SurfacePlan, glass: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
 
     fn plan(flip_v: bool) -> SurfacePlan {
         SurfacePlan {
@@ -282,7 +282,7 @@ mod tests {
     fn coordinates_follow_the_projection() {
         let points = [Vec3::new(10.0, 0.0, 0.0), Vec3::new(30.0, 7.0, 2.5)];
         let st = |flip: bool| -> Vec<[f64; 2]> {
-            coordinates(&points, &plan(flip), &solidcraft_doc::IDENTITY).unwrap().values.iter().map(|p| [p.get().u, p.get().v]).collect()
+            coordinates(&points, &plan(flip), &orbe_doc::IDENTITY).unwrap().values.iter().map(|p| [p.get().u, p.get().v]).collect()
         };
         assert_eq!(st(true), [[0.0, 0.0], [1.0, 0.5]]);
         assert_eq!(st(false), [[0.0, 0.0], [1.0, -0.5]]);
@@ -291,7 +291,7 @@ mod tests {
     /// Moving the body moves the projection with it: the definition frame taken 100 mm along x.
     #[test]
     fn coordinates_follow_the_body_frame() {
-        let mut moved = solidcraft_doc::IDENTITY;
+        let mut moved = orbe_doc::IDENTITY;
         moved[3][0] = 100.0;
         let points = [Vec3::new(130.0, 0.0, 2.5)];
         let got = coordinates(&points, &plan(true), &moved).unwrap();

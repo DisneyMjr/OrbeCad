@@ -44,7 +44,7 @@ impl crate::Ahead {
         }
         let (Some(alone), Some(joined)) = (with_operation(cmds, "new"), with_operation(cmds, "join")) else { return (None, None) };
         let Ok(tools) = s.preview(&alone) else { return (None, None) };
-        let tools: Vec<&solidcraft_doc::ModelBody> = tools.after.bodies.iter().filter(|b| tools.before.body(&b.name).is_none()).collect();
+        let tools: Vec<&orbe_doc::ModelBody> = tools.after.bodies.iter().filter(|b| tools.before.body(&b.name).is_none()).collect();
         // Every body the Join could take part in (its scope is narrower): none touched, none joined.
         let named: Vec<String> = joined
             .iter()
@@ -53,7 +53,7 @@ impl crate::Ahead {
                 crate::params::string_list_or_default(p, "targets").into_iter().chain(crate::params::string_list_or_default(p, "participants"))
             })
             .collect();
-        let candidates: Vec<&solidcraft_doc::ModelBody> = before
+        let candidates: Vec<&orbe_doc::ModelBody> = before
             .bodies
             .iter()
             .filter(|b| named.is_empty() || named.iter().any(|n| n == "*" || *n == b.name))
@@ -65,7 +65,7 @@ impl crate::Ahead {
         let Ok((after, _)) = s.preview_in_place(&joined, None) else { return (None, None) };
         let state = after.model.state();
         // A Join with nothing to join makes a new body.
-        if state.bodies.iter().any(|b| before.body(&b.name).is_none()) || !solidcraft_doc::join_pieces_added(&before, &state).is_empty() {
+        if state.bodies.iter().any(|b| before.body(&b.name).is_none()) || !orbe_doc::join_pieces_added(&before, &state).is_empty() {
             return (Some(Addition::Apart), None);
         }
         if inside && adds_nothing(&before, &state, &tools) {
@@ -80,8 +80,8 @@ impl crate::Ahead {
 
 /// Whether the Join from `before` to `after` added (next to) no volume: its material lies inside
 /// the bodies.
-fn adds_nothing(before: &solidcraft_doc::ModelState, after: &solidcraft_doc::ModelState, tools: &[&solidcraft_doc::ModelBody]) -> bool {
-    let vol = |b: &solidcraft_doc::ModelBody| b.body.volume_at(0.0).unwrap_or(0.0);
+fn adds_nothing(before: &orbe_doc::ModelState, after: &orbe_doc::ModelState, tools: &[&orbe_doc::ModelBody]) -> bool {
+    let vol = |b: &orbe_doc::ModelBody| b.body.volume_at(0.0).unwrap_or(0.0);
     let (mut had, mut have) = (0.0, 0.0);
     for was in &before.bodies {
         match after.body(&was.name) {

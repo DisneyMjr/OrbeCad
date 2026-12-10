@@ -3,7 +3,7 @@
 //! state; what is kept here is only what a name stands for.
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 /// Longest name a saved section may have (characters).
 pub const MAX_SAVED_SECTION_NAME_CHARS: usize = 128;

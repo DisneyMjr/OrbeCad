@@ -1,11 +1,11 @@
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-use solidcore_record::{Loop2, Region2, Seg2, Vec2};
-use solidcraft_doc::canvas::base64_decode;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::paper::{Clip, Dashes, Group, Item, NoPictures, ObjectKind, Picture, Pictures, Scene};
-use solidcraft_geom::pixel_grid::GridWindow;
+use orbecore_record::{Loop2, Region2, Seg2, Vec2};
+use orbe_doc::canvas::base64_decode;
+use orbe_geom::Aabb2;
+use orbe_geom::paper::{Clip, Dashes, Group, Item, NoPictures, ObjectKind, Picture, Pictures, Scene};
+use orbe_geom::pixel_grid::GridWindow;
 
 use super::*;
 use crate::paper::png::tests::{Image, Provider, read};
@@ -98,7 +98,7 @@ fn cubics_and_parabolas_are_written_and_other_curves_as_cubics() {
     assert_eq!(first_d(&sheet(vec![stroke(vec![cubic], false, 0.25)])), "M0 297C10 277 30 277 40 297");
     let parabola = Seg2::Conic { a: p(0.0, 0.0), apex: p(10.0, 10.0), b: p(20.0, 0.0), w: 1.0 };
     assert_eq!(first_d(&sheet(vec![stroke(vec![parabola], false, 0.25)])), "M0 297Q10 287 20 297");
-    let mut controls = [p(0.0, 0.0); solidcore_record::MAX_BEZIER_CTRL];
+    let mut controls = [p(0.0, 0.0); orbecore_record::MAX_BEZIER_CTRL];
     controls[..5].copy_from_slice(&[p(0.0, 0.0), p(5.0, 10.0), p(10.0, 0.0), p(15.0, 10.0), p(20.0, 0.0)]);
     let quartic = Seg2::Bezier { n: 4, p: controls };
     for curve in [0.5, 2.0].map(|w| Seg2::Conic { a: p(0.0, 0.0), apex: p(10.0, 10.0), b: p(20.0, 0.0), w }).into_iter().chain([quartic]) {
@@ -172,7 +172,7 @@ fn the_svg_reader_reads_it_back() {
 /// Text is its glyph outlines, one path a run, filled black with SVG's default nonzero rule.
 #[test]
 fn text_is_its_outlines_filled_black_nonzero() {
-    use solidcraft_geom::paper::text::{Cluster, Embed, Font, FontFlags, FontGlyph, FontMetrics, PlacedGlyph, TextRun};
+    use orbe_geom::paper::text::{Cluster, Embed, Font, FontFlags, FontGlyph, FontMetrics, PlacedGlyph, TextRun};
     let metrics = FontMetrics {
         ascent: 900,
         descent: -200,
@@ -220,7 +220,7 @@ fn text_is_its_outlines_filled_black_nonzero() {
 /// path holding a closed loop for each of its glyph loops.
 #[test]
 fn symbols_and_a_right_to_left_line_are_written() {
-    use solidcraft_sketch::{TextStyle, paper_text};
+    use orbe_sketch::{TextStyle, paper_text};
     for line in ["Ø12 ±0.1 30°", "קו 12"] {
         let (runs, fonts) = paper_text(line, None, "", p(20.0, 30.0), 3.5, 0.0, &TextStyle::default()).unwrap().unwrap();
         let loops: usize = runs.iter().map(|r| r.outlines(&fonts[0]).count()).sum();
@@ -550,7 +550,7 @@ fn a_dashed_stroke_has_its_dasharray_and_offset() {
 
 #[test]
 fn weld_identification_keeps_the_shared_svg_dash_pattern() {
-    use solidcraft_geom::weld::{Convention, IdentificationLine, Kind, Style, Weld, WeldSide};
+    use orbe_geom::weld::{Convention, IdentificationLine, Kind, Style, Weld, WeldSide};
     let weld = Weld {
         arrow_side: Some(WeldSide { kind: Kind::Fillet, size: None, length_mm: None, intermittent: None, contour: None }),
         other_side: None,

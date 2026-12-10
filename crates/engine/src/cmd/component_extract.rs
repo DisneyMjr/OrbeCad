@@ -12,13 +12,13 @@
 //! on it. Anything else that crosses the component's boundary (a feature outside that uses its
 //! sketches, bodies moved out, a joint to one of its subcomponents) is refused.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::{DesignLink, Document, FeatureKind, ModelBody, ModelState};
+use orbecore_record::Vec3;
+use orbe_doc::{DesignLink, Document, FeatureKind, ModelBody, ModelState};
 
 use super::{
     absolute, component_key, file_sha256, inherit_properties, link_mesh_feature, link_refused, link_target, reply, resolve, session_bodies, stored,
@@ -41,16 +41,16 @@ fn local_path(path: &mut Vec<u64>, own: &BTreeSet<u64>) {
 /// kernel cannot measure (such as a piece of a body whose region integrates to no volume) is
 /// compared by its exact box and its face and edge counts instead.
 enum Shape {
-    Measured(solidcraft_kernel::MassMeasure),
-    Unmeasured { bbox: solidcraft_geom::Aabb3, faces: usize, edges: usize },
+    Measured(orbe_kernel::MassMeasure),
+    Unmeasured { bbox: orbe_geom::Aabb3, faces: usize, edges: usize },
 }
 
 impl Shape {
-    fn of(b: &solidcraft_kernel::Body) -> Result<Shape> {
-        Shape::from_measure(b, solidcraft_kernel::measure_mass(b))
+    fn of(b: &orbe_kernel::Body) -> Result<Shape> {
+        Shape::from_measure(b, orbe_kernel::measure_mass(b))
     }
 
-    fn from_measure(b: &solidcraft_kernel::Body, measured: solidcraft_kernel::Result<solidcraft_kernel::MassMeasure>) -> Result<Shape> {
+    fn from_measure(b: &orbe_kernel::Body, measured: orbe_kernel::Result<orbe_kernel::MassMeasure>) -> Result<Shape> {
         Ok(match measured {
             Ok(m) => Shape::Measured(m),
             Err(_) => Shape::Unmeasured { bbox: b.exact_bounds()?, faces: b.face_count(), edges: b.edge_count() },
@@ -60,7 +60,7 @@ impl Shape {
     /// Whether two solids are the same, within what a STEP round trip changes in the measure
     /// of a curved face (a cylinder's volume by about 1e-5).
     fn matches(&self, other: &Shape) -> bool {
-        let same_box = |a: &solidcraft_geom::Aabb3, b: &solidcraft_geom::Aabb3| {
+        let same_box = |a: &orbe_geom::Aabb3, b: &orbe_geom::Aabb3| {
             let tolerance = 1e-4 * (1.0 + (a.max - a.min).len());
             (a.min.dist(b.min) <= tolerance && a.max.dist(b.max) <= tolerance).then_some(tolerance)
         };
@@ -79,22 +79,22 @@ impl Shape {
 }
 
 /// Whether two solids measure the same (see [`Shape::matches`]).
-fn same_solid(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> Result<bool> {
+fn same_solid(a: &orbe_kernel::Body, b: &orbe_kernel::Body) -> Result<bool> {
     Ok(Shape::of(a)?.matches(&Shape::of(b)?))
 }
 
 /// Whether two B-rep bodies hold equal records: a body built again from the same inputs, which
 /// costs a comparison rather than two integrations of its faces.
-fn same_record(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> bool {
+fn same_record(a: &orbe_kernel::Body, b: &orbe_kernel::Body) -> bool {
     !a.is_mesh() && !b.is_mesh() && a.record() == b.record()
 }
 
 /// Whether two bodies are the same solid, each moved by its offset.
-fn same_shape(a: &ModelBody, a_offset: &solidcraft_doc::Mat, b: &ModelBody, b_offset: &solidcraft_doc::Mat) -> Result<bool> {
+fn same_shape(a: &ModelBody, a_offset: &orbe_doc::Mat, b: &ModelBody, b_offset: &orbe_doc::Mat) -> Result<bool> {
     if a.body.same(&b.body) && a_offset == b_offset {
         return Ok(true);
     }
-    same_solid(&solidcraft_kernel::transform_matrix(&a.body, *a_offset)?, &solidcraft_kernel::transform_matrix(&b.body, *b_offset)?)
+    same_solid(&orbe_kernel::transform_matrix(&a.body, *a_offset)?, &orbe_kernel::transform_matrix(&b.body, *b_offset)?)
 }
 
 /// Whether `a` and `b` are the same solids, whatever they are called.
@@ -147,7 +147,7 @@ fn unmatched(a: &[&ModelBody], b: &[&ModelBody]) -> Result<Option<String>> {
 
 /// Remove the parameters nothing in `doc` uses any more, directly or through other parameters.
 fn prune_params(doc: &mut Document) {
-    use solidcraft_doc::expr::references;
+    use orbe_doc::expr::references;
     while !doc.params.is_empty() {
         let mut used: BTreeSet<String> = BTreeSet::new();
         for f in &doc.features {
@@ -186,7 +186,7 @@ fn keep_component_looks(doc: &mut Document, owners: &BTreeMap<String, u64>, comp
 
 /// What the bodies `new` call the face or edge that `old` calls `name`, found where it is.
 fn renamed(old: &ModelState, new: &[&ModelBody], name: &str, near: Vec3) -> Option<String> {
-    use solidcraft_doc::{appearance::face_index_at, naming};
+    use orbe_doc::{appearance::face_index_at, naming};
     if let Some(p) = naming::point_on_face(old, name, near) {
         return new.iter().find_map(|b| face_index_at(b, p).and_then(|i| naming::face_names(b).get(i).cloned()));
     }
@@ -197,7 +197,7 @@ fn renamed(old: &ModelState, new: &[&ModelBody], name: &str, near: Vec3) -> Opti
 /// Joints on the placements `own` name faces of features that are gone: give them the names of
 /// the same faces of the linked bodies (Import feature `import`).
 pub(super) fn rename_joint_faces(s: &mut Session, old: &ModelState, import: u64, own: &BTreeSet<u64>) {
-    use solidcraft_doc::joints::{Coupling, JointOrigin, Size, Snap, cam::CamProfile};
+    use orbe_doc::joints::{Coupling, JointOrigin, Size, Snap, cam::CamProfile};
     let state = s.model.state();
     let linked: Vec<&ModelBody> = state.bodies.iter().filter(|b| b.feature == import).collect();
     let rename = |name: &mut String, near: Vec3| {
@@ -301,7 +301,7 @@ fn history_from_outside(
     cmd: &str,
 ) -> Result<BTreeSet<u64>> {
     let empty = ModelState::default();
-    let mut steps: Vec<(&solidcraft_doc::Feature, BTreeSet<String>)> = Vec::new();
+    let mut steps: Vec<(&orbe_doc::Feature, BTreeSet<String>)> = Vec::new();
     let mut before: &ModelState = &empty;
     for f in &s.doc.features {
         let Some(r) = s.model.result(f.id) else { continue };
@@ -555,7 +555,7 @@ fn part_design(s: &Session, sc: &Scope, stem: &str, cmd: &str) -> Result<(Sessio
     if built.bodies.len() != bodies.len() {
         return Err(bad(cmd, format!("{name} builds {} bodies on its own instead of {}", built.bodies.len(), bodies.len())));
     }
-    let identity = solidcraft_doc::IDENTITY;
+    let identity = orbe_doc::IDENTITY;
     for b in bodies {
         let (Some(was), Some(now)) = (state.body(b), built.body(b)) else {
             return Err(bad(cmd, format!("{name} does not build body {b} on its own")));
@@ -620,14 +620,14 @@ fn clear_history(s: &mut Session, sc: &Scope) {
 /// The design as it was before a swap, to check the swap against.
 struct Before {
     world: std::sync::Arc<ModelState>,
-    placements: BTreeMap<u64, solidcraft_doc::Mat>,
+    placements: BTreeMap<u64, orbe_doc::Mat>,
     errors: BTreeMap<u64, bool>,
     joint_errors: BTreeSet<String>,
 }
 
 impl Before {
     fn take(s: &Session) -> Result<Before> {
-        let sol = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+        let sol = orbe_doc::joints::solve(&s.doc, &s.model.state());
         Ok(Before {
             world: s.world_state()?,
             placements: s.doc.occurrences.iter().map(|o| (o.id, o.transform)).collect(),
@@ -655,7 +655,7 @@ impl Before {
                 o.transform = *t;
             }
         }
-        let world = if moved.is_empty() { s.world_state()? } else { std::sync::Arc::new(solidcraft_doc::world_state(&placed, &s.model.state())?) };
+        let world = if moved.is_empty() { s.world_state()? } else { std::sync::Arc::new(orbe_doc::world_state(&placed, &s.model.state())?) };
         let (was, now): (Vec<&ModelBody>, Vec<&ModelBody>) = (self.world.bodies.iter().collect(), world.bodies.iter().collect());
         if let Some(what) = unmatched(&was, &now)? {
             return Err(bad(cmd, format!("{what} would look different without the history of {name}")));
@@ -664,7 +664,7 @@ impl Before {
         if !moved.is_empty() {
             warnings.push(format!("the joints now place {}: nothing in their chain is grounded", moved.join(", ")));
         }
-        let sol = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+        let sol = orbe_doc::joints::solve(&s.doc, &s.model.state());
         warnings.extend(
             sol.errors
                 .iter()
@@ -690,7 +690,7 @@ fn copies_of(s: &Session, linked: u64) -> Result<Vec<u64>> {
     let Some(link) = s.doc.links.get(&linked) else { return Ok(Vec::new()) };
     let state = s.model.state();
     let reference = linked_bodies(s, &state, linked, link);
-    let volume = |bodies: &[&ModelBody]| bodies.iter().filter_map(|b| solidcraft_kernel::measure(&b.body).ok()).map(|m| m.volume).sum::<f64>();
+    let volume = |bodies: &[&ModelBody]| bodies.iter().filter_map(|b| orbe_kernel::measure(&b.body).ok()).map(|m| m.volume).sum::<f64>();
     let expected = volume(&reference);
     let mut out = Vec::new();
     for c in &s.doc.components {
@@ -747,7 +747,7 @@ pub(super) fn extract(s: &mut Session, p: &Value) -> Result<Value> {
     let sc = scope(s, comp, CMD)?;
     let given = str_(p, "path").filter(|x| !x.trim().is_empty() && x.len() < 4096).ok_or_else(|| bad(CMD, "`path` is required"))?;
     let file = absolute(Path::new(given));
-    if !solidcraft_io::is_design_container_path(&file) {
+    if !orbe_io::is_design_container_path(&file) {
         return Err(bad(CMD, "the new design must be a .sc file"));
     }
     if s.path.as_deref().is_some_and(|own| absolute(Path::new(own)) == file) {
@@ -932,7 +932,7 @@ mod tests {
     }
 
     fn folder(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("solidcraft-extract-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-extract-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -943,7 +943,7 @@ mod tests {
             .unwrap()
             .bodies
             .iter()
-            .map(|b| (b.name.clone(), (solidcraft_kernel::measure(&b.body).unwrap().volume * 1000.0).round() as i64))
+            .map(|b| (b.name.clone(), (orbe_kernel::measure(&b.body).unwrap().volume * 1000.0).round() as i64))
             .collect()
     }
 
@@ -953,7 +953,7 @@ mod tests {
             .bodies
             .iter()
             .map(|b| {
-                let c = solidcraft_kernel::measure(&b.body).unwrap().centroid;
+                let c = orbe_kernel::measure(&b.body).unwrap().centroid;
                 (b.name.clone(), [c.x, c.y, c.z].map(|v| (v * 1000.0).round() as i64))
             })
             .collect()
@@ -968,7 +968,7 @@ mod tests {
             .bodies
             .iter()
             .map(|b| {
-                let m = solidcraft_kernel::measure(&b.body).unwrap();
+                let m = orbe_kernel::measure(&b.body).unwrap();
                 let c = [m.centroid.x, m.centroid.y, m.centroid.z].map(|v| (v * 100.0).round() as i64);
                 [m.volume.round() as i64, c[0], c[1], c[2]]
             })
@@ -1008,17 +1008,17 @@ mod tests {
         let dir = folder("basic");
         let (mut s, plate, other) = assembly();
         run(&mut s, "timeline.group", json!({"name":"Internal joints", "joints":["PinHold"]}));
-        run(&mut s, "file.save", json!({"path": dir.join("asm.solidcraft")}));
+        run(&mut s, "file.save", json!({"path": dir.join("asm.orbe")}));
         let (vol, cen) = (volumes(&s), centroids(&s));
         let other_features: Vec<u64> = s.doc.features.iter().filter(|f| f.component == other).map(|f| f.id).collect();
-        let file = dir.join("parts").join("plate.solidcraft");
+        let file = dir.join("parts").join("plate.orbe");
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         let out = run(&mut s, "component.extract", json!({"component": "Plate", "path": file}));
-        assert_eq!(out["path"], "parts/plate.solidcraft", "{out}");
+        assert_eq!(out["path"], "parts/plate.orbe", "{out}");
         assert_eq!(out["copies"], json!([]), "{out}");
 
         // This design: Plate holds one linked Import feature, its subcomponent and joint are gone
-        let plate_features: Vec<&solidcraft_doc::Feature> = s.doc.features.iter().filter(|f| f.component == plate).collect();
+        let plate_features: Vec<&orbe_doc::Feature> = s.doc.features.iter().filter(|f| f.component == plate).collect();
         assert_eq!(plate_features.len(), 1);
         assert!(matches!(plate_features[0].kind, FeatureKind::Import { .. }));
         assert_eq!(s.doc.links.get(&plate).map(|l| l.feature), Some(plate_features[0].id));
@@ -1071,7 +1071,7 @@ mod tests {
     fn extract_refuses_what_it_cannot_move_and_changes_nothing() {
         let dir = folder("refuse");
         let (mut s, plate, other) = assembly();
-        let file = dir.join("plate.solidcraft");
+        let file = dir.join("plate.orbe");
         let refuse = |s: &mut Session, p: Value, why: &str| {
             let before = serde_json::to_value(&*s.doc).unwrap();
             let err = s.execute("component.extract", &p).unwrap_err().to_string();
@@ -1130,12 +1130,12 @@ mod tests {
         let other_occ = s.doc.occurrence_of(other).map(|o| o.id).unwrap();
         let top = {
             let w = s.world_state().unwrap();
-            let m = solidcraft_kernel::measure(&w.body("PlateBody").unwrap().body).unwrap();
+            let m = orbe_kernel::measure(&w.body("PlateBody").unwrap().body).unwrap();
             [(m.bbox.min.x + m.bbox.max.x) / 2.0, (m.bbox.min.y + m.bbox.max.y) / 2.0, m.bbox.max.z]
         };
         let bottom = {
             let w = s.world_state().unwrap();
-            let m = solidcraft_kernel::measure(&w.body("OtherBody").unwrap().body).unwrap();
+            let m = orbe_kernel::measure(&w.body("OtherBody").unwrap().body).unwrap();
             [(m.bbox.min.x + m.bbox.max.x) / 2.0, (m.bbox.min.y + m.bbox.max.y) / 2.0, m.bbox.min.z]
         };
         run(
@@ -1144,7 +1144,7 @@ mod tests {
             json!({"name": "Stack", "type": "rigid", "a": {"occurrence": plate_occ, "face": top}, "b": {"occurrence": other_occ, "face": bottom}}),
         );
         let cen = centroids(&s);
-        let out = run(&mut s, "component.extract", json!({"component": "Plate", "path": dir.join("plate.solidcraft")}));
+        let out = run(&mut s, "component.extract", json!({"component": "Plate", "path": dir.join("plate.orbe")}));
         assert_eq!(out["warnings"], json!([]), "{out}");
         assert_eq!(out["notices"], json!([]), "{out}");
         let joint = run(&mut s, "joint.inspect", json!({"joint": "Stack"}));
@@ -1174,13 +1174,13 @@ mod tests {
         run(&mut s, "solid.extrude", json!({"distance": 3, "operation": "join"}));
         run(&mut s, "component.activate", json!({"component": 0}));
         let vol = volumes(&s);
-        let out = run(&mut s, "component.extract", json!({"component": "cylinder", "path": dir.join("cylinder.solidcraft")}));
+        let out = run(&mut s, "component.extract", json!({"component": "cylinder", "path": dir.join("cylinder.orbe")}));
         assert_eq!(out["bodies"], json!(["Body2"]), "{out}");
         let linked = volumes(&s);
         assert_eq!(linked.keys().collect::<Vec<_>>(), ["Body1", "Body2", "Body2 (2)"]);
         assert!((linked["Body2"] + linked["Body2 (2)"] - vol["Body2"]).abs() < 100, "{linked:?} {vol:?}");
         let mut part = Session::default();
-        run(&mut part, "doc.open", json!({"path": dir.join("cylinder.solidcraft")}));
+        run(&mut part, "doc.open", json!({"path": dir.join("cylinder.orbe")}));
         assert!(part.model.results.iter().all(|r| r.error.is_none()));
         assert_eq!(volumes(&part).get("Body2"), vol.get("Body2"));
         // A new body in the extracted design is numbered on from there
@@ -1193,7 +1193,7 @@ mod tests {
     fn an_extracted_component_with_a_body_changed_from_outside_is_refused() {
         let dir = folder("outside");
         let (mut s, _, _) = assembly();
-        let file = dir.join("plate.solidcraft");
+        let file = dir.join("plate.orbe");
         // A cut owned by the design root that takes a piece out of Plate's body
         run(&mut s, "solid.cylinder", json!({"radius": 3, "height": 50, "base": [110, 10, -5], "operation": "cut", "targets": ["PlateBody"]}));
         let before = serde_json::to_value(&*s.doc).unwrap();
@@ -1216,7 +1216,7 @@ mod tests {
         run(&mut s, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [-30, 0, 0], "body_name": "Stays"}));
         run(&mut s, "component.move_bodies", json!({"bodies": ["Block"], "component": plate}));
         let vol = volumes(&s);
-        let file = dir.join("plate.solidcraft");
+        let file = dir.join("plate.orbe");
         let out = run(&mut s, "component.extract", json!({"component": "Plate", "path": file}));
         assert_eq!(out["bodies"], json!(["Block", "Own"]), "{out}");
         assert_eq!(volumes(&s), vol);
@@ -1244,7 +1244,7 @@ mod tests {
         );
         run(&mut s, "component.move_bodies", json!({"bodies": ["B"], "component": plate}));
         let before = serde_json::to_value(&*s.doc).unwrap();
-        let file = dir.join("plate.solidcraft");
+        let file = dir.join("plate.orbe");
         let err = s.execute("component.extract", &json!({"component": "Plate", "path": file})).unwrap_err().to_string();
         assert!(err.contains("BothCut"), "{err}");
         assert_eq!(serde_json::to_value(&*s.doc).unwrap(), before);
@@ -1272,9 +1272,9 @@ mod tests {
         let top = {
             let st = s.model.state();
             let body = st.bodies.iter().find(|b| s.doc.model_body_component(b) == copy && b.name.starts_with("PlateBody")).unwrap();
-            let m = solidcraft_kernel::measure(&body.body).unwrap();
-            let w = solidcraft_doc::joints::occurrence_world(&s.doc, copy_occ);
-            solidcraft_doc::apply_point(&w, Vec3::new((m.bbox.min.x + m.bbox.max.x) / 2.0, (m.bbox.min.y + m.bbox.max.y) / 2.0, m.bbox.max.z))
+            let m = orbe_kernel::measure(&body.body).unwrap();
+            let w = orbe_doc::joints::occurrence_world(&s.doc, copy_occ);
+            orbe_doc::apply_point(&w, Vec3::new((m.bbox.min.x + m.bbox.max.x) / 2.0, (m.bbox.min.y + m.bbox.max.y) / 2.0, m.bbox.max.z))
         };
         run(
             &mut s,
@@ -1287,7 +1287,7 @@ mod tests {
         run(&mut s, "component.activate", json!({"component": 0}));
         // Nothing is grounded, so OnCopy floats until PinHold, the first joint, goes with Plate's
         // history: then the copy holds still and Other is placed on it
-        let out = run(&mut s, "component.extract", json!({"component": "Plate", "path": dir.join("plate.solidcraft")}));
+        let out = run(&mut s, "component.extract", json!({"component": "Plate", "path": dir.join("plate.orbe")}));
         assert_eq!(out["copies"], json!([{"component": copy, "name": s.doc.components.iter().find(|c| c.id == copy).unwrap().name}]), "{out}");
         assert!(out["warnings"].to_string().contains("the joints now place Other"), "{out}");
         assert_eq!(run(&mut s, "component.copies", json!({"component": plate}))["copies"], out["copies"]);
@@ -1302,7 +1302,7 @@ mod tests {
             let design = dir.join("assembly.sc");
             run(&mut reopened, "file.save", json!({"path": design}));
             run(&mut reopened, "doc.open", json!({"path": design}));
-            let replaced = run(&mut reopened, "component.replace_with_link", json!({"component": copy, "path": alias.join("plate.solidcraft")}));
+            let replaced = run(&mut reopened, "component.replace_with_link", json!({"component": copy, "path": alias.join("plate.orbe")}));
             assert_eq!(replaced["component"], plate);
             assert_eq!(reopened.doc.links.len(), 1);
         }
@@ -1331,7 +1331,7 @@ mod tests {
     #[test]
     fn a_component_with_only_the_solids_of_a_link_with_mesh_bodies_is_no_copy() {
         let dir = folder("mesh-copies");
-        let (board, stl) = (dir.join("board.solidcraft"), dir.join("Chip.stl"));
+        let (board, stl) = (dir.join("board.orbe"), dir.join("Chip.stl"));
         std::fs::write(&stl, super::super::tests::tetra_stl()).unwrap();
         {
             let mut b = Session::default();
@@ -1358,7 +1358,7 @@ mod tests {
         let dir = folder("from-file");
         let (mut s, plate, _) = assembly();
         let plate_occ = s.doc.occurrence_of(plate).map(|o| o.id).unwrap();
-        let file = dir.join("plate.solidcraft");
+        let file = dir.join("plate.orbe");
         // The design file made elsewhere: the same plate, Pin and all
         {
             let mut other = s.scratch();
@@ -1410,13 +1410,13 @@ mod tests {
     #[test]
     fn a_solid_the_kernel_cannot_measure_is_compared_by_its_box_and_counts() {
         // As a body read from STEP whose pieces integrate to no volume ("no mass")
-        let refused = || Err(solidcraft_kernel::KernelError::Invalid("no mass".into()));
+        let refused = || Err(orbe_kernel::KernelError::Invalid("no mass".into()));
         let bodies = boxes(&["A", "B"]).model.state().bodies.clone();
         let again = boxes(&["A", "B"]).model.state().bodies.clone();
-        let mut moved = solidcraft_doc::IDENTITY;
+        let mut moved = orbe_doc::IDENTITY;
         moved[3][1] = 5.0;
-        let moved = solidcraft_kernel::transform_matrix(&bodies[0].body, moved).unwrap();
-        let unmeasured = |b: &solidcraft_kernel::Body| Shape::from_measure(b, refused()).unwrap();
+        let moved = orbe_kernel::transform_matrix(&bodies[0].body, moved).unwrap();
+        let unmeasured = |b: &orbe_kernel::Body| Shape::from_measure(b, refused()).unwrap();
         assert!(unmeasured(&bodies[0].body).matches(&unmeasured(&again[0].body)));
         assert!(!unmeasured(&bodies[0].body).matches(&unmeasured(&moved)));
         assert!(!unmeasured(&bodies[0].body).matches(&unmeasured(&bodies[1].body)));

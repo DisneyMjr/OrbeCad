@@ -2,14 +2,14 @@
 //! solids), and the planned surface toolset (`planned!`: registered, not built yet).
 
 use serde_json::Value;
-use solidcraft_doc::{
+use orbe_doc::{
     BlendSide, EdgeContinuity, Expr, ExtendMode, ExtendTo, FaceAt, FeatureKind, PatchContinuity, PlaneRef, ProfileSel, RuledCorners, RuledMode,
     TrimCurves, expr::Kind,
 };
-use solidcraft_doc::{BodyName, SketchId};
-use solidcraft_doc::{Dir, FacePick, Position};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::{Construction, Continuity};
+use orbe_doc::{BodyName, SketchId};
+use orbe_doc::{Dir, FacePick, Position};
+use orbe_geom::prelude::*;
+use orbe_kernel::{Construction, Continuity};
 
 use super::CommandSpec;
 use super::features::{add_feature, axis_param, check_expr, extent_param, feature_sketch, operation, plane_param, profiles, sketch_id};
@@ -169,7 +169,7 @@ fn patch(s: &mut Session, p: &Value) -> Result<Value> {
     let continuity = patch_continuity(p, cmd)?;
     let points: Vec<Position> = patch_points(p, cmd)?.into_iter().map(Position).collect();
     let profiles_3d = profiles_3d_param(p, cmd)?;
-    let edges: Vec<solidcore_record::Vec3> =
+    let edges: Vec<orbecore_record::Vec3> =
         p.get("edges").and_then(Value::as_array).map(|a| a.iter().filter_map(vec3).collect()).unwrap_or_default();
     let mut v = if !edges.is_empty() {
         if !profiles_3d.is_empty() {
@@ -279,11 +279,11 @@ fn patch_continuity(p: &Value, cmd: &str) -> Result<PatchContinuity> {
 }
 
 /// The points a patch passes through (at most 64, each a finite point).
-fn patch_points(p: &Value, cmd: &str) -> Result<Vec<solidcore_record::Vec3>> {
+fn patch_points(p: &Value, cmd: &str) -> Result<Vec<orbecore_record::Vec3>> {
     let Some(v) = p.get("points") else { return Ok(Vec::new()) };
     let list = v
         .as_array()
-        .filter(|a| a.len() <= solidcraft_geom::fill_general::MAX_FILL_POINTS)
+        .filter(|a| a.len() <= orbe_geom::fill_general::MAX_FILL_POINTS)
         .ok_or_else(|| bad(cmd, "`points` must list at most 64 points [x,y,z]"))?;
     list.iter().map(|q| vec3(q).filter(|q| q.is_finite()).ok_or_else(|| bad(cmd, "a patch point must be a finite [x,y,z]"))).collect()
 }
@@ -293,7 +293,7 @@ fn patch_points(p: &Value, cmd: &str) -> Result<Vec<solidcore_record::Vec3>> {
 fn crown_param(p: &Value, cmd: &str) -> Result<f64> {
     match p.get("crown") {
         None => Ok(0.0),
-        Some(v) => match v.as_f64().filter(|x| (solidcraft_geom::fill::MIN_CROWN..=solidcraft_geom::fill::MAX_CROWN).contains(x)) {
+        Some(v) => match v.as_f64().filter(|x| (orbe_geom::fill::MIN_CROWN..=orbe_geom::fill::MAX_CROWN).contains(x)) {
             Some(x) => Ok(x),
             None => Err(bad(cmd, "`crown` must be a number between -0.9 and 3")),
         },
@@ -304,7 +304,7 @@ fn crown_param(p: &Value, cmd: &str) -> Result<f64> {
 fn blend_side(p: &Value, cmd: &str, key: &str) -> Result<BlendSide> {
     let side = p.get(key).ok_or_else(|| bad(cmd, format!("`{key}` must be {{body, edges}}")))?;
     let body = str_(side, "body").ok_or_else(|| bad(cmd, format!("`{key}.body` must name a body")))?;
-    let edges: Vec<solidcore_record::Vec3> =
+    let edges: Vec<orbecore_record::Vec3> =
         side.get("edges").and_then(Value::as_array).map(|a| a.iter().filter_map(vec3).collect()).unwrap_or_default();
     if edges.is_empty() || edges.len() > 10_000 {
         return Err(bad(cmd, format!("`{key}.edges` must list 1 to 10000 points on the edges of a chain")));
@@ -372,19 +372,19 @@ fn surface_extrude(s: &mut Session, p: &Value) -> Result<Value> {
     if extent.through_all || extent.through_all2 || extent.to2.is_some() || extent.from.is_some() {
         return Err(bad(cmd, "not supported yet: through all, a second side through all or to an object, or from an object"));
     }
-    if to_next && extent.direction == solidcraft_doc::Direction::Symmetric {
+    if to_next && extent.direction == orbe_doc::Direction::Symmetric {
         return Err(bad(cmd, "not supported yet: `to_next` to both sides (`direction: symmetric`)"));
     }
     add_feature(s, p, FeatureKind::SurfaceExtrude { sketch: SketchId(sketch), profiles, curves, extent, to_next })
 }
 
 /// A body by name, and points on some of its faces (none: all of them).
-fn body_faces(s: &Session, p: &Value, cmd: &str) -> Result<(String, Vec<solidcore_record::Vec3>)> {
+fn body_faces(s: &Session, p: &Value, cmd: &str) -> Result<(String, Vec<orbecore_record::Vec3>)> {
     let body = str_(p, "body").ok_or_else(|| bad(cmd, "`body` is required"))?.to_string();
     if s.model.state().body(&body).is_none() {
         return Err(bad(cmd, format!("no body `{body}`")));
     }
-    let faces: Vec<solidcore_record::Vec3> =
+    let faces: Vec<orbecore_record::Vec3> =
         p.get("faces").and_then(Value::as_array).map(|a| a.iter().filter_map(vec3).collect()).unwrap_or_default();
     if faces.len() > 10_000 {
         return Err(bad(cmd, "too many faces"));
@@ -417,7 +417,7 @@ fn untrim(s: &mut Session, p: &Value) -> Result<Value> {
             if points.len() > 10_000 {
                 return Err(bad(cmd, "too many holes"));
             }
-            let points: Option<Vec<solidcore_record::Vec3>> = points.iter().map(vec3).collect();
+            let points: Option<Vec<orbecore_record::Vec3>> = points.iter().map(vec3).collect();
             Some(points.ok_or_else(|| bad(cmd, "`holes` must list points [x, y, z] on the inner loops"))?)
         }
         Some(_) => return Err(bad(cmd, "`holes` must be \"all\" or a list of points [x, y, z] on the inner loops")),
@@ -437,7 +437,7 @@ fn untrim(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The profiles and curves a surface builder takes: `curves`, and `profiles` (all of them when
 /// neither is given).
-fn sheet_inputs(p: &Value, cmd: &str) -> Result<(Option<solidcraft_doc::ProfileSel>, Vec<String>)> {
+fn sheet_inputs(p: &Value, cmd: &str) -> Result<(Option<orbe_doc::ProfileSel>, Vec<String>)> {
     let curves = string_list(cmd, p, "curves")?;
     if curves.len() > 1000 {
         return Err(bad(cmd, "at most 1000 curves"));
@@ -489,8 +489,8 @@ fn surface_sweep(s: &mut Session, p: &Value) -> Result<Value> {
     let path = path
         .into_iter()
         .map(|e| match e {
-            solidcraft_doc::PathEntry::OfPathSketch(id) => Ok(id),
-            solidcraft_doc::PathEntry::OfSketch { sketch, curve } if sketch.0 == path_sketch => Ok(curve),
+            orbe_doc::PathEntry::OfPathSketch(id) => Ok(id),
+            orbe_doc::PathEntry::OfSketch { sketch, curve } if sketch.0 == path_sketch => Ok(curve),
             _ => Err(bad(cmd, "the surface sweep's path curves must be in one sketch")),
         })
         .collect::<Result<Vec<_>>>()?;
@@ -532,7 +532,7 @@ fn surface_loft(s: &mut Session, p: &Value) -> Result<Value> {
         // A section is a chain of sketch curves, or an edge chain of a body whose face the end of
         // the loft repeats.
         if let Some(body) = str_(sec, "body") {
-            let edges: Vec<solidcore_record::Vec3> =
+            let edges: Vec<orbecore_record::Vec3> =
                 sec.get("edges").and_then(Value::as_array).map(|a| a.iter().filter_map(vec3).collect()).unwrap_or_default();
             if edges.is_empty() || edges.len() > 10_000 {
                 return Err(bad(cmd, "`sections.edges` must list 1 to 10000 points on the edges of a chain"));
@@ -540,7 +540,7 @@ fn surface_loft(s: &mut Session, p: &Value) -> Result<Value> {
             if sec.get("sketch").is_some() {
                 return Err(bad(cmd, "a section is either a sketch chain or a body edge chain"));
             }
-            sections.push(solidcraft_doc::SheetSection {
+            sections.push(orbe_doc::SheetSection {
                 sketch: SketchId(0),
                 profiles: None,
                 curves: Vec::new(),
@@ -555,7 +555,7 @@ fn surface_loft(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad(cmd, "at most 1000 curves a section"));
         }
         let profiles = if sec.get("profiles").is_some() { Some(profiles(sec, cmd)?) } else { None };
-        sections.push(solidcraft_doc::SheetSection { sketch: SketchId(sketch), profiles, curves, body: None, edges: Vec::new() });
+        sections.push(orbe_doc::SheetSection { sketch: SketchId(sketch), profiles, curves, body: None, edges: Vec::new() });
     }
     let continuity = match p.get("continuity") {
         None => [Continuity::G0, Continuity::G0],
@@ -588,7 +588,7 @@ fn surface_loft(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn offset(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "surface.offset";
-    let faces: Vec<solidcore_record::Vec3> =
+    let faces: Vec<orbecore_record::Vec3> =
         p.get("faces").and_then(Value::as_array).map(|a| a.iter().filter_map(vec3).collect()).unwrap_or_default();
     if faces.is_empty() || faces.len() > 10_000 {
         return Err(bad(cmd, "`faces` must list points on the faces to offset"));
@@ -632,7 +632,7 @@ fn optional_flag(p: &Value, key: &str, default: bool, cmd: &str) -> Result<bool>
 /// Midsurface's body and limits, read and checked: the body, its name, the thickness range (the
 /// given limit or the analysis's suggestion) and the aspect limit.
 struct MidsurfaceInput {
-    body: solidcraft_kernel::Body,
+    body: orbe_kernel::Body,
     name: String,
     max: f64,
     max_expr: Option<Expr>,
@@ -642,7 +642,7 @@ struct MidsurfaceInput {
 }
 
 fn midsurface_input(s: &Session, p: &Value, cmd: &str) -> Result<MidsurfaceInput> {
-    use solidcraft_doc::midsurface as mid;
+    use orbe_doc::midsurface as mid;
     let name = str_(p, "body").ok_or_else(|| bad(cmd, "`body` is required"))?.to_string();
     let body = s.model.state().body(&name).map(|b| b.body.clone()).ok_or_else(|| bad(cmd, format!("no body `{name}`")))?;
     if body.is_mesh() || body.is_surface() {
@@ -679,7 +679,7 @@ fn midsurface_input(s: &Session, p: &Value, cmd: &str) -> Result<MidsurfaceInput
 }
 
 /// A list of points under `key`, or an error naming the form.
-fn point_list(p: &Value, key: &str, cmd: &str) -> Result<Vec<solidcore_record::Vec3>> {
+fn point_list(p: &Value, key: &str, cmd: &str) -> Result<Vec<orbecore_record::Vec3>> {
     match p.get(key) {
         None | Some(Value::Null) => Ok(Vec::new()),
         Some(Value::Array(items)) if items.len() <= 10_000 => {
@@ -690,7 +690,7 @@ fn point_list(p: &Value, key: &str, cmd: &str) -> Result<Vec<solidcore_record::V
 }
 
 fn midsurface(s: &mut Session, p: &Value) -> Result<Value> {
-    use solidcraft_doc::midsurface as mid;
+    use orbe_doc::midsurface as mid;
     let cmd = "surface.midsurface";
     // The options are read before the body is scanned: a malformed one is refused at once.
     // `None` when no pairs were named: build the confident ones. An empty list chooses nothing.
@@ -755,7 +755,7 @@ fn midsurface(s: &mut Session, p: &Value) -> Result<Value> {
     let max_expr = input.max_expr.unwrap_or_else(|| Expr::from(format!("{} mm", input.max)));
     // The aspect limit is stored when asked for, so the rebuild's warning judges pairs by it.
     let min_aspect = p.get("min_aspect").filter(|v| !v.is_null()).map(|_| input.min_aspect);
-    let faces: Vec<FacePick> = chosen.iter().flat_map(|x| x.points).map(|[x, y, z]| FacePick(solidcore_record::Vec3::new(x, y, z))).collect();
+    let faces: Vec<FacePick> = chosen.iter().flat_map(|x| x.points).map(|[x, y, z]| FacePick(orbecore_record::Vec3::new(x, y, z))).collect();
     let kind = FeatureKind::SurfaceMidsurface {
         body: Some(BodyName::from(input.name.as_str())),
         faces,
@@ -771,7 +771,7 @@ fn midsurface(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn midsurface_analyze(s: &mut Session, p: &Value) -> Result<Value> {
-    use solidcraft_doc::midsurface as mid;
+    use orbe_doc::midsurface as mid;
     let cmd = "surface.midsurface_analyze";
     let input = midsurface_input(s, p, cmd)?;
     let opts = mid::Options { min_thickness: input.min, max_thickness: input.max, min_aspect: input.min_aspect, tolerance: 0.0 };
@@ -833,7 +833,7 @@ fn ruled(s: &mut Session, p: &Value) -> Result<Value> {
     if s.model.state().body(&body).is_none() {
         return Err(bad(cmd, format!("no body `{body}`")));
     }
-    let edges: Vec<solidcore_record::Vec3> =
+    let edges: Vec<orbecore_record::Vec3> =
         p.get("edges").and_then(Value::as_array).map(|a| a.iter().filter_map(vec3).collect()).unwrap_or_default();
     if edges.is_empty() || edges.len() > 10_000 {
         return Err(bad(cmd, "`edges` must list points on a chain of the body's edges"));
@@ -949,7 +949,7 @@ fn extend(s: &mut Session, p: &Value) -> Result<Value> {
     if s.model.state().body(&body).is_none() {
         return Err(bad(cmd, format!("no body `{body}`")));
     }
-    let edges: Vec<solidcore_record::Vec3> =
+    let edges: Vec<orbecore_record::Vec3> =
         p.get("edges").and_then(Value::as_array).map(|a| a.iter().filter_map(vec3).collect()).unwrap_or_default();
     if edges.is_empty() || edges.len() > 10_000 {
         return Err(bad(cmd, "`edges` must list points on the edges to extend"));
@@ -1008,7 +1008,7 @@ fn extend(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Points to keep: one `[x, y, z]`, or a list of them (at most 10 000).
-fn keep_points(v: Option<&Value>, cmd: &str, key: &str) -> Result<Vec<solidcore_record::Vec3>> {
+fn keep_points(v: Option<&Value>, cmd: &str, key: &str) -> Result<Vec<orbecore_record::Vec3>> {
     let Some(v) = v.filter(|v| !v.is_null()) else { return Ok(Vec::new()) };
     if let Some(p) = vec3(v) {
         return Ok(vec![p]);
@@ -1171,11 +1171,11 @@ mod tests {
     }
     fn volume(s: &Session, name: &str) -> f64 {
         let st = s.world_state().unwrap();
-        solidcraft_kernel::measure(&st.body(name).unwrap().body).unwrap().volume
+        orbe_kernel::measure(&st.body(name).unwrap().body).unwrap().volume
     }
 
     fn area(s: &Session, name: &str) -> f64 {
-        solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().area
+        orbe_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().area
     }
 
     /// Surface Extrude of open curves: a line and an arc joined end to end (listed in either
@@ -1200,13 +1200,13 @@ mod tests {
         assert!((area(&s, "Wall") - want).abs() < want * 1e-3, "{} vs {want}", area(&s, "Wall"));
         // Symmetric: the distance is the total, split evenly around the sketch plane.
         run(&mut s, "surface.extrude", json!({"sketch": "S", "curves": ["l1"], "distance": 4, "direction": "symmetric", "body_name": "Both"}));
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Both").unwrap().body).unwrap().bbox;
+        let bb = orbe_kernel::measure(&s.world_state().unwrap().body("Both").unwrap().body).unwrap().bbox;
         assert!((bb.min.z + 2.0).abs() < 1e-9 && (bb.max.z - 2.0).abs() < 1e-9, "{bb:?}");
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Both").is_none());
         run(&mut s, "edit.redo", json!({}));
         assert!(s.world_state().unwrap().body("Both").is_some());
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Wall") - area(&s, "Wall")).abs() < 1e-9);
         // Refused: no such curve, a zero distance, and an extent a sheet does not take yet.
         assert!(s.execute("surface.extrude", &json!({"sketch": "S", "curves": ["nope"], "distance": 4})).is_err());
@@ -1231,7 +1231,7 @@ mod tests {
         run(&mut s, "sketch.line", json!({"points": [[0, -3], [0, 3]], "ids": ["across"]}));
         run(&mut s, "sketch.line", json!({"points": [[0, 20], [0, 26]], "ids": ["aside"]}));
         run(&mut s, "sketch.finish", json!({}));
-        let bounds = |s: &Session, name: &str| solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
+        let bounds = |s: &Session, name: &str| orbe_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
 
         // To the box's bottom face: a 6 wide wall 10 high.
         run(&mut s, "surface.extrude", json!({"sketch": "S", "curves": ["along"], "to": [0, 0, 10], "body_name": "ToLid"}));
@@ -1287,7 +1287,7 @@ mod tests {
         assert!((area(&s, "ToSlantFar") - want).abs() < want * 1e-6, "{} vs {want}", area(&s, "ToSlantFar"));
 
         // The design keeps it: a cold rebuild gives the same walls.
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "ToRod") - area(&s, "ToRod")).abs() < 1e-9);
         assert!((area(&cold, "PastLid") - area(&s, "PastLid")).abs() < 1e-9);
 
@@ -1329,7 +1329,7 @@ mod tests {
         run(&mut s, "sketch.line", json!({"points": [[100, 0], [106, 0]], "ids": ["aside"]}));
         run(&mut s, "sketch.line", json!({"points": [[3, 3], [9, 3]], "ids": ["half_under"]}));
         run(&mut s, "sketch.finish", json!({}));
-        let bounds = |s: &Session, name: &str| solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
+        let bounds = |s: &Session, name: &str| orbe_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
 
         // Up to the lid's underside: a 6 wide wall 10 high, saved as To Next.
         run(&mut s, "surface.extrude", json!({"sketch": "S", "curves": ["along"], "to_next": true, "name": "UpToLid", "body_name": "ToLid"}));
@@ -1371,7 +1371,7 @@ mod tests {
         assert!(bb.min.z.abs() < 1e-6 && (bb.max.z - 16.0).abs() < 1e-4, "{bb:?}");
 
         // The design keeps it: a cold rebuild gives the same walls.
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "ToLid") - area(&s, "ToLid")).abs() < 1e-9);
         assert!((area(&cold, "ToRod") - area(&s, "ToRod")).abs() < 1e-9);
 
@@ -1448,7 +1448,7 @@ mod tests {
         run(&mut s, "sketch.create", json!({"plane": "XY", "name": "R"}));
         run(&mut s, "sketch.rectangle.two_point", json!({"p0": [0, 0], "p1": [20, 20]}));
         run(&mut s, "sketch.finish", json!({}));
-        let bounds = |s: &Session, name: &str| solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
+        let bounds = |s: &Session, name: &str| orbe_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
         let (h, alpha) = (10.0, 10f64.to_radians());
         let grow = h * alpha.tan();
         let reply = run(&mut s, "surface.extrude", json!({"sketch": "R", "distance": 10, "taper": "10 deg", "body_name": "Walls"}));
@@ -1480,7 +1480,7 @@ mod tests {
         run(&mut s, "surface.extrude", json!({"sketch": "R", "distance": 10, "taper": "0 deg", "body_name": "Straight"}));
         assert!((area(&s, "Straight") - 800.0).abs() < 1e-9);
         // It is saved with the feature: a reopened design builds the same walls.
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Walls") - want).abs() < want * 1e-9);
 
         // A closed loop picked as curves leans the same way: a circle of radius 5 grows into a
@@ -1556,10 +1556,10 @@ mod tests {
             assert_eq!(s.world_state().unwrap().bodies.len(), 2);
             run(&mut s, "edit.redo", json!({}));
             check(&s);
-            let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+            let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
             check(&cold);
             let saved = s.model.saved(&s.doc).unwrap();
-            let adopted = solidcraft_doc::Model::adopt(&s.doc, &saved).unwrap();
+            let adopted = orbe_doc::Model::adopt(&s.doc, &saved).unwrap();
             assert_eq!(adopted.result(id).unwrap().warning.as_deref(), Some(expected.as_str()));
         }
     }
@@ -1586,7 +1586,7 @@ mod tests {
     fn unstitch_a_box_and_stitch_it_back() {
         let mut s = Session::default();
         run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Box"}));
-        let names_before: Vec<String> = solidcraft_doc::naming::face_names(s.model.state().body("Box").unwrap()).to_vec();
+        let names_before: Vec<String> = orbe_doc::naming::face_names(s.model.state().body("Box").unwrap()).to_vec();
         run(&mut s, "surface.unstitch", json!({"body": "Box"}));
         let st = s.world_state().unwrap();
         assert!(st.body("Box").is_none());
@@ -1596,7 +1596,7 @@ mod tests {
         for n in &pieces {
             let b = st.body(n).unwrap();
             assert!(b.body.is_surface() && b.body.face_count() == 1);
-            names_after.extend(solidcraft_doc::naming::face_names(s.model.state().body(n).unwrap()).iter().cloned());
+            names_after.extend(orbe_doc::naming::face_names(s.model.state().body(n).unwrap()).iter().cloned());
         }
         let (mut a, mut b) = (names_before.clone(), names_after);
         a.sort();
@@ -1606,7 +1606,7 @@ mod tests {
         let st = s.world_state().unwrap();
         let back = st.bodies.first().unwrap();
         assert!(!back.body.is_surface());
-        assert!((solidcraft_kernel::measure(&back.body).unwrap().volume - 1000.0).abs() < 1e-9);
+        assert!((orbe_kernel::measure(&back.body).unwrap().volume - 1000.0).abs() < 1e-9);
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Box").is_some());
@@ -1614,7 +1614,7 @@ mod tests {
         let st = s.world_state().unwrap();
         assert_eq!(st.bodies.len(), 3);
         assert_eq!(st.body("Box").unwrap().body.face_count(), 4);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(cold.world_state().unwrap().bodies.len(), 3);
         assert!(s.execute("surface.unstitch", &json!({"body": "Nope"})).is_err());
         assert!(s.execute("surface.unstitch", &json!({})).is_err());
@@ -1629,11 +1629,11 @@ mod tests {
         run(&mut s, "sketch.finish", json!({}));
         run(&mut s, "surface.patch", json!({"sketch": "S", "body_name": "Sheet"}));
         run(&mut s, "surface.thicken", json!({"bodies": ["Sheet"], "thickness": 2, "body_name": "Up"}));
-        let up = solidcraft_kernel::measure(&s.world_state().unwrap().body("Up").unwrap().body).unwrap().bbox;
+        let up = orbe_kernel::measure(&s.world_state().unwrap().body("Up").unwrap().body).unwrap().bbox;
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "surface.reverse_normal", json!({"body": "Sheet"}));
         run(&mut s, "surface.thicken", json!({"bodies": ["Sheet"], "thickness": 2, "body_name": "Down"}));
-        let down = solidcraft_kernel::measure(&s.world_state().unwrap().body("Down").unwrap().body).unwrap().bbox;
+        let down = orbe_kernel::measure(&s.world_state().unwrap().body("Down").unwrap().body).unwrap().bbox;
         assert!((up.max.z - down.max.z - 2.0).abs() < 1e-9 && (up.min.z - down.min.z - 2.0).abs() < 1e-9, "{up:?} vs {down:?}");
         run(&mut s, "solid.box", json!({"length": 1, "width": 1, "height": 1, "corner": [20, 0, 0], "body_name": "Cube"}));
         assert!(s.execute("surface.reverse_normal", &json!({"body": "Cube"})).is_err());
@@ -1655,7 +1655,7 @@ mod tests {
         run(&mut s, "surface.stitch", json!({"bodies": ["Box", "Lid"]}));
         assert!(!s.world_state().unwrap().body("Box").unwrap().body.is_surface());
         assert!((volume(&s, "Box") - 1000.0).abs() < 1e-9);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((volume(&cold, "Box") - 1000.0).abs() < 1e-9);
         // By default the gap heals, and a box's sides can't close its top: refused, the box kept.
         run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [20, 0, 0], "body_name": "Healed"}));
@@ -1686,7 +1686,7 @@ mod tests {
             "surface.revolve",
             json!({"sketch": "S", "curves": ["side"], "axis": "y", "angle": "90 deg", "symmetric": true, "body_name": "Both"}),
         );
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Both").unwrap().body).unwrap().bbox;
+        let bb = orbe_kernel::measure(&s.world_state().unwrap().body("Both").unwrap().body).unwrap().bbox;
         let z = 3.0 * (PI / 4.0).sin();
         assert!((bb.min.z + z).abs() < 1e-3 && (bb.max.z - z).abs() < 1e-3, "{bb:?}");
         run(&mut s, "surface.revolve", json!({"sketch": "S", "curves": ["slant"], "axis": "y", "body_name": "Cone"}));
@@ -1695,7 +1695,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Cone").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Cone") - area(&s, "Cone")).abs() < 1e-9);
         // A rectangle off the axis turned all the way round closes on the ring solid.revolve makes
         // (its shells close; the body stays a surface, #21969).
@@ -1738,7 +1738,7 @@ mod tests {
         for f in saved["features"].as_array_mut().unwrap() {
             f.as_object_mut().unwrap().remove("faced");
         }
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+        let mut s = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
         assert!(!faced(&s, "Turn"));
         assert_eq!(ends(&s, "Ring"), (-1.0, -1.0));
         run(&mut s, "timeline.edit", json!({"feature": "Turn", "set": {"angle": "90 deg"}}));
@@ -1748,7 +1748,7 @@ mod tests {
         run(&mut s, "timeline.redefine", json!({"feature": "Turn", "command": "surface.revolve", "params": params}));
         assert!(!faced(&s, "Turn"));
         assert_eq!(ends(&s, "Ring"), (-1.0, -1.0));
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut s = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(ends(&s, "Ring"), (-1.0, -1.0));
         run(&mut s, "surface.revolve", turn("NewTurn", "NewRing"));
         assert!(faced(&s, "NewTurn"));
@@ -1782,7 +1782,7 @@ mod tests {
         let r = &measured["bodies"][0];
         assert_eq!((r["faces"].as_u64(), r["closed"].as_bool(), r["volume_mm3"].is_null()), (Some(4), Some(false), true), "{r}");
         // Reopened, it is still a surface.
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut s = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(kind(&s), (true, false));
         // A boolean refuses it, as target or tool, and names the way to a solid.
         run(&mut s, "solid.box", json!({"length": 3, "width": 4, "height": 4, "corner": [6, -2, 2], "body_name": "Block"}));
@@ -1807,7 +1807,7 @@ mod tests {
         for f in saved["features"].as_array_mut().unwrap() {
             f.as_object_mut().unwrap().remove("stays_surface");
         }
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+        let mut s = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
         assert_eq!(kind(&s), (false, true), "an older design keeps its solid");
         close(volume(&s, "R"), 750.0 * PI);
         let mut params = turn.clone();
@@ -1870,7 +1870,7 @@ mod tests {
         for f in saved["features"].as_array_mut().unwrap() {
             f.as_object_mut().unwrap().remove("stays_surface");
         }
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+        let mut s = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
         assert_eq!(kind(&s, "T"), (false, true), "an older design keeps its solid");
         close(volume(&s, "T"), 80.0 * PI * PI);
         let mut params = sweep;
@@ -1917,7 +1917,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Walls").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Bend") - area(&s, "Bend")).abs() < 1e-9);
         // Refused: no path, and a path curve that is not there.
         assert!(s.execute("surface.sweep", &json!({"sketch": "S", "curves": ["l"], "path_sketch": "P"})).is_err());
@@ -1951,7 +1951,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Walls").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Walls") - area(&s, "Walls")).abs() < 1e-9);
         assert!(s.execute("surface.loft", &json!({"sections": [{"sketch": "A", "curves": ["a"]}, {"sketch": "B", "profiles": [0]}]})).is_err());
         assert!(s.execute("surface.loft", &json!({"sections": [{"sketch": "A", "curves": ["a"]}]})).is_err());
@@ -1980,7 +1980,7 @@ mod tests {
             let st = s.world_state().unwrap();
             let faces = st.body(body).unwrap().body.faces(1e-6).unwrap();
             assert_eq!(faces.len(), 4);
-            faces.iter().filter(|f| f.plane_normal.unwrap().dot(f.centroid - solidcore_record::Vec3::new(5.0, 5.0, f.centroid.z)) > 0.0).count()
+            faces.iter().filter(|f| f.plane_normal.unwrap().dot(f.centroid - orbecore_record::Vec3::new(5.0, 5.0, f.centroid.z)) > 0.0).count()
         };
         let faced = |s: &Session, name: &str| matches!(s.doc.find_feature(name).unwrap().kind, FeatureKind::SurfaceLoft { faced: true, .. });
         assert_eq!(out(&s, "Walls"), 4);
@@ -1989,7 +1989,7 @@ mod tests {
         for f in saved["features"].as_array_mut().unwrap() {
             f.as_object_mut().unwrap().remove("faced");
         }
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+        let mut s = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
         assert!(!faced(&s, "Skin"));
         let legacy = out(&s, "Walls");
         assert!(legacy < 4, "the legacy build faces some walls in");
@@ -1998,7 +1998,7 @@ mod tests {
         run(&mut s, "timeline.redefine", json!({"feature": "Skin", "command": "surface.loft", "params": params}));
         assert!(!faced(&s, "Skin"));
         assert_eq!(out(&s, "Walls"), legacy);
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut s = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(out(&s, "Walls"), legacy);
         run(&mut s, "surface.loft", loft("NewSkin", "NewWalls"));
         assert!(faced(&s, "NewSkin"));
@@ -2093,7 +2093,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Loft").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Loft") - area(&s, "Loft")).abs() < 1e-9);
         assert!((area(&cold, "Strip") - area(&s, "Strip")).abs() < 1e-9);
 
@@ -2155,11 +2155,11 @@ mod tests {
             let fid = s.doc.features.last().unwrap().id;
             let st = s.model.state();
             let b = st.body(&body).unwrap();
-            let names = solidcraft_doc::naming::face_names(b);
+            let names = orbe_doc::naming::face_names(b);
             for curve in ["l1", "l2"] {
                 let want = format!("F{fid}:side:{curve}");
                 let i = names.iter().position(|n| n.starts_with(&want)).unwrap_or_else(|| panic!("{cmd}: no face named {want}: {names:?}"));
-                assert!(solidcraft_doc::naming::face_name_exact(b, i), "{cmd}: {want} is named from geometry");
+                assert!(orbe_doc::naming::face_name_exact(b, i), "{cmd}: {want} is named from geometry");
             }
         }
     }
@@ -2180,7 +2180,7 @@ mod tests {
         assert!(st.body("Can").is_some(), "the source body stays");
         run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [30, 0, 0], "body_name": "Box"}));
         run(&mut s, "surface.offset", json!({"faces": [[35, 5, 10]], "distance": "5 mm", "body_name": "Lid"}));
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Lid").unwrap().body).unwrap().bbox;
+        let bb = orbe_kernel::measure(&s.world_state().unwrap().body("Lid").unwrap().body).unwrap().bbox;
         assert!((bb.min.z - 15.0).abs() < 1e-9 && (area(&s, "Lid") - 100.0).abs() < 1e-9);
         run(&mut s, "surface.offset", json!({"faces": [[35, 5, 10]], "distance": 0, "body_name": "Copy"}));
         assert!((area(&s, "Copy") - 100.0).abs() < 1e-9);
@@ -2190,7 +2190,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Copy").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Sleeve") - area(&s, "Sleeve")).abs() < 1e-9);
         assert!(s.execute("surface.offset", &json!({"distance": 1})).is_err());
     }
@@ -2207,7 +2207,7 @@ mod tests {
         run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [5, 0, 0], "body_name": "A"}));
         let copy = run(&mut s, "solid.mirror", json!({"bodies": ["A"], "plane": "YZ"}))["created_bodies"][0].as_str().unwrap().to_string();
         assert!((volume(&s, &copy) - 1000.0).abs() < 1e-6, "the copy is a solid: {}", volume(&s, &copy));
-        let bbox = |s: &Session, name: &str| solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
+        let bbox = |s: &Session, name: &str| orbe_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
         let at_x = |s: &Session, name: &str, x: f64| {
             let b = bbox(s, name);
             assert!((b.min.x - x).abs() < 1e-9 && (b.max.x - x).abs() < 1e-9, "{name}: x {}..{}, expected {x}", b.min.x, b.max.x);
@@ -2252,10 +2252,10 @@ mod tests {
             "surface.ruled",
             json!({"body": "Box", "edges": [[5, 0, 10]], "distance": 2, "mode": "direction", "direction": [0, -1, 0], "body_name": "Lip"}),
         );
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Lip").unwrap().body).unwrap().bbox;
+        let bb = orbe_kernel::measure(&s.world_state().unwrap().body("Lip").unwrap().body).unwrap().bbox;
         assert!((area(&s, "Lip") - 20.0).abs() < 1e-9 && (bb.min.y + 2.0).abs() < 1e-9);
         let st = s.world_state().unwrap();
-        let names = solidcraft_doc::naming::face_names(st.body("Flange").unwrap());
+        let names = orbe_doc::naming::face_names(st.body("Flange").unwrap());
         assert!(names.len() == 4 && names.iter().all(|n| !n.is_empty()), "{names:?}");
         let before = s.doc.features.len();
         for bad in [
@@ -2273,7 +2273,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Lip").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Draft") - area(&s, "Draft")).abs() < 1e-9);
     }
 
@@ -2301,16 +2301,16 @@ mod tests {
         run(&mut s, "sketch.finish", json!({}));
         run(&mut s, "surface.loft", json!({"sections": sections, "body_name": "Skin"}));
         let (edge, on_skin) = (json!([300, 132.3496, 47.1065]), json!([300, 80.1792, 107.2936]));
-        let ends = [solidcore_record::Vec3::new(0.0, 111.8447, 36.2358), solidcore_record::Vec3::new(600.0, 107.1845, 32.6122)];
+        let ends = [orbecore_record::Vec3::new(0.0, 111.8447, 36.2358), orbecore_record::Vec3::new(600.0, 107.1845, 32.6122)];
         for (mode, name) in [("normal", "Lip"), ("tangent", "Run")] {
             run(&mut s, "surface.ruled", json!({"body": "Skin", "edges": [edge], "distance": 20, "mode": mode, "face": on_skin, "body_name": name}));
             let st = s.world_state().unwrap();
             let lip = &st.body(name).unwrap().body;
             assert!(lip.is_surface() && lip.face_count() == 1, "{mode}");
-            let corners: Vec<solidcore_record::Vec3> =
-                lip.record().vertices.iter().map(|v| solidcore_record::Vec3::new(v.point[0], v.point[1], v.point[2])).collect();
+            let corners: Vec<orbecore_record::Vec3> =
+                lip.record().vertices.iter().map(|v| orbecore_record::Vec3::new(v.point[0], v.point[1], v.point[2])).collect();
             assert_eq!(corners.len(), 4, "{mode}: {corners:?}");
-            let to_end = |p: &solidcore_record::Vec3| p.dist(ends[0]).min(p.dist(ends[1]));
+            let to_end = |p: &orbecore_record::Vec3| p.dist(ends[0]).min(p.dist(ends[1]));
             let (near, far): (Vec<f64>, Vec<f64>) = corners.iter().map(to_end).partition(|d| *d < 10.0);
             assert!(near.len() == 2 && near.iter().all(|d| *d < 1e-6), "{mode}: {corners:?}");
             assert!(far.len() == 2 && far.iter().all(|d| (d - 20.0).abs() < 1e-6), "{mode}: {far:?}");
@@ -2344,7 +2344,7 @@ mod tests {
         assert_eq!(s.doc.features.len(), before);
         run(&mut s, "surface.extend", json!({"body": "Sheet", "edges": [edge], "up_to": {"body": "Step"}}));
         assert!((area(&s, "Sheet") - 165.0).abs() < 1e-6, "{}", area(&s, "Sheet"));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Sheet") - 165.0).abs() < 1e-6);
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "surface.extend", json!({"body": "Sheet", "edges": [edge], "up_to": {"body": "Step", "point": [15, 0, 0]}}));
@@ -2372,19 +2372,19 @@ mod tests {
         plate_with_three_holes(&mut s);
         let top = [5.0, 5.0, 2.0];
         let name =
-            solidcraft_doc::naming::face_name_at_body(s.model.state().body("Plate").unwrap(), solidcore_record::Vec3::new(5.0, 5.0, 2.0)).unwrap();
+            orbe_doc::naming::face_name_at_body(s.model.state().body("Plate").unwrap(), orbecore_record::Vec3::new(5.0, 5.0, 2.0)).unwrap();
         run(&mut s, "surface.untrim", json!({"face": {"body": "Plate", "point": top}, "body_name": "Top"}));
         let st = s.world_state().unwrap();
         let made = &st.body("Top").unwrap().body;
         assert!(made.is_surface() && made.face_count() == 1);
         assert_eq!(edge_count(&s, "Top"), 4, "the rectangle alone");
         assert!((area(&s, "Top") - 800.0).abs() < 1e-9, "{}", area(&s, "Top"));
-        assert_eq!(solidcraft_doc::naming::face_names(s.model.state().body("Top").unwrap()).first(), Some(&name), "the face keeps its name");
+        assert_eq!(orbe_doc::naming::face_names(s.model.state().body("Top").unwrap()).first(), Some(&name), "the face keeps its name");
         assert!(st.body("Plate").is_some(), "the solid stays");
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Top").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Top") - 800.0).abs() < 1e-9);
         // One hole, by a point on its rim.
         run(&mut s, "surface.untrim", json!({"face": {"body": "Plate", "point": top}, "holes": [[22, 10, 2]], "body_name": "Two"}));
@@ -2425,16 +2425,16 @@ mod tests {
         run(&mut s, "surface.trim", json!({"body": "Half", "plane": {"origin": [0, 0, 15], "normal": [0, 0.5, 1]}, "keep": [0, 10, 1]}));
         let pi = std::f64::consts::PI;
         assert!((area(&s, "Half") - (150.0 * pi - 100.0)).abs() < 150.0 * pi * 1e-3, "{}", area(&s, "Half"));
-        let name = solidcraft_doc::naming::face_names(s.model.state().body("Half").unwrap()).first().cloned().unwrap();
+        let name = orbe_doc::naming::face_names(s.model.state().body("Half").unwrap()).first().cloned().unwrap();
         let on = [10.0 * 2.5f64.cos(), 10.0 * 2.5f64.sin(), 5.0];
         assert!(s.execute("surface.untrim", &json!({"face": {"body": "Half", "point": on}})).is_err(), "no holes, outer kept");
         run(&mut s, "surface.untrim", json!({"face": {"body": "Half", "point": on}, "outer": true, "in_place": true}));
         let st = s.world_state().unwrap();
         assert_eq!(st.bodies.len(), 1, "untrimmed where it is");
         assert!((area(&s, "Half") - 150.0 * pi).abs() < 150.0 * pi * 1e-3, "{}", area(&s, "Half")); // (measured on meshes)
-        let bb = solidcraft_kernel::measure(&st.body("Half").unwrap().body).unwrap().bbox;
+        let bb = orbe_kernel::measure(&st.body("Half").unwrap().body).unwrap().bbox;
         assert!(bb.min.z.abs() < 1e-9 && (bb.max.z - 15.0).abs() < 1e-6, "{bb:?}");
-        assert_eq!(solidcraft_doc::naming::face_names(s.model.state().body("Half").unwrap()).first(), Some(&name), "the face keeps its name");
+        assert_eq!(orbe_doc::naming::face_names(s.model.state().body("Half").unwrap()).first(), Some(&name), "the face keeps its name");
     }
 
     /// The plate written to STEP and inserted back: its imported top face untrims to the whole
@@ -2443,8 +2443,8 @@ mod tests {
     fn untrim_an_imported_step_face() {
         let mut s = Session::default();
         plate_with_three_holes(&mut s);
-        let step = solidcraft_kernel::step_export(&[&s.world_state().unwrap().body("Plate").unwrap().body], "untrim test").unwrap();
-        let path = std::env::temp_dir().join(format!("solidcraft-untrim-{}.step", std::process::id()));
+        let step = orbe_kernel::step_export(&[&s.world_state().unwrap().body("Plate").unwrap().body], "untrim test").unwrap();
+        let path = std::env::temp_dir().join(format!("orbe-untrim-{}.step", std::process::id()));
         std::fs::write(&path, step).unwrap();
         let mut s = Session::default();
         run(&mut s, "file.insert_step", json!({"path": path.to_string_lossy()}));
@@ -2489,7 +2489,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!((area(&s, "Strip") - 200.0 * pi / 4.0 * 2.0).abs() < 1.0);
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Strip") - area(&s, "Strip")).abs() < 1e-9);
         run(&mut s, "edit.undo", json!({}));
 
@@ -2504,7 +2504,7 @@ mod tests {
             let want = 10.0 * pi / 2.0 * 20.0 + 5.0 * 20.0;
             // SMLib's area, integrated on the exact surface to 1e-8: the run-off is exactly 5 long.
             assert!((area(&s, "Strip") - want).abs() < want * 1e-6, "{mode}: {} vs {want}", area(&s, "Strip"));
-            let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+            let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
             assert!((area(&cold, "Strip") - area(&s, "Strip")).abs() < 1e-9, "{mode}");
             run(&mut s, "edit.undo", json!({}));
         }
@@ -2584,11 +2584,11 @@ mod tests {
     }
 
     fn names(s: &Session, body: &str) -> Vec<String> {
-        solidcraft_doc::naming::face_names(s.model.state().body(body).unwrap()).to_vec()
+        orbe_doc::naming::face_names(s.model.state().body(body).unwrap()).to_vec()
     }
 
     fn exact(s: &Session, body: &str, i: usize) -> bool {
-        solidcraft_doc::naming::face_name_exact(s.model.state().body(body).unwrap(), i)
+        orbe_doc::naming::face_name_exact(s.model.state().body(body).unwrap(), i)
     }
 
     /// Two 20 × 10 sheets crossing at right angles (z = 0 and x = 0, both y = 0…10), trimmed by
@@ -2610,7 +2610,7 @@ mod tests {
         assert!(l.is_surface());
         assert_eq!((l.face_count(), l.edge_count()), (2, 7), "one connected sheet");
         assert!((area(&s, "Floor") - 200.0).abs() < 1e-9, "{}", area(&s, "Floor"));
-        let bb = solidcraft_kernel::measure(l).unwrap().bbox;
+        let bb = orbe_kernel::measure(l).unwrap().bbox;
         assert!(bb.min.x.abs() < 1e-9 && bb.min.z.abs() < 1e-9 && (bb.max.x - 10.0).abs() < 1e-9 && (bb.max.z - 10.0).abs() < 1e-9, "{bb:?}");
         let mut got = names(&s, "Floor");
         got.sort();
@@ -2622,13 +2622,13 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Wall").is_some() && (area(&s, "Floor") - 200.0).abs() < 1e-9);
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
         assert!((area(&cold, "Floor") - 200.0).abs() < 1e-9 && cold.world_state().unwrap().body("Wall").is_none());
         // Without stitching, each keeps its half under its own name.
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "surface.trim", json!({"body": "Floor", "keep": [-5, 5, 0], "with": "Wall", "keep_with": [0, 5, -5]}));
         assert!((area(&s, "Floor") - 100.0).abs() < 1e-9 && (area(&s, "Wall") - 100.0).abs() < 1e-9);
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Wall").unwrap().body).unwrap().bbox;
+        let bb = orbe_kernel::measure(&s.world_state().unwrap().body("Wall").unwrap().body).unwrap().bbox;
         assert!((bb.max.z).abs() < 1e-9, "the wall's lower half: {bb:?}");
     }
 
@@ -2750,7 +2750,7 @@ mod tests {
             saved.contains("\"face_normal\":true") || saved.contains("\"face_normal\": true"),
             "the saved trim says how its curves are projected"
         );
-        let cold = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
         assert!((exact_area(&cold) - inside).abs() < bound, "{}", exact_area(&cold));
         run(&mut s, "edit.undo", json!({}));
         assert!((exact_area(&s) - all).abs() < all * 1e-9, "{}", exact_area(&s));
@@ -2804,7 +2804,7 @@ mod tests {
         run(&mut s, "surface.trim", json!({"body": "Floor", "tool": {"body": "Cutter"}, "keep": [2, 1, 0]}));
         assert!((area(&s, "Floor") - 35.0).abs() < 1e-9);
         let saved = s.doc.to_json();
-        let cold = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
         assert!((area(&cold, "Floor") - 35.0).abs() < 1e-9);
         run(&mut s, "edit.undo", json!({}));
         assert!((area(&s, "Floor") - 100.0).abs() < 1e-9);
@@ -2859,7 +2859,7 @@ mod tests {
         assert!((area(&s, "U") - 50.0).abs() < 1e-9, "{}", area(&s, "U"));
         let saved = s.doc.to_json();
         assert!(saved.contains("\"keep_more\""), "the other points are saved");
-        let cold = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
         assert!((area(&cold, "U") - 50.0).abs() < 1e-9);
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "surface.trim", json!({"body": "U", "plane": cut, "keep": [[5, 0, 5], [10, 1, 5]]}));
@@ -2947,7 +2947,7 @@ mod tests {
         assert!(cover.is_surface() && cover.face_count() == 1);
         // The cover is a smooth surface on the rim, close to the cylinder that cut it (its area
         // within 1% of the cylinder's inside the rim).
-        let area = solidcraft_kernel::measure(cover).unwrap().area;
+        let area = orbe_kernel::measure(cover).unwrap().area;
         let want = 28.0 * 40.0 * 2.0 * (14.0f64 / 40.0).asin();
         assert!((area - want).abs() < want * 1e-2, "{area} vs {want}");
         assert!(s.execute("surface.thicken", &json!({"bodies": ["Nope"], "thickness": 1})).is_err());
@@ -3032,7 +3032,7 @@ mod tests {
                 let state = s.world_state().unwrap();
                 assert_eq!(state.bodies.len(), 2);
                 assert_eq!(state.body("Sheet").unwrap().body.record(), surface.record());
-                let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+                let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
                 assert!((volume(&cold, "Block") - (1000.0 - 40.0 * std::f64::consts::PI)).abs() < 1e-6);
                 assert_eq!(cold.world_state().unwrap().body("Sheet").unwrap().body.record(), surface.record());
             }
@@ -3263,7 +3263,7 @@ mod tests {
         assert_eq!(state.body("Sheet").unwrap().body.record(), surface.record());
         let solids: Vec<_> = state.bodies.iter().filter(|b| b.is_closed()).collect();
         assert_eq!((state.bodies.len(), solids.len()), (2, 1));
-        let made = solidcraft_kernel::measure(&solids[0].body).unwrap().volume;
+        let made = orbe_kernel::measure(&solids[0].body).unwrap().volume;
         assert!((made - 192.0).abs() < 1e-6, "{made}");
     }
 
@@ -3369,7 +3369,7 @@ mod tests {
     /// always was. Hostile crowns are refused.
     #[test]
     fn patch_crown_fills_a_fitted_patch_and_ignores_a_planar_one() {
-        let top = |s: &Session| solidcraft_kernel::measure(&s.world_state().unwrap().body("Cover").unwrap().body).unwrap().bbox.max.z;
+        let top = |s: &Session| orbe_kernel::measure(&s.world_state().unwrap().body("Cover").unwrap().body).unwrap().bbox.max.z;
         let (plain, reply) = saddle_cover(None);
         assert_eq!(reply["crown"], json!(0.0), "the crown is reported, 0 by default: {reply}");
         let plain_cover = plain.world_state().unwrap().body("Cover").unwrap().body.clone();
@@ -3383,8 +3383,8 @@ mod tests {
         // Crown 0 is the body the default makes, and stitching still closes on the rim (the
         // crowned patch adds material, so the sealed cup holds more).
         let (zero, _) = saddle_cover(Some(0.0));
-        let zero_area = solidcraft_kernel::measure(&zero.world_state().unwrap().body("Cover").unwrap().body).unwrap().area;
-        assert_eq!(zero_area, solidcraft_kernel::measure(&plain_cover).unwrap().area, "crown 0 is the plain patch");
+        let zero_area = orbe_kernel::measure(&zero.world_state().unwrap().body("Cover").unwrap().body).unwrap().area;
+        assert_eq!(zero_area, orbe_kernel::measure(&plain_cover).unwrap().area, "crown 0 is the plain patch");
         let sealed = |mut s: Session| {
             run(&mut s, "surface.stitch", json!({"bodies": ["Saddle", "Cover"], "body_name": "Sealed"}));
             s
@@ -3411,7 +3411,7 @@ mod tests {
             json!({"edges": [[25, 0, 10], [30, 5, 10], [25, 10, 10], [20, 5, 10]], "body": "Cup", "body_name": "Lid", "crown": 1.0}),
         );
         let lid = s.world_state().unwrap().body("Lid").unwrap().body.clone();
-        let bb = solidcraft_kernel::measure(&lid).unwrap().bbox;
+        let bb = orbe_kernel::measure(&lid).unwrap().bbox;
         assert!((bb.max.z - 10.0).abs() < 1e-9, "a planar rim stays the plane: {bb:?}");
         // Hostile crowns.
         for crown in [json!(3.01), json!(-0.91), json!(1e300), json!(f64::NAN), json!("full")] {
@@ -3467,7 +3467,7 @@ mod tests {
         // measurable effect in this fixture (the volumes agree to 2e-5 mm³) — the blend's crown
         // wiring is item 2/4's to check; this item only owns the patch's crown.
         for (bulge, s, name) in [(0.0, &plain, &plain_name), (0.6, &full, &full_name)] {
-            let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
+            let bb = orbe_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
             assert!(bb.min.z.abs() < 1e-9 && (bb.max.z - 15.0).abs() < 1e-9, "the rims stay the boxes' tops at bulge {bulge}: {bb:?}");
         }
     }
@@ -3492,7 +3492,7 @@ mod tests {
         assert_eq!(r["warning"], json!(null), "{r}");
         // The flat sheet between the two top faces: 40 x 10, at z = 10.
         assert!((area(&s, "Bridge") - 400.0).abs() < 1e-6, "{}", area(&s, "Bridge"));
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Bridge").unwrap().body).unwrap().bbox;
+        let bb = orbe_kernel::measure(&s.world_state().unwrap().body("Bridge").unwrap().body).unwrap().bbox;
         assert!((bb.min.z - 10.0).abs() < 1e-9 && (bb.max.z - 10.0).abs() < 1e-9, "{bb:?}");
         assert!(s.world_state().unwrap().body("Bridge").unwrap().body.is_surface());
         // Undo, redo and a cold reopen keep it and its bodies.
@@ -3500,7 +3500,7 @@ mod tests {
         assert!(s.world_state().unwrap().body("Bridge").is_none());
         run(&mut s, "edit.redo", json!({}));
         assert!((area(&s, "Bridge") - 400.0).abs() < 1e-6);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Bridge") - 400.0).abs() < 1e-6);
         // Stitched: the blend and both boxes become one body, named after the feature.
         let mut sewn = blend.clone();
@@ -3544,7 +3544,7 @@ mod tests {
         let want = 2.0 * std::f64::consts::PI * 100.0;
         assert!((area(&s, "Neck") - want).abs() < want * 1e-3, "{} vs {want}", area(&s, "Neck"));
         let turn = |s: &Session, name: &str| {
-            let grid = solidcraft_kernel::sample_grid(&s.world_state().unwrap().body(name).unwrap().body, 17, 5).unwrap();
+            let grid = orbe_kernel::sample_grid(&s.world_state().unwrap().body(name).unwrap().body, 17, 5).unwrap();
             grid.iter()
                 .map(|row| {
                     let (a, b) = (row[0], row[row.len() - 1]);
@@ -3561,7 +3561,7 @@ mod tests {
         run(&mut s, "surface.blend", turned);
         assert!((turn(&s, "Twist") - 90.0).abs() < 0.1, "{}°", turn(&s, "Twist"));
         assert!(s.doc.to_json().contains("\"seam\""), "the seam is saved");
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((turn(&cold, "Twist") - 90.0).abs() < 0.1, "read back: {}°", turn(&cold, "Twist"));
         // A closed rim does not blend to an open edge; a seam that is not two points is refused.
         run(&mut s, "solid.box", json!({"length": 40, "width": 10, "height": 10, "corner": [-20, 30, 30], "body_name": "Block"}));
@@ -3591,7 +3591,7 @@ mod tests {
         // A coarse mesh is enough to tell the patches apart (measuring a fitted face's area
         // exactly tessellates it finely).
         let mesh =
-            |s: &Session, name: &str| s.world_state().unwrap().body(name).unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.05)).unwrap();
+            |s: &Session, name: &str| s.world_state().unwrap().body(name).unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(0.05)).unwrap();
         let (mut s, rim) = open_tube();
         let reply = run(&mut s, "surface.patch", json!({"edges": rim, "body": "Tube", "continuity": "g1", "body_name": "Cap"}));
         assert_eq!(reply["continuity"], json!({"all": "g1"}), "{reply}");
@@ -3609,7 +3609,7 @@ mod tests {
             run(&mut s, "surface.patch", json!({"edges": rim, "body": "Tube", "continuity": [{"edge": first, "g": "g2"}], "body_name": "Mixed"}));
         assert_eq!(reply["continuity"]["edges"][0]["g"], json!("g2"), "{reply}");
         // Saved and read back: the same patches.
-        let back = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let back = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
         let reopened = Session::new(back);
         for name in ["Cap", "Tall", "Mixed"] {
             let (a, b) = (mesh(&s, name).positions, mesh(&reopened, name).positions);
@@ -3670,7 +3670,7 @@ mod tests {
         run(&mut s, "surface.patch", json!({"edges": rim, "body": "Saddle", "body_name": "Shell"}));
         let st = s.world_state().unwrap();
         assert!(st.body("Shell").unwrap().body.is_surface(), "a patch on a rim is a sheet");
-        let before: Vec<solidcore_record::Vec3> = st.body("Shell").unwrap().body.edges(0.1).unwrap().iter().flat_map(|e| e.points.clone()).collect();
+        let before: Vec<orbecore_record::Vec3> = st.body("Shell").unwrap().body.edges(0.1).unwrap().iter().flat_map(|e| e.points.clone()).collect();
         assert!(!before.is_empty());
         let area_before = area(&s, "Shell");
         // The fairing reports both energies. The fit is not the fairest surface on its own rim, so
@@ -3683,7 +3683,7 @@ mod tests {
         // The edges do not move: every boundary point of the faired body is where it was, bit for
         // bit, and the sheet is still the one face.
         let st = s.world_state().unwrap();
-        let after: Vec<solidcore_record::Vec3> = st.body("Shell").unwrap().body.edges(0.1).unwrap().iter().flat_map(|e| e.points.clone()).collect();
+        let after: Vec<orbecore_record::Vec3> = st.body("Shell").unwrap().body.edges(0.1).unwrap().iter().flat_map(|e| e.points.clone()).collect();
         assert_eq!(after, before, "fairing must not move the face's edges");
         assert_eq!(st.body("Shell").unwrap().body.face_count(), 1);
         // Undo takes the fairing back, redo puts it back, and a cold reopen rebuilds the same.
@@ -3691,7 +3691,7 @@ mod tests {
         assert!((area(&s, "Shell") - area_before).abs() < 1e-9, "undo did not take the fairing back");
         run(&mut s, "edit.redo", json!({}));
         assert!((area(&s, "Shell") - area_after).abs() < 1e-9, "redo did not put the fairing back");
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Shell") - area_after).abs() < 1e-9, "a cold reopen did not rebuild the same sheet");
         // Refusals: an unknown body, a body whose faces are all planes, an out-of-range strength
         // or step count, and a missing tolerance expression.
@@ -3732,7 +3732,7 @@ mod tests {
         let body = s.world_state().unwrap().body("Blend").unwrap().body.clone();
         // A fine grid in the run direction: the seams sit at u = 0, 1/2 and 1, and the first step
         // off each one is the tangent there (a thousandth of the run, so it is the tangent).
-        let grid = solidcraft_kernel::sample_grid(&body, 1001, 9).unwrap();
+        let grid = orbe_kernel::sample_grid(&body, 1001, 9).unwrap();
         // The ends lie on the two boxes' top faces, and the sketch is met exactly between them.
         for p in &grid[0] {
             assert!((p.z - 10.0).abs() < 1e-9 && (p.x - 20.0).abs() < 1e-9, "the first seam is the box edge: {p:?}");

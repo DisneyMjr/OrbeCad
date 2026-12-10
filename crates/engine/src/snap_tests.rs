@@ -1,11 +1,11 @@
 //! Snap points (#5881): the centres, middles and ends edges and faces offer. Every expected
 //! point is worked out by hand from the part's dimensions.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 use crate::snap::{SnapKind, SnapPoint, SnapSource, snap_points, snap_points_from};
 use crate::{Sel, Session};

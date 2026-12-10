@@ -4,8 +4,8 @@
 use super::{Group, Page};
 use crate::state;
 use egui::vec2;
-use solidcraft_theme::Tokens;
-use solidcraft_ui_kit as ui_kit;
+use orbe_theme::Tokens;
+use orbe_ui_kit as ui_kit;
 
 pub const MENU: Page = Page {
     id: "menu",
@@ -96,7 +96,7 @@ let chosen = ui_kit::workspace_menu(ui, &ui_kit::WorkspaceMenu { items: &items, 
         let style = |item: &ui_kit::Item| {
             let (slug, description, tabs, ramp) = match item.label.as_str() {
                 "Design" => ("design", "Sketch, model and assemble", Some("Solid · Surface · Sheet metal"), None),
-                "Render" => ("render", "Lights, looks and pictures", Some("Scene · Shots"), Some(solidcraft_theme::AccentRamp::Render)),
+                "Render" => ("render", "Lights, looks and pictures", Some("Scene · Shots"), Some(orbe_theme::AccentRamp::Render)),
                 _ => ("drawing", "Coming later", None, None),
             };
             Some(ui_kit::WorkspaceStyle { slug, description, tabs, ramp })

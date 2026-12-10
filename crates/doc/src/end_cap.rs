@@ -6,15 +6,15 @@ use std::collections::BTreeMap;
 use crate::expr::{Kind, Value};
 use crate::{DocError, Document, Feature, FeatureKind, ModelBody, ModelState, PlaneRef, Result};
 use serde::{Deserialize, Serialize};
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::{self as kernel, BoolOp};
+use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2};
+use orbe_geom::prelude::*;
+use orbe_kernel::{self as kernel, BoolOp};
 
 /// Most end faces one end cap feature closes.
 pub const MAX_FACES: usize = 256;
 
 /// The member a capped face belongs to: its feature and line, which outlive body renames.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(deny_unknown_fields)]
 pub struct Member {
     pub feature: crate::FeatureId,
@@ -22,7 +22,7 @@ pub struct Member {
 }
 
 /// One capped end: the member's planar end face and the member it belongs to.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(deny_unknown_fields)]
 pub struct End {
     pub plane: PlaneRef,
@@ -30,7 +30,7 @@ pub struct End {
 }
 
 /// Which way the cap goes from the end face.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(rename_all = "snake_case")]
 pub enum Direction {
     /// Past the end: the frame gets longer by the thickness.
@@ -57,7 +57,7 @@ pub fn member(doc: &Document, st: &ModelState, plane: &PlaneRef) -> Result<Membe
 }
 
 /// The direction of `member`'s line, start to end.
-pub fn member_axis(doc: &Document, st: &ModelState, member: &Member) -> Result<solidcore_record::Vec3> {
+pub fn member_axis(doc: &Document, st: &ModelState, member: &Member) -> Result<orbecore_record::Vec3> {
     let source = doc.feature(member.feature.0).ok_or_else(|| invalid("the member's feature no longer exists"))?;
     let (section, ..) = crate::eval::frame_member::member_section(doc, &doc.evaluation_values(), source, st, &member.line)?;
     Ok(section.normal())
@@ -65,7 +65,7 @@ pub fn member_axis(doc: &Document, st: &ModelState, member: &Member) -> Result<s
 
 /// The point `member` turns about, halfway along its line (the centre of its profile's bounding
 /// box), in its component's frame as [`member_axis`] is.
-pub fn member_pivot(doc: &Document, st: &ModelState, member: &Member) -> Result<solidcore_record::Vec3> {
+pub fn member_pivot(doc: &Document, st: &ModelState, member: &Member) -> Result<orbecore_record::Vec3> {
     let source = doc.feature(member.feature.0).ok_or_else(|| invalid("the member's feature no longer exists"))?;
     crate::eval::frame_member::member_pivot(doc, &doc.evaluation_values(), source, st, &member.line)
 }
@@ -593,7 +593,7 @@ pub(crate) fn cap_outline(outer: &Loop2) -> Loop2 {
     if lp.signed_area() > 0.0 && lp.is_closed(tol) && !crosses_itself(&lp) { lp } else { rect }
 }
 
-fn one(mut bodies: Vec<solidcraft_kernel::Body>) -> Result<solidcraft_kernel::Body> {
+fn one(mut bodies: Vec<orbe_kernel::Body>) -> Result<orbe_kernel::Body> {
     let body = bodies.pop().ok_or_else(|| invalid("the end cap is not one solid"))?;
     if !bodies.is_empty() {
         return Err(invalid("the end cap is not one solid"));

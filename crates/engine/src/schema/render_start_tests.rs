@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
-use solidcraft_render::job::{Admission, CancelToken, CpuHost, ImageHost, ImageRequest, ImageTask, ImageWork, JobId, JobOptions};
+use orbe_render::job::{Admission, CancelToken, CpuHost, ImageHost, ImageRequest, ImageTask, ImageWork, JobId, JobOptions};
 
 use super::{GPU_ONLY, RUNTIME_ONLY, RenderChecked, RenderRequest, RenderStarted};
 use crate::Session;
@@ -301,29 +301,29 @@ fn the_check_takes_what_the_schema_allows() {
 struct NumericalGpu;
 
 #[cfg(not(target_arch = "wasm32"))]
-impl solidcraft_render::job::ImageExecutor for NumericalGpu {
-    fn descriptor(&self) -> solidcraft_render::job::Result<solidcraft_render::ExecutorDescriptor> {
+impl orbe_render::job::ImageExecutor for NumericalGpu {
+    fn descriptor(&self) -> orbe_render::job::Result<orbe_render::ExecutorDescriptor> {
         let mut descriptor = CpuHost::cooperative().descriptor()?;
-        descriptor.id = solidcraft_render::ExecutorId::new("gpu-path").unwrap_or_else(|e| panic!("{e}"));
-        descriptor.profiles[0].features.extend([solidcraft_render::RenderFeature::Progressive, solidcraft_render::RenderFeature::Hdri]);
+        descriptor.id = orbe_render::ExecutorId::new("gpu-path").unwrap_or_else(|e| panic!("{e}"));
+        descriptor.profiles[0].features.extend([orbe_render::RenderFeature::Progressive, orbe_render::RenderFeature::Hdri]);
         Ok(descriptor)
     }
     fn admit(
         &self,
-        scene: &solidcraft_render::ProductScene,
+        scene: &orbe_render::ProductScene,
         request: &ImageRequest,
         options: JobOptions,
-    ) -> solidcraft_render::job::Result<Admission> {
+    ) -> orbe_render::job::Result<Admission> {
         options.validate()?;
-        solidcraft_render::job::admit(scene, &ImageRequest { environment: None, textures: None, ..request.clone() })
+        orbe_render::job::admit(scene, &ImageRequest { environment: None, textures: None, ..request.clone() })
     }
     fn begin(
         &self,
-        scene: solidcraft_render::ProductScene,
+        scene: orbe_render::ProductScene,
         request: ImageRequest,
         _: JobOptions,
         cancel: CancelToken,
-    ) -> solidcraft_render::job::Result<Box<dyn ImageWork>> {
+    ) -> orbe_render::job::Result<Box<dyn ImageWork>> {
         Ok(Box::new(ImageTask::new(scene, ImageRequest { environment: None, textures: None, ..request }, cancel)?))
     }
 }

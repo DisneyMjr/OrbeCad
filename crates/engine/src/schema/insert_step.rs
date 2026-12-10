@@ -140,7 +140,7 @@ pub struct InsertStepKeys {
     #[serde(default, deserialize_with = "folder_key", skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<bool>")]
     pub folder: Option<bool>,
-    /// For a FreeCAD file: its sketches and features rebuilt as SolidCraft features (the
+    /// For a FreeCAD file: its sketches and features rebuilt as OrbeCad features (the
     /// default), or only its solids as one Import feature.
     #[serde(default)]
     pub history: Option<HistoryParam>,
@@ -154,7 +154,7 @@ pub struct InsertStepKeys {
     #[schemars(with = "Option<bool>")]
     pub flatten: Option<bool>,
     /// For a STEP (`.step`, `.stp`), IGES (`.igs`, `.iges`), FreeCAD or Rhino file (ignored for
-    /// other files): which reader reads it, `solidcraft` (the default) or `cadmpeg`.
+    /// other files): which reader reads it, `orbe` (the default) or `cadmpeg`.
     #[serde(default)]
     pub reader: Option<ReaderParam>,
     /// Keep a STEP source link for Update Links (default true). False keeps an independent
@@ -189,7 +189,7 @@ fn leave_unread(value: &mut Value) {
     let Some(path) = keys.get("path").and_then(Value::as_str).filter(|path| crate::cmd::usable_path(path)) else {
         return;
     };
-    if !solidcraft_io::is_step_path(path) {
+    if !orbe_io::is_step_path(path) {
         // A file of another kind is refused before any other key is read.
         for key in ["name", "up", "names", "folder", "history", "flatten", "reader", "matrix", "tolerance", "envelope", "link"] {
             keys.remove(key);

@@ -1,4 +1,4 @@
-//! The shared, toolkit-free parser for SolidCraft's palette-role icon SVG subset.
+//! The shared, toolkit-free parser for OrbeCad's palette-role icon SVG subset.
 //!
 //! Rendering and plugin validation parse exactly the same paths, paints, groups, masks and clips.
 //! Hosts supply their colour roles; this crate contains no artwork, palette or UI state.

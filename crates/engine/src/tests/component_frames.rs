@@ -226,11 +226,11 @@ fn revolve_to_a_cylinder_in_another_moved_component() {
     let world = s.world_state().unwrap();
     let arc = &world.body("Arc").unwrap().body;
     let post = &world.body("PostBody").unwrap().body;
-    let overlap = solidcraft_kernel::boolean(arc, post, solidcraft_kernel::BoolOp::Intersect).unwrap();
-    assert!(overlap.is_none_or(|b| solidcraft_kernel::measure(&b).unwrap().volume < 1e-3), "the arc runs into the post");
+    let overlap = orbe_kernel::boolean(arc, post, orbe_kernel::BoolOp::Intersect).unwrap();
+    assert!(overlap.is_none_or(|b| orbe_kernel::measure(&b).unwrap().volume < 1e-3), "the arc runs into the post");
     // Past the picked point's angle (29°) on the inner side, where the post leaves room.
     let at = |r: f64, deg: f64| Vec3::new(r * deg.to_radians().cos(), r * deg.to_radians().sin(), -2.5);
-    assert_eq!(arc.classify_point(at(10.2, 35.0)).unwrap(), solidcraft_kernel::PointClass::Inside, "the arc is not cut back to the post's surface");
+    assert_eq!(arc.classify_point(at(10.2, 35.0)).unwrap(), orbe_kernel::PointClass::Inside, "the arc is not cut back to the post's surface");
 }
 
 /// A To Object pick is named after the face it is on, the nearest one, even when a face of a
@@ -433,7 +433,7 @@ fn extrude_from_sibling_sketch_in_subassembly_moves_once_with_parent() {
     assert!(near(b.min.x, 100.0) && near(b.min.y, 50.0) && near(b.min.z, 30.0), "sketch owner move must propagate: {b:?}");
 
     // Round-trip through JSON preserves the exact same placement.
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: orbe_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     let b2 = reopened.world_state().unwrap().body("RailBody").unwrap().mesh().bounds();
     assert!(near(b2.min.x, 100.0) && near(b2.min.y, 50.0) && near(b2.min.z, 30.0), "reopened placement must match: {b2:?}");

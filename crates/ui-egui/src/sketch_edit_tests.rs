@@ -2,7 +2,7 @@
 
 use crate::SolveApp;
 use crate::test_support::sample_app;
-use solidcraft_engine::doc::FeatureKind;
+use orbe_engine::doc::FeatureKind;
 
 fn first_sketch(app: &SolveApp) -> u64 {
     app.session.doc.features.iter().find(|f| matches!(f.kind, FeatureKind::Sketch { .. })).map(|f| f.id).unwrap()
@@ -225,7 +225,7 @@ fn ribbon_edit_sketch_offers_a_choice_without_a_unique_selection() {
 #[test]
 fn ribbon_edit_sketch_uses_the_owner_of_selected_sketch_geometry() {
     use serde_json::json;
-    use solidcraft_engine::Sel;
+    use orbe_engine::Sel;
     let (mut h, ids) = two_finished_sketches();
     h.app.session.selection =
         vec![Sel::ExternalSketchCurve { sketch: ids[1], id: "l1".into() }, Sel::ExternalSketchPoint { sketch: ids[1], id: "p1".into() }];
@@ -254,7 +254,7 @@ fn ribbon_edit_sketch_handles_an_empty_design_without_running_a_command() {
 mod exit_keeps_view {
     use crate::scenario::Harness;
     use serde_json::json;
-    use solidcraft_viewport::Camera;
+    use orbe_viewport::Camera;
 
     /// Start a sketch on XY from the iso view, then orbit and pan into a 3D view of the user's own.
     fn sketching_in_3d() -> (Harness, Camera) {
@@ -438,7 +438,7 @@ mod exit_view_preference {
     use crate::prefs::SketchExitView;
     use crate::scenario::Harness;
     use serde_json::json;
-    use solidcraft_viewport::Camera;
+    use orbe_viewport::Camera;
 
     /// A sketch on XY started from the iso view with `choice` set, and that iso view.
     fn sketching(choice: SketchExitView) -> (Harness, Camera) {
@@ -569,7 +569,7 @@ mod exit_view_preference {
 mod extrude_view_preference {
     use crate::scenario::Harness;
     use serde_json::json;
-    use solidcraft_viewport::{Camera, StandardView};
+    use orbe_viewport::{Camera, StandardView};
 
     /// A finished sketch on XY, seen from the top, with the two preferences set; and that view.
     fn from_the_top(isometric: bool, back: bool) -> (Harness, Camera) {
@@ -682,7 +682,7 @@ fn extrude_from_an_open_used_sketch_picks_its_new_profile() {
         h.app.run("sketch.finish", json!({})).unwrap();
         // The rectangle by its curves, as the Extrude dialog stores it: the new one stays a profile.
         h.app.run("solid.extrude", json!({"distance": 10, "profiles": [0]})).unwrap();
-        assert!(!solidcraft_engine::view::sketch_shown(&h.app.session, sketch), "{close}: the extrude hides the sketch it uses");
+        assert!(!orbe_engine::view::sketch_shown(&h.app.session, sketch), "{close}: the extrude hides the sketch it uses");
         h.app.edit_feature(sketch);
         h.settle();
         assert_eq!(h.app.session.active_sketch, Some(sketch), "{close}");
@@ -694,19 +694,19 @@ fn extrude_from_an_open_used_sketch_picks_its_new_profile() {
         h.settle();
         assert_eq!(h.app.session.active_sketch, None, "{close}: Extrude ended the sketch");
         assert!(h.app.dialog.as_ref().is_some_and(|d| matches!(d.kind, crate::dialogs::Kind::Extrude { .. })), "{close}: Extrude is open");
-        assert!(solidcraft_engine::view::sketch_shown(&h.app.session, sketch), "{close}: the sketch stays shown while its Extrude is open");
+        assert!(orbe_engine::view::sketch_shown(&h.app.session, sketch), "{close}: the sketch stays shown while its Extrude is open");
         h.step(&json!({"click": {"world": [70, 15, 0]}})).unwrap();
         h.settle();
         let picked = h.app.dialog.as_ref().and_then(|d| d.inputs.first()).map(|i| i.items.clone()).unwrap_or_default();
         let new_profile = crate::open_meshing::session_world(&h.app.session)
             .sketch(sketch)
-            .and_then(|ss| ss.profiles.iter().position(|p| p.contains(solidcore_record::Vec2::new(70.0, 15.0))))
+            .and_then(|ss| ss.profiles.iter().position(|p| p.contains(orbecore_record::Vec2::new(70.0, 15.0))))
             .unwrap();
-        assert_eq!(picked, vec![solidcraft_engine::Sel::Profile { sketch, index: new_profile }], "{close}: the click picks the new rectangle");
+        assert_eq!(picked, vec![orbe_engine::Sel::Profile { sketch, index: new_profile }], "{close}: the click picks the new rectangle");
         h.step(&json!({"widget": close})).unwrap();
         h.settle();
         assert!(h.app.dialog.is_none(), "{close}");
-        assert!(!solidcraft_engine::view::sketch_shown(&h.app.session, sketch), "{close}: hidden again once the dialog closes");
+        assert!(!orbe_engine::view::sketch_shown(&h.app.session, sketch), "{close}: hidden again once the dialog closes");
         if close == "Cancel" {
             assert_eq!(h.app.session.doc.features.len(), features, "Cancel adds nothing");
             continue;
@@ -808,7 +808,7 @@ mod open_view_preference {
 #[test]
 fn sketch_mode_belongs_to_one_tile_and_focus_never_finishes_it() {
     use serde_json::json;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     app.preferences.look_at_anim = false;
     app.run("tab.view.layout", json!({"layout":"side_by_side"})).unwrap();
     let owner = app.docs.views.active().id;
@@ -833,7 +833,7 @@ fn sketch_camera_round_trip_changes_only_its_owner_even_with_linked_cameras() {
     use crate::prefs::SketchExitView;
     use serde_json::json;
     for choice in [SketchExitView::Keep, SketchExitView::Previous, SketchExitView::UnlessRotated] {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.preferences.look_at_anim = false;
         app.preferences.sketch_exit_view = choice;
         app.run("tab.view.layout", json!({"layout":"side_by_side"})).unwrap();
@@ -841,7 +841,7 @@ fn sketch_camera_round_trip_changes_only_its_owner_even_with_linked_cameras() {
         let other = app.docs.views.ids().find(|id| *id != owner).unwrap();
         let before = app.cam;
         let other_before = app.docs.views.get(other).unwrap().spec;
-        app.docs.views.set_camera_link(solidcraft_views::CameraLinkMode::Both);
+        app.docs.views.set_camera_link(orbe_views::CameraLinkMode::Both);
         app.run("sketch.create", json!({"plane":"XY"})).unwrap();
         let facing = app.settled_cam();
         crate::documents::sync_linked_active(&mut app);
@@ -859,9 +859,9 @@ fn sketch_camera_round_trip_changes_only_its_owner_even_with_linked_cameras() {
 
 #[test]
 fn model_sketch_fallback_preserves_render_and_sheet_ground_views() {
-    use solidcraft_views::ViewKind;
+    use orbe_views::ViewKind;
     for kind in [ViewKind::Render, ViewKind::Sheet] {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let first = app.docs.views.active().id;
         let ground = app.docs.views.open(kind, (kind == ViewKind::Sheet).then(|| "sheet".into()), false);
         assert!(app.docs.views.close(first));
@@ -880,7 +880,7 @@ fn model_sketch_fallback_preserves_render_and_sheet_ground_views() {
 #[test]
 fn moving_a_sketching_view_to_another_window_keeps_its_owner_and_camera_return() {
     use serde_json::json;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     app.preferences.look_at_anim = false;
     app.preferences.sketch_exit_view = crate::prefs::SketchExitView::Previous;
     let owner = app.docs.views.active().id;
@@ -902,7 +902,7 @@ fn moving_a_sketching_view_to_another_window_keeps_its_owner_and_camera_return()
 #[test]
 fn closing_the_sketch_owner_finishes_before_removing_its_runtime_identity() {
     use serde_json::json;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let owner = app.docs.views.active().id;
     crate::documents::view_duplicate(&mut app, owner).unwrap();
     crate::documents::focus_view(&mut app, owner);
@@ -917,8 +917,8 @@ fn closing_the_sketch_owner_finishes_before_removing_its_runtime_identity() {
 #[test]
 fn starting_a_sketch_in_another_window_changes_only_the_destination_camera() {
     use serde_json::json;
-    use solidcraft_viewport::{Camera, ViewSpec};
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    use orbe_viewport::{Camera, ViewSpec};
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     app.preferences.look_at_anim = false;
     app.preferences.sketch_exit_view = crate::prefs::SketchExitView::Previous;
     let caller = app.docs.views.active().id;
@@ -943,12 +943,12 @@ fn starting_a_sketch_in_another_window_changes_only_the_destination_camera() {
 
 #[test]
 fn a_full_view_set_refuses_an_invisible_sketch_fallback_atomically() {
-    use solidcraft_views::ViewKind;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    use orbe_views::ViewKind;
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let first = app.docs.views.active().id;
     let ground = app.docs.views.open(ViewKind::Render, None, false);
     assert!(app.docs.views.close(first));
-    for _ in 1..solidcraft_views::MAX_VIEWS {
+    for _ in 1..orbe_views::MAX_VIEWS {
         app.docs.views.open(ViewKind::Render, None, false);
     }
     app.docs.views.activate(ground);
@@ -962,10 +962,10 @@ fn a_full_view_set_refuses_an_invisible_sketch_fallback_atomically() {
 #[test]
 fn malformed_explicit_sketch_view_is_never_replaced_by_a_fallback() {
     use serde_json::json;
-    use solidcraft_engine::schema::ParamCheck;
+    use orbe_engine::schema::ParamCheck;
     for check in [ParamCheck::Off, ParamCheck::Warn, ParamCheck::Strict] {
         for view in [json!("1"), json!(-1), json!(1.5)] {
-            let mut session = solidcraft_engine::Session::default();
+            let mut session = orbe_engine::Session::default();
             session.param_check = check;
             let mut app = SolveApp::new(session, Default::default());
             let before = app.docs.views.to_json();
@@ -980,8 +980,8 @@ fn malformed_explicit_sketch_view_is_never_replaced_by_a_fallback() {
 
 #[test]
 fn render_grid_fallback_fills_an_empty_cell_without_moving_the_ground() {
-    use solidcraft_views::{Preset, ViewKind};
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    use orbe_views::{Preset, ViewKind};
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let first = app.docs.views.active().id;
     let ground = app.docs.views.open(ViewKind::Render, None, false);
     assert!(app.docs.views.close(first));
@@ -995,30 +995,30 @@ fn render_grid_fallback_fills_an_empty_cell_without_moving_the_ground() {
 
 #[test]
 fn model_sketch_fallback_parks_one_card_in_a_full_sheet_or_render_layout() {
-    use solidcraft_views::{Preset, ViewKind};
+    use orbe_views::{Preset, ViewKind};
     for kind in [ViewKind::Sheet, ViewKind::Render] {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let model = app.docs.views.active().id;
         let ground = app.docs.views.open(kind, None, false);
         assert!(app.docs.views.close(model));
-        for _ in 1..solidcraft_views::MAX_TILES {
+        for _ in 1..orbe_views::MAX_TILES {
             app.docs.views.open(kind, None, false);
         }
         app.docs.views.activate(ground);
         app.docs.views.set_layout(Preset::Grid);
         let before = app.docs.views.tiles().unwrap().views();
         for id in &before {
-            app.docs.views.set_spec(*id, solidcraft_viewport::ViewSpec::new(app.cam));
+            app.docs.views.set_spec(*id, orbe_viewport::ViewSpec::new(app.cam));
         }
         let records = app.docs.views.views().to_vec();
         let camera = app.cam;
-        assert_eq!(before.len(), solidcraft_views::MAX_TILES);
+        assert_eq!(before.len(), orbe_views::MAX_TILES);
         assert!(!records.iter().any(|view| view.kind == ViewKind::Model));
         let target = crate::sketch_view::prepare_start(&mut app, None).unwrap();
         let after = app.docs.views.tiles().unwrap().views();
         assert_eq!(app.docs.views.active().id, ground);
         assert_eq!(app.cam, camera);
-        assert_eq!(after.len(), solidcraft_views::MAX_TILES);
+        assert_eq!(after.len(), orbe_views::MAX_TILES);
         assert!(after.contains(&ground) && after.contains(&target));
         assert_eq!(app.docs.views.get(target).unwrap().kind, ViewKind::Model);
         let parked: Vec<_> = before.iter().copied().filter(|id| !after.contains(id)).collect();
@@ -1029,7 +1029,7 @@ fn model_sketch_fallback_parks_one_card_in_a_full_sheet_or_render_layout() {
             assert_eq!(app.docs.views.get(record.id), Some(&record), "existing view state is untouched");
             assert_eq!(after.contains(&record.id), record.id != parked[0], "every other card stays in the layout");
         }
-        assert_eq!(app.docs.views.len(), solidcraft_views::MAX_TILES + 1);
+        assert_eq!(app.docs.views.len(), orbe_views::MAX_TILES + 1);
         assert!(app.session.view_context.descriptors().iter().any(|view| view.id == target));
     }
 }
@@ -1038,7 +1038,7 @@ fn model_sketch_fallback_parks_one_card_in_a_full_sheet_or_render_layout() {
 #[test]
 fn refused_new_edit_finishes_and_notifies_the_original_window_exactly_once() {
     use serde_json::json;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     app.preferences.look_at_anim = false;
     app.preferences.sketch_exit_view = crate::prefs::SketchExitView::Previous;
     let caller = app.docs.views.active().id;
@@ -1068,7 +1068,7 @@ fn refused_new_edit_finishes_and_notifies_the_original_window_exactly_once() {
 #[test]
 fn a_finished_sketch_notice_survives_its_dialog_commit_then_dismisses_on_the_next_edit() {
     use serde_json::json;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     app.preferences.look_at_anim = false;
     let first = app.run("sketch.create", json!({"plane":"XY"})).unwrap()["sketch"].as_u64().unwrap();
     app.run("sketch.rectangle.two_point", json!({"p0":[0,0],"p1":[20,10]})).unwrap();
@@ -1094,7 +1094,7 @@ fn a_finished_sketch_notice_survives_its_dialog_commit_then_dismisses_on_the_nex
 #[test]
 fn accepted_worker_events_are_presented_once_and_rejected_scratch_events_never_escape() {
     use serde_json::json;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let sketch = app.run("sketch.create", json!({"plane":"XY"})).unwrap()["sketch"].as_u64().unwrap();
     app.run("sketch.line", json!({"points":[[0,0],[10,0]]})).unwrap();
     let bad = vec![("solid.box".into(), json!({"length":2,"width":3,"height":4})), ("solid.box".into(), json!({"length":-1}))];
@@ -1116,7 +1116,7 @@ fn accepted_worker_events_are_presented_once_and_rejected_scratch_events_never_e
 #[test]
 fn malformed_new_sketch_target_keeps_the_previous_sketch_finished() {
     use serde_json::json;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let first = app.run("sketch.create", json!({"plane":"XY"})).unwrap()["sketch"].as_u64().unwrap();
     app.run("sketch.line", json!({"points":[[0,0],[10,0]]})).unwrap();
     assert!(app.run("sketch.create", json!({"plane":"XY","view":"invalid"})).is_err());
@@ -1129,7 +1129,7 @@ fn malformed_new_sketch_target_keeps_the_previous_sketch_finished() {
 fn closing_local_siblings_never_finishes_a_sketch_in_another_window() {
     use serde_json::json;
     for right_only in [false, true] {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let first = app.docs.views.active().id;
         let owner = crate::documents::view_duplicate(&mut app, first).unwrap();
         let local = crate::documents::view_duplicate(&mut app, first).unwrap();
@@ -1151,7 +1151,7 @@ fn closing_local_siblings_never_finishes_a_sketch_in_another_window() {
 #[test]
 fn changing_an_unfocused_window_layout_keeps_the_live_sketch_registry_and_focus() {
     use serde_json::json;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let owner = app.docs.views.active().id;
     let other = crate::documents::view_duplicate(&mut app, owner).unwrap();
     app.run("tab.view.move_to_window", json!({"view":other})).unwrap();
@@ -1174,7 +1174,7 @@ fn changing_an_unfocused_window_layout_keeps_the_live_sketch_registry_and_focus(
 #[test]
 fn reopening_a_notice_follows_its_moved_owner_even_from_a_foreign_child() {
     use serde_json::json;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let owner = app.docs.views.active().id;
     let other = crate::documents::view_duplicate(&mut app, owner).unwrap();
     let sketch = app.run("sketch.create", json!({"plane":"XY", "view":owner})).unwrap()["sketch"].as_u64().unwrap();
@@ -1201,7 +1201,7 @@ fn reopening_a_notice_follows_its_moved_owner_even_from_a_foreign_child() {
 #[test]
 fn reopening_a_notice_with_a_closed_owner_resolves_a_live_model_view() {
     use serde_json::json;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let owner = app.docs.views.active().id;
     let fallback = crate::documents::view_duplicate(&mut app, owner).unwrap();
     let sketch = app.run("sketch.create", json!({"plane":"XY", "view":owner})).unwrap()["sketch"].as_u64().unwrap();
@@ -1323,8 +1323,8 @@ fn stopped_sketch_catch_up_rejects_even_an_already_finished_worker_result() {
 #[test]
 fn sketch_model_refreshes_are_bounded_and_current_design_gets_the_first_slot() {
     use serde_json::json;
-    fn pending() -> solidcraft_engine::Session {
-        let mut session = solidcraft_engine::Session::default();
+    fn pending() -> orbe_engine::Session {
+        let mut session = orbe_engine::Session::default();
         session.execute("sketch.create", &json!({"plane":"XY"})).unwrap();
         // An empty sketch a person entered goes when it finishes, which the model must catch up on.
         session.mark_sketch_entered_by_person();
@@ -1352,7 +1352,7 @@ fn sheet_sketch_app() -> (SolveApp, u64, u64, u64) {
     app.run("solid.box", json!({"length":40,"width":30,"height":5})).unwrap();
     let made = app.run("drawing.create", json!({})).unwrap();
     let drawing = app.session.open_drawing.unwrap();
-    let sheet = solidcraft_engine::doc::ids::decode(made["sheets"][0]["id"].as_str().unwrap()).unwrap();
+    let sheet = orbe_engine::doc::ids::decode(made["sheets"][0]["id"].as_str().unwrap()).unwrap();
     crate::workspace::enter(&mut app, "drawing").unwrap();
     let view = app.docs.views.active().id;
     (app, drawing, sheet, view)
@@ -1363,8 +1363,8 @@ fn sheet_sketch_mode_owns_one_sheet_view_and_never_turns_its_camera() {
     use serde_json::json;
     let (mut app, drawing, sheet, view) = sheet_sketch_app();
     let before = app.cam;
-    let made = app.run("drawing.sketch.create", json!({"owner":solidcraft_engine::doc::ids::encode(sheet)})).unwrap();
-    let sketch = solidcraft_engine::doc::ids::decode(made["sketch"].as_str().unwrap()).unwrap();
+    let made = app.run("drawing.sketch.create", json!({"owner":orbe_engine::doc::ids::encode(sheet)})).unwrap();
+    let sketch = orbe_engine::doc::ids::decode(made["sketch"].as_str().unwrap()).unwrap();
     assert_eq!(made["sketching_view"], view);
     assert_eq!(app.session.editing_view(), Some(view));
     assert_eq!(app.docs.views.get(view).unwrap().editing.unwrap().sketch, sketch);
@@ -1386,9 +1386,9 @@ fn sheet_sketch_mode_owns_one_sheet_view_and_never_turns_its_camera() {
 fn sheet_sketch_fallback_opens_beside_the_focused_child_without_changing_the_main_host() {
     use serde_json::json;
     let (mut app, drawing, target_sheet, old_sheet_view) = sheet_sketch_app();
-    let model = app.docs.views.views().iter().find(|view| view.kind == solidcraft_views::ViewKind::Model).unwrap().id;
+    let model = app.docs.views.views().iter().find(|view| view.kind == orbe_views::ViewKind::Model).unwrap().id;
     let other = app.run("drawing.sheet.add", json!({"name":"Focused child sheet"})).unwrap();
-    let child_sheet = solidcraft_engine::doc::ids::decode(other["sheet"].as_str().unwrap()).unwrap();
+    let child_sheet = orbe_engine::doc::ids::decode(other["sheet"].as_str().unwrap()).unwrap();
     let child = crate::sheet_views::open_in(&mut app, drawing, child_sheet, false).unwrap();
     assert_ne!(child, old_sheet_view);
     assert!(crate::documents::view_close(&mut app, old_sheet_view));
@@ -1402,14 +1402,14 @@ fn sheet_sketch_fallback_opens_beside_the_focused_child_without_changing_the_mai
     assert_eq!(app.view_windows.current_window(), 0, "idle commands run outside a child paint scope");
     assert_eq!(crate::view_windows::opening_window(&app), window, "native focus still belongs to the child");
     assert_eq!(app.ui.tab, "MODEL", "the main host restored its own ribbon");
-    app.docs.views.set_spec(model, solidcraft_viewport::ViewSpec::new(app.cam));
+    app.docs.views.set_spec(model, orbe_viewport::ViewSpec::new(app.cam));
     let root_views = app.docs.views.views().to_vec();
     let root_layout = app.docs.views.tiles().cloned();
     let camera = app.cam;
     assert!(!crate::view_windows::layout_views(&app).iter().any(|(_, view)| {
-        view.kind == solidcraft_views::ViewKind::Sheet && crate::sheet_views::resolve(&app, view.subject.as_deref()) == Ok((drawing, target_sheet))
+        view.kind == orbe_views::ViewKind::Sheet && crate::sheet_views::resolve(&app, view.subject.as_deref()) == Ok((drawing, target_sheet))
     }));
-    let made = app.run("drawing.sketch.create", json!({"owner":solidcraft_engine::doc::ids::encode(target_sheet)})).unwrap();
+    let made = app.run("drawing.sketch.create", json!({"owner":orbe_engine::doc::ids::encode(target_sheet)})).unwrap();
     let owner = made["sketching_view"].as_u64().unwrap();
     assert_eq!(app.docs.views.window_of(owner), Some(window));
     assert_eq!(app.session.view_context.descriptors().iter().find(|view| view.id == owner).unwrap().window, u64::from(window));
@@ -1446,7 +1446,7 @@ fn sheet_sketch_context_follows_owner_focus_while_other_sheet_views_stay_normal(
     assert!(crate::workspace::visible_tabs(&app).contains(&"SKETCH"));
     assert_eq!(app.ui.tab, "SKETCH");
     assert!(crate::workspace::tool_receives_input(&app));
-    assert_eq!(entry.owner, solidcraft_engine::doc::drawing::Owner::Sheet(sheet));
+    assert_eq!(entry.owner, orbe_engine::doc::drawing::Owner::Sheet(sheet));
     app.run("sketch.cancel", json!({})).unwrap();
 }
 
@@ -1454,7 +1454,7 @@ fn sheet_sketch_context_follows_owner_focus_while_other_sheet_views_stay_normal(
 fn closing_a_sheet_sketch_owner_finishes_and_its_notice_resolves_a_replacement_sheet_host() {
     use serde_json::json;
     let (mut app, _, sheet, owner) = sheet_sketch_app();
-    app.run("drawing.sketch.create", json!({"owner":solidcraft_engine::doc::ids::encode(sheet)})).unwrap();
+    app.run("drawing.sketch.create", json!({"owner":orbe_engine::doc::ids::encode(sheet)})).unwrap();
     app.run("sketch.line", json!({"points":[[10,10],[20,10]]})).unwrap();
     let sketch = app.session.active_sheet_sketch.as_ref().unwrap().sketch;
     assert!(crate::documents::view_close(&mut app, owner));
@@ -1474,7 +1474,7 @@ fn closing_a_sheet_sketch_owner_finishes_and_its_notice_resolves_a_replacement_s
 fn sheet_sketch_moving_between_windows_keeps_owner_and_routes_its_finish_notice() {
     use serde_json::json;
     let (mut app, _, sheet, owner) = sheet_sketch_app();
-    app.run("drawing.sketch.create", json!({"owner":solidcraft_engine::doc::ids::encode(sheet)})).unwrap();
+    app.run("drawing.sketch.create", json!({"owner":orbe_engine::doc::ids::encode(sheet)})).unwrap();
     app.run("sketch.line", json!({"points":[[10,10],[20,10]]})).unwrap();
     let sketch = app.session.active_sheet_sketch.as_ref().unwrap().sketch;
     app.run("tab.view.move_to_window", json!({"view":owner})).unwrap();
@@ -1503,23 +1503,23 @@ fn sheet_sketch_drawing_view_owner_is_distinct_from_the_sheet_tile_id() {
     let (mut app, drawing, sheet, tile) = sheet_sketch_app();
     app.run("solid.box", json!({"length":10,"width":20,"height":5})).unwrap();
     let made =
-        app.run("drawing.view.base", json!({"sheet":solidcraft_engine::doc::ids::encode(sheet),"position_mm":[100,100],"scale":"1:1"})).unwrap();
-    let view = solidcraft_engine::doc::ids::decode(made["view"].as_str().unwrap()).unwrap();
+        app.run("drawing.view.base", json!({"sheet":orbe_engine::doc::ids::encode(sheet),"position_mm":[100,100],"scale":"1:1"})).unwrap();
+    let view = orbe_engine::doc::ids::decode(made["view"].as_str().unwrap()).unwrap();
     // Setup only: the sheet shown is the selection receiver, so a picked drawing view lives in
     // session.selection (the per-sheet sheet_selection map is no longer read).
-    app.session.selection = vec![solidcraft_engine::Sel::Drawing { drawing, object: view }];
+    app.session.selection = vec![orbe_engine::Sel::Drawing { drawing, object: view }];
     app.start("drawing.sketch.create");
     let entry = app.session.active_sheet_sketch.as_ref().unwrap();
-    assert_eq!(entry.owner, solidcraft_engine::doc::drawing::Owner::View(view));
+    assert_eq!(entry.owner, orbe_engine::doc::drawing::Owner::View(view));
     assert_eq!(entry.view, Some(tile));
     assert_eq!(entry.sheet(&app.session.doc), Some(sheet));
     let drawing = app.session.doc.drawing(drawing).unwrap();
     let record = drawing.view(view).unwrap();
     let name = crate::drawing_workspace::browser::view_name(&app, drawing, record, 1);
     assert_eq!(name, app.tr("cmd.view_front"), "an unlabelled base view uses its canonical named projection");
-    assert_eq!(crate::sketch_view::owner_label(&app, tile).unwrap(), solidcraft_ui_text::format("sketch_sheet.on_view", &[("view", &name)]));
+    assert_eq!(crate::sketch_view::owner_label(&app, tile).unwrap(), orbe_ui_text::format("sketch_sheet.on_view", &[("view", &name)]));
     let mut custom = record.clone();
-    let mut label = solidcraft_engine::doc::drawing::view::ViewLabel::new("A".into());
+    let mut label = orbe_engine::doc::drawing::view::ViewLabel::new("A".into());
     label.name = "View A".into();
     custom.label = Some(label);
     assert_eq!(crate::drawing_workspace::browser::view_name(&app, drawing, &custom, 1), "View A");
@@ -1527,7 +1527,7 @@ fn sheet_sketch_drawing_view_owner_is_distinct_from_the_sheet_tile_id() {
     custom.id = 0;
     assert_eq!(
         crate::drawing_workspace::browser::view_name(&app, drawing, &custom, 3),
-        solidcraft_ui_text::format("ui.drawing_browser_view", &[("number", "3")])
+        orbe_ui_text::format("ui.drawing_browser_view", &[("number", "3")])
     );
 }
 
@@ -1535,7 +1535,7 @@ fn sheet_sketch_drawing_view_owner_is_distinct_from_the_sheet_tile_id() {
 fn starting_a_drawing_annotation_editor_finishes_the_sheet_sketch_before_its_form_opens() {
     use serde_json::json;
     let (mut app, _, sheet, owner) = sheet_sketch_app();
-    app.run("drawing.sketch.create", json!({"owner":solidcraft_engine::doc::ids::encode(sheet)})).unwrap();
+    app.run("drawing.sketch.create", json!({"owner":orbe_engine::doc::ids::encode(sheet)})).unwrap();
     app.run("sketch.line", json!({"points":[[10,10],[20,10]]})).unwrap();
     let sketch = app.session.active_sheet_sketch.as_ref().unwrap().sketch;
     app.start("drawing.note");
@@ -1553,7 +1553,7 @@ fn an_explicit_sheet_sketch_host_binds_its_drawing_without_opening_another_view(
     app.run("drawing.create", json!({"name":"Another drawing"})).unwrap();
     assert_ne!(app.session.open_drawing, Some(drawing));
     let views = crate::view_windows::layout_views(&app).iter().map(|(_, view)| view.id).collect::<Vec<_>>();
-    let made = app.run("drawing.sketch.create", json!({"owner":solidcraft_engine::doc::ids::encode(sheet),"view":host})).unwrap();
+    let made = app.run("drawing.sketch.create", json!({"owner":orbe_engine::doc::ids::encode(sheet),"view":host})).unwrap();
     assert_eq!(made["sketching_view"], host);
     assert_eq!(app.session.open_drawing, Some(drawing));
     assert_eq!(app.session.active_sheet_sketch.as_ref().unwrap().view, Some(host));
@@ -1568,7 +1568,7 @@ fn drawing_toolbar_entry_finishes_a_sheet_sketch_started_through_the_engine() {
     let made = app.run("drawing.create", json!({})).unwrap();
     crate::workspace::enter(&mut app, "drawing").unwrap();
     let host = app.docs.views.active().clone();
-    assert_eq!(host.kind, solidcraft_views::ViewKind::Sheet);
+    assert_eq!(host.kind, orbe_views::ViewKind::Sheet);
     assert_eq!(host.subject, Some(format!("{}/{}", made["id"].as_str().unwrap(), made["sheets"][0]["id"].as_str().unwrap())));
     assert_eq!(app.session.view_context.focused(), host.id);
     assert!(!app.session.model_focus, "the toolbar fixture commits a real Sheet receiver");
@@ -1576,7 +1576,7 @@ fn drawing_toolbar_entry_finishes_a_sheet_sketch_started_through_the_engine() {
     let entry = app.session.execute("drawing.sketch.create", &json!({"owner":made["sheets"][0]["id"],"view":host.id})).unwrap();
     assert_eq!(entry["sketching_view"], host.id);
     assert_eq!(app.session.editing_view(), Some(host.id));
-    let sketch = solidcraft_engine::doc::ids::decode(entry["sketch"].as_str().unwrap()).unwrap();
+    let sketch = orbe_engine::doc::ids::decode(entry["sketch"].as_str().unwrap()).unwrap();
     app.session.execute("sketch.line", &json!({"points":[[10,10],[20,10]],"infer":false})).unwrap();
     assert!(app.session.active_sheet_sketch.is_some());
     app.start("drawing.note");
@@ -1595,7 +1595,7 @@ fn sketch_finish_notice_uses_window_safe_area_instead_of_the_last_ground_tile() 
     app.run("sketch.line", json!({"points":[[0,0],[10,0]]})).unwrap();
     assert!(app.run("solid.extrude", json!({"distance":0})).is_err());
     app.preferences.navigation_bar.edge = crate::ui_kit::NavigationEdge::Bottom;
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let navigation_height = crate::ui_kit::NavigationMetrics::for_size(app.preferences.navigation_bar.size).height();
     let navigation_clearance = navigation_height + crate::ui_kit::NAV_BOTTOM + t.space_8;
     let ctx = crate::fonts::test_context();
@@ -1648,7 +1648,7 @@ fn ownerless_sheet_sketch_does_not_receive_hosted_tool_input() {
     use serde_json::json;
     // Headless callers legitimately own no UI tile. Importing that state into a
     // host must not treat the missing owner as permission for every tile.
-    let mut session = solidcraft_engine::Session::default();
+    let mut session = orbe_engine::Session::default();
     session.execute("solid.box", &json!({"length":40,"width":30,"height":5})).unwrap();
     let made = session.execute("drawing.create", &json!({})).unwrap();
     session.execute("drawing.sketch.create", &json!({"owner":made["sheets"][0]["id"]})).unwrap();

@@ -121,7 +121,7 @@ macro_rules! layout_preferences {
             pinned_constraints_in_grid: bool = true, PAGE_LAYOUT;
             /// Display defaults copied into a newly detached design window.
             #[serde(deserialize_with = "pop_out_window_defaults")]
-            pop_out_window_defaults: solidcraft_views::WindowOptions = solidcraft_views::WindowOptions::new_pop_out(), PAGE_LAYOUT;
+            pop_out_window_defaults: orbe_views::WindowOptions = orbe_views::WindowOptions::new_pop_out(), PAGE_LAYOUT;
             /// Each design tab keeps its toolbar tab (MODEL, SURFACE, ...) while another design is shown,
             /// with or without `keep_work_on_tab_switch`. Off: a switch shows the MODEL tab, as before.
             remember_toolbar_tab: bool = false, PAGE_LAYOUT;

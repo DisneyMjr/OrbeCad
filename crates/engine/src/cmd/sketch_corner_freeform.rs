@@ -8,10 +8,10 @@
 //! its id.
 
 use serde_json::Value;
-use solidcore_record::{Seg2, Vec2, Vec3};
-use solidcraft_geom::bspline::{self, HPoint};
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{ConstraintKind, CurveKind, Nurbs, Sketch};
+use orbecore_record::{Seg2, Vec2, Vec3};
+use orbe_geom::bspline::{self, HPoint};
+use orbe_geom::prelude::*;
+use orbe_sketch::{ConstraintKind, CurveKind, Nurbs, Sketch};
 
 use super::sketch::add_c;
 use crate::Result;
@@ -139,8 +139,8 @@ fn refuse_side(sk: &Sketch, c: usize, q: usize, cmd: &str) -> Result<()> {
         }
         CurveKind::Spline { degree, nurbs, .. } if sk.exact_segs(c).is_none() => {
             let rational = nurbs.as_ref().is_some_and(|n| n.weights.iter().zip(n.weights.iter().skip(1)).any(|(u, v)| u != v));
-            let why = if usize::from(*degree) > solidcore_record::MAX_BEZIER_DEGREE {
-                format!("a spline of degree {degree}, above {}", solidcore_record::MAX_BEZIER_DEGREE)
+            let why = if usize::from(*degree) > orbecore_record::MAX_BEZIER_DEGREE {
+                format!("a spline of degree {degree}, above {}", orbecore_record::MAX_BEZIER_DEGREE)
             } else if rational && *degree != 2 {
                 format!("a rational spline of degree {degree}")
             } else {
@@ -509,13 +509,13 @@ fn cut_spline(
         let head = k.get(..r).ok_or_else(failed)?;
         (ctrl.get(..r).ok_or_else(failed)?.to_vec(), ids.get(..r).ok_or_else(failed)?.to_vec(), head.iter().copied().chain(ends_s).collect())
     };
-    if kept.len() > solidcraft_sketch::MAX_SPLINE_POINTS {
+    if kept.len() > orbe_sketch::MAX_SPLINE_POINTS {
         return Err(bad(
             cmd,
             format!(
                 "not supported yet: a fillet on `{id}`, whose kept part needs {} control points (at most {})",
                 kept.len(),
-                solidcraft_sketch::MAX_SPLINE_POINTS
+                orbe_sketch::MAX_SPLINE_POINTS
             ),
         ));
     }

@@ -11,14 +11,14 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcore_record::Vec2;
-use solidcraft_doc::bom::Tree;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::coverage;
-use solidcraft_doc::drawing::dimension::Status;
-use solidcraft_doc::{ModelState, ids};
-use solidcraft_geom::paper::{Item, ObjectKind};
-use solidcraft_geom::{Aabb2, EPS};
+use orbecore_record::Vec2;
+use orbe_doc::bom::Tree;
+use orbe_doc::drawing::Drawing;
+use orbe_doc::drawing::coverage;
+use orbe_doc::drawing::dimension::Status;
+use orbe_doc::{ModelState, ids};
+use orbe_geom::paper::{Item, ObjectKind};
+use orbe_geom::{Aabb2, EPS};
 
 use super::CommandSpec;
 use crate::drawing_scene::{SheetScene, Status as ViewStatus, ViewState};
@@ -225,8 +225,8 @@ fn references(s: &Session, d: &Drawing, sheets: &[u64], held: &HashSet<(u64, Obj
     let wanted = |records: &[(u64, u64, u64)]| records.iter().map(|(id, view, _)| (*id, *view)).collect::<Vec<_>>();
     // Each on the session its view draws from (#13048), as the sheet reads its dimensions.
     let mut sessions = crate::drawing_view::ViewSessions::new(s);
-    let read_balloons = sessions.read_on(d, &wanted(&balloons), solidcraft_doc::Document::resolve_balloons).map_err(|e| bad(CHECK, e.to_string()))?;
-    let read_notes = sessions.read_on(d, &wanted(&notes), solidcraft_doc::Document::resolve_notes).map_err(|e| bad(CHECK, e.to_string()))?;
+    let read_balloons = sessions.read_on(d, &wanted(&balloons), orbe_doc::Document::resolve_balloons).map_err(|e| bad(CHECK, e.to_string()))?;
+    let read_notes = sessions.read_on(d, &wanted(&notes), orbe_doc::Document::resolve_notes).map_err(|e| bad(CHECK, e.to_string()))?;
     let balloons = balloons.iter().zip(read_balloons).map(|((id, _, sheet), r)| (*sheet, object(CheckedKind::Balloon, *id), r.status));
     let mut out: Vec<Finding> = balloons.filter_map(|(sheet, object, status)| status_finding(sheet, object, status)).collect();
     // A note's anchor stands as a reference does; each branch that doesn't is a finding of its own, by

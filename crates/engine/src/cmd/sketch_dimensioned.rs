@@ -11,8 +11,8 @@
 //! creator joins [`dimension_roles`] with its roles and entities, and `locate` gets a frame with a
 //! Z direction; the UI routes the 3D tools through `tools::draw`, which asks `dimension_roles`.
 use serde_json::{Map, Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::expr::{Kind, definition};
+use orbecore_record::Vec3;
+use orbe_doc::expr::{Kind, definition};
 
 use crate::{
     Result, Session,

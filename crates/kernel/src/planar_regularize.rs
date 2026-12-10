@@ -1,12 +1,12 @@
 //! Exact topological removal of construction-induced planar subdivisions.
 //! Shared edge identity and complete construction lineage select the edges; SMLib joins the
-//! faces either side of them where they are topological (`solidcraft_smlib::Brep::merge_faces`,
+//! faces either side of them where they are topological (`orbe_smlib::Brep::merge_faces`,
 //! every other edge kept by a point at its middle).
 use super::Body;
 use crate::{KernelError, Result, guard};
-use solidcore_record::Vec3;
-use solidcore_record::brep::{self};
-use solidcraft_geom::brep::eval::CurveEval;
+use orbecore_record::Vec3;
+use orbecore_record::brep::{self};
+use orbe_geom::brep::eval::CurveEval;
 use std::sync::Arc;
 
 /// Points along a record edge (ends and three inside).
@@ -110,7 +110,7 @@ impl Body {
                 .map(|(_, e)| edge_middle(e).map(|p| [p.x, p.y, p.z]))
                 .collect::<Option<_>>()
                 .ok_or_else(|| failed("an edge of the body has no middle point"))?;
-            if keep.len() > solidcraft_smlib::MAX_POINTS {
+            if keep.len() > orbe_smlib::MAX_POINTS {
                 return Ok(None);
             }
             let (sb, ob) = crate::native::smlib_body_ordered(&self)?;
@@ -120,13 +120,13 @@ impl Body {
                 // meets or lies on it there, such as a surface's edge on the split where it
                 // crosses a face of the solid it was joined to (#15570). The points cannot name
                 // the kept edges, so nothing is merged and the body stays as the operation made it.
-                Err(solidcraft_smlib::Error::Ambiguous { .. }) => return Ok(None),
+                Err(orbe_smlib::Error::Ambiguous { .. }) => return Ok(None),
                 r => r.map_err(failed)?,
             };
             if r.counts().map_err(failed)?.first() == Some(&self.face_count()) {
                 return Ok(None);
             }
-            let check = r.check(solidcraft_smlib::CheckLevel::All).map_err(failed)?;
+            let check = r.check(orbe_smlib::CheckLevel::All).map_err(failed)?;
             if !check.is_valid() {
                 return Err(failed(format!("SMLib's check refuses the result: {check}")));
             }

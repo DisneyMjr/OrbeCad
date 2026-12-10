@@ -35,7 +35,7 @@ fn rail() -> Session {
 
 /// A folder of its own for one test's files.
 fn out_dir(test: &str) -> std::path::PathBuf {
-    let dir = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-anim-schema-{test}-{}", std::process::id()));
+    let dir = orbe_io::vfs::temp_dir().join(format!("orbe-anim-schema-{test}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
     dir

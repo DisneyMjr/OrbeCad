@@ -169,7 +169,7 @@ fn profile_field<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Er
 /// app's to check; the engine only passes it on.
 fn profile_document_schema(_: &mut SchemaGenerator) -> Schema {
     json_schema!({
-        "description": "A settings profile document: an object with `format: \"solidcraft-profile/1\"` and the settings it holds.",
+        "description": "A settings profile document: an object with `format: \"orbe-profile/1\"` and the settings it holds.",
         "type": "object",
     })
 }
@@ -177,7 +177,7 @@ fn profile_document_schema(_: &mut SchemaGenerator) -> Schema {
 /// The same, where `null` reads as the key being left out (`settings.profile.import`).
 fn profile_or_nothing_schema(_: &mut SchemaGenerator) -> Schema {
     json_schema!({
-        "description": "The settings profile document to add: an object with `format: \"solidcraft-profile/1\"` and the \
+        "description": "The settings profile document to add: an object with `format: \"orbe-profile/1\"` and the \
                         settings it holds. `null` is the same as leaving it out.",
         "type": ["object", "null"],
     })

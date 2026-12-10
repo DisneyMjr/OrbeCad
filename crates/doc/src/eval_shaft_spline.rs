@@ -29,12 +29,12 @@ use std::collections::HashSet;
 use std::f64::consts::TAU;
 use std::sync::Arc;
 
-use solidcore_record::round_face::End;
-use solidcore_record::shaft_spline::{
+use orbecore_record::round_face::End;
+use orbecore_record::shaft_spline::{
     ChamferSection, ChamferSize, CutterSection, EndChamfer, LoopPiece, OutlinePiece as Piece, RoundFace, SeatFrame, SeatRefusal, SpaceRegion,
     SpaceSection, ToothOutline as Outline, ToothRole as Role,
 };
-use solidcore_record::{Loop2, Seg2};
+use orbecore_record::{Loop2, Seg2};
 
 use super::*;
 use crate::Expr;

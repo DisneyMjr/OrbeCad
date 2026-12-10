@@ -2,8 +2,8 @@
 
 use super::{Group, Page};
 use crate::{disabled, state};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_kit as ui_kit;
+use orbe_theme::Tokens;
+use orbe_ui_kit as ui_kit;
 
 pub const TABLE: Page = Page {
     id: "table",
@@ -96,7 +96,7 @@ ui_kit::table_custom(ui, "params", &columns, "No parameters yet", |ui, table| {
         ] {
             // The standalone gallery embeds the folded English catalogue. Keep the specimen
             // name readable while these two new messages are still in a pending catalogue.
-            let translated = solidcraft_ui_text::tr(label);
+            let translated = orbe_ui_text::tr(label);
             state(ui, if translated == label { fallback } else { translated }, |ui| {
                 let state_id = ui.make_persistent_id((id, "selection"));
                 let mut selection = ui.data_mut(|data| data.get_temp::<ui_kit::CellSelection>(state_id)).unwrap_or_else(|| ui_kit::CellSelection {
@@ -172,8 +172,8 @@ pub const NAME_LIST: Page = Page {
     what: "A read-only list of named things with a few columns and row actions, such as the files of a folder or the plugins installed. Long names cut in the middle and show in full on hover.",
     usage: r#"
 ui_kit::name_list(ui, "files", &["Name", "Size", ""], "No files", |list| {
-    list.row("Bracket.solidcraft", |row| {
-        row.name("Bracket.solidcraft");
+    list.row("Bracket.orbe", |row| {
+        row.name("Bracket.orbe");
         row.cell(|ui| ui_kit::text(ui, "12.3 KB", ui_kit::Text::Inline));
         row.cell(|ui| ui_kit::button(ui, "Open", ui_kit::Button::Small));
     });
@@ -184,7 +184,7 @@ ui_kit::name_list(ui, "files", &["Name", "Size", ""], "No files", |list| {
     demo: |ui, d| {
         state(ui, "Default", |ui| {
             ui_kit::name_list(ui, "gallery_names", &["Name", "Size", "Actions"], "No files", |list| {
-                for (name, size) in [("Bracket.solidcraft", "12.3 KB"), ("Gearbox housing with a very long name.solidcraft", "1.2 MB")] {
+                for (name, size) in [("Bracket.orbe", "12.3 KB"), ("Gearbox housing with a very long name.orbe", "1.2 MB")] {
                     list.row(name, |row| {
                         row.name(name);
                         row.cell(|ui| ui_kit::text(ui, size, ui_kit::Text::Inline));
@@ -341,7 +341,7 @@ ui_kit::empty_box(ui, "none", "No crash reports.");
     donts: &["Don't let a long list grow the dialog: give `report_list` a height."],
     demo: |ui, _| {
         state(ui, "With reports", |ui| {
-            ui_kit::path_chip(ui, "~/.local/share/solidcraft/reports", |ui| {
+            ui_kit::path_chip(ui, "~/.local/share/orbe/reports", |ui| {
                 ui_kit::button(ui, "Copy path", ui_kit::Button::Small);
             });
             ui_kit::report_list(ui, "gallery_reports", 140.0, |ui| {

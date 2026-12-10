@@ -2,7 +2,7 @@
 
 use super::{Group, Page};
 use crate::{disabled, state};
-use solidcraft_ui_kit as ui_kit;
+use orbe_ui_kit as ui_kit;
 
 const COUNT: ui_kit::Count<'static> = ui_kit::Count { min: 1, max: 24, eval: &|text: &str| text.trim().parse().ok() };
 
@@ -334,7 +334,7 @@ ui_kit::swatch_grid(ui, &colours, |ui, c| {
             ui_kit::row(ui, "Colour", |ui| ui_kit::color_field(ui, &mut d.rgb));
         });
         state(ui, "Swatches", |ui| {
-            let t = solidcraft_theme::Tokens::get();
+            let t = orbe_theme::Tokens::get();
             let colours = [t.accent, t.axis_x, t.axis_y, t.axis_z, t.warning, t.error];
             let mut clicked = None;
             ui_kit::swatch_grid(ui, &[0usize, 1, 2, 3, 4, 5], |ui, i| {

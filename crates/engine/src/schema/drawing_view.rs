@@ -1,6 +1,6 @@
 //! Contracts and result types for the commands in `cmd/drawing_view.rs`.
 //!
-//! The view's own settings are `solidcraft_doc::drawing_view::ViewSettings`, which a saved view
+//! The view's own settings are `orbe_doc::drawing_view::ViewSettings`, which a saved view
 //! (W12) keeps too. The contract lists the same fields, each read by that type's own reader, and
 //! `the_contract_lists_the_view_settings` keeps the two lists the same. A saved view's own
 //! settings (`ViewOverrides`) are read and changed through `drawing.view.inspect` and
@@ -11,16 +11,16 @@ use std::borrow::Cow;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use solidcore_record::Seg2;
-use solidcraft_doc::drawing::cutting_line::{ArrowSide, SectionKind};
-use solidcraft_doc::drawing::view::{Beside, Diagonal, QuarterTurn, ViewPlace};
-use solidcraft_doc::drawing_view::{MAX_JOINT_VALUES, MAX_POSE_JOINTS, TangentEdges, ViewDirection, ViewSettings};
-use solidcraft_geom::drawing_sheet::{Orientation, PaperSize, SheetSize};
-use solidcraft_geom::drawing_view::{NamedView, ProjectedSide, Scale};
-use solidcraft_geom::paper::line::LineGroup;
-use solidcraft_geom::paper::{MAX_DASH_MM, ObjectKind};
-use solidcraft_geom::section::CurveAccuracy;
-use solidcraft_render::VisualStyle;
+use orbecore_record::Seg2;
+use orbe_doc::drawing::cutting_line::{ArrowSide, SectionKind};
+use orbe_doc::drawing::view::{Beside, Diagonal, QuarterTurn, ViewPlace};
+use orbe_doc::drawing_view::{MAX_JOINT_VALUES, MAX_POSE_JOINTS, TangentEdges, ViewDirection, ViewSettings};
+use orbe_geom::drawing_sheet::{Orientation, PaperSize, SheetSize};
+use orbe_geom::drawing_view::{NamedView, ProjectedSide, Scale};
+use orbe_geom::paper::line::LineGroup;
+use orbe_geom::paper::{MAX_DASH_MM, ObjectKind};
+use orbe_geom::section::CurveAccuracy;
+use orbe_render::VisualStyle;
 
 use crate::drawing_view::{CHORD_MM, CHORD_RANGE, Stats};
 
@@ -488,7 +488,7 @@ pub struct ViewIdParam(pub u64);
 impl<'de> Deserialize<'de> for ViewIdParam {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => solidcraft_doc::ids::decode(&s).map(ViewIdParam).ok_or_else(|| serde::de::Error::custom("must be a view's id")),
+            Value::String(s) => orbe_doc::ids::decode(&s).map(ViewIdParam).ok_or_else(|| serde::de::Error::custom("must be a view's id")),
             _ => Err(serde::de::Error::custom("must be a view's id")),
         }
     }
@@ -1417,11 +1417,11 @@ pub enum LineSourceResult {
     Silhouette { face: usize },
 }
 
-impl From<solidcraft_kernel::hlr::Source> for LineSourceResult {
-    fn from(source: solidcraft_kernel::hlr::Source) -> Self {
+impl From<orbe_kernel::hlr::Source> for LineSourceResult {
+    fn from(source: orbe_kernel::hlr::Source) -> Self {
         match source {
-            solidcraft_kernel::hlr::Source::Edge { edge, tangent } => LineSourceResult::Edge { edge, tangent },
-            solidcraft_kernel::hlr::Source::Silhouette { face } => LineSourceResult::Silhouette { face },
+            orbe_kernel::hlr::Source::Edge { edge, tangent } => LineSourceResult::Edge { edge, tangent },
+            orbe_kernel::hlr::Source::Silhouette { face } => LineSourceResult::Silhouette { face },
         }
     }
 }
@@ -1525,7 +1525,7 @@ impl From<Stats> for LinesStatsResult {
 /// `view`, object 0), in paint order, in paper millimetres from the sheet's lower-left corner.
 #[derive(Debug, Serialize)]
 #[serde(transparent)]
-pub struct SceneResult(pub solidcraft_geom::paper::Scene);
+pub struct SceneResult(pub orbe_geom::paper::Scene);
 
 impl JsonSchema for SceneResult {
     fn schema_name() -> Cow<'static, str> {
@@ -1536,12 +1536,12 @@ impl JsonSchema for SceneResult {
     }
 }
 
-/// A paper scene's schema ([`solidcraft_geom::paper::Scene`]): its groups of `kinds`, each holding
+/// A paper scene's schema ([`orbe_geom::paper::Scene`]): its groups of `kinds`, each holding
 /// strokes, and fills, pictures, text and its fonts too when it is a `whole_sheet`'s.
 pub(super) fn paper_scene_schema<S: JsonSchema>(generator: &mut SchemaGenerator, kinds: &[ObjectKind], whole_sheet: bool) -> Schema {
     let point = json!({"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2});
     let segment = generator.subschema_for::<S>();
-    // A dashed stroke's pattern, as `solidcraft_geom::paper::Dashes` checks it; a solid one has none.
+    // A dashed stroke's pattern, as `orbe_geom::paper::Dashes` checks it; a solid one has none.
     let dashes = json!({
         "type": "object",
         "properties": {

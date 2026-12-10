@@ -6,10 +6,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::PI;
 
-use solidcore_record::{Loop2, Plane, Seg2, Vec2, Vec3};
+use orbecore_record::{Loop2, Plane, Seg2, Vec2, Vec3};
 
 use crate::{KernelError, RailFit, loft, loft_sheet_with_rails, loft_with_rails, measure};
 
@@ -55,7 +55,7 @@ fn off(b: &crate::Body, p: Vec3) -> f64 {
         .faces
         .iter()
         .filter_map(|f| {
-            let s = solidcraft_geom::brep::eval::SurfaceEval::new(&f.surface).ok()?;
+            let s = orbe_geom::brep::eval::SurfaceEval::new(&f.surface).ok()?;
             let uv = s.project(p, None, f64::INFINITY)?;
             Some(s.point(uv)?.dist(p))
         })
@@ -227,7 +227,7 @@ fn rails_the_loft_cannot_follow_are_refused() {
     let many: Vec<Vec<Vec3>> = (0..17).map(|k| around(f64::from(k) * 2.0 * PI / 17.0, |_| 10.0)).collect();
     let m = refused(&many);
     assert!(m.contains("1…16"), "{m}");
-    // With three or more, solidcore words the refusal (the rail is not numbered).
+    // With three or more, orbecore words the refusal (the rail is not numbered).
     let m = refused(&[around(0.0, |_| 10.0), around(2.0, |_| 10.0), around(4.0, |_| 12.0)]);
     assert!(m.contains("a guide rail crosses a section's plane away from its curves"), "{m}");
     let line = vec![Seg2::Line { a: Vec2::new(-10.0, 0.0), b: Vec2::new(10.0, 0.0) }];
@@ -436,10 +436,10 @@ fn a_cubic_section_and_an_arc_section_take_three_rails() {
                     .faces
                     .iter()
                     .filter(|f| {
-                        !matches!(f.surface, solidcore_record::brep::Surface::Plane { .. } | solidcore_record::brep::Surface::PlaneThrough { .. })
+                        !matches!(f.surface, orbecore_record::brep::Surface::Plane { .. } | orbecore_record::brep::Surface::PlaneThrough { .. })
                     })
                     .filter_map(|f| {
-                        let s = solidcraft_geom::brep::eval::SurfaceEval::new(&f.surface).ok()?;
+                        let s = orbe_geom::brep::eval::SurfaceEval::new(&f.surface).ok()?;
                         let uv = s.project(Vec3::new(x, y, 0.0), None, f64::INFINITY)?;
                         Some(s.point(uv)?.dist(Vec3::new(x, y, 0.0)))
                     })
@@ -582,7 +582,7 @@ fn cubics(pieces: &[[[f64; 2]; 4]]) -> Vec<Seg2> {
     pieces.iter().map(|[a, b, c, d]| Seg2::Cubic { p0: v(*a), p1: v(*b), p2: v(*c), p3: v(*d) }).collect()
 }
 
-/// Cubic Béziers joined end to end as a rail: the B-spline they make, as solidcore's tessellation
+/// Cubic Béziers joined end to end as a rail: the B-spline they make, as orbecore's tessellation
 /// samples a curve, every chord within a thousandth of a millimetre of it.
 fn cubic_rail(pieces: &[[[f64; 3]; 4]]) -> Vec<Vec3> {
     let mut points: Vec<[f64; 3]> = pieces.first().map(|p| vec![p[0]]).unwrap_or_default();
@@ -592,9 +592,9 @@ fn cubic_rail(pieces: &[[[f64; 3]; 4]]) -> Vec<Vec3> {
         knots.extend([(i + 1) as f64; 3]);
     }
     knots.push(pieces.len() as f64);
-    let curve = solidcore_record::brep::Curve::Spline { knots, points };
-    let tolerance = solidcore_tess::MeshTolerance::chord(1e-3);
-    solidcore_tess::curve_points(&curve, [0.0, pieces.len() as f64], tolerance).unwrap().into_iter().map(|[x, y, z]| Vec3::new(x, y, z)).collect()
+    let curve = orbecore_record::brep::Curve::Spline { knots, points };
+    let tolerance = orbecore_tess::MeshTolerance::chord(1e-3);
+    orbecore_tess::curve_points(&curve, [0.0, pieces.len() as f64], tolerance).unwrap().into_iter().map(|[x, y, z]| Vec3::new(x, y, z)).collect()
 }
 
 /// A 10 m hull side (#16754): a keel and a sheer as sections, the stem and the transom as rails.
@@ -624,7 +624,7 @@ fn a_hull_side_follows_a_stem_that_turns_tightly() {
 /// box holds the whole solid. Any other surface or curve kind panics: the argument does not
 /// cover it.
 fn control_box(b: &crate::Body) -> (Vec3, Vec3) {
-    use solidcore_record::brep as rb;
+    use orbecore_record::brep as rb;
     let (mut lo, mut hi) =
         (Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY), Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY));
     let mut add = |p: [f64; 3]| {

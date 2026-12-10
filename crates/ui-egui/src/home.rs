@@ -4,15 +4,15 @@
 
 use std::collections::HashMap;
 
-use solidcraft_engine::Session;
-use solidcraft_viewport::{Camera, StandardView};
+use orbe_engine::Session;
+use orbe_viewport::{Camera, StandardView};
 
 use crate::SolveApp;
 use crate::start_page;
 
 /// Recent designs kept.
 pub const MAX_RECENT: usize = 12;
-const THUMB: [usize; 2] = solidcraft_engine::io::THUMBNAIL_SIZE;
+const THUMB: [usize; 2] = orbe_engine::io::THUMBNAIL_SIZE;
 
 /// A design whose placed world holds more bodies than this gets no picture on Home (its card
 /// shows without one). Each placed body is a copy of its part where it stands, made to draw the
@@ -80,7 +80,7 @@ pub struct HomeState {
     /// Watches the designs the picture threads open and build, and stops them when the app
     /// closes ([`finish_pictures`]): closing must not wait for every cold recent file (#8398).
     #[cfg(not(target_arch = "wasm32"))]
-    stop: std::sync::Arc<solidcraft_engine::doc::progress::Progress>,
+    stop: std::sync::Arc<orbe_engine::doc::progress::Progress>,
     /// A sample picked before its design was ready.
     wanted: Option<usize>,
     /// Whether each recent file is there, found off the window thread (a stat of a slow or
@@ -89,10 +89,10 @@ pub struct HomeState {
     #[cfg(not(target_arch = "wasm32"))]
     present_asked: std::collections::HashSet<String>,
     #[cfg(not(target_arch = "wasm32"))]
-    present_rx: Vec<std::sync::mpsc::Receiver<(String, u64, bool, Option<solidcraft_engine::io::ProvenanceSummary>)>>,
+    present_rx: Vec<std::sync::mpsc::Receiver<(String, u64, bool, Option<orbe_engine::io::ProvenanceSummary>)>>,
     /// What each recent design's provenance says (read without verifying): absent means not read
     /// yet, `Some(None)` unsigned, `Some(Some(summary))` signed.
-    signed: HashMap<String, Option<solidcraft_engine::io::ProvenanceSummary>>,
+    signed: HashMap<String, Option<orbe_engine::io::ProvenanceSummary>>,
     /// Bumped when a path's recent entry changes: an answer from an older presence/provenance
     /// request for the same path must not overwrite the newer one after a save.
     generation: HashMap<String, u64>,
@@ -127,7 +127,7 @@ impl HomeState {
     }
 
     pub fn ready_samples(&self) -> usize {
-        (0..solidcraft_engine::sample::samples().len()).filter(|i| self.thumbs.get(&format!("sample:{i}")).is_some_and(Option::is_some)).count()
+        (0..orbe_engine::sample::samples().len()).filter(|i| self.thumbs.get(&format!("sample:{i}")).is_some_and(Option::is_some)).count()
     }
 
     pub fn show(&mut self, _rev: u64) {
@@ -177,16 +177,16 @@ pub fn thumbnail(s: &Session) -> Option<egui::ColorImage> {
     let mut cam = Camera::default();
     cam.set_view(StandardView::Iso);
     // No picture of a model that cannot be placed.
-    let b = solidcraft_engine::view::bounds(s).ok()?;
+    let b = orbe_engine::view::bounds(s).ok()?;
     if b.is_empty() {
         return None;
     }
-    cam.fit(&solidcraft_engine::render::view_bounds(&b));
+    cam.fit(&orbe_engine::render::view_bounds(&b));
     // Fill the card: the fit leaves room for a whole window's margins.
     cam.distance *= 0.7;
-    let scene = solidcraft_engine::view::scene(s, &cam).ok()?;
+    let scene = orbe_engine::view::scene(s, &cam).ok()?;
     // Drawn on the GPU by the renderer the app installs; none (a browser): no picture.
-    let picture = solidcraft_engine::capture::rgba(&scene, &cam, THUMB[0] as u32, THUMB[1] as u32).ok()?;
+    let picture = orbe_engine::capture::rgba(&scene, &cam, THUMB[0] as u32, THUMB[1] as u32).ok()?;
     Some(egui::ColorImage::from_rgba_unmultiplied(THUMB, &picture.rgba))
 }
 
@@ -196,17 +196,17 @@ pub fn thumbnail(s: &Session) -> Option<egui::ColorImage> {
 fn cutout(s: &Session) -> Option<egui::ColorImage> {
     let mut cam = Camera::default();
     cam.set_view(StandardView::Iso);
-    let b = solidcraft_engine::view::bounds(s).ok()?;
+    let b = orbe_engine::view::bounds(s).ok()?;
     if b.is_empty() {
         return None;
     }
-    cam.fit(&solidcraft_engine::render::view_bounds(&b));
+    cam.fit(&orbe_engine::render::view_bounds(&b));
     cam.distance *= 0.7;
-    let guides = solidcraft_engine::view::Guides { grid: false, axes: false };
-    let mut scene = solidcraft_engine::view::scene_with_guides(s, &cam, &s.section, guides).ok()?;
+    let guides = orbe_engine::view::Guides { grid: false, axes: false };
+    let mut scene = orbe_engine::view::scene_with_guides(s, &cam, &s.section, guides).ok()?;
     scene.transparent = true;
     // Over transparent black, the edges come back premultiplied.
-    let picture = solidcraft_engine::capture::rgba(&scene, &cam, THUMB[0] as u32, THUMB[1] as u32).ok()?;
+    let picture = orbe_engine::capture::rgba(&scene, &cam, THUMB[0] as u32, THUMB[1] as u32).ok()?;
     Some(egui::ColorImage::from_rgba_premultiplied(THUMB, &picture.rgba))
 }
 
@@ -248,7 +248,7 @@ fn pictures_dir() -> Option<std::path::PathBuf> {
     #[cfg(test)]
     let dir = Some(own);
     #[cfg(not(test))]
-    let dir = Some(solidcraft_engine::recovery::cache_dir()?.join("thumbnails"));
+    let dir = Some(orbe_engine::recovery::cache_dir()?.join("thumbnails"));
     dir
 }
 
@@ -259,7 +259,7 @@ fn clean_old_pictures() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         if let Some(dir) = pictures_dir() {
-            solidcraft_engine::slicer_files::sweep(&dir, std::time::SystemTime::now(), KEEP_PICTURES);
+            orbe_engine::slicer_files::sweep(&dir, std::time::SystemTime::now(), KEEP_PICTURES);
         }
     });
 }
@@ -311,16 +311,16 @@ fn remember_at(s: &Session, key: &str, #[cfg(not(target_arch = "wasm32"))] ident
     let _ = key;
     // Off the window's thread: the app may still be setting up the renderer that draws it (#1210).
     #[cfg(not(target_arch = "wasm32"))]
-    solidcraft_engine::capture::wait_for_renderer(std::time::Duration::from_secs(60));
+    orbe_engine::capture::wait_for_renderer(std::time::Duration::from_secs(60));
     let img = thumbnail(s)?;
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(path) = identity.filter(|p| cache_path(key).as_ref() == Some(p)) {
         let rgba: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_srgba_unmultiplied()).collect();
-        if let Some(bytes) = solidcraft_viewport::png(THUMB[0], THUMB[1], rgba)
+        if let Some(bytes) = orbe_viewport::png(THUMB[0], THUMB[1], rgba)
             && let Some(dir) = path.parent()
             && std::fs::create_dir_all(dir).is_ok()
         {
-            let _ = solidcraft_engine::io::write_atomic(&path, &bytes, false);
+            let _ = orbe_engine::io::write_atomic(&path, &bytes, false);
         }
     }
     Some(img)
@@ -417,11 +417,11 @@ pub(crate) fn part_picture(key: &str) -> Option<egui::ColorImage> {
         return picture(key);
     };
     let rgba: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_srgba_unmultiplied()).collect();
-    if let (Some(path), Some(bytes)) = (path, solidcraft_viewport::png(THUMB[0], THUMB[1], rgba))
+    if let (Some(path), Some(bytes)) = (path, orbe_viewport::png(THUMB[0], THUMB[1], rgba))
         && let Some(dir) = path.parent()
         && std::fs::create_dir_all(dir).is_ok()
     {
-        let _ = solidcraft_engine::io::write_atomic(&path, &bytes, false);
+        let _ = orbe_engine::io::write_atomic(&path, &bytes, false);
     }
     Some(img)
 }
@@ -438,7 +438,7 @@ fn picture(key: &str) -> Option<egui::ColorImage> {
     if let Some(img) = cached(key) {
         return Some(img);
     }
-    solidcraft_engine::io::read_design_thumbnail_file(key).and_then(decode_thumbnail)
+    orbe_engine::io::read_design_thumbnail_file(key).and_then(decode_thumbnail)
 }
 
 /// A sample's shipped picture. Its model is built only when the sample is selected.
@@ -455,12 +455,12 @@ fn make(key: &str) -> Made {
 /// [`make`] on a picture thread watched by `stop` ([`HomeState::stop`]): once stopped, the
 /// design is built no further and no picture is drawn or cached.
 #[cfg(not(target_arch = "wasm32"))]
-fn make_watched(key: &str, stop: &std::sync::Arc<solidcraft_engine::doc::progress::Progress>) -> Made {
+fn make_watched(key: &str, stop: &std::sync::Arc<orbe_engine::doc::progress::Progress>) -> Made {
     if stop.is_cancelled() {
         return (key.to_string(), None, None);
     }
     let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        solidcraft_engine::doc::progress::watch(stop.clone(), || make_unless(key, &|| stop.is_cancelled()))
+        orbe_engine::doc::progress::watch(stop.clone(), || make_unless(key, &|| stop.is_cancelled()))
     }));
     made.unwrap_or_else(|_| (key.to_string(), None, None))
 }
@@ -476,7 +476,7 @@ fn make_unless(key: &str, stopped: &dyn Fn() -> bool) -> Made {
     }
     let mut s = Session::default();
     let built = match sample {
-        Some(i) => solidcraft_engine::sample::samples().get(i).is_some_and(|smp| {
+        Some(i) => orbe_engine::sample::samples().get(i).is_some_and(|smp| {
             let ok = s.run_script(&(smp.script)()).is_ok();
             s.doc_mut().name = smp.name.to_string();
             s.undo.clear();
@@ -686,7 +686,7 @@ pub fn open_sample(app: &mut SolveApp, i: usize) {
             crate::documents::adopt(app, copy);
             app.home.open = false;
         }
-        None if i < solidcraft_engine::sample::samples().len() => {
+        None if i < orbe_engine::sample::samples().len() => {
             app.home.open = true;
             app.home.wanted = Some(i);
         }
@@ -700,7 +700,7 @@ pub fn available(app: &SolveApp, path: &str) -> bool {
 }
 
 pub fn open_recent(app: &mut SolveApp, path: &str) {
-    if !solidcraft_engine::io::vfs::exists(path) {
+    if !orbe_engine::io::vfs::exists(path) {
         if let Some(restore) = app.services.restore_file.as_ref().filter(|_| available(app, path)) {
             restore(path);
             return;
@@ -722,9 +722,9 @@ fn ask_present(h: &mut HomeState, ctx: &egui::Context, recent: &[String]) {
             let ctx = ctx.clone();
             let spawned = std::thread::Builder::new().name("recent-files".into()).spawn(move || {
                 for (p, generation) in new {
-                    let there = solidcraft_engine::io::vfs::exists(&p);
+                    let there = orbe_engine::io::vfs::exists(&p);
                     // The entry only, not the payloads: enough for "signed by …" before opening.
-                    let summary = there.then(|| solidcraft_engine::io::read_design_provenance_summary_file(&p)).flatten();
+                    let summary = there.then(|| orbe_engine::io::read_design_provenance_summary_file(&p)).flatten();
                     if tx.send((p, generation, there, summary)).is_err() {
                         return;
                     }
@@ -753,9 +753,9 @@ fn ask_present(h: &mut HomeState, ctx: &egui::Context, recent: &[String]) {
             if h.signed.contains_key(p) {
                 continue;
             }
-            let there = solidcraft_engine::io::vfs::exists(p);
+            let there = orbe_engine::io::vfs::exists(p);
             h.present.insert(p.clone(), there);
-            let summary = there.then(|| solidcraft_engine::io::read_design_provenance_summary_file(p)).flatten();
+            let summary = there.then(|| orbe_engine::io::read_design_provenance_summary_file(p)).flatten();
             h.signed.insert(p.clone(), summary);
         }
     }
@@ -853,7 +853,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             return;
         }
     }
-    let samples = solidcraft_engine::sample::samples();
+    let samples = orbe_engine::sample::samples();
     for i in 0..samples.len() {
         let key = format!("sample:{i}");
         if !app.home.thumbs.contains_key(&key) {
@@ -913,7 +913,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     // The first start usually opens on Home: the usage statistics notice shows here as in the view.
     #[cfg(feature = "usage-stats")]
     {
-        let t = solidcraft_theme::Tokens::get();
+        let t = orbe_theme::Tokens::get();
         let _ = crate::usage_stats::notice_toast(app, ui, ui.max_rect().shrink(t.space_16));
     }
 }
@@ -962,7 +962,7 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
     for link in crate::links::LINKS {
         rail.push(start_page::RailItem::Entry(start_page::RailEntry {
             id: format!("home:{}", link.id).into(),
-            label: solidcraft_ui_text::tr(link.label).into(),
+            label: orbe_ui_text::tr(link.label).into(),
             shortcut: String::new().into(),
             selected: false,
             enabled: true,
@@ -982,7 +982,7 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
             .unwrap_or_else(|| entry.name.as_str().into());
         let single = app.recoverable.len() == 1;
         start_page::Banner {
-            title: solidcraft_ui_text::format("home.recovery_count", &[("count", &app.recoverable.len().to_string())]).into(),
+            title: orbe_ui_text::format("home.recovery_count", &[("count", &app.recoverable.len().to_string())]).into(),
             before_filename: " · ".into(),
             filename,
             after_filename: format!(" · {}", crate::recovery_ui::ago(entry.saved_at)).into(),
@@ -997,7 +997,7 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
         }
     });
     let shortcut = if cfg!(target_os = "macos") { "⌘O" } else { "Ctrl+O" };
-    let open_hint = solidcraft_ui_text::format("home.open_hint", &[("shortcut", shortcut)]);
+    let open_hint = orbe_ui_text::format("home.open_hint", &[("shortcut", shortcut)]);
     let tiles = [
         ("home:new_mm", "new", app.tr("home.new_mm"), start_page::Label::from(app.tr("home.new_mm_hint")), true, FileAction::New("mm")),
         ("home:new_inches", "new", app.tr("home.new_inches"), app.tr("home.new_inches_hint").into(), false, FileAction::New("in")),
@@ -1015,7 +1015,7 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
     })
     .collect();
     let recent = app.home.recent.iter().enumerate().map(|(index, path)| recent_entry(app, index, path)).collect();
-    let samples = solidcraft_engine::sample::samples()
+    let samples = orbe_engine::sample::samples()
         .iter()
         .enumerate()
         .map(|(index, sample)| start_page::Sample {
@@ -1114,7 +1114,7 @@ fn abbreviated_path(path: &str, home: Option<&std::path::Path>) -> String {
 /// Kind column for a recent file: Design for `.sc`/legacy, else STEP, STL, … (#9081).
 fn recent_kind(app: &SolveApp, path: &str) -> String {
     let ext = std::path::Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("");
-    if solidcraft_engine::io::is_design_ext(ext) || ext.eq_ignore_ascii_case("json") {
+    if orbe_engine::io::is_design_ext(ext) || ext.eq_ignore_ascii_case("json") {
         return app.tr("home.design_workspace").to_string();
     }
     let label = match ext.to_ascii_lowercase().as_str() {
@@ -1151,14 +1151,14 @@ pub(crate) fn recent_time_at(app: &SolveApp, time: u64, now: u64) -> String {
     } else if seconds < 172800 {
         return app.tr("home.yesterday").to_string();
     } else {
-        let date = solidcraft_engine::crash::utc(time);
+        let date = orbe_engine::crash::utc(time);
         let date = date.split_once('T').map_or(date.as_str(), |(date, _)| date);
         let mut parts = date.rsplitn(3, '-');
         let day = parts.next().unwrap_or("").trim_start_matches('0');
         let month = parts.next().unwrap_or("");
-        return solidcraft_ui_text::format("home.short_date", &[("day", day), ("month", app.tr(&format!("home.month_{month}")))]);
+        return orbe_ui_text::format("home.short_date", &[("day", day), ("month", app.tr(&format!("home.month_{month}")))]);
     };
-    solidcraft_ui_text::format(key, &[("count", &count.to_string())])
+    orbe_ui_text::format(key, &[("count", &count.to_string())])
 }
 
 fn recovery_body(app: &SolveApp) -> start_page::Reviews<'_, FileAction> {
@@ -1169,7 +1169,7 @@ fn recovery_body(app: &SolveApp) -> start_page::Reviews<'_, FileAction> {
         .enumerate()
         .map(|(index, entry)| start_page::Review {
             title: entry.name.as_str().into(),
-            detail: solidcraft_ui_text::format(
+            detail: orbe_ui_text::format(
                 "recovery.detail",
                 &[
                     ("file", entry.path.as_deref().unwrap_or(app.tr("recovery.never_saved"))),
@@ -1225,9 +1225,9 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, action: FileAction) {
         FileAction::Section(section) => {
             app.home.section = section;
             if section == Section::Recovery && app.recoverable.is_empty() {
-                let dir = app.autosave.as_ref().map(|autosave| autosave.dir.clone()).or_else(solidcraft_engine::recovery::default_dir);
+                let dir = app.autosave.as_ref().map(|autosave| autosave.dir.clone()).or_else(orbe_engine::recovery::default_dir);
                 if let Some(dir) = dir {
-                    app.recoverable = solidcraft_engine::recovery::orphans(&dir);
+                    app.recoverable = orbe_engine::recovery::orphans(&dir);
                 }
             }
         }
@@ -1243,7 +1243,7 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, action: FileAction) {
             }
         }),
         // Every foreign file Import takes, from the format registry (#7328).
-        FileAction::Import => app.pick_open_for(&solidcraft_engine::io::formats::import_extensions(true), |app, path| {
+        FileAction::Import => app.pick_open_for(&orbe_engine::io::formats::import_extensions(true), |app, path| {
             if let Some(path) = path {
                 app.open_path_async(&path);
             }
@@ -1370,10 +1370,10 @@ mod tests {
     #[test]
     fn recent_paths_only_abbreviate_complete_home_ancestors() {
         let home = Some(std::path::Path::new("/Users/sample"));
-        assert_eq!(abbreviated_path("/Users/sample/Designs/plate.solidcraft", home), "~/Designs/plate.solidcraft");
+        assert_eq!(abbreviated_path("/Users/sample/Designs/plate.orbe", home), "~/Designs/plate.orbe");
         assert_eq!(abbreviated_path("/Users/sample", home), "~");
-        assert_eq!(abbreviated_path("/Users/sample-other/plate.solidcraft", home), "/Users/sample-other/plate.solidcraft");
-        assert_eq!(abbreviated_path("/disk/design.solidcraft", None), "/disk/design.solidcraft");
+        assert_eq!(abbreviated_path("/Users/sample-other/plate.orbe", home), "/Users/sample-other/plate.orbe");
+        assert_eq!(abbreviated_path("/disk/design.orbe", None), "/disk/design.orbe");
     }
 
     #[test]
@@ -1383,7 +1383,7 @@ mod tests {
         app.home.recent.push("/disk/Plate.sc".into());
         app.home.signed.insert(
             "/disk/Plate.sc".into(),
-            Some(solidcraft_engine::io::ProvenanceSummary {
+            Some(orbe_engine::io::ProvenanceSummary {
                 records: 1,
                 signer: Some("Ada Lovelace".into()),
                 fingerprint: Some("0123456789ABCDEF".into()),
@@ -1399,7 +1399,7 @@ mod tests {
     fn recent_kind_names_imports_by_extension() {
         let app = crate::test_support::sample_app();
         assert_eq!(recent_kind(&app, "/tmp/plate.sc"), "Design");
-        assert_eq!(recent_kind(&app, "/tmp/plate.solidcraft"), "Design");
+        assert_eq!(recent_kind(&app, "/tmp/plate.orbe"), "Design");
         assert_eq!(recent_kind(&app, "/tmp/plate.step"), "STEP");
         assert_eq!(recent_kind(&app, "/tmp/plate.STL"), "STL");
         assert_eq!(recent_kind(&app, "/tmp/plate.3mf"), "3MF");
@@ -1435,7 +1435,7 @@ mod tests {
     fn shipped_sample_pictures_are_bounded_and_match_the_current_scripts() {
         use sha2::{Digest, Sha256};
         let hashes: Vec<String> = serde_json::from_str(include_str!("../../../assets/samples/exports/scripts.json")).unwrap();
-        let samples = solidcraft_engine::sample::samples();
+        let samples = orbe_engine::sample::samples();
         assert_eq!(samples.len(), SAMPLE_PICTURES.len());
         assert_eq!(hashes.len(), samples.len());
         for (i, sample) in samples.iter().enumerate() {
@@ -1455,16 +1455,16 @@ mod tests {
         let sink = asked.clone();
         h.app.services.can_restore = Some(Box::new(|p| p.starts_with("/disk/known/")));
         h.app.services.restore_file = Some(Box::new(move |p| sink.borrow_mut().push(p.to_string())));
-        assert!(available(&h.app, "/disk/known/Bracket.solidcraft"));
+        assert!(available(&h.app, "/disk/known/Bracket.orbe"));
         // A file is taken to be there until the background check says it is not.
-        assert!(available(&h.app, "/disk/other/Bracket.solidcraft"));
-        h.app.home.present.insert("/disk/other/Bracket.solidcraft".into(), false);
-        assert!(!available(&h.app, "/disk/other/Bracket.solidcraft"));
-        h.app.home.add_recent("/disk/known/Bracket.solidcraft");
+        assert!(available(&h.app, "/disk/other/Bracket.orbe"));
+        h.app.home.present.insert("/disk/other/Bracket.orbe".into(), false);
+        assert!(!available(&h.app, "/disk/other/Bracket.orbe"));
+        h.app.home.add_recent("/disk/known/Bracket.orbe");
         h.app.home.show(h.app.session.revision);
         click_file(&mut h, "home:recent:0");
-        assert_eq!(*asked.borrow(), ["/disk/known/Bracket.solidcraft"]);
-        open_recent(&mut h.app, "/disk/other/Bracket.solidcraft");
+        assert_eq!(*asked.borrow(), ["/disk/known/Bracket.orbe"]);
+        open_recent(&mut h.app, "/disk/other/Bracket.orbe");
         assert_eq!(asked.borrow().len(), 1, "a file the host doesn't remember is not asked for");
         assert!(h.app.status.as_ref().is_some_and(|(text, _, error)| *error && text.contains("no longer there")));
     }
@@ -1479,14 +1479,14 @@ mod tests {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/samples/exports");
         std::fs::create_dir_all(&dir).unwrap();
         let mut hashes = Vec::new();
-        for (i, sample) in solidcraft_engine::sample::samples().into_iter().enumerate() {
+        for (i, sample) in orbe_engine::sample::samples().into_iter().enumerate() {
             let began = std::time::Instant::now();
             let script = (sample.script)();
             let mut session = Session::default();
             session.run_script(&script).unwrap();
             let image = thumbnail(&session).unwrap();
             let rgba = image.pixels.iter().flat_map(|p| p.to_srgba_unmultiplied()).collect();
-            let png = solidcraft_viewport::png(THUMB[0], THUMB[1], rgba).unwrap();
+            let png = orbe_viewport::png(THUMB[0], THUMB[1], rgba).unwrap();
             std::fs::write(dir.join(format!("{i}.png")), png).unwrap();
             hashes.push(format!("{:x}", Sha256::digest(serde_json::to_vec(&script).unwrap())));
             eprintln!("{}: {:.3} s", sample.name, began.elapsed().as_secs_f64());
@@ -1501,7 +1501,7 @@ mod tests {
             return;
         }
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("solidcraft-thumb-{}-{nonce}.solidcraft", std::process::id()));
+        let path = std::env::temp_dir().join(format!("orbe-thumb-{}-{nonce}.orbe", std::process::id()));
         // Deliberately invalid design: a cached recent must not parse/evaluate it.
         let bytes = b"{\"thumbnail_test\":true}";
         std::fs::write(&path, bytes).unwrap();
@@ -1532,12 +1532,12 @@ mod tests {
         for body in &session.world_state().unwrap().bodies {
             body.mesh();
         }
-        let bytes = session.design_container(solidcraft_engine::io::DesignCompression::Fast, false, true).unwrap();
-        let png = solidcraft_engine::io::read_design_thumbnail(&bytes).unwrap();
+        let bytes = session.design_container(orbe_engine::io::DesignCompression::Fast, false, true).unwrap();
+        let png = orbe_engine::io::read_design_thumbnail(&bytes).unwrap();
         let image = decode_thumbnail(png).unwrap();
         assert_eq!(image.size, THUMB);
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("solidcraft-portable-thumb-{}-{nonce}.solidcraft", std::process::id()));
+        let path = std::env::temp_dir().join(format!("orbe-portable-thumb-{}-{nonce}.orbe", std::process::id()));
         std::fs::write(&path, bytes).unwrap();
         let key = path.to_string_lossy().to_string();
         assert!(cached(&key).is_none());
@@ -1554,12 +1554,12 @@ mod tests {
     fn fully_transparent_thumbnails_are_rejected_but_partial_transparency_is_kept() {
         for pixel in [[0, 0, 0, 0], [64, 128, 192, 0]] {
             let rgba = pixel.repeat(THUMB[0] * THUMB[1]);
-            let png = solidcraft_viewport::png(THUMB[0], THUMB[1], rgba).unwrap();
+            let png = orbe_viewport::png(THUMB[0], THUMB[1], rgba).unwrap();
             assert!(decode_thumbnail(png).is_none(), "a picture with no visible pixels must be regenerated");
         }
         let mut rgba = vec![0; THUMB[0] * THUMB[1] * 4];
         rgba[..4].copy_from_slice(&[64, 128, 192, 128]);
-        let png = solidcraft_viewport::png(THUMB[0], THUMB[1], rgba.clone()).unwrap();
+        let png = orbe_viewport::png(THUMB[0], THUMB[1], rgba.clone()).unwrap();
         let image = decode_thumbnail(png).unwrap();
         assert_eq!(image, egui::ColorImage::from_rgba_unmultiplied(THUMB, &rgba));
     }
@@ -1571,17 +1571,17 @@ mod tests {
             return;
         }
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let own = std::env::temp_dir().join(format!("solidcraft-transparent-pictures-{}-{nonce}", std::process::id()));
+        let own = std::env::temp_dir().join(format!("orbe-transparent-pictures-{}-{nonce}", std::process::id()));
         TEST_PICTURES.with(|d| *d.borrow_mut() = Some(own.join("pictures")));
         std::fs::create_dir_all(&own).unwrap();
-        let blank = solidcraft_viewport::png(THUMB[0], THUMB[1], vec![0; THUMB[0] * THUMB[1] * 4]).unwrap();
-        let visible = solidcraft_viewport::png(THUMB[0], THUMB[1], vec![128; THUMB[0] * THUMB[1] * 4]).unwrap();
+        let blank = orbe_viewport::png(THUMB[0], THUMB[1], vec![0; THUMB[0] * THUMB[1] * 4]).unwrap();
+        let visible = orbe_viewport::png(THUMB[0], THUMB[1], vec![128; THUMB[0] * THUMB[1] * 4]).unwrap();
         let mut session = Session::default();
         session.execute("solid.box", &serde_json::json!({"length":10,"width":20,"height":30})).unwrap();
         for (name, embedded) in [("visible", &visible), ("blank", &blank)] {
-            let bytes = solidcraft_engine::io::write_design_container_with_thumbnail(
+            let bytes = orbe_engine::io::write_design_container_with_thumbnail(
                 &session.doc,
-                solidcraft_engine::io::DesignCompression::Fast,
+                orbe_engine::io::DesignCompression::Fast,
                 None,
                 None,
                 Some(embedded),
@@ -1615,22 +1615,22 @@ mod tests {
     #[test]
     fn reading_a_picture_keeps_it_from_the_sweep_of_old_ones() {
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let own = std::env::temp_dir().join(format!("solidcraft-kept-pictures-{}-{nonce}", std::process::id()));
+        let own = std::env::temp_dir().join(format!("orbe-kept-pictures-{}-{nonce}", std::process::id()));
         TEST_PICTURES.with(|d| *d.borrow_mut() = Some(own.clone()));
-        let design = std::env::temp_dir().join(format!("solidcraft-kept-thumb-{}-{nonce}.sc", std::process::id()));
+        let design = std::env::temp_dir().join(format!("orbe-kept-thumb-{}-{nonce}.sc", std::process::id()));
         std::fs::write(&design, b"design").unwrap();
         let key = design.to_string_lossy().into_owned();
         let png = cache_path(&key).unwrap();
         assert!(png.starts_with(pictures_dir().unwrap()));
         std::fs::create_dir_all(png.parent().unwrap()).unwrap();
         let rgba = vec![128u8; THUMB[0] * THUMB[1] * 4];
-        std::fs::write(&png, solidcraft_viewport::png(THUMB[0], THUMB[1], rgba).unwrap()).unwrap();
+        std::fs::write(&png, orbe_viewport::png(THUMB[0], THUMB[1], rgba).unwrap()).unwrap();
         let age = |png: &std::path::Path| std::fs::metadata(png).unwrap().modified().unwrap().elapsed().unwrap_or_default();
         let make_old = |png: &std::path::Path| {
             let then = std::time::SystemTime::now() - 2 * KEEP_PICTURES;
             std::fs::File::options().write(true).open(png).unwrap().set_modified(then).unwrap();
         };
-        let sweep = || solidcraft_engine::slicer_files::sweep(png.parent().unwrap(), std::time::SystemTime::now(), KEEP_PICTURES);
+        let sweep = || orbe_engine::slicer_files::sweep(png.parent().unwrap(), std::time::SystemTime::now(), KEEP_PICTURES);
         make_old(&png);
         assert!(cached(&key).is_some());
         assert!(age(&png) < KEEP_PICTURES, "reading the picture marks it as in use");
@@ -1650,20 +1650,20 @@ mod tests {
     #[test]
     fn the_first_pass_reads_the_pictures_before_sweeping_old_ones() {
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let own = std::env::temp_dir().join(format!("solidcraft-swept-pictures-{}-{nonce}", std::process::id()));
+        let own = std::env::temp_dir().join(format!("orbe-swept-pictures-{}-{nonce}", std::process::id()));
         TEST_PICTURES.with(|d| *d.borrow_mut() = Some(own.clone()));
-        let design = std::env::temp_dir().join(format!("solidcraft-swept-thumb-{}-{nonce}.sc", std::process::id()));
+        let design = std::env::temp_dir().join(format!("orbe-swept-thumb-{}-{nonce}.sc", std::process::id()));
         std::fs::write(&design, b"design").unwrap();
         let key = design.to_string_lossy().into_owned();
         let png = cache_path(&key).unwrap();
         std::fs::create_dir_all(png.parent().unwrap()).unwrap();
         let rgba = vec![128u8; THUMB[0] * THUMB[1] * 4];
-        std::fs::write(&png, solidcraft_viewport::png(THUMB[0], THUMB[1], rgba).unwrap()).unwrap();
+        std::fs::write(&png, orbe_viewport::png(THUMB[0], THUMB[1], rgba).unwrap()).unwrap();
         let then = std::time::SystemTime::now() - 2 * KEEP_PICTURES;
         std::fs::File::options().write(true).open(&png).unwrap().set_modified(then).unwrap();
         let (tx, rx) = std::sync::mpsc::channel();
         let sweep = || {
-            solidcraft_engine::slicer_files::sweep(png.parent().unwrap(), std::time::SystemTime::now(), KEEP_PICTURES);
+            orbe_engine::slicer_files::sweep(png.parent().unwrap(), std::time::SystemTime::now(), KEEP_PICTURES);
         };
         let cold = read_then_sweep(vec![key.clone()], &tx, sweep).unwrap();
         assert!(cold.is_empty(), "the picture was there: nothing to rebuild");
@@ -1682,7 +1682,7 @@ mod tests {
             return;
         }
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("solidcraft-import-thumb-{}-{nonce}.step", std::process::id()));
+        let path = std::env::temp_dir().join(format!("orbe-import-thumb-{}-{nonce}.step", std::process::id()));
         let key = path.to_string_lossy().into_owned();
         let mut part = Session::default();
         part.execute("solid.box", &serde_json::json!({"length":10,"width":20,"height":30})).unwrap();
@@ -1717,14 +1717,14 @@ mod tests {
             return;
         }
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("solidcraft-fast-thumb-{}-{nonce}.solidcraft", std::process::id()));
+        let path = std::env::temp_dir().join(format!("orbe-fast-thumb-{}-{nonce}.orbe", std::process::id()));
         let key = path.to_string_lossy().into_owned();
         let mut s = Session::default();
         s.execute("solid.box", &serde_json::json!({"length":10,"width":20,"height":30})).unwrap();
         for b in &s.world_state().unwrap().bodies {
             b.mesh();
         }
-        let bytes = s.design_container(solidcraft_engine::io::DesignCompression::Fast, false, true).unwrap();
+        let bytes = s.design_container(orbe_engine::io::DesignCompression::Fast, false, true).unwrap();
         std::fs::write(&path, bytes).unwrap();
         let cold = format!("missing-cold-file-{nonce}.step");
         let (tx, rx) = std::sync::mpsc::channel();
@@ -1747,7 +1747,7 @@ mod tests {
         part.execute("solid.box", &serde_json::json!({"length":10,"width":20,"height":30})).unwrap();
         let keys: Vec<String> = (0..4)
             .map(|n| {
-                let path = std::env::temp_dir().join(format!("solidcraft-closing-cold-{}-{nonce}-{n}.step", std::process::id()));
+                let path = std::env::temp_dir().join(format!("orbe-closing-cold-{}-{nonce}-{n}.step", std::process::id()));
                 let key = path.to_string_lossy().into_owned();
                 part.execute("file.export", &serde_json::json!({"path":key})).unwrap();
                 key
@@ -1782,13 +1782,13 @@ mod tests {
         let mut h = crate::scenario::Harness::new();
         h.app.home.show(0);
         h.frames(1);
-        assert!(h.app.home.ready_samples() < solidcraft_engine::sample::samples().len(), "the first frame decodes nothing");
+        assert!(h.app.home.ready_samples() < orbe_engine::sample::samples().len(), "the first frame decodes nothing");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        while h.app.home.ready_samples() < solidcraft_engine::sample::samples().len() && std::time::Instant::now() < deadline {
+        while h.app.home.ready_samples() < orbe_engine::sample::samples().len() && std::time::Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(10));
             h.frames(1);
         }
-        assert_eq!(h.app.home.ready_samples(), solidcraft_engine::sample::samples().len());
+        assert_eq!(h.app.home.ready_samples(), orbe_engine::sample::samples().len());
         assert!(h.app.home.samples.is_empty(), "no sample model was built");
     }
 
@@ -1867,12 +1867,12 @@ mod tests {
     fn recent_list_is_newest_first_and_bounded() {
         let mut h = HomeState::default();
         for i in 0..20 {
-            h.add_recent(&format!("/d/{i}.solidcraft"));
+            h.add_recent(&format!("/d/{i}.orbe"));
         }
-        h.add_recent("/d/5.solidcraft");
+        h.add_recent("/d/5.orbe");
         assert_eq!(h.recent.len(), MAX_RECENT);
-        assert_eq!(h.recent.first().map(String::as_str), Some("/d/5.solidcraft"));
-        assert_eq!(h.recent.iter().filter(|p| p.as_str() == "/d/5.solidcraft").count(), 1);
+        assert_eq!(h.recent.first().map(String::as_str), Some("/d/5.orbe"));
+        assert_eq!(h.recent.iter().filter(|p| p.as_str() == "/d/5.orbe").count(), 1);
     }
 
     /// Samples build in the background and make a picture; picking one opens its design.
@@ -1976,7 +1976,7 @@ mod tests {
         }));
         h.app.home.show(0);
         click_file(&mut h, "home:import");
-        let want: Vec<String> = solidcraft_engine::io::formats::import_extensions(true).iter().map(|e| e.to_string()).collect();
+        let want: Vec<String> = orbe_engine::io::formats::import_extensions(true).iter().map(|e| e.to_string()).collect();
         assert_eq!(asked.borrow().last(), Some(&want));
         for e in ["fcstd", "3dm", "kicad_pcb", "step", "ply"] {
             assert!(want.iter().any(|x| x == e), "{e} missing from {want:?}");
@@ -2050,7 +2050,7 @@ mod tests {
         h.app.run("solid.box", serde_json::json!({"length":10,"width":12,"height":14})).unwrap();
         let original = h.app.session.doc.to_json();
         h.app.recoverable =
-            vec![solidcraft_engine::recovery::Entry { id: "file-test".into(), name: "Bracket".into(), path: None, saved_at: 0, features: 3 }];
+            vec![orbe_engine::recovery::Entry { id: "file-test".into(), name: "Bracket".into(), path: None, saved_at: 0, features: 3 }];
         h.app.home.show(0);
         h.frames(3);
         assert!(crate::scenario::handle_at("home:recovery:recover").is_some());
@@ -2070,7 +2070,7 @@ mod tests {
     #[test]
     fn file_view_recovery_banner_discards_all_after_asking_and_closes_without_discarding() {
         let entry =
-            |id: &str, name: &str| solidcraft_engine::recovery::Entry { id: id.into(), name: name.into(), path: None, saved_at: 0, features: 3 };
+            |id: &str, name: &str| orbe_engine::recovery::Entry { id: id.into(), name: name.into(), path: None, saved_at: 0, features: 3 };
         let mut h = crate::scenario::Harness::new();
         h.app.recoverable = vec![entry("a", "Bracket"), entry("b", "Housing")];
         h.app.home.show(0);
@@ -2123,7 +2123,7 @@ mod tests {
     fn the_entry_that_opens_preferences_carries_the_windows_name() {
         let mut h = crate::scenario::Harness::new();
         h.app.home.show(0);
-        assert_eq!(solidcraft_ui_text::tr("home.settings"), solidcraft_ui_text::tr("ui.preferences"), "one name for the window");
+        assert_eq!(orbe_ui_text::tr("home.settings"), orbe_ui_text::tr("ui.preferences"), "one name for the window");
         click_file(&mut h, "home:settings");
         assert!(h.app.prefs_window.shell.open, "the entry opens Preferences");
     }
@@ -2176,7 +2176,7 @@ mod tests {
     fn file_view_save_as_shortcut_uses_the_picker_without_overwriting_the_source() {
         let mut h = crate::scenario::Harness::new();
         h.app.run("solid.box", serde_json::json!({"length":10,"width":12,"height":14})).unwrap();
-        let source = h.dir.join("source.solidcraft");
+        let source = h.dir.join("source.orbe");
         h.app.run("file.save_as", serde_json::json!({"path":source})).unwrap();
         let bytes = std::fs::read(&source).unwrap();
         h.app.session.doc = std::sync::Arc::new({

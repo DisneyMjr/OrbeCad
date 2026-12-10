@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_geom::drawing_sheet::{self, Orientation, PaperSize};
-use solidcraft_geom::drawing_view::NamedView;
+use orbe_geom::drawing_sheet::{self, Orientation, PaperSize};
+use orbe_geom::drawing_view::NamedView;
 
 use super::*;
 use crate::drawing::Source as DrawingSource;

@@ -1,16 +1,16 @@
-//! solidcore's sheet development ([`Develop`]): each the solidcore-ops call this crate's callers
+//! orbecore's sheet development ([`Develop`]): each the orbecore-ops call this crate's callers
 //! made before the interface existed. A fold, a bend in space and a smooth piece are ops' own
 //! values ([`ops::Fold`], [`ops::Bent`], [`ops::hermite::Smooth`]); the refusals are converted
 //! variant for variant.
 
-use solidcore_ops::develop as ops;
-use solidcore_ops::develop::{BendOps as _, LapOps as _, Rigid2Ops as _, Rigid3Ops as _};
-use solidcore_record::brep::Curve;
-use solidcore_record::develop::{Anchor, Bead, BeadForm, BeadOutline, Bend, Development, Lap, Rigid2, Rigid3, Sheet, Surface};
-use solidcore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel_api::develop::{BeadAgainst, BeadRefusal, ContourRefusal, Develop, Folded, JointRefusal, PanelRefusal, Refusal, RuleRefusal};
+use orbecore_ops::develop as ops;
+use orbecore_ops::develop::{BendOps as _, LapOps as _, Rigid2Ops as _, Rigid3Ops as _};
+use orbecore_record::brep::Curve;
+use orbecore_record::develop::{Anchor, Bead, BeadForm, BeadOutline, Bend, Development, Lap, Rigid2, Rigid3, Sheet, Surface};
+use orbecore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
+use orbe_kernel_api::develop::{BeadAgainst, BeadRefusal, ContourRefusal, Develop, Folded, JointRefusal, PanelRefusal, Refusal, RuleRefusal};
 
-use super::Solidcore;
+use super::Orbecore;
 
 /// The kernel's refusal of a layout or fold, as the interface's.
 fn refusal(r: ops::Refusal) -> Refusal {
@@ -104,7 +104,7 @@ fn contour_refusal(r: ops::ContourRefusal) -> ContourRefusal {
     }
 }
 
-impl Develop for Solidcore {
+impl Develop for Orbecore {
     type Fold = ops::Fold;
     type Bent = ops::Bent;
     type Smooth = ops::hermite::Smooth;

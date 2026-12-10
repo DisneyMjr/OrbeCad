@@ -1,7 +1,7 @@
 //! STEP import (ISO 10303-21 files, AP203/AP214/AP242 geometry).
 //!
 //! Our own reader, written from the public standards: [`p21`] parses the exchange structure,
-//! [`solidcore_step::topology`] reads each solid into its schema 4 record, which SMLib takes
+//! [`orbecore_step::topology`] reads each solid into its schema 4 record, which SMLib takes
 //! as the body ([`parallel`]), and this module walks the product structure (products, shape
 //! representations, assemblies with their placements, units, colours). STEP files are
 //! untrusted: every count and nesting depth is capped, and what cannot be read becomes a
@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use solidcore_step::read::R;
+use orbecore_step::read::R;
 
 use crate::body::Body;
 use crate::{KernelError, Result};
@@ -33,7 +33,7 @@ const UNLISTED: u64 = u64::MAX;
 /// tessellated one (AP242 triangles, read as a mesh body or named in a warning), and in the file's
 /// unlisted topology ([`UNLISTED`]) a shell or face on its own too.
 fn body_item(rep: u64, name: &str) -> bool {
-    solidcore_step::topology::is_solid_item(name) || tessellated::is_name(name) || (rep == UNLISTED && solidcore_step::topology::is_body_item(name))
+    orbecore_step::topology::is_solid_item(name) || tessellated::is_name(name) || (rep == UNLISTED && orbecore_step::topology::is_body_item(name))
 }
 
 /// Deepest assembly nesting followed.
@@ -283,13 +283,13 @@ struct Batch {
 
 /// The units of a representation context (GLOBAL_UNIT_ASSIGNED_CONTEXT) and its distance
 /// uncertainty (mm) as the file states it.
-type Units = solidcore_step::units::Context;
+type Units = orbecore_step::units::Context;
 
-/// Units of a representation context, read by [`solidcore_step::units::context`] (millimetres
+/// Units of a representation context, read by [`orbecore_step::units::context`] (millimetres
 /// and radians when the file names none).
 fn context_units(ex: &Exchange, ctx: Option<u64>, cache: &mut HashMap<u64, Units>) -> Units {
     let Some(id) = ctx else { return Units::default() };
-    *cache.entry(id).or_insert_with(|| solidcore_step::units::context(ex, id))
+    *cache.entry(id).or_insert_with(|| orbecore_step::units::context(ex, id))
 }
 
 /// Items and context of a representation entity.
@@ -380,7 +380,7 @@ fn check_class(m: &M4) -> Option<[u64; 16]> {
     Some(bits)
 }
 
-fn frame_matrix(p: &solidcore_step::geom::Placement) -> M4 {
+fn frame_matrix(p: &orbecore_step::geom::Placement) -> M4 {
     let (x, y, z, o) = (p.ref_direction, p.y(), p.axis, p.origin);
     [[x[0], x[1], x[2], 0.0], [y[0], y[1], y[2], 0.0], [z[0], z[1], z[2], 0.0], [o[0], o[1], o[2], 1.0]]
 }
@@ -869,10 +869,10 @@ impl Reader {
     /// omitted axis is the global one, an omitted scale 1, an omitted second or third scale the
     /// first).
     fn placement_matrix(&mut self, item: u64, u: Units) -> R<M4> {
-        let reader = solidcore_step::read::Reader::new(&self.ex, u.units);
+        let reader = orbecore_step::read::Reader::new(&self.ex, u.units);
         let e = self.ex.get(item).ok_or_else(|| format!("missing entity #{item}"))?;
         if matches!(e.name(), "CARTESIAN_TRANSFORMATION_OPERATOR_3D" | "CARTESIAN_TRANSFORMATION_OPERATOR_3D_NON_UNIFORM") {
-            let p = solidcore_record::step::product::operator_attributes(e);
+            let p = orbecore_record::step::product::operator_attributes(e);
             let o = reader.point(p.get(2).and_then(Param::as_ref_id).ok_or("transformation without origin")?)?;
             let direction = |i: usize, global: [f64; 3]| -> R<[f64; 3]> {
                 match p.get(i) {
@@ -969,7 +969,7 @@ impl Reader {
                     let Some(entity) = self.ex.get(item) else { continue };
                     match entity.name() {
                         name if body_item(rep, name) => {
-                            bodies += solidcore_step::topology::items(&self.ex, item).len();
+                            bodies += orbecore_step::topology::items(&self.ex, item).len();
                             if bodies > MAX_BODIES {
                                 return None;
                             }
@@ -986,7 +986,7 @@ impl Reader {
                     let Ok(placement) = self.mapped_placement(&map, units, &world) else { continue };
                     // Only a regular placement covers a shape. A nested operator may
                     // still undo an ill-conditioned scale, so keep walking the map.
-                    let regular = solidcore_ops::affine::inverse(&placement).is_ok();
+                    let regular = orbecore_ops::affine::inverse(&placement).is_ok();
                     let shapes = closures.entry(map.rep).or_insert_with(|| self.rep_closure(&[map.rep]));
                     *work += shapes.len();
                     if *work > limit {
@@ -1102,7 +1102,7 @@ impl Reader {
                         // The node lists the planned solids (a surface model's closed shells
                         // beside its sheet are solids of their own, in the model's colour); each
                         // becomes a body index once converted.
-                        for piece in solidcore_step::topology::items(&self.ex, item) {
+                        for piece in orbecore_step::topology::items(&self.ex, item) {
                             if piece != item {
                                 if let Some(c) = self.colors.get(&item).copied() {
                                     if !self.colors.contains_key(&piece)
@@ -1515,12 +1515,12 @@ impl Reader {
 /// Faces whose boundary runs the wrong way round their normal, as a strict reader sees them:
 /// each face's normal is its surface's own parametric normal (∂S/∂u × ∂S/∂v, ISO 10303-42),
 /// reversed when `same_sense` is false, and the outer loop must run counter-clockwise seen from
-/// that side. These are the faces the STEP reader turns over ([`solidcore_step::topology`]),
+/// that side. These are the faces the STEP reader turns over ([`orbecore_step::topology`]),
 /// numbered as the solid's body numbers them. Returns one message per bad face; an error when
 /// the file does not parse or has no solid the reader can read.
 pub fn step_orientation_errors(text: &str) -> std::result::Result<Vec<String>, String> {
     let ex = p21::parse(text)?;
-    let read = solidcore_step::topology::read_solids_with(&ex, &solidcraft_smlib::pcurves::SmlibImportTrims);
+    let read = orbecore_step::topology::read_solids_with(&ex, &orbe_smlib::pcurves::SmlibImportTrims);
     if read.solids.is_empty() {
         return Err(read.failures.first().map_or_else(|| "the file has no solids".into(), |f| format!("solid #{}: {}", f.item, f.message)));
     }
@@ -1626,7 +1626,7 @@ pub fn step_import_shared(text: &str) -> Result<std::sync::Arc<StepImport>> {
     if let Some(imp) = recent(key, heal) {
         return Ok(imp);
     }
-    let _span = solidcraft_profile::span("import", "step.import");
+    let _span = orbe_profile::span("import", "step.import");
     StepReading::new(text)?.finish_shared()
 }
 
@@ -1728,7 +1728,7 @@ pub fn step_import(text: &str) -> Result<StepImport> {
 }
 
 fn step_import_with_workers(text: &str, workers: usize) -> Result<StepImport> {
-    let _span = solidcraft_profile::span("import", "step.import");
+    let _span = orbe_profile::span("import", "step.import");
     let mut reading = StepReading::with_workers(text, workers)?;
     while reading.step() {}
     reading.finish()
@@ -1757,20 +1757,20 @@ impl StepReading {
     }
 
     fn with_workers(text: &str, workers: usize) -> Result<StepReading> {
-        let _span = solidcraft_profile::span("import", "step.read_structure");
+        let _span = orbe_profile::span("import", "step.read_structure");
         let key = text_key(text);
         let watch = crate::watch::current();
         let cancelled = || watch.as_ref().is_some_and(|w| w.cancelled());
-        let parsed = solidcraft_profile::scope("import", "step.parse", || p21::parse(text));
+        let parsed = orbe_profile::scope("import", "step.parse", || p21::parse(text));
         let ex = match parsed {
             Ok(ex) => Arc::new(ex),
             Err(_) if cancelled() => return Err(crate::watch::cancelled_error("STEP import")),
             Err(e) => return Err(KernelError::Invalid(e)),
         };
         let mut rd = Reader::new(ex.clone(), workers);
-        rd.solid_items = ex.entities.values().filter(|e| solidcore_step::topology::is_solid_item(e.name()) || tessellated::is_item(e)).count();
+        rd.solid_items = ex.entities.values().filter(|e| orbecore_step::topology::is_solid_item(e.name()) || tessellated::is_item(e)).count();
         rd.watch = watch.clone();
-        solidcraft_profile::scope("import", "step.index", || rd.index());
+        orbe_profile::scope("import", "step.index", || rd.index());
         // Roots: product definitions that are nobody's component.
         let child_pds: HashSet<u64> =
             rd.children.values().flatten().filter_map(|n| ex.get(*n).and_then(|e| e.params().get(4)).and_then(Param::as_ref_id)).collect();
@@ -1789,7 +1789,7 @@ impl StepReading {
             .iter()
             .flat_map(|(r, (items, _))| items.iter().map(move |i| (*r, *i)))
             .filter(|(_, i)| !rd.used_items.contains(i))
-            .filter(|(_, i)| ex.get(*i).is_some_and(|e| solidcore_step::topology::is_solid_item(e.name()) || tessellated::is_item(e)))
+            .filter(|(_, i)| ex.get(*i).is_some_and(|e| orbecore_step::topology::is_solid_item(e.name()) || tessellated::is_item(e)))
             .map(|(r, _)| r)
             .collect();
         loose.sort();
@@ -1807,7 +1807,7 @@ impl StepReading {
         // representation lists): its unlisted solids, shells and faces, read in the file's one
         // representation context where it has exactly one.
         if rd.plan.is_empty() {
-            let roots = solidcore_step::topology::roots(&ex);
+            let roots = orbecore_step::topology::roots(&ex);
             if !roots.is_empty() {
                 let mut contexts = ex.entities.iter().filter(|(_, e)| e.has("GEOMETRIC_REPRESENTATION_CONTEXT")).map(|(id, _)| *id);
                 let context = match (contexts.next(), contexts.next()) {
@@ -1839,7 +1839,7 @@ impl StepReading {
     /// With no worker threads, the steps after the last conversion check the parts in SMLib, one
     /// part a step ([`checks`]); with them, [`Self::finish_shared`] leaves the checks running.
     pub fn step(&mut self) -> bool {
-        let _span = solidcraft_profile::span("import", "step.convert_batch");
+        let _span = orbe_profile::span("import", "step.convert_batch");
         if self.rd.convert_next(self.single) {
             return true;
         }
@@ -1860,15 +1860,15 @@ impl StepReading {
     /// The import, once [`Self::step`] has converted every solid, with SMLib's check of its parts
     /// done: what the check found is in its warnings, after the read's own.
     pub fn finish(self) -> Result<StepImport> {
-        let over = solidcraft_smlib::stop::current();
+        let over = orbe_smlib::stop::current();
         self.finish_checking(over)?.settled()
     }
 
     /// The import, once [`Self::step`] has converted every solid, with SMLib's check of its parts
     /// started (under `over` too, when given): [`ImportReport::checks`].
-    fn finish_checking(mut self, over: Option<solidcraft_smlib::stop::Stop>) -> Result<StepImport> {
+    fn finish_checking(mut self, over: Option<orbe_smlib::stop::Stop>) -> Result<StepImport> {
         while self.step() {}
-        let _span = solidcraft_profile::span("import", "step.finish");
+        let _span = orbe_profile::span("import", "step.finish");
         let rd = &mut self.rd;
         // Cancelled: what was read so far is dropped here, not cached.
         if rd.cancelled || rd.watch.as_ref().is_some_and(|w| w.cancelled()) {
@@ -1884,7 +1884,7 @@ impl StepReading {
         if let Some(first) = ex.duplicates.first() {
             rd.warn(format!("{} entity ids are defined twice (first #{first}); the first definitions were used", ex.duplicates.len()));
         }
-        if let Some(warning) = solidcore_record::step::protocol::declared(&ex.schemas).warning {
+        if let Some(warning) = orbecore_record::step::protocol::declared(&ex.schemas).warning {
             rd.warn(warning);
         }
         let warnings: Vec<String> = rd.warnings.iter().map(|(m, n)| if n.times > 1 { format!("{m} (×{})", n.times) } else { m.clone() }).collect();

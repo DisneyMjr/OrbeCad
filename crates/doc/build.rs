@@ -1,12 +1,12 @@
 //! Lists the format changes of each family of files versioned by `src/format.rs`: designs in
 //! `src/format/`, drawings in `src/drawing/format/` (#3890). One file per change, in `v<N>/` once a
 //! release fixed its number, else in `pending/` (see `src/format/pending/README.md`). The lists are
-//! generated (`solidcraft_format::build`) so that a change adds a file and never edits a line
+//! generated (`orbe_format::build`) so that a change adds a file and never edits a line
 //! another change also edits.
 
 use std::path::PathBuf;
 
-use solidcraft_format::build::Family;
+use orbe_format::build::Family;
 
 /// Every family, each read by `scripts/fold-format-pending.sh` too. A design's upgrade steps are
 /// written out in `format.rs` up to 22 (`JSON_STEPS`); a drawing's first format is 1.
@@ -15,7 +15,7 @@ const FAMILIES: [Family; 2] =
 
 fn main() {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let lists = solidcraft_format::build::lists(&manifest, &FAMILIES).unwrap_or_else(|e| panic!("{e}"));
+    let lists = orbe_format::build::lists(&manifest, &FAMILIES).unwrap_or_else(|e| panic!("{e}"));
     for folder in &lists.watch {
         println!("cargo:rerun-if-changed={}", folder.display());
     }

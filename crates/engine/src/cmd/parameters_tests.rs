@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 
 use crate::{EngineError, Session};
 
@@ -160,7 +160,7 @@ fn rename_updates_every_reference() {
     assert!(rel(volume(&mut s), 40.0 * 40.0 * 10.0) < 1e-9);
     // Model and feature parameters can be renamed too: dimensions and features follow.
     let dim = s.doc.features.first().and_then(|f| match &f.kind {
-        solidcraft_doc::FeatureKind::Sketch { sketch, .. } => sketch.constraints.iter().filter_map(|c| c.param.clone()).next(),
+        orbe_doc::FeatureKind::Sketch { sketch, .. } => sketch.constraints.iter().filter_map(|c| c.param.clone()).next(),
         _ => None,
     });
     let dim = dim.unwrap_or_default();
@@ -271,7 +271,7 @@ fn rules_and_canvases_follow_a_renamed_parameter() {
     assert_eq!((housing.draft.as_str(), housing.clearance.as_str()), ("draft_angle", "sheet_t / 10"));
     assert!(run(&mut s, "plastic.rules", json!({}))["rules"].as_array().unwrap().iter().any(|r| r["name"] == "Housing" && !r["values"].is_null()));
     match &s.doc.canvases[0].plane {
-        solidcraft_doc::PlaneRef::Offset { distance, .. } => assert_eq!(distance.as_ref(), "raise"),
+        orbe_doc::PlaneRef::Offset { distance, .. } => assert_eq!(distance.as_ref(), "raise"),
         other => panic!("{other:?}"),
     }
     assert_eq!(users(&mut s, "raise"), ["canvas"]);
@@ -389,7 +389,7 @@ fn csv_and_json_round_trip() {
     assert_eq!(s.doc.param("len").map(|p| p.expr.as_str()), Some("80 mm"));
     assert!(matches!(s.execute("parameters.import", &json!({})), Err(EngineError::BadParams { .. })));
 
-    let dir = std::env::temp_dir().join(format!("solidcraft-params-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-params-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     let path = dir.join("p.json");
     let r = run(&mut s, "parameters.export", json!({"path": path.to_string_lossy()}));
@@ -691,7 +691,7 @@ fn dimension_edits_of_a_triconnected_linkage_continue_and_store_the_solved_sketc
     let solved = s.model.state().sketch(feature).unwrap().report.clone();
     assert!(solved.ok(), "{solved:?}");
     assert_eq!(linkage_turns(&s, feature), before);
-    let mut fresh = solidcraft_doc::Model::default();
+    let mut fresh = orbe_doc::Model::default();
     fresh.evaluate(&s.doc);
     let again = fresh.state().sketch(feature).unwrap().report.clone();
     assert!(again.ok() && again.continuations == 0, "{again:?}");
@@ -732,7 +732,7 @@ fn a_failed_edit_keeps_the_stored_sketch_solved_for_its_values() {
     run(&mut s, "sketch.point", json!({"point": [200, 200]}));
     let stored = s.doc.sketch(feature).unwrap();
     for c in stored.constraints.iter().filter(|c| c.param.is_some()) {
-        let measured = solidcraft_sketch::measure_dimension(stored, &c.kind).unwrap();
+        let measured = orbe_sketch::measure_dimension(stored, &c.kind).unwrap();
         assert!((measured - c.kind.value().unwrap()).abs() < 1e-6, "{}: {measured} vs {:?}", c.id, c.kind.value());
     }
 }
@@ -780,7 +780,7 @@ fn a_design_stored_with_other_values_still_rebuilds() {
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.extrude", json!({"sketch": "Linkage", "distance": 5}));
     set_params(&mut s, &params, &FLIPPING);
-    let s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let s = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let state = s.model.state();
     let solved = state.sketch(feature).unwrap();
     assert!(solved.report.ok() && !solved.report.folded.is_empty(), "{:?}", solved.report);
@@ -834,7 +834,7 @@ fn a_failed_auto_constrain_keeps_the_stored_sketch_consistent() {
     let consistent = |s: &Session, feature: u64| {
         let stored = s.doc.sketch(feature).unwrap();
         stored.constraints.iter().filter(|c| c.param.is_some()).all(|c| {
-            let measured = solidcraft_sketch::measure_dimension(stored, &c.kind).unwrap();
+            let measured = orbe_sketch::measure_dimension(stored, &c.kind).unwrap();
             (measured - c.kind.value().unwrap()).abs() < 1e-6
         })
     };
@@ -857,16 +857,16 @@ fn a_failed_auto_constrain_keeps_the_stored_sketch_consistent() {
 }
 
 /// The stored sketch's points, by id.
-fn stored_points(s: &Session, feature: u64) -> Vec<solidcore_record::Vec2> {
+fn stored_points(s: &Session, feature: u64) -> Vec<orbecore_record::Vec2> {
     s.doc.sketch(feature).unwrap().points.iter().map(|p| p.pos).collect()
 }
 
 /// Where the circle's centre is in the stored sketch `feature`.
-fn circle_centre(s: &Session, feature: u64) -> solidcore_record::Vec2 {
+fn circle_centre(s: &Session, feature: u64) -> orbecore_record::Vec2 {
     let sk = s.doc.sketch(feature).unwrap();
-    match sk.curves.iter().map(|c| &c.kind).find(|k| matches!(k, solidcraft_sketch::CurveKind::Circle { .. })) {
-        Some(solidcraft_sketch::CurveKind::Circle { c, .. }) => sk.points[*c].pos,
-        _ => solidcore_record::Vec2::new(f64::NAN, f64::NAN),
+    match sk.curves.iter().map(|c| &c.kind).find(|k| matches!(k, orbe_sketch::CurveKind::Circle { .. })) {
+        Some(orbe_sketch::CurveKind::Circle { c, .. }) => sk.points[*c].pos,
+        _ => orbecore_record::Vec2::new(f64::NAN, f64::NAN),
     }
 }
 
@@ -900,11 +900,11 @@ fn a_dimension_driven_to_zero_and_back_keeps_its_side() {
 }
 
 /// Where the line's two ends are in the stored sketch `feature`: `(start, end)`.
-fn line_ends(s: &Session, feature: u64) -> (solidcore_record::Vec2, solidcore_record::Vec2) {
+fn line_ends(s: &Session, feature: u64) -> (orbecore_record::Vec2, orbecore_record::Vec2) {
     let sk = s.doc.sketch(feature).unwrap();
-    match sk.curves.iter().map(|c| &c.kind).find(|k| matches!(k, solidcraft_sketch::CurveKind::Line { .. })) {
-        Some(solidcraft_sketch::CurveKind::Line { a, b }) => (sk.points[*a].pos, sk.points[*b].pos),
-        _ => (solidcore_record::Vec2::new(f64::NAN, f64::NAN), solidcore_record::Vec2::new(f64::NAN, f64::NAN)),
+    match sk.curves.iter().map(|c| &c.kind).find(|k| matches!(k, orbe_sketch::CurveKind::Line { .. })) {
+        Some(orbe_sketch::CurveKind::Line { a, b }) => (sk.points[*a].pos, sk.points[*b].pos),
+        _ => (orbecore_record::Vec2::new(f64::NAN, f64::NAN), orbecore_record::Vec2::new(f64::NAN, f64::NAN)),
     }
 }
 
@@ -954,7 +954,7 @@ fn an_unsolvable_value_edit_is_refused_and_changes_nothing() {
 fn value_edits_continue_from_the_last_solved_state() {
     // A → B → C, each a small edit solved in one jump; C is solved from B (the stored state),
     // and setting both values back reproduces A (the linkage is fully constrained).
-    let close = |a: &[solidcore_record::Vec2], b: &[solidcore_record::Vec2], tol: f64| a.iter().zip(b).all(|(p, q)| p.dist(*q) < tol);
+    let close = |a: &[orbecore_record::Vec2], b: &[orbecore_record::Vec2], tol: f64| a.iter().zip(b).all(|(p, q)| p.dist(*q) < tol);
     let (mut s, feature, params) = linkage_session();
     run(&mut s, "sketch.finish", json!({}));
     let a = stored_points(&s, feature);
@@ -970,7 +970,7 @@ fn value_edits_continue_from_the_last_solved_state() {
     let stored = from_b.driving_values();
     let (vals, _) = s.doc.param_values();
     s.doc.apply_dimension_values(&vals, &mut from_b).unwrap();
-    assert!(solidcraft_sketch::solve_after_value_edit(&mut from_b, &stored).ok());
+    assert!(orbe_sketch::solve_after_value_edit(&mut from_b, &stored).ok());
     assert!(close(&c, &from_b.points.iter().map(|p| p.pos).collect::<Vec<_>>(), 1e-6) && !close(&c, &b, 1e-3));
     run(&mut s, "parameters.change", json!({"name": params[7], "expression": p7}));
     run(&mut s, "parameters.change", json!({"name": params[8], "expression": p8}));
@@ -1019,7 +1019,7 @@ fn user_parameters_reorder_with_undo() {
     let c = list["parameters"].as_array().unwrap().iter().find(|r| r["name"] == "c").unwrap().clone();
     assert_eq!(c["expression"], "a + b");
     assert!((c["value"].as_f64().unwrap() - 3.0).abs() < 1e-9, "{c}");
-    let back = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let back = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let names: Vec<&str> = back.doc.params.iter().filter(|p| !p.model).map(|p| p.name.as_str()).collect();
     assert_eq!(names, ["a", "c", "b"]);
     run(&mut s, "edit.undo", json!({}));
@@ -1063,12 +1063,12 @@ fn a_large_import_is_checked_once_and_keeps_each_rows_unit() {
     let unit = |n: &str| s.doc.param(n).map(|p| p.unit.clone()).unwrap_or_default();
     assert_eq!((unit("p2999"), unit("turn"), unit("ratio"), unit("later")), ("mm".into(), "deg".into(), String::new(), "mm".into()));
     assert!(
-        vals.get("p2999").is_some_and(|v| (v.to_kind(solidcraft_doc::expr::Kind::Length).unwrap_or(f64::NAN) - 3000.0).abs() < 1e-9),
+        vals.get("p2999").is_some_and(|v| (v.to_kind(orbe_doc::expr::Kind::Length).unwrap_or(f64::NAN) - 3000.0).abs() < 1e-9),
         "{:?}",
         vals.get("p2999")
     );
     assert!(
-        vals.get("a").is_some_and(|v| (v.to_kind(solidcraft_doc::expr::Kind::Length).unwrap_or(f64::NAN) - 10.0).abs() < 1e-9),
+        vals.get("a").is_some_and(|v| (v.to_kind(orbe_doc::expr::Kind::Length).unwrap_or(f64::NAN) - 10.0).abs() < 1e-9),
         "{:?}",
         vals.get("a")
     );
@@ -1079,7 +1079,7 @@ fn a_large_import_is_checked_once_and_keeps_each_rows_unit() {
             .param_values()
             .0
             .get("p2999")
-            .is_some_and(|v| (v.to_kind(solidcraft_doc::expr::Kind::Length).unwrap_or(f64::NAN) - 3100.0).abs() < 1e-9)
+            .is_some_and(|v| (v.to_kind(orbe_doc::expr::Kind::Length).unwrap_or(f64::NAN) - 3100.0).abs() < 1e-9)
     );
     assert!(s.execute("parameters.import", &json!({"text": "name,expression\np0,2 mm\np5,p0 + 1 deg\n"})).is_err());
     assert_eq!(s.doc.param("p0").map(|p| p.expr.as_str()), Some("101 mm"));
@@ -1161,7 +1161,7 @@ fn any_value_input_can_define_a_parameter() {
     png.extend([0, 0, 0, 4, 0, 0, 0, 2, 8, 6, 0, 0, 0, 0, 0, 0, 0]);
     run(&mut s, "canvas.insert", json!({"path": crate::tests::image_file(&png), "plane": "XY", "offset": "lift = 15"}));
     match &s.doc.canvases[0].plane {
-        solidcraft_doc::PlaneRef::Offset { distance, .. } => assert_eq!(distance.as_ref(), "lift"),
+        orbe_doc::PlaneRef::Offset { distance, .. } => assert_eq!(distance.as_ref(), "lift"),
         other => panic!("{other:?}"),
     }
     assert_eq!(s.doc.param("lift").map(|p| (p.expr.as_str(), p.unit.as_str())), Some(("15", "mm")));
@@ -1308,7 +1308,7 @@ fn the_same_definition_typed_again_uses_the_parameter() {
         .features
         .iter()
         .filter_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Hole { depth, .. } => depth.as_ref().map(|d| d.as_str()),
+            orbe_doc::FeatureKind::Hole { depth, .. } => depth.as_ref().map(|d| d.as_str()),
             _ => None,
         })
         .collect();

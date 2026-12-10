@@ -3,9 +3,9 @@
 
 use crate::Session;
 use serde_json::{Value, json};
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{CurveKind, LinkPlacement, LinkSource};
+use orbecore_record::{Vec2, Vec3};
+use orbe_geom::prelude::*;
+use orbe_sketch::{CurveKind, LinkPlacement, LinkSource};
 
 fn run(s: &mut Session, cmd: &str, params: Value) -> Value {
     s.execute(cmd, &params).unwrap_or_else(|e| panic!("{cmd}: {e}"))
@@ -145,7 +145,7 @@ fn dependent_profile_and_extrude_follow_the_placement() {
     run(&mut s, "edit.redo", json!({}));
     assert!((bounds(&s).min.y - 12.0).abs() < 1e-6);
     // Saved and reopened: the same.
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     reopened.refresh();
     let b = reopened.world_state().unwrap().body("Bracket").unwrap().body.exact_bounds().unwrap();
     assert!((b.min.y - 12.0).abs() < 1e-6, "{b:?}");
@@ -196,7 +196,7 @@ fn second_receiver_placement_is_kept_through_reopen() {
     run(&mut s, "sketch.finish", json!({}));
     assert!(same_line(line(&s, sketch, &link), Vec2::new(50.0, 30.0), Vec2::new(60.0, 30.0)));
     // Reopened with B:1 the active (first) placement: still B:2's view.
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     reopened.refresh();
     assert!(same_line(line(&reopened, sketch, &link), Vec2::new(50.0, 30.0), Vec2::new(60.0, 30.0)));
 }
@@ -289,7 +289,7 @@ fn hostile_placement_paths_never_panic() {
     for (source, author) in [(vec![u64::MAX], vec![]), (vec![a2; 70], vec![1]), (vec![a2], vec![0])] {
         doc.sketch_mut(sketch).unwrap().links.iter_mut().find(|l| l.id == link).unwrap().placement =
             Some(LinkPlacement { source, author, seen: None });
-        let mut t = Session { doc: solidcraft_doc::format::read(&doc.to_json()).unwrap().into(), ..Default::default() };
+        let mut t = Session { doc: orbe_doc::format::read(&doc.to_json()).unwrap().into(), ..Default::default() };
         t.refresh();
         assert!(t.model.state().sketch(sketch).unwrap().sketch.link(&link).unwrap().lost);
     }
@@ -328,7 +328,7 @@ fn an_included_edge_of_the_picked_copy_follows_moves_edits_and_reopens_lost() {
         assert_eq!(wires.len(), 1);
         let wire = &sk.wires[wires[0]];
         assert_eq!(wire.id, wire_id);
-        assert_eq!(wire.space, solidcraft_sketch::WireSpace::Component);
+        assert_eq!(wire.space, orbe_sketch::WireSpace::Component);
         assert!(wire.pts.len() >= 2);
         assert!(wire.pts.iter().all(|p| (p.x - x).abs() < 1e-7 && (p.y - 10.).abs() < 1e-7 && p.z >= -1e-7 && p.z <= 10. + 1e-7));
         let a = Vec3::new(x, 10., 0.);
@@ -337,7 +337,7 @@ fn an_included_edge_of_the_picked_copy_follows_moves_edits_and_reopens_lost() {
         assert!(ends.0.dist(a) < 1e-7 && ends.1.dist(b) < 1e-7 || ends.0.dist(b) < 1e-7 && ends.1.dist(a) < 1e-7);
         // Both the displayed polyline and the exact line must be carried into the picked frame.
         assert_eq!(wire.exact.len(), 1);
-        let solidcore_record::brep::Curve::Line { start, end } = &wire.exact[0].curve else { panic!("included box edge is an exact line") };
+        let orbecore_record::brep::Curve::Line { start, end } = &wire.exact[0].curve else { panic!("included box edge is an exact line") };
         let (p, q) = (Vec3::new(start[0], start[1], start[2]), Vec3::new(end[0], end[1], end[2]));
         assert!(p.dist(a) < 1e-7 && q.dist(b) < 1e-7 || p.dist(b) < 1e-7 && q.dist(a) < 1e-7);
     };
@@ -354,7 +354,7 @@ fn an_included_edge_of_the_picked_copy_follows_moves_edits_and_reopens_lost() {
     check(&s, 90., false);
     let stored = s.doc.sketch(sketch).unwrap();
     let last_good = stored.wires[stored.link_wires(&link)[0]].clone();
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&reopened, 90., false);
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "selection.delete", json!({"items":[{"type":"occurrence","path":[a2]}]}));
@@ -363,7 +363,7 @@ fn an_included_edge_of_the_picked_copy_follows_moves_edits_and_reopens_lost() {
     let sk = &state.sketch(sketch).unwrap().sketch;
     assert_eq!(sk.wires[sk.link_wires(&link)[0]], last_good, "lost copy retains the last exact wire, not A:1's edge");
     assert_eq!(run(&mut s, "sketch.references", json!({"sketch":sketch}))["references"][0]["status"], "lost");
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&reopened, 90., true);
 }
 
@@ -412,14 +412,14 @@ fn the_picked_copys_silhouette_follows_moves_edits_and_reopens_lost() {
         sk.link_curves(&link).iter().map(|c| (sk.curves[*c].id.clone(), sk.curve_link_geom(*c).unwrap())).collect::<Vec<_>>()
     };
     let last_good = geometry(&s);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&reopened, 70., 20., false);
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "selection.delete", json!({"items":[{"type":"occurrence","path":[a2]}]}));
     check(&s, 70., 20., true);
     assert_eq!(geometry(&s), last_good, "lost copy retains its silhouette, not A:1's outline");
     assert_eq!(run(&mut s, "sketch.references", json!({"sketch":sketch}))["references"][0]["status"], "lost");
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&reopened, 70., 20., true);
     assert_eq!(geometry(&reopened), last_good);
 }
@@ -465,7 +465,7 @@ fn ambiguous_sketch_references_keep_main_by_default_and_strict_paths_survive_reo
             };
             check(&s);
             run(&mut s, "sketch.finish", json!({}));
-            let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+            let mut reopened = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
             reopened.refresh();
             check(&reopened);
         }
@@ -494,7 +494,7 @@ fn other_receiver_placements_keep_main_by_default_and_strict_refusal_is_atomic()
                 let link = r["links"][0]["link"].as_str().unwrap();
                 assert!(s.doc.sketch(sketch).unwrap().link(link).unwrap().placement.is_none());
                 run(&mut s, "sketch.finish", json!({}));
-                let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+                let mut reopened = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
                 reopened.refresh();
                 let st = reopened.model.state();
                 let l = st.sketch(sketch).unwrap().sketch.link(link).unwrap();
@@ -559,7 +559,7 @@ fn references_inside_another_receiver_copy_keep_main_unless_strict() {
                 let link = r["links"][0]["link"].as_str().unwrap();
                 assert!(s.doc.sketch(sketch).unwrap().link(link).unwrap().placement.is_none());
                 run(&mut s, "sketch.finish", json!({}));
-                let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+                let mut reopened = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
                 reopened.refresh();
                 let st = reopened.model.state();
                 let link = st.sketch(sketch).unwrap().sketch.link(link).unwrap();

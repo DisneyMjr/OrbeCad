@@ -3,10 +3,10 @@
 //!
 //! These are the application's entry points for the operations of the kernel interface
 //! ([`OpKind`]). Each asks [`which`] kernel runs it and calls that kernel's adapter. Which kernels
-//! a build holds is decided at compile time; this build holds solidcore only, so the choice is a
+//! a build holds is decided at compile time; this build holds orbecore only, so the choice is a
 //! constant and every call is exactly the adapter's, which is the call made before the router.
 
-use solidcraft_kernel_api::OpKind;
+use orbe_kernel_api::OpKind;
 
 pub mod affine;
 pub mod curves;
@@ -30,25 +30,25 @@ pub use modelling::*;
 /// A kernel compiled into this build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Which {
-    /// solidcore, through its adapter (`crate::backend::Solidcore`): the kernel SolidCraft
+    /// orbecore, through its adapter (`crate::backend::Orbecore`): the kernel OrbeCad
     /// maintains, and the default.
-    Solidcore,
+    Orbecore,
 }
 
-/// The kernel that runs `op`. Only solidcore is compiled in, so it runs every operation.
+/// The kernel that runs `op`. Only orbecore is compiled in, so it runs every operation.
 pub const fn which(_op: OpKind) -> Which {
-    Which::Solidcore
+    Which::Orbecore
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
 
     #[test]
-    fn this_build_runs_every_operation_on_solidcore() {
+    fn this_build_runs_every_operation_on_orbecore() {
         for &op in OpKind::ALL {
-            assert_eq!(which(op), Which::Solidcore, "{}", op.name());
+            assert_eq!(which(op), Which::Orbecore, "{}", op.name());
         }
     }
 

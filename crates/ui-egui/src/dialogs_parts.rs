@@ -7,12 +7,12 @@
 use crate::ui_kit::{choice_row, text_row};
 use egui::vec2;
 use serde_json::{Value, json};
-use solidcraft_engine::{Sel, Session};
+use orbe_engine::{Sel, Session};
 
 use crate::SolveApp;
 use crate::dialogs::{Kind, combo, form_row};
 use crate::selection::{EDGES, FACES, SelInput};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// One family of the library.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,7 +39,7 @@ pub(crate) fn thread_row(ui: &mut egui::Ui, f: &Family, modeled: &mut bool) {
     form_row(ui, "Modeled thread", |ui| crate::dialogs::check(ui, modeled));
     if *modeled {
         ui.vertical(|ui| {
-            crate::ui_kit::text(ui, solidcraft_ui_text::tr("parts.thread.modeled_hint"), crate::ui_kit::Text::Note("parts_modeled"));
+            crate::ui_kit::text(ui, orbe_ui_text::tr("parts.thread.modeled_hint"), crate::ui_kit::Text::Note("parts_modeled"));
         });
     }
 }
@@ -76,7 +76,7 @@ pub fn families(v: &Value) -> Vec<Family> {
 /// name for a family the catalogs don't know.
 pub(crate) fn family_name(f: &Family) -> String {
     let id = format!("parts.family.{}", f.id);
-    match solidcraft_ui_text::tr(&id) {
+    match orbe_ui_text::tr(&id) {
         shown if shown == id => f.name.clone(),
         shown => shown.to_string(),
     }
@@ -159,7 +159,7 @@ pub fn insert_params(lib: &[Family], k: &Pt, holes: &[Sel]) -> Result<Value, Str
 /// A length (mm) of a part of the family: in fractional inches for an inch family, in the
 /// design's units otherwise.
 pub(crate) fn length_label(app: &SolveApp, family: &str, mm: f64) -> String {
-    solidcraft_engine::cmd::part_length_label(family, mm).unwrap_or_else(|| crate::prefs::show_mm(app, mm, 1))
+    orbe_engine::cmd::part_length_label(family, mm).unwrap_or_else(|| crate::prefs::show_mm(app, mm, 1))
 }
 
 /// Where the Length list opens for a size: the index of the length an insert of it gets when
@@ -213,7 +213,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Pt, inputs: &[SelInpu
         ui.vertical(|ui| {
             crate::ui_kit::text(
                 ui,
-                solidcraft_ui_text::tr_label("the parts library is not available"),
+                orbe_ui_text::tr_label("the parts library is not available"),
                 crate::ui_kit::Text::Note("parts_unavailable"),
             );
         });
@@ -271,7 +271,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Pt, inputs: &[SelInpu
     if crate::ui_kit::checkbox_row(ui, "pt_flip", "Flip", k.flip) {
         k.flip = !k.flip;
     }
-    text_row(ui, "Name", &mut k.name, solidcraft_ui_text::tr("parts.automatic_name"));
+    text_row(ui, "Name", &mut k.name, orbe_ui_text::tr("parts.automatic_name"));
     // The part, and its table values.
     let key = (k.family, k.size, k.length);
     let tex_id = egui::Id::unique("sc_part_picture");
@@ -293,7 +293,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Pt, inputs: &[SelInpu
             ui.add(egui::Image::new(&tx).fit_to_exact_size(vec2(180.0, 112.0)).corner_radius(t.radius_sm));
         }
         None => {
-            crate::ui_kit::text(ui, solidcraft_ui_text::tr_label("no picture"), crate::ui_kit::Text::Note("parts_picture"));
+            crate::ui_kit::text(ui, orbe_ui_text::tr_label("no picture"), crate::ui_kit::Text::Note("parts_picture"));
         }
     });
     if let Some((_, row)) = f.sizes.get(k.size)
@@ -315,12 +315,12 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Pt, inputs: &[SelInpu
     }
     if f.sizes.get(k.size).is_some_and(|(_, row)| row.get("in_standard") == Some(&Value::Bool(false))) {
         ui.vertical(|ui| {
-            crate::ui_kit::text(ui, solidcraft_ui_text::tr("parts.size_not_in_standard"), crate::ui_kit::Text::Note("parts_not_in_standard"));
+            crate::ui_kit::text(ui, orbe_ui_text::tr("parts.size_not_in_standard"), crate::ui_kit::Text::Note("parts_not_in_standard"));
         });
     }
     if inputs.first().is_some_and(|i| i.items.is_empty()) {
         ui.vertical(|ui| {
-            crate::ui_kit::text(ui, solidcraft_ui_text::tr("parts.placement_hint"), crate::ui_kit::Text::Note("parts_placement"));
+            crate::ui_kit::text(ui, orbe_ui_text::tr("parts.placement_hint"), crate::ui_kit::Text::Note("parts_placement"));
         });
     }
     false
@@ -334,7 +334,7 @@ pub fn commands(app: &SolveApp, k: &Pt, inputs: &[SelInput]) -> Result<Vec<(Stri
     };
     let p = insert_params(&lib, k, inputs.first().map_or(&[][..], |i| &i.items))?;
     // The toolbar's command when the engine has it (same parameters).
-    let id = if solidcraft_engine::find_command("parts.fastener").is_some() { "parts.fastener" } else { "parts.insert" };
+    let id = if orbe_engine::find_command("parts.fastener").is_some() { "parts.fastener" } else { "parts.insert" };
     Ok(vec![(id.into(), p)])
 }
 
@@ -362,7 +362,7 @@ fn dimension_label(key: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
 
     fn lib() -> Vec<Family> {
         families(&json!({"families": [
@@ -387,9 +387,9 @@ mod tests {
     #[test]
     fn family_names_follow_the_language() {
         crate::i18n::install();
-        let l = families(&solidcraft_engine::Session::default().execute("parts.library", &json!({})).unwrap());
+        let l = families(&orbe_engine::Session::default().execute("parts.library", &json!({})).unwrap());
         assert!(l.len() >= 7, "{}", l.len());
-        let _german = solidcraft_ui_text::scope("de");
+        let _german = orbe_ui_text::scope("de");
         for f in &l {
             assert_ne!(family_name(f), f.name, "{}", f.id);
         }
@@ -421,7 +421,7 @@ mod tests {
     /// of a family that marks none.
     #[test]
     fn the_size_list_opens_on_the_family_s_default() {
-        let l = families(&solidcraft_engine::Session::default().execute("parts.library", &json!({})).unwrap_or_default());
+        let l = families(&orbe_engine::Session::default().execute("parts.library", &json!({})).unwrap_or_default());
         let opens = |id: &str| l.iter().find(|f| f.id == id).and_then(|f| f.sizes.get(default_size(f))).map(|s| s.0.clone());
         for id in ["button_head_cap_screw", "countersunk_socket_screw", "set_screw"] {
             assert_eq!(opens(id).as_deref(), Some("M3"), "{id}");
@@ -503,7 +503,7 @@ mod tests {
         h.frames(2);
         assert!(chosen(&h).get("thread").is_none(), "unticked, the thread is cosmetic again");
         // A washer has no thread: no checkbox, and nothing sent.
-        let l = families(&solidcraft_engine::Session::default().execute("parts.library", &json!({})).unwrap());
+        let l = families(&orbe_engine::Session::default().execute("parts.library", &json!({})).unwrap());
         let washer = l.iter().position(|f| f.id == "washer").unwrap();
         let k = Pt { family: washer, size: 0, length: None, name: String::new(), picture: None, lib: None, flip: false, modeled: true };
         assert!(insert_params(&l, &k, &[]).unwrap().get("thread").is_none());
@@ -545,7 +545,7 @@ mod tests {
     #[test]
     fn every_library_dimension_has_a_label_in_words() {
         crate::i18n::install();
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         let l = families(&s.execute("parts.library", &json!({})).unwrap());
         assert!(l.len() >= 7, "{}", l.len());
         for f in &l {
@@ -556,7 +556,7 @@ mod tests {
                     .flat_map(|o| o.keys())
                     .filter(|k| !matches!(k.as_str(), "size" | "default_length" | "default_size" | "in_standard"))
                 {
-                    let label = dimension_label(key).map(solidcraft_ui_text::tr);
+                    let label = dimension_label(key).map(orbe_ui_text::tr);
                     assert!(
                         label.is_some_and(|l| l.starts_with(char::is_uppercase) && !l.contains('_') && !l.starts_with("parts.")),
                         "{} {size}: {key} is labelled {label:?}",

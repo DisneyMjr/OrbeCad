@@ -37,7 +37,7 @@ fn setup() -> (Harness, Pos2) {
 fn modes_have_no_default_key_and_list_as_shortcuts() {
     let h = Harness::new();
     for (id, _) in crate::navigation::TOGGLE_MODES {
-        let spec = solidcraft_engine::find_command(id).expect("registered");
+        let spec = orbe_engine::find_command(id).expect("registered");
         assert!(spec.shortcut.is_none_or(str::is_empty), "{id} has no default key");
         assert!(crate::keymap::keys(&h.app, id).is_empty());
     }

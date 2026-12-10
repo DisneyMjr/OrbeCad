@@ -8,18 +8,18 @@ use crate::ui_kit::BackingTooltipExt as _;
 use crate::ui_kit::{choice_row, expr_row, hint_row};
 use egui::{Align2, Color32, FontId, Pos2, Rect, RichText, Stroke, pos2, vec2};
 use serde_json::{Map, Value, json};
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::hardware_catalog::{HardwareKind, hardware_size, hardware_sizes_of};
-use solidcraft_engine::doc::sheet::SheetRule;
-use solidcraft_engine::doc::{FeatureKind, FoldSide, ProfileSel};
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::{Vec2, Vec3};
+use orbe_engine::Sel;
+use orbe_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::doc::hardware_catalog::{HardwareKind, hardware_size, hardware_sizes_of};
+use orbe_engine::doc::sheet::SheetRule;
+use orbe_engine::doc::{FeatureKind, FoldSide, ProfileSel};
+use orbe_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, HOLE_FACES, Kind, edge_sel, face_sel, form_row, profile_indices};
 use crate::selection::{AXES, BODIES, CURVES, EDGES, FACES, PLANAR_FACES, PROFILES, SelInput, SelectionExt as _, items, point_value as pt};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 const PERFORATION_PATTERNS: [&str; 2] = ["staggered", "square"];
 const PERFORATION_LABELS: [&str; 2] = ["ui.perforate_staggered", "ui.perforate_square"];
@@ -330,7 +330,7 @@ fn rule_list(app: &SolveApp) -> Vec<SheetRule> {
 
 /// The rules the manager lists for this design: its own, or the default steel rule when it has
 /// none.
-pub(crate) fn design_rules(doc: &solidcraft_engine::doc::Document) -> Vec<SheetRule> {
+pub(crate) fn design_rules(doc: &orbe_engine::doc::Document) -> Vec<SheetRule> {
     let r = &doc.sheet.rules;
     if r.is_empty() { vec![SheetRule::steel()] } else { r.clone() }
 }
@@ -350,7 +350,7 @@ fn rule_combo(app: &SolveApp, ui: &mut egui::Ui, id: &str, rule: &mut usize) {
 /// changed: the window itself has no thickness or K-factor (#17421).
 fn flange_rule_combo(app: &SolveApp, ui: &mut egui::Ui, rule: &mut usize) {
     rule_combo(app, ui, "sm_rule", rule);
-    let hint = solidcraft_ui_text::tr("ui.sheet_flange_rule_values");
+    let hint = orbe_ui_text::tr("ui.sheet_flange_rule_values");
     crate::ui_kit::below_row_control(ui, "Rule", ui.available_width(), |ui| {
         crate::ui_kit::text(ui, hint, crate::ui_kit::Text::Note("sheet_flange_rule_values"))
     });
@@ -395,7 +395,7 @@ fn picked_body(inputs: &[SelInput]) -> Option<String> {
 fn own_thickness(app: &SolveApp, name: &str) -> Option<f64> {
     let state = app.session.model.state();
     let mb = state.body(name).filter(|b| !b.is_surface())?;
-    solidcraft_engine::doc::measure_sheet_body(mb, None, &[], &solidcraft_engine::doc::IDENTITY).ok().map(|m| m.thickness)
+    orbe_engine::doc::measure_sheet_body(mb, None, &[], &orbe_engine::doc::IDENTITY).ok().map(|m| m.thickness)
 }
 
 /// What Recognize reads of body `name` (#6748), as its dialog says it: its thickness and its
@@ -405,10 +405,10 @@ fn own_thickness(app: &SolveApp, name: &str) -> Option<f64> {
 fn measure_text(app: &SolveApp, name: &str, face: Option<Vec3>, skip: &[Vec3]) -> Result<String, String> {
     let state = crate::open_meshing::session_world(&app.session);
     let mb = state.body(name).ok_or_else(|| format!("no body `{name}`"))?;
-    let m = solidcraft_engine::doc::measure_sheet_body(mb, face, skip, &solidcraft_engine::doc::IDENTITY).map_err(|e| e.to_string())?;
+    let m = orbe_engine::doc::measure_sheet_body(mb, face, skip, &orbe_engine::doc::IDENTITY).map_err(|e| e.to_string())?;
     let radii: Vec<String> = m.radii.iter().map(|r| format!("R {r:.3}")).collect();
     let bends = if radii.is_empty() { "-".to_string() } else { radii.join(", ") };
-    Ok(solidcraft_ui_text::tr("sheet.recognize_measured").replace("{thickness}", &format!("{:.3}", m.thickness)).replace("{bends}", &bends))
+    Ok(orbe_ui_text::tr("sheet.recognize_measured").replace("{thickness}", &format!("{:.3}", m.thickness)).replace("{bends}", &bends))
 }
 
 /// Convert's inputs (#6748): the body (a solid or a surface body), the bend edges, the faces left
@@ -451,7 +451,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
         } => {
             *ty = flange_type(inputs);
             form_row(ui, "Type", |ui| {
-                ui.label(FLANGE_TYPES.get(*ty).copied().map(solidcraft_ui_text::tr).unwrap_or(""));
+                ui.label(FLANGE_TYPES.get(*ty).copied().map(orbe_ui_text::tr).unwrap_or(""));
             });
             match *ty {
                 1 => {
@@ -462,7 +462,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
                     // Further bends: each a flange on the far edge of the one before it.
                     form_row(ui, "Further Bends", |ui| {
                         let add = crate::ui_kit::button(ui, "Add bend", crate::ui_kit::Button::Normal)
-                            .backing_on_hover_text(solidcraft_ui_text::tr_label("Another bend on the far edge of the last flange"));
+                            .backing_on_hover_text(orbe_ui_text::tr_label("Another bend on the far edge of the last flange"));
                         if add.clicked() && then.len() < 16 {
                             then.push(("45 deg".into(), "20 mm".into(), false));
                         }
@@ -472,7 +472,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
                         let bend = n + 2;
                         // The bend's heading: what it makes, and a bin to take it out.
                         form_row(ui, &format!("Bend {bend}"), |ui| {
-                            if crate::ui_kit::bin_button(ui, solidcraft_ui_text::tr_label("Remove this bend")).clicked() {
+                            if crate::ui_kit::bin_button(ui, orbe_ui_text::tr_label("Remove this bend")).clicked() {
                                 drop = Some(n);
                             }
                             ui.label(format!("{} · {}", a.trim(), h.trim()));
@@ -499,7 +499,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
                         ui.scope_builder(egui::UiBuilder::new().id_salt(("sm_edge_segments", n)), |ui| {
                             form_row(ui, &format!("Edge {}", n + 1), |ui| {
                                 let add = crate::ui_kit::button(ui, "Split Edge", crate::ui_kit::Button::Normal).backing_on_hover_text(
-                                    solidcraft_ui_text::tr_label("One more stretch of the picked edge, each with its own angle, height and turns"),
+                                    orbe_ui_text::tr_label("One more stretch of the picked edge, each with its own angle, height and turns"),
                                 );
                                 if add.clicked() && list.len() < 64 {
                                     add_segment(list);
@@ -509,7 +509,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
                             for (m, row) in list.iter_mut().enumerate() {
                                 let part = m + 1;
                                 form_row(ui, &format!("Segment {part}"), |ui| {
-                                    if crate::ui_kit::bin_button(ui, solidcraft_ui_text::tr_label("Remove this segment")).clicked() {
+                                    if crate::ui_kit::bin_button(ui, orbe_ui_text::tr_label("Remove this segment")).clicked() {
                                         drop = Some(m);
                                     }
                                     ui.label(format!("{} … {}", row.from.trim(), row.to.trim()));
@@ -539,18 +539,18 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
                         });
                     }
                     crate::ui_kit::section(ui, "flange_advanced", "Advanced", false, |ui| {
-                        enter |= hint_row(ui, "Bend Radius", radius, solidcraft_ui_text::tr_label("from the rule"));
+                        enter |= hint_row(ui, "Bend Radius", radius, orbe_ui_text::tr_label("from the rule"));
                         // The relief beside the bends' ends: the rule's unless set here.
                         choice_row(ui, "Bend Relief Shape", "sm_flange_bend_relief", bend_relief, &FLANGE_BEND_RELIEF_LABELS);
                         // The relief at the corners these flanges make: the rule's unless set here.
                         choice_row(ui, "Corner Relief Shape", "sm_flange_relief", relief, &FLANGE_RELIEF_LABELS);
-                        enter |= hint_row(ui, "Corner Relief", relief_size, solidcraft_ui_text::tr_label("from the rule"));
+                        enter |= hint_row(ui, "Corner Relief", relief_size, orbe_ui_text::tr_label("from the rule"));
                         // With several edges, a row for each: an angle and a height of its own, left
                         // empty for the values above (shown as the hints).
                         let points = edge_point_list(inputs);
                         if points.len() > 1 || own.iter().any(|o| !(o.1.trim().is_empty() && o.2.trim().is_empty())) {
                             form_row(ui, "Per Edge", |ui| {
-                                ui.label(RichText::new(solidcraft_ui_text::tr_label("angle, height")).weak())
+                                ui.label(RichText::new(orbe_ui_text::tr_label("angle, height")).weak())
                                     .backing_on_hover_text("An edge's own angle and height. Empty: the values above.");
                             });
                             for (n, p) in points.iter().enumerate() {
@@ -593,7 +593,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
                     let mut direction = usize::from(*symmetric);
                     choice_row(ui, "ui.direction", "sm_contour_direction", &mut direction, &CONTOUR_DIRECTIONS);
                     *symmetric = direction == 1;
-                    enter |= hint_row(ui, "Bend Radius", radius, solidcraft_ui_text::tr_label("from the rule"));
+                    enter |= hint_row(ui, "Bend Radius", radius, orbe_ui_text::tr_label("from the rule"));
                     crate::ui_kit::checkbox_grid(ui, &mut [("Flip", flip), ("Other side", reverse)], 2);
                 });
             } else {
@@ -603,21 +603,21 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
         Sm::Perforate { diameter, pitch, margin, pattern } => {
             enter |= expr_row(ui, "ui.diameter", diameter);
             enter |= expr_row(ui, "ui.perforate_pitch", pitch);
-            enter |= hint_row(ui, "Margin", margin, solidcraft_ui_text::tr_label("ui.perforate_margin_default"));
+            enter |= hint_row(ui, "Margin", margin, orbe_ui_text::tr_label("ui.perforate_margin_default"));
             choice_row(ui, "Pattern", "sm_perforate_pattern", pattern, &PERFORATION_LABELS);
         }
         Sm::Hem { length, gap, flip } => {
             form_row(ui, "Type", |ui| {
-                ui.label(solidcraft_ui_text::tr_label("Flat"));
+                ui.label(orbe_ui_text::tr_label("Flat"));
             });
             enter |= expr_row(ui, "Length", length);
-            enter |= hint_row(ui, "ui.sheet_gap", gap, solidcraft_ui_text::tr_label("from the rule"));
+            enter |= hint_row(ui, "ui.sheet_gap", gap, orbe_ui_text::tr_label("from the rule"));
             crate::ui_kit::options(ui, "sheet_options", &mut [("Flip", flip)]);
         }
         Sm::Fold { angle, radius, position, flip, stays } => {
             choice_row(ui, "Bend Line Position", "sm_fold_pos", position, &FOLD_POSITION_LABELS);
             enter |= expr_row(ui, "Angle", angle);
-            enter |= hint_row(ui, "Bend Radius", radius, solidcraft_ui_text::tr_label("from the rule"));
+            enter |= hint_row(ui, "Bend Radius", radius, orbe_ui_text::tr_label("from the rule"));
             crate::ui_kit::options(ui, "sheet_options", &mut [("Flip", flip)]);
             // Which side of the line as drawn stays, seen from the sheet's surface. A new fold
             // decides it as it is made (the side of the face picked, else the side more of the
@@ -625,13 +625,13 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
             // picked decides it again.
             let picked = inputs.get(1).is_some_and(|i| !i.items.is_empty());
             form_row(ui, "Stationary Side", |ui| {
-                ui.label(solidcraft_ui_text::tr_label(match *stays {
+                ui.label(orbe_ui_text::tr_label(match *stays {
                     _ if picked => "Fixed Face",
                     1 => "Left",
                     2 => "Right",
                     _ => "Automatic",
                 }));
-                if !picked && *stays > 0 && crate::ui_kit::button(ui, solidcraft_ui_text::tr_label("Swap"), crate::ui_kit::Button::Normal).clicked() {
+                if !picked && *stays > 0 && crate::ui_kit::button(ui, orbe_ui_text::tr_label("Swap"), crate::ui_kit::Button::Normal).clicked() {
                     *stays = 3 - *stays;
                 }
             });
@@ -642,14 +642,14 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
             let lengths = path_lengths(app, inputs);
             form_row(ui, "Flanges", |ui| {
                 ui.label(if lengths.is_empty() {
-                    solidcraft_ui_text::tr_label("pick the path").to_string()
+                    orbe_ui_text::tr_label("pick the path").to_string()
                 } else {
                     let each: Vec<String> = lengths.iter().map(|l| format!("{l:.1}")).collect();
                     format!("{} mm", each.join(" · "))
                 });
             });
-            crate::ui_kit::caption(ui, "Flanges", solidcraft_ui_text::tr_label("set by the sketch's lines"));
-            enter |= hint_row(ui, "Bend Radius", radius, solidcraft_ui_text::tr_label("from the rule"));
+            crate::ui_kit::caption(ui, "Flanges", orbe_ui_text::tr_label("set by the sketch's lines"));
+            enter |= hint_row(ui, "Bend Radius", radius, orbe_ui_text::tr_label("from the rule"));
         }
         Sm::Hardware { kind, thread, length } => {
             choice_row(ui, "Type", "sm_hardware_kind", kind, &HARDWARE_LABELS);
@@ -668,7 +668,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
             if let Some(size) = sizes.get(at) {
                 let (hole, sheet, edge) = (size.hole.to_string(), size.min_sheet.to_string(), size.edge.to_string());
                 let limits =
-                    solidcraft_ui_text::format("ui.hardware_limits", &[("hole", hole.as_str()), ("sheet", sheet.as_str()), ("edge", edge.as_str())]);
+                    orbe_ui_text::format("ui.hardware_limits", &[("hole", hole.as_str()), ("sheet", sheet.as_str()), ("edge", edge.as_str())]);
                 crate::ui_kit::status_line(ui, &limits, crate::ui_kit::StatusTone::Dim);
             }
             // What the sheet cannot hold is said as it is previewed: a sheet too thin is refused (the
@@ -680,7 +680,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
         Sm::Tab {} => {
             // No thickness to set: the tab takes the sheet's own.
             form_row(ui, "Thickness", |ui| {
-                ui.label(solidcraft_ui_text::tr_label("from the rule"));
+                ui.label(orbe_ui_text::tr_label("from the rule"));
             });
         }
         Sm::Unfold { .. } => {}
@@ -697,7 +697,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
                 *thin = Some((name, own));
             }
             if let Some((_, Some(t))) = thin.as_ref() {
-                let hint = solidcraft_ui_text::tr("sheet.convert_thin_hint").replace("{thickness}", &format!("{t:.3}"));
+                let hint = orbe_ui_text::tr("sheet.convert_thin_hint").replace("{thickness}", &format!("{t:.3}"));
                 crate::ui_kit::status_line(ui, &hint, crate::ui_kit::StatusTone::Dim);
             }
         }
@@ -720,7 +720,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
                 None => {}
             }
             rule_combo(app, ui, "sm_rec_rule", rule);
-            enter |= hint_row(ui, "New Rule", new_rule, solidcraft_ui_text::tr_label("none: the rule above"));
+            enter |= hint_row(ui, "New Rule", new_rule, orbe_ui_text::tr_label("none: the rule above"));
         }
         Sm::Rules { pick, name, values, relief, bend_relief, angles, active, loaded, material } => {
             let rules = rule_list(app);
@@ -764,7 +764,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
             }
             if *pick < rules.len()
                 && !app.session.doc.sheet.rules.is_empty()
-                && crate::ui_kit::button(ui, solidcraft_ui_text::tr_label("Delete rule"), crate::ui_kit::Button::Normal).clicked()
+                && crate::ui_kit::button(ui, orbe_ui_text::tr_label("Delete rule"), crate::ui_kit::Button::Normal).clicked()
             {
                 let n = rules.get(*pick).map(|r| r.name.clone()).unwrap_or_default();
                 match app.run("sheet.manage_rules", json!({"name": n, "delete": true})) {
@@ -843,12 +843,12 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Sm, inputs: &mut [Sel
                         crate::ui_kit::options(ui, "sheet_flat_options", &mut [("ui.hardware_notes", &mut *hardware_notes)]);
                     }
                     ui.vertical(|ui| {
-                        if crate::ui_kit::button(ui, solidcraft_ui_text::tr_label("Export DXF…"), crate::ui_kit::Button::Normal).clicked() {
+                        if crate::ui_kit::button(ui, orbe_ui_text::tr_label("Export DXF…"), crate::ui_kit::Button::Normal).clicked() {
                             *status = Some(export_flat_with(app, v["body"].as_str().unwrap_or(""), "dxf", *hardware_notes));
                         }
                     });
                     ui.vertical(|ui| {
-                        if crate::ui_kit::button(ui, solidcraft_ui_text::tr_label("Export Bend Table…"), crate::ui_kit::Button::Normal).clicked() {
+                        if crate::ui_kit::button(ui, orbe_ui_text::tr_label("Export Bend Table…"), crate::ui_kit::Button::Normal).clicked() {
                             *status = Some(export_flat(app, v["body"].as_str().unwrap_or(""), "csv"));
                         }
                     });
@@ -1883,7 +1883,7 @@ pub fn hem_handle(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Vec3)> {
 /// Bend line colours: up and down (theme tokens, legible on either theme and in every colour
 /// vision mode).
 fn bend_colors() -> (Color32, Color32) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     (t.bend_up, t.bend_down)
 }
 
@@ -1899,7 +1899,7 @@ pub fn overlay(app: &mut SolveApp, painter: &egui::Painter, rect: Rect, d: &Dial
             rect.center(),
             Align2::CENTER_CENTER,
             "no sheet metal body",
-            FontId::proportional(solidcraft_theme::Tokens::get().font_heading),
+            FontId::proportional(orbe_theme::Tokens::get().font_heading),
             t.text_dim,
         );
         return true;
@@ -2001,7 +2001,7 @@ pub fn overlay(app: &mut SolveApp, painter: &egui::Painter, rect: Rect, d: &Dial
         }
     }
     for (anchor, labels) in pocket_annotations {
-        painter.text(anchor, Align2::CENTER_BOTTOM, labels.join("\n"), FontId::proportional(solidcraft_theme::Tokens::get().font_body), t.accent);
+        painter.text(anchor, Align2::CENTER_BOTTOM, labels.join("\n"), FontId::proportional(orbe_theme::Tokens::get().font_body), t.accent);
     }
     for b in v["bends"].as_array().into_iter().flatten() {
         let (Some(a), Some(e)) = (read(&b["start"]), read(&b["end"])) else { continue };
@@ -2022,7 +2022,7 @@ pub fn overlay(app: &mut SolveApp, painter: &egui::Painter, rect: Rect, d: &Dial
         pos2(rect.left() + 14.0, y),
         Align2::LEFT_TOP,
         "FLAT PATTERN",
-        FontId::proportional(solidcraft_theme::Tokens::get().font_button),
+        FontId::proportional(orbe_theme::Tokens::get().font_button),
         t.text,
     );
     for (label, col) in [("Bend up", up_col), ("Bend down", down_col)] {
@@ -2032,7 +2032,7 @@ pub fn overlay(app: &mut SolveApp, painter: &egui::Painter, rect: Rect, d: &Dial
             pos2(rect.left() + 44.0, y),
             Align2::LEFT_TOP,
             label,
-            FontId::proportional(solidcraft_theme::Tokens::get().font_body),
+            FontId::proportional(orbe_theme::Tokens::get().font_body),
             t.text_dim,
         );
     }
@@ -2048,7 +2048,7 @@ pub fn overlay(app: &mut SolveApp, painter: &egui::Painter, rect: Rect, d: &Dial
             pos2(rect.left() + 44.0, y),
             Align2::LEFT_TOP,
             "Roll start and end (middle dashed)",
-            FontId::proportional(solidcraft_theme::Tokens::get().font_body),
+            FontId::proportional(orbe_theme::Tokens::get().font_body),
             t.text_dim,
         );
     }
@@ -2064,7 +2064,7 @@ pub fn overlay(app: &mut SolveApp, painter: &egui::Painter, rect: Rect, d: &Dial
             pos2(rect.left() + 44.0, y),
             Align2::LEFT_TOP,
             "Pocket boundary (material remains)",
-            FontId::proportional(solidcraft_theme::Tokens::get().font_body),
+            FontId::proportional(orbe_theme::Tokens::get().font_body),
             t.text_dim,
         );
     }
@@ -2075,26 +2075,26 @@ pub fn overlay(app: &mut SolveApp, painter: &egui::Painter, rect: Rect, d: &Dial
 /// y up, millimetres), so the shared navigation moves it like any other camera. The Design
 /// camera is left alone while this has the viewport.
 pub struct FlatView {
-    pub cam: solidcraft_viewport::Camera,
+    pub cam: orbe_viewport::Camera,
     /// The camera frames the pattern; cleared by Fit and Home, and whenever the dialog is closed.
     pub fitted: bool,
     /// Flat centres stay out of the command JSON and are reused while navigating.
-    perforation_key: Option<(std::sync::Weak<solidcraft_engine::doc::ModelState>, String)>,
+    perforation_key: Option<(std::sync::Weak<orbe_engine::doc::ModelState>, String)>,
     perforations: Vec<(Vec2, f64)>,
 }
 
 impl Default for FlatView {
     fn default() -> Self {
-        let mut cam = solidcraft_viewport::Camera::default();
-        cam.set_view(solidcraft_viewport::StandardView::Top);
+        let mut cam = orbe_viewport::Camera::default();
+        cam.set_view(orbe_viewport::StandardView::Top);
         cam.fov = 0.0;
-        cam.up = solidcraft_viewport::UpAxis::Z;
+        cam.up = orbe_viewport::UpAxis::Z;
         FlatView { cam, fitted: false, perforation_key: None, perforations: Vec::new() }
     }
 }
 
 impl FlatView {
-    fn cache_perforations(&mut self, session: &solidcraft_engine::Session, body: &str) {
+    fn cache_perforations(&mut self, session: &orbe_engine::Session, body: &str) {
         let state = crate::open_meshing::session_world(session);
         let state_key = std::sync::Arc::downgrade(&state);
         if self.perforation_key.as_ref().is_some_and(|(cached, name)| cached.ptr_eq(&state_key) && name == body) {

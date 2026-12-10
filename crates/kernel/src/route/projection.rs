@@ -1,28 +1,28 @@
-//! The router's planar projection ([`solidcraft_kernel_api::Projections`]), as
-//! `solidcraft_kernel::projection`: sketch curves carried between planes, body edges read in a
+//! The router's planar projection ([`orbe_kernel_api::Projections`]), as
+//! `orbe_kernel::projection`: sketch curves carried between planes, body edges read in a
 //! plane as sketch geometry, and projected outlines tidied.
 
-use solidcore_record::brep::{Brep, Curve};
-use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_kernel_api::{OpKind, Projections};
+use orbecore_record::brep::{Brep, Curve};
+use orbecore_record::{Plane, Seg2, Vec2, Vec3};
+use orbe_kernel_api::{OpKind, Projections};
 
-pub use solidcore_record::projection::{OutlinePiece, PlanarPiece, PlanarSpline, PlaneRelation, Projection};
-pub use solidcraft_kernel_api::projection::ProjectionRefused;
+pub use orbecore_record::projection::{OutlinePiece, PlanarPiece, PlanarSpline, PlaneRelation, Projection};
+pub use orbe_kernel_api::projection::ProjectionRefused;
 
 use super::{Which, which};
-use crate::backend::Solidcore;
+use crate::backend::Orbecore;
 
 /// How `source` stands to `target`: parallel normals, seen edge on, an orientation reversed.
 pub fn plane_relation(source: &Plane, target: &Plane) -> PlaneRelation {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.plane_relation(source, target),
+        Which::Orbecore => Orbecore.plane_relation(source, target),
     }
 }
 
 /// Points of `source` projected along `target`'s normal into `target`'s coordinates.
 pub fn project_points(source: &Plane, target: &Plane, points: &[Vec2]) -> Vec<Vec2> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.project_points(source, target, points),
+        Which::Orbecore => Orbecore.project_points(source, target, points),
     }
 }
 
@@ -38,7 +38,7 @@ pub fn project_control(
     max_coord: f64,
 ) -> Result<Vec<Projection>, ProjectionRefused> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.project_control(source, target, points, degree, metadata, collapse, max_coord),
+        Which::Orbecore => Orbecore.project_control(source, target, points, degree, metadata, collapse, max_coord),
     }
 }
 
@@ -51,7 +51,7 @@ pub fn project_beziers(
     max_coord: f64,
 ) -> Result<Vec<Projection>, ProjectionRefused> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.project_beziers(source, target, pieces, collapse, max_coord),
+        Which::Orbecore => Orbecore.project_beziers(source, target, pieces, collapse, max_coord),
     }
 }
 
@@ -66,7 +66,7 @@ pub fn project_fit(
     max_coord: f64,
 ) -> Result<Vec<Projection>, ProjectionRefused> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.project_fit(source, target, points, periodic, limit, collapse, max_coord),
+        Which::Orbecore => Orbecore.project_fit(source, target, points, periodic, limit, collapse, max_coord),
     }
 }
 
@@ -74,14 +74,14 @@ pub fn project_fit(
 /// project to circles, arcs, ellipses or lines.
 pub fn project_arcs(source: &Plane, target: &Plane, arcs: &[Seg2], max_coord: f64) -> Result<Option<Vec<Projection>>, ProjectionRefused> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.project_arcs(source, target, arcs, max_coord),
+        Which::Orbecore => Orbecore.project_arcs(source, target, arcs, max_coord),
     }
 }
 
 /// Pieces read in `target` classified into sketch geometry, splines past `limit` points split.
 pub fn classify_pieces(target: &Plane, pieces: &[PlanarPiece], limit: usize, max_coord: f64) -> Result<Vec<Projection>, ProjectionRefused> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.classify_pieces(target, pieces, limit, max_coord),
+        Which::Orbecore => Orbecore.classify_pieces(target, pieces, limit, max_coord),
     }
 }
 
@@ -97,7 +97,7 @@ pub fn project_curve(
     work: &mut usize,
 ) -> Option<Vec<PlanarPiece>> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.project_curve(curve, interval, forward, ends, plane, tol, work),
+        Which::Orbecore => Orbecore.project_curve(curve, interval, forward, ends, plane, tol, work),
     }
 }
 
@@ -113,7 +113,7 @@ pub fn projected_part(
     max_coord: f64,
 ) -> Result<Option<Vec<Projection>>, ProjectionRefused> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.projected_part(curve, interval, ends, plane, tol, limit, max_coord),
+        Which::Orbecore => Orbecore.projected_part(curve, interval, ends, plane, tol, limit, max_coord),
     }
 }
 
@@ -128,7 +128,7 @@ pub fn projected_edge(
     max_coord: f64,
 ) -> Result<Option<Vec<Projection>>, ProjectionRefused> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.projected_edge(body, plane, index, tol, limit, max_coord),
+        Which::Orbecore => Orbecore.projected_edge(body, plane, index, tol, limit, max_coord),
     }
 }
 
@@ -137,7 +137,7 @@ pub fn projected_edge(
 /// conics as arcs of their circle, joined.
 pub fn tidy_stretch(geom: Vec<OutlinePiece>) -> Vec<OutlinePiece> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.tidy_stretch(geom),
+        Which::Orbecore => Orbecore.tidy_stretch(geom),
     }
 }
 
@@ -145,38 +145,38 @@ pub fn tidy_stretch(geom: Vec<OutlinePiece>) -> Vec<OutlinePiece> {
 /// of their circle, joined.
 pub fn tidy_silhouette(geom: Vec<OutlinePiece>) -> Vec<OutlinePiece> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.tidy_silhouette(geom),
+        Which::Orbecore => Orbecore.tidy_silhouette(geom),
     }
 }
 
 /// Whether `p` lies within `tol` of the piece `g`.
 pub fn near(g: &OutlinePiece, p: Vec2, tol: f64) -> bool {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.near(g, p, tol),
+        Which::Orbecore => Orbecore.near(g, p, tol),
     }
 }
 
 /// The pieces, an end within `gap` of an end met before moved onto it.
 pub fn meet_at_shared_ends(geom: Vec<OutlinePiece>, gap: f64) -> Vec<OutlinePiece> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.meet_at_shared_ends(geom, gap),
+        Which::Orbecore => Orbecore.meet_at_shared_ends(geom, gap),
     }
 }
 
 /// The pieces, those that coincide within `tol` drawn once.
 pub fn drop_coincident(geom: Vec<OutlinePiece>, tol: f64) -> Vec<OutlinePiece> {
     match which(OpKind::Projection) {
-        Which::Solidcore => Solidcore.drop_coincident(geom, tol),
+        Which::Orbecore => Orbecore.drop_coincident(geom, tol),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_ops::{conic_projection as conic, outline};
+    use orbecore_ops::{conic_projection as conic, outline};
 
     #[test]
-    fn routed_projection_is_solidcores() {
+    fn routed_projection_is_orbecores() {
         let (a, b) = (Plane::XY, Plane::XZ);
         let pts = [Vec2::new(0.0, 0.0), Vec2::new(3.0, 1.0), Vec2::new(5.0, -2.0)];
         assert_eq!(plane_relation(&a, &b), conic::plane_relation(&a, &b));
@@ -187,7 +187,7 @@ mod tests {
         assert_eq!(meet_at_shared_ends(line.clone(), 1e-6), outline::meet_at_shared_ends(line.clone(), 1e-6));
         assert_eq!(tidy_silhouette(line.clone()), outline::tidy_silhouette(line.clone()));
         assert!(near(&line[0], Vec2::new(0.5, 1e-9), 1e-6));
-        // a refusal carries solidcore's words whole (a coordinate past the limit)
+        // a refusal carries orbecore's words whole (a coordinate past the limit)
         let far = [Vec2::new(0.0, 0.0), Vec2::new(1e9, 0.0)];
         let direct = conic::project_control(&a, &Plane::XY, &far, 1, None, false, 1.0).map_err(|e| ProjectionRefused(e.to_string()));
         assert_eq!(project_control(&a, &Plane::XY, &far, 1, None, false, 1.0), direct);

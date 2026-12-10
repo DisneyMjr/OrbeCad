@@ -15,9 +15,9 @@ use crate::body::Body;
 use crate::history::{Change, FaceProv};
 use crate::numbered::NumberedRegion;
 use crate::{KernelError, Result};
-use solidcore_record::brep::{Curve, Curve2, Frame, Surface};
-use solidcore_record::{Loop2, Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use orbecore_record::brep::{Curve, Curve2, Frame, Surface};
+use orbecore_record::{Loop2, Plane, Seg2, Vec2, Vec3};
+use orbe_geom::prelude::*;
 
 /// A vertex of the profiles' pieces: a loop's corner (region, loop, segment) or a crossing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -307,7 +307,7 @@ impl<'a> Chain<'a> {
                     let face = match zone {
                         Zone::Wall => {
                             let (nurbs, domain) = if fitted {
-                                let region = solidcore_record::Region2 {
+                                let region = orbecore_record::Region2 {
                                     outer: Loop2 { segs: outer.iter().map(|(_, s, _)| *s).collect() },
                                     holes: holes.iter().map(|h| Loop2 { segs: h.iter().map(|(_, s, _)| *s).collect() }).collect(),
                                 };

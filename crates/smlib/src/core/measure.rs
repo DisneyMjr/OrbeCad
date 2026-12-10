@@ -1,15 +1,15 @@
-//! The Measure and Check families on solidcore: what `capi/src/smlib_measure.cpp`,
+//! The Measure and Check families on orbecore: what `capi/src/smlib_measure.cpp`,
 //! `smlib_brep_solid_count` (`smlib_ops.cpp`), `smlib_brep_is_manifold_solid`
 //! (`smlib_flat_api.cpp`) and `smlib_brep_check` (`smlib_check.cpp`) do on the C++ kernel, here
-//! composed from solidcore's ports of the same SMLib routines.
+//! composed from orbecore's ports of the same SMLib routines.
 //!
 //! The bounds, the manifold and solid-count tests, point classification, the edge/face gap and
-//! the check, mass properties and area are solidcore-ops' ([`solidcore_ops::Body`]). [`check`] fails with "not supported yet" while a test it reaches is unported in
-//! solidcore.
+//! the check, mass properties and area are orbecore-ops' ([`orbecore_ops::Body`]). [`check`] fails with "not supported yet" while a test it reaches is unported in
+//! orbecore.
 
-use solidcore::topology::brep::p1 as bl;
-use solidcore_ops::PointLocation;
-use solidcore_ops::check::ValidityScope;
+use orbecore::topology::brep::p1 as bl;
+use orbecore_ops::PointLocation;
+use orbecore_ops::check::ValidityScope;
 
 use super::call::{ops_as, ops_on};
 use super::{Body, with_body};
@@ -33,7 +33,7 @@ fn finite(v: &[f64]) -> bool {
 
 /// `smlib_brep_mass_properties`: the mass properties at unit density, summed over the body's
 /// material regions, with the area of its sheet faces counted; a body with no material gives
-/// its faces' area and their centroid, no volume and no inertia. solidcore-ops' estimate
+/// its faces' area and their centroid, no volume and no inertia. orbecore-ops' estimate
 /// ([`Body::mass_properties`]) at the C API's accuracy, finite and clamped to [1e-8, 1e-1].
 pub(crate) fn mass_properties(body: &Body, relative_accuracy: f64) -> Result<MassProperties> {
     let accuracy = accuracy(relative_accuracy)?;
@@ -47,12 +47,12 @@ pub(crate) fn area(body: &Body, relative_accuracy: f64) -> Result<f64> {
     ops_as("area", &[("brep", body)], measure_error, || body.area(accuracy))
 }
 
-/// solidcore-ops' refusal of a measure as the C API's: a body it cannot measure (no mass, no
+/// orbecore-ops' refusal of a measure as the C API's: a body it cannot measure (no mass, no
 /// area, a result that is not finite) is the input rejected, in the kernel's words; the rest as
-/// any solidcore-ops call's.
-fn measure_error(call: &'static str, e: solidcore_ops::Error, detail: Option<String>) -> Error {
+/// any orbecore-ops call's.
+fn measure_error(call: &'static str, e: orbecore_ops::Error, detail: Option<String>) -> Error {
     match e {
-        solidcore_ops::Error::Refused { operation, reason } => Error::Rejected { operation, reason },
+        orbecore_ops::Error::Refused { operation, reason } => Error::Rejected { operation, reason },
         e => super::call::error(call, e, detail),
     }
 }
@@ -64,7 +64,7 @@ pub(crate) fn bounds(body: &Body) -> Result<([f64; 3], [f64; 3])> {
         "bounds",
         &[("brep", body)],
         |call, e, detail| match e {
-            solidcore_ops::Error::Status(solidcore_ops::error::INVALID_INPUT) => Error::Rejected { operation: OP, reason: "no box" },
+            orbecore_ops::Error::Status(orbecore_ops::error::INVALID_INPUT) => Error::Rejected { operation: OP, reason: "no box" },
             e => super::call::error(call, e, detail),
         },
         || body.bounds(),
@@ -85,25 +85,25 @@ pub(crate) fn edge_face_distance(body: &Body, edge: usize, face: usize) -> Resul
 
 /// A proved upper bound on the distance from the record curve `curve` (a spline or rational
 /// spline) over its parameters `interval` to the surface of face `face` (the body's face
-/// order): [`solidcore_ops::curve_gap::curve_face_gap_bound`]. `None` when the
+/// order): [`orbecore_ops::curve_gap::curve_face_gap_bound`]. `None` when the
 /// kernel does not enclose the gap or there is no such face.
 pub(crate) fn curve_face_gap_bound(
     body: &Body,
-    curve: &solidcore_record::brep::Curve,
+    curve: &orbecore_record::brep::Curve,
     interval: [f64; 2],
     face: usize,
     floor: f64,
 ) -> Result<Option<f64>> {
     // a circle or ellipse is the kernel's exact rational spline, over its interval there
-    let (curve, interval) = match solidcore_ops::curve_gap::GapCurve::of_conic(curve, interval).map_err(|e| Error::Solidcore(e.to_string()))? {
+    let (curve, interval) = match orbecore_ops::curve_gap::GapCurve::of_conic(curve, interval).map_err(|e| Error::Orbecore(e.to_string()))? {
         Some(found) => found,
-        None => (solidcore_ops::curve_gap::GapCurve::new(curve).ok_or(Error::Argument)?, interval),
+        None => (orbecore_ops::curve_gap::GapCurve::new(curve).ok_or(Error::Argument)?, interval),
     };
     with_body("curve_face_gap_bound", body, |k, b| {
         let Some(&f) = bl::faces(b, None)?.get(face) else {
             return Ok(None);
         };
-        solidcore_ops::curve_gap::curve_face_gap_bound(k, b, f, &curve, interval, floor)
+        orbecore_ops::curve_gap::curve_face_gap_bound(k, b, f, &curve, interval, floor)
     })
 }
 
@@ -112,7 +112,7 @@ pub(crate) fn curve_face_gap_bound(
 /// tolerance of a vertex, an edge or a face is on the boundary and never decided by a ray; else
 /// the region it lies in, outside when that region is void (`IsVoid() == TRUE`; `UNSURE` is
 /// material, as the capi compares with `TRUE`). The classification is the modelling layer's
-/// (`solidcore_ops::measure::locate_points`), which runs on a private copy when a solve needs one:
+/// (`orbecore_ops::measure::locate_points`), which runs on a private copy when a solve needs one:
 /// upstream's `const` method may add UV trim curves to the body.
 pub(crate) fn classify_point(body: &Body, p: [f64; 3]) -> Result<PointClass> {
     if !finite(&p) {
@@ -134,7 +134,7 @@ pub(crate) fn classify_points(body: &Body, points: &[[f64; 3]]) -> Result<Vec<Re
 }
 
 /// [`classify_point`]'s class of a point the modelling layer placed. A region the kernel is unsure
-/// of is material (the capi's `IsVoid() == TRUE` test), where `solidcore_ops`' own
+/// of is material (the capi's `IsVoid() == TRUE` test), where `orbecore_ops`' own
 /// `Body::classify_point` refuses it.
 fn point_class(l: Result<PointLocation>) -> Result<PointClass> {
     match l? {
@@ -160,16 +160,16 @@ pub(crate) fn solid_count(body: &Body) -> Result<usize> {
 /// `smlib_brep_check` (`smlib_check.cpp`): `SmBrep::ValidatePointers` at `level`, then, when it
 /// failed nothing, `SmBrep::AssertValid` at `level` over the whole topology graph, with every
 /// failed test as one line of the report and the capi's own lines for a failed status without a
-/// report. solidcore-ops' [`Body::check_scoped`] runs the same two calls and builds the same lines.
+/// report. orbecore-ops' [`Body::check_scoped`] runs the same two calls and builds the same lines.
 ///
 /// The geometry owners are named as the body's naming scheme names them: `check_brep` reads a
-/// `NamingScheme::Caller` body's keys from where its maker recorded them (solidcore#1585: an
+/// `NamingScheme::Caller` body's keys from where its maker recorded them (orbecore#1585: an
 /// array import through `make_topology_from_data`, `api_brep_copy`); where it recorded none, the
 /// arena identities the binders name such an entity by. A `NamingScheme::Unknown` body would be
 /// checked under arena identities no maker uses: every edge would fail `SmBrep` test 61 on the
 /// owner of its curve.
 ///
-/// A test solidcore has not ported yet (its `SolidError::Unported`), or a body whose geometry
+/// A test orbecore has not ported yet (its `SolidError::Unported`), or a body whose geometry
 /// owners' identities the check cannot know, fails the check with "not supported yet": the check
 /// never reports a body valid on fewer tests than the C++ kernel runs.
 pub(crate) fn check(body: &Body, level: CheckLevel) -> Result<CheckReport> {
@@ -177,7 +177,7 @@ pub(crate) fn check(body: &Body, level: CheckLevel) -> Result<CheckReport> {
 }
 
 /// [`check`], stopped by the token over this thread's work when `stoppable` (a body the caller
-/// consumes); a body others read too is never stopped part way (solidcore#3247).
+/// consumes); a body others read too is never stopped part way (orbecore#3247).
 pub(crate) fn check_with(body: &Body, level: CheckLevel, stoppable: bool) -> Result<CheckReport> {
     check_scoped(body, level, stoppable, ValidityScope::Body)
 }
@@ -186,25 +186,25 @@ pub(crate) fn check_with(body: &Body, level: CheckLevel, stoppable: bool) -> Res
 /// stitch produced.
 pub(crate) fn check_scoped(body: &Body, level: CheckLevel, stoppable: bool, scope: ValidityScope) -> Result<CheckReport> {
     let lv = match level {
-        CheckLevel::Basic => solidcore_ops::check::CheckLevel::Basic,
-        CheckLevel::Geometry => solidcore_ops::check::CheckLevel::Geometry,
-        CheckLevel::All => solidcore_ops::check::CheckLevel::All,
+        CheckLevel::Basic => orbecore_ops::check::CheckLevel::Basic,
+        CheckLevel::Geometry => orbecore_ops::check::CheckLevel::Geometry,
+        CheckLevel::All => orbecore_ops::check::CheckLevel::All,
     };
     let checked = || ops_as("check", &[("brep", body)], refused, || body.check_scoped(lv, scope));
-    // a body others read too is checked whatever the token says (solidcore#3247)
+    // a body others read too is checked whatever the token says (orbecore#3247)
     let c = if stoppable { checked()? } else { crate::stop::unstoppable(checked)? };
     Ok(CheckReport { failures: c.failures, text: c.text })
 }
 
-/// The check's refusal as the capi words it: a test solidcore has not ported, or a body whose
+/// The check's refusal as the capi words it: a test orbecore has not ported, or a body whose
 /// geometry owners' identities the check cannot know, is "not supported yet".
-fn refused(call: &'static str, e: solidcore_ops::Error, detail: Option<String>) -> Error {
+fn refused(call: &'static str, e: orbecore_ops::Error, detail: Option<String>) -> Error {
     match e {
-        solidcore_ops::Error::Unported(upstream) => {
-            Error::Solidcore(format!("smlib_brep_check: {upstream}: not supported yet: solidcore has not ported it"))
+        orbecore_ops::Error::Unported(upstream) => {
+            Error::Orbecore(format!("smlib_brep_check: {upstream}: not supported yet: orbecore has not ported it"))
         }
-        // solidcore-ops' one refusal of a body it cannot check: the naming scheme it cannot know
-        solidcore_ops::Error::Unsupported(_) => Error::Solidcore(
+        // orbecore-ops' one refusal of a body it cannot check: the naming scheme it cannot know
+        orbecore_ops::Error::Unsupported(_) => Error::Orbecore(
             "smlib_brep_check: not supported yet: the body names its geometry owners by its maker's keys (NamingScheme::Unknown), which the check cannot know"
                 .into(),
         ),

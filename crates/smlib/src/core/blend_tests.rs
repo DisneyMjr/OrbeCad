@@ -1,7 +1,7 @@
-//! Fillets and chamfers on solidcore, against closed forms: every result exports to a record that
+//! Fillets and chamfers on orbecore, against closed forms: every result exports to a record that
 //! validates.
 //!
-//! The bodies are solidcore's own boxes and cylinders.
+//! The bodies are orbecore's own boxes and cylinders.
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
@@ -215,7 +215,7 @@ struct Measured {
     kinds: BTreeMap<String, usize>,
 }
 
-fn kinds(rec: &solidcore_record::brep::Brep) -> BTreeMap<String, usize> {
+fn kinds(rec: &orbecore_record::brep::Brep) -> BTreeMap<String, usize> {
     let mut out = BTreeMap::new();
     for f in &rec.faces {
         let v = serde_json::to_value(&f.surface).unwrap();
@@ -248,13 +248,13 @@ fn timed<T: Send + 'static>(name: &str, f: impl FnOnce() -> T + Send + 'static) 
             Err(p) => std::panic::resume_unwind(p),
             Ok(()) => panic!("{name}: no result"),
         },
-        Err(mpsc::RecvTimeoutError::Timeout) => panic!("{name}: solidcore hung (no result after {TIMEOUT:?})"),
+        Err(mpsc::RecvTimeoutError::Timeout) => panic!("{name}: orbecore hung (no result after {TIMEOUT:?})"),
     }
 }
 
 type Got = std::result::Result<Measured, Error>;
 
-/// `e` without the size solidcore names for a blend too large ([`Error::TooLarge`]): the C++
+/// `e` without the size orbecore names for a blend too large ([`Error::TooLarge`]): the C++
 /// kernel's [`Error::NoRoom`], which the capi here does not size.
 fn without_size(e: Error) -> Error {
     match e {
@@ -277,17 +277,17 @@ fn judge(name: &str, who: &str, expect: &Expect, got: Got) -> Got {
     got
 }
 
-fn solidcore_case(name: &'static str) -> Got {
+fn orbecore_case(name: &'static str) -> Got {
     timed(name, move || {
         let c = case(name);
         let got = on_core(name, &c).map(|body| {
             let v = volume(&body, 1e-8).unwrap_or_else(|e| panic!("{name}: volume: {e}"));
             let n = counts(&body).unwrap();
             let (rec, _) = native(&to_arrays(&body).unwrap()).unwrap_or_else(|e| panic!("{name}: record: {e:?}"));
-            solidcore_ops::record_check::validate(&rec).unwrap_or_else(|e| panic!("{name}: record: {e}"));
+            orbecore_ops::record_check::validate(&rec).unwrap_or_else(|e| panic!("{name}: record: {e}"));
             Measured { volume: v, counts: n, kinds: kinds(&rec) }
         });
-        judge(name, "solidcore", &c.expect, got)
+        judge(name, "orbecore", &c.expect, got)
     })
 }
 
@@ -296,8 +296,8 @@ macro_rules! cases {
         mod $m {
             #[test]
             $(#[$ign])?
-            fn solidcore_matches_the_closed_form() {
-                let _ = super::solidcore_case(stringify!($m));
+            fn orbecore_matches_the_closed_form() {
+                let _ = super::orbecore_case(stringify!($m));
             }
         }
     )*};
@@ -336,7 +336,7 @@ fn cornered_variable_fillet_builds_and_chamfer_pick_reports_no_match() {
 }
 
 /// #199's bar, 14 x 6 x 10, its four upright edges rounded: past r 3 (a full round of the 6 mm
-/// ends) the two rounds on each end would cross. solidcore refuses it with the largest radius that
+/// ends) the two rounds on each end would cross. orbecore refuses it with the largest radius that
 /// builds and its edge (`SolidError::FilletRefused`): 3, and a
 /// point halfway up an upright edge; an equal chamfer of the 4 mm rib's top edges past 2, as its
 /// distance.
@@ -357,14 +357,14 @@ fn a_blend_too_large_is_refused_with_the_largest_size_that_fits() {
     assert!((size - 2.0).abs() < 1e-12 && kind == crate::FitKind::Distance, "{size} {kind:?}");
 }
 
-/// A blend too large reaches SolidCraft's error with ops' reason as ops gives it
-/// ([`solidcore_ops::blend::session_refusal`]), one case per reason a SolidCraft blend of
+/// A blend too large reaches OrbeCad's error with ops' reason as ops gives it
+/// ([`orbecore_ops::blend::session_refusal`]), one case per reason a OrbeCad blend of
 /// boxes and cylinders gives, each the kernel's or ops' own case of that reason
-/// (solidcore's `wr696_fit_sizes.rs`): the L's inner edge past its
+/// (orbecore's `wr696_fit_sizes.rs`): the L's inner edge past its
 /// wall's top, a square top chamfered across, a bossed can's rim past the boss, both
-/// edges of a narrow end, a cube's corner. The collapsed offset's is solidcraft-kernel's
+/// edges of a narrow end, a cube's corner. The collapsed offset's is orbe-kernel's
 /// `a_ball_as_wide_as_the_round_it_rolls_on_is_refused_saying_why`. ops' thin wall
-/// (`BreaksThrough`) builds with SolidCraft's fixes, and the rest reach SolidCraft only from
+/// (`BreaksThrough`) builds with OrbeCad's fixes, and the rest reach OrbeCad only from
 /// bodies these shapes do not make. These held before the refusals were ops' too: the case
 /// pins that they still do.
 #[test]
@@ -463,7 +463,7 @@ fn a_distance_angle_chamfer_with_equal_setbacks_too_large_names_its_distance() {
 
 /// A setback shorter than where the rails of its corner's rounds cross: the 60 x 40 x 20 box's
 /// corner (60, 40, 20) with its three edges rounded 5, set back 1. The kernel refuses it naming
-/// 5, the farthest the rails cross an edge from the vertex (solidcore's
+/// 5, the farthest the rails cross an edge from the vertex (orbecore's
 /// `a_setback_asked_that_does_not_fit_or_stops_short_is_refused`); a setback of 5 passes that
 /// test only, so it is not named as building (`builds: false`). The kernel's 8 builds. (Before
 /// the refusals were ops', this refusal was not sized.)
@@ -514,7 +514,7 @@ fn a_knife_edge_chamfer_too_large_names_its_distance() {
     let s = (R * d).sqrt();
     let kept = 0.5 * (R * TIP / s - R) * (TIP - s) * H;
     let v = volume(&cut, 1e-8).unwrap();
-    // the sliver's bound is the contact solve's, as in solidcore's
+    // the sliver's bound is the contact solve's, as in orbecore's
     // `the_distance_named_builds_the_sliver_the_chord_keeps`: its legs lie on exact faces, so
     // the error is in the chord; each station's Newton stops at `1e-9 * max(1, |m|)`
     // (`fillet_section/section.rs`, `solve_tol`), m the ball's centre (TIP - 2s, -d, z), so the
@@ -564,10 +564,10 @@ fn a_knife_edge_chamfer_wider_than_the_part_keeps_nothing() {
     assert!((d - closed).abs() < 1e-9, "{d} vs {closed}");
 }
 
-/// A cliff overflow the fork refuses too (solidcore#960): the
+/// A cliff overflow the fork refuses too (orbecore#960): the
 /// three edges at a 20 mm cube's corner rounded r20, their fillet's boundary on two faces'
 /// surfaces, has no room, as on the fork, not "not supported": too large, the largest radius that
-/// builds 19.99 (the whole edge less solidcore's fit margin), which builds.
+/// builds 19.99 (the whole edge less orbecore's fit margin), which builds.
 #[test]
 fn a_cliff_overflow_the_fork_refuses_has_no_room() {
     let corner = [[10.0, 0.0, 0.0], [0.0, 10.0, 0.0], [0.0, 0.0, 10.0]];
@@ -690,7 +690,7 @@ fn rounds_at_a_concave_face_corner_are_mitred() {
 /// rounds' part beyond both walls, whose section's first moment about the upright edge is
 /// M = (5/6 - π/4) r³: mitred, 8 M in all; swept, the section revolved a quarter turn at each,
 /// 2π M, the corner a horn torus of radii r, r. Swept with unequal radii, or along a pocket's floor
-/// (its upright edges sharp and concave), is refused with solidcore's reason.
+/// (its upright edges sharp and concave), is refused with orbecore's reason.
 #[test]
 fn rounds_turning_round_a_boss_edge_mitred_or_swept() {
     let made = |a: Body, b: Body, op| boolean(&a, &b, op).unwrap().unwrap();
@@ -703,17 +703,17 @@ fn rounds_turning_round_a_boss_edge_mitred_or_swept() {
     let r = 1.0;
     let rounded =
         move |body: Body, at: [[f64; 3]; 4], turn, sizes: [f64; 4]| blend_dropping(&body, Blend::Round, turn, &at, &sizes, 0.1).map(|(b, _)| b);
-    // solidcore's tori, and the record's kinds of surface: its torus is a ring torus, so a horn
+    // orbecore's tori, and the record's kinds of surface: its torus is a ring torus, so a horn
     // torus's face there is its exact rational form.
     let measured = |b: &Body| {
-        use solidcore::surface::surface::p2::SurfaceKind;
+        use orbecore::surface::surface::p2::SurfaceKind;
         let (rec, _) = native(&to_arrays(b).unwrap()).unwrap();
         rec.validate().unwrap();
         let mut tori = Vec::new();
         {
             let g = b.kernel();
-            for f in solidcore::query::api_queries::get_faces(&g).unwrap() {
-                if let Some(s) = solidcore::topology::face::p2::surface(&g, f).unwrap()
+            for f in orbecore::query::api_queries::get_faces(&g).unwrap() {
+                if let Some(s) = orbecore::topology::face::p2::surface(&g, f).unwrap()
                     && let SurfaceKind::Torus(t) = s.kind()
                 {
                     tori.push((t.major_radius(), t.minor_radius()));
@@ -749,18 +749,18 @@ fn rounds_turning_round_a_boss_edge_mitred_or_swept() {
     );
 }
 
-/// Solidcore alone: edge attributes across a cliff overflow. A 40 x 30 x 10 block notched below its
+/// Orbecore alone: edge attributes across a cliff overflow. A 40 x 30 x 10 block notched below its
 /// top at (40, 0), its front and right top edges rounded r8 (their rails run off over the notch).
 /// The back and left top edges are each trimmed 8 by those rounds: (0, 30)-(32, 30) and (0, 8)-(0, 30)
 /// at z = 10, and each piece keeps its edge's attribute (`Behavior::Copy`), as on the fork.
 #[test]
 fn an_edge_tag_crosses_a_cliff_overflow() {
-    use solidcore::blend::fillet_executive::session::FilletSession;
-    use solidcore::boolean::api_brep::boolean_difference;
-    use solidcore::geom::attribute::{Attribute, Behavior};
-    use solidcore::primitive::api_primitives::create_box;
-    use solidcore::topology::{Brep, EdgeId, edge, vertex};
-    use solidcore::{EntityRef, Kernel, Point3};
+    use orbecore::blend::fillet_executive::session::FilletSession;
+    use orbecore::boolean::api_brep::boolean_difference;
+    use orbecore::geom::attribute::{Attribute, Behavior};
+    use orbecore::primitive::api_primitives::create_box;
+    use orbecore::topology::{Brep, EdgeId, edge, vertex};
+    use orbecore::{EntityRef, Kernel, Point3};
     fn between(b: &Brep, a: Point3, q: Point3) -> Option<EdgeId> {
         b.edges().ids().find(|&e| {
             let (s, t) = edge::start_end_vertices(b, e).unwrap();
@@ -792,18 +792,18 @@ fn an_edge_tag_crosses_a_cliff_overflow() {
     }
 }
 
-/// Solidcore alone: the pocket rim chamfered 5.5, as WR-642's own test
+/// Orbecore alone: the pocket rim chamfered 5.5, as WR-642's own test
 /// does it, on the body the boolean gives (with the operand's exact UV trims, WR-361):
 /// 21000 - (50 d² + 4/3 d³) = 19265.666666667 (the fork, and the same body through the flat
 /// arrays). Before WR-654's B-spline run-on it was refused: error 3, Corner Edge Computation
-/// Failure (solidcore#1981).
+/// Failure (orbecore#1981).
 #[test]
 fn pocket_chamfer_on_a_boolean_body() {
-    use solidcore::blend::fillet_executive::session::FilletSession;
-    use solidcore::boolean::api_brep::boolean_difference;
-    use solidcore::primitive::api_primitives::create_box;
-    use solidcore::topology::{EdgeId, edge, vertex};
-    use solidcore::{Kernel, Point3};
+    use orbecore::blend::fillet_executive::session::FilletSession;
+    use orbecore::boolean::api_brep::boolean_difference;
+    use orbecore::primitive::api_primitives::create_box;
+    use orbecore::topology::{EdgeId, edge, vertex};
+    use orbecore::{Kernel, Point3};
     let p = Point3::new;
     let mut k = Kernel::default();
     k.fixes.fillet_trace_reaches_rails = true;
@@ -836,7 +836,7 @@ fn pocket_chamfer_on_a_boolean_body() {
 }
 
 /// A Ø20 x 20 cylinder with a Ø2 x 4 blind hole in its top face, and a Ø20 x 5 cap joined on top:
-/// the cap seals the hole into a void inside one solid (tangency-labs/solidcraft#18287). A 2 mm
+/// the cap seals the hole into a void inside one solid (tangency-labs/orbe#18287). A 2 mm
 /// chamfer or round on the top or the bottom rim keeps the void: two shells, the void's three
 /// faces untouched (4 planes, 2 cylinders, and the chamfer's cone or the round's torus as a
 /// rational spline), and the record validates (the solid's region lists its outer shell first).
@@ -862,7 +862,7 @@ fn a_blend_on_a_cap_that_seals_a_hole_keeps_the_void() {
             let want = whole - 2.0 * PI * (big - inset) * area;
             assert!(rel(v, want) < 1e-9, "{kind:?} at z {z}: volume {v}, want {want}");
             let (rec, _) = native(&to_arrays(&b).unwrap()).unwrap_or_else(|e| panic!("{kind:?} at z {z}: record: {e:?}"));
-            solidcore_ops::record_check::validate(&rec).unwrap_or_else(|e| panic!("{kind:?} at z {z}: record: {e}"));
+            orbecore_ops::record_check::validate(&rec).unwrap_or_else(|e| panic!("{kind:?} at z {z}: record: {e}"));
             assert_eq!(rec.shells.len(), 2, "{kind:?} at z {z}");
             assert_eq!(rec.regions.iter().filter(|r| r.void).count(), 1, "{kind:?} at z {z}");
             assert_eq!(counts(&b).unwrap(), [7, 8, 5], "{kind:?} at z {z}");
@@ -876,7 +876,7 @@ fn a_blend_on_a_cap_that_seals_a_hole_keeps_the_void() {
 /// The corner of r5 rounds at (60, 40, 20) on a 60 x 40 x 20 box, set back 8 and left open: the
 /// box's six faces and the three rounds (9 faces, 27 edges, 19 vertices), a sheet, and one hole
 /// of nine edges, chained end to start, each beside a face of the sheet. The marked corner is the
-/// blend corner's Setback (tangency-labs/solidcore#2988), whose sections and face curves are one
+/// blend corner's Setback (tangency-labs/orbecore#2988), whose sections and face curves are one
 /// edge each; the N x N patch it replaced split each in two (12 edges, 30 and 22).
 #[test]
 fn a_setback_corner_left_open_returns_its_hole() {
@@ -891,7 +891,7 @@ fn a_setback_corner_left_open_returns_its_hole() {
     assert_eq!(hole.edges.len(), 9);
     let flat = to_arrays(&open).unwrap();
     let (rec, _) = native(&flat).unwrap();
-    solidcore_ops::record_check::validate(&rec).unwrap();
+    orbecore_ops::record_check::validate(&rec).unwrap();
     let ends = &flat.ints[&crate::flat::EDGE_VERTICES];
     let end = |h: &crate::HoleEdge, last: bool| ends[2 * h.edge + usize::from(h.forward == last)];
     for (k, h) in hole.edges.iter().enumerate() {
@@ -908,7 +908,7 @@ fn a_setback_corner_left_open_returns_its_hole() {
 }
 
 /// A curvature-continuous round at the equal-area thumbweight takes off what the ball's circle
-/// does, r² (cot(α/2) - (π - α)/2) per unit length on a wedge α (solidcore#2261): on a 40 x 30 x 20
+/// does, r² (cot(α/2) - (π - α)/2) per unit length on a wedge α (orbecore#2261): on a 40 x 30 x 20
 /// box with its top back edge chamfered 5, r 2 along the chamfer's top edge (α 135°) takes
 /// 0.0860579227 per mm, along the bottom front edge (α 90°) 0.8584073464. Both in one call are
 /// built, each with its own in either order and G2 to its faces (#13930); this corner is refused.
@@ -925,7 +925,7 @@ fn a_curvature_round_takes_each_wedges_equal_area_in_one_call() {
     for (at, alpha) in [(a, 0.75 * PI), (b, 0.5 * PI)] {
         let round = blend(&chamfered, Blend::Curvature, &[at], &[r], TOL, &[], &[], Corners::Filled).unwrap();
         let (rec, _) = native(&to_arrays(&round).unwrap()).unwrap();
-        solidcore_ops::record_check::validate(&rec).unwrap();
+        orbecore_ops::record_check::validate(&rec).unwrap();
         let removed = v0 - volume(&round, 1e-8).unwrap();
         assert!(rel(removed, 40.0 * cut(alpha)) < 1e-6, "{removed} vs {}", 40.0 * cut(alpha));
     }
@@ -933,11 +933,11 @@ fn a_curvature_round_takes_each_wedges_equal_area_in_one_call() {
     for both in [[a, b], [b, a]] {
         let round = blend(&chamfered, Blend::Curvature, &both, &[r], TOL, &[], &[], Corners::Filled).unwrap();
         let (rec, _) = native(&to_arrays(&round).unwrap()).unwrap();
-        solidcore_ops::record_check::validate(&rec).unwrap();
+        orbecore_ops::record_check::validate(&rec).unwrap();
         let removed = v0 - volume(&round, 1e-8).unwrap();
         assert!(rel(removed, want) < 1e-6, "{both:?}: {removed} vs {want}");
         let (_, order) = round.to_record().unwrap();
-        let tol = solidcore_ops::continuity::ContinuityTolerances {
+        let tol = orbecore_ops::continuity::ContinuityTolerances {
             gap_mm: 1e-3,
             angle_rad: PI / 180.0,
             curvature_per_mm: 1e-2,
@@ -958,7 +958,7 @@ fn a_curvature_round_takes_each_wedges_equal_area_in_one_call() {
     assert_eq!(blend(&chamfered, Blend::Curvature, &[[90.0; 3]], &[r], TOL, &[], &[], Corners::Filled).err(), Some(Error::NoMatch { point: 0 }));
 }
 
-/// A variable round is the union of its balls (solidcore#2262).
+/// A variable round is the union of its balls (orbecore#2262).
 /// Along the 30 mm top front edge: a law of one radius 2 takes the constant round's
 /// (1 - π/4) 4 · 30 = 25.752220; 1 to 3, the balls' union's 27.857434 (the great circles would take
 /// 27.898239), either way along the edge. Both come out 5.3e-5 of that over, as on the C++
@@ -970,7 +970,7 @@ fn a_variable_round_is_the_union_of_its_balls() {
     let removed = |radii: &[f64], start: [f64; 3]| {
         let r = fillet_variable(&b, TOP_FRONT, TOL, start, 1, &[0.0, 0.0, 1.0, 1.0], radii).unwrap();
         let (rec, _) = native(&to_arrays(&r).unwrap()).unwrap();
-        solidcore_ops::record_check::validate(&rec).unwrap();
+        orbecore_ops::record_check::validate(&rec).unwrap();
         ABC - volume(&r, 1e-8).unwrap()
     };
     let constant = removed(&[2.0, 2.0], [0.0, 0.0, 10.0]);
@@ -1100,7 +1100,7 @@ fn knife_edge_chamfers() {
     }
 }
 
-/// The part from SolidCraft #871: a plate with a narrower block on top and a window through both.
+/// The part from OrbeCad #871: a plate with a narrower block on top and a window through both.
 fn part_871() -> Body {
     let (a, b) = (12.74437365538526, 22.69275963366936);
     let at = |lo: [f64; 3], hi: [f64; 3]| make_box(lo, [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]]).unwrap();
@@ -1198,7 +1198,7 @@ fn tabbed_plate_rounds_mitred_on_the_arcs_continuation() {
     let removed = volume(&plate, 1e-8).unwrap() - volume(&round, 1e-8).unwrap();
     assert!(rel(removed, want) < 1e-6, "removed {removed}, expected {want}");
     let (rec, _) = native(&to_arrays(&round).unwrap()).unwrap();
-    solidcore_ops::record_check::validate(&rec).unwrap();
+    orbecore_ops::record_check::validate(&rec).unwrap();
     assert!(super::is_manifold_solid(&round).unwrap());
     assert!(super::check(&round, crate::check::CheckLevel::All).unwrap().is_valid());
 }
@@ -1207,7 +1207,7 @@ fn tabbed_plate_rounds_mitred_on_the_arcs_continuation() {
 /// with one blend on its top front edge (y = 0, z = 10), leaves the bottom and back as they were,
 /// trims the top, front and both sides, and makes the blend face.
 mod history {
-    use solidcore_record::brep::history::Change;
+    use orbecore_record::brep::history::Change;
 
     use crate::history::Raw;
     use crate::{Blend, Brep};
@@ -1242,7 +1242,7 @@ mod history {
 }
 
 /// A ledge between two parabolas that thins to nothing at (−10, −10); its straight rim chamfered 1 mm
-/// runs off the ledge before the corner, where solidcore's Nx1 corner has no topology to make.
+/// runs off the ledge before the corner, where orbecore's Nx1 corner has no topology to make.
 #[test]
 fn a_chamfer_ending_where_its_face_comes_to_a_point_is_refused_with_a_reason() {
     use super::sweep::extrude;

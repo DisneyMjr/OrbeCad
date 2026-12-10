@@ -4,8 +4,8 @@
 //! (`Body::exact_bounds`), taken after the body is placed when the placement turns it, so the
 //! envelope is the least axis-aligned box in the component's axes.
 
-use solidcraft_geom::Aabb3;
-use solidcraft_kernel as kernel;
+use orbe_geom::Aabb3;
+use orbe_kernel as kernel;
 
 use crate::{DocError, Document, FeatureKind, MAX_PLACEMENT_DEPTH, MAX_PLACEMENTS, Mat, ModelBody, ModelState, Result};
 
@@ -57,7 +57,7 @@ fn placed_bounds(body: &kernel::Body, m: &Mat) -> Result<Aabb3> {
     if b.is_empty() {
         return Ok(b);
     }
-    let t = solidcore_record::Vec3::new(m[3][0], m[3][1], m[3][2]);
+    let t = orbecore_record::Vec3::new(m[3][0], m[3][1], m[3][2]);
     Ok(Aabb3 { min: b.min + t, max: b.max + t })
 }
 

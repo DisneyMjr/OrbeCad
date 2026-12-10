@@ -1,8 +1,8 @@
 //! A dome on a planar face of a body (#19532): the face raised along its outward normal into a
-//! cap. The cap is built and sewn onto the body by solidcore-ops ([`solidcore_ops::dome`]); here
+//! cap. The cap is built and sewn onto the body by orbecore-ops ([`orbecore_ops::dome`]); here
 //! its refusals become the kernel's own error.
 
-use solidcore_ops::dome::DomeShape;
+use orbecore_ops::dome::DomeShape;
 
 use crate::body::Body;
 use crate::{KernelError, Result};
@@ -17,8 +17,8 @@ pub fn dome(b: &Body, face: usize, height: f64, shape: DomeShape, reverse: bool)
     b.require_brep("dome")?;
     let form = b.ops_body().ok_or_else(|| KernelError::Failed("dome: the kernel could not take the body".into()))?;
     let (ops, order) = &*form;
-    let raised = solidcore_ops::dome::dome(ops, order, face, height, shape, reverse).map_err(|e| match e {
-        solidcore_ops::Error::Dome(refusal) => KernelError::Dome(refusal),
+    let raised = orbecore_ops::dome::dome(ops, order, face, height, shape, reverse).map_err(|e| match e {
+        orbecore_ops::Error::Dome(refusal) => KernelError::Dome(refusal),
         e => KernelError::Failed(format!("dome: {e}")),
     })?;
     let (record, _) = raised.to_record().map_err(|e| KernelError::Failed(format!("dome: {e}")))?;

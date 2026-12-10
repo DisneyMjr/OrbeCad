@@ -33,10 +33,10 @@ impl<'de> Deserialize<'de> for InputSchema {
 /// Key under which [`MarkedManifest`] stores a schema's declared property order inside the
 /// ordinary JSON value, so the order travels with the schema when `$ref`s are inlined (the
 /// inlining works on a sorted `serde_json::Value`). [`take_orders`] removes every marker.
-const ORDER_MARKER: &str = "x-solidcraft-internal-property-order";
+const ORDER_MARKER: &str = "x-orbe-internal-property-order";
 
 /// Keys whose values are literal data, never schemas.
-const LITERAL_KEYS: [&str; 5] = ["const", "default", "enum", "examples", "x-solidcraft-defaults"];
+const LITERAL_KEYS: [&str; 5] = ["const", "default", "enum", "examples", "x-orbe-defaults"];
 
 /// A whole manifest read as an ordinary JSON value, except that every object holding a
 /// `properties` map also holds the names of that map in the order the manifest declares them.

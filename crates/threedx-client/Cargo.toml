@@ -1,6 +1,6 @@
 [package]
-name = "solidcraft-3dx-client"
-description = "SolidCraft: a client of the 3Dconnexion driver on macOS (3DxWare), loaded at run time"
+name = "orbe-3dx-client"
+description = "OrbeCad: a client of the 3Dconnexion driver on macOS (3DxWare), loaded at run time"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,7 +19,7 @@ too_many_arguments = "allow"
 type_complexity = "allow"
 neg_cmp_op_on_partial_ord = "allow"
 # `eprintln!` and `eprint!` panic when stderr is a pipe whose reader has closed, which an agent
-# running `solidcraft mcp` (and the app that one starts) can leave behind (#10111). Write through
-# `solidcraft_geom::note!` (`solidcraft_engine::note!`), which ignores a failed write. Tests are
+# running `orbe mcp` (and the app that one starts) can leave behind (#10111). Write through
+# `orbe_geom::note!` (`orbe_engine::note!`), which ignores a failed write. Tests are
 # exempt (clippy.toml `allow-print-in-tests`); examples and build scripts allow it at the top.
 print_stderr = "deny"

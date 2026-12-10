@@ -13,8 +13,8 @@
 //! countersink meets the bore.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 
 use super::CommandSpec;
 use crate::params::{bad, num, str_, vec3};
@@ -557,16 +557,16 @@ fn is_inch(family: &str) -> bool {
 /// A unified inch thread from the catalogue (`1/2-13 UNC`): its nominal size (`1/2`), and its
 /// major diameter and pitch (mm).
 fn unified(size: &str) -> Option<(String, f64, f64)> {
-    use solidcraft_doc::TappedThreadFamily::{Unc, Unf};
-    let t = solidcraft_doc::parse_tapped_thread(size).filter(|t| matches!(t.family, Unc | Unf))?;
+    use orbe_doc::TappedThreadFamily::{Unc, Unf};
+    let t = orbe_doc::parse_tapped_thread(size).filter(|t| matches!(t.family, Unc | Unf))?;
     let nominal = t.designation.split('-').next()?.to_string();
     Some((nominal, t.major_diameter, t.pitch))
 }
 
 /// The catalogue's threads for a nominal inch size, UNC before UNF.
-fn unified_sizes(nominal: &str) -> Vec<solidcraft_doc::TappedThread> {
-    use solidcraft_doc::TappedThreadFamily::{Unc, Unf};
-    [Unc, Unf].into_iter().flat_map(solidcraft_doc::tapped_thread_sizes).filter(|t| t.designation.split('-').next() == Some(nominal)).collect()
+fn unified_sizes(nominal: &str) -> Vec<orbe_doc::TappedThread> {
+    use orbe_doc::TappedThreadFamily::{Unc, Unf};
+    [Unc, Unf].into_iter().flat_map(orbe_doc::tapped_thread_sizes).filter(|t| t.designation.split('-').next() == Some(nominal)).collect()
 }
 
 /// A length (mm) in fractional inches to the nearest 1/64 (`1-1/2`), or none off that grid.
@@ -934,7 +934,7 @@ impl ThreadMode {
     }
 
     /// As a standard part saved it.
-    fn of(part: &solidcraft_doc::StandardPart) -> Self {
+    fn of(part: &orbe_doc::StandardPart) -> Self {
         match part.thread.as_deref() {
             Some("modeled") => ThreadMode::Modeled,
             _ => ThreadMode::Cosmetic,
@@ -1266,7 +1266,7 @@ fn identity(family: &str, size: &str, sh: &Shape, mode: ThreadMode) -> (String, 
 /// Give a standard part its part number and description; a field someone changed since the last
 /// size (`was`) is theirs and stays.
 fn set_identity(s: &mut Session, comp: u64, now: (String, String), was: Option<(String, String)>) {
-    use solidcraft_doc::metadata::{DESCRIPTION, Owner, PART_NUMBER};
+    use orbe_doc::metadata::{DESCRIPTION, Owner, PART_NUMBER};
     let Some(c) = s.doc.components.iter().find(|c| c.id == comp) else { return };
     let mut m = c.metadata.clone();
     for (k, new, old) in [(PART_NUMBER, now.0, was.as_ref().map(|w| w.0.as_str())), (DESCRIPTION, now.1, was.as_ref().map(|w| w.1.as_str()))] {
@@ -1357,7 +1357,7 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
     let canonical = s.doc.material_name(material_name).ok_or_else(|| bad(cmd, format!("unknown material `{material_name}` (see material.list)")))?;
     let bodies: Vec<String> = s.model.state().bodies.iter().filter(|b| s.doc.model_body_component(b) == comp).map(|b| b.name.clone()).collect();
     for name in bodies {
-        if canonical == solidcraft_doc::DEFAULT_MATERIAL {
+        if canonical == orbe_doc::DEFAULT_MATERIAL {
             s.doc_mut().materials.remove(&name);
         } else {
             s.doc_mut().materials.insert(name, canonical.clone());
@@ -1365,7 +1365,7 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
     }
     s.doc_mut()
         .parts
-        .insert(comp, solidcraft_doc::StandardPart { family: family.clone(), size: size.clone(), length: shape_len(&sh), thread: mode.saved() });
+        .insert(comp, orbe_doc::StandardPart { family: family.clone(), size: size.clone(), length: shape_len(&sh), thread: mode.saved() });
     set_identity(s, comp, identity(&family, &size, &sh, mode), None);
     run(s, "component.activate", json!({"component": active}))?;
     let mut out = InsertedPart {
@@ -1421,7 +1421,7 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
         // Placed at a point, its +z along `direction`.
         let dir = p.get("direction").and_then(vec3).and_then(|d| d.normalized()).unwrap_or(Vec3::Z);
         let dir = if flip { dir * -1.0 } else { dir };
-        let m = solidcraft_doc::rigid(
+        let m = orbe_doc::rigid(
             Vec3::ZERO,
             Vec3::ZERO,
             Vec3::Z.cross(dir).normalized().unwrap_or(Vec3::X),
@@ -1429,7 +1429,7 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
         );
         let mut m = m;
         m[3] = [pt.x, pt.y, pt.z, 1.0];
-        if !solidcraft_doc::is_placement(&m) {
+        if !orbe_doc::is_placement(&m) {
             return Err(bad(cmd, "`point` must be within 1e9 mm and `direction` finite"));
         }
         if let Some(o) = s.doc_mut().occurrences.iter_mut().find(|o| o.id == occ) {
@@ -1444,7 +1444,7 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The way a placed part's head points in the world: its +z.
 fn head_direction(s: &Session, occ: u64) -> [f64; 3] {
-    let z = solidcraft_doc::apply_vector(&world_of(s, occ), Vec3::Z);
+    let z = orbe_doc::apply_vector(&world_of(s, occ), Vec3::Z);
     let z = z.normalized().unwrap_or(z);
     // Rounding noise reads as zero.
     let tidy = |v: f64| if v.abs() < 1e-12 { 0.0 } else { v };
@@ -1452,26 +1452,26 @@ fn head_direction(s: &Session, occ: u64) -> [f64; 3] {
 }
 
 /// An occurrence's placement in the world (the design itself: none).
-fn world_of(s: &Session, occ: u64) -> solidcraft_doc::Mat {
-    if occ == 0 { solidcraft_doc::IDENTITY } else { solidcraft_doc::joints::occurrence_world(&s.doc, occ) }
+fn world_of(s: &Session, occ: u64) -> orbe_doc::Mat {
+    if occ == 0 { orbe_doc::IDENTITY } else { orbe_doc::joints::occurrence_world(&s.doc, occ) }
 }
 
 /// The outward normal (world) of the flat face at `a`, on the body the pick is on.
 fn outward_normal(s: &Session, a: Vec3) -> Option<Vec3> {
-    use solidcraft_doc::joints::{JointOrigin, Snap};
+    use orbe_doc::joints::{JointOrigin, Snap};
     let occurrence = super::joints::occurrence_at(s, a)?;
     let t = world_of(s, occurrence);
-    let inv = solidcraft_doc::mat_inverse(&t)?;
-    let pick = solidcraft_doc::apply_point(&inv, a);
+    let inv = orbe_doc::mat_inverse(&t)?;
+    let pick = orbe_doc::apply_point(&inv, a);
     let st = s.model.state();
     let o = JointOrigin::new(occurrence, Snap::FaceCenter { pick, face: None, x: None });
-    let m = solidcraft_doc::joints::resolve_origin(&s.doc, &st, &o).ok()?;
+    let m = orbe_doc::joints::resolve_origin(&s.doc, &st, &o).ok()?;
     let (c, n) = (Vec3::new(m[3][0], m[3][1], m[3][2]), Vec3::new(m[2][0], m[2][1], m[2][2]));
     // The nearest plane must be the one picked: the point lies on it.
     if (pick - c).dot(n).abs() > 1e-6 {
         return None;
     }
-    solidcraft_doc::apply_vector(&t, n).normalized()
+    orbe_doc::apply_vector(&t, n).normalized()
 }
 
 /// The most holes one insert seats a part in.
@@ -1550,7 +1550,7 @@ fn hole_wall(s: &Session, a: Vec3) -> Option<HoleWall> {
         for b in &st.bodies {
             for d in dirs {
                 let q = a + d * step;
-                if let Some(c) = solidcraft_doc::kernel::cylinder_face_at(&b.body, q) {
+                if let Some(c) = orbe_doc::kernel::cylinder_face_at(&b.body, q) {
                     let v = q - c.axis_point;
                     let along = v.dot(c.axis);
                     let on_wall = ((v - c.axis * along).len() - c.radius).abs() < 1e-3 && along > c.start && along < c.end;
@@ -1576,7 +1576,7 @@ fn add_seat<K: PartialEq, T>(seats: &mut Vec<(usize, K, HoleWall, T)>, index: us
     }
 }
 
-fn wall_from_cylinder(body: &solidcraft_kernel::Body, c: solidcraft_kernel::CylinderFace, q: Vec3) -> HoleWall {
+fn wall_from_cylinder(body: &orbe_kernel::Body, c: orbe_kernel::CylinderFace, q: Vec3) -> HoleWall {
     let axis = Vec3::from(c.axis);
     let along = (q - c.axis_point).dot(axis);
     let end = if along - c.start < c.end - along { c.start } else { c.end };
@@ -1587,18 +1587,18 @@ fn wall_from_cylinder(body: &solidcraft_kernel::Body, c: solidcraft_kernel::Cyli
         seat: c.axis_point + axis * along,
         axis: Some(axis),
         ends: Some([c.axis_point + axis * c.start, c.axis_point + axis * c.end]),
-        open: matches!(body.classify_point(rim_center), Ok(solidcraft_kernel::PointClass::Outside)),
+        open: matches!(body.classify_point(rim_center), Ok(orbe_kernel::PointClass::Outside)),
         radius: c.radius,
     }
 }
 
 /// A structured pick identifies the surface and placement, including coincident copies.
-fn picked_wall(body: &solidcraft_doc::ModelBody, pick: &BorePick) -> Option<(HoleWall, usize)> {
+fn picked_wall(body: &orbe_doc::ModelBody, pick: &BorePick) -> Option<(HoleWall, usize)> {
     let tol = body.display_tol().max(1e-6);
     let faces: Vec<usize> = match pick.kind {
         BorePickKind::Face => vec![pick.index],
         BorePickKind::Edge => {
-            let rim = solidcraft_kernel::edge_circle(&body.body, pick.index)?;
+            let rim = orbe_kernel::edge_circle(&body.body, pick.index)?;
             let v = pick.point.0 - rim.center;
             if v.dot(rim.axis).abs() > tol || (v.len() - rim.radius).abs() > tol {
                 return None;
@@ -1607,7 +1607,7 @@ fn picked_wall(body: &solidcraft_doc::ModelBody, pick: &BorePick) -> Option<(Hol
         }
     };
     for face in faces {
-        let Some(c) = solidcraft_kernel::cylinder_between_rims(&body.body, face).filter(|c| c.internal) else { continue };
+        let Some(c) = orbe_kernel::cylinder_between_rims(&body.body, face).filter(|c| c.internal) else { continue };
         let Some(on) = body.body.point_lies_on_face(face, pick.point.0, tol).ok().flatten() else { continue };
         let along = (on - c.axis_point).dot(c.axis);
         // A point just inside the wall makes a rim pick unambiguous for the circle joint.
@@ -1642,19 +1642,19 @@ fn resolve_seats(s: &mut Session, p: &Value) -> Result<Value> {
         let (_, source, component, path, _) =
             placements.iter().find(|(name, ..)| name == body).ok_or_else(|| bad(cmd, "the picked placement is missing"))?;
         let source_body = st.body(source).ok_or_else(|| bad(cmd, "the picked bore body is missing"))?;
-        let circle = solidcraft_doc::naming::face_names(source_body)
+        let circle = orbe_doc::naming::face_names(source_body)
             .get(face)
             .filter(|n| !n.is_empty())
             .cloned()
             .ok_or_else(|| bad(cmd, "the bore needs a named cylindrical wall"))?;
         let inv = placed
             .path_transform(*component, path)
-            .and_then(|m| solidcraft_doc::mat_inverse(&m))
+            .and_then(|m| orbe_doc::mat_inverse(&m))
             .ok_or_else(|| bad(cmd, "invalid bore placement"))?;
         let mut snap =
-            solidcraft_doc::joints::Snap::CircleCenter { pick: solidcraft_doc::apply_point(&inv, wall.at), face: Some(circle), end: None, x: None };
-        solidcraft_doc::joints::pin_end(&placed, &st, *component, &mut snap);
-        let solidcraft_doc::joints::Snap::CircleCenter { face: Some(circle), end: Some(end), .. } = snap else {
+            orbe_doc::joints::Snap::CircleCenter { pick: orbe_doc::apply_point(&inv, wall.at), face: Some(circle), end: None, x: None };
+        orbe_doc::joints::pin_end(&placed, &st, *component, &mut snap);
+        let orbe_doc::joints::Snap::CircleCenter { face: Some(circle), end: Some(end), .. } = snap else {
             return Err(bad(cmd, "the bore needs a named end face"));
         };
         let origin = BoreOrigin { body: source.clone(), occurrence: path.last().copied().unwrap_or(0), path: path.clone(), circle, end };
@@ -1741,7 +1741,7 @@ fn resize(s: &mut Session, p: &Value) -> Result<Value> {
     set_identity(s, comp, identity(&part.family, &size, &sh, mode), was);
     s.doc_mut()
         .parts
-        .insert(comp, solidcraft_doc::StandardPart { family: part.family.clone(), size: size.clone(), length: shape_len(&sh), thread: mode.saved() });
+        .insert(comp, orbe_doc::StandardPart { family: part.family.clone(), size: size.clone(), length: shape_len(&sh), thread: mode.saved() });
     if let Some(c) = s.doc_mut().components.iter_mut().find(|c| c.id == comp) {
         c.name = name.clone();
     }
@@ -1757,11 +1757,11 @@ fn resize(s: &mut Session, p: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
 
     use crate::Session;
     use crate::params::vec3;
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
 
     fn run(s: &mut Session, id: &str, p: Value) -> Value {
         match s.execute(id, &p) {
@@ -1770,14 +1770,14 @@ mod tests {
         }
     }
 
-    fn bbox(s: &Session, prefix: &str) -> (solidcore_record::Vec3, solidcore_record::Vec3) {
+    fn bbox(s: &Session, prefix: &str) -> (orbecore_record::Vec3, orbecore_record::Vec3) {
         let st = s.world_state().unwrap();
         let comp = s.doc.components.iter().find(|c| c.name.starts_with(prefix)).map(|c| c.id).unwrap_or(0);
         let b = st
             .bodies
             .iter()
             .filter(|b| s.doc.model_body_component(b) == comp)
-            .fold(solidcraft_geom::Aabb3::EMPTY, |a, b| a.union(&b.mesh().bounds()));
+            .fold(orbe_geom::Aabb3::EMPTY, |a, b| a.union(&b.mesh().bounds()));
         (b.min, b.max)
     }
 
@@ -1791,7 +1791,7 @@ mod tests {
         let rim_pick = |z: f64| {
             let (index, rim) = (0..b.record().edges.len())
                 .find_map(|i| {
-                    let rim = solidcraft_kernel::edge_circle(b, i)?;
+                    let rim = orbe_kernel::edge_circle(b, i)?;
                     ((rim.center.z - z).abs() < 1e-6).then_some((i, rim))
                 })
                 .unwrap();
@@ -1860,8 +1860,8 @@ mod tests {
         let b = &st.body("Block").unwrap().body;
         let face = (0..b.face_count())
             .find(|&face| {
-                matches!(solidcraft_kernel::face_surface(b, face),
-            Some(solidcraft_kernel::FaceSurface::Plane { normal, .. }) if normal.z > 0.99)
+                matches!(orbe_kernel::face_surface(b, face),
+            Some(orbe_kernel::FaceSurface::Plane { normal, .. }) if normal.z > 0.99)
             })
             .unwrap();
         let err = s.execute("parts.seats", &json!({"picks":[{"body":"Block", "type":"face", "index":face, "point":[23.2,15.,20.]}]})).unwrap_err();
@@ -1871,7 +1871,7 @@ mod tests {
         run(&mut s, "solid.cylinder", json!({"radius":5, "height":12,"body_name":"Boss"}));
         let st = s.model.state();
         let b = &st.body("Boss").unwrap().body;
-        let face = (0..b.face_count()).find(|&f| solidcraft_kernel::cylinder_between_rims(b, f).is_some()).unwrap();
+        let face = (0..b.face_count()).find(|&f| orbe_kernel::cylinder_between_rims(b, f).is_some()).unwrap();
         let err = s.execute("parts.seats", &json!({"picks":[{"body":"Boss", "type":"face", "index":face, "point":[5.,0.,1.]}]})).unwrap_err();
         assert!(err.to_string().contains("bore wall"), "{err}");
     }
@@ -1937,7 +1937,7 @@ mod tests {
         let across_corners = |af: f64| af / (std::f64::consts::PI / 6.0).cos();
         let part_number = |s: &Session, out: &Value| {
             let comp = out["component"].as_u64().unwrap_or(0);
-            s.doc.components.iter().find(|c| c.id == comp).and_then(|c| c.metadata.text(solidcraft_doc::metadata::PART_NUMBER)).map(str::to_string)
+            s.doc.components.iter().find(|c| c.id == comp).and_then(|c| c.metadata.text(orbe_doc::metadata::PART_NUMBER)).map(str::to_string)
         };
         // Every nominal size 1/4 to 1 but 9/16, coarse and fine.
         let l = run(&mut Session::default(), "parts.library", json!({"family": "hex_cap_screw_inch"}));
@@ -2013,7 +2013,7 @@ mod tests {
         let across_corners = |af: f64| af / (std::f64::consts::PI / 6.0).cos();
         let part_number = |s: &Session, component: &Value| {
             let comp = component.as_u64().unwrap_or(0);
-            s.doc.components.iter().find(|c| c.id == comp).and_then(|c| c.metadata.text(solidcraft_doc::metadata::PART_NUMBER)).map(str::to_string)
+            s.doc.components.iter().find(|c| c.id == comp).and_then(|c| c.metadata.text(orbe_doc::metadata::PART_NUMBER)).map(str::to_string)
         };
         let library = |family: &str| run(&mut Session::default(), "parts.library", json!({"family": family}));
         // A family's standard, its first and last size and how many it has, and the same of its lengths.
@@ -2199,7 +2199,7 @@ mod tests {
         let (lo, hi) = bbox(&small, "BHCS M2x5");
         assert!((hi.x - lo.x - 3.5).abs() < 1e-6 && (lo.z + 5.0).abs() < 1e-6 && (hi.z - 1.3).abs() < 1e-6, "{lo:?} {hi:?}");
         let comp = small.doc.components.iter().find(|c| c.name.starts_with("BHCS")).map(|c| c.id).unwrap_or(0);
-        let number = small.doc.components.iter().find(|c| c.id == comp).and_then(|c| c.metadata.text(solidcraft_doc::metadata::PART_NUMBER));
+        let number = small.doc.components.iter().find(|c| c.id == comp).and_then(|c| c.metadata.text(orbe_doc::metadata::PART_NUMBER));
         assert_eq!(number, Some("M2x5"));
         assert!(l["lengths"].as_array().is_some_and(|a| !a.is_empty()), "{l}");
         // An M6 x 20 button head: head Ø10.5, 3.3 high over the seating plane, shank 20 long.
@@ -2221,7 +2221,7 @@ mod tests {
         assert!((2.6..2.9).contains(&widest(3.29)), "the flat top: {}", widest(3.29));
         // Its part number is the standard and size, as the other families' are.
         let comp = s.doc.components.iter().find(|c| c.name.starts_with("BHCS")).map(|c| c.id).unwrap_or(0);
-        let number = s.doc.components.iter().find(|c| c.id == comp).and_then(|c| c.metadata.text(solidcraft_doc::metadata::PART_NUMBER));
+        let number = s.doc.components.iter().find(|c| c.id == comp).and_then(|c| c.metadata.text(orbe_doc::metadata::PART_NUMBER));
         assert_eq!(number, Some("ISO 7380-1 M6x20"));
     }
 
@@ -2274,7 +2274,7 @@ mod tests {
         // 3.72 down, where it meets the shank.
         let st = s.world_state().unwrap();
         let points: Vec<_> = st.bodies.iter().flat_map(|b| b.mesh().positions.clone()).collect();
-        let radius = |p: &solidcore_record::Vec3| p.x.hypot(p.y);
+        let radius = |p: &orbecore_record::Vec3| p.x.hypot(p.y);
         let rim = points.iter().filter(|p| p.z > -0.01).map(radius).fold(0.0, f64::max);
         let shank = points.iter().filter(|p| p.z < -3.8).map(radius).fold(0.0, f64::max);
         // The cone's foot is the highest ring of the shank's radius below the top; the mesh
@@ -2284,7 +2284,7 @@ mod tests {
         assert!((shank - 3.0).abs() < 1e-3, "the shank: {shank}");
         assert!((foot + 3.72).abs() < 1e-3, "the cone's foot: {foot}");
         let comp = s.doc.components.iter().find(|c| c.name.starts_with("CSK")).map(|c| c.id).unwrap_or(0);
-        let number = s.doc.components.iter().find(|c| c.id == comp).and_then(|c| c.metadata.text(solidcraft_doc::metadata::PART_NUMBER));
+        let number = s.doc.components.iter().find(|c| c.id == comp).and_then(|c| c.metadata.text(orbe_doc::metadata::PART_NUMBER));
         assert_eq!(number, Some("ISO 10642 M6x20"));
         // The length counts the head, so one no longer than the head is refused, and nothing is made.
         let mut short = Session::default();
@@ -2433,8 +2433,8 @@ mod tests {
         assert_eq!(Some(joint.a.occurrence), washer["occurrence"].as_u64());
         // The seating face is X = 41.6: the 20 mm shank runs along -X and the 8 mm head along +X.
         let (lo, hi) = bbox(&s, "SHCS M8x20");
-        assert!(lo.dist(solidcore_record::Vec3::new(21.6, 43.5, 53.5)) < 1e-6, "{lo:?}");
-        assert!(hi.dist(solidcore_record::Vec3::new(49.6, 56.5, 66.5)) < 1e-6, "{hi:?}");
+        assert!(lo.dist(orbecore_record::Vec3::new(21.6, 43.5, 53.5)) < 1e-6, "{lo:?}");
+        assert!(hi.dist(orbecore_record::Vec3::new(49.6, 56.5, 66.5)) < 1e-6, "{hi:?}");
     }
 
     /// #11729: placed at a point, the part's seating plane is at `point` and `direction` points
@@ -2574,7 +2574,7 @@ mod tests {
     fn a_modeled_hex_bolt_with_a_plain_shank_is_iso_4014() {
         let mut s = Session::default();
         let number = |s: &Session, comp: u64| {
-            s.doc.components.iter().find(|c| c.id == comp).and_then(|c| c.metadata.text(solidcraft_doc::metadata::PART_NUMBER)).map(str::to_string)
+            s.doc.components.iter().find(|c| c.id == comp).and_then(|c| c.metadata.text(orbe_doc::metadata::PART_NUMBER)).map(str::to_string)
         };
         let r = run(&mut s, "parts.insert", json!({"family": "hex_bolt", "size": "M6", "length": 60, "thread": "modeled"}));
         let comp = r["component"].as_u64().unwrap();
@@ -2603,7 +2603,7 @@ mod tests {
         assert_eq!(s.model.state().threads.len(), 1);
         assert_eq!(s.doc.parts.get(&comp).and_then(|p| p.thread.clone()), None, "a cosmetic thread is not saved");
         // A part saved before the thread type existed reads as cosmetic.
-        let old: solidcraft_doc::StandardPart = serde_json::from_value(json!({"family": "hex_nut", "size": "M6"})).unwrap();
+        let old: orbe_doc::StandardPart = serde_json::from_value(json!({"family": "hex_nut", "size": "M6"})).unwrap();
         assert_eq!(old.thread, None);
     }
 
@@ -2806,8 +2806,8 @@ mod tests {
                     assert!(s.model.state().threads.iter().any(|t| t.designation == "M8" && (t.pitch - 1.25).abs() < 1e-9), "{family} {units}");
                 }
                 if family == "dowel_pin" {
-                    assert!(b.0.dist(solidcore_record::Vec3::new(10., 46., 56.)) < 1e-6, "{b:?}");
-                    assert!(b.1.dist(solidcore_record::Vec3::new(40., 54., 64.)) < 1e-6, "{b:?}");
+                    assert!(b.0.dist(orbecore_record::Vec3::new(10., 46., 56.)) < 1e-6, "{b:?}");
+                    assert!(b.1.dist(orbecore_record::Vec3::new(40., 54., 64.)) < 1e-6, "{b:?}");
                 }
                 bounds.push(b);
             }

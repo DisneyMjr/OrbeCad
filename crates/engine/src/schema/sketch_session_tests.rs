@@ -682,7 +682,7 @@ fn a_misspelt_key_is_reported() {
 }
 
 fn model_view_context(focused: u64, recent: Vec<u64>) -> crate::ViewContext {
-    use solidcraft_views::ViewKind;
+    use orbe_views::ViewKind;
     crate::ViewContext::new(
         vec![
             crate::ViewDescriptor { id: 1, kind: ViewKind::Model, window: 0, subject: None },
@@ -733,7 +733,7 @@ fn model_sketch_targets_are_validated_and_returned_at_every_check_level() {
 #[test]
 fn view_context_targets_only_real_models_and_caps_hostile_metadata() {
     use crate::{ViewContext, ViewDescriptor};
-    use solidcraft_views::{MAX_VIEWS, ViewKind};
+    use orbe_views::{MAX_VIEWS, ViewKind};
     let context = model_view_context(3, vec![3, 2, 1]);
     assert_eq!(context.resolve_sketch_target(None).unwrap(), 2);
     assert_eq!(context.resolve_sketch_target(Some(1)).unwrap(), 1);
@@ -777,7 +777,7 @@ fn view_context_targets_only_real_models_and_caps_hostile_metadata() {
 #[test]
 fn model_sketch_owner_survives_history_and_normalizes_when_its_view_closes() {
     use crate::{ViewContext, ViewDescriptor};
-    use solidcraft_views::ViewKind;
+    use orbe_views::ViewKind;
     let mut s = Session::default();
     s.set_view_context(model_view_context(2, vec![2, 1])).unwrap();
     let created = run(&mut s, "sketch.create", json!({"plane":"XY","view":2}));
@@ -944,7 +944,7 @@ fn edit_start_empty_origin_is_discarded_but_lines_points_and_unsolved_geometry_r
     for point in &mut sketch.points {
         point.fixed = true;
     }
-    sketch.add_constraint(solidcraft_sketch::ConstraintKind::Distance { p: 0, q: 1, value: 999.0 }, None).unwrap();
+    sketch.add_constraint(orbe_sketch::ConstraintKind::Distance { p: 0, q: 1, value: 999.0 }, None).unwrap();
     let evaluations = s.evaluations;
     let event = s.prepare_edit_start("solid.hole", &Value::Null).unwrap().unwrap();
     assert_eq!(event.sketch, unsolved);
@@ -966,7 +966,7 @@ fn edit_start_two_profiles() -> (Session, u64, u64) {
 }
 fn edit_start_extruded_source(s: &Session) -> u64 {
     match &s.doc.features.last().unwrap().kind {
-        solidcraft_doc::FeatureKind::Extrude { sketch, .. } => sketch.0,
+        orbe_doc::FeatureKind::Extrude { sketch, .. } => sketch.0,
         _ => panic!("expected Extrude"),
     }
 }
@@ -1065,7 +1065,7 @@ fn edit_start_model_and_sheet_receivers_are_explicit_even_after_drawing_focus_ch
     assert!(s.execute("drawing.note.add", &json!({})).is_err());
     let event = s.take_sketch_finish_event().unwrap();
     assert!(matches!(event.domain, crate::SketchDomain::Sheet { .. }));
-    assert_eq!(Some(event.sketch), solidcraft_doc::ids::decode(made["sketch"].as_str().unwrap()));
+    assert_eq!(Some(event.sketch), orbe_doc::ids::decode(made["sketch"].as_str().unwrap()));
     assert!(s.active_sheet_sketch.is_none());
     assert_eq!(s.open_drawing, owner);
 }

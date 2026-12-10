@@ -36,7 +36,7 @@ pub fn transfer(source: &str, destination: &str, original: &[u8], contents: &[u8
             // Vacate the old spelling through an owned temporary path, then use the
             // same no-clobber primitive as ordinary moves. A racing destination must
             // not be overwritten. Once it holds the source, never auto-delete it.
-            let mut temporary = tempfile::Builder::new().prefix(".solidcraft-rename-").tempfile_in(parent)?.into_temp_path();
+            let mut temporary = tempfile::Builder::new().prefix(".orbe-rename-").tempfile_in(parent)?.into_temp_path();
             std::fs::rename(source, &temporary)?;
             temporary.disable_cleanup(true);
             if let Err(error) = temporary.persist_noclobber(destination) {

@@ -137,7 +137,7 @@ pub fn colour(tint: [f32; 4]) -> Color32 {
 
 /// A ribbon icon in the plugin's tint, or as it always is.
 pub fn icon(p: &egui::Painter, r: Rect, name: &str, opacity: f32) {
-    let base = solidcraft_theme::Tokens::get().accent;
+    let base = orbe_theme::Tokens::get().accent;
     let asked = Ask { region: Region::Icon, rect: r, at: r.center(), base, enabled: opacity.clamp(0.0, 1.0) };
     match ask(p.ctx(), asked) {
         Some(t) if t[3] > 0.0 => {

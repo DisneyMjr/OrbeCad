@@ -1,6 +1,6 @@
 # UI localization
 
-SolidCraft embeds its translations and works offline. English, Arabic, Bosnian, Czech, Danish, German, English (UK), Spanish, Basque, Finnish, French, Galician, Hebrew, Croatian, Italian,
+OrbeCad embeds its translations and works offline. English, Arabic, Bosnian, Czech, Danish, German, English (UK), Spanish, Basque, Finnish, French, Galician, Hebrew, Croatian, Italian,
 Japanese, Georgian, Korean, Latvian, Malay, Norwegian Bokmål, Dutch, Polish, Brazilian Portuguese, European Portuguese, Russian, Serbian (Cyrillic and Latin script), Turkish, Ukrainian and Chinese are currently registered in `crates/ui-egui/src/i18n.rs`. Adding a language requires an
 embedded catalog and one registration there; the preferences selector and validation use the same
 registry.
@@ -90,7 +90,7 @@ claim it, or the English-text lookup would silently pick one.
 
 ## Rendering and coverage
 
-The Italian catalog uses original translations of SolidCraft's English messages, not text
+The Italian catalog uses original translations of OrbeCad's English messages, not text
 extracted from commercial CAD software. Its core terminology is Schizzo (Sketch),
 Estrusione (Extrude), Raccordo (Fillet), Smusso (Chamfer), Corpo (Body), Componente
 (Component) and Vincolo (Constraint). Draft geometry is Sformo, while a report draft
@@ -149,7 +149,7 @@ Standalone translated panels enter the same scope. Measure rendered text to size
 widgets; UTF-8 byte lengths do not describe their displayed width.
 
 The desktop host tries system CJK fonts across Windows, macOS and Linux, the Flatpak host font
-folders (`/run/host/fonts`, `/run/host/user-fonts`), the folders listed in `SOLIDCRAFT_FONT_DIRS`
+folders (`/run/host/fonts`, `/run/host/user-fonts`), the folders listed in `ORBE_FONT_DIRS`
 and an optional `CRAFT_FONTS_DIR` font pack, and skips files that cannot be parsed. The lists of known fonts per script are in
 `sketch::fonts::fallback`. Chinese uses its own fallback
 chain after the general CJK font: many Japanese CJK fonts (Hiragino Gothic, Meiryo, Yu Gothic)
@@ -158,7 +158,7 @@ Chinese font-name list (`PingFang`, `Microsoft YaHei`, `Noto Sans CJK SC`, …) 
 glyph. No fonts are redistributed in native desktop distribution packages; native builds rely
 entirely on existing operating system fonts or craft-fonts.
 
-In the browser, `solidcraft-web` ships self-hosted script fonts (SIL OFL 1.1) in the web distribution
+In the browser, `orbe-web` ships self-hosted script fonts (SIL OFL 1.1) in the web distribution
 artifacts only, loaded asynchronously from the same origin without contacting any external CDNs or
 third-party servers:
 

@@ -10,7 +10,7 @@ use super::{
 };
 use crate::SolveApp;
 use crate::viewport::Hit;
-use solidcraft_engine::{Sel, Session};
+use orbe_engine::{Sel, Session};
 
 /// Whatever a method builds from.
 const PICKS: Accept = PLANES | FACES | EDGES | AXES | CURVES | selection::VERTICES | selection::POINTS | selection::CONSTRUCTION_POINTS;
@@ -49,13 +49,13 @@ impl Auto {
 
 /// The line over the form: that the method was chosen from the picks, or what to pick.
 pub(super) fn hint(a: &Auto) -> String {
-    solidcraft_ui_text::tr(if a.picks.is_empty() { "ui.construct_auto.pick" } else { "ui.construct_auto.chosen" }).to_owned()
+    orbe_ui_text::tr(if a.picks.is_empty() { "ui.construct_auto.pick" } else { "ui.construct_auto.chosen" }).to_owned()
 }
 
 /// Why OK does nothing while no method takes the picks.
 pub(super) fn refusal(d: &Dialog) -> String {
     let none = d.auto.as_ref().is_none_or(|a| a.picks.is_empty());
-    solidcraft_ui_text::tr(if none { "ui.construct_auto.select" } else { "ui.construct_auto.no_fit" }).to_owned()
+    orbe_ui_text::tr(if none { "ui.construct_auto.select" } else { "ui.construct_auto.no_fit" }).to_owned()
 }
 
 /// What a hit picks for the tool.
@@ -65,7 +65,7 @@ pub(super) fn candidate(s: &Session, h: &Hit) -> Option<Sel> {
 
 /// The tool's window, with the selection as its first picks.
 pub(super) fn start(app: &SolveApp, tool: &str) -> Option<Dialog> {
-    let tool = solidcraft_engine::find_command(tool)?.id;
+    let tool = orbe_engine::find_command(tool)?.id;
     let picks: Vec<Sel> = app.session.selected_items().unwrap_or_default().into_iter().filter(|sel| fits(PICKS, sel)).take(MAX).collect();
     Some(choose(app, tool, picks, None))
 }
@@ -129,7 +129,7 @@ fn choose(app: &SolveApp, tool: &'static str, picks: Vec<Sel>, was: Option<&Dial
     if !picks.is_empty() {
         let complete = |d: &Dialog| apply_commands(app, d).is_ok();
         let builds = |d: &Dialog| apply_commands(app, d).is_ok_and(|cmds| s.preview(&cmds).is_ok());
-        let methods = solidcraft_engine::cmd::construct_methods(tool);
+        let methods = orbe_engine::cmd::construct_methods(tool);
         'tries: for good in [&builds as &dyn Fn(&Dialog) -> bool, &complete] {
             for spec in &methods {
                 let Some(mut d) = Dialog::for_command(app, spec.id) else { continue };

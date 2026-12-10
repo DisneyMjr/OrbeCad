@@ -6,9 +6,9 @@ use crate::schema::{drawing_sketch as contract, output_schema_for};
 use crate::{Result, Session, SheetSketchEdit};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use solidcraft_doc::drawing::{Owner, SheetSketch};
-use solidcraft_doc::ids;
-use solidcraft_sketch::Sketch;
+use orbe_doc::drawing::{Owner, SheetSketch};
+use orbe_doc::ids;
+use orbe_sketch::Sketch;
 use std::sync::Arc;
 
 pub static COMMANDS: &[CommandSpec] = &[

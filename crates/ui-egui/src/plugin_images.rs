@@ -6,7 +6,7 @@
 //!
 //! The file is read once, when the plugins are listed, from the package folder only: no network,
 //! no path outside the folder, no link, at most 64 KiB. It must be an icon in the app's own SVG
-//! subset (`solidcraft_ui_kit::icons`), the check the built-in icons pass: a 64 by 64 view box,
+//! subset (`orbe_ui_kit::icons`), the check the built-in icons pass: a 64 by 64 view box,
 //! absolute paths, circles, groups, masks and clips, and colours that name the icon palette's
 //! roles (or `currentColor`), so it is drawn in the theme's colours like the app's icons. Text,
 //! images, scripts, styles, links and references to other files are not in the subset, so such a
@@ -18,7 +18,7 @@ use std::hash::{Hash, Hasher};
 use std::path::Path;
 
 use serde_json::Value;
-use solidcraft_engine::plugin::images;
+use orbe_engine::plugin::images;
 
 pub(crate) use images::{KEY, referenced, valid_path};
 
@@ -34,7 +34,7 @@ const MAX_IMAGES: usize = images::MAX_IMAGES;
 /// Every image the entries' schemas name, read from the package at `dir`: each relative path
 /// with the icon name it is drawn by. Paths that are not usable are left out.
 #[cfg(test)]
-pub(crate) fn load(dir: &Path, plugin_id: &str, entries: &[solidcraft_engine::plugin::Entry]) -> BTreeMap<String, String> {
+pub(crate) fn load(dir: &Path, plugin_id: &str, entries: &[orbe_engine::plugin::Entry]) -> BTreeMap<String, String> {
     load_with_groups(dir, plugin_id, entries, &[])
 }
 
@@ -42,8 +42,8 @@ pub(crate) fn load(dir: &Path, plugin_id: &str, entries: &[solidcraft_engine::pl
 pub(crate) fn load_with_groups(
     dir: &Path,
     plugin_id: &str,
-    entries: &[solidcraft_engine::plugin::Entry],
-    groups: &[solidcraft_engine::plugin::RibbonGroup],
+    entries: &[orbe_engine::plugin::Entry],
+    groups: &[orbe_engine::plugin::RibbonGroup],
 ) -> BTreeMap<String, String> {
     let mut named = Vec::new();
     named.extend(groups.iter().filter_map(|group| group.icon.clone()));
@@ -68,7 +68,7 @@ pub(crate) fn load_with_groups(
 pub(crate) type Swatches = std::sync::Arc<std::sync::OnceLock<Artwork>>;
 
 /// The decoded package rasters, kept apart by the annotation that named them: a file accepted as
-/// a larger `x-solidcraft-image` picture may still have failed the swatch limits.
+/// a larger `x-orbe-image` picture may still have failed the swatch limits.
 #[derive(Debug, Default)]
 pub(crate) struct Artwork {
     pub(crate) swatches: BTreeMap<String, Swatch>,
@@ -97,12 +97,12 @@ impl Swatch {
     }
 }
 
-pub(crate) fn read_swatches(dir: &Path, entries: &[solidcraft_engine::plugin::Entry]) -> Artwork {
-    let report = solidcraft_engine::plugin::swatches::check(entries, |rel| solidcraft_engine::plugin::swatches::read_artwork(dir, rel));
+pub(crate) fn read_swatches(dir: &Path, entries: &[orbe_engine::plugin::Entry]) -> Artwork {
+    let report = orbe_engine::plugin::swatches::check(entries, |rel| orbe_engine::plugin::swatches::read_artwork(dir, rel));
     for warning in report.warnings {
         log::warn!("plugin {}: {warning}", dir.display());
     }
-    let texture = |(path, image): (String, solidcraft_engine::plugin::swatches::Swatch)| {
+    let texture = |(path, image): (String, orbe_engine::plugin::swatches::Swatch)| {
         let mut hash = std::collections::hash_map::DefaultHasher::new();
         image.size.hash(&mut hash);
         image.rgba.hash(&mut hash);
@@ -112,12 +112,12 @@ pub(crate) fn read_swatches(dir: &Path, entries: &[solidcraft_engine::plugin::En
     Artwork { swatches: report.images.into_iter().map(texture).collect(), pictures: report.pictures.into_iter().map(texture).collect() }
 }
 
-pub(crate) fn load_swatches(dir: &Path, entries: &[solidcraft_engine::plugin::Entry]) -> Swatches {
+pub(crate) fn load_swatches(dir: &Path, entries: &[orbe_engine::plugin::Entry]) -> Swatches {
     let swatches = Swatches::default();
     let referenced = entries.iter().any(|entry| {
         entry.input_schema.get("properties").and_then(Value::as_object).into_iter().flat_map(|p| p.values()).any(|property| {
             property.get("oneOf").and_then(Value::as_array).into_iter().flatten().any(|option| {
-                option.get(solidcraft_engine::plugin::swatches::KEY).is_some() || option.get(solidcraft_engine::plugin::swatches::IMAGE_KEY).is_some()
+                option.get(orbe_engine::plugin::swatches::KEY).is_some() || option.get(orbe_engine::plugin::swatches::IMAGE_KEY).is_some()
             })
         })
     });
@@ -159,7 +159,7 @@ fn read(dir: &Path, plugin_id: &str, rel: &str) -> Result<String, String> {
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     src.hash(&mut hash);
     let name = format!("plugin:{plugin_id}:{rel}:{:016x}", hash.finish());
-    solidcraft_ui_kit::icons::add(&name, src)?;
+    orbe_ui_kit::icons::add(&name, src)?;
     Ok(name)
 }
 

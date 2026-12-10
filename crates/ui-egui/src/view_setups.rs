@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use solidcraft_views::{EMPTY, MAX_POPOUTS, MAX_VIEWS, Tiles, WindowArrangement, WindowLevel, WindowOptions, WindowPlacement};
+use orbe_views::{EMPTY, MAX_POPOUTS, MAX_VIEWS, Tiles, WindowArrangement, WindowLevel, WindowOptions, WindowPlacement};
 
 use crate::{SolveApp, documents, view_windows};
 
@@ -159,7 +159,7 @@ impl Setup {
                 }
             };
             let options = window.get("options").cloned().and_then(|value| serde_json::from_value(value).ok()).unwrap_or_default();
-            let panel_layout = window.get("panel_layout").and_then(solidcraft_views::ViewSet::read_panel_layout);
+            let panel_layout = window.get("panel_layout").and_then(orbe_views::ViewSet::read_panel_layout);
             windows.push(SetupWindow { views, level, options, panel_layout, placement, tiles });
         }
         (total <= MAX_VIEWS).then_some(Self { windows })
@@ -184,7 +184,7 @@ pub(crate) fn current_snapshot(app: &SolveApp) -> Option<Value> {
 
 fn valid_name(name: &str) -> Option<&str> {
     let name = name.trim();
-    (!name.is_empty() && name.chars().count() <= solidcraft_views::MAX_NAME && !name.chars().any(char::is_control)).then_some(name)
+    (!name.is_empty() && name.chars().count() <= orbe_views::MAX_NAME && !name.chars().any(char::is_control)).then_some(name)
 }
 
 pub(crate) fn names(app: &SolveApp) -> Vec<String> {

@@ -1,6 +1,6 @@
 use serde::Serialize;
-use solidcore_record::Vec3;
-use solidcraft_geom::Aabb3;
+use orbecore_record::Vec3;
+use orbe_geom::Aabb3;
 
 use crate::Result;
 use crate::body::Body;
@@ -45,17 +45,17 @@ pub struct MassMeasure {
 }
 
 /// The relative accuracy SMLib integrates at: the finest the C API takes
-/// ([`solidcraft_smlib::MEASURE_ACCURACY`], 1e-8). `smlib_brep_mass_properties` calls the
+/// ([`orbe_smlib::MEASURE_ACCURACY`], 1e-8). `smlib_brep_mass_properties` calls the
 /// kernel's integration directly because SmApiBrepComputeMassProperties clamps to [1e-4, 1e-1],
 /// which leaves curved faces off by 1e-5 to 1e-3; asking 1e-4 here threw that away.
-const ACCURACY: f64 = solidcraft_smlib::MEASURE_ACCURACY;
+const ACCURACY: f64 = orbe_smlib::MEASURE_ACCURACY;
 
 /// Measure a body. A B-rep body's volume, area and centre are SMLib's, integrated on its exact
 /// surfaces over its material regions (a sheet's: its faces' area and their centre, volume 0),
 /// and its box is SMLib's exact box; a body SMLib cannot measure is an error. A mesh body is
 /// measured from its triangles, exactly.
 pub fn measure(b: &Body) -> Result<BodyMeasure> {
-    let _span = solidcraft_profile::span("kernel", "measure");
+    let _span = orbe_profile::span("kernel", "measure");
     if let Some(mb) = &b.mesh {
         // Exact for a mesh body; topology counts are facets, sides and vertices.
         let (mm, bbox) = mb.measure();
@@ -100,7 +100,7 @@ const MEASURE_THREADS: usize = 16;
 /// record so repeated measurements (such as `assembly.bom` followed by `component.properties`)
 /// reuse it without re-integrating.
 pub fn measure_mass(b: &Body) -> Result<MassMeasure> {
-    let _span = solidcraft_profile::span("kernel", "measure_mass");
+    let _span = orbe_profile::span("kernel", "measure_mass");
     if let Some(mb) = &b.mesh {
         let (mm, bbox) = mb.measure();
         return Ok(MassMeasure { volume: mm.volume, area: mm.area, centroid: mm.centroid, bbox, measured_by: "mesh", notes: Vec::new() });
@@ -137,7 +137,7 @@ pub fn measure_mass(b: &Body) -> Result<MassMeasure> {
 /// Respects cooperative cancellation via [`crate::watch`]: if cancelled before starting a body,
 /// that body returns a cancelled error without starting new kernel work.
 pub fn measure_many(bodies: &[&Body]) -> Vec<Result<BodyMeasure>> {
-    let _span = solidcraft_profile::span("kernel", "measure_many");
+    let _span = orbe_profile::span("kernel", "measure_many");
     if bodies.is_empty() {
         return Vec::new();
     }
@@ -165,7 +165,7 @@ pub fn measure_many(bodies: &[&Body]) -> Vec<Result<BodyMeasure>> {
 ///
 /// Respects cooperative cancellation via [`crate::watch`].
 pub fn measure_mass_many(bodies: &[&Body]) -> Vec<Result<MassMeasure>> {
-    let _span = solidcraft_profile::span("kernel", "measure_mass_many");
+    let _span = orbe_profile::span("kernel", "measure_mass_many");
     if bodies.is_empty() {
         return Vec::new();
     }
@@ -187,13 +187,13 @@ pub fn measure_mass_many(bodies: &[&Body]) -> Vec<Result<MassMeasure>> {
 }
 
 /// How far `b` reaches along `plane`'s normal, measured from the plane: the least and greatest
-/// level of its points, `[low, high]`, as solidcore-ops measures it
-/// ([`solidcore_ops::Body::levels_along`]: the body moved rigidly into the plane's own frame and
+/// level of its points, `[low, high]`, as orbecore-ops measures it
+/// ([`orbecore_ops::Body::levels_along`]: the body moved rigidly into the plane's own frame and
 /// its exact box read there), so the span is the body's own, not the shadow of its world box.
-/// A mesh body has no solidcore form and is refused.
-pub fn levels_along(b: &Body, plane: &solidcore_record::Plane) -> Result<[f64; 2]> {
+/// A mesh body has no orbecore form and is refused.
+pub fn levels_along(b: &Body, plane: &orbecore_record::Plane) -> Result<[f64; 2]> {
     let Some(form) = b.ops_body() else {
-        return Err(crate::KernelError::Failed("the body's reach along the plane's normal: the body has no solidcore form".into()));
+        return Err(crate::KernelError::Failed("the body's reach along the plane's normal: the body has no orbecore form".into()));
     };
     let (ops, _) = &*form;
     let (o, x, y) = (plane.origin, plane.x, plane.y);
@@ -205,7 +205,7 @@ pub fn levels_along(b: &Body, plane: &solidcore_record::Plane) -> Result<[f64; 2
 mod tests {
     use super::*;
     use crate::{BoolOp, boolean, cylinder, torus};
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
 
     #[test]
     fn selected_faces_skip_exact_conversion_for_either_mesh_operand() {
@@ -268,13 +268,13 @@ mod tests {
     #[test]
     fn levels_along_a_plane_are_the_bodys_own() {
         let block = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
-        let raised = solidcore_record::Plane { origin: Vec3::new(3.0, 4.0, 5.0), ..solidcore_record::Plane::XY };
+        let raised = orbecore_record::Plane { origin: Vec3::new(3.0, 4.0, 5.0), ..orbecore_record::Plane::XY };
         let [lo, hi] = levels_along(&block, &raised).unwrap();
         assert!((lo + 5.0).abs() < 1e-9 && (hi - 5.0).abs() < 1e-9, "{lo} {hi}");
         // A plane through the origin whose normal is (1, 1, 0)/sqrt 2: the box's corners reach
         // from 0 to 20/sqrt 2 along it.
         let s = std::f64::consts::FRAC_1_SQRT_2;
-        let tilted = solidcore_record::Plane { origin: Vec3::ZERO, x: Vec3::new(0.0, 0.0, 1.0), y: Vec3::new(s, -s, 0.0) };
+        let tilted = orbecore_record::Plane { origin: Vec3::ZERO, x: Vec3::new(0.0, 0.0, 1.0), y: Vec3::new(s, -s, 0.0) };
         assert!((tilted.normal() - Vec3::new(s, s, 0.0)).len() < 1e-12, "{:?}", tilted.normal());
         let [lo, hi] = levels_along(&block, &tilted).unwrap();
         assert!(lo.abs() < 1e-9 && (hi - 20.0 * s).abs() < 1e-9, "{lo} {hi}");
@@ -334,7 +334,7 @@ mod tests {
     // A body's measured volume does not depend on where it sits: the same revolved ring of cones
     // and cylinders, moved far from the origin, measures what it measures at the origin.
     use crate::{revolve, transform};
-    use solidcore_record::{Loop2, Plane, Region2, Vec2};
+    use orbecore_record::{Loop2, Plane, Region2, Vec2};
     use std::f64::consts::{PI, TAU};
 
     /// Ring cross-section in (radius, height): cones top and bottom, cylinders inside and out.

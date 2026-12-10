@@ -4,9 +4,9 @@
 |---|---|
 | Status | Draft, open for comment |
 | Started | 2026-10-14 (when #1221 opened) |
-| Apps | SolidCraft |
-| Discussion | [#1221](https://github.com/tangency-labs/solidcraft/issues/1221) |
-| Related | [RFC 0015](0015-plugin-ui-workspaces.md) (plugin panels, workspaces and viewport content), [#8987](https://github.com/tangency-labs/solidcraft/pull/8987) (native Wasm command plugin runtime, the base for phase 1), [#15100](https://github.com/tangency-labs/solidcraft/issues/15100) (design forms, the plugin UI mechanism), [#4933](https://github.com/tangency-labs/solidcraft/pull/4933) (plugin commands in Utilities), [#5586](https://github.com/tangency-labs/solidcraft/pull/5586) (install from a GitHub link) |
+| Apps | OrbeCad |
+| Discussion | [#1221](https://github.com/tangency-labs/orbe/issues/1221) |
+| Related | [RFC 0015](0015-plugin-ui-workspaces.md) (plugin panels, workspaces and viewport content), [#8987](https://github.com/tangency-labs/orbe/pull/8987) (native Wasm command plugin runtime, the base for phase 1), [#15100](https://github.com/tangency-labs/orbe/issues/15100) (design forms, the plugin UI mechanism), [#4933](https://github.com/tangency-labs/orbe/pull/4933) (plugin commands in Utilities), [#5586](https://github.com/tangency-labs/orbe/pull/5586) (install from a GitHub link) |
 
 This RFC replaces `docs/plugins.md` and folds in what the 37 comments on #1221 settled. Only the Preferences page exists today. No plugin runs.
 
@@ -17,11 +17,11 @@ These are settled and override older text in this RFC, in #1221 and in the draft
 1. **One API.** The plugin API is the MCP engine command surface. There is no second surface.
 2. **WebAssembly is the plugin runtime.** No CPython, no pip, and no embedded script interpreter to start. Monty or Rhai may come later, on the same command surface.
 3. **No network to start.** The linker has no fetch, sockets or HTTP, and a manifest that asks for `net` is refused. `net` stays a reserved permission name. It can be granted later only to signed official plugins from the curated index (phase 6), with named `https` origins and requests made by the host, never by the plugin.
-4. **Plugin UI is host-drawn, and only where the app allows it.** Forms come from declared input schemas drawn with the design-forms mechanism in [#15100](https://github.com/tangency-labs/solidcraft/issues/15100). A plugin ships no UI code.
+4. **Plugin UI is host-drawn, and only where the app allows it.** Forms come from declared input schemas drawn with the design-forms mechanism in [#15100](https://github.com/tangency-labs/orbe/issues/15100). A plugin ships no UI code.
 5. **Phase 1 sets the shape, so it gets a design review.** The phase 1 PR is reviewed on its design (WIT, manifest, permissions, limits) before phase 2 starts. See section 8.
 6. **Examples and converters live outside this repository.** The repo carries the WIT, the host and the tests, not each plugin.
 7. **Agent-first.** Plugins are written by agents from a spec, docs and the API. See section 6a.
-8. **Shared across Craft apps.** The plugin host is an app-agnostic crate that SolidCraft, PCBCraft and other Craft apps each plug their own commands into. See section 6b.
+8. **Shared across Craft apps.** The plugin host is an app-agnostic crate that OrbeCad, PCBCraft and other Craft apps each plug their own commands into. See section 6b.
 
 ## 1. Goals and non-goals
 
@@ -97,7 +97,7 @@ Rhai was proposed instead. The comments favour one runtime, WebAssembly, for iso
 
 **Parametric features** (from `docs/plugins.md`). A host-owned `FeatureKind::Plugin` row stores `plugin_id`, `api_version`, the plugin's JSON `params`, and a `PluginDisplay` (label, icon id from the app's registry, tooltip, type name), all recorded in the file. The timeline draws any such row through one code path. On rebuild the host calls `evaluate(params, ctx)`, which uses the same `run` import, and merges the result like a native feature. An optional `parameter_schema()` lets the host draw sliders and dimension rows.
 
-**SolidCraft never refuses to open a file.** Every parametric plugin declares a recorded fallback, so a design opens without the plugin:
+**OrbeCad never refuses to open a file.** Every parametric plugin declares a recorded fallback, so a design opens without the plugin:
 
 | Fallback | Behaviour without the plugin |
 |---|---|
@@ -115,7 +115,7 @@ Design metadata under `plugin.<id>` survives a missing, disabled or newer plugin
 - **Now:** a folder per plugin, `{data}/plugins/<id>/plugin.json`.
 - **Next:** Install Plugin from a file or GitHub release. An Add-on Manager lists tools, versions and permissions, with enable, disable and remove.
 - **Later:** a curated index. Anyone can sideload. Network access for a plugin is decided here and only here: it needs a signature from the index and named origins. To be listed, a plugin must be open source and signed. The comments favour GitHub Releases as the artifact source and keeping packages independent of one host.
-- **Tools:** `solidcraft-cli plugin check <dir>` validates the manifest and schemas; `plugin test <dir>` runs every entry on the real host; `--plugin-dev <dir>` loads an unapproved folder, marked as dev, and reloads on change. The `plugin.json` schema is generated from the host's types.
+- **Tools:** `orbe-cli plugin check <dir>` validates the manifest and schemas; `plugin test <dir>` runs every entry on the real host; `--plugin-dev <dir>` loads an unapproved folder, marked as dev, and reloads on change. The `plugin.json` schema is generated from the host's types.
 
 ## 6. Web build
 
@@ -127,12 +127,12 @@ Plugins will mostly be written by agents working from a spec, docs and the API, 
 
 1. **Machine-readable API.** The WIT and the engine command schemas (the same ones MCP serves) are the API reference. The reference is generated from them and never copied by hand, so it cannot drift.
 2. **A plugin skill file.** A `skills/<name>/SKILL.md` written for agents, covering the API, the manifest, permissions, packaging and how to test. It links to the generated reference instead of repeating it.
-3. **A headless test harness.** `solidcraft-cli plugin test <dir>` runs a plugin against a design with no UI and prints machine-readable pass or fail per entry (JSON), with the resulting design and journal available for assertions. An agent can edit, run and iterate without a person.
+3. **A headless test harness.** `orbe-cli plugin test <dir>` runs a plugin against a design with no UI and prints machine-readable pass or fail per entry (JSON), with the resulting design and journal available for assertions. An agent can edit, run and iterate without a person.
 4. **Typed, actionable errors.** Every host failure names its cause as data: the permission that was missing, the command that failed and why, the limit that was hit (fuel, memory, size), and the manifest field at fault. A trap or a denial never comes back as a bare string.
 5. **Rust and TypeScript are first-class.** Any language that compiles to a WebAssembly component works, but these two are supported and documented.
-   - TypeScript is built with ComponentizeJS (`jco componentize`), which compiles a TS or JS plugin into a component with the JS engine inside the plugin. SolidCraft embeds no JS engine, and the same sandbox, limits and permissions apply.
+   - TypeScript is built with ComponentizeJS (`jco componentize`), which compiles a TS or JS plugin into a component with the JS engine inside the plugin. OrbeCad embeds no JS engine, and the same sandbox, limits and permissions apply.
    - Typed bindings for both come from the same WIT (`jco types` for TypeScript, `wit-bindgen` for Rust), so they never drift.
-   - The skill file has a TypeScript quickstart and a Rust quickstart. A tiny example plugin in each language lives in the plugins repo, not in SolidCraft.
+   - The skill file has a TypeScript quickstart and a Rust quickstart. A tiny example plugin in each language lives in the plugins repo, not in OrbeCad.
    - `plugin test` works the same for both.
 
 Plugin inputs are schemas (section 2), so the app draws the values and variables editor through the design-forms work in #15100. A user changes numbers without touching code.
@@ -154,7 +154,7 @@ A converter should keep its compiled component and parsing caches between conver
 A CAM plugin should keep analysis and toolpath caches while the user works.
 An optional background role gives both a warm instance, without permission to edit on its own.
 This extends the tools in section 6c and their declarations
-([#18741](https://github.com/tangency-labs/solidcraft/pull/18741)).
+([#18741](https://github.com/tangency-labs/orbe/pull/18741)).
 
 1. **Declare one lifetime in the manifest.** `background.scope` is either `design` or `app`.
    The host keeps one instance per plugin per open design session, or one per plugin per app.
@@ -189,7 +189,7 @@ This extends the tools in section 6c and their declarations
    `selection.changed`, `file.opened` or `file.saved`, each naming a read-only manifest entry.
    Events let a plugin invalidate caches or refresh its own panel without polling.
    `design.changed` reuses RFC 0015 section 1's phase 3 signal
-   ([#18727](https://github.com/tangency-labs/solidcraft/pull/18727)); it adds no per-feature hooks.
+   ([#18727](https://github.com/tangency-labs/orbe/pull/18727)); it adds no per-feature hooks.
    These subscriptions work with panels closed. Ordinary panel listeners keep their open-panel lifetime.
    Successful file events carry session and revision, not file contents or a new folder grant.
    Delivery follows finished host actions, coalesced at the design-changed rate (at most 10 a second).
@@ -244,13 +244,13 @@ This extends the tools in section 6c and their declarations
 
 [RFC 0001](0001-craft-bridge.md) hands work between Craft apps. Plugins should not need a second implementation per app either, so the host is built once and each app supplies its own commands.
 
-1. **App-agnostic core crate `craft-plugin`.** No CAD and no SolidCraft knowledge. It owns the manifest, permissions, limits (fuel, memory, no network), install and signing, and the headless test harness. The app implements one trait: its command catalog as schemas, plus "run this command". SolidCraft implements it with the MCP engine command surface. PCBCraft and other Craft apps implement their own.
-2. **Declarative UI contributions.** A plugin declares entries, placed in named slots (menu or ribbon), and inputs as schemas. The app draws them through the [#15100](https://github.com/tangency-labs/solidcraft/issues/15100) forms. A plugin ships no UI code, and each app decides which slots exist.
+1. **App-agnostic core crate `craft-plugin`.** No CAD and no OrbeCad knowledge. It owns the manifest, permissions, limits (fuel, memory, no network), install and signing, and the headless test harness. The app implements one trait: its command catalog as schemas, plus "run this command". OrbeCad implements it with the MCP engine command surface. PCBCraft and other Craft apps implement their own.
+2. **Declarative UI contributions.** A plugin declares entries, placed in named slots (menu or ribbon), and inputs as schemas. The app draws them through the [#15100](https://github.com/tangency-labs/orbe/issues/15100) forms. A plugin ships no UI code, and each app decides which slots exist.
 3. **Runtimes are sub-crates on the same trait.** `craft-plugin-wasm` is wasmtime on desktop and jco on the web, and it is the runtime. A `craft-plugin-script` crate (Monty or Rhai) is optional, is not part of phase 1, and is not added unless the owner decides to revisit decision 2.
-4. **The WIT world is generic:** run a command, log, progress, cancel, granted files. App commands are data (schemas), not WIT types, so one WIT serves every Craft app. The `craft:plugin@0.1.0` world in section 2 becomes this generic world, with SolidCraft's commands as its catalog.
-5. **Location.** The crates start in this repository as `crates/craft-plugin*`, and `cargo xtask layers` forbids any dependency on SolidCraft crates. They move to their own repository, as solidcore did, when a second app needs them.
+4. **The WIT world is generic:** run a command, log, progress, cancel, granted files. App commands are data (schemas), not WIT types, so one WIT serves every Craft app. The `craft:plugin@0.1.0` world in section 2 becomes this generic world, with OrbeCad's commands as its catalog.
+5. **Location.** The crates start in this repository as `crates/craft-plugin*`, and `cargo xtask layers` forbids any dependency on OrbeCad crates. They move to their own repository, as orbecore did, when a second app needs them.
 
-Phase 1 therefore builds the host as `craft-plugin` plus `craft-plugin-wasm` against that trait, not hard-coded to SolidCraft.
+Phase 1 therefore builds the host as `craft-plugin` plus `craft-plugin-wasm` against that trait, not hard-coded to OrbeCad.
 
 ## 7. What exists today
 
@@ -266,11 +266,11 @@ Phase 1 therefore builds the host as `craft-plugin` plus `craft-plugin-wasm` aga
 
 | Phase | Delivers | Who and where |
 |---|---|---|
-| 1 | WIT `craft:plugin@0.1.0`, a wasmtime host with fuel and memory limits, `execute`, permissions in the manifest, no network in the linker, a manifest asking for `net` refused, tests: no file access without a grant, a runaway loop is stopped, a crash leaves the model untouched, undo works | Builds on [#8987](https://github.com/tangency-labs/solidcraft/pull/8987) |
+| 1 | WIT `craft:plugin@0.1.0`, a wasmtime host with fuel and memory limits, `execute`, permissions in the manifest, no network in the linker, a manifest asking for `net` refused, tests: no file access without a grant, a runaway loop is stopped, a crash leaves the model untouched, undo works | Builds on [#8987](https://github.com/tangency-labs/orbe/pull/8987) |
 | 2 | Importers and exporters, author guide, `plugin check` and `plugin test`. Measurements (component size, compile memory, binary growth) go in a #1221 comment. | After the phase 1 design review |
 | 2a | Optional background role: one approved instance per design session or app, declared events and tools on that instance, invocation and idle budgets, Stop and Restart (section 6d). Design-changed events also require RFC 0015 phase 3. | After phase 2; independent of parametric features |
 | 3 | `FeatureKind::Plugin`, `evaluate`, recorded fallbacks, generic timeline row | |
-| 4 | Install from file or GitHub, Add-on Manager, plugin dialogs drawn from input schemas through [#15100](https://github.com/tangency-labs/solidcraft/issues/15100) | [#5586](https://github.com/tangency-labs/solidcraft/pull/5586), [#4933](https://github.com/tangency-labs/solidcraft/pull/4933) |
+| 4 | Install from file or GitHub, Add-on Manager, plugin dialogs drawn from input schemas through [#15100](https://github.com/tangency-labs/orbe/issues/15100) | [#5586](https://github.com/tangency-labs/orbe/pull/5586), [#4933](https://github.com/tangency-labs/orbe/pull/4933) |
 | 5 | Web host on the same WIT | |
 | 6 | Curated, signed index; `net` for signed official plugins; panels and overlays if agreed | |
 

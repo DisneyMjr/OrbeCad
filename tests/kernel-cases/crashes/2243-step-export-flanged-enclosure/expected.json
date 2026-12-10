@@ -1,7 +1,7 @@
 {
   "sources": [
-    "tangency-labs/solidcraft#2243",
-    "tangency-labs/solidcraft#1985"
+    "tangency-labs/orbe#2243",
+    "tangency-labs/orbe#1985"
   ],
   "what": "a flanged enclosure with two standoffs and no screw hole whose STEP export also never finished",
   "source": "analytic",

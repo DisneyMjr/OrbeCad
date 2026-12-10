@@ -75,7 +75,7 @@ class Control:
 
 class BundlePermissions(unittest.TestCase):
     def test_hosted_ai_can_connect_and_store_api_keys(self):
-        manifest = ROOT / "packaging/linux/flatpak/io.tangencylabs.solidcraft.bundle.yml"
+        manifest = ROOT / "packaging/linux/flatpak/io.tangencylabs.orbe.bundle.yml"
         finish_args = manifest.read_text().split("finish-args:\n", 1)[1].split("\nmodules:", 1)[0]
         permissions = {line.strip()[2:] for line in finish_args.splitlines()
                        if line.strip().startswith("- ")}
@@ -181,7 +181,7 @@ class DesktopProbe(unittest.TestCase):
 
     def test_cli_version_or_partial_control_output_is_not_desktop_success(self):
         with self.assertRaises(ValueError):
-            SMOKE.validate_replies("solidcraft-cli 0.3.0\n")
+            SMOKE.validate_replies("orbe-cli 0.3.0\n")
         with self.assertRaises(ValueError):
             SMOKE.validate_replies(output(healthy_replies()[:1]))
 

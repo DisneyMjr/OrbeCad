@@ -6,9 +6,9 @@ use crate::canvas::{anchor, blend_grow_dir};
 use crate::dialogs::Kind;
 use crate::scenario::Harness;
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_engine::Sel;
+use orbe_engine::geom::prelude::*;
 
 /// A 40 x 30 x 20 block with a 20 x 30 x 10 step on its left half: the edge along y at x 20,
 /// z 20 is inside (concave); the block's right top edge (x 40, z 20) and the step's top right
@@ -128,7 +128,7 @@ fn chamfer_arrow_runs_along_the_up_face_of_its_edge() {
 /// The value of the open fillet or chamfer window.
 fn value(h: &Harness) -> f64 {
     let Some(Kind::Fillet { radius, .. }) = h.app.dialog.as_ref().map(|d| &d.kind) else { panic!("a fillet window") };
-    h.app.session.doc.eval(radius, solidcraft_engine::doc::expr::Kind::Length).unwrap()
+    h.app.session.doc.eval(radius, orbe_engine::doc::expr::Kind::Length).unwrap()
 }
 
 /// On an inside edge (and on an outside one, a mixed chain's first edge either way), the arrow

@@ -522,7 +522,7 @@ impl GeneralTolerance {
             }
             Self::ByRange { ranges, .. } => {
                 let end_mm = scale(unit);
-                let within = |size: f64, up: f64| end_mm.is_some_and(|scale| size <= up * scale + solidcraft_geom::EPS);
+                let within = |size: f64, up: f64| end_mm.is_some_and(|scale| size <= up * scale + orbe_geom::EPS);
                 size_mm.and_then(|size| ranges.iter().find(|row| row.up_to.is_none_or(|up| within(size, up))).map(|row| row.deviation))
             }
             _ => None,

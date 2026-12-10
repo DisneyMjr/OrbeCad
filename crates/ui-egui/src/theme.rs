@@ -1,4 +1,4 @@
-//! The theme system's glue on the token contract (`solidcraft_theme`): a theme file applied for its base with its icon
+//! The theme system's glue on the token contract (`orbe_theme`): a theme file applied for its base with its icon
 //! palette, its per-tab surfaces resolved, faded and published each frame, the blur it offers, and the 3D view's
 //! colours preference. Theme files themselves are `theme_files`, their options `theme_options`.
 
@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use egui::Color32;
 use serde::{Deserialize, Serialize};
-use solidcraft_theme::{AccentRamp, Custom, Environment, Fade, PublishedTab, Surfaces, TabAccent, Tokens, set_custom, set_published};
+use orbe_theme::{AccentRamp, Custom, Environment, Fade, PublishedTab, Surfaces, TabAccent, Tokens, set_custom, set_published};
 
 #[derive(Clone)]
 struct PreparedTheme {
@@ -185,8 +185,8 @@ pub struct FilePalette {
     pub icons: Option<crate::icon_svg::Palette>,
 }
 
-/// Apply a theme file's palettes ([`solidcraft_theme::set_custom`] and the icon renderer's), or the built-in ones (`None`). Returns
-/// whether that changed anything (the visuals follow on the next [`solidcraft_theme::apply`]). The app applies a theme
+/// Apply a theme file's palettes ([`orbe_theme::set_custom`] and the icon renderer's), or the built-in ones (`None`). Returns
+/// whether that changed anything (the visuals follow on the next [`orbe_theme::apply`]). The app applies a theme
 /// through this only: `set_custom` alone would keep the previous theme's icon colours.
 pub fn set_file_palette(file: Option<FilePalette>) -> bool {
     let tokens = set_custom(file.map(|f| Custom { dark: f.dark, tokens: f.tokens }));
@@ -200,11 +200,11 @@ thread_local! {
     static FILE_ICONS: std::cell::Cell<Option<(bool, crate::icon_svg::Palette)>> = const { std::cell::Cell::new(None) };
 }
 
-pub use solidcraft_theme::parse_accent;
+pub use orbe_theme::parse_accent;
 
 /// Use `accent` over the theme's own (`None`: the theme's) in the tokens and the icons' base ramp; returns whether that changed anything.
 pub fn set_accent(accent: Option<Color32>) -> bool {
-    let tokens = solidcraft_theme::set_accent(accent);
+    let tokens = orbe_theme::set_accent(accent);
     let icons = apply_icon_palette();
     tokens | icons
 }
@@ -213,13 +213,13 @@ pub fn set_accent(accent: Option<Color32>) -> bool {
 fn accent_icon_palette(file: Option<(bool, crate::icon_svg::Palette)>, accent: Option<Color32>) -> Option<(bool, crate::icon_svg::Palette)> {
     let Some(accent) = accent.map(Color32::to_opaque) else { return file };
     let rgb = |c: Color32| [c.r(), c.g(), c.b()];
-    let (dark, mut palette) = file.unwrap_or((solidcraft_theme::is_dark(), Default::default()));
+    let (dark, mut palette) = file.unwrap_or((orbe_theme::is_dark(), Default::default()));
     palette.accents[0] = Some([rgb(accent.lerp_to_gamma(Color32::WHITE, 0.15)), rgb(accent), rgb(accent.lerp_to_gamma(Color32::BLACK, 0.25))]);
     Some((dark, palette))
 }
 
 fn apply_icon_palette() -> bool {
-    crate::icon_svg::set_theme_palette(accent_icon_palette(FILE_ICONS.get(), solidcraft_theme::accent()))
+    crate::icon_svg::set_theme_palette(accent_icon_palette(FILE_ICONS.get(), orbe_theme::accent()))
 }
 
 /// Isolated tests draw with a theme file's palettes, restored even when an assertion fails.
@@ -233,10 +233,10 @@ pub(crate) fn scoped_file(file: &crate::theme_files::ThemeFile) -> impl Drop {
             crate::icon_svg::set_theme_palette(self.1);
         }
     }
-    let restore = Restore(solidcraft_theme::custom(), crate::icon_svg::theme_palette_state());
+    let restore = Restore(orbe_theme::custom(), crate::icon_svg::theme_palette_state());
     let values = BTreeMap::new();
     let tokens = crate::theme_files::resolve_with(file, &values);
-    set_file_palette(Some(FilePalette { dark: solidcraft_theme::is_dark(), tokens, icons: crate::theme_files::resolve_icon_palette(file, &values) }));
+    set_file_palette(Some(FilePalette { dark: orbe_theme::is_dark(), tokens, icons: crate::theme_files::resolve_icon_palette(file, &values) }));
     restore
 }
 
@@ -306,7 +306,7 @@ impl ViewportTheme {
         }
     }
 
-    /// The view's own dark or light, or `None` to draw it as the window ([`solidcraft_theme::set_viewport_dark`]).
+    /// The view's own dark or light, or `None` to draw it as the window ([`orbe_theme::set_viewport_dark`]).
     pub fn dark(self) -> Option<bool> {
         match self {
             ViewportTheme::Theme => None,
@@ -316,7 +316,7 @@ impl ViewportTheme {
     }
 }
 
-/// From saved preferences: an unknown value is Theme, as [`solidcraft_theme::ColorVision`]'s is Off.
+/// From saved preferences: an unknown value is Theme, as [`orbe_theme::ColorVision`]'s is Off.
 impl<'de> Deserialize<'de> for ViewportTheme {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let v = serde_json::Value::deserialize(d)?;
@@ -334,7 +334,7 @@ mod tests {
     use std::cell::Cell;
 
     use super::*;
-    use solidcraft_theme::{ColorVision, apply, composite, contrast_ratio, set_dark, set_viewport_background, set_viewport_dark, set_vision};
+    use orbe_theme::{ColorVision, apply, composite, contrast_ratio, set_dark, set_viewport_background, set_viewport_dark, set_vision};
 
     fn tabs_state(base: &str, overrides: BTreeMap<String, crate::theme_files::OptionValue>) -> TabThemeState {
         let file = crate::test_support::tab_fixture(base);
@@ -494,7 +494,7 @@ mod tests {
         assert_eq!(publish().0.tokens.axis_x, before.with_vision(true, ColorVision::Tritan).axis_x);
         set_viewport_dark(Some(false));
         assert_eq!(publish().0.tokens.viewport_top, Tokens::light().viewport_top);
-        set_viewport_background(Some(solidcraft_theme::ViewBackground::flat([3, 7, 11])));
+        set_viewport_background(Some(orbe_theme::ViewBackground::flat([3, 7, 11])));
         assert_eq!(publish().0.tokens.viewport_top, Color32::from_rgb(3, 7, 11));
         set_viewport_background(None);
         set_viewport_dark(None);
@@ -515,7 +515,7 @@ mod tests {
             let mut out = ctx.run_ui(egui::RawInput { time: Some(time), ..Default::default() }, |ui| {
                 publish_tab("SKETCH", false, false, ui.ctx());
                 let t = Tokens::get();
-                solidcraft_viewport_egui::paint_background(ui.painter(), ui.max_rect(), t.viewport_top, t.viewport_middle, t.viewport_bottom);
+                orbe_viewport_egui::paint_background(ui.painter(), ui.max_rect(), t.viewport_top, t.viewport_middle, t.viewport_bottom);
             });
             let colors: Vec<_> = out
                 .shapes
@@ -610,7 +610,7 @@ mod tests {
             prepare(&file, Some(true));
             apply(&ctx);
             let before = ctx.global_style().visuals.clone();
-            let base_custom = solidcraft_theme::custom();
+            let base_custom = orbe_theme::custom();
             publish("MODEL", 0.0);
             assert_eq!(ctx.global_style().visuals, before);
             publish("SKETCH", 1.0);
@@ -627,7 +627,7 @@ mod tests {
             assert_eq!(ctx.global_style().visuals, animated);
 
             assert!(!prepare(&file, Some(false)), "toggling surfaces does not change the base Custom tokens");
-            assert_eq!(solidcraft_theme::custom(), base_custom);
+            assert_eq!(orbe_theme::custom(), base_custom);
             // Deliberately omit apply(): a full restyle would conceal stale animated fills.
             publish("SKETCH", 1.13);
             assert_eq!(ctx.global_style().visuals, before, "turning surfaces off must restore both base fills");
@@ -639,7 +639,7 @@ mod tests {
             plain.tabs.clear();
             plain.options.clear();
             assert!(!prepare(&plain, None), "a no-option theme can retain the exact same base tokens");
-            assert_eq!(solidcraft_theme::custom(), base_custom);
+            assert_eq!(orbe_theme::custom(), base_custom);
             publish("SKETCH", 2.1);
             assert_eq!(ctx.global_style().visuals, before, "restoring a no-option theme must release the surface fills");
         }

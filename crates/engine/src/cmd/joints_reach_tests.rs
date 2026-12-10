@@ -2,8 +2,8 @@
 //! out of reach, limits, and a four-bar reached through its rocker.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 
 use super::tests::{cube_ring, four_bar, meet, occ, part, pin, place, run};
 use crate::Session;
@@ -128,14 +128,14 @@ fn out_of_reach_the_arm_points_at_the_target() {
 /// A drag's frames settle where the full reach does, without working out what stopped it.
 #[test]
 fn drag_frames_settle_where_the_reach_does_and_leave_out_the_report() {
-    use solidcraft_doc::joints::{Reach, reach as full, reach_frame};
+    use orbe_doc::joints::{Reach, reach as full, reach_frame};
     let mut s = arm(false, 10.0);
     run(&mut s, "joint.limits", json!({"joint": "Elbow", "min": -30, "max": 30}));
     let st = s.model.state();
     let r = Reach { occurrence: occ(&s, "Fore"), point: Vec3::new(100.0, 0.0, 0.0), to: Vec3::new(50.0, 50.0, 0.0), axis: None, joints: None };
     let told = full(&s.doc, &st, &r).unwrap();
     assert!(!told.limits.is_empty(), "{told:?}");
-    let mut carry = solidcraft_doc::joints::FrameCarry::default();
+    let mut carry = orbe_doc::joints::FrameCarry::default();
     let frame = reach_frame(&s.doc, &st, &r, &mut carry).unwrap();
     assert!(frame.limits.is_empty() && frame.stopped_by_loop.is_none(), "{frame:?}");
     let mut pose = (*s.doc).clone();
@@ -143,7 +143,7 @@ fn drag_frames_settle_where_the_reach_does_and_leave_out_the_report() {
         super::reach_preview(&mut pose, &st, &r, &mut carry).unwrap();
     }
     let angle =
-        |doc: &solidcraft_doc::Document, joint: &str| doc.assembly.joints.iter().find(|j| j.name == joint).map_or(0.0, |j| j.values[0]).to_degrees();
+        |doc: &orbe_doc::Document, joint: &str| doc.assembly.joints.iter().find(|j| j.name == joint).map_or(0.0, |j| j.values[0]).to_degrees();
     let elbow = angle(&pose, "Elbow");
     assert!((elbow - 30.0).abs() < 1e-3, "{elbow}");
     // The whole pose, not the elbow alone: the frames end where the full reach puts the arm.
@@ -175,7 +175,7 @@ fn hinge() -> Session {
 /// then jumped.
 #[test]
 fn a_hinge_follows_a_pointer_far_from_its_axis_frame_by_frame() {
-    use solidcraft_doc::joints::{FrameCarry, Reach, reach as full};
+    use orbe_doc::joints::{FrameCarry, Reach, reach as full};
     let s = hinge();
     let st = s.model.state();
     let upper = occ(&s, "Upper");
@@ -186,7 +186,7 @@ fn a_hinge_follows_a_pointer_far_from_its_axis_frame_by_frame() {
         axis: None,
         joints: None,
     };
-    let angle = |doc: &solidcraft_doc::Document| doc.assembly.joints.iter().find(|j| j.name == "Shoulder").map_or(0.0, |j| j.values[0]).to_degrees();
+    let angle = |doc: &orbe_doc::Document| doc.assembly.joints.iter().find(|j| j.name == "Shoulder").map_or(0.0, |j| j.values[0]).to_degrees();
     let mut pose = (*s.doc).clone();
     let mut carry = FrameCarry::default();
     let (mut worst, mut before) = (0.0f64, pose.clone());
@@ -211,7 +211,7 @@ fn a_hinge_follows_a_pointer_far_from_its_axis_frame_by_frame() {
 /// not held there and left no room, which cut every later step of both to nothing.
 #[test]
 fn a_frame_cut_at_a_limit_ends_on_it_and_the_other_values_go_on() {
-    use solidcraft_doc::joints::{FrameCarry, Reach};
+    use orbe_doc::joints::{FrameCarry, Reach};
     let mut s = Session::default();
     part(&mut s, "Base", [-1.0, -1.0, -1.0]);
     part(&mut s, "Cross", [-1.0, -1.0, 2.0]);
@@ -223,11 +223,11 @@ fn a_frame_cut_at_a_limit_ends_on_it_and_the_other_values_go_on() {
     run(&mut s, "joint.limits", json!({"joint": "X", "min": 0, "max": 300}));
     let st = s.model.state();
     let table = occ(&s, "Table");
-    let value = |doc: &solidcraft_doc::Document, joint: &str| doc.assembly.joints.iter().find(|j| j.name == joint).map_or(f64::NAN, |j| j.values[0]);
+    let value = |doc: &orbe_doc::Document, joint: &str| doc.assembly.joints.iter().find(|j| j.name == joint).map_or(f64::NAN, |j| j.values[0]);
     // Which way along X the slider's value falls toward its limit at 0: the way a reach to +10
     // could not go.
     let probe = Reach { occurrence: table, point: Vec3::ZERO, to: Vec3::new(10.0, 0.0, 0.0), axis: None, joints: None };
-    let rose = solidcraft_doc::joints::reach(&s.doc, &st, &probe).is_ok_and(|told| told.values.values().any(|q| q.first().is_some_and(|v| *v > 5.0)));
+    let rose = orbe_doc::joints::reach(&s.doc, &st, &probe).is_ok_and(|told| told.values.values().any(|q| q.first().is_some_and(|v| *v > 5.0)));
     let toward_zero = if rose { -1.0 } else { 1.0 };
     let (mut short, mut frozen) = (Vec::new(), Vec::new());
     for k in 0..200u32 {
@@ -305,9 +305,9 @@ fn a_reach_held_at_a_limit_settles_quickly() {
     let at = Vec3::new(-36.672, -2.706, 14.855);
     for k in [1.0, 2.0] {
         let to = Vec3::new(at.x, at.y + 2.0 * k, at.z + 1.5 * k);
-        let ask = solidcraft_doc::joints::Reach { occurrence: plate, point: at, to, axis: None, joints: None };
+        let ask = orbe_doc::joints::Reach { occurrence: plate, point: at, to, axis: None, joints: None };
         let st = s.model.state();
-        let first = solidcraft_doc::joints::reach(&s.doc, &st, &ask).unwrap_or_default();
+        let first = orbe_doc::joints::reach(&s.doc, &st, &ask).unwrap_or_default();
         // A tenth of the 200 000 placements one solve may spend; the crawl spent all of them.
         assert!(first.work < 20_000, "frame {k}: {} placements", first.work);
         let r = run(&mut s, "joint.reach", json!({"occurrence": "H4", "at": pt(at), "point": pt(to)}));
@@ -550,17 +550,17 @@ fn reach_preserves_full_diagnostics_without_repeating_dof_analysis() {
         assert_eq!(super::solve_counts::take().1, usize::from(!quiet));
         assert_eq!(r["reached"], angle != 100.0, "{r}");
         assert_eq!(r["stopped_by_loop"].is_object(), angle == 100.0, "{r}");
-        let expected = super::sol_json(&solidcraft_doc::joints::solve(&s.doc, &s.model.state()), &json!({"quiet":quiet}));
+        let expected = super::sol_json(&orbe_doc::joints::solve(&s.doc, &s.model.state()), &json!({"quiet":quiet}));
         for key in ["dof", "fixed", "errors", "conflicts"] {
             assert_eq!(r.get(key), expected.get(key), "{key}: {r}");
         }
         let listed = run(&mut s, "joint.list", json!({}));
-        let full = super::sol_json(&solidcraft_doc::joints::solve(&s.doc, &s.model.state()), &json!({}));
+        let full = super::sol_json(&orbe_doc::joints::solve(&s.doc, &s.model.state()), &json!({}));
         assert_eq!(listed["dof"], full["dof"]);
     }
     for command in ["edit.undo", "edit.redo"] {
         run(&mut s, command, json!({}));
-        let full = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+        let full = orbe_doc::joints::solve(&s.doc, &s.model.state());
         assert!(full.conflicts.is_empty() && full.errors.is_empty());
         for part in ["Crank", "Coupler", "Rocker"] {
             assert_eq!(full.dof.get(&occ(&s, part)), Some(&1), "{command}: {part}");
@@ -589,11 +589,11 @@ fn reach_frames_solve_once_and_skip_body_name_pinning() {
         assert_eq!(super::solve_counts::take(), (1, 0), "the refresh keeps the reach's solve");
         assert_eq!(s.body_name_passes, passes, "nothing new to pin");
         // The kept solve is the one a fresh solve gives.
-        let full = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+        let full = orbe_doc::joints::solve(&s.doc, &s.model.state());
         let mut next = (*s.doc).clone();
         next.apply_joint_solution(&full);
         for part in ["Crank", "Coupler", "Rocker"] {
-            let at = |d: &solidcraft_doc::Document| solidcraft_doc::apply_point(&solidcraft_doc::joints::occurrence_world(d, occ(&s, part)), q0);
+            let at = |d: &orbe_doc::Document| orbe_doc::apply_point(&orbe_doc::joints::occurrence_world(d, occ(&s, part)), q0);
             assert!(at(&s.doc).dist(at(&next)) < 1e-9, "{angle}°: {part} is where a new solve puts it");
         }
     }
@@ -616,14 +616,14 @@ fn a_drag_frame_past_a_limit_on_a_closed_loop_ends_on_the_limit() {
     let o4 = Vec3::new(45.0, 0.0, 0.0);
     let start = q0.y.atan2(q0.x - 45.0);
     let rocker = occ(&s, "Rocker");
-    let local = solidcraft_doc::apply_point(&solidcraft_doc::mat_inverse(&solidcraft_doc::joints::occurrence_world(&s.doc, rocker)).unwrap(), q0);
+    let local = orbe_doc::apply_point(&orbe_doc::mat_inverse(&orbe_doc::joints::occurrence_world(&s.doc, rocker)).unwrap(), q0);
     let st = s.model.state();
     let mut pose = (*s.doc).clone();
-    let mut carry = solidcraft_doc::joints::FrameCarry::default();
+    let mut carry = orbe_doc::joints::FrameCarry::default();
     for angle in [-6.0_f64, -40.0, -40.0] {
         let a = start + angle.to_radians();
         let to = o4 + Vec3::new(40.0 * a.cos(), 40.0 * a.sin(), 0.0);
-        let r = solidcraft_doc::joints::Reach { occurrence: rocker, point: local, to, axis: None, joints: None };
+        let r = orbe_doc::joints::Reach { occurrence: rocker, point: local, to, axis: None, joints: None };
         assert!(super::reach_preview(&mut pose, &st, &r, &mut carry).is_ok());
     }
     let value = pose.assembly.joints.iter().find(|j| j.name == "Rocker").map_or(0.0, |j| j.values[0]).to_degrees();
@@ -640,15 +640,15 @@ fn a_reach_from_the_last_frames_start_ends_where_the_frames_showed() {
     let start = q0.y.atan2(q0.x - 45.0);
     let design = s.doc.clone();
     let rocker = occ(&s, "Rocker");
-    let local = solidcraft_doc::apply_point(&solidcraft_doc::mat_inverse(&solidcraft_doc::joints::occurrence_world(&s.doc, rocker)).unwrap(), q0);
+    let local = orbe_doc::apply_point(&orbe_doc::mat_inverse(&orbe_doc::joints::occurrence_world(&s.doc, rocker)).unwrap(), q0);
     let mut pose = (*s.doc).clone();
-    let mut carry = solidcraft_doc::joints::FrameCarry::default();
+    let mut carry = orbe_doc::joints::FrameCarry::default();
     let mut last = None;
     for angle in [-6.0_f64, -12.0, -18.0] {
         let a = start + angle.to_radians();
         let to = o4 + Vec3::new(40.0 * a.cos(), 40.0 * a.sin(), 0.0);
         let before = pose.assembly.joints.iter().map(|j| (j.id, j.values.clone())).collect();
-        let r = solidcraft_doc::joints::Reach { occurrence: rocker, point: local, to, axis: None, joints: None };
+        let r = orbe_doc::joints::Reach { occurrence: rocker, point: local, to, axis: None, joints: None };
         assert!(super::reach_preview(&mut pose, &s.model.state(), &r, &mut carry).is_ok());
         last = Some((before, to));
     }
@@ -661,7 +661,7 @@ fn a_reach_from_the_last_frames_start_ends_where_the_frames_showed() {
     assert_eq!((&r["reached"], &r["moved"]), (&json!(true), &json!(true)), "{r}");
     assert_eq!(s.undo.len(), steps + 1);
     for part in ["Crank", "Coupler", "Rocker"] {
-        let at = |d: &solidcraft_doc::Document| solidcraft_doc::apply_point(&solidcraft_doc::joints::occurrence_world(d, occ(&s, part)), q0);
+        let at = |d: &orbe_doc::Document| orbe_doc::apply_point(&orbe_doc::joints::occurrence_world(d, occ(&s, part)), q0);
         assert!(at(&s.doc).dist(at(&pose)) < 1e-6, "{part}: {:?} vs the frame's {:?}", at(&s.doc), at(&pose));
     }
     for j in &s.doc.assembly.joints {
@@ -688,7 +688,7 @@ fn quarter_turn_reaches_keep_the_four_bar_closed_and_diagnostics_current() {
         assert!(place(&s, "Coupler", q0).dist(rocker) < 1e-6, "{r}");
         assert!(place(&s, "Coupler", p0).dist(point) < 1e-5, "{r}");
         assert_eq!(place(&s, "Ground", Vec3::ZERO), ground);
-        let full = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+        let full = orbe_doc::joints::solve(&s.doc, &s.model.state());
         assert!(full.errors.is_empty() && full.conflicts.is_empty(), "{full:?}");
         for part in ["Crank", "Coupler", "Rocker"] {
             assert_eq!(full.dof.get(&occ(&s, part)), Some(&1));
@@ -700,7 +700,7 @@ fn quarter_turn_reaches_keep_the_four_bar_closed_and_diagnostics_current() {
     for (command, point) in [("edit.undo", Vec3::new(20.0, 0.0, 0.0)), ("edit.redo", p0)] {
         run(&mut s, command, json!({}));
         assert!(place(&s, "Crank", p0).dist(point) < 1e-5, "{command}");
-        let full = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+        let full = orbe_doc::joints::solve(&s.doc, &s.model.state());
         assert!(full.errors.is_empty() && full.conflicts.is_empty(), "{command}: {full:?}");
         for part in ["Crank", "Coupler", "Rocker"] {
             assert_eq!(full.dof.get(&occ(&s, part)), Some(&1));

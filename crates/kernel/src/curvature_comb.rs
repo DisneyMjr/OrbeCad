@@ -9,9 +9,9 @@
 //! curvature in the line's direction times the surface normal, `κₙ n` with
 //! `κₙ = n · S_tt / |S_t|²` (the second fundamental form over the first, in that direction).
 
-use solidcore_record::Vec3;
-use solidcraft_geom::brep::eval::{CurveEval, SurfaceEval};
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::brep::eval::{CurveEval, SurfaceEval};
+use orbe_geom::prelude::*;
 
 use crate::body::Body;
 use crate::iso::IsoLine;
@@ -114,7 +114,7 @@ pub fn edge_middle(body: &Body, edge: usize) -> Result<Option<Vec3>> {
 /// Edge `edge`'s curve, and its nearest of [`PICK_SAMPLES`] + 1 even samples to `at` (how far, and
 /// which). `None` for a periodic face's own seam, a degenerate edge (a pole), or a curve that does
 /// not evaluate.
-fn coarse_near(edge: &solidcore_record::brep::Edge, at: Vec3) -> Option<(CurveEval, f64, usize)> {
+fn coarse_near(edge: &orbecore_record::brep::Edge, at: Vec3) -> Option<(CurveEval, f64, usize)> {
     let seam = edge.uses.len() >= 2 && edge.uses.iter().all(|u| edge.uses.first().is_some_and(|f| f.face == u.face));
     let curve = CurveEval::new(edge.parameters()).ok()?;
     let [t0, t1] = edge.interval;

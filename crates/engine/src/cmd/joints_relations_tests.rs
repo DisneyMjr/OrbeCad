@@ -3,8 +3,8 @@
 //! parts are, and they keep holding as the parts change size.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 
 use super::tests::{occ, place, run};
 use crate::Session;
@@ -200,7 +200,7 @@ fn relations_that_disagree_are_reported_not_forced() {
     assert!(p.is_finite(), "{p:?}");
     // Saved and read back, the relations are the same.
     let saved = serde_json::to_string(&s.doc.assembly.joints).unwrap_or_default();
-    let back: Vec<solidcraft_doc::joints::Joint> = serde_json::from_str(&saved).unwrap_or_default();
+    let back: Vec<orbe_doc::joints::Joint> = serde_json::from_str(&saved).unwrap_or_default();
     assert_eq!(back, s.doc.assembly.joints);
     assert!(saved.contains("\"point_on_plane\"") && saved.contains("\"point_on_line\""), "{saved}");
 }
@@ -242,8 +242,8 @@ fn a_panel_full_of_parts_placed_by_relations_stays_solved() {
             let origin = |n: &str| s.doc.assembly.origins.iter().find(|o| o.name == n).map(|o| o.origin.clone());
             let (Some(a), Some(b)) = (origin(a), origin(&format!("{c}{b}"))) else { panic!("origins") };
             let id = s.doc.assembly.joints.iter().map(|j| j.id).max().unwrap_or(0) + 1;
-            let kind = solidcraft_doc::joints::JointKind::parse(kind).unwrap_or(solidcraft_doc::joints::JointKind::Rigid);
-            let mut j = solidcraft_doc::joints::Joint {
+            let kind = orbe_doc::joints::JointKind::parse(kind).unwrap_or(orbe_doc::joints::JointKind::Rigid);
+            let mut j = orbe_doc::joints::Joint {
                 id,
                 name: format!("R{id}"),
                 kind,
@@ -263,7 +263,7 @@ fn a_panel_full_of_parts_placed_by_relations_stays_solved() {
                 constraint: None,
                 dynamics: Vec::new(),
             };
-            if let Some(q) = solidcraft_doc::joints::relation_values(&s.doc, &s.model.state(), &j) {
+            if let Some(q) = orbe_doc::joints::relation_values(&s.doc, &s.model.state(), &j) {
                 j.values = q;
             }
             s.doc_mut().assembly.joints.push(j);
@@ -429,9 +429,9 @@ fn mate_flush_and_distance_place_a_part_and_follow_the_panel() {
     let inspect = run(&mut s, "joint.inspect", json!({"joint": "Flush1"}));
     assert_eq!(inspect["joints"][0]["constraint"], "flush", "{inspect}");
     // Saved and reopened, the rules stay; a joint made as a joint has none.
-    let back = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let back = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let rules: Vec<_> = back.assembly.joints.iter().map(|j| j.constraint).collect();
-    use solidcraft_doc::joints::Constraint;
+    use orbe_doc::joints::Constraint;
     assert_eq!(rules, [Some(Constraint::Mate), Some(Constraint::Flush), Some(Constraint::Distance)]);
     relation(&mut s, "parallel", "Top", "Bottom", json!({}));
     assert!(!s.doc.to_json().contains("\"constraint\":null"));
@@ -570,13 +570,13 @@ fn a_round_face_given_as_a_face_is_its_axis_where_the_rule_needs_one() {
     // Each side keeps the face the roundness check saw, as a round origin.
     let st = s.model.state();
     let wall =
-        |s: &Session, part: &str, p: Vec3| solidcraft_doc::joints::face_name_at(&s.doc, &st, s.doc.find_component(part).unwrap(), p, false).unwrap();
+        |s: &Session, part: &str, p: Vec3| orbe_doc::joints::face_name_at(&s.doc, &st, s.doc.find_component(part).unwrap(), p, false).unwrap();
     let (shaft_name, collar_name) = (wall(&s, "Shaft", Vec3::new(5.0, 0.0, 10.0)), wall(&s, "Collar", Vec3::new(55.0, 10.0, 35.0)));
     let j = s.doc.assembly.joints.first().unwrap();
     let kept: Vec<_> = [&j.a, &j.b]
         .iter()
         .map(|o| match &o.snap {
-            solidcraft_doc::joints::Snap::CircleCenter { face, .. } => face.clone(),
+            orbe_doc::joints::Snap::CircleCenter { face, .. } => face.clone(),
             other => panic!("a round origin, not {other:?}"),
         })
         .collect();
@@ -606,8 +606,8 @@ fn a_round_face_given_as_a_face_is_its_axis_where_the_rule_needs_one() {
     assert!(s.doc.assembly.joints.is_empty());
     let r = constrain(&mut s, "parallel", top, collar_wall, json!({}));
     assert!(clean(&r), "{r}");
-    assert_eq!(s.doc.assembly.joints.first().map(|j| j.kind), Some(solidcraft_doc::joints::JointKind::Parallel), "{r}");
-    assert!(matches!(s.doc.assembly.joints.first().map(|j| &j.b.snap), Some(solidcraft_doc::joints::Snap::CircleCenter { .. })), "{r}");
+    assert_eq!(s.doc.assembly.joints.first().map(|j| j.kind), Some(orbe_doc::joints::JointKind::Parallel), "{r}");
+    assert!(matches!(s.doc.assembly.joints.first().map(|j| &j.b.snap), Some(orbe_doc::joints::Snap::CircleCenter { .. })), "{r}");
 }
 
 /// The rules' remaining freedoms: parallel 4, perpendicular and angle 5, point on axis 4, tangent
@@ -688,7 +688,7 @@ fn a_rule_with_the_wrong_references_is_refused() {
         json!({}),
     );
     assert!(clean(&r), "{r}");
-    assert_eq!(s.doc.assembly.joints.first().and_then(|j| j.constraint), Some(solidcraft_doc::joints::Constraint::Parallel));
+    assert_eq!(s.doc.assembly.joints.first().and_then(|j| j.constraint), Some(orbe_doc::joints::Constraint::Parallel));
 }
 
 /// A roller tangent on the panel keeps resting on it as its radius changes, and a gap edited in as
@@ -711,7 +711,7 @@ fn a_constraint_edited_to_another_joint_type_is_a_plain_joint() {
     assert_eq!(names, ["Tangent1", "Parallel1"]);
     run(&mut s, "joint.edit", json!({"joint": "Tangent1", "type": "revolute"}));
     let j = s.doc.assembly.joints.iter().find(|j| j.name == "Tangent1").cloned().unwrap();
-    assert_eq!((j.kind, j.constraint, j.exprs.offset.clone()), (solidcraft_doc::joints::JointKind::Revolute, None, None));
+    assert_eq!((j.kind, j.constraint, j.exprs.offset.clone()), (orbe_doc::joints::JointKind::Revolute, None, None));
     let list = run(&mut s, "joint.list", json!({}));
     let listed = list["joints"].as_array().and_then(|js| js.iter().find(|x| x["name"] == "Tangent1")).cloned().unwrap_or_default();
     assert!(listed.get("constraint").is_none(), "{listed}");
@@ -825,10 +825,10 @@ fn a_constraints_rule_changes_in_place() {
     edit_rule(&mut s, json!({"constraint": "Mate1", "offset": 0}));
     assert!(near_z(block_z(&s), (-10.0, 10.0)), "flush, 0: {:?}", block_z(&s));
     let j = s.doc.assembly.joints.iter().find(|j| j.name == "Mate1").unwrap();
-    use solidcraft_doc::joints::{Constraint, JointKind};
+    use orbe_doc::joints::{Constraint, JointKind};
     assert_eq!((j.kind, j.flip, j.constraint), (JointKind::Planar, true, Some(Constraint::Flush)));
     // Saved and reopened, the new rule stays.
-    let back = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let back = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(back.assembly.joints.iter().find(|j| j.name == "Mate1").and_then(|j| j.constraint), Some(Constraint::Flush));
     // Turned over again without a type: back to facing the top, 0 mm off it.
     edit_rule(&mut s, json!({"constraint": "Mate1", "flip": true}));
@@ -912,7 +912,7 @@ fn a_tangent_keeps_its_gap_through_an_edit() {
 /// keeps a tag, with the new rule; the same change through joint.edit makes it a plain joint.
 #[test]
 fn a_rule_change_keeps_the_tag_where_joint_edit_drops_it() {
-    use solidcraft_doc::joints::{Constraint, JointKind};
+    use orbe_doc::joints::{Constraint, JointKind};
     let mut s = plate_and_block();
     let r = edit_rule(&mut s, json!({"constraint": "Mate1", "type": "parallel"}));
     assert!(clean(&r), "{r}");

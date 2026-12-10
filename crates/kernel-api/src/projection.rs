@@ -1,11 +1,11 @@
 //! Planar projection ([`Projections`]): sketch curves carried from one plane onto another, edges
 //! of a body read exactly in a plane and classified into sketch geometry, and a projected
-//! outline's pieces tidied. The values are the record's (`solidcore_record::projection`), so the
+//! outline's pieces tidied. The values are the record's (`orbecore_record::projection`), so the
 //! application holds no kernel type.
 
-use solidcore_record::brep::{Brep, Curve};
-use solidcore_record::projection::{OutlinePiece, PlanarPiece, PlaneRelation, Projection};
-use solidcore_record::{Plane, Seg2, Vec2, Vec3};
+use orbecore_record::brep::{Brep, Curve};
+use orbecore_record::projection::{OutlinePiece, PlanarPiece, PlaneRelation, Projection};
+use orbecore_record::{Plane, Seg2, Vec2, Vec3};
 
 use crate::Backend;
 

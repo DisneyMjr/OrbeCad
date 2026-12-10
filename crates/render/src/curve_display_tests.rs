@@ -27,7 +27,7 @@ fn dense_error(s: &Seg2, plane: &Plane, v: &PixelCurveView, path: &SampledPath) 
 
 #[test]
 fn exact_arcs_ellipses_rational_and_looping_control_hulls_bound_pixels() {
-    let mut degree7 = [Vec2::ZERO; solidcore_record::MAX_BEZIER_CTRL];
+    let mut degree7 = [Vec2::ZERO; orbecore_record::MAX_BEZIER_CTRL];
     for (i, p) in degree7.iter_mut().enumerate() {
         *p = Vec2::new(i as f64 / 4.0 - 0.875, if i % 2 == 0 { -0.8 } else { 0.8 });
     }
@@ -139,7 +139,7 @@ fn reference_controls(segment: &Seg2, plane: &Plane) -> Option<(Vec<Vec<H>>, H)>
         Seg2::Line { a, b } => vec![vec![h(a, 1.0), h(b, 1.0)]],
         Seg2::Cubic { p0, p1, p2, p3 } => vec![vec![h(p0, 1.0), h(p1, 1.0), h(p2, 1.0), h(p3, 1.0)]],
         Seg2::Conic { a, apex, b, w } if w > 0.0 => vec![vec![h(a, 1.0), h(apex, w), h(b, 1.0)]],
-        Seg2::Bezier { n, p } if (1..=solidcore_record::MAX_BEZIER_DEGREE as u8).contains(&n) => {
+        Seg2::Bezier { n, p } if (1..=orbecore_record::MAX_BEZIER_DEGREE as u8).contains(&n) => {
             vec![p[..=n as usize].iter().map(|p| h(*p, 1.0)).collect()]
         }
         Seg2::Arc { center, radius, start, sweep }
@@ -323,7 +323,7 @@ fn same_path(a: &SampledPath, b: &SampledPath) -> bool {
 /// unclipped, with ample and with nearly spent budgets.
 #[test]
 fn samples_the_same_points_bit_for_bit_as_the_reference() {
-    let mut degree9 = [Vec2::ZERO; solidcore_record::MAX_BEZIER_CTRL];
+    let mut degree9 = [Vec2::ZERO; orbecore_record::MAX_BEZIER_CTRL];
     for (i, p) in degree9.iter_mut().enumerate().take(10) {
         let t = i as f64 / 9.0;
         *p = Vec2::new(t * 2.0 - 1.0, ((i % 3) as f64 - 1.0) * 0.8);
@@ -427,8 +427,8 @@ fn sampler_cost_against_the_reference() {
 
 // Silhouette extraction is another display-only approximation, tested here with
 // the other tessellated display paths rather than in a per-regression test file.
-fn silhouette_cylinder(split_vertices: bool) -> solidcraft_geom::Mesh {
-    let mut mesh = solidcraft_geom::Mesh::default();
+fn silhouette_cylinder(split_vertices: bool) -> orbe_geom::Mesh {
+    let mut mesh = orbe_geom::Mesh::default();
     const SLICES: usize = 32;
     for i in 0..SLICES {
         let angle = std::f64::consts::TAU * i as f64 / SLICES as f64;
@@ -457,7 +457,7 @@ fn silhouette_cylinder(split_vertices: bool) -> solidcraft_geom::Mesh {
     mesh
 }
 
-fn prepare_silhouettes(mesh: &solidcraft_geom::Mesh, max_edges: usize) -> crate::PreparedSilhouettes {
+fn prepare_silhouettes(mesh: &orbe_geom::Mesh, max_edges: usize) -> crate::PreparedSilhouettes {
     let mut builder = crate::SilhouetteBuilder::new(max_edges);
     let mut zero = 0;
     assert!(!builder.advance(mesh, &mut zero));
@@ -512,7 +512,7 @@ fn mesh_silhouettes_show_two_straight_cylinder_sides_and_follow_the_camera() {
 
 #[test]
 fn mesh_silhouettes_ignore_invalid_planar_and_nonmanifold_edges_under_a_budget() {
-    use solidcraft_geom::Mesh;
+    use orbe_geom::Mesh;
     let planar = Mesh {
         positions: vec![Vec3::ZERO, Vec3::X, Vec3::X + Vec3::Y, Vec3::Y, Vec3::new(f64::NAN, 0.0, 0.0)],
         triangles: vec![[0, 1, 2], [0, 2, 3], [0, 0, 1], [0, 1, 4], [0, 1, u32::MAX]],
@@ -536,8 +536,8 @@ fn mesh_silhouettes_ignore_invalid_planar_and_nonmanifold_edges_under_a_budget()
     assert!(prepared.candidates().is_empty());
 }
 
-fn silhouette_cone() -> solidcraft_geom::Mesh {
-    let mut mesh = solidcraft_geom::Mesh { positions: vec![Vec3::Z, -Vec3::Z], ..Default::default() };
+fn silhouette_cone() -> orbe_geom::Mesh {
+    let mut mesh = orbe_geom::Mesh { positions: vec![Vec3::Z, -Vec3::Z], ..Default::default() };
     const SLICES: u32 = 32;
     for i in 0..SLICES {
         let angle = std::f64::consts::TAU * f64::from(i) / f64::from(SLICES);
@@ -549,10 +549,10 @@ fn silhouette_cone() -> solidcraft_geom::Mesh {
     mesh
 }
 
-fn silhouette_sphere() -> solidcraft_geom::Mesh {
+fn silhouette_sphere() -> orbe_geom::Mesh {
     // The two poles each have one exact vertex; no near-zero-radius rings or
     // coincident pole triangles are needed to close this sphere.
-    let mut mesh = solidcraft_geom::Mesh { positions: vec![Vec3::Z, -Vec3::Z], ..Default::default() };
+    let mut mesh = orbe_geom::Mesh { positions: vec![Vec3::Z, -Vec3::Z], ..Default::default() };
     const LATITUDES: u32 = 12;
     const LONGITUDES: u32 = 24;
     let index = |latitude: u32, longitude: u32| 2 + (latitude - 1) * LONGITUDES + longitude % LONGITUDES;
@@ -575,8 +575,8 @@ fn silhouette_sphere() -> solidcraft_geom::Mesh {
     mesh
 }
 
-fn silhouette_torus() -> solidcraft_geom::Mesh {
-    let mut mesh = solidcraft_geom::Mesh::default();
+fn silhouette_torus() -> orbe_geom::Mesh {
+    let mut mesh = orbe_geom::Mesh::default();
     const MAJOR: u32 = 32;
     const MINOR: u32 = 16;
     let index = |u: u32, v: u32| (u % MAJOR) * MINOR + v % MINOR;
@@ -643,7 +643,7 @@ fn mesh_silhouettes_close_cone_sphere_and_torus_outlines_in_both_projections() {
 #[test]
 fn mesh_silhouettes_connect_sphere_poles_and_skip_degenerate_pole_triangles() {
     let mut sphere = silhouette_sphere();
-    let prepare = |mesh: &solidcraft_geom::Mesh| {
+    let prepare = |mesh: &orbe_geom::Mesh| {
         prepare_silhouettes(mesh, 10_000)
             .candidates()
             .iter()

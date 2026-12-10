@@ -1,11 +1,11 @@
 //! Mounting plate form. Geometry and validation stay in `frame.plate`.
 
 use serde_json::{Map, Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::frame::{PlateHoles, PlateShape};
-use solidcraft_engine::doc::{FeatureKind, PlaneRef};
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::Sel;
+use orbe_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::doc::frame::{PlateHoles, PlateShape};
+use orbe_engine::doc::{FeatureKind, PlaneRef};
+use orbe_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::dialogs::{Kind, shown_expr};
@@ -133,12 +133,12 @@ pub fn for_feature(
     app: &SolveApp,
     kind: &FeatureKind,
     component: u64,
-    frame: &solidcraft_engine::doc::Mat,
+    frame: &orbe_engine::doc::Mat,
 ) -> Option<(Kind, Vec<SelInput>, Map<String, Value>)> {
     let FeatureKind::FramePlate { plane, shape, holes, thickness, offset, x_offset, y_offset, angle, .. } = kind else { return None };
     let (_, mut inputs) = start(app, "frame.plate")?;
     let mut p = Plate::default();
-    let length = |e: &solidcraft_engine::doc::Expr| shown_expr(e, ValueKind::Length);
+    let length = |e: &orbe_engine::doc::Expr| shown_expr(e, ValueKind::Length);
     match shape {
         PlateShape::Rectangle { width, height } => {
             p.width = length(width);
@@ -175,7 +175,7 @@ pub fn for_feature(
     // its normal. (The anchor plane's origin is the foot of the plane from the origin, which can
     // lie off the face.)
     if let PlaneRef::Face { at, .. } = plane
-        && let Some(anchor) = solidcraft_engine::doc::face_anchor::plane_face_anchor(plane)
+        && let Some(anchor) = orbe_engine::doc::face_anchor::plane_face_anchor(plane)
     {
         let state = app.session.model.state();
         if let Some(body) = state.body(&anchor.target.body)
@@ -186,7 +186,7 @@ pub fn for_feature(
             let n = current.normal();
             let on_face = *at - n * (*at - current.origin).dot(n);
             let name = app.session.doc.world_body_name(&state, &body.name, anchor.component, &anchor.path);
-            input.items = vec![Sel::Face { body: name, index, point: solidcraft_engine::doc::apply_point(frame, on_face) }];
+            input.items = vec![Sel::Face { body: name, index, point: orbe_engine::doc::apply_point(frame, on_face) }];
         }
     }
     Some((Kind::FramePlate(p), inputs, Map::new()))

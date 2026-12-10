@@ -25,11 +25,11 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::geom::prelude::*;
 
-use solidcraft_engine::Sel;
+use orbe_engine::Sel;
 
 use super::{PlaceSource, Spec, circle, face_pick, rect};
 use crate::SolveApp;
@@ -60,7 +60,7 @@ type FacePlane = (Vec3, Vec3, [Vec3; 2]);
 
 thread_local! {
     /// The planes of the planar faces of the model state last asked about, found once per state.
-    static PLANES: RefCell<(Option<Arc<solidcraft_engine::doc::ModelState>>, Arc<Vec<FacePlane>>)> = RefCell::new((None, Arc::new(Vec::new())));
+    static PLANES: RefCell<(Option<Arc<orbe_engine::doc::ModelState>>, Arc<Vec<FacePlane>>)> = RefCell::new((None, Arc::new(Vec::new())));
 }
 
 /// The planes of the model's planar faces.
@@ -177,13 +177,13 @@ fn box_frame(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Vec3)> {
 }
 
 fn coil_reference_frame(app: &SolveApp, value: &Value) -> Option<(Vec3, Vec3)> {
-    use solidcraft_engine::doc::{AxisRef, construct};
+    use orbe_engine::doc::{AxisRef, construct};
     let s = &app.session;
-    let reference = solidcraft_engine::view::coil_axis_reference(s, value)?;
+    let reference = orbe_engine::view::coil_axis_reference(s, value)?;
     match &reference {
         AxisRef::Line { origin, .. } => {
             let origin = s.doc.eval_point(origin).ok()?;
-            let direction = serde_json::from_value::<solidcraft_engine::schema::AxisDir>(value.get("dir")?.clone()).ok()?;
+            let direction = serde_json::from_value::<orbe_engine::schema::AxisDir>(value.get("dir")?.clone()).ok()?;
             Some((origin, direction.0))
         }
         // A dialog pick of a placement's edge: the marker stands where a fresh pick of it would.
@@ -205,7 +205,7 @@ fn frame(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Vec3)> {
     let axis = || {
         d.extra
             .get("axis")
-            .and_then(|v| serde_json::from_value::<solidcraft_engine::schema::AxisDir>(v.get("dir").unwrap_or(v).clone()).ok())
+            .and_then(|v| serde_json::from_value::<orbe_engine::schema::AxisDir>(v.get("dir").unwrap_or(v).clone()).ok())
             .map(|a| a.0)
             .unwrap_or(Vec3::Z)
     };
@@ -304,7 +304,7 @@ fn move_to(app: &SolveApp, d: &mut Dialog, hits: &[Hit], _: usize) -> bool {
                 // Typed fields stand the box square to the world: on a curved face, the way out of
                 // it at the point; a tilted face or a curved one whose way out there is off the
                 // axes, which has no outline for it, does not take it.
-                let n = n.or_else(|| solidcraft_engine::doc::hole_direction_at(&crate::open_meshing::session_world(s), p, &[]).map(|d| -d));
+                let n = n.or_else(|| orbe_engine::doc::hole_direction_at(&crate::open_meshing::session_world(s), p, &[]).map(|d| -d));
                 if n.is_some_and(|n| !STANDS_ON.iter().any(|axis| square_to(n, *axis))) {
                     return false;
                 }

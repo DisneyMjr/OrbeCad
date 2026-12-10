@@ -73,7 +73,7 @@ not acknowledgement of GPU execution, compositor presentation or every visible p
 ## Native and browser execution
 
 Native Single, All and live CAD preparation workers use `kernel::kernel_thread`
-with an 8 MiB stack for Solidcore rc1. The admitted image executors consume the
+with an 8 MiB stack for Orbecore rc1. The admitted image executors consume the
 captured triangles; this worker policy adds no kernel calls to image execution.
 
 Each application installs one CPU host, shared by its documents. Native execution uses
@@ -136,8 +136,8 @@ Controls and phase messages use stable offline catalog IDs in English, Japanese,
 German and Korean; command IDs and scenario handles remain unchanged.
 
 ```sh
-solidcraft-cli render examples/render-studio.json --out product.png --width 800 --height 600
-solidcraft-cli render design.sc --setup Studio --out product.png --transparent
+orbe-cli render examples/render-studio.json --out product.png --width 800 --height 600
+orbe-cli render design.sc --setup Studio --out product.png --transparent
 ```
 
 The CLI follows preflight/start/native wait/export, with a default 120-second wait

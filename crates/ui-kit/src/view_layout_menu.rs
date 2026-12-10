@@ -5,8 +5,8 @@ use crate::app_bar::{TabMenuRow, TabStrip, layout_name, paint_layout_glyph, pain
 use crate::choice::{Segments, segmented};
 use crate::menu::{Menu, MenuItem};
 use egui::{Align2, Color32, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_text::tr_label;
+use orbe_theme::Tokens;
+use orbe_ui_text::tr_label;
 
 pub(crate) const WIDTH: f32 = 360.0;
 const GLYPH_BUTTON: egui::Vec2 = egui::Vec2::new(48.0, 38.0);
@@ -167,7 +167,7 @@ fn glyphs(ui: &mut Ui, strip: &TabStrip, present: bool) -> Option<String> {
                 row.id,
                 if current { t.accent } else { t.text_dim },
             );
-            solidcraft_ui_registry::publish_target(row.id, rect);
+            orbe_ui_registry::publish_target(row.id, rect);
             if response.backing_on_hover_text(label).clicked() {
                 chosen = Some(row.id.to_owned());
             }

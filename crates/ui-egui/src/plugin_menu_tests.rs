@@ -48,7 +48,7 @@ fn edit_form_prefills_values_picks_conditions_and_draws_field_errors() {
     checked_prefill(&h.app);
     let dialog = h.app.plugin_menu.dialog().unwrap();
     assert!(!dialog.preview, "opening a populated form runs no entry until Apply or an explicit Preview request");
-    assert_eq!(picks(&h)[0], vec![Sel::Edge { body: "gone".into(), index: 0, point: solidcore_record::Vec3::ZERO }]);
+    assert_eq!(picks(&h)[0], vec![Sel::Edge { body: "gone".into(), index: 0, point: orbecore_record::Vec3::ZERO }]);
     assert!(dialog.ready(&h.app).is_err());
     h.frames(2);
     assert_eq!(h.app.session.doc, before, "prefill and preview never commit");
@@ -109,7 +109,7 @@ fn prefilled_validation_runs_off_thread_and_discards_changed_inputs() {
     // A cancelled reply can arrive after inputs return to its original key. It must still
     // be discarded, rather than caching its cancellation as an error for the current inputs.
     let key = dialog.validation.lock().unwrap().cached.as_ref().unwrap().key.clone();
-    let progress = Arc::new(solidcraft_engine::doc::progress::Progress::default());
+    let progress = Arc::new(orbe_engine::doc::progress::Progress::default());
     progress.cancel();
     let (reply, received) = std::sync::mpsc::channel();
     reply.send(validation_failed()).unwrap();
@@ -200,17 +200,17 @@ fn validation_worker_disconnect_retries_and_field_errors_stay_cached() {
     assert_eq!(dialog.field_errors(&h.app)["params"], h.app.tr("ui.plugin_start_failed"));
     checked_prefill(&h.app);
     assert!(!dialog.field_errors(&h.app).contains_key("params"), "a stopped worker must be retryable without editing inputs");
-    let errors = [("edges".into(), solidcraft_engine::schema::plugin::FormFieldError::MissingPick)].into();
+    let errors = [("edges".into(), orbe_engine::schema::plugin::FormFieldError::MissingPick)].into();
     dialog.validation.lock().unwrap().cached = Some(CachedValidation { key, errors });
     assert!(dialog.field_errors(&h.app).contains_key("edges"));
     assert!(dialog.validation.lock().unwrap().running.is_none(), "actual field errors stay cached");
 }
 
 fn deliver_form_reply(app: &mut SolveApp, value: Value) {
-    let (request, reply) = solidcraft_control::ControlRequest::new("engine.execute", json!({}));
+    let (request, reply) = orbe_control::ControlRequest::new("engine.execute", json!({}));
     request.reply.send(value).unwrap();
     let source_guard =
-        solidcraft_engine::schema::plugin::FormGuard { document_id: app.session.document_id.clone(), revision: app.session.design_revision() };
+        orbe_engine::schema::plugin::FormGuard { document_id: app.session.document_id.clone(), revision: app.session.design_revision() };
     app.plugin_menu.dialogs.last_mut().unwrap().running =
         Some(Running { serial: request.serial, reply, ticket: request.ticket, received: None, source_guard: Some(source_guard) });
 }
@@ -241,7 +241,7 @@ fn completed_form_replies_wait_for_the_originating_session() {
             json!({"ok":true,"result":{"result":{},"forms":[{"plugin":"inserts","entry":"seats","params":{"depth":7}}]}})
         };
         deliver_form_reply(&mut h.app, value);
-        crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+        crate::documents::open_tab(&mut h.app, orbe_engine::Session::default()).unwrap();
         let other = h.app.session.doc.clone();
         poll(&mut h.app);
         assert_eq!(h.app.plugin_menu.dialogs.len(), 1, "{kind}: no forms on the other tab");
@@ -288,7 +288,7 @@ fn requested_forms_keep_the_dispatch_revision_across_edits_and_deferred_replies(
             let reply = json!({"ok":true,"result":{"result":{},"forms":[{"plugin":"inserts","entry":"seats","params":{"depth":7}}]}});
             request.reply.send(reply).unwrap();
             if deferred {
-                crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+                crate::documents::open_tab(&mut h.app, orbe_engine::Session::default()).unwrap();
                 poll(&mut h.app);
                 let running = h.app.plugin_menu.dialog().unwrap().running.as_ref().unwrap();
                 assert!(running.received.is_some(), "the completed reply waits for its original session");
@@ -445,11 +445,11 @@ fn edit_form_renders_prefilled_values_and_missing_pick_error() {
     let mut h = box_and_pick_plugin();
     h.app.home.open = false;
     h.ctx = crate::fonts::test_context();
-    solidcraft_theme::apply(&h.ctx);
+    orbe_theme::apply(&h.ctx);
     let state = h.app.session.model.state();
     let body = state.bodies.first().unwrap();
-    let point = solidcore_record::Vec3::new(10.0, 0.0, 0.0);
-    let index = solidcraft_engine::kernel::blend_edges(&body.body, &[point]).unwrap()[0];
+    let point = orbecore_record::Vec3::new(10.0, 0.0, 0.0);
+    let index = orbe_engine::kernel::blend_edges(&body.body, &[point]).unwrap()[0];
     let pick = json!({"type":"edge","body":body.name,"index":index,"point":[10,0,0]});
     let values = json!({"depth":7.5,"edges":[pick],"body":[{"type":"body","name":body.name}]});
     open_form(&mut h.app, "inserts", "seats", &values).unwrap();
@@ -492,7 +492,7 @@ fn edit_form_renders_prefilled_values_and_missing_pick_error() {
             assert_eq!(picks(&h)[0].len(), 1);
             assert!(dialog.field_errors(&h.app).is_empty());
             assert!(crate::test_support::text_shapes(&output).any(|t| t.galley.text().contains("7.5")), "prefilled depth is drawn");
-            let selected = solidcraft_ui_text::format("dialog.selected_count", &[("count", "1")]);
+            let selected = orbe_ui_text::format("dialog.selected_count", &[("count", "1")]);
             assert!(
                 crate::test_support::text_shapes(&output).any(|t| t.galley.text() == selected.strip_prefix("↖ ").unwrap_or(&selected)),
                 "stored picks are drawn in the shared pick control"
@@ -541,7 +541,7 @@ fn each_schema_type_becomes_its_field_with_limits_labels_and_defaults() {
 #[test]
 fn font_fields_send_full_names_and_keep_string_constraints() {
     let schema = json!({"type":"object","required":["font"],"properties":{
-        "font":{"type":"string","title":"Font","x-solidcraft-font":true,"default":"Liberation Sans","minLength":3,"maxLength":100}
+        "font":{"type":"string","title":"Font","x-orbe-font":true,"default":"Liberation Sans","minLength":3,"maxLength":100}
     }});
     let mut fields = form(&schema).expect("font field drawn");
     assert!(fields[0].0.font);
@@ -550,7 +550,7 @@ fn font_fields_send_full_names_and_keep_string_constraints() {
     assert_eq!(params(&fields), Ok(json!({"font":"Unknown family"})));
     fields[0].1 = Input::Text("a".into());
     assert!(params(&fields).is_err());
-    for property in [json!({"type":"number","x-solidcraft-font":true}), json!({"type":"string","x-solidcraft-font":false})] {
+    for property in [json!({"type":"number","x-orbe-font":true}), json!({"type":"string","x-orbe-font":false})] {
         assert!(form(&json!({"properties":{"font":property}})).is_none());
     }
 }
@@ -561,10 +561,10 @@ fn font_fields_follow_conditions_and_keep_edited_full_names() {
         "show":{"type":"boolean","default":false},
         "editable":{"type":"boolean","default":true},
         "alternate":{"type":"boolean","default":false},
-        "font":{"type":"string","x-solidcraft-font":true,
-            "x-solidcraft-visible-when":{"field":"show","eq":true},
-            "x-solidcraft-enabled-when":{"field":"editable","eq":true},
-            "x-solidcraft-defaults":[
+        "font":{"type":"string","x-orbe-font":true,
+            "x-orbe-visible-when":{"field":"show","eq":true},
+            "x-orbe-enabled-when":{"field":"editable","eq":true},
+            "x-orbe-defaults":[
                 {"when":{"field":"alternate","eq":false},"value":"Liberation Sans"},
                 {"when":{"field":"alternate","eq":true},"value":"Unknown family"}]}
     }});
@@ -590,10 +590,10 @@ fn font_fields_follow_conditions_and_keep_edited_full_names() {
 /// Real plugin window meshes, rasterised using the same fixture as other dialog evidence.
 #[test]
 fn font_dialog_filters_picks_with_keyboard_and_click_and_renders() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let mut make = entry("make", "edit", json!([]));
     make.input_schema = json!({"type":"object","required":["font"],"properties":{
-        "font":{"type":"string","title":"Font","x-solidcraft-font":true,"default":"Liberation Sans"}
+        "font":{"type":"string","title":"Font","x-orbe-font":true,"default":"Liberation Sans"}
     }});
     app.plugin_menu.listed = vec![listed("lettering", vec![make])];
     app.plugin_menu.loaded = true;
@@ -688,7 +688,7 @@ fn shared_field_definitions_are_drawn_like_inline_fields() {
         "$defs":{"angle":{"type":"string","title":"Angle","enum":["14.5","20","25"],"default":"20"}},
         "runtime":{"module":"plugin.wasm","commands":[],"entries":[{"name":"make","input_schema":{"type":"object",
             "properties":{"pressure_angle":{"$ref":"#/$defs/angle","default":"25"}}}}]}});
-    let manifest = solidcraft_engine::plugin::parse_manifest(&serde_json::to_vec(&manifest).unwrap(), "sample").unwrap();
+    let manifest = orbe_engine::plugin::parse_manifest(&serde_json::to_vec(&manifest).unwrap(), "sample").unwrap();
     let schema = &manifest.runtime.unwrap().entries[0].input_schema;
     let fields = form(schema).expect("a $ref field does not turn the dialog off");
     let angles: Vec<String> = vec!["14.5".into(), "20".into(), "25".into()];
@@ -699,12 +699,12 @@ fn shared_field_definitions_are_drawn_like_inline_fields() {
 #[test]
 fn layout_annotations_draw_headings_fold_sections_follow_units_and_link_help() {
     // Alphabetical keys: without a recorded declaration order the dialog sorts optional fields by name.
-    let schema = json!({"type":"object","x-solidcraft-sections":"collapsible","properties":{
-        "a_units":{"type":"string","title":"Units","enum":["mm","in"],"default":"in","x-solidcraft-section":"Carcass"},
-        "b_width":{"type":"number","title":"Width","default":20,"unit":"cm","x-solidcraft-unit-from":"a_units",
-            "x-solidcraft-help":"https://example.com/width"},
-        "c_drawers":{"type":"integer","title":"Drawers","default":2,"x-solidcraft-section":"Drawers"},
-        "d_labels":{"type":"boolean","title":"Labels","x-solidcraft-section":""}
+    let schema = json!({"type":"object","x-orbe-sections":"collapsible","properties":{
+        "a_units":{"type":"string","title":"Units","enum":["mm","in"],"default":"in","x-orbe-section":"Carcass"},
+        "b_width":{"type":"number","title":"Width","default":20,"unit":"cm","x-orbe-unit-from":"a_units",
+            "x-orbe-help":"https://example.com/width"},
+        "c_drawers":{"type":"integer","title":"Drawers","default":2,"x-orbe-section":"Drawers"},
+        "d_labels":{"type":"boolean","title":"Labels","x-orbe-section":""}
     }});
     let fields = form(&schema).expect("layout annotations keep the dialog drawable");
     let layouts: Vec<&Layout> = fields.iter().map(|(f, _)| &f.layout).collect();
@@ -713,7 +713,7 @@ fn layout_annotations_draw_headings_fold_sections_follow_units_and_link_help() {
     assert_eq!(layouts[1].help.as_deref(), Some("https://example.com/width"));
     assert_eq!((layouts[3].section.as_deref(), layouts[3].collapsible), (Some(""), false), "an empty heading is a divider");
     let plain =
-        form(&json!({"type":"object","properties":{"w":{"type":"number","x-solidcraft-section":"Size","x-solidcraft-help":"http://example.com"}}}));
+        form(&json!({"type":"object","properties":{"w":{"type":"number","x-orbe-section":"Size","x-orbe-help":"http://example.com"}}}));
     let plain = plain.unwrap();
     assert!(!plain[0].0.layout.collapsible, "headings fold only when the schema asks");
     assert_eq!(plain[0].0.layout.help, None, "only https links are drawn");
@@ -790,8 +790,8 @@ fn described_field_labels_and_values_show_the_same_tooltip() {
         json!({"type":"string","enum":["one","two"]}),
         json!({"type":"string"}),
         json!({"type":"string","format":"directory"}),
-        json!({"type":"string","x-solidcraft-font":true,"default":"Liberation Sans"}),
-        json!({"type":"array","x-solidcraft-selection":{"version":1,"accept":["edge"]}}),
+        json!({"type":"string","x-orbe-font":true,"default":"Liberation Sans"}),
+        json!({"type":"array","x-orbe-selection":{"version":1,"accept":["edge"]}}),
     ] {
         property["title"] = json!("Saw kerf");
         property["description"] = json!("Width removed by the saw blade");
@@ -844,7 +844,7 @@ fn fields_without_descriptions_keep_picking_help_and_clipped_label_tooltips() {
     let mut h = crate::scenario::Harness::new();
     let mut command = entry("cut", "edit", json!([]));
     command.input_schema = json!({"type":"object","required":["kerf"],"properties":{
-        "kerf":{"type":"array","title":title,"x-solidcraft-selection":{"version":1,"accept":["edge"]}}
+        "kerf":{"type":"array","title":title,"x-orbe-selection":{"version":1,"accept":["edge"]}}
     }});
     h.app.plugin_menu.listed = vec![listed("saw", vec![command])];
     h.app.plugin_menu.loaded = true;
@@ -926,8 +926,8 @@ fn choice_options_show_their_titles_and_send_their_values() {
 #[test]
 fn swatch_annotations_preserve_partial_choices_and_const_values() {
     let schema = json!({"type":"object","properties":{"finish":{"type":"string","oneOf":[
-        {"const":"oak","title":"Oak","x-solidcraft-swatch":"oak.png"},
-        {"const":"walnut","title":"Walnut","x-solidcraft-swatch":7},
+        {"const":"oak","title":"Oak","x-orbe-swatch":"oak.png"},
+        {"const":"walnut","title":"Walnut","x-orbe-swatch":7},
         {"const":"plain","title":"Plain"}
     ]}}});
     let mut fields = form(&schema).expect("bad artwork does not disable the dialog");
@@ -939,8 +939,8 @@ fn swatch_annotations_preserve_partial_choices_and_const_values() {
 #[test]
 fn image_annotations_load_as_option_pictures_and_keep_const_values() {
     let schema = json!({"type":"object","properties":{"part":{"type":"string","oneOf":[
-        {"const":"elbow","title":"Elbow","x-solidcraft-image":"parts/elbow.png"},
-        {"const":"tee","title":"Tee","x-solidcraft-image":7},
+        {"const":"elbow","title":"Elbow","x-orbe-image":"parts/elbow.png"},
+        {"const":"tee","title":"Tee","x-orbe-image":7},
         {"const":"plain","title":"Plain"}
     ]}}});
     let mut fields = form(&schema).expect("bad artwork does not disable the dialog");
@@ -968,11 +968,11 @@ fn swatch_dialog_dropdown_and_filtered_grid_render_and_send_const_values() {
         json!({"type":"object","required":["finish"],"properties":{
             "show_unavailable":{"type":"boolean","default":false},
             "finish":{"type":"string","title":"Finish","oneOf":[
-            {"const":"unavailable","title":"Unavailable finish","x-solidcraft-swatch":"walnut.jpg",
-             "x-solidcraft-when":{"field":"show_unavailable","eq":true}},
-            {"const":"oak","title":"Natural oak","x-solidcraft-swatch":"oak.png"},
-            {"const":"walnut","title":"Walnut","x-solidcraft-swatch":"walnut.jpg"},
-            if complete { json!({"const":"white","title":"White oak","x-solidcraft-swatch":"oak.png"}) } else { json!({"const":"plain","title":"Plain"}) }
+            {"const":"unavailable","title":"Unavailable finish","x-orbe-swatch":"walnut.jpg",
+             "x-orbe-when":{"field":"show_unavailable","eq":true}},
+            {"const":"oak","title":"Natural oak","x-orbe-swatch":"oak.png"},
+            {"const":"walnut","title":"Walnut","x-orbe-swatch":"walnut.jpg"},
+            if complete { json!({"const":"white","title":"White oak","x-orbe-swatch":"oak.png"}) } else { json!({"const":"plain","title":"Plain"}) }
         ]}}})
     };
     let ctx = crate::fonts::test_context();
@@ -983,7 +983,7 @@ fn swatch_dialog_dropdown_and_filtered_grid_render_and_send_const_values() {
     let mut tick = 0;
     let mut frame = |app: &mut SolveApp, events: Vec<egui::Event>, capture: Option<&str>| {
         tick += 1;
-        solidcraft_ui_registry::clear_handles();
+        orbe_ui_registry::clear_handles();
         let mut output =
             ctx.run_ui(egui::RawInput { screen_rect: Some(bounds), time: Some(tick as f64 / 60.0), events, ..Default::default() }, |ui| {
                 ui_kit::scope(ui, |_ui| show(app, &ctx));
@@ -1089,8 +1089,8 @@ fn option_swatch_is_the_fallback_for_a_missing_picture_and_oversized_swatches_ar
     image::RgbImage::from_pixel(300, 300, image::Rgb([20, 90, 160])).save(dir.join("big.png")).unwrap();
     let mut command = entry("finish", "read", json!([]));
     command.input_schema = json!({"type":"object","properties":{"part":{"type":"string","title":"Part","oneOf":[
-        {"const":"a","title":"A","x-solidcraft-image":"missing.png","x-solidcraft-swatch":"small.png"},
-        {"const":"b","title":"B","x-solidcraft-swatch":"big.png"},
+        {"const":"a","title":"A","x-orbe-image":"missing.png","x-orbe-swatch":"small.png"},
+        {"const":"b","title":"B","x-orbe-swatch":"big.png"},
         {"const":"c","title":"C"}
     ]}}});
     let mut plugin = listed("fallback", vec![command]);
@@ -1107,7 +1107,7 @@ fn option_swatch_is_the_fallback_for_a_missing_picture_and_oversized_swatches_ar
     let mut tick = 0;
     let mut frame = |app: &mut SolveApp, events: Vec<egui::Event>| {
         tick += 1;
-        solidcraft_ui_registry::clear_handles();
+        orbe_ui_registry::clear_handles();
         let _ = ctx.run_ui(egui::RawInput { screen_rect: Some(bounds), time: Some(tick as f64 / 60.0), events, ..Default::default() }, |ui| {
             ui_kit::scope(ui, |_ui| show(app, &ctx));
         });
@@ -1151,16 +1151,16 @@ fn other_lists_and_nested_objects_are_not_guessed() {
 fn cabinet_schema() -> Value {
     json!({"type":"object","required":["storage","shelf_count","drawer_count"],"properties":{
         "storage":{"type":"string","title":"Inside","default":"shelves","oneOf":[{"const":"shelves","title":"Shelves"},{"const":"drawers","title":"Drawers"}]},
-        "shelf_count":{"type":"integer","title":"Shelves","default":3,"minimum":1,"x-solidcraft-visible-when":{"field":"storage","eq":"shelves"}},
-        "drawer_count":{"type":"integer","title":"Drawers","default":4,"minimum":1,"x-solidcraft-visible-when":{"field":"storage","eq":"drawers"}},
+        "shelf_count":{"type":"integer","title":"Shelves","default":3,"minimum":1,"x-orbe-visible-when":{"field":"storage","eq":"shelves"}},
+        "drawer_count":{"type":"integer","title":"Drawers","default":4,"minimum":1,"x-orbe-visible-when":{"field":"storage","eq":"drawers"}},
         "has_back":{"type":"boolean","title":"Back panel","default":true},
-        "back_thickness":{"type":"number","title":"Back thickness","default":6.0,"x-solidcraft-enabled-when":{"field":"has_back","eq":true}},
+        "back_thickness":{"type":"number","title":"Back thickness","default":6.0,"x-orbe-enabled-when":{"field":"has_back","eq":true}},
         "size":{"type":"string","title":"Size","default":"small","oneOf":[
-            {"const":"small","x-solidcraft-when":{"field":"storage","eq":"shelves"}},
-            {"const":"medium","x-solidcraft-when":{"field":"storage","eq":"drawers"}},
-            {"const":"large","x-solidcraft-when":{"field":"storage","eq":"drawers"}}],
-            "x-solidcraft-defaults":[{"when":{"field":"storage","eq":"drawers"},"value":"large"}]},
-        "length":{"type":"number","title":"Length","default":20.0,"x-solidcraft-defaults":[
+            {"const":"small","x-orbe-when":{"field":"storage","eq":"shelves"}},
+            {"const":"medium","x-orbe-when":{"field":"storage","eq":"drawers"}},
+            {"const":"large","x-orbe-when":{"field":"storage","eq":"drawers"}}],
+            "x-orbe-defaults":[{"when":{"field":"storage","eq":"drawers"},"value":"large"}]},
+        "length":{"type":"number","title":"Length","default":20.0,"x-orbe-defaults":[
             {"when":{"field":"storage","eq":"drawers"},"value":30.0},
             {"when":{"field":"storage","eq":"shelves"},"value":20.0}]}
     }})
@@ -1176,14 +1176,14 @@ fn set_input(fields: &mut [(Field, Input)], key: &str, input: Input) {
 
 #[test]
 fn dialog_preserves_declared_property_order_when_visibility_changes() {
-    let command: solidcraft_engine::plugin::Entry = serde_json::from_str(
+    let command: orbe_engine::plugin::Entry = serde_json::from_str(
         r#"{"name":"make","input_schema":{
-            "type":"object","x-solidcraft-field-order":"declared","required":["alpha","extra","zeta"],"properties":{
+            "type":"object","x-orbe-field-order":"declared","required":["alpha","extra","zeta"],"properties":{
             "zeta":{"type":"number","default":1},
-            "extra":{"type":"number","default":2,"x-solidcraft-visible-when":{"field":"mode","eq":true}},
+            "extra":{"type":"number","default":2,"x-orbe-visible-when":{"field":"mode","eq":true}},
             "mode":{"type":"boolean","default":false},
             "alpha":{"type":"number","default":3},
-            "another_extra":{"type":"number","default":4,"x-solidcraft-visible-when":{"field":"mode","eq":true}}
+            "another_extra":{"type":"number","default":4,"x-orbe-visible-when":{"field":"mode","eq":true}}
         }}}"#,
     )
     .unwrap();
@@ -1219,7 +1219,7 @@ fn dialog_preserves_declared_property_order_when_visibility_changes() {
 fn unrecorded_dialog_fields_keep_required_then_alphabetical_order() {
     for order in [None, Some(vec!["zeta".to_owned(), "missing".to_owned()])] {
         let mut command = entry("make", "edit", json!([]));
-        command.input_schema = json!({"type":"object","x-solidcraft-field-order":"declared","required":["z_required","a_required"],"properties":{
+        command.input_schema = json!({"type":"object","x-orbe-field-order":"declared","required":["z_required","a_required"],"properties":{
             "zeta":{"type":"number","default":1},
             "z_required":{"type":"number","default":2},
             "alpha":{"type":"number","default":3},
@@ -1241,11 +1241,11 @@ fn unrecorded_dialog_fields_keep_required_then_alphabetical_order() {
 
 #[test]
 fn dialog_field_order_and_initial_picks_require_explicit_opt_in() {
-    let command: solidcraft_engine::plugin::Entry = serde_json::from_str(
+    let command: orbe_engine::plugin::Entry = serde_json::from_str(
         r#"{"name":"make","input_schema":{"type":"object","required":["a_pick","z_pick","b_required"],"properties":{
             "zeta":{"type":"number","default":1},
-            "z_pick":{"type":"array","x-solidcraft-selection":{"version":1,"accept":["body"]}},
-            "a_pick":{"type":"array","x-solidcraft-selection":{"version":1,"accept":["body"]}},
+            "z_pick":{"type":"array","x-orbe-selection":{"version":1,"accept":["body"]}},
+            "a_pick":{"type":"array","x-orbe-selection":{"version":1,"accept":["body"]}},
             "alpha":{"type":"number","default":2},
             "b_required":{"type":"number","default":3}
         }}}"#,
@@ -1255,7 +1255,7 @@ fn dialog_field_order_and_initial_picks_require_explicit_opt_in() {
         let mut command = command.clone();
         assert_eq!(command.input_property_order[""], ["zeta", "z_pick", "a_pick", "alpha", "b_required"]);
         if declared {
-            command.input_schema["x-solidcraft-field-order"] = json!("declared");
+            command.input_schema["x-orbe-field-order"] = json!("declared");
         }
         let mut h = crate::scenario::Harness::new();
         let picked = Sel::Body { name: "Part".into() };
@@ -1301,10 +1301,10 @@ fn conditional_swatches_keep_defaults_visibility_and_enabled_state() {
     let mut schema = cabinet_schema();
     let size = &mut schema["properties"]["size"];
     for (option, path) in size["oneOf"].as_array_mut().unwrap().iter_mut().zip(["small.png", "medium.jpg", "large.png"]) {
-        option["x-solidcraft-swatch"] = json!(path);
+        option["x-orbe-swatch"] = json!(path);
     }
-    size["x-solidcraft-visible-when"] = json!({"field":"has_back","eq":true});
-    size["x-solidcraft-enabled-when"] = json!({"field":"storage","eq":"shelves"});
+    size["x-orbe-visible-when"] = json!({"field":"has_back","eq":true});
+    size["x-orbe-enabled-when"] = json!({"field":"storage","eq":"shelves"});
     let mut fields = form(&schema).expect("conditions and swatches are supported together");
     let size = |fields: &[(Field, Input)]| fields.iter().find(|(f, _)| f.key == "size").unwrap().clone();
     assert_eq!(size(&fields).0.swatches, [Some("small.png".into()), Some("medium.jpg".into()), Some("large.png".into())]);
@@ -1327,9 +1327,9 @@ fn conditional_choices_reset_in_schema_order_and_recover_after_no_available_opti
     let schema = json!({"type":"object","required":["size"],"properties":{
         "mode":{"type":"string","enum":["a","b","none"],"default":"a"},
         "size":{"type":"string","default":"one","oneOf":[
-            {"const":"one","x-solidcraft-when":{"field":"mode","eq":"a"}},
-            {"const":"two","x-solidcraft-when":{"field":"mode","eq":"b"}},
-            {"const":"three","x-solidcraft-when":{"field":"mode","eq":"b"}}]}
+            {"const":"one","x-orbe-when":{"field":"mode","eq":"a"}},
+            {"const":"two","x-orbe-when":{"field":"mode","eq":"b"}},
+            {"const":"three","x-orbe-when":{"field":"mode","eq":"b"}}]}
     }});
     let mut fields = form(&schema).unwrap();
     set_input(&mut fields, "mode", Input::Choice(Some(1)));
@@ -1344,9 +1344,9 @@ fn conditional_choices_reset_in_schema_order_and_recover_after_no_available_opti
 fn conditional_defaults_cascade_and_hidden_empty_fields_do_not_gate_run() {
     let schema = json!({"type":"object","required":["empty"],"properties":{
         "z_mode":{"type":"boolean","default":false},
-        "b_value":{"type":"integer","default":1,"x-solidcraft-defaults":[{"when":{"field":"z_mode","eq":true},"value":2}]},
-        "a_value":{"type":"integer","default":10,"x-solidcraft-defaults":[{"when":{"field":"b_value","eq":2},"value":20}]},
-        "empty":{"type":"number","x-solidcraft-visible-when":{"field":"z_mode","eq":false}}
+        "b_value":{"type":"integer","default":1,"x-orbe-defaults":[{"when":{"field":"z_mode","eq":true},"value":2}]},
+        "a_value":{"type":"integer","default":10,"x-orbe-defaults":[{"when":{"field":"b_value","eq":2},"value":20}]},
+        "empty":{"type":"number","x-orbe-visible-when":{"field":"z_mode","eq":false}}
     }});
     let mut fields = form(&schema).unwrap();
     assert_eq!(params(&fields), Err(Problem::Missing("empty".into())));
@@ -1356,8 +1356,8 @@ fn conditional_defaults_cascade_and_hidden_empty_fields_do_not_gate_run() {
 
 #[test]
 fn conditional_dialog_and_composed_input_share_hidden_controllers() {
-    let controller = json!({"gate":{"type":"boolean","default":false},"mode":{"type":"boolean","default":true,"x-solidcraft-visible-when":{"field":"gate","eq":true}}});
-    let dependent = json!({"mode":{"type":"boolean"},"secret":{"type":"integer","default":7,"x-solidcraft-visible-when":{"field":"mode","eq":true}}});
+    let controller = json!({"gate":{"type":"boolean","default":false},"mode":{"type":"boolean","default":true,"x-orbe-visible-when":{"field":"gate","eq":true}}});
+    let dependent = json!({"mode":{"type":"boolean"},"secret":{"type":"integer","default":7,"x-orbe-visible-when":{"field":"mode","eq":true}}});
     let composed =
         json!({"type":"object","additionalProperties":true,"properties":controller,"oneOf":[{"required":["secret"],"properties":dependent}]});
     // Composition remains a CLI/agent form. Its equivalent dialog must send the same values.
@@ -1369,7 +1369,7 @@ fn conditional_dialog_and_composed_input_share_hidden_controllers() {
         let expected = if gate { json!({"gate":true,"mode":true,"secret":7}) } else { json!({"gate":false}) };
         assert_eq!(params(&fields), Ok(expected));
         let secret = if gate { json!(7) } else { json!("hidden") };
-        assert_eq!(solidcraft_engine::plugin::check_input(&composed, &json!({"gate":gate,"mode":true,"secret":secret})), Ok(()));
+        assert_eq!(orbe_engine::plugin::check_input(&composed, &json!({"gate":gate,"mode":true,"secret":secret})), Ok(()));
         for key in ["mode", "secret"] {
             assert_eq!(fields.iter().find(|(f, _)| f.key == key).unwrap().0.visible, gate);
         }
@@ -1379,7 +1379,7 @@ fn conditional_dialog_and_composed_input_share_hidden_controllers() {
 #[test]
 fn invalid_conditional_dialog_schemas_leave_run_off() {
     for condition in [json!({"field":"missing","eq":true}), json!({"field":"a","eq":1})] {
-        assert!(form(&json!({"type":"object","properties":{"a":{"type":"number","x-solidcraft-visible-when":condition}}})).is_none());
+        assert!(form(&json!({"type":"object","properties":{"a":{"type":"number","x-orbe-visible-when":condition}}})).is_none());
     }
 }
 
@@ -1398,9 +1398,9 @@ fn hook_dialog_harness() -> crate::scenario::Harness {
     h
 }
 
-fn computed_hook_reply(dialog: &EntryDialog) -> solidcraft_engine::plugin::dialog::Update {
+fn computed_hook_reply(dialog: &EntryDialog) -> orbe_engine::plugin::dialog::Update {
     let hook = dialog.hook.as_ref().unwrap();
-    solidcraft_engine::plugin::dialog::apply(
+    orbe_engine::plugin::dialog::apply(
         &hook.schema,
         &json!({"width":1,"size":"large"}),
         &Default::default(),
@@ -1419,7 +1419,7 @@ fn exporter_dialog_keeps_hook_values_and_waits_for_its_session_before_showing_co
     assert!(apply_hook_reply(dialog, 0, update));
     assert_eq!(h.app.plugin_menu.dialog().unwrap().ready(&h.app).unwrap()["width"], 24.0);
     deliver_form_reply(&mut h.app, json!({"ok":true,"result":{"path":"bracket.smp","warnings":["export note"]}}));
-    crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+    crate::documents::open_tab(&mut h.app, orbe_engine::Session::default()).unwrap();
     poll(&mut h.app);
     assert!(h.app.plugin_menu.dialog().unwrap().running.as_ref().unwrap().received.is_some());
     crate::documents::switch(&mut h.app, 0);
@@ -1435,7 +1435,7 @@ fn export_save_callback_queues_for_the_dialogs_original_session() {
     let mut h = hook_dialog_harness();
     let dialog = h.app.plugin_menu.dialog().unwrap();
     let (id, session) = (dialog.id, dialog.session);
-    crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+    crate::documents::open_tab(&mut h.app, orbe_engine::Session::default()).unwrap();
     queue(&mut h.app, id, json!({"command":"file.export","params":{"path":"bracket.smp"}}), None);
     let request = h.app.control_held.pop_back().unwrap();
     assert_eq!(h.app.plugin_menu.pending.last(), Some(&(request.serial, session)));
@@ -1466,7 +1466,7 @@ fn dialog_hook_prefilled_values_stay_protected_and_hidden_values_are_validated()
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
     let fields = dialog.fields.as_ref().unwrap();
     let protected = fields.iter().filter(|(field, _)| field.edited).map(|(field, _)| field.key.clone()).collect();
-    let update = solidcraft_engine::plugin::dialog::apply(
+    let update = orbe_engine::plugin::dialog::apply(
         &dialog.hook.as_ref().unwrap().schema,
         &hook_values(fields),
         &protected,
@@ -1499,13 +1499,13 @@ fn dialog_hook_prefilled_values_stay_protected_and_hidden_values_are_validated()
 fn dialog_hook_defaults_take_precedence_after_computed_controllers_change() {
     let schema = json!({"type":"object","properties":{
         "mode":{"type":"boolean","default":false},
-        "width":{"type":"number","default":3,"x-solidcraft-defaults":[{"when":{"field":"mode","eq":true},"value":6}]}
+        "width":{"type":"number","default":3,"x-orbe-defaults":[{"when":{"field":"mode","eq":true},"value":6}]}
     }});
     let mut h = hook_dialog_harness();
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
     dialog.fields = form(&schema);
     dialog.hook.as_mut().unwrap().schema = schema.clone();
-    let update = solidcraft_engine::plugin::dialog::apply(
+    let update = orbe_engine::plugin::dialog::apply(
         &schema,
         &json!({}),
         &Default::default(),
@@ -1528,9 +1528,9 @@ fn dialog_hook_narrowing_preserves_an_edited_choice_until_the_user_selects_an_av
         *options = json!([{"const":"small"},{"const":"medium"},{"const":"large"}]);
         if artwork != "none" {
             image::RgbaImage::from_pixel(2, 2, image::Rgba([100, 150, 200, 255])).save(h.dir.join("size.png")).unwrap();
-            options[2]["x-solidcraft-swatch"] = json!("size.png");
+            options[2]["x-orbe-swatch"] = json!("size.png");
             if artwork == "complete" {
-                options[1]["x-solidcraft-swatch"] = json!("size.png");
+                options[1]["x-orbe-swatch"] = json!("size.png");
             }
             plugin.swatches = Arc::new(std::sync::OnceLock::from(crate::plugin_images::read_swatches(&h.dir, &plugin.entries)));
             assert_eq!(plugin.swatches.get().unwrap().swatches.len(), 1, "the swatch path must be exercised");
@@ -1539,7 +1539,7 @@ fn dialog_hook_narrowing_preserves_an_edited_choice_until_the_user_selects_an_av
         open_entry(&mut h.app, 0, 0);
         let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
         set_input(dialog.fields.as_mut().unwrap(), "size", Input::Choice(Some(0)));
-        let update = solidcraft_engine::plugin::dialog::apply(
+        let update = orbe_engine::plugin::dialog::apply(
             &dialog.hook.as_ref().unwrap().schema,
             &json!({"width":1,"size":"small"}),
             &std::collections::BTreeSet::from(["size".into()]),
@@ -1578,7 +1578,7 @@ fn dialog_hook_selection_defaults_preserve_viewport_edits() {
     take_picks(dialog, &picker, &doc);
     assert!(dialog.fields.as_ref().unwrap()[0].0.edited, "viewport picks are user edits");
     let update =
-        solidcraft_engine::plugin::dialog::apply(&schema, &json!({}), &Default::default(), Some(r#"{"bodies":{"default":["computed"]}}"#), false)
+        orbe_engine::plugin::dialog::apply(&schema, &json!({}), &Default::default(), Some(r#"{"bodies":{"default":["computed"]}}"#), false)
             .unwrap();
     apply_hook_reply(dialog, 0, update);
     assert_eq!(params(dialog.fields.as_ref().unwrap()).unwrap()["bodies"], json!(["chosen"]));
@@ -1597,7 +1597,7 @@ fn dialog_hook_discards_selection_baselines_when_the_document_changes() {
         dialog.hook.as_mut().unwrap().schema = schema.clone();
         let (_, input) = dialog.fields.as_mut().unwrap().iter_mut().find(|(f, _)| f.key == "bodies").unwrap();
         *input = Input::Selection(vec![Sel::Body { name: "prefilled-a".into() }]);
-        let update = solidcraft_engine::plugin::dialog::apply(
+        let update = orbe_engine::plugin::dialog::apply(
             &schema,
             &json!({"bodies":["prefilled-a"],"width":1}),
             &Default::default(),
@@ -1634,10 +1634,10 @@ fn dialog_hook_keeps_its_last_reply_on_screen_while_the_next_one_is_pending() {
         "reveal":{"type":"number","default":2},
         "plinth":{"type":"boolean","default":false},
         "plinth_type":{"type":"string","default":"legs","oneOf":[{"const":"legs"},{"const":"box"}],
-            "x-solidcraft-visible-when":{"field":"plinth","eq":true}}
+            "x-orbe-visible-when":{"field":"plinth","eq":true}}
     }});
     let reply = || {
-        solidcraft_engine::plugin::dialog::apply(
+        orbe_engine::plugin::dialog::apply(
             &schema,
             &json!({"reveal":2,"plinth":false,"plinth_type":"legs"}),
             &Default::default(),
@@ -1673,7 +1673,7 @@ fn dialog_hook_keeps_its_last_reply_on_screen_while_the_next_one_is_pending() {
 fn dialog_hook_request_keeps_a_selection_its_pre_hook_controller_shows() {
     let schema = json!({"type":"object","properties":{
         "plinth":{"type":"boolean","default":true},
-        "bodies":{"type":"array","items":{"type":"string"},"maxItems":1,"x-solidcraft-visible-when":{"field":"plinth","eq":true}}
+        "bodies":{"type":"array","items":{"type":"string"},"maxItems":1,"x-orbe-visible-when":{"field":"plinth","eq":true}}
     }});
     let mut h = hook_dialog_harness();
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
@@ -1681,7 +1681,7 @@ fn dialog_hook_request_keeps_a_selection_its_pre_hook_controller_shows() {
     dialog.hook.as_mut().unwrap().schema = schema.clone();
     let (_, input) = dialog.fields.as_mut().unwrap().iter_mut().find(|(f, _)| f.key == "bodies").unwrap();
     *input = Input::Selection(vec![Sel::Body { name: "a".into() }]);
-    let update = solidcraft_engine::plugin::dialog::apply(
+    let update = orbe_engine::plugin::dialog::apply(
         &schema,
         &json!({"plinth":true,"bodies":["a"]}),
         &Default::default(),
@@ -1701,10 +1701,10 @@ fn dialog_hook_request_keeps_a_selection_its_pre_hook_controller_shows() {
 fn dialog_hook_restored_field_takes_the_conditional_default_its_controller_now_gives() {
     let schema = json!({"type":"object","properties":{
         "mode":{"type":"boolean","default":false},
-        "depth":{"type":"number","default":1,"x-solidcraft-defaults":[{"when":{"field":"mode","eq":true},"value":5}]}
+        "depth":{"type":"number","default":1,"x-orbe-defaults":[{"when":{"field":"mode","eq":true},"value":5}]}
     }});
     let reply =
-        |values: Value, patch: &str| solidcraft_engine::plugin::dialog::apply(&schema, &values, &Default::default(), Some(patch), false).unwrap();
+        |values: Value, patch: &str| orbe_engine::plugin::dialog::apply(&schema, &values, &Default::default(), Some(patch), false).unwrap();
     let mut h = hook_dialog_harness();
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
     dialog.fields = form(&schema);
@@ -1773,7 +1773,7 @@ fn dialog_hook_wait_keeps_fields_and_run_interactive_and_renders_computed_defaul
     let reply = computed_hook_reply(dialog);
     dialog.hook.as_mut().unwrap().pending = Some((generation, receive));
     h.ctx = crate::fonts::test_context();
-    solidcraft_theme::apply(&h.ctx);
+    orbe_theme::apply(&h.ctx);
     let mut textures = std::collections::HashMap::new();
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/plugin-dialog-hook");
     std::fs::create_dir_all(&dir).unwrap();
@@ -1858,7 +1858,7 @@ fn conditional_dialog_dropdown_renders_before_and_after_switching() {
     open_entry(&mut h.app, 0, 0);
     h.app.plugin_menu.dialogs.last_mut().unwrap().preview = false;
     h.ctx = crate::fonts::test_context();
-    solidcraft_theme::apply(&h.ctx);
+    orbe_theme::apply(&h.ctx);
     let mut textures = std::collections::HashMap::new();
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/plugin-conditional-fields");
     std::fs::create_dir_all(&dir).unwrap();
@@ -1925,9 +1925,9 @@ fn conditional_dialog_dropdown_renders_before_and_after_switching() {
 fn pick_schema() -> Value {
     json!({"type":"object","required":["edges","body"],"properties":{
         "edges":{"type":"array","title":"Edges","description":"The rims to seat","minItems":1,
-            "x-solidcraft-selection":{"version":1,"accept":["edge"]}},
+            "x-orbe-selection":{"version":1,"accept":["edge"]}},
         "body":{"type":"array","title":"Body to modify","maxItems":1,"items":{"type":"object"},
-            "x-solidcraft-selection":{"version":1,"accept":["body"]}},
+            "x-orbe-selection":{"version":1,"accept":["body"]}},
         "depth":{"type":"number","default":2}
     }})
 }
@@ -1936,8 +1936,8 @@ fn pick_schema() -> Value {
 fn conditional_selection_fields_stop_picking_when_hidden_or_disabled() {
     let mut schema = pick_schema();
     schema["properties"]["pick"] = json!({"type":"boolean","default":true});
-    schema["properties"]["edges"]["x-solidcraft-visible-when"] = json!({"field":"pick","eq":true});
-    schema["properties"]["body"]["x-solidcraft-enabled-when"] = json!({"field":"pick","eq":true});
+    schema["properties"]["edges"]["x-orbe-visible-when"] = json!({"field":"pick","eq":true});
+    schema["properties"]["body"]["x-orbe-enabled-when"] = json!({"field":"pick","eq":true});
     let mut command = entry("pick", "edit", json!([{"kind":"menu","name":"Picks"}]));
     command.input_schema = schema;
     let mut h = crate::scenario::Harness::new();
@@ -1965,7 +1965,7 @@ fn annotated_and_reserved_lists_become_selection_fields() {
     assert_eq!((fields[0].0.label.as_str(), fields[0].0.tip.as_deref()), ("Edges", Some("The rims to seat")));
     assert_eq!(fields[0].1, Input::Selection(Vec::new()), "nothing picked yet");
     let every = json!({"type":"object","properties":{"p":{"type":"array",
-        "x-solidcraft-selection":{"version":1,"accept":["profile","edge","face","body","sketch_point","sketch_curve"]}}}});
+        "x-orbe-selection":{"version":1,"accept":["profile","edge","face","body","sketch_point","sketch_curve"]}}}});
     assert!(
         matches!(form(&every).unwrap()[0].0.kind, Kind::Selection { accept, .. } if accept == PROFILES | EDGES | FACES | BODIES | EXTERNAL_POINTS | SKETCH_LINES),
         "each category is its pick kind"
@@ -1992,7 +1992,7 @@ fn annotated_and_reserved_lists_become_selection_fields() {
 #[test]
 fn a_selection_annotation_this_host_cannot_honour_is_not_guessed() {
     let one = |property: Value| form(&json!({"type":"object","properties":{"p":property}}));
-    let annotated = |annotation: Value| json!({"type":"array","x-solidcraft-selection":annotation});
+    let annotated = |annotation: Value| json!({"type":"array","x-orbe-selection":annotation});
     for property in [
         annotated(json!({"version":2,"accept":["edge"]})),
         annotated(json!({"accept":["edge"]})),
@@ -2000,12 +2000,12 @@ fn a_selection_annotation_this_host_cannot_honour_is_not_guessed() {
         annotated(json!({"version":1,"accept":[]})),
         annotated(json!({"version":1,"accept":"edge"})),
         annotated(json!({"version":1,"accept":["edge"],"tangent_chain":true})),
-        json!({"type":"array","minItems":2,"maxItems":1,"x-solidcraft-selection":{"version":1,"accept":["edge"]}}),
-        json!({"type":"array","maxItems":0,"x-solidcraft-selection":{"version":1,"accept":["edge"]}}),
-        json!({"type":"array","uniqueItems":true,"x-solidcraft-selection":{"version":1,"accept":["edge"]}}),
-        json!({"type":"array","items":{"type":"string"},"x-solidcraft-selection":{"version":1,"accept":["edge"]}}),
-        json!({"type":"array","items":{"type":"object","required":["body"]},"x-solidcraft-selection":{"version":1,"accept":["edge"]}}),
-        json!({"type":"array","title":3,"x-solidcraft-selection":{"version":1,"accept":["edge"]}}),
+        json!({"type":"array","minItems":2,"maxItems":1,"x-orbe-selection":{"version":1,"accept":["edge"]}}),
+        json!({"type":"array","maxItems":0,"x-orbe-selection":{"version":1,"accept":["edge"]}}),
+        json!({"type":"array","uniqueItems":true,"x-orbe-selection":{"version":1,"accept":["edge"]}}),
+        json!({"type":"array","items":{"type":"string"},"x-orbe-selection":{"version":1,"accept":["edge"]}}),
+        json!({"type":"array","items":{"type":"object","required":["body"]},"x-orbe-selection":{"version":1,"accept":["edge"]}}),
+        json!({"type":"array","title":3,"x-orbe-selection":{"version":1,"accept":["edge"]}}),
     ] {
         assert_eq!(one(property.clone()), None, "{property}");
     }
@@ -2013,7 +2013,7 @@ fn a_selection_annotation_this_host_cannot_honour_is_not_guessed() {
 
 #[test]
 fn picks_are_sent_as_explicit_references_and_counted() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut fields = form(&pick_schema()).unwrap();
     assert_eq!(params(&fields), Err(Problem::Missing("Edges".into())), "minItems 1: a pick is needed");
     let edge = Sel::Edge { body: "Body1".into(), index: 3, point: Vec3::new(1.0, 2.0, 3.0) };
@@ -2104,11 +2104,11 @@ fn run_waits_for_required_fields_and_valid_values() {
     );
 }
 
-pub(crate) fn entry(name: &str, effect: &str, slots: Value) -> solidcraft_engine::plugin::Entry {
+pub(crate) fn entry(name: &str, effect: &str, slots: Value) -> orbe_engine::plugin::Entry {
     serde_json::from_value(json!({"name":name,"effect":effect,"input_schema":{"type":"object"},"slots":slots})).unwrap()
 }
 
-pub(crate) fn listed(id: &str, entries: Vec<solidcraft_engine::plugin::Entry>) -> Listed {
+pub(crate) fn listed(id: &str, entries: Vec<orbe_engine::plugin::Entry>) -> Listed {
     Listed {
         id: id.into(),
         name: format!("{id} plugin"),
@@ -2148,7 +2148,7 @@ fn grouped_gears() -> Listed {
 #[test]
 fn declared_ribbon_group_replaces_only_its_entries_and_lists_them_in_order() {
     use crate::app_bar::FileRow;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     app.plugin_menu.listed = vec![grouped_gears()];
     let buttons = ribbon_buttons(&app);
     assert_eq!(buttons.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["plugin_group:gears:0", "plugin_entry:gears:inspect"]);
@@ -2167,7 +2167,7 @@ fn declared_ribbon_group_replaces_only_its_entries_and_lists_them_in_order() {
 
 #[test]
 fn grouped_entries_with_saved_individual_ribbon_pins_keep_their_own_button() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     app.plugin_menu.listed = vec![grouped_gears()];
     for pin in ["gears.spur", "plugin_entry:gears:spur"] {
         app.toolbar_custom.load(&json!({"version":4,"panels":{"DESIGN/MODEL/CREATE":[pin]}}));
@@ -2186,7 +2186,7 @@ fn grouped_entries_with_saved_individual_ribbon_pins_keep_their_own_button() {
 
 #[test]
 fn multiple_entries_without_ribbon_groups_keep_the_original_buttons() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let mut plugin = grouped_gears();
     plugin.ribbon_groups.clear();
     app.plugin_menu.listed = vec![plugin];
@@ -2270,7 +2270,7 @@ fn a_numeric_plugin_editor_interrupts_external_joint_drive() {
 #[test]
 fn the_menu_lists_install_then_entries_with_a_submenu_for_several() {
     use crate::app_bar::FileRow;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let empty = rows(&app);
     assert!(matches!(&empty[0], FileRow::Item(i) if i.id == INSTALL));
     assert!(matches!(&empty[1], FileRow::Item(i) if i.id == LAST_REPORT && !i.enabled), "no import yet: nothing to show again");
@@ -2292,10 +2292,10 @@ fn the_menu_lists_install_then_entries_with_a_submenu_for_several() {
 #[test]
 fn importer_menu_rows_use_the_same_entry_icon_for_single_entries_and_submenus() {
     use crate::app_bar::FileRow;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let importer = |name: &str| {
         serde_json::from_value(json!({"name":name,"kind":"importer","extensions":["sample"],
-            "input_schema":{"type":"object","x-solidcraft-icon":"format.svg"}}))
+            "input_schema":{"type":"object","x-orbe-icon":"format.svg"}}))
         .unwrap()
     };
     let mut plugin = listed("imports", vec![importer("convert")]);
@@ -2321,7 +2321,7 @@ fn importer_menu_rows_use_the_same_entry_icon_for_single_entries_and_submenus() 
 #[test]
 fn each_plugin_command_has_its_own_menu_row_and_ribbon_button_and_a_disabled_plugin_is_hidden() {
     use crate::app_bar::FileRow;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     app.plugin_menu.listed = vec![
         listed("gears", vec![entry("spur", "edit", json!([]))]),
         listed("tools", vec![entry("measure", "read", json!([])), entry("tidy", "edit", json!([{"kind":"ribbon","name":"Tidy up"}]))]),
@@ -2370,7 +2370,7 @@ fn each_plugin_command_has_its_own_menu_row_and_ribbon_button_and_a_disabled_plu
 
 #[test]
 fn plugin_ribbon_slot_labels_and_model_tab_opt_out() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let mold = listed(
         "mold",
         vec![
@@ -2428,7 +2428,7 @@ fn plugin_slots_display_custom_label_on_ribbon_tab() {
 
 #[test]
 fn plugin_dialog_titles_are_the_command_alone_and_plugin_text_has_no_long_dashes() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let mut gears = listed("gears", vec![entry("spur", "edit", json!([]))]);
     gears.name = "Gears".into();
     app.plugin_menu.listed = vec![gears];
@@ -2454,7 +2454,7 @@ fn plugin_dialog_titles_are_the_command_alone_and_plugin_text_has_no_long_dashes
 /// File › Plugins… is one row that opens Preferences on the Plugins page, at any window width.
 #[test]
 fn file_plugins_row_opens_preferences_on_the_plugins_page() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let rows = crate::toolbar::file_rows(&app);
     let item = rows
         .iter()
@@ -2472,7 +2472,7 @@ fn file_plugins_row_opens_preferences_on_the_plugins_page() {
 /// Each plugin entry has its own dialog: opening a second one leaves the first open with its values.
 #[test]
 fn each_plugin_entry_has_its_own_dialog_with_its_own_values() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let with_size = |name: &str| {
         let mut e = entry(name, "edit", json!([]));
         e.input_schema = json!({"type":"object","properties":{"size":{"type":"number","default":1.0}}});
@@ -2620,7 +2620,7 @@ fn the_selection_fills_only_the_first_field_and_a_design_change_clears_the_picks
     h.frames(2);
     assert!(picks(&h).iter().all(Vec::is_empty), "references into the old model are dropped");
     assert!(h.app.plugin_menu.dialog().unwrap().picks_cleared);
-    assert_eq!(h.app.plugin_menu.dialog().unwrap().ready(&h.app), Err(solidcraft_ui_text::format("ui.plugin_dialog_missing", &[("field", "Edges")])));
+    assert_eq!(h.app.plugin_menu.dialog().unwrap().ready(&h.app), Err(orbe_ui_text::format("ui.plugin_dialog_missing", &[("field", "Edges")])));
     // Turning the view changes nothing.
     h.step(&json!({"click":{"world":[10,0,0]}})).unwrap();
     h.frames(2);
@@ -2641,13 +2641,13 @@ fn a_profile_field_keeps_profiles_from_several_sketches() {
     h.app.run("select.clear", json!({})).unwrap();
     let mut make = entry("make", "edit", json!([]));
     make.input_schema =
-        json!({"type":"object","properties":{"profiles":{"type":"array","x-solidcraft-selection":{"version":1,"accept":["profile"]}}}});
+        json!({"type":"object","properties":{"profiles":{"type":"array","x-orbe-selection":{"version":1,"accept":["profile"]}}}});
     h.app.plugin_menu.listed = vec![listed("shapes", vec![make])];
     h.app.plugin_menu.loaded = true;
     open_entry(&mut h.app, 0, 0);
     h.frames(2);
     let sketches: Vec<u64> =
-        h.app.session.doc.features.iter().filter(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. })).map(|f| f.id).collect();
+        h.app.session.doc.features.iter().filter(|f| matches!(f.kind, orbe_engine::doc::FeatureKind::Sketch { .. })).map(|f| f.id).collect();
     assert_eq!(sketches.len(), 2);
     for sketch in &sketches {
         let session = h.app.session.scratch();
@@ -2684,7 +2684,7 @@ fn an_open_tool_keeps_the_viewport_until_it_is_done() {
 
 #[test]
 fn ungranted_command_groups_keep_run_off_and_are_named() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     let mut plugin = listed("files", vec![entry("export", "edit", json!([]))]);
     plugin.groups = ["file".to_string()].into();
     app.plugin_menu.listed = vec![plugin];
@@ -2710,7 +2710,7 @@ fn a_directory_field_browses_a_folder_and_an_outside_folder_stays_ungranted() {
     let schema = json!({"type":"object","properties":{
         "folder":{"type":"string","title":"Folder","format":"directory"},
         "note":{"type":"string","title":"Note"},
-        "typeface":{"type":"string","title":"Font","x-solidcraft-font":true,"default":"Liberation Sans"}
+        "typeface":{"type":"string","title":"Font","x-orbe-font":true,"default":"Liberation Sans"}
     }});
     let parsed = form(&schema).expect("drawn");
     assert!(matches!(parsed[0].0.kind, Kind::Text { directory: true, .. }), "format directory is remembered");
@@ -2725,8 +2725,8 @@ fn a_directory_field_browses_a_folder_and_an_outside_folder_stays_ungranted() {
     let mut command = entry("export", "edit", json!([]));
     command.input_schema = schema;
     h.app.plugin_menu.listed = vec![listed("files", vec![command])];
-    let grants = solidcraft_engine::plugin::Grants {
-        folders: vec![solidcraft_engine::plugin::FileGrant { name: "work".into(), folder: granted.clone(), read: true, write: true }],
+    let grants = orbe_engine::plugin::Grants {
+        folders: vec![orbe_engine::plugin::FileGrant { name: "work".into(), folder: granted.clone(), read: true, write: true }],
         ..Default::default()
     };
     h.app.session.plugin_state.grants.insert("files".into(), grants.clone());
@@ -2805,7 +2805,7 @@ fn prefilled_directory_values_keep_extras_and_require_the_install_grant() {
     // Keep the injected registry when open_form ensures installed entries are listed.
     h.app.plugin_menu.loaded = true;
     let grants = h.app.session.plugin_state.grants.entry("files".into()).or_default();
-    grants.folders.push(solidcraft_engine::plugin::FileGrant { name: "work".into(), folder: granted.clone(), read: true, write: true });
+    grants.folders.push(orbe_engine::plugin::FileGrant { name: "work".into(), folder: granted.clone(), read: true, write: true });
     open_form(&mut h.app, "files", "export", &json!({"folder":outside.to_string_lossy(),"operation_id":"saved"})).unwrap();
     checked_prefill(&h.app);
     let dialog = h.app.plugin_menu.dialog().unwrap();
@@ -2820,7 +2820,7 @@ fn prefilled_directory_values_keep_extras_and_require_the_install_grant() {
 
 #[test]
 fn a_previewed_run_has_none_of_the_plugins_grants() {
-    let mut session = solidcraft_engine::Session::default();
+    let mut session = orbe_engine::Session::default();
     let grants = session.plugin_state.grants.entry("inserts".into()).or_default();
     grants.package_hash = Some("hash".into());
     grants.command_groups.insert("file".into());
@@ -2835,7 +2835,7 @@ fn a_previewed_run_has_none_of_the_plugins_grants() {
     assert!(session.plugin_state.grants["other"].command_groups.contains("doc"), "other plugins keep theirs");
 }
 
-fn importer_entry(name: &str) -> solidcraft_engine::plugin::Entry {
+fn importer_entry(name: &str) -> orbe_engine::plugin::Entry {
     serde_json::from_value(json!({"name":name,"kind":"importer","extensions":["sample"],"input_schema":gear_schema()})).unwrap()
 }
 
@@ -2875,7 +2875,7 @@ fn importer_options_are_remembered_per_entry_on_run_and_survive_preferences_relo
     assert!(h.app.preferences.plugin_importer_options["gears"]["open"].remember);
     assert_eq!(h.app.session.doc.to_json(), before, "options are user bookkeeping, outside the design");
 
-    let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
     restored.load_prefs(&h.app.prefs());
     restored.plugin_menu.listed = h.app.plugin_menu.listed.clone();
     open_entry(&mut restored, 0, 0);
@@ -2911,7 +2911,7 @@ fn running_with_the_checkbox_off_forgets_the_entry_and_leaves_the_others() {
 
 #[test]
 fn stale_importer_values_fall_back_individually_to_the_current_schema_defaults() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     app.plugin_menu.listed = vec![listed("gears", vec![importer_entry("open")])];
     remember_options(
         &mut app,
@@ -2934,7 +2934,7 @@ fn remembered_importer_choices_validate_against_the_remembered_controller() {
     let schema = json!({"type":"object","properties":{
         "mode":{"type":"boolean","default":false},
         "size":{"type":"string","default":"small","oneOf":[
-            {"const":"small"},{"const":"large","x-solidcraft-when":{"field":"mode","eq":true}}]}
+            {"const":"small"},{"const":"large","x-orbe-when":{"field":"mode","eq":true}}]}
     }});
     let mut fields = form(&schema).unwrap();
     assert!(refresh_with_memory(&mut fields, Some(&json!({"mode":true,"size":"large"}))));
@@ -3010,10 +3010,10 @@ mod native {
 
     /// A package whose entry `make` passes its parameters to `solid.box`.
     fn package(tag: &str) -> std::path::PathBuf {
-        let root = std::env::temp_dir().join(format!("solidcraft-plugin-menu-{}-{tag}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("orbe-plugin-menu-{}-{tag}", std::process::id()));
         let dir = root.join("boxes");
         std::fs::create_dir_all(&dir).unwrap();
-        let (name, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+        let (name, version) = orbe_engine::plugin::API.rsplit_once('@').unwrap();
         let wat = include_str!("plugin_menu_fixture.wat").replace("PLUGIN_PACKAGE", name).replace("PLUGIN_VERSION", version);
         std::fs::write(dir.join("plugin.wasm"), wat::parse_str(&wat).unwrap()).unwrap();
         let schema = json!({"type":"object","required":["length","width","height"],"properties":{
@@ -3038,7 +3038,7 @@ mod native {
                 "bind":"/jobs","row_id":"id","columns":[{"key":"state","label":"state","unit":null}],"select":"single","on_select":"make","on_edit":"make"
             }}}]}}],"workspaces":[]}
         }});
-        let (package, version) = solidcraft_engine::plugin::API.split_once('@').unwrap();
+        let (package, version) = orbe_engine::plugin::API.split_once('@').unwrap();
         let source = include_str!("../../craft-plugin-wasm/src/ui_fixture.wat")
             .replace("__PACKAGE__", package)
             .replace("__VERSION__", version)
@@ -3057,7 +3057,7 @@ mod native {
         let mut h = crate::scenario::Harness::new();
         write_panel_plugin(&h.dir.join("sample"));
         h.app.session.plugin_state.plugins_dir = Some(h.dir.clone());
-        let mut other = solidcraft_engine::Session::default();
+        let mut other = orbe_engine::Session::default();
         other.plugin_state.plugins_dir = Some(h.dir.clone());
         assert!(other.plugin_panels().is_empty());
         crate::documents::open_tab(&mut h.app, other).unwrap();
@@ -3076,7 +3076,7 @@ mod native {
         let (initial, _) = h.call_queued("engine.execute", json!({"command":"sample.make","params":{"approval":inspected["approval"],"params":{}}}));
         assert_eq!(initial["ok"], true, "{initial}");
         h.frames(3);
-        assert_eq!(h.app.session.plugin_panels()[0].data.get("/jobs/0/state"), Some(&solidcraft_engine::plugin::ui::UiValue::Text("ready".into())));
+        assert_eq!(h.app.session.plugin_panels()[0].data.get("/jobs/0/state"), Some(&orbe_engine::plugin::ui::UiValue::Text("ready".into())));
         let at = crate::scenario::rect_of("plugin-panel:sample:jobs:row:op1").expect("a real shared-host table row").center();
         for pressed in [true, false] {
             h.frame_with(crate::test_support::pointer(at, pressed));
@@ -3085,7 +3085,7 @@ mod native {
         h.frames(2);
         assert_eq!(
             h.app.session.plugin_panels()[0].data.get("/jobs/0/state"),
-            Some(&solidcraft_engine::plugin::ui::UiValue::Text("posted".into())),
+            Some(&orbe_engine::plugin::ui::UiValue::Text("posted".into())),
             "clicks must reach the worker and adopt a later set-data"
         );
         assert!(h.app.session.doc.features.is_empty(), "read actions never edit the design");
@@ -3097,9 +3097,9 @@ mod native {
             "sample".into(),
             pinned.approval.clone(),
             "make".into(),
-            solidcraft_engine::plugin::ui::UiEvent {
+            orbe_engine::plugin::ui::UiEvent {
                 panel: "jobs".into(),
-                event: solidcraft_engine::plugin::ui::EventKind::Select,
+                event: orbe_engine::plugin::ui::EventKind::Select,
                 path: "/jobs".into(),
                 row: Some("op1".into()),
                 value: None,
@@ -3123,9 +3123,9 @@ mod native {
             .instance
             .clone();
         h.app
-            .dispatch_panel_layout(solidcraft_engine::panels::LayoutAction::Apply {
+            .dispatch_panel_layout(orbe_engine::panels::LayoutAction::Apply {
                 expected_revision: None,
-                mutations: vec![solidcraft_engine::panels::Mutation::Close { instance: id.clone() }],
+                mutations: vec![orbe_engine::panels::Mutation::Close { instance: id.clone() }],
             })
             .unwrap();
         h.frames(1);
@@ -3136,7 +3136,7 @@ mod native {
             h.app.universal_panel_frame().unwrap().layout.sections.iter().any(|section| section.instance == id),
             "a later show-panel(true) reopens the panel"
         );
-        use solidcraft_engine::panels::{Destination, LayoutAction, Mutation, Point, SectionId, SectionLocation, Size};
+        use orbe_engine::panels::{Destination, LayoutAction, Mutation, Point, SectionId, SectionLocation, Size};
         let location = SectionLocation::Floating { origin: Point { x: 420.0, y: 180.0 } };
         h.app
             .dispatch_panel_layout(LayoutAction::Apply {
@@ -3153,9 +3153,9 @@ mod native {
             })
             .unwrap();
         h.frames(2);
-        h.app.run_panel_command("layout.workspace.select", &json!({"workspace":"solidcraft.review"})).unwrap();
+        h.app.run_panel_command("layout.workspace.select", &json!({"workspace":"orbe.review"})).unwrap();
         h.frames(2);
-        h.app.run_panel_command("layout.workspace.select", &json!({"workspace":"solidcraft.classic"})).unwrap();
+        h.app.run_panel_command("layout.workspace.select", &json!({"workspace":"orbe.classic"})).unwrap();
         h.frames(2);
         assert_eq!(
             h.app.panel_runtime().unwrap().layout().layout().containing(&id).unwrap().location,
@@ -3169,13 +3169,13 @@ mod native {
         }
         h.frames(2);
         assert!(!h.app.universal_panel_frame().unwrap().layout.sections.iter().any(|section| section.instance == id));
-        h.app.run_panel_command("layout.workspace.select", &json!({"workspace":"solidcraft.review"})).unwrap();
+        h.app.run_panel_command("layout.workspace.select", &json!({"workspace":"orbe.review"})).unwrap();
         h.frames(2);
         assert!(
             h.app.universal_panel_frame().unwrap().layout.sections.iter().any(|section| section.instance == id),
             "a consumed hide request does not replay in another workspace"
         );
-        h.app.run_panel_command("layout.workspace.select", &json!({"workspace":"solidcraft.classic"})).unwrap();
+        h.app.run_panel_command("layout.workspace.select", &json!({"workspace":"orbe.classic"})).unwrap();
         h.frames(2);
         let saved = crate::panel_runtime::preferences_value(&h.app).unwrap();
         let mut restarted = crate::scenario::Harness::new();
@@ -3211,7 +3211,7 @@ mod native {
     fn interactive_guest_import_opens_the_same_prefilled_form_after_success() {
         let root = package("guest-form");
         let dir = root.join("boxes");
-        let (name, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+        let (name, version) = orbe_engine::plugin::API.rsplit_once('@').unwrap();
         let original = include_str!("plugin_menu_fixture.wat").replace("PLUGIN_PACKAGE", name).replace("PLUGIN_VERSION", version);
         let source = original.replace("/commands@","/forms@").replace("\"run\"","\"open\"").replace("(param \"command\" string)","(param \"entry\" string)").replace("(param \"args\" 1)","(param \"params\" 1)")
             .replace("(result 1 (error 3))","(result (error 3))")
@@ -3242,7 +3242,7 @@ mod native {
         assert_eq!(h.app.session.doc, preview.doc, "this preview commits nothing");
         let refused =
             h.app.session.execute("plugin.run", &json!({"path":plugin.path,"approval":plugin.approval,"entry":"choose","params":{}})).unwrap_err();
-        assert!(matches!(refused.host_error(), Some(solidcraft_engine::plugin::HostError::InteractiveRequired { .. })), "{refused}");
+        assert!(matches!(refused.host_error(), Some(orbe_engine::plugin::HostError::InteractiveRequired { .. })), "{refused}");
         let before = h.app.session.doc.clone();
         open_entry(&mut h.app, 0, 0);
         run(&mut h.app).unwrap();
@@ -3332,7 +3332,7 @@ mod native {
         open_entry(&mut h.app, 0, 0);
         let first = h.app.session.uid;
         // Another tab, then Run: refused at once, nothing queued.
-        crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+        crate::documents::open_tab(&mut h.app, orbe_engine::Session::default()).unwrap();
         assert_ne!(h.app.session.uid, first);
         assert_eq!(run(&mut h.app), Err(h.app.tr("ui.plugin_dialog_other_design").to_string()));
         assert!(h.app.control_held.is_empty());
@@ -3476,10 +3476,10 @@ mod native {
     /// `both` (move the existing component, then make another box), and `fit` (a box from the
     /// fields, then view.home followed by view.fit).
     fn view_package(tag: &str) -> std::path::PathBuf {
-        let root = std::env::temp_dir().join(format!("solidcraft-plugin-view-{}-{tag}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("orbe-plugin-view-{}-{tag}", std::process::id()));
         let dir = root.join("frames");
         std::fs::create_dir_all(&dir).unwrap();
-        let (name, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+        let (name, version) = orbe_engine::plugin::API.rsplit_once('@').unwrap();
         let wat = include_str!("plugin_view_fixture.wat").replace("PLUGIN_PACKAGE", name).replace("PLUGIN_VERSION", version);
         std::fs::write(dir.join("plugin.wasm"), wat::parse_str(&wat).unwrap()).unwrap();
         let entry = |entry_name: &str, label: &str| json!({"name": entry_name, "effect": "edit", "input_schema": {"type": "object"}, "slots": [{"kind": "menu", "name": label}]});
@@ -3510,7 +3510,7 @@ mod native {
         let mut h = crate::scenario::Harness::new();
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         h.app.plugin_menu.loaded = true;
-        assert!(!solidcraft_engine::frames::placed(&h.app.session), "a design with nothing placed");
+        assert!(!orbe_engine::frames::placed(&h.app.session), "a design with nothing placed");
         open_entry(&mut h.app, 0, 3);
         previewed(&mut h);
         assert!(h.app.preview.active, "the moved box is drawn: {:?}", h.app.preview.error);
@@ -3520,7 +3520,7 @@ mod native {
         let (_, id, cmds) = preview_commands(&h.app).expect("the dialog is previewed");
         let mut scratch = h.app.session.scratch();
         dry_run(&mut scratch, &id);
-        let colors = crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get());
+        let colors = crate::preview::Colors::from_tokens(&orbe_theme::Tokens::get());
         let built = crate::preview::compute(&scratch, &cmds, colors).unwrap();
         let (vertices, rest) = built.scene.tris.as_chunks::<{ crate::gpu::TRI_SIZE }>();
         assert!(rest.is_empty() && !vertices.is_empty(), "the box is drawn");
@@ -3530,9 +3530,9 @@ mod native {
         // Run leaves it there too.
         run(&mut h.app).unwrap();
         settle(&mut h);
-        use solidcraft_engine::geom::MeshGeom as _;
+        use orbe_engine::geom::MeshGeom as _;
         let world = h.app.session.world_state().unwrap();
-        let placed = world.bodies.iter().fold(solidcraft_engine::geom::Aabb3::EMPTY, |acc, body| acc.union(&body.mesh().bounds()));
+        let placed = world.bodies.iter().fold(orbe_engine::geom::Aabb3::EMPTY, |acc, body| acc.union(&body.mesh().bounds()));
         assert_eq!((placed.min.x.round(), placed.max.x.round()), (100.0, 110.0));
         let _ = std::fs::remove_dir_all(root);
     }
@@ -3547,7 +3547,7 @@ mod native {
         h.app.preferences.preview_tint_new_faces = true;
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         h.app.plugin_menu.loaded = true;
-        assert!(!solidcraft_engine::frames::placed(&h.app.session), "the component starts at its definition");
+        assert!(!orbe_engine::frames::placed(&h.app.session), "the component starts at its definition");
         let (doc, undo) = (h.app.session.doc.clone(), h.app.session.undo.len());
         let entry = h.app.plugin_menu.listed[0].entries.iter().position(|entry| entry.name == "move").unwrap();
         open_entry(&mut h.app, 0, entry);
@@ -3559,7 +3559,7 @@ mod native {
         let (_, id, cmds) = preview_commands(&h.app).expect("the dialog is previewed");
         let mut scratch = h.app.session.scratch();
         dry_run(&mut scratch, &id);
-        let colors = crate::preview::Colors { tint_new: true, ..crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get()) };
+        let colors = crate::preview::Colors { tint_new: true, ..crate::preview::Colors::from_tokens(&orbe_theme::Tokens::get()) };
         assert_ne!(colors.body, colors.added);
         assert_ne!(colors.body, colors.new_body);
         let built = crate::preview::compute(&scratch, &cmds, colors).unwrap();
@@ -3578,9 +3578,9 @@ mod native {
                 })
                 .count()
         };
-        if let Some(path) = std::env::var_os("SOLIDCRAFT_PLUGIN_PREVIEW_SHOT") {
+        if let Some(path) = std::env::var_os("ORBE_PLUGIN_PREVIEW_SHOT") {
             const SIZE: u32 = 512;
-            h.app.cam.target = solidcore_record::Vec3::new(105.0, 5.0, 5.0);
+            h.app.cam.target = orbecore_record::Vec3::new(105.0, 5.0, 5.0);
             h.app.cam.distance = 35.0;
             let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SIZE as f32, SIZE as f32));
             let proj = crate::viewport::projection(&h.app, rect);
@@ -3614,7 +3614,7 @@ mod native {
             if start != 0 {
                 h.app.run("occurrence.move", json!({"occurrence": "Part:1", "translate": [start, 0, 0]})).unwrap();
             }
-            assert_eq!(solidcraft_engine::frames::placed(&h.app.session), start != 0);
+            assert_eq!(orbe_engine::frames::placed(&h.app.session), start != 0);
             h.app.plugin_menu.listed = list(&h.app, Some(&root));
             h.app.plugin_menu.loaded = true;
             let (doc, undo) = (h.app.session.doc.clone(), h.app.session.undo.len());
@@ -3623,7 +3623,7 @@ mod native {
             let (_, id, cmds) = preview_commands(&h.app).expect("the dialog is previewed");
             let mut scratch = h.app.session.scratch();
             dry_run(&mut scratch, &id);
-            let colors = crate::preview::Colors { tint_new: true, ..crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get()) };
+            let colors = crate::preview::Colors { tint_new: true, ..crate::preview::Colors::from_tokens(&orbe_theme::Tokens::get()) };
             assert_ne!(colors.body, colors.added);
             assert_ne!(colors.body, colors.new_body);
             let built = crate::preview::compute(&scratch, &cmds, colors).unwrap();
@@ -3658,9 +3658,9 @@ mod native {
         }
     }
 
-    fn same_camera(a: &solidcraft_viewport::Camera, b: &solidcraft_viewport::Camera) -> bool {
+    fn same_camera(a: &orbe_viewport::Camera, b: &orbe_viewport::Camera) -> bool {
         let near =
-            |p: solidcore_record::Vec3, q: solidcore_record::Vec3| (p.x - q.x).abs() < 1e-6 && (p.y - q.y).abs() < 1e-6 && (p.z - q.z).abs() < 1e-6;
+            |p: orbecore_record::Vec3, q: orbecore_record::Vec3| (p.x - q.x).abs() < 1e-6 && (p.y - q.y).abs() < 1e-6 && (p.z - q.z).abs() < 1e-6;
         near(a.target, b.target) && (a.distance - b.distance).abs() < 1e-6 && (a.yaw - b.yaw).abs() < 1e-9 && (a.pitch - b.pitch).abs() < 1e-9
     }
 
@@ -3672,14 +3672,14 @@ mod native {
         h.app.plugin_menu.loaded = true;
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         let fit = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "fit").unwrap();
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Front);
+        h.app.cam.set_view(orbe_viewport::StandardView::Front);
         h.app.cam.distance = 800.0;
         let parked = h.app.cam;
         let (doc, undo) = (h.app.session.doc.clone(), h.app.session.undo.len());
         open_entry(&mut h.app, 0, fit);
         previewed(&mut h);
         assert!(h.app.preview.active, "the box is drawn: {:?}", h.app.preview.error);
-        let bounds = solidcraft_engine::geom::Aabb3 { min: solidcore_record::Vec3::ZERO, max: solidcore_record::Vec3::new(20.0, 10.0, 3.0) };
+        let bounds = orbe_engine::geom::Aabb3 { min: orbecore_record::Vec3::ZERO, max: orbecore_record::Vec3::new(20.0, 10.0, 3.0) };
         let expected = h.app.fitted_bounds(parked, &bounds);
         assert!(!same_camera(&parked, &h.app.cam), "the first preview moves the camera to its result");
         assert!(same_camera(&expected, &h.app.cam), "the last command is Fit, retaining the Front direction");
@@ -3727,7 +3727,7 @@ mod native {
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         let home = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "home").unwrap();
         let edit = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "edit").unwrap();
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Front);
+        h.app.cam.set_view(orbe_viewport::StandardView::Front);
         h.app.cam.distance = 800.0;
         let parked = h.app.cam;
         open_entry(&mut h.app, 0, edit);
@@ -3738,7 +3738,7 @@ mod native {
         previewed(&mut h);
         assert!(h.app.preview.active);
         let mut iso = parked;
-        iso.set_view(solidcraft_viewport::StandardView::Iso);
+        iso.set_view(orbe_viewport::StandardView::Iso);
         assert_eq!((h.app.cam.yaw, h.app.cam.pitch), (iso.yaw, iso.pitch), "Home turns to the home direction");
         assert!(h.app.cam.distance < parked.distance, "Home fits the previewed box");
         let _ = std::fs::remove_dir_all(root);
@@ -3752,7 +3752,7 @@ mod native {
         h.app.plugin_menu.loaded = true;
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         let sketch = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "sketch").unwrap();
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Top);
+        h.app.cam.set_view(orbe_viewport::StandardView::Top);
         h.app.cam.distance = 800.0;
         let parked = h.app.cam;
         open_entry(&mut h.app, 0, sketch);
@@ -3762,7 +3762,7 @@ mod native {
         assert_eq!(h.app.preview.bounds.max.z, 0.0, "the first result is a planar sketch");
         // The rectangle spans (100,20)..(120,30) in the XY plane, away from the origin.
         let bounds =
-            solidcraft_engine::geom::Aabb3 { min: solidcore_record::Vec3::new(100.0, 20.0, 0.0), max: solidcore_record::Vec3::new(120.0, 30.0, 0.0) };
+            orbe_engine::geom::Aabb3 { min: orbecore_record::Vec3::new(100.0, 20.0, 0.0), max: orbecore_record::Vec3::new(120.0, 30.0, 0.0) };
         let expected = h.app.fitted_bounds(parked, &bounds);
         assert!(same_camera(&expected, &h.app.cam), "Fit frames the preview's sketch geometry");
         assert!(h.app.plugin_menu.dialogs[0].preview_drawn, "the first sketch result consumes the view action");
@@ -3791,11 +3791,11 @@ mod native {
         h.app.run("sketch.rectangle.two_point", json!({"p0":[100,20],"p1":[120,30]})).unwrap();
         h.app.run("sketch.finish", json!({})).unwrap();
         let sketch = h.app.session.world_state().unwrap().sketches[0].feature;
-        assert!(solidcraft_engine::view::sketch_shown(&h.app.session, sketch));
+        assert!(orbe_engine::view::sketch_shown(&h.app.session, sketch));
         h.app.plugin_menu.loaded = true;
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         let fit = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "fit").unwrap();
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Top);
+        h.app.cam.set_view(orbe_viewport::StandardView::Top);
         h.app.cam.distance = 800.0;
         let parked = h.app.cam;
         let (doc, undo) = (h.app.session.doc.clone(), h.app.session.undo.len());
@@ -3804,7 +3804,7 @@ mod native {
         assert!(h.app.preview.active, "the preview is ready: {:?}", h.app.preview.error);
         assert!(h.app.preview.sketches.is_empty(), "the existing sketch is unchanged by the run");
         // The new box spans (0,0,0)..(20,10,3); the shown rectangle extends to (120,30,0).
-        let bounds = solidcraft_engine::geom::Aabb3 { min: solidcore_record::Vec3::ZERO, max: solidcore_record::Vec3::new(120.0, 30.0, 3.0) };
+        let bounds = orbe_engine::geom::Aabb3 { min: orbecore_record::Vec3::ZERO, max: orbecore_record::Vec3::new(120.0, 30.0, 3.0) };
         assert_eq!(h.app.preview.bounds, bounds, "framing includes the unchanged shown sketch");
         let expected = h.app.fitted_bounds(parked, &bounds);
         assert!(same_camera(&expected, &h.app.cam), "the first preview fits all shown geometry");
@@ -3815,8 +3815,8 @@ mod native {
         run(&mut h.app).unwrap();
         settle(&mut h);
         h.frames(2);
-        assert!(solidcraft_engine::view::sketch_shown(&h.app.session, sketch));
-        assert_eq!(solidcraft_engine::view::bounds(&h.app.session).unwrap(), bounds);
+        assert!(orbe_engine::view::sketch_shown(&h.app.session, sketch));
+        assert_eq!(orbe_engine::view::bounds(&h.app.session).unwrap(), bounds);
         // The bounds above are the preview's; the dialog has closed, so Fit has the whole viewport.
         let committed = h.app.fitted_bounds(parked, &bounds);
         assert!(same_camera(&committed, &h.app.cam), "preview and committed Fit frame the same geometry");
@@ -3831,7 +3831,7 @@ mod native {
         h.app.plugin_menu.loaded = true;
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         let entry = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "consumed").unwrap();
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Top);
+        h.app.cam.set_view(orbe_viewport::StandardView::Top);
         h.app.cam.distance = 800.0;
         let parked = h.app.cam;
         open_entry(&mut h.app, 0, entry);
@@ -3839,14 +3839,14 @@ mod native {
         assert!(h.app.preview.active, "the preview is ready: {:?}", h.app.preview.error);
         assert_eq!(h.app.preview.sketches.len(), 1, "the run changed the distant sketch's geometry");
         assert_eq!(
-            solidcraft_engine::view::sketch_bounds(&h.app.preview.sketches[0].sketch).max.x,
+            orbe_engine::view::sketch_bounds(&h.app.preview.sketches[0].sketch).max.x,
             120.0,
             "the sketch itself extends past the solid"
         );
         // The rectangle extrudes to (0,0,0)..(10,10,10). Its sketch also has a construction
         // line ending at (120,30), which must not enlarge Fit once the sketch is consumed.
         let bounds =
-            solidcraft_engine::geom::Aabb3 { min: solidcore_record::Vec3::new(0.0, 0.0, 0.0), max: solidcore_record::Vec3::new(10.0, 10.0, 10.0) };
+            orbe_engine::geom::Aabb3 { min: orbecore_record::Vec3::new(0.0, 0.0, 0.0), max: orbecore_record::Vec3::new(10.0, 10.0, 10.0) };
         assert_eq!(h.app.preview.bounds, bounds, "only the shown box contributes to framing");
         let expected = h.app.fitted_bounds(parked, &bounds);
         assert!(same_camera(&expected, &h.app.cam), "the first preview fits only shown geometry");
@@ -3858,9 +3858,9 @@ mod native {
         settle(&mut h);
         h.frames(2);
         let sketch = h.app.session.world_state().unwrap().sketches[0].feature;
-        assert!(solidcraft_engine::view::sketch_consumed(&h.app.session, sketch), "the extrusion consumes the sketch");
-        assert!(!solidcraft_engine::view::sketch_shown(&h.app.session, sketch), "the consumed sketch is hidden");
-        assert_eq!(solidcraft_engine::view::bounds(&h.app.session).unwrap(), bounds);
+        assert!(orbe_engine::view::sketch_consumed(&h.app.session, sketch), "the extrusion consumes the sketch");
+        assert!(!orbe_engine::view::sketch_shown(&h.app.session, sketch), "the consumed sketch is hidden");
+        assert_eq!(orbe_engine::view::bounds(&h.app.session).unwrap(), bounds);
         // The bounds above are the preview's; the dialog has closed, so Fit has the whole viewport.
         let committed = h.app.fitted_bounds(parked, &bounds);
         assert!(same_camera(&committed, &h.app.cam), "preview and committed Fit frame the same geometry");
@@ -3875,10 +3875,10 @@ mod native {
         h.app.plugin_menu.loaded = true;
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         let zero = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "zero").unwrap();
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Front);
+        h.app.cam.set_view(orbe_viewport::StandardView::Front);
         h.app.cam.distance = 800.0;
         let mut iso = h.app.cam;
-        iso.set_view(solidcraft_viewport::StandardView::Iso);
+        iso.set_view(orbe_viewport::StandardView::Iso);
         open_entry(&mut h.app, 0, zero);
         previewed(&mut h);
         assert!(h.app.preview.active, "the empty result is ready: {:?}", h.app.preview.error);
@@ -3905,9 +3905,9 @@ mod native {
         let index = |name: &str| h.app.plugin_menu.listed[0].entries.iter().position(|entry| entry.name == name).expect(name);
         let home = index("home");
         let _ = (index("edit"), index("fail"));
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Front);
+        h.app.cam.set_view(orbe_viewport::StandardView::Front);
         h.app.cam.distance = 800.0;
-        h.app.cam.target = solidcore_record::Vec3::ZERO;
+        h.app.cam.target = orbecore_record::Vec3::ZERO;
         let parked = h.app.cam;
 
         open_entry(&mut h.app, 0, home);
@@ -3970,7 +3970,7 @@ mod native {
         let path = root.join("boxes/plugin.json");
         let mut manifest: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         manifest["runtime"]["entries"][0]["input_schema"]["properties"]["library"] =
-            json!({"type":"string","format":"directory","x-solidcraft-grant":"read"});
+            json!({"type":"string","format":"directory","x-orbe-grant":"read"});
         std::fs::write(&path, manifest.to_string()).unwrap();
         let mut h = crate::scenario::Harness::new();
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
@@ -3999,7 +3999,7 @@ fn replacing_an_importer_file_invalidates_pending_general_patches_before_reading
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
     let id = dialog.id;
     let generation = dialog.hook.as_ref().unwrap().generation;
-    let update = solidcraft_engine::plugin::dialog::apply(
+    let update = orbe_engine::plugin::dialog::apply(
         &dialog.hook.as_ref().unwrap().schema,
         &json!({}),
         &Default::default(),
@@ -4028,9 +4028,9 @@ fn replacing_an_importer_file_invalidates_pending_general_patches_before_reading
 #[test]
 fn importer_file_conditions_and_general_patches_share_defaults_without_overwriting_edits() {
     let schema = json!({"type":"object","properties":{
-        "width":{"type":"number","default":1,"x-solidcraft-defaults":[{"when":{"file":"extension","eq":"asm"},"value":6}]},
+        "width":{"type":"number","default":1,"x-orbe-defaults":[{"when":{"file":"extension","eq":"asm"},"value":6}]},
         "part":{"type":"string","default":"initial"},
-        "detail":{"type":"string","default":"shown","x-solidcraft-visible-when":{"file":"extension","eq":"asm"}}
+        "detail":{"type":"string","default":"shown","x-orbe-visible-when":{"file":"extension","eq":"asm"}}
     }});
     let mut h = crate::scenario::Harness::new();
     let mut entry = importing_entry();
@@ -4043,21 +4043,21 @@ fn importer_file_conditions_and_general_patches_share_defaults_without_overwriti
     set_input(dialog.fields.as_mut().unwrap(), "part", Input::Text("chosen".into()));
     dialog.source = Some("parts.asm".into());
     dialog.file_generation = 1;
-    let file = solidcraft_engine::plugin::dialog::FileFacts {
+    let file = orbe_engine::plugin::dialog::FileFacts {
         name: "parts.asm".into(),
         extension: "asm".into(),
         size: 42,
         format: "sample.convert".into(),
         generation: 1,
     };
-    let bound = solidcraft_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap();
+    let bound = orbe_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap();
     let (send, receive) = std::sync::mpsc::channel();
     dialog.file_job = Some(FileJob { generation: 1, reply: receive });
-    send.send(Ok(solidcraft_engine::plugin::ImportDialog { file, schema: bound.clone(), hook: false })).unwrap();
+    send.send(Ok(orbe_engine::plugin::ImportDialog { file, schema: bound.clone(), hook: false })).unwrap();
     poll_file(dialog);
     assert_eq!(dialog.hook.as_ref().unwrap().schema, bound);
     assert_eq!(params(dialog.fields.as_ref().unwrap()).unwrap()["width"], 6.0);
-    let update = solidcraft_engine::plugin::dialog::apply(
+    let update = orbe_engine::plugin::dialog::apply(
         &bound,
         &json!({"part":"chosen"}),
         &std::collections::BTreeSet::from(["part".into()]),
@@ -4079,14 +4079,14 @@ fn importer_file_conditions_and_general_patches_share_defaults_without_overwriti
     assert!(dialog.ready(&h.app).is_ok());
 }
 
-fn importing_entry() -> solidcraft_engine::plugin::Entry {
+fn importing_entry() -> orbe_engine::plugin::Entry {
     serde_json::from_value(json!({"name":"convert","kind":"importer","effect":"open","extensions":["smp"],
         "input_schema":{"type":"object","properties":{"part":{"type":"string","default":"initial"}}}}))
     .unwrap()
 }
 
 /// The same importer, whose manifest asks to choose the file before its options.
-fn file_first_entry() -> solidcraft_engine::plugin::Entry {
+fn file_first_entry() -> orbe_engine::plugin::Entry {
     let mut entry = importing_entry();
     entry.file_first = true;
     entry
@@ -4131,8 +4131,8 @@ fn importer_file_generations_discard_late_updates_and_close_disconnects_the_work
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
     dialog.source = Some("new.smp".into());
     dialog.file_generation = 2;
-    let result = |generation, name: &str| solidcraft_engine::plugin::ImportDialog {
-        file: solidcraft_engine::plugin::dialog::FileFacts {
+    let result = |generation, name: &str| orbe_engine::plugin::ImportDialog {
+        file: orbe_engine::plugin::dialog::FileFacts {
             name: name.into(),
             extension: "smp".into(),
             size: 24,
@@ -4167,7 +4167,7 @@ fn importer_file_generations_discard_late_updates_and_close_disconnects_the_work
 
 #[test]
 fn interactive_open_and_drop_reuse_the_file_and_do_not_start_importing_before_the_form() {
-    let root = solidcraft_engine::io::vfs::temp_dir().join(format!("sc-plugin-file-form-{}", std::process::id()));
+    let root = orbe_engine::io::vfs::temp_dir().join(format!("sc-plugin-file-form-{}", std::process::id()));
     let folder = root.join("plugins/sample");
     std::fs::create_dir_all(&folder).unwrap();
     let manifest = json!({"id":"sample","name":"Sample","version":"1","capabilities":["formats@0.2"],"runtime":{
@@ -4212,34 +4212,34 @@ fn interactive_open_and_drop_reuse_the_file_and_do_not_start_importing_before_th
 #[test]
 fn importer_file_facts_drive_visibility_enabled_choices_and_defaults_without_running_wasm() {
     let schema = json!({"type":"object","properties":{
-        "count":{"type":"integer","default":1,"x-solidcraft-defaults":[{"when":{"file":"extension","eq":"asm"},"value":3}]},
+        "count":{"type":"integer","default":1,"x-orbe-defaults":[{"when":{"file":"extension","eq":"asm"},"value":3}]},
         "part":{"type":"string","default":"whole","oneOf":[{"const":"whole"},
-            {"const":"assembly","x-solidcraft-when":{"file":"extension","eq":"asm"}}]},
-        "flatten":{"type":"boolean","x-solidcraft-visible-when":{"file":"format","eq":"sample.convert"},
-            "x-solidcraft-enabled-when":{"file":"extension","eq":"asm"}}
+            {"const":"assembly","x-orbe-when":{"file":"extension","eq":"asm"}}]},
+        "flatten":{"type":"boolean","x-orbe-visible-when":{"file":"format","eq":"sample.convert"},
+            "x-orbe-enabled-when":{"file":"extension","eq":"asm"}}
     }});
-    let mut file = solidcraft_engine::plugin::dialog::FileFacts {
+    let mut file = orbe_engine::plugin::dialog::FileFacts {
         name: "parts.asm".into(),
         extension: "asm".into(),
         size: 42,
         format: "sample.convert".into(),
         generation: 1,
     };
-    let mut fields = form(&solidcraft_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap()).unwrap();
+    let mut fields = form(&orbe_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap()).unwrap();
     assert_eq!(params(&fields).unwrap()["count"], 3);
     assert!(fields.iter().find(|(f, _)| f.key == "flatten").unwrap().0.enabled);
     set_input(&mut fields, "part", Input::Choice(Some(1)));
     set_input(&mut fields, "count", Input::Integer(8));
     file.extension = "txt".into();
     file.generation = 2;
-    let mut updated = form(&solidcraft_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap()).unwrap();
+    let mut updated = form(&orbe_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap()).unwrap();
     retain_edits(&mut updated, &fields);
     refresh_conditions(&mut updated);
     assert_eq!(params(&updated).unwrap()["part"], "whole", "an unavailable edited choice resets");
     assert_eq!(params(&updated).unwrap()["count"], 8, "custom input survives the file change");
     assert!(!updated.iter().find(|(f, _)| f.key == "flatten").unwrap().0.enabled);
     file.format = "different.convert".into();
-    let fields = form(&solidcraft_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap()).unwrap();
+    let fields = form(&orbe_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap()).unwrap();
     assert!(params(&fields).unwrap().get("flatten").is_none());
 }
 
@@ -4247,8 +4247,8 @@ fn importer_file_facts_drive_visibility_enabled_choices_and_defaults_without_run
 fn finish_import_fields(dialog: &mut EntryDialog, schema: Value) {
     let (tx, rx) = std::sync::mpsc::channel();
     dialog.file_job = Some(FileJob { generation: dialog.file_generation, reply: rx });
-    tx.send(Ok(solidcraft_engine::plugin::ImportDialog {
-        file: solidcraft_engine::plugin::dialog::FileFacts {
+    tx.send(Ok(orbe_engine::plugin::ImportDialog {
+        file: orbe_engine::plugin::dialog::FileFacts {
             name: "part.smp".into(),
             extension: "smp".into(),
             size: 24,
@@ -4308,7 +4308,7 @@ fn bounded_text_choice_updates_remain_drawable_and_keep_original_constraints() {
         json!({"fields":{"part":{"enum":["plate","cover"],"default":"plate"}}}),
         json!({"fields":{"part":{"oneOf":[{"const":"plate","title":"Plate"},{"const":"cover","title":"Cover"}],"default":"plate"}}}),
     ] {
-        let updated = solidcraft_engine::plugin::dialog::apply_update(&schema, &update).unwrap();
+        let updated = orbe_engine::plugin::dialog::apply_update(&schema, &update).unwrap();
         assert_eq!(updated["properties"]["part"]["minLength"], 4);
         assert_eq!(updated["properties"]["part"]["maxLength"], 32);
         let mut h = crate::scenario::Harness::new();
@@ -4327,7 +4327,7 @@ fn bounded_text_choice_updates_remain_drawable_and_keep_original_constraints() {
     }
     for value in [json!("bad"), json!("x".repeat(33))] {
         let update = json!({"fields":{"part":{"enum":[value]}}});
-        assert!(solidcraft_engine::plugin::dialog::apply_update(&schema, &update).is_err());
+        assert!(orbe_engine::plugin::dialog::apply_update(&schema, &update).is_err());
     }
     assert!(
         form(&json!({"type":"object","properties":{
@@ -4341,7 +4341,7 @@ fn bounded_text_choice_updates_remain_drawable_and_keep_original_constraints() {
 #[test]
 fn hook_defaults_trigger_another_update_until_submitted_values_match_the_form() {
     let schema = json!({"type":"object","properties":{
-        "mode":{"type":"boolean","default":false,"x-solidcraft-defaults":[
+        "mode":{"type":"boolean","default":false,"x-orbe-defaults":[
             {"when":{"file":"extension","eq":"smp"},"value":true}
         ]},
         "part":{"type":"string","default":"same"}
@@ -4357,16 +4357,16 @@ fn hook_defaults_trigger_another_update_until_submitted_values_match_the_form() 
     dialog.hook_values = Some(dialog_values(dialog));
     let submitted = dialog.hook_values.clone();
     assert_eq!(submitted, Some(json!({"mode":false,"part":"same"})));
-    let file = solidcraft_engine::plugin::dialog::FileFacts {
+    let file = orbe_engine::plugin::dialog::FileFacts {
         name: "part.smp".into(),
         extension: "smp".into(),
         size: 24,
         format: "sample.convert".into(),
         generation: dialog.file_generation,
     };
-    let bound = solidcraft_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap();
+    let bound = orbe_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap();
     let first =
-        solidcraft_engine::plugin::dialog::apply_update(&bound, &json!({"fields":{"part":{"enum":["same","old"],"default":"same"}}})).unwrap();
+        orbe_engine::plugin::dialog::apply_update(&bound, &json!({"fields":{"part":{"enum":["same","old"],"default":"same"}}})).unwrap();
     finish_import_fields(dialog, first);
     assert_eq!(dialog.hook_values, submitted, "displayed defaults were never submitted to this hook");
     assert_eq!(dialog_values(dialog), json!({"mode":true,"part":"same"}));
@@ -4376,7 +4376,7 @@ fn hook_defaults_trigger_another_update_until_submitted_values_match_the_form() 
     assert!(dialog.file_job.is_some(), "poll queues the missing update");
     assert_eq!(dialog.hook_values, Some(json!({"mode":true,"part":"same"})));
     let second =
-        solidcraft_engine::plugin::dialog::apply_update(&bound, &json!({"fields":{"part":{"enum":["same","new"],"default":"same"}}})).unwrap();
+        orbe_engine::plugin::dialog::apply_update(&bound, &json!({"fields":{"part":{"enum":["same","new"],"default":"same"}}})).unwrap();
     finish_import_fields(dialog, second);
     assert_eq!(dialog.hook_values.as_ref(), Some(&dialog_values(dialog)));
     assert_eq!(h.app.plugin_menu.dialog().unwrap().ready(&h.app).unwrap(), json!({"mode":true,"part":"same"}));
@@ -4386,7 +4386,7 @@ fn hook_defaults_trigger_another_update_until_submitted_values_match_the_form() 
 
 #[test]
 fn dialog_hook_folder_defaults_do_not_grant_access_or_overwrite_a_browsed_folder() {
-    use solidcraft_engine::plugin::dialog::apply;
+    use orbe_engine::plugin::dialog::apply;
 
     let mut h = hook_dialog_harness();
     let root = h.dir.join("hook-library");
@@ -4394,7 +4394,7 @@ fn dialog_hook_folder_defaults_do_not_grant_access_or_overwrite_a_browsed_folder
     std::fs::create_dir_all(&root).unwrap();
     std::fs::create_dir_all(&other).unwrap();
     let schema = json!({"type":"object","properties":{
-        "folder":{"type":"string","format":"directory","x-solidcraft-grant":"read"}
+        "folder":{"type":"string","format":"directory","x-orbe-grant":"read"}
     }});
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
     dialog.fields = form(&schema);
@@ -4433,7 +4433,7 @@ fn annotated_folder_fields_grant_only_edited_visible_values_for_the_internal_req
     command.input_schema = json!({"type":"object","properties":{
         "use_library":{"type":"boolean","default":true},
         "folder":{"type":"string","title":"Library","format":"directory","default":root,
-            "x-solidcraft-grant":"read","x-solidcraft-visible-when":{"field":"use_library","eq":true}}
+            "x-orbe-grant":"read","x-orbe-visible-when":{"field":"use_library","eq":true}}
     }});
     h.app.plugin_menu.listed = vec![listed("files", vec![command])];
     h.app.services.pick_folder = Some(Box::new(|_| Box::pin(std::future::pending())));
@@ -4476,7 +4476,7 @@ fn stored_folder_values_need_actual_consent_and_file_refresh_keeps_a_chosen_fold
     let root = h.dir.join("stored-library");
     std::fs::create_dir_all(&root).unwrap();
     let schema = json!({"type":"object","properties":{
-        "library":{"type":"string","format":"directory","x-solidcraft-grant":"read"}
+        "library":{"type":"string","format":"directory","x-orbe-grant":"read"}
     }});
     let mut command = entry("load", "read", json!([]));
     command.input_schema = schema.clone();
@@ -4529,7 +4529,7 @@ fn scoped_ui_file_import_keeps_its_caller_scope_when_submitted_from_a_normal_fra
         dialog.fields = form(&update.schema);
         dialog.hook_values = Some(dialog_values(dialog));
     }
-    assert!(solidcraft_engine::io::vfs::current_scope().is_none());
+    assert!(orbe_engine::io::vfs::current_scope().is_none());
     h.app.services.pick_open = Some(Box::new(|_| Box::pin(std::future::pending())));
     h.app.pick_open_for(&["smp"], |_, _| {});
     run_dialog(&mut h.app, id).unwrap();

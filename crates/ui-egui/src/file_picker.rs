@@ -48,7 +48,7 @@ impl SolveApp {
             return;
         }
         // The dialog offers the files installed importer plugins read too.
-        solidcraft_engine::io::formats::set_plugin_open_filters(solidcraft_engine::plugin::open_filters(&self.session));
+        orbe_engine::io::formats::set_plugin_open_filters(orbe_engine::plugin::open_filters(&self.session));
         let future = self.services.pick_open.as_ref().map(|pick| pick(extensions));
         self.begin_picker(future, Box::new(complete));
     }
@@ -173,7 +173,7 @@ pub(crate) fn tick(app: &mut SolveApp, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_engine::geom::prelude::*;
+    use orbe_engine::geom::prelude::*;
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
 
@@ -232,7 +232,7 @@ mod tests {
                 count.set(count.get() + 1);
             };
             if save {
-                h.app.pick_save("part.solidcraft", &["solidcraft"], callback);
+                h.app.pick_save("part.orbe", &["orbe"], callback);
             } else {
                 h.app.pick_open(callback);
             }
@@ -268,7 +268,7 @@ mod tests {
         let mut h = crate::scenario::Harness::new();
         h.app.run("solid.box", json!({"length":10,"width":10,"height":10})).unwrap();
         let answer = picker(&mut h.app, true);
-        let path = h.dir.join("chosen.solidcraft");
+        let path = h.dir.join("chosen.orbe");
         crate::toolbar::save(&mut h.app);
         h.frames(3);
         assert!(h.app.session.is_dirty() && !path.exists());
@@ -370,8 +370,8 @@ mod tests {
                 assert!(h.app.file_picker_busy() && !h.app.quit_requested);
                 assert_eq!(h.app.docs.closing, Some(0));
                 let path = match outcome {
-                    "save" => Some(h.dir.join("chosen.solidcraft")),
-                    "fail" => Some(h.dir.join("missing/chosen.solidcraft")),
+                    "save" => Some(h.dir.join("chosen.orbe")),
+                    "fail" => Some(h.dir.join("missing/chosen.orbe")),
                     _ => None,
                 };
                 finish(&mut h.app, &answer, path.map(|p| p.to_string_lossy().into_owned()));
@@ -405,7 +405,7 @@ mod tests {
             crate::documents::answer_prompt(&mut h.app, crate::documents::Answer::Save);
             h.frames(2);
             assert!(!h.app.quit_requested);
-            finish(&mut h.app, &answer, Some(h.dir.join(format!("tab{i}.solidcraft")).to_string_lossy().into_owned()));
+            finish(&mut h.app, &answer, Some(h.dir.join(format!("tab{i}.orbe")).to_string_lossy().into_owned()));
             assert_eq!(h.app.quit_requested, i == 1);
         }
         assert!(!crate::documents::any_dirty(&h.app));
@@ -622,7 +622,7 @@ mod tests {
             h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
         }
         let path = h.dir.join("image.png");
-        let png = solidcraft_viewport::png(1, 1, vec![255, 0, 0, 255]).unwrap();
+        let png = orbe_viewport::png(1, 1, vec![255, 0, 0, 255]).unwrap();
         std::fs::write(&path, png).unwrap();
         let answer = picker(&mut h.app, false);
         h.app.start(command);

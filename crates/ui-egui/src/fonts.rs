@@ -1,5 +1,5 @@
 //! The host part of the interface type: OrbeCad's bundled IBM Plex faces (from its look,
-//! `solidcraft_look::fonts`), user overrides, and language-specific system fallbacks (CJK, Hangul,
+//! `orbe_look::fonts`), user overrides, and language-specific system fallbacks (CJK, Hangul,
 //! Thai, Hebrew, Arabic, Georgian), installed under the names the kit's type API gives (see [`crate::ui_kit::type_face`]).
 //! The same definitions are used on desktop and web; the web shell adds Japanese and Chinese
 //! faces on demand.
@@ -11,10 +11,10 @@ mod system_fallback;
 
 use egui::{FontDefinitions, FontFamily};
 #[cfg(not(target_arch = "wasm32"))]
-use solidcraft_engine::sketch::fallback;
+use orbe_engine::sketch::fallback;
 
 use crate::ui_kit::type_face::{CHINESE_FALLBACK, CJK_FALLBACK, HANGUL_FALLBACK, UI_FONT, fallback_order, needs_cjk_font, sans_families};
-use solidcraft_look::fonts::{self as look, with_symbol_fallback};
+use orbe_look::fonts::{self as look, with_symbol_fallback};
 // The Thai, Hebrew and Arabic faces come only from the desktop's system font search (and the tests).
 #[cfg(not(target_arch = "wasm32"))]
 use crate::ui_kit::type_face::SYMBOL_FALLBACK;
@@ -28,7 +28,7 @@ fn all_families() -> impl Iterator<Item = FontFamily> {
 // Keep pending definitions too: set_fonts takes effect on the next frame, while the web
 // fetch and preference update can both finish before that frame starts.
 fn installed_fonts_id() -> egui::Id {
-    egui::Id::unique("solidcraft_interface_fonts")
+    egui::Id::unique("orbe_interface_fonts")
 }
 
 fn install(ctx: &egui::Context, fonts: FontDefinitions) {
@@ -49,7 +49,7 @@ pub fn ui_font(name: &str) -> Option<egui::FontData> {
     if name.is_empty() {
         return None;
     }
-    let data = solidcraft_engine::sketch::font_data(Some(name)).ok()?;
+    let data = orbe_engine::sketch::font_data(Some(name)).ok()?;
     ttf_parser::Face::parse(data.bytes(), data.index).ok()?;
     let mut font = egui::FontData::from_owned(data.bytes().to_vec());
     font.index = data.index;
@@ -131,7 +131,7 @@ fn family_and_weight(path: &std::path::Path) -> Option<(String, u16)> {
 #[cfg(not(target_arch = "wasm32"))]
 fn heavier_faces(name: &str) -> [Option<Arc<egui::FontData>>; 3] {
     let mut faces = [None, None, None];
-    let Some(chosen) = solidcraft_engine::sketch::font_file_path(name) else { return faces };
+    let Some(chosen) = orbe_engine::sketch::font_file_path(name) else { return faces };
     let Some((family, weight)) = family_and_weight(&chosen) else { return faces };
     let dir = chosen.parent().filter(|dir| !dir.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
     let Ok(entries) = std::fs::read_dir(dir) else { return faces };
@@ -412,11 +412,11 @@ fn first_candidate(candidates: fallback::Candidates) -> Option<Vec<u8>> {
     fallback::candidate_files(candidates).find_map(|path| try_read_font(std::path::Path::new(path)))
 }
 
-/// Find a CJK fallback font on the local system or in SOLIDCRAFT_FONT_DIRS / CRAFT_FONTS_DIR.
+/// Find a CJK fallback font on the local system or in ORBE_FONT_DIRS / CRAFT_FONTS_DIR.
 #[cfg(not(target_arch = "wasm32"))]
 fn find_system_cjk_font() -> Option<Vec<u8>> {
     // 1. Check the font folders the user named.
-    for dir in solidcraft_engine::sketch::font_override_dirs() {
+    for dir in orbe_engine::sketch::font_override_dirs() {
         let names = ["BIZUDPGothic-Regular.ttf", "BIZ-UDGothicR.ttc", "NotoSansCJK-Regular.ttc", "NotoSansJP-Regular.ttf"];
         for name in names {
             if let Some(bytes) = try_read_font(&dir.join(name)) {
@@ -869,7 +869,7 @@ mod tests {
         // #1290: the chosen font leads the Proportional family; the default face stays after it.
         assert!(ui_font("").is_none());
         assert!(ui_font("No Such Font 1290").is_none());
-        let font = ui_font(solidcraft_engine::sketch::DEFAULT_FONT_FAMILY).expect("the built-in sketch font reads");
+        let font = ui_font(orbe_engine::sketch::DEFAULT_FONT_FAMILY).expect("the built-in sketch font reads");
         let defaults = look::definitions();
         let fonts = with_ui_font(defaults.clone(), font.clone());
         let again = with_ui_font(fonts, font);
@@ -940,7 +940,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_font_family_name_keeps_one_face_for_every_weight() {
-        let family = solidcraft_engine::sketch::DEFAULT_FONT_FAMILY;
+        let family = orbe_engine::sketch::DEFAULT_FONT_FAMILY;
         assert!(heavier_faces(family).iter().all(Option::is_none));
         assert_eq!(leading_faces(family, &bundled_faces()), ["light"; 4], "Liberation Sans, as the built-in family");
         for (suffix, weight) in [
@@ -958,7 +958,7 @@ mod tests {
     #[test]
     fn semibold_has_distinct_metrics_and_rich_text_preserves_size_and_colour() {
         let h = crate::scenario::Harness::new();
-        let ink = solidcraft_theme::Tokens::get().accent;
+        let ink = orbe_theme::Tokens::get().accent;
         let (regular, heavier) = h.ctx.fonts_mut(|f| {
             let regular = f.layout_no_wrap("Chamfer Revolve New Sketch".into(), FontId::proportional(16.0), ink);
             let heavier = f.layout_no_wrap("Chamfer Revolve New Sketch".into(), semibold(16.0), ink);
@@ -982,7 +982,7 @@ mod tests {
     #[test]
     fn web_download_and_preference_changes_compose_without_losing_plex_or_japanese() {
         let ctx = test_context();
-        let chosen = solidcraft_engine::sketch::DEFAULT_FONT_FAMILY;
+        let chosen = orbe_engine::sketch::DEFAULT_FONT_FAMILY;
         install(&ctx, web_font_definitions(chosen, None));
         // Both installations happen before the first frame, like a fast cached web fetch.
         assert!(install_cjk_font_for(
@@ -1045,7 +1045,7 @@ mod tests {
     fn default_ui_language_follows_the_system() {
         // A first start follows the system (#10138); English, the fallback it lands on when
         // nothing matches, needs no CJK face.
-        assert_eq!(crate::prefs::Prefs::default().language, solidcraft_ui_text::SYSTEM);
+        assert_eq!(crate::prefs::Prefs::default().language, orbe_ui_text::SYSTEM);
         assert!(!needs_cjk_font("en"));
     }
 
@@ -1194,7 +1194,7 @@ mod tests {
         assert!(georgian(fonts), "Georgian draws with the fallback");
     }
 
-    /// What a Hebrew interface shows depends on egui's own shaping as much as on `solidcraft_ui_text::bidi::visual`:
+    /// What a Hebrew interface shows depends on egui's own shaping as much as on `orbe_ui_text::bidi::visual`:
     /// lay messages out with a real Hebrew font and read the glyphs left to right, as they land on
     /// screen. They must come out in the order the line has on screen (#3457).
     #[test]
@@ -1216,9 +1216,9 @@ mod tests {
         };
         for text in ["עץ התכן", "שמירה בשם", "יחידות: mm", "ייצוא STEP", "פרמטרים (5)", "עומק 20.5 mm", "לשמור את השינויים ב־Bracket?"]
         {
-            assert_eq!(on_screen(&solidcraft_ui_text::bidi::visual(text)), solidcraft_ui_text::bidi::screen_order(text), "{text}");
+            assert_eq!(on_screen(&orbe_ui_text::bidi::visual(text)), orbe_ui_text::bidi::screen_order(text), "{text}");
         }
-        let he = solidcraft_ui_text::Locale::for_language("he");
+        let he = orbe_ui_text::Locale::for_language("he");
         for id in ["ui.preferences", "ui.new_design", "ui.feature_history", "ui.needs_design"] {
             let logical = he.text(id).to_owned();
             assert_eq!(
@@ -1263,7 +1263,7 @@ mod tests {
         }
         // Read right to left, the screen shows the sentence's words in reading order.
         for text in ["حفظ باسم", "تحليل خطوط المعامِل", "إعادة تعيين الكل", "تصدير STEP"] {
-            let mut read = words_left_to_right(&solidcraft_ui_text::bidi::visual(text));
+            let mut read = words_left_to_right(&orbe_ui_text::bidi::visual(text));
             read.reverse();
             let expected: Vec<Vec<char>> = text.split(' ').map(|word| char_set(word.chars().collect())).collect();
             assert_eq!(read, expected, "{text}");
@@ -1377,7 +1377,7 @@ mod tests {
 
     impl FontFolder {
         fn new(name: &str) -> FontFolder {
-            let dir = std::env::temp_dir().join(format!("solidcraft-ui-font-tests-{}-{name}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("orbe-ui-font-tests-{}-{name}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
             FontFolder(dir)

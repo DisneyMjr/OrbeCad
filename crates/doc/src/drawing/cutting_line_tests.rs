@@ -1,6 +1,6 @@
 use super::*;
-use solidcore_record::Vec3;
-use solidcraft_geom::drawing_view::NamedView;
+use orbecore_record::Vec3;
+use orbe_geom::drawing_view::NamedView;
 
 /// A small deterministic generator for seeded test data.
 struct Lcg(u64);
@@ -49,10 +49,10 @@ fn a_line_along_a_paper_axis_gives_the_parent_turned_about_it() {
     // On a top view, a horizontal line with its arrows up gives the front view: as projected below it.
     let top = NamedView::Top.basis();
     assert_eq!(axes(full((0.0, 5.0), (40.0, 5.0), Left).basis(&top).unwrap()), axes(NamedView::Front.basis()));
-    let projected = solidcraft_geom::drawing_view::projected_basis(
+    let projected = orbe_geom::drawing_view::projected_basis(
         &top,
-        solidcraft_geom::drawing_view::ProjectedSide::Below,
-        solidcraft_geom::cell::Projection::Third,
+        orbe_geom::drawing_view::ProjectedSide::Below,
+        orbe_geom::cell::Projection::Third,
     )
     .unwrap();
     assert_eq!(axes(full((0.0, 5.0), (40.0, 5.0), Left).basis(&top).unwrap()), axes(projected));
@@ -301,8 +301,8 @@ fn a_line_round_trips_and_a_bad_one_is_refused_on_reading() {
 fn a_section_sits_where_a_projected_view_looking_its_way_sits() {
     use ArrowSide::{Left, Right};
     use ProjectedSide::{Above, Below};
-    use solidcraft_geom::cell::Projection;
-    use solidcraft_geom::drawing_view::{ProjectedSide, projected_basis};
+    use orbe_geom::cell::Projection;
+    use orbe_geom::drawing_view::{ProjectedSide, projected_basis};
     let front = NamedView::Front.basis();
     let cases = [
         // Horizontal, arrows down, then up; then drawn right to left, arrows down.

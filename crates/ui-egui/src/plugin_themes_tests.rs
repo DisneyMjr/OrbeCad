@@ -2,7 +2,7 @@
 
 use crate::scenario::Harness;
 
-const GLASS: &str = r##"{"format":"solidcraft-theme/1","name":"Night","base":"dark","colors":{"accent":"#44d62c"}}"##;
+const GLASS: &str = r##"{"format":"orbe-theme/1","name":"Night","base":"dark","colors":{"accent":"#44d62c"}}"##;
 
 /// A plugin `tints` with one theme, in a plugins folder the app reads.
 fn install(h: &mut Harness) -> std::path::PathBuf {

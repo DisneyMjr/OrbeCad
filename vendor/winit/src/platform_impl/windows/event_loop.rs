@@ -206,7 +206,7 @@ impl<T: 'static> EventLoop<T> {
             become_dpi_aware();
         }
 
-        // SolidCraft (#15353): without the registration, winit's own wheel behaviour stays.
+        // OrbeCad (#15353): without the registration, winit's own wheel behaviour stays.
         let touchpad_wheels =
             TOUCHPAD_WHEELS.load(std::sync::atomic::Ordering::Relaxed) && set_touchpad_thread(true);
         TOUCHPAD_REGISTERED.with(|registered| registered.set(touchpad_wheels));
@@ -1015,7 +1015,7 @@ fn normalize_pointer_pressure(pressure: u32) -> Option<Force> {
     }
 }
 
-/// SolidCraft: resolve effective modifiers from synchronous (`GetKeyState`) and live
+/// OrbeCad: resolve effective modifiers from synchronous (`GetKeyState`) and live
 /// (`GetAsyncKeyState`) state (#20352).
 ///
 /// While unfocused, the thread's synchronous keyboard table has not seen keys pressed in another
@@ -1245,7 +1245,7 @@ unsafe fn public_window_callback_inner(
             } else if window_flags.contains(WindowFlags::MARKER_UNDECORATED_SHADOW)
                 && window_flags.contains(WindowFlags::RESIZABLE)
             {
-                // SolidCraft: the system frame on the left, right and bottom (resize borders and
+                // OrbeCad: the system frame on the left, right and bottom (resize borders and
                 // shadow), none at the top: a non-client row at the top stops Windows 11 offering
                 // snap layouts on the restored window. `WindowFlags::adjust_rect` mirrors this.
                 // Only for a window that can be resized (one that cannot has no resize borders
@@ -1309,7 +1309,7 @@ unsafe fn public_window_callback_inner(
                 }
                 state.pending_moved.take()
             };
-            // SolidCraft: the position the window ended at, coalesced during the loop
+            // OrbeCad: the position the window ended at, coalesced during the loop
             // (see `WM_WINDOWPOSCHANGED`). Sent with the state lock released.
             if let Some(position) = pending_moved {
                 userdata.send_event(Event::WindowEvent {
@@ -1372,7 +1372,7 @@ unsafe fn public_window_callback_inner(
         },
 
         WM_NCDESTROY => {
-            // SolidCraft: a window destroyed inside the move/size loop gets no
+            // OrbeCad: a window destroyed inside the move/size loop gets no
             // `WM_EXITSIZEMOVE`. Its count is released here, or relative raw mouse motion would
             // stay held back for the rest of the process.
             {
@@ -1387,7 +1387,7 @@ unsafe fn public_window_callback_inner(
             result = ProcResult::Value(0);
         },
 
-        // SolidCraft: during a pure move (modal move loop, size unchanged) the compositor moves
+        // OrbeCad: during a pure move (modal move loop, size unchanged) the compositor moves
         // the window's pixels, so paints are validated without a frame: a frame here would block
         // the loop on the swapchain. One paint is requested when the loop ends. Only while the
         // app asks for it (`quiet_window_move`); otherwise every paint is sent, as in winit.
@@ -1401,7 +1401,7 @@ unsafe fn public_window_callback_inner(
             result = ProcResult::Value(unsafe { DefWindowProcW(window, msg, wparam, lparam) });
         },
         WM_PAINT => {
-            // SolidCraft: with `quiet_window_move` turned off in the middle of a loop, this paint
+            // OrbeCad: with `quiet_window_move` turned off in the middle of a loop, this paint
             // also delivers one deferred before, so none is requested again when the loop ends.
             if !quiet_window_move() {
                 userdata.window_state_lock().paint_deferred_in_loop = false;
@@ -1517,7 +1517,7 @@ unsafe fn public_window_callback_inner(
             if flags & SWP_NOMOVE != SWP_NOMOVE {
                 let physical_position =
                     unsafe { PhysicalPosition::new((*windowpos).x, (*windowpos).y) };
-                // SolidCraft: a pure move inside the modal move/size loop is sent once, at
+                // OrbeCad: a pure move inside the modal move/size loop is sent once, at
                 // `WM_EXITSIZEMOVE`. A move that also resizes (a snap, a DPI change) is sent at once,
                 // as is every move while the app hasn't asked for it (`quiet_window_move`); such a
                 // move replaces one held back before.
@@ -2135,7 +2135,7 @@ unsafe fn public_window_callback_inner(
         },
 
         WM_POINTERDOWN | WM_POINTERUPDATE | WM_POINTERUP => {
-            // SolidCraft: a touchpad contact goes to DefWindowProc, which sends the wheel messages
+            // OrbeCad: a touchpad contact goes to DefWindowProc, which sends the wheel messages
             // winit reads (#15353). Touch and pen stay as winit has them.
             if TOUCHPAD_REGISTERED.with(Cell::get) && pointer_is_touchpad(wparam) {
                 result = ProcResult::DefWindowProc(wparam);
@@ -2716,12 +2716,12 @@ unsafe extern "system" fn thread_event_target_callback(
     result
 }
 
-/// SolidCraft: windows of this process inside the modal move/size loop. Meanwhile, with
+/// OrbeCad: windows of this process inside the modal move/size loop. Meanwhile, with
 /// [`QUIET_WINDOW_MOVE`] on, relative raw mouse motion is not sent: an app repainting on it would
 /// render once per mouse report.
 static WINDOWS_IN_SIZE_MOVE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// SolidCraft: relative raw mouse motion is summed while more raw input waits in the queue and
+/// OrbeCad: relative raw mouse motion is summed while more raw input waits in the queue and
 /// sent once per burst, so an 8 kHz mouse no longer makes three device events per report.
 mod raw_motion {
     use super::{Event, EventLoopRunnerShared, UserEventPlaceholder};
@@ -2768,31 +2768,31 @@ mod raw_motion {
     }
 }
 
-/// SolidCraft: a window left the modal move/size loop, or was destroyed inside it.
+/// OrbeCad: a window left the modal move/size loop, or was destroyed inside it.
 fn leave_size_move() {
     // Only the window thread enters and leaves the loop: no race to guard.
     let n = WINDOWS_IN_SIZE_MOVE.load(std::sync::atomic::Ordering::Relaxed);
     WINDOWS_IN_SIZE_MOVE.store(n.saturating_sub(1), std::sync::atomic::Ordering::Relaxed);
 }
 
-/// SolidCraft: a pure move in the modal move/size loop is quiet: its paints are validated without
+/// OrbeCad: a pure move in the modal move/size loop is quiet: its paints are validated without
 /// `RedrawRequested` (one paint when the loop ends), its `Moved` is sent once at the end, and
 /// relative raw mouse motion is not sent while it lasts. Off, the default, is winit's own
 /// behaviour. Read at each message, so a change applies at once, in the middle of a loop too
 /// (`platform::windows::set_quiet_window_move`).
 static QUIET_WINDOW_MOVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// SolidCraft: see [`QUIET_WINDOW_MOVE`].
+/// OrbeCad: see [`QUIET_WINDOW_MOVE`].
 pub(crate) fn set_quiet_window_move(on: bool) {
     QUIET_WINDOW_MOVE.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// SolidCraft: see [`QUIET_WINDOW_MOVE`].
+/// OrbeCad: see [`QUIET_WINDOW_MOVE`].
 fn quiet_window_move() -> bool {
     QUIET_WINDOW_MOVE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// SolidCraft (#15353): 40 px per `WHEEL_DELTA` is egui's default line scroll speed, so a pinch
+/// OrbeCad (#15353): 40 px per `WHEEL_DELTA` is egui's default line scroll speed, so a pinch
 /// (Ctrl + wheel) keeps today's speed. `horizontal` keeps the sign inversion of `WM_MOUSEHWHEEL`.
 fn touchpad_wheel_delta(value: i16, horizontal: bool, scale_factor: f64) -> MouseScrollDelta {
     let pixels = value as f64 / WHEEL_DELTA as f64 * 40.0 * scale_factor;
@@ -2803,7 +2803,7 @@ fn touchpad_wheel_delta(value: i16, horizontal: bool, scale_factor: f64) -> Mous
     }
 }
 
-/// SolidCraft (#15353): read when the event loop is built.
+/// OrbeCad (#15353): read when the event loop is built.
 static TOUCHPAD_WHEELS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub(crate) fn set_touchpad_wheels(on: bool) {
@@ -2814,7 +2814,7 @@ thread_local! {
     static TOUCHPAD_REGISTERED: Cell<bool> = const { Cell::new(false) };
 }
 
-/// SolidCraft (#15353): `false` when the function is missing or the call fails.
+/// OrbeCad (#15353): `false` when the function is missing or the call fails.
 fn set_touchpad_thread(enable: bool) -> bool {
     match *util::REGISTER_TOUCHPAD_CAPABLE_THREAD {
         Some(register) => unsafe { register(enable.into()) != FALSE },

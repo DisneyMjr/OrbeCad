@@ -7,9 +7,9 @@
 //! persistent names.
 
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_doc::construct::{AxisDef, DatumItem, GeoRef, PointDef};
-use solidcraft_doc::{FeatureKind, PlaneRef};
+use orbecore_record::Vec3;
+use orbe_doc::construct::{AxisDef, DatumItem, GeoRef, PointDef};
+use orbe_doc::{FeatureKind, PlaneRef};
 
 use super::CommandSpec;
 use super::features::{add_feature, check_expr, plane_param, sketch_id};
@@ -183,7 +183,7 @@ pub(crate) fn is_model_axis(v: &Value) -> bool {
 }
 
 /// An axis on an edge or round face of the model (`{edge: [x,y,z]}` or `{face: [x,y,z]}`, the
-/// point on it), with the line it gives now (`solidcraft_doc::construct::model_axis`); `None`
+/// point on it), with the line it gives now (`orbe_doc::construct::model_axis`); `None`
 /// for any other form of `axis`. The pick is named in the world, where the axis is found now and
 /// on each evaluation: on a moved component, another edge can pass through the picked point
 /// before the move (#20492).
@@ -194,11 +194,11 @@ pub(super) fn model_axis_param(s: &Session, v: Option<&Value>, cmd: &str) -> Res
         // A Coil finds its edge or face in the world as it evaluates, so its world pick is named
         // there too: an unplaced body's edge may pass through the pick where no placed one does.
         let g = geo_in(s, Some(v), cmd, "axis", &state)?;
-        let line = solidcraft_doc::construct::coil_model_axis(&state, &g);
+        let line = orbe_doc::construct::coil_model_axis(&state, &g);
         (placed_edge_of_pick(s, &state, g), line)
     } else {
         let g = geo_in(s, Some(v), cmd, "axis", &state)?;
-        let line = solidcraft_doc::construct::model_axis_in(Some(&s.doc), &state, &g, 0);
+        let line = orbe_doc::construct::model_axis_in(Some(&s.doc), &state, &g, 0);
         (g, line)
     };
     let (o, d) = line.map_err(|e| bad(cmd, format!("`axis`: {e}")))?;
@@ -208,14 +208,14 @@ pub(super) fn model_axis_param(s: &Session, v: Option<&Value>, cmd: &str) -> Res
 /// A Coil's named edge pick on a placed component, kept as that placement's edge as a dialog pick
 /// is, so it follows the placement it was picked on when another placement shares its edge names.
 /// An edge outside a placement keeps its world pick.
-fn placed_edge_of_pick(s: &Session, world: &solidcraft_doc::ModelState, g: GeoRef) -> GeoRef {
+fn placed_edge_of_pick(s: &Session, world: &orbe_doc::ModelState, g: GeoRef) -> GeoRef {
     let GeoRef::Edge { at, name: Some(name) } = &g else { return g };
-    let Some((world_body, ..)) = solidcraft_doc::construct::named_edge_pick(world, *at, name) else { return g };
+    let Some((world_body, ..)) = orbe_doc::construct::named_edge_pick(world, *at, name) else { return g };
     let doc = s.placed_document();
     let frames = doc.body_frames_with_source(&s.model.state());
     let Some((_, body, _, path, frame)) = frames.into_iter().find(|(placed, ..)| *placed == world_body) else { return g };
-    let Some(inverse) = solidcraft_doc::mat_inverse(&frame).filter(|_| !path.is_empty()) else { return g };
-    let at = solidcraft_doc::apply_point(&inverse, *at);
+    let Some(inverse) = orbe_doc::mat_inverse(&frame).filter(|_| !path.is_empty()) else { return g };
+    let at = orbe_doc::apply_point(&inverse, *at);
     GeoRef::PlacedEdge { body: body.into(), path, author_path: Vec::new(), at, name: name.clone() }
 }
 
@@ -298,7 +298,7 @@ pub(super) fn geo(s: &Session, v: Option<&Value>, cmd: &str, what: &str) -> Resu
 }
 
 /// [`geo`], with its picked faces and edges named in `st`: the state the reference is found in.
-fn geo_in(s: &Session, v: Option<&Value>, cmd: &str, what: &str, st: &solidcraft_doc::ModelState) -> Result<GeoRef> {
+fn geo_in(s: &Session, v: Option<&Value>, cmd: &str, what: &str, st: &orbe_doc::ModelState) -> Result<GeoRef> {
     let v = v.ok_or_else(|| bad(cmd, format!("`{what}` is required: {REF}")))?;
     let mut g = match geo_form(v) {
         Ok(GeoForm::Saved(g)) => g,
@@ -362,9 +362,9 @@ fn geo_in(s: &Session, v: Option<&Value>, cmd: &str, what: &str, st: &solidcraft
     Ok(g)
 }
 
-fn t_param(s: &Session, p: &Value, cmd: &str) -> Result<solidcraft_doc::Expr> {
+fn t_param(s: &Session, p: &Value, cmd: &str) -> Result<orbe_doc::Expr> {
     let t = if p.get("t").is_some() { req_expr(cmd, p, "t")? } else { "0.5".into() };
-    check_expr(s, &t, solidcraft_doc::expr::Kind::Unitless, cmd, "t")?;
+    check_expr(s, &t, orbe_doc::expr::Kind::Unitless, cmd, "t")?;
     Ok(t)
 }
 
@@ -531,7 +531,7 @@ fn plane_tangent(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) if reference.is_none() => return Err(bad(cmd, "`angle` turns the plane from a `reference`: give one")),
         Some(_) => {
             let angle = req_expr(cmd, p, "angle")?;
-            check_expr(s, &angle, solidcraft_doc::expr::Kind::Angle, cmd, "angle")?;
+            check_expr(s, &angle, orbe_doc::expr::Kind::Angle, cmd, "angle")?;
             Some(angle)
         }
         None => None,

@@ -1,4 +1,4 @@
-# Releasing SolidCraft
+# Releasing OrbeCad
 
 Releases are deliberate operations that an agent can complete end to end. Development lands
 on `main`; pushing the selected commit to `release` builds all packages and creates a **draft**
@@ -8,29 +8,29 @@ version bump and no patch release for every merge.
 
 ## Names and deployment
 
-Every release asset, binary, installer product name and package uses the SolidCraft name
-(`solidcraft-<version>-linux-<arch>.AppImage`, `SolidCraft-<version>-windows-x64.exe`,
-`solidcraft-cli` archives, …). The old name survives only in the shims listed in
+Every release asset, binary, installer product name and package uses the OrbeCad name
+(`orbe-<version>-linux-<arch>.AppImage`, `OrbeCad-<version>-windows-x64.exe`,
+`orbe-cli` archives, …). The old name survives only in the shims listed in
 [compatibility.md](compatibility.md) (the end-of-life Flatpak refs of the old Linux app ID, the legacy `.zsync` and `.flatpakrepo`
 copies, the deprecated old-name CLI alias); keep them until that document says they can go. Do not
 rewrite published assets, checksums, tags or historical release notes of earlier versions.
 
 The main installers (`.msi`, portable `.zip`, `.dmg`, `.AppImage`, `.deb`, `.rpm`, `.flatpak`, `.snap`) are
-also attached without the version in their names, for example `solidcraft-windows-x64.msi` and
-`solidcraft-linux-x86_64.AppImage`, and listed in `SHA256SUMS.txt`. The README's Download section
-links to `https://github.com/bherbruck/solidcraft/releases/latest/download/<name>`, which follows
+also attached without the version in their names, for example `orbe-windows-x64.msi` and
+`orbe-linux-x86_64.AppImage`, and listed in `SHA256SUMS.txt`. The README's Download section
+links to `https://github.com/bherbruck/orbe/releases/latest/download/<name>`, which follows
 the release marked latest; nightlies never are. Keep these names stable: renaming one breaks the
 README links and the in-app update check, which picks them by name (`crates/ui-egui/src/update.rs`;
 [updates and privacy](book/src/guide/updates.md)).
 
 Project Pages publishes the documentation, browser app and published-release Flatpak
-repository under `/solidcraft/`. Do not add a separate owner-site publisher or permanent
+repository under `/orbe/`. Do not add a separate owner-site publisher or permanent
 old-name Pages/Flatpak aliases. GitHub repository redirects are separate from Pages hosting;
 verify the new project URLs after deployment.
 
-The browser app keeps itself for offline use (`apps/solidcraft-web/sw.js`). Browsers keep that
+The browser app keeps itself for offline use (`apps/orbe-web/sw.js`). Browsers keep that
 service worker after the code that registered it is gone, so to switch it off deploy
-`apps/solidcraft-web/sw.js` unbuilt (as `trunk serve` builds do): it deletes what it kept and
+`apps/orbe-web/sw.js` unbuilt (as `trunk serve` builds do): it deletes what it kept and
 unregisters. A site without `build.json` is also safe: launches then go to the network.
 
 The site serves the web app three ways (`packaging/web-channels.sh`, run by `pages.yml`):
@@ -39,7 +39,7 @@ zip of the newest published `v*-rc.N` pre-release (a page saying there is none, 
 newer than the release), and `/app-edge/` the build of `main`. Publishing a release or
 pre-release deploys the site again through `flatpak-pages.yml`. The directories are separate
 because a service worker controls everything beneath its own, and each pre-release channel keeps
-its browser storage under its own names (`apps/solidcraft-web/src/channel.rs`), so a design saved
+its browser storage under its own names (`apps/orbe-web/src/channel.rs`), so a design saved
 in one can't reach another. Nightly tags (`vX.Y.Z-nightly...`) are not release candidates.
 
 ## Nightly prereleases
@@ -79,7 +79,7 @@ deployment. The stable Flatpak repository is not automatically updated with nigh
    `cargo update --workspace --offline` to refresh the workspace packages' versions in
    `Cargo.lock` (it changes only our own crates, never dependency versions, and needs no
    network). Inspect the diff: only `version = ` lines of workspace crates should change.
-   SolidCraft does not currently implement `cargo xtask version set`.
+   OrbeCad does not currently implement `cargo xtask version set`.
 3. Fix the file format numbers: run `scripts/fold-format-pending.sh`. It moves the pending
    format changes of designs (`crates/doc/src/format/pending/*.rs`) and of drawings
    (`crates/doc/src/drawing/format/pending/*.rs`) into each one's next `v<N>/` folder, so the
@@ -111,7 +111,7 @@ fast-forward fails, inspect and resolve the divergence through the normal review
 Find the `release.yml` Actions run for the recorded SHA and `release` branch, and monitor that
 specific run. The workflow builds Linux (both architectures, including Flatpak), macOS,
 Windows, FreeBSD, and web packages. Once every required job succeeds it creates a draft
-`SolidCraft v<version>` with the artifacts, `SHA256SUMS.txt`, install notes, and generated changes.
+`OrbeCad v<version>` with the artifacts, `SHA256SUMS.txt`, install notes, and generated changes.
 
 A second push with the same untagged version can rebuild and replace that draft's complete
 asset set. Existing release notes are preserved on rebuild; refresh their changes section if
@@ -190,7 +190,7 @@ another branch is rejected. A rerun must still use an unpublished, untagged vers
 
 For a one-off build of any branch, tag, SHA or pull request, without a release: `test-build.yml`
 builds on Blacksmith, unsigned, in about ten minutes, and keeps the result as a workflow artifact
-for 7 days (`solidcraft-<shortsha>-<platform>`).
+for 7 days (`orbe-<shortsha>-<platform>`).
 
 - Actions > Test build > Run workflow: a `ref` (default `main`) and a platform (`windows-portable`,
   `linux-appimage`, `macos-dmg` or `all`), or `gh workflow run test-build.yml -f ref=<ref> -f platform=<platform>`.
@@ -199,7 +199,7 @@ for 7 days (`solidcraft-<shortsha>-<platform>`).
   artifact link and the SHA, and the label comes off so it can be added again.
 
 The packaging is the release's own scripts. The Windows build is just the portable zip
-(`solidcraft.exe` and the CLI), Linux is the x86_64 AppImage, macOS is an ad-hoc signed Apple Silicon
+(`orbe.exe` and the CLI), Linux is the x86_64 AppImage, macOS is an ad-hoc signed Apple Silicon
 dmg (first launch needs right-click > Open). The version is `<Cargo.toml version>-test+<shortsha>`,
 so About shows a test build and the in-app updater treats it like a development build and never
 offers an update. One build per ref and platform runs at a time; a newer request cancels the older.
@@ -225,7 +225,7 @@ that run fails too, the hourly check fails until a Pages run succeeds.
 
 ## Snap package and Snap Store
 
-Every release and nightly attaches `solidcraft-<version>-linux-<arch>.snap` for x86_64 and
+Every release and nightly attaches `orbe-<version>-linux-<arch>.snap` for x86_64 and
 aarch64 (`packaging/linux/snap-pack.sh`, manifest `packaging/linux/snap/snapcraft.yaml`). Like the
 Flatpak, it repackages the Linux job's tarball. The `snap` job installs it with `--dangerous`,
 starts the confined app on headless X11 and Wayland (`packaging/linux/snap-smoke.py`), models a
@@ -244,25 +244,25 @@ without it they are skipped and the `.snap` files are still attached to the rele
 To enable the Snap Store once (owner):
 
 1. Sign in at <https://snapcraft.io> with an Ubuntu One account and register the name at
-   <https://snapcraft.io/register-snap> (or `snapcraft login` then `snapcraft register solidcraft`).
+   <https://snapcraft.io/register-snap> (or `snapcraft login` then `snapcraft register orbe`).
 2. On a machine with snapcraft (`sudo snap install snapcraft --classic`), export upload-only
    credentials for this snap:
 
    ```sh
-   snapcraft export-login --snaps=solidcraft \
+   snapcraft export-login --snaps=orbe \
      --channels=edge,candidate,stable \
      --acls=package_access,package_push,package_update,package_release \
-     --expires=2027-10-01 solidcraft-store-credentials.txt
+     --expires=2027-10-01 orbe-store-credentials.txt
    ```
 
 3. Store them as the repository secret and delete the file:
 
    ```sh
-   gh secret set SNAPCRAFT_STORE_CREDENTIALS -R bherbruck/solidcraft < solidcraft-store-credentials.txt
-   rm solidcraft-store-credentials.txt
+   gh secret set SNAPCRAFT_STORE_CREDENTIALS -R bherbruck/orbe < orbe-store-credentials.txt
+   rm orbe-store-credentials.txt
    ```
 
-4. Optional: fill in the store listing at <https://snapcraft.io/solidcraft/listing> (the icon,
+4. Optional: fill in the store listing at <https://snapcraft.io/orbe/listing> (the icon,
    summary and description come from the snap; add screenshots and the category "Art and design").
 5. The next nightly fills `edge` and the next release fills `candidate`, then `stable` on
    publication. To fill `stable` from an already published release right away, download its
@@ -270,13 +270,13 @@ To enable the Snap Store once (owner):
 
 Renew the credentials before `--expires` by repeating steps 2 and 3. The snap uses strict
 confinement and only plugs that connect automatically, apart from `removable-media`, which users
-connect with `sudo snap connect solidcraft:removable-media` (getting-started.md).
+connect with `sudo snap connect orbe:removable-media` (getting-started.md).
 
 ## WinGet (Windows Package Manager)
 
-SolidCraft is not in [winget-pkgs](https://github.com/microsoft/winget-pkgs) yet: its first
-version, as `bherbruck.SolidCraft`, has to be submitted and merged there once (by hand, with
-Komac or `wingetcreate`) before `winget install bherbruck.SolidCraft` finds it. A first
+OrbeCad is not in [winget-pkgs](https://github.com/microsoft/winget-pkgs) yet: its first
+version, as `bherbruck.OrbeCad`, has to be submitted and merged there once (by hand, with
+Komac or `wingetcreate`) before `winget install bherbruck.OrbeCad` finds it. A first
 submission, for 0.21.0, is already open as
 [microsoft/winget-pkgs#452486](https://github.com/microsoft/winget-pkgs/pull/452486) (flagged
 `Validation-Executable-Error`): take that one up rather than opening another. Until then the
@@ -285,25 +285,25 @@ package is listed. After that first version, publishing a non-prerelease
 GitHub release runs `winget.yml`, which uses [Komac](https://github.com/russellbanks/Komac)
 (a pinned, checksum-verified binary) to open a pull request at microsoft/winget-pkgs from the
 owner's fork `bherbruck/winget-pkgs`. It submits the three versioned MSIs
-(`solidcraft-<version>-windows-{x64,x86,arm64}.msi`, never the fixed-name copies), reads their
+(`orbe-<version>-windows-{x64,x86,arm64}.msi`, never the fixed-name copies), reads their
 product codes, links the release notes and keeps the other fields from the previous version's
 manifest. The winget-pkgs bots validate it and a moderator merges it, usually within a day or two.
 
 The job does nothing, successfully, while the `WINGET_TOKEN` repository secret is missing or
 before the package's first version is merged into winget-pkgs. Like `snap-store.yml`, a
 publication made with `GITHUB_TOKEN` doesn't trigger it: then run
-`gh workflow run winget.yml -R bherbruck/solidcraft -f tag=v<version>`.
+`gh workflow run winget.yml -R bherbruck/orbe -f tag=v<version>`.
 
 To enable it once (owner):
 
 1. Create a **classic** personal access token at <https://github.com/settings/tokens/new>
    (Settings > Developer settings > Personal access tokens > Tokens (classic)): note
-   "solidcraft winget", an expiry such as one year, and only the **`public_repo`** scope.
+   "orbe winget", an expiry such as one year, and only the **`public_repo`** scope.
    Fine-grained tokens can't open pull requests on microsoft/winget-pkgs.
 2. Store it as the repository secret (paste the token when asked):
 
    ```sh
-   gh secret set WINGET_TOKEN -R bherbruck/solidcraft
+   gh secret set WINGET_TOKEN -R bherbruck/orbe
    ```
 
 3. Keep the fork `bherbruck/winget-pkgs` (Komac pushes its branches there). Its default branch
@@ -311,7 +311,7 @@ To enable it once (owner):
 
 When the token expires, create a new one the same way and run step 2 again. If a release was
 published while the secret was missing or expired, submit it afterwards with
-`gh workflow run winget.yml -R bherbruck/solidcraft -f tag=v<version>`.
+`gh workflow run winget.yml -R bherbruck/orbe -f tag=v<version>`.
 
 ## macOS signing and notarization
 
@@ -355,8 +355,8 @@ and the API key secrets (`APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSU
 
 When the `SIGNPATH_API_TOKEN` secret (the API token of the SignPath CI user) exists, the release
 workflow's Windows jobs Authenticode-sign through [SignPath Foundation](https://signpath.org)
-(organization `fa603ff4-c702-404b-8588-a524371c7a4e`, project `solidcraft`). Each architecture
-sends two signing requests: `solidcraft.exe` and `solidcraft-cli.exe` first,
+(organization `fa603ff4-c702-404b-8588-a524371c7a4e`, project `orbe`). Each architecture
+sends two signing requests: `orbe.exe` and `orbe-cli.exe` first,
 so the MSI, the portable zip and the plain `.exe` are made from signed binaries, then the MSI. Each
 request uploads the files as a workflow artifact, SignPath fetches and signs it, and the job checks
 that every file came back signed. Without the secret (forks) the jobs build unsigned as before.
@@ -364,11 +364,11 @@ that every file came back signed. Without the secret (forks) the jobs build unsi
 - **Policy:** `test-signing` (a self-signed test certificate) unless the dispatch input
   `signpath_signing_policy` or the repository variable `SIGNPATH_SIGNING_POLICY` says otherwise.
   Switch to the real certificate with `gh variable set SIGNPATH_SIGNING_POLICY -b release-signing
-  -R tangency-labs/solidcraft` once SignPath has issued it. Requests under `release-signing` wait
+  -R tangency-labs/orbe` once SignPath has issued it. Requests under `release-signing` wait
   for approval in SignPath; the workflow waits up to an hour for each.
 - **Artifact configuration:** `packaging/windows/signpath-artifact-configuration.xml`. When it
   changes, paste the new version into the SignPath project's artifact configuration when it lands.
-- **Test-sign without publishing:** `gh workflow run release.yml -R tangency-labs/solidcraft --ref
+- **Test-sign without publishing:** `gh workflow run release.yml -R tangency-labs/orbe --ref
   <branch> -f draft=false`, then check the Windows jobs' summaries and the `release-assets`
   artifact.
 - SignPath only signs runs whose jobs all ran on GitHub-hosted runners. Every release job now
@@ -377,15 +377,15 @@ that every file came back signed. Without the secret (forks) the jobs build unsi
 
 ## Homebrew tap
 
-macOS users install with `brew install --cask tangency-labs/tap/solidcraft` from the tap repository
-[tangency-labs/homebrew-tap](https://github.com/tangency-labs/homebrew-tap) (`Casks/solidcraft.rb`).
+macOS users install with `brew install --cask tangency-labs/tap/orbe` from the tap repository
+[tangency-labs/homebrew-tap](https://github.com/tangency-labs/homebrew-tap) (`Casks/orbe.rb`).
 Homebrew's own cask repository only takes signed and notarized apps, so the tap stays until the
 macOS signing work lands.
 
 After publishing a stable release, bump the cask: set `version` and the `sha256` of
-`solidcraft-<version>-macos-universal.dmg` (the line for that file in the release's
-`SHA256SUMS.txt`), run `brew style Casks/solidcraft.rb`, and push to the tap's `main`. The cask's
-`livecheck` follows the latest GitHub release, so `brew livecheck --cask tangency-labs/tap/solidcraft`
+`orbe-<version>-macos-universal.dmg` (the line for that file in the release's
+`SHA256SUMS.txt`), run `brew style Casks/orbe.rb`, and push to the tap's `main`. The cask's
+`livecheck` follows the latest GitHub release, so `brew livecheck --cask tangency-labs/tap/orbe`
 shows when the tap is behind. Skip prereleases and nightlies.
 
 ## Update signing
@@ -395,7 +395,7 @@ matches the release's `SHA256SUMS.txt`, fetched over HTTPS. That protects agains
 tampered downloads in transit, but not against someone who can upload release assets. Signing
 the checksum list closes that gap: once `PUBLIC_KEY` in `crates/ui-egui/src/update/install.rs`
 is set, the app also requires `SHA256SUMS.txt.minisig`, a [minisign](https://jedisct1.github.io/minisign/)
-signature by that key whose trusted comment names the release (`SolidCraft v<version>`), and
+signature by that key whose trusted comment names the release (`OrbeCad v<version>`), and
 refuses to update in place otherwise. The release workflow signs the list when the
 `UPDATE_SIGNING_KEY` secret exists, and fails when the app expects signatures but the secret is
 missing.
@@ -406,17 +406,17 @@ To turn it on once (owner):
    `winget install minisign`), make a key pair without a password (the workflow can't type one):
 
    ```sh
-   minisign -G -W -p solidcraft-update.pub -s solidcraft-update.key
+   minisign -G -W -p orbe-update.pub -s orbe-update.key
    ```
 
 2. Store the secret key as the repository secret and keep an offline backup of it (a lost key
    means a new key and an app release that carries it; a leaked key means the same, quickly):
 
    ```sh
-   gh secret set UPDATE_SIGNING_KEY -R bherbruck/solidcraft < solidcraft-update.key
+   gh secret set UPDATE_SIGNING_KEY -R bherbruck/orbe < orbe-update.key
    ```
 
-3. Put the public key (the second line of `solidcraft-update.pub`, starting with `RW`) into
+3. Put the public key (the second line of `orbe-update.pub`, starting with `RW`) into
    `crates/ui-egui/src/update/install.rs`:
 
    ```rust
@@ -425,7 +425,7 @@ To turn it on once (owner):
 
    and land that through a PR. Builds from then on refuse unsigned updates; releases built
    from then on carry `SHA256SUMS.txt.minisig`.
-4. Delete `solidcraft-update.key` from the machine once the backup is safe.
+4. Delete `orbe-update.key` from the machine once the backup is safe.
 
 Older builds without the key keep updating with the SHA-256 check alone.
 

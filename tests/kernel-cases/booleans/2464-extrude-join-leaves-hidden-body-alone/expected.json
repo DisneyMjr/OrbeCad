@@ -1,7 +1,7 @@
 {
  "sources": [
-  "tangency-labs/solidcraft#2464",
-  "tangency-labs/solidcraft#2465"
+  "tangency-labs/orbe#2464",
+  "tangency-labs/orbe#2465"
  ],
  "what": "an Extrude Join onto a plate with a hidden coincident copy: the hidden body must not be joined in",
  "source": "analytic",

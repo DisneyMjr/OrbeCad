@@ -250,7 +250,7 @@ impl Timeline2DState {
         features: &[(usize, &str, &str)], // (step_1_based, name, component_name)
         is_active: bool,
     ) -> String {
-        use solidcraft_ui_text::{format, tr};
+        use orbe_ui_text::{format, tr};
         let status = tr(if is_active { "ui.timeline_2d_group_tip_active" } else { "ui.timeline_2d_group_tip_inactive" });
         let count = features.len().to_string();
         let step_range = match features {

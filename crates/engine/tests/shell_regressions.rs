@@ -14,7 +14,7 @@
 //!
 //! The shell's volume is the solid's volume less those three boxes.
 use serde_json::json;
-use solidcraft_engine::Session;
+use orbe_engine::Session;
 
 fn run(s: &mut Session, id: &str, p: serde_json::Value) {
     if let Err(e) = s.execute(id, &p) {
@@ -80,7 +80,7 @@ fn shell_saddle_corner_with_an_overhang_thinner_than_the_wall() {
 }
 
 fn volume(s: &Session) -> f64 {
-    s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).map(|m| m.volume).unwrap_or(f64::NAN)).sum()
+    s.model.state().bodies.iter().map(|b| orbe_kernel::measure(&b.body).map(|m| m.volume).unwrap_or(f64::NAN)).sum()
 }
 
 fn sound(s: &Session) {
@@ -189,7 +189,7 @@ fn a_shell_of_two_sweeps_from_one_circle_meets_past_their_tangent_point() {
 /// A box with a curved tunnel lofted through it (from a circle on its side, through a tilted
 /// circle, to a circle on its bottom), shelled 2 mm with its top open. The shell builds but
 /// SMLib's check refuses it ("Face Near missing Seam": an edge close to the seam of the tunnel's
-/// wall) ([T-202](https://tickets.solidcraft.io/t/202), solidcore#3318). It must give a valid
+/// wall) ([T-202](https://tickets.orbe.io/t/202), orbecore#3318). It must give a valid
 /// body that weighs less than the solid.
 #[test]
 fn shell_of_a_box_with_a_lofted_tunnel() {
@@ -223,7 +223,7 @@ fn shell_of_a_box_with_a_lofted_tunnel() {
 #[test]
 fn cut_into_shelled_spline_extrusion_void() {
     let mut s = Session::default();
-    s.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+    s.param_check = orbe_engine::schema::ParamCheck::Strict;
     run(&mut s, "sketch.create", json!({"name": "Outline", "plane": {"origin": [0, 0, 0], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}}));
     run(
         &mut s,

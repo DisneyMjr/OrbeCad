@@ -1,23 +1,23 @@
-//! The router's exact record queries ([`solidcraft_kernel_api::Queries`]): a body's record made
+//! The router's exact record queries ([`orbe_kernel_api::Queries`]): a body's record made
 //! ready ([`Query`]) answers where its edges run, where a point lies on its faces and which way
 //! they face, how far a point is from an edge, which faces a ray meets, and its outline.
 
-use solidcore_record::Vec3;
-use solidcore_record::brep::Brep;
-use solidcraft_kernel_api::{OpKind, Queries};
+use orbecore_record::Vec3;
+use orbecore_record::brep::Brep;
+use orbe_kernel_api::{OpKind, Queries};
 
-pub use solidcraft_kernel_api::query::{OutlineStretch, QueryRefused};
+pub use orbe_kernel_api::query::{OutlineStretch, QueryRefused};
 
 use super::{Which, which};
-use crate::backend::Solidcore;
+use crate::backend::Orbecore;
 
-/// A record ready for exact queries, in the kernel's own form. This build holds solidcore only,
-/// so the form is solidcore's query named directly (`<Solidcore as Queries>::Query<'a>`, the same
+/// A record ready for exact queries, in the kernel's own form. This build holds orbecore only,
+/// so the form is orbecore's query named directly (`<Orbecore as Queries>::Query<'a>`, the same
 /// type): a projection would make `Query` invariant in `'a`, where a borrowed record's query is
 /// covariant.
 pub struct Query<'a> {
     record: &'a Brep,
-    form: solidcore_ops::query::Query<'a>,
+    form: orbecore_ops::query::Query<'a>,
 }
 
 impl std::fmt::Debug for Query<'_> {
@@ -27,9 +27,9 @@ impl std::fmt::Debug for Query<'_> {
 }
 
 /// The kernel that answers queries.
-fn kernel() -> Solidcore {
+fn kernel() -> Orbecore {
     match which(OpKind::Query) {
-        Which::Solidcore => Solidcore,
+        Which::Orbecore => Orbecore,
     }
 }
 
@@ -137,10 +137,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_routed_query_is_solidcores() {
+    fn a_routed_query_is_orbecores() {
         let b = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(2.0, 3.0, 4.0)).unwrap();
         let routed = Query::new(b.record());
-        let direct = solidcore_ops::query::Query::new(b.record());
+        let direct = orbecore_ops::query::Query::new(b.record());
         let p = Vec3::new(1.0, 1.0, 4.0);
         assert_eq!(routed.faces_at(p, 1e-6), direct.faces_at(p, 1e-6));
         for e in 0..b.record().edges.len() {
@@ -150,7 +150,7 @@ mod tests {
         let o = Vec3::new(1.0, 1.0, 10.0);
         let d = Vec3::new(0.0, 0.0, -1.0);
         assert_eq!(routed.ray(o, d, 1e-6), direct.ray(o, d, 1e-6));
-        // a refusal carries solidcore's words whole
+        // a refusal carries orbecore's words whole
         let words = direct.outline_stretches(Vec3::new(0.0, 0.0, 2.0), 10.0).unwrap_err().to_string();
         assert_eq!(routed.outline_stretches(Vec3::new(0.0, 0.0, 2.0), 10.0), Err(QueryRefused(words)));
     }

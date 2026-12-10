@@ -1,10 +1,10 @@
 // Home and Fit frame what is shown now, and a middle-button double-click goes Home.
 use crate::scenario::Harness;
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::geom::Aabb3;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_viewport::StandardView;
+use orbecore_record::Vec3;
+use orbe_engine::geom::Aabb3;
+use orbe_engine::geom::prelude::*;
+use orbe_viewport::StandardView;
 
 /// A block drawn at the origin and extruded, then moved 500 mm along X: its sketch stays at the
 /// origin, used by the extrude (so not drawn).
@@ -25,7 +25,7 @@ fn near_box(a: Aabb3, lo: [f64; 3], hi: [f64; 3]) {
 }
 
 /// The camera Home gives: the iso view framing what is shown.
-fn home(h: &Harness) -> solidcraft_viewport::Camera {
+fn home(h: &Harness) -> orbe_viewport::Camera {
     let mut cam = h.app.cam;
     cam.set_view(StandardView::Iso);
     h.app.fitted(cam)
@@ -37,7 +37,7 @@ fn spot(h: &Harness) -> egui::Pos2 {
     d.left_top() + egui::vec2(d.width() * 0.3, d.height() * 0.7)
 }
 
-fn same_cam(a: &solidcraft_viewport::Camera, b: &solidcraft_viewport::Camera) -> bool {
+fn same_cam(a: &orbe_viewport::Camera, b: &orbe_viewport::Camera) -> bool {
     a.target.dist(b.target) < 1e-6 && (a.distance - b.distance).abs() < 1e-6 && (a.yaw - b.yaw).abs() < 1e-9 && (a.pitch - b.pitch).abs() < 1e-9
 }
 
@@ -301,8 +301,8 @@ fn navigation_bar_buttons_run_registered_commands() {
         let at = crate::scenario::handle_at(&format!("nav:slot:{slot}")).unwrap();
         let log = h.app.session.log.len();
         h.call("ui.click", json!({"x":at.x,"y":at.y}));
-        let label = solidcraft_engine::find_command(id).unwrap().label;
-        let echo = solidcraft_ui_text::Locale::for_language(&h.app.preferences.language).format("ui.command_done", &[("command", label)]);
+        let label = orbe_engine::find_command(id).unwrap().label;
+        let echo = orbe_ui_text::Locale::for_language(&h.app.preferences.language).format("ui.command_done", &[("command", label)]);
         assert!(h.app.session.log.iter().skip(log).any(|line| line == &echo), "{id} was not run");
         if slot == "orbit" {
             orbit_on = !orbit_on;
@@ -315,8 +315,8 @@ fn navigation_bar_buttons_run_registered_commands() {
     let log = h.app.session.log.len();
     h.step(&json!({"click":{"handle":"nav:slot:visual_style"}})).unwrap();
     h.step(&json!({"click":{"handle":"nav:style:shaded"}})).unwrap();
-    let label = solidcraft_engine::find_command("view.visual_style").unwrap().label;
-    let echo = solidcraft_ui_text::Locale::for_language(&h.app.preferences.language).format("ui.command_done", &[("command", label)]);
+    let label = orbe_engine::find_command("view.visual_style").unwrap().label;
+    let echo = orbe_ui_text::Locale::for_language(&h.app.preferences.language).format("ui.command_done", &[("command", label)]);
     assert!(h.app.session.log.iter().skip(log).any(|line| line == &echo));
     assert_eq!(h.app.ui.visual_style, 1);
     assert_eq!(h.app.session.undo.len(), undo);
@@ -473,7 +473,7 @@ fn navigation_bar_display_menu_runs_grid_and_shadow_commands() {
         h.step(&json!({"widget":label})).unwrap();
         let after = if id == "view.grid" { h.app.ui.show_grid } else { h.app.ui.ground_shadow };
         assert_eq!(after, !before);
-        let language = solidcraft_ui_text::Locale::for_language(&h.app.preferences.language);
+        let language = orbe_ui_text::Locale::for_language(&h.app.preferences.language);
         let echo = language.format("ui.command_done", &[("command", language.label(crate::command_label(id)))]);
         assert!(h.app.session.log.iter().skip(log).any(|line| line == &echo), "{id} was not run");
     }
@@ -489,7 +489,7 @@ fn the_view_menu_brings_the_browser_tree_back() {
     h.app.ui.show_browser = false;
     h.settle();
     assert!(!crate::browser::panel_open(&h.app), "the tree starts closed");
-    let language = solidcraft_ui_text::Locale::for_language(&h.app.preferences.language);
+    let language = orbe_ui_text::Locale::for_language(&h.app.preferences.language);
     let echo = language.format("ui.command_done", &[("command", language.label(crate::command_label("view.browser")))]);
     h.step(&json!({"click":{"handle":"nav:view"}})).unwrap();
     assert!(crate::scenario::rect_of("view:browser_tree").is_some(), "the View menu has the Browser tree row");
@@ -548,7 +548,7 @@ fn origin_axes_display_menu_and_preferences_share_an_opt_in_setting() {
         let log = h.app.session.log.len();
         h.step(&json!({"click":{"handle":"view:origin_axes_across_view"}})).unwrap();
         assert_eq!(h.app.preferences.origin_axes_across_view, enabled);
-        let language = solidcraft_ui_text::Locale::for_language(&h.app.preferences.language);
+        let language = orbe_ui_text::Locale::for_language(&h.app.preferences.language);
         let echo = language.format("ui.command_done", &[("command", language.label(crate::command_label("view.origin_axes_across_view")))]);
         assert!(h.app.session.log.iter().skip(log).any(|line| line == &echo), "the Display menu runs the command");
     }
@@ -603,8 +603,8 @@ fn navigation_bar_toggle_slots_apply_commands_and_projection_compatibility() {
         h.step(&json!({"click":{"handle":format!("nav:slot:{slot}")}})).unwrap();
         assert_eq!(value(&h.app), !before, "{slot}");
         if slot != "projection" {
-            let command = solidcraft_engine::find_command(&format!("view.{slot}")).unwrap();
-            let echo = solidcraft_ui_text::Locale::for_language(&h.app.preferences.language).format("ui.command_done", &[("command", command.label)]);
+            let command = orbe_engine::find_command(&format!("view.{slot}")).unwrap();
+            let echo = orbe_ui_text::Locale::for_language(&h.app.preferences.language).format("ui.command_done", &[("command", command.label)]);
             assert!(h.app.session.log.iter().skip(log).any(|line| line == &echo), "{slot}");
         }
     }

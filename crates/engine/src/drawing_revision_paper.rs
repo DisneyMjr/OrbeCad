@@ -6,10 +6,10 @@
 //!
 //! A tag reads no model: the sheet sets it with its own notes, in paper coordinates.
 
-use solidcore_record::{Seg2, Vec2};
-use solidcraft_geom::paper::{Group, Item, ObjectKind};
-use solidcraft_geom::revision::{RevisionRecord, Tag, TagText};
-use solidcraft_sketch::{PaperFonts, TextStyle};
+use orbecore_record::{Seg2, Vec2};
+use orbe_geom::paper::{Group, Item, ObjectKind};
+use orbe_geom::revision::{RevisionRecord, Tag, TagText};
+use orbe_sketch::{PaperFonts, TextStyle};
 
 use crate::drawing_dimension_paper::{GAP_MM, Layout, OnPaper, TEXT_MM, Text, placed, text_box};
 
@@ -39,7 +39,7 @@ pub fn tag_group(tag: &Tag, shows: &str, line_mm: f64, lettering: &PaperFonts) -
     let wide = measured.half.x / measured.half.y;
     let needs = |cap: f64| cap * (1.0 + root3 * wide * 0.5) + 3.0 * GAP_MM;
     let fit = (height - 3.0 * GAP_MM) / (1.0 + root3 * wide * 0.5);
-    let least = *solidcraft_doc::drawing::note::CAP_MM.start();
+    let least = *orbe_doc::drawing::note::CAP_MM.start();
     let cap = fit.min(TEXT_MM);
     if fit.is_nan() || cap < least {
         let holds = (needs(least) * 2.0 / root3 * 10.0).ceil() / 10.0;

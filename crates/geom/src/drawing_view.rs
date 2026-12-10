@@ -27,7 +27,7 @@ use crate::cell::Projection;
 use crate::paper::MAX_SIDE_MM;
 use crate::section::{MAX_NUMBER, validate_plane};
 use crate::{Aabb2, Similarity2};
-use solidcore_record::{Plane, Seg2, Vec2, Vec3};
+use orbecore_record::{Plane, Seg2, Vec2, Vec3};
 
 /// The smallest scale: one paper millimetre for 100 m of model.
 pub const MIN_SCALE: f64 = 1e-5;
@@ -49,7 +49,7 @@ pub(crate) fn require(condition: bool, message: &'static str) -> Result<()> {
 }
 
 /// Two directions closer to parallel than this (the sine of their angle) give no view. Drawing
-/// measurement (`solidcraft_doc::drawing::measure`) tests a line against the view's plane by it too.
+/// measurement (`orbe_doc::drawing::measure`) tests a line against the view's plane by it too.
 pub const PARALLEL: f64 = 1e-9;
 
 /// A view with a name: the six principal views and the isometric views from the four upper

@@ -799,7 +799,7 @@ fn taper_envelope(t: &ThreadInfo, radius: f64, ends: [End; 2], (d0, from): (f64,
             vec![Vec2::new(rc(-e), -e), Vec2::new(rc(len), len), Vec2::new(r_out, len), Vec2::new(r_out, -e)]
         }
     };
-    let region = Region2 { outer: solidcore_record::Loop2::polygon(&pts), holes: Vec::new() };
+    let region = Region2 { outer: orbecore_record::Loop2::polygon(&pts), holes: Vec::new() };
     let mut ring = kernel::revolve(&plane, &[region], Vec2::new(0.0, 0.0), Vec2::new(0.0, 1.0), std::f64::consts::TAU)?;
     Ok(ring.pop())
 }
@@ -963,7 +963,7 @@ fn groove_tool(
 ) -> Result<Body> {
     let mut grooves = Vec::new();
     for g in thread_grooves(t, radius, (cyl.start, cyl.end), ends, steep, ease, taper)? {
-        let section = Region2 { outer: solidcore_record::Loop2::polygon(&g.section), holes: Vec::new() };
+        let section = Region2 { outer: orbecore_record::Loop2::polygon(&g.section), holes: Vec::new() };
         grooves.push(kernel::sweep_helix_radial(&g.plane, &section, g.base, g.axis, g.pitch, g.turns, &g.law, continuous_flanks)?);
     }
     if let Some(taper) = taper
@@ -1053,7 +1053,7 @@ fn cut_with_flanks(
         // A ring about the axis: radii r0 to r1, from a0 to a1 along it past `lo`.
         let ring = |r0: f64, r1: f64, a0: f64, a1: f64| -> Result<Body> {
             let pts = [Vec2::new(r0, a0), Vec2::new(r1, a0), Vec2::new(r1, a1), Vec2::new(r0, a1)];
-            let region = Region2 { outer: solidcore_record::Loop2::polygon(&pts), holes: Vec::new() };
+            let region = Region2 { outer: orbecore_record::Loop2::polygon(&pts), holes: Vec::new() };
             kernel::revolve(&plane, &[region], Vec2::new(0.0, 0.0), Vec2::new(0.0, 1.0), std::f64::consts::TAU)?
                 .pop()
                 .ok_or_else(|| DocError::Invalid("the narrowed bore".into()))
@@ -1224,7 +1224,7 @@ fn tip_cones(
         // In the plane: x radial, y outward along the axis from the end.
         let plane = Plane { origin: t.axis_point + k * at, x: u, y: out_dir };
         let pts = [Vec2::new(r_f, 0.0), Vec2::new(r_f, e), Vec2::new(r_out, e), Vec2::new(r_out, -(r_out - r_f) / slope)];
-        let region = Region2 { outer: solidcore_record::Loop2::polygon(&pts), holes: Vec::new() };
+        let region = Region2 { outer: orbecore_record::Loop2::polygon(&pts), holes: Vec::new() };
         let mut ring = kernel::revolve(&plane, &[region], Vec2::new(0.0, 0.0), Vec2::new(0.0, 1.0), std::f64::consts::TAU)?;
         out.push(ring.pop().ok_or_else(|| DocError::Invalid("chamfer".into()))?);
     }

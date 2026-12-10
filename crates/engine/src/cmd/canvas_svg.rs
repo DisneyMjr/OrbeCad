@@ -150,7 +150,7 @@ mod tests {
     /// An `<image>` naming a file draws nothing: the file is never read into the picture.
     #[test]
     fn an_image_naming_a_file_draws_nothing() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-svg-href-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-svg-href-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let red = dir.join("red.svg");
         std::fs::write(

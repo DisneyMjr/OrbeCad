@@ -31,10 +31,10 @@ pub fn rows(ui: &mut egui::Ui, f: &mut UrdfExport) -> bool {
     let mut enter = crate::ui_kit::text_row(ui, "Mesh file prefix", &mut f.mesh_prefix, "package://robot/meshes/").0;
     enter |= crate::ui_kit::text_row(ui, "Joint effort", &mut f.effort, "1000").0;
     enter |= crate::ui_kit::text_row(ui, "Joint velocity", &mut f.velocity, "10").0;
-    crate::ui_kit::text(ui, solidcraft_ui_text::tr_label("urdf.fallback_help"), crate::ui_kit::Text::Note("urdf_fallback"));
-    let r = crate::ui_kit::checkbox(ui, solidcraft_ui_text::tr_label("Couple motion links"), &mut f.mimic);
+    crate::ui_kit::text(ui, orbe_ui_text::tr_label("urdf.fallback_help"), crate::ui_kit::Text::Note("urdf_fallback"));
+    let r = crate::ui_kit::checkbox(ui, orbe_ui_text::tr_label("Couple motion links"), &mut f.mimic);
     crate::scenario::publish_handle("dialog:urdf:mimic", r.rect.center());
-    crate::ui_kit::checkbox(ui, solidcraft_ui_text::tr_label("urdf.place_meshes"), &mut f.place_meshes);
+    crate::ui_kit::checkbox(ui, orbe_ui_text::tr_label("urdf.place_meshes"), &mut f.place_meshes);
     enter
 }
 
@@ -48,7 +48,7 @@ pub fn params(f: &UrdfExport, path: &str) -> Result<Value, String> {
         let text = text.trim();
         if !text.is_empty() {
             let x = text.parse::<f64>().ok().filter(|x| x.is_finite() && *x > 0.0);
-            let x = x.ok_or_else(|| format!("{}: {}", solidcraft_ui_text::tr_label(label), solidcraft_ui_text::tr_label("urdf.positive_number")))?;
+            let x = x.ok_or_else(|| format!("{}: {}", orbe_ui_text::tr_label(label), orbe_ui_text::tr_label("urdf.positive_number")))?;
             p[key] = json!(x);
         }
     }
@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn export_warnings_are_shown_not_just_success() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         report(&mut app, "r.urdf", &json!({"warnings": ["`J1` is left free", "body `B` has no collision"]}));
         assert!(app.messages.iter().any(|m| m.text.contains("2 warning") && m.text.contains("J1")));
         assert!(app.session.log.iter().any(|l| l.contains("body `B` has no collision")));

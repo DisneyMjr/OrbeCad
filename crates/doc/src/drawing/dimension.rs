@@ -70,11 +70,11 @@ use std::sync::Arc;
 
 use super::measure::{self, AngleFrom, Cone, Cylinder, LinearDirection, Measured, Reading, SilhouetteSide, Sphere};
 use serde::{Deserialize, Serialize};
-use solidcore_record::brep::{Curve, Frame, Loop};
-use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::drawing_view::{Invalid, is_paper_coordinate};
-use solidcraft_geom::paper::MAX_SIDE_MM;
-use solidcraft_geom::prelude::*;
+use orbecore_record::brep::{Curve, Frame, Loop};
+use orbecore_record::{Plane, Seg2, Vec2, Vec3};
+use orbe_geom::drawing_view::{Invalid, is_paper_coordinate};
+use orbe_geom::paper::MAX_SIDE_MM;
+use orbe_geom::prelude::*;
 
 use super::coverage::{edge_makers, face_maker};
 use super::{Drawing, Units, add_by_id, in_id_order, require};
@@ -82,7 +82,7 @@ use crate::config::MAX_REFERENCE_NAME_BYTES;
 use crate::construct::{MAX_VERTEX_EDGES, as_circle, as_line, point_tolerance, shared_ends};
 use crate::display_units::length_number;
 use crate::format::MAX_REAL;
-use solidcraft_kernel::{FaceSurface, PointClass, edge_circle, face_surface};
+use orbe_kernel::{FaceSurface, PointClass, edge_circle, face_surface};
 
 use crate::appearance::face_index_at;
 use crate::name_lookup::{BodyEdges, EdgeMatch, face_has_name, faces_with_stem};
@@ -749,7 +749,7 @@ impl Document {
         let not_straight = || DocError::Invalid(format!("edge {edge} of `{}` isn't straight: give a straight edge", b.name));
         // The model's edges are listed in the record's order, so the pick's index is the record's.
         let record = b.body.record();
-        let line = record.edges.get(edge).filter(|e| matches!(e.curve, solidcore_record::brep::Curve::Line { .. })).ok_or_else(not_straight)?;
+        let line = record.edges.get(edge).filter(|e| matches!(e.curve, orbecore_record::brep::Curve::Line { .. })).ok_or_else(not_straight)?;
         let vertex = |v: u32| usize::try_from(v).ok().and_then(|v| record.vertices.get(v)).map(|v| Vec3::from(v.point));
         let [Some(start), Some(end)] = line.vertices.map(vertex) else { return Err(not_straight()) };
         let frame = self.body_frame_at(b, path)?;
@@ -788,7 +788,7 @@ impl Document {
         let mut square: Vec<(usize, f64)> = Vec::new();
         for f in 0..b.body.face_count() {
             let Some(plane) = b.body.planar_face(f) else { continue };
-            match solidcraft_kernel::affine::square_plane_offset(&frame, plane.origin.into(), plane.normal().into(), axis) {
+            match orbe_kernel::affine::square_plane_offset(&frame, plane.origin.into(), plane.normal().into(), axis) {
                 Ok(Some(offset)) => square.push((f, offset)),
                 Ok(None) => {}
                 Err(why) => return Err(axis_refusal(why)),
@@ -824,7 +824,7 @@ impl Document {
         let state = model.state();
         let b = state.bodies.iter().find(|b| b.name == body && !b.body.is_mesh())?;
         let frame = self.body_frame_at(b, path).ok()?;
-        let along_one = solidcraft_kernel::affine::along_own_axes(&frame, axis.into()).ok()?;
+        let along_one = orbe_kernel::affine::along_own_axes(&frame, axis.into()).ok()?;
         if along_one { body_extent(b, &frame, axis.into()).ok() } else { None }
     }
 
@@ -1216,7 +1216,7 @@ impl<'a> Lookup<'a> {
                 let set = measure::from_origin(basis, *origin, targets, *direction).map_err(unmeasurable)?;
                 // An ordinate shows a target in line with its origin as 0; a baseline set has no line for it.
                 let baseline = matches!(d.kind, DimensionKind::Baseline { .. });
-                if baseline && set.members.iter().any(|m| m.value <= solidcraft_geom::EPS) {
+                if baseline && set.members.iter().any(|m| m.value <= orbe_geom::EPS) {
                     return Err(Status::Unmeasurable("a target in line with its origin has no distance to dimension".into()));
                 }
                 Ok(Found { members: set.members, ..Found::new(set.farthest, points, exact) })
@@ -1600,15 +1600,15 @@ impl<'a> Lookup<'a> {
 }
 
 /// How far `b`'s exact box, placed by `frame`, reaches along `axis`, a direction of the design's
-/// frame (any length), by solidcore's `extent_along`. Tight when `axis` runs along the body's own axes.
+/// frame (any length), by orbecore's `extent_along`. Tight when `axis` runs along the body's own axes.
 fn body_extent(b: &ModelBody, frame: &Mat, axis: [f64; 3]) -> Result<f64> {
     let bounds = b.body.exact_bounds().map_err(|e| DocError::Invalid(e.to_string()))?;
-    solidcraft_kernel::affine::extent_along(bounds.min.into(), bounds.max.into(), frame, axis).map_err(axis_refusal)
+    orbe_kernel::affine::extent_along(bounds.min.into(), bounds.max.into(), frame, axis).map_err(axis_refusal)
 }
 
-/// The refusal of one of solidcore's axis ops, in the words of a dimension on a view.
-fn axis_refusal(why: solidcraft_kernel::affine::AxisRefusal) -> DocError {
-    use solidcraft_kernel::affine::AxisRefusal;
+/// The refusal of one of orbecore's axis ops, in the words of a dimension on a view.
+fn axis_refusal(why: orbe_kernel::affine::AxisRefusal) -> DocError {
+    use orbe_kernel::affine::AxisRefusal;
     DocError::Invalid(
         match why {
             AxisRefusal::ZeroAxis => "the view's axis is zero",

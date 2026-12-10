@@ -1,12 +1,12 @@
-//! Booleans of planar regions (lines, circular arcs and free-form curves), solidcore's
-//! ([`solidcore_ops::prism`]), and the extrusion of planar material from them on SMLib's 2D
+//! Booleans of planar regions (lines, circular arcs and free-form curves), orbecore's
+//! ([`orbecore_ops::prism`]), and the extrusion of planar material from them on SMLib's 2D
 //! boolean: each operand a sheet of planar faces built from its loops' own curves, combined as
 //! regions of the plane, its faces read back. The result's boundaries are the operands' curves,
 //! cut at their crossings and never refitted. Also the test of whether a record surface is a wall
 //! swept along a direction.
 
-use solidcore_record::{Plane, Region2, Seg2, Vec2};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Plane, Region2, Seg2, Vec2};
+use orbe_geom::prelude::*;
 
 use crate::body::Body;
 use crate::{BoolOp, KernelError, Result};
@@ -21,18 +21,18 @@ pub const PLANAR_FIT_TOL: f64 = 1e-3;
 /// exact: every boundary of the result is a piece of a boundary of `a` or `b`, cut where it
 /// crosses the other. Disjoint results and retained islands are returned as separate regions, in
 /// a canonical order. `tolerance` (mm, 1e-9 to 1) is how far apart a loop's segments may end and
-/// still close it. solidcore's ([`solidcore_ops::prism::planar_regions_boolean`]).
+/// still close it. orbecore's ([`orbecore_ops::prism::planar_regions_boolean`]).
 pub fn planar_regions_boolean(a: &[Region2], b: &[Region2], op: BoolOp, tolerance: f64) -> Result<Vec<Region2>> {
     let op = match op {
-        BoolOp::Union => solidcore_ops::BooleanOp::Union,
-        BoolOp::Cut => solidcore_ops::BooleanOp::Subtract,
-        BoolOp::Intersect => solidcore_ops::BooleanOp::Intersect,
+        BoolOp::Union => orbecore_ops::BooleanOp::Union,
+        BoolOp::Cut => orbecore_ops::BooleanOp::Subtract,
+        BoolOp::Intersect => orbecore_ops::BooleanOp::Intersect,
     };
     crate::guard("planar region boolean", || {
-        solidcore_ops::prism::planar_regions_boolean(a, b, op, tolerance).map_err(|e| match e {
-            solidcore_ops::Error::Argument => KernelError::Invalid("planar boolean tolerance must be finite and between 1e-9 and 1 mm".into()),
-            solidcore_ops::Error::Profile(_) => KernelError::Invalid(format!("planar boolean: {e}")),
-            solidcore_ops::Error::Internal(m) => KernelError::Internal(format!("planar regions: {m}")),
+        orbecore_ops::prism::planar_regions_boolean(a, b, op, tolerance).map_err(|e| match e {
+            orbecore_ops::Error::Argument => KernelError::Invalid("planar boolean tolerance must be finite and between 1e-9 and 1 mm".into()),
+            orbecore_ops::Error::Profile(_) => KernelError::Invalid(format!("planar boolean: {e}")),
+            orbecore_ops::Error::Internal(m) => KernelError::Internal(format!("planar regions: {m}")),
             e => KernelError::Failed(format!("planar regions: {e}")),
         })
     })
@@ -107,11 +107,11 @@ struct Regions {
 }
 
 mod sheets {
-    use solidcore_record::Loop2;
-    use solidcore_record::Vec3;
-    use solidcore_record::brep::Loop;
-    use solidcore_record::brep::Surface;
-    use solidcraft_smlib::{BooleanOp, Brep};
+    use orbecore_record::Loop2;
+    use orbecore_record::Vec3;
+    use orbecore_record::brep::Loop;
+    use orbecore_record::brep::Surface;
+    use orbe_smlib::{BooleanOp, Brep};
 
     use super::*;
     use crate::prism_curve::{Run, projected};
@@ -290,7 +290,7 @@ mod sheets {
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod planar_tests {
     use super::*;
-    use solidcore_record::Loop2;
+    use orbecore_record::Loop2;
     #[test]
     fn single_prism_intersection_uses_common_height_in_both_orders() {
         for k in [1.0, 0.05] {
@@ -301,8 +301,8 @@ mod planar_tests {
                 (22.5, 10.0, None),
                 (25.0, 10.0, None),
             ] {
-                let a = crate::cylinder(solidcore_record::Vec3::new(12.5, 5.0, 5.0) * k, solidcore_record::Vec3::Z, 2.5 * k, 17.5 * k).unwrap();
-                let b = crate::box_solid(solidcore_record::Vec3::new(10.0, 5.0, lo) * k, solidcore_record::Vec3::new(22.5, 10.0, lo + height) * k)
+                let a = crate::cylinder(orbecore_record::Vec3::new(12.5, 5.0, 5.0) * k, orbecore_record::Vec3::Z, 2.5 * k, 17.5 * k).unwrap();
+                let b = crate::box_solid(orbecore_record::Vec3::new(10.0, 5.0, lo) * k, orbecore_record::Vec3::new(22.5, 10.0, lo + height) * k)
                     .unwrap();
                 for (lhs, rhs) in [(&a, &b), (&b, &a)] {
                     let result = crate::boolean(lhs, rhs, BoolOp::Intersect).unwrap();

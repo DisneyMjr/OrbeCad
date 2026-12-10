@@ -16,7 +16,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 
 /// A fresh folder for one test's files.
 fn temp(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("solidcraft-sdf-{tag}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("orbe-sdf-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap_or_else(|e| panic!("{e}"));
     d

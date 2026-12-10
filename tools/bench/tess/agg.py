@@ -10,7 +10,7 @@ from collections import defaultdict
 
 RUNS, LIST, OUTMD = sys.argv[1], sys.argv[2], sys.argv[3]
 LABELS = ['sc-old', 'core-old', 'combined']
-NAMES = {'sc-old': "SolidCraft's old mesher", 'core-old': 'solidcore-tess (old)', 'combined': 'combined mesher'}
+NAMES = {'sc-old': "OrbeCad's old mesher", 'core-old': 'orbecore-tess (old)', 'combined': 'combined mesher'}
 MODES = ['display', 'export']
 bodies = [l.strip() for l in open(LIST) if l.strip()]
 bset = set(bodies)

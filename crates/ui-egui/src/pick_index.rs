@@ -7,13 +7,13 @@
 //! builds, explicit picks can scan the mesh. Hover and origin feedback defer the scan for very
 //! large meshes.
 
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use egui::{Pos2, vec2};
-use solidcore_record::Vec3;
-use solidcraft_engine::geom::{Mesh, MeshIndex, PointCloudIndex};
+use orbecore_record::Vec3;
+use orbe_engine::geom::{Mesh, MeshIndex, PointCloudIndex};
 
 use crate::viewport::Proj;
 

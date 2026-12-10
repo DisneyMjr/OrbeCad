@@ -1,7 +1,7 @@
 {
  "sources": [
-  "tangency-labs/solidcraft#485",
-  "tangency-labs/solidcraft#604"
+  "tangency-labs/orbe#485",
+  "tangency-labs/orbe#604"
  ],
  "what": "an R0.5 round on both top perimeter edges (the arc and the flat) of a D-shaped prism, the two edges meeting at sharp 90 degree corners",
  "source": "analytic",

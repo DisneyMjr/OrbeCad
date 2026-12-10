@@ -1,4 +1,4 @@
-# SolidCraft UI kit
+# OrbeCad UI kit
 
 The opt-in [universal panel foundation](panel-foundation.md) separates engine
 layout, retained content controllers and viewport-local services. Its production
@@ -161,7 +161,7 @@ diagnostics without preparing or evaluating geometry. `details_findings` and
 | `method_section` | Section with a GPU/CPU tag; unsupported contents stay faded with a readable reason. |
 | `read_only_text` | Bounded, selectable code box for read-only diagnostic JSON. |
 
-`crates/ui-kit/src/` (the shared crate `solidcraft-ui-kit`, which `ui-egui` uses as `ui_kit`) contains the tokenised controls used by feature dialogs,
+`crates/ui-kit/src/` (the shared crate `orbe-ui-kit`, which `ui-egui` uses as `ui_kit`) contains the tokenised controls used by feature dialogs,
 preferences, manager cards, prompts, context menus and the sketch palette. Import through
 `crate::ui_kit::{...}`. Most controls are crate-visible; the container API is public so platform apps use the same hosts.
 
@@ -370,7 +370,7 @@ table. Panel/Window/Confirm compositions also have dedicated geometry and intera
 | tree: `tree_row`, `Row`, `TreeAction` | Shared Browser rows with disclosure, visibility (an eye column at the row's end, clear of a floating scroll bar, with a gap between the disclosure and the activation radio; or beside the disclosure with `eye_left`), activation, selection, appearance swatches, optional subtitle and trailing actions. Compact scene rows are 28 pt, with inline right-aligned summaries, circular swatches, trailing eyes and full-width selection tint. Actions use quiet icons and can appear on hover. Disabled actions retain their reasons and cannot select or fold the row. Browser automation records the same row geometry. The activation radio publishes `radio:<handle>`. | `TREE_ROW_HEIGHT`, `font_label/small`, spacing, control radius/border, `text/dim`, workspace selection tint |
 | browser: `Browser`, `BrowserState`, `Node`, `Rows`, `Event`, `FoldMemory`, `order_before`, `cancel_drag` | The Browser panel drawn from the host's rows, emitted each frame (open branches only; `next_visible`/`skip` let a host skip off-screen rows). It draws with `tree_row` and returns events (`Select` with `Only`/`Toggle`/`Range`/`RangeAdd`, `Click` for rows that are no item, `Open`, `Fold`, `Eye` and the eye drag's `EyeGesture`, `Activate`, `Rename`, `Move` with `Before`/`Into`, `Action`, `NameAction`, `Menu`, `Revealed`); it never changes host state. Click selects only that row, Cmd/Ctrl toggles, Shift takes the range of the row's kind from the anchor. A slower second click, F2 or `request_rename` renames a row its way: `Rename::Inline` in the panel's editor (Enter or leaving keeps the name, Escape cancels, `refuse_rename` reopens it), `Rename::Host` by `Event::RenameRequested` to the host's own editor (`RowOut` gives the row's widget id and name area). A selected row drags the selection of its kind, or the set and typed `Payload` the host gives with `Rows::drag_with` on `RowOut::drag_started` (items no row draws included); a drag carries its `Source` (scope, presentation) and lands where the host's rule over source and target accepts it (without rules, within its scope); a row's own rule (`Node::accept`) replaces the panel's for it; a row taking drops before and inside takes `Before` in its top 30 %, and inside it when the rules refuse before it there (a drop over its middle never lands before it); other payloads pass through. `events_per_row` hands each row's events back in its `RowOut` as it is drawn, with its click, secondary click, the drop zone under a drag and the keyboard's `Select`, `Fold`, `Open` and `RenameRequested` aimed at that row; `scroll(false)` lays the rows out in the host's layout; `active(false)` draws and emits nothing, ending an eye drag it holds (`EyeGesture::End`) and cancelling a row drag it began. `end_gestures` does the same from the context for a presentation not drawn at all. `RowOut` also has the row's widget `response` and `on_control`; `Rows::pass` keeps a row the host lays out itself in the order, so ranges across it are whole. Rows' menus are the host's (`Event::Menu`) or kit `Item`s. `BrowserState` keeps the anchor, rename timer, editor, drag, reveal, search text and keyboard cursor per presentation; folds stay the host's (`FoldMemory` is the shared store). Optional header (title, count, fold chevron, search); search and keyboard arrows are off by default. Publishes `browser:search`, `browser:header`, `browser:menu:<item>`, `rename:<handle>` and the rows' handles. | `tree_row` tokens, `form_header_height`, `font_heading/body`, `field`, `accent`, `radius_sm`, `space_4/6/12/24` |
 | search: `CommandSearch`, `MenuItem::search_row` | Ribbon search composition: one persistent ribbon editor expands from 28 to 40 pt and to 520 pt wide with its right edge anchored, magnifier and S/Esc keycap, 38 pt two-line menu row with 26 pt icon tile, accent bold substring, path, shortcut/kind keycap, counts, JSON detail box and footer. The ordinary 30 pt menu row cannot fit a second line; this variant keeps its enabled/selected states and scenario IDs. Ranking and dispatch stay with the caller. | `form_card_width × 2 − space_8` (520 pt), `control_height`, `space_2/3/4/6/8/10/12/14/16/24`, `radius_xl/control_radius`, `control_fill`, `dialog_body/footer/rule/border`, `form_ink/dim/primary/error/error_fill/success/success_fill`, `selected_ink`, `accent_soft`, typography |
-| icons: `IconSet`, `IconData`, `IconExtension`, `install`, `paint_icon`, `paint_on`, `paint_ink` (`_flipped`, `_mirrored`), `paint_app_bar`, `paint_accented`, `paint_danger`, `resolve`, `primary`, `render` | The kit ships no artwork. The host compiles its SVG masters, colour roles, accents and aliases into a `static` `IconSet` and `install`s it once, before the first frame and in its test contexts (SolidCraft: `solidcraft_look::icons::install`). A host that draws another host's icons plus a few masters of its own installs `IconSet::extended(data, extension)`: the other host's `IconData` (the same static tables, not a copy) with an `IconExtension` of its masters, aliases and default accents, drawn in the data's colour roles and accents and taking precedence for a name both have. The painters rasterise a master per (master, look, pixel size) in the set's roles for the theme, accent and colour vision, with theme-file overrides (`set_theme_palette`); an unknown name draws the set's `placeholder` master, and nothing is drawn before a set is installed. The code-drawn glyphs (`glyphs`: transport, caption, badge, pin, cross, breadcrumb, compass axis tip and radius, agent pointer, brand mark) are host painters too, in a `Glyphs` the host installs beside the set (SolidCraft: `solidcraft_look::glyphs::GLYPHS`). | `app_bar_text`, colour vision, the set's palette |
+| icons: `IconSet`, `IconData`, `IconExtension`, `install`, `paint_icon`, `paint_on`, `paint_ink` (`_flipped`, `_mirrored`), `paint_app_bar`, `paint_accented`, `paint_danger`, `resolve`, `primary`, `render` | The kit ships no artwork. The host compiles its SVG masters, colour roles, accents and aliases into a `static` `IconSet` and `install`s it once, before the first frame and in its test contexts (OrbeCad: `orbe_look::icons::install`). A host that draws another host's icons plus a few masters of its own installs `IconSet::extended(data, extension)`: the other host's `IconData` (the same static tables, not a copy) with an `IconExtension` of its masters, aliases and default accents, drawn in the data's colour roles and accents and taking precedence for a name both have. The painters rasterise a master per (master, look, pixel size) in the set's roles for the theme, accent and colour vision, with theme-file overrides (`set_theme_palette`); an unknown name draws the set's `placeholder` master, and nothing is drawn before a set is installed. The code-drawn glyphs (`glyphs`: transport, caption, badge, pin, cross, breadcrumb, compass axis tip and radius, agent pointer, brand mark) are host painters too, in a `Glyphs` the host installs beside the set (OrbeCad: `orbe_look::glyphs::GLYPHS`). | `app_bar_text`, colour vision, the set's palette |
 | menu: `Menu`, `MenuItem` | Shared popup, 30 pt rows, 28 pt icon column, clipped labels, right-aligned mono shortcuts, submenu chevrons, checked/unchecked and document swatches, inert 40% disabled rows and danger ink; headings and separators; ribbon drag/pin targets retained | `dialog_body/border/rule`, `radius_xl`, `control_height/radius`, `form_ink/dim/primary/error`, `accent_soft`, typography and spacing |
 | radial: `radial_menu` | Eight rounded annular sectors, parallel 4 pt gaps, 9 pt circular corner joins, tab-accent artwork and hover, centre label/key; existing hold/flick/release dispatch | `dialog_body/border`, `form_ink/dim`, `TabAccent`, icon palette, font/spacing tokens |
 | panel: `Window`, `WindowPage` | Shared card frame, header, optional page list, bounded content and footer with a left action | `form_header/footer_height`, `form_card_width`, `form_label_width`, `control_height`, `dialog_footer/rule`, `selected_bg/ink`, spacing |
@@ -536,7 +536,7 @@ Colours shared with the boards use `dialog_body` (window/popup), `dialog_footer`
 (inspector), `dialog_border`, `dialog_rule`, `control_border`, `form_ink`, `form_dim`
 and `selected_bg`. Additional `nav_*` roles above, plus `nav_field`,
 `nav_viewport` and `nav_dim`, have light/dark defaults in
-`crates/theme/src/palettes.rs`. They are ordinary `solidcraft-theme/1` colour keys:
+`crates/theme/src/palettes.rs`. They are ordinary `orbe-theme/1` colour keys:
 import, export and palette cache identity all include them through `theme_files.rs`.
 Files omitting them retain their base palette, including older exported themes.
 Semantic selection/action ink reuses measured `form_primary`, and the slot-cap notice
@@ -576,7 +576,7 @@ The kit sets type through `ui_kit::type_face`: the weights (`medium`, `semibold`
 `RichTextExt`), the family and fallback names a host installs its faces under, the script checks
 and the on-demand CJK font state. It holds no font data. Host contract: before the kit draws, the
 context's fonts bind the weight families. A host with faces of its own binds them in its
-definitions (SolidCraft's look, `solidcraft_look::fonts`, installs IBM Plex at four weights; `with_weight_families`
+definitions (OrbeCad's look, `orbe_look::fonts`, installs IBM Plex at four weights; `with_weight_families`
 binds any it leaves out); a host with none calls `type_face::install_weight_families(ctx)` once,
 which replaces the definitions with egui's defaults, and the kit draws every weight with those
 faces. Without either, egui finds no face for the weight families and draws no glyphs for
@@ -759,7 +759,7 @@ The new palette entries (fill / ink / soft) are:
 | Sheet Metal | `#1E6F96` / `#1E6F96` / `#E1F0F7` | `#2A7FA8` / `#4FB3D9` / `#1F3A47` |
 | Render | `#A8326E` / `#A8326E` / `#F8E6EF` | `#C8588F` / `#E074AE` / `#402336` |
 
-Each key is supported by `solidcraft-theme/1` import/export, including
+Each key is supported by `orbe-theme/1` import/export, including
 `tab_on_fill_dark` (`#000000` in both themes). `TabAccent::on_fill` uses `on_accent`
 (white in the built-in palettes) when it reaches 4.5:1, otherwise that dark ink.
 The fallback is black because the board's dark ink does not reach 4.5:1 on several
@@ -783,7 +783,7 @@ The menu gallery includes normal, hovered, open, disabled, checked/unchecked,
 swatch and danger rows, a submenu and rename. Radial geometry tests measure the
 actual side endpoints at both radii and sample all four rounded corners. Optional
 CPU-rendered menu evidence can be produced without a window with
-`SOLIDCRAFT_MENU_EVIDENCE=/tmp/menus cargo test -p solidcraft-ui-egui --lib menu_board_in_both_themes`.
+`ORBE_MENU_EVIDENCE=/tmp/menus cargo test -p orbe-ui-egui --lib menu_board_in_both_themes`.
 Desktop interaction and visual acceptance still require a reviewer capture.
 
 Command search uses the ribbon field itself (`sc_sbox_text`); `ribbon:search`,
@@ -799,7 +799,7 @@ rule. Ranking, command mode and keyboard routing remain with the caller.
 
 Generate CPU-rendered evidence of all five search states and the actual ribbon's
 closed/opening/open/closing transition in both themes with
-`SOLIDCRAFT_SEARCH_EVIDENCE=/tmp/search cargo test -p solidcraft-ui-egui --lib command_search`.
+`ORBE_SEARCH_EVIDENCE=/tmp/search cargo test -p orbe-ui-egui --lib command_search`.
 
 ### Compact workspace composition
 
@@ -875,7 +875,7 @@ neutral `file_image_tint`; icon and text colours do not change their pixels.
 Spacing, dimensions, fonts and radii come from `theme::Tokens`.
 
 Gallery and geometry tests cover these components. To capture the actual File
-view using public temporary fixtures, set `SOLIDCRAFT_FILE_EVIDENCE` to an output
+view using public temporary fixtures, set `ORBE_FILE_EVIDENCE` to an output
 directory and run `file_view_application_evidence_in_both_themes_and_widths` with
 `--ignored`. It produces desktop and 420 pt narrow PNGs in both themes.
 
@@ -919,7 +919,7 @@ Focus, selection, active commands, errors, recovery warnings and status keep the
 semantic strokes. Icon artwork, example mouse diagrams, plots, model edges, manipulator
 geometry and the compass are content; structural border roles do not recolour them.
 
-`solidcraft-theme/1` optionally accepts `borders`. Each role has a `width` (finite 0–4
+`orbe-theme/1` optionally accepts `borders`. Each role has a `width` (finite 0–4
 logical UI points; zero hides the stroke) and a `color` (`#rrggbb` or `#rrggbbaa`).
 `primary_inset` also requires `gap` (finite 0–12 points of clear distance inside the
 primary border). This companion is painted inside panel/ribbon/window/menu chrome,
@@ -938,7 +938,7 @@ circular compass and native widget-owned tooltip content, does not acquire an in
 ```
 
 Those are Blueprint's settings: a single primary outline and dotted secondary rules. Secondary roles optionally accept `pattern`: `solid` (default) or `dotted`; this pattern follows horizontal/vertical section rules. Container outlines remain solid, as do the other roles. Themes without border settings retain their previous appearance.
-SolidCraft 95 uses silver surfaces and directional two-band bevels: light top/left
+OrbeCad 95 uses silver surfaces and directional two-band bevels: light top/left
 edges and dark bottom/right edges for raised panels and buttons, reversed for
 recessed fields and pressed buttons. Inputs use the `field` colour independently
 of the neutral button face. Disabled controls fade their bevel; focus, selection
@@ -1000,7 +1000,7 @@ Gallery entries show all five sphere finishes, a mixed filled/empty look chain
 with Body active, and an empty chain with Face active in both themes.
 
 For CPU-rendered review images, run
-`SOLIDCRAFT_MATERIAL_WIDGET_EVIDENCE=/tmp/material-widgets cargo test -p solidcraft-ui-egui ui_kit::gallery::material_widgets_board_in_both_themes`.
+`ORBE_MATERIAL_WIDGET_EVIDENCE=/tmp/material-widgets cargo test -p orbe-ui-egui ui_kit::gallery::material_widgets_board_in_both_themes`.
 
 `catalog_scope` supplies compact catalog metrics to the shared search field, segments,
 icon segments and category chips. `catalog_footer` draws the quiet information hint.
@@ -1098,7 +1098,7 @@ The Orientation figures and the visual-style icon are not repeated here: the app
 
 New pieces and figures each have an entry in `gallery::ELEMENTS` (`picture_card`, `toggle_tile`,
 `preset_card`, `help_icon`, `theme_browser`, `preference_theme_thumbnails`, `preference_figures`), checked
-in both themes. `SOLIDCRAFT_PREFERENCE_WIDGET_EVIDENCE=<dir>` keeps the CPU-rendered boards
+in both themes. `ORBE_PREFERENCE_WIDGET_EVIDENCE=<dir>` keeps the CPU-rendered boards
 (`preferences-widgets-*.png`, `preferences-figures-*.png`) from
 `preference_widgets_and_figures_board_in_both_themes`.
 

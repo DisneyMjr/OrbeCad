@@ -4,8 +4,8 @@
 //! computing the valid drag-and-drop corridor `[min_slot, max_slot]` within which any feature
 //! or contiguous selection set can be reordered without violating topological constraints.
 
-use solidcraft_engine::doc::construct::{AxisDef, GeoRef, PointDef};
-use solidcraft_engine::doc::{Document, Feature, FeatureKind, Operation, PlaneRef, feature_operation};
+use orbe_engine::doc::construct::{AxisDef, GeoRef, PointDef};
+use orbe_engine::doc::{Document, Feature, FeatureKind, Operation, PlaneRef, feature_operation};
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 /// Valid topological insertion bounds for moving a feature or selection set.
@@ -105,7 +105,7 @@ impl DependencyGraph {
 
             // 2. Persistent face and edge references (e.g. F<id>:face)
             for name in &f.face_names {
-                if let Some(creator) = solidcraft_engine::doc::persistent_name::made_by(name)
+                if let Some(creator) = orbe_engine::doc::persistent_name::made_by(name)
                     && creator != f.id
                     && id_to_index.contains_key(&creator)
                 {
@@ -168,7 +168,7 @@ impl DependencyGraph {
                     collect_plane_prereqs(plane, &mut prereqs, &name_to_id, &body_producers);
                     for link in &sketch.links {
                         if let Some(face) = &link.face_name
-                            && let Some(creator) = solidcraft_engine::doc::persistent_name::made_by(face)
+                            && let Some(creator) = orbe_engine::doc::persistent_name::made_by(face)
                             && creator != f.id
                             && id_to_index.contains_key(&creator)
                         {
@@ -220,7 +220,7 @@ impl DependencyGraph {
                 FeatureKind::Lip { body, .. } => {
                     let target_body = body.as_deref().map(str::to_string).or_else(|| {
                         f.face_names.iter().find_map(|name| {
-                            let creator = solidcraft_engine::doc::persistent_name::made_by(name)?;
+                            let creator = orbe_engine::doc::persistent_name::made_by(name)?;
                             creator_to_body.get(&creator).cloned()
                         })
                     });
@@ -252,7 +252,7 @@ impl DependencyGraph {
                 FeatureKind::Shell { body, .. } => {
                     let target_body = body.as_deref().map(str::to_string).or_else(|| {
                         f.face_names.iter().find_map(|name| {
-                            let creator = solidcraft_engine::doc::persistent_name::made_by(name)?;
+                            let creator = orbe_engine::doc::persistent_name::made_by(name)?;
                             creator_to_body.get(&creator).cloned()
                         })
                     });
@@ -301,7 +301,7 @@ impl DependencyGraph {
             if let FeatureKind::Shell { body, .. } = &f.kind {
                 let target_body = body.as_deref().map(str::to_string).or_else(|| {
                     f.face_names.iter().find_map(|name| {
-                        let creator = solidcraft_engine::doc::persistent_name::made_by(name)?;
+                        let creator = orbe_engine::doc::persistent_name::made_by(name)?;
                         creator_to_body.get(&creator).cloned()
                     })
                 });
@@ -585,7 +585,7 @@ impl DependencyGraph {
 /// Helper: whether a feature kind typically creates a new solid body when `body_names` is empty.
 /// The features that made the faces an edge name joins (`F13:side:c1|F14:top` is 13 and 14).
 fn edge_creators(name: &str) -> impl Iterator<Item = u64> + '_ {
-    name.split('|').filter_map(solidcraft_engine::doc::persistent_name::made_by)
+    name.split('|').filter_map(orbe_engine::doc::persistent_name::made_by)
 }
 
 fn creates_body(f: &Feature) -> bool {
@@ -653,13 +653,13 @@ fn collect_geo_prereqs(geo: &GeoRef, prereqs: &mut BTreeSet<u64>, name_to_id: &H
             }
         }
         GeoRef::Face { name: Some(name), .. } | GeoRef::Edge { name: Some(name), .. } => {
-            if let Some(creator) = solidcraft_engine::doc::persistent_name::made_by(name) {
+            if let Some(creator) = orbe_engine::doc::persistent_name::made_by(name) {
                 prereqs.insert(creator);
             }
         }
         GeoRef::Vertex { edges: Some(edges), .. } => {
             for edge in edges {
-                if let Some(creator) = solidcraft_engine::doc::persistent_name::made_by(edge) {
+                if let Some(creator) = orbe_engine::doc::persistent_name::made_by(edge) {
                     prereqs.insert(creator);
                 }
             }
@@ -713,12 +713,12 @@ fn collect_point_prereqs(def: &PointDef, prereqs: &mut BTreeSet<u64>, name_to_id
 
 /// Collects prerequisites from a sketch `LinkSource`.
 fn collect_link_source_prereqs(
-    src: &solidcraft_engine::sketch::LinkSource,
+    src: &orbe_engine::sketch::LinkSource,
     prereqs: &mut BTreeSet<u64>,
     name_to_id: &HashMap<&str, u64>,
     body_producers: &HashMap<String, u64>,
 ) {
-    use solidcraft_engine::sketch::LinkSource;
+    use orbe_engine::sketch::LinkSource;
     match src {
         LinkSource::SketchCurve { sketch, .. } | LinkSource::SketchPoint { sketch, .. } | LinkSource::OnSurface { sketch, .. } => {
             prereqs.insert(*sketch);
@@ -754,7 +754,7 @@ mod tests {
     /// the feature keeps a corridor wider than its own step and is nobody's dependent.
     #[test]
     fn a_feature_is_never_its_own_prerequisite() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         for (cmd, p) in [
             ("solid.box", serde_json::json!({"length": 10, "width": 10, "height": 10})),
             ("construct.plane.offset", serde_json::json!({"base": "XY", "offset": 5})),
@@ -779,7 +779,7 @@ mod tests {
     /// join with no participants comes after the body it may join: no corridor lets either swap.
     #[test]
     fn an_edge_between_two_features_and_a_join_keep_their_order() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         for corner in [[0, 0, 0], [0, 0, 10], [40, 0, 0]] {
             s.execute("solid.box", &serde_json::json!({"length": 10, "width": 10, "height": 10, "corner": corner})).unwrap();
         }
@@ -892,7 +892,7 @@ mod tests {
     /// Verifies topological movable corridor calculation on the Plastic Enclosure sample part.
     #[test]
     fn test_plastic_enclosure_movable_corridor() {
-        let sample = solidcraft_engine::sample::samples().into_iter().find(|s| s.name == "Plastic Enclosure").expect("Plastic Enclosure sample");
+        let sample = orbe_engine::sample::samples().into_iter().find(|s| s.name == "Plastic Enclosure").expect("Plastic Enclosure sample");
         let script = (sample.script)();
         let app = crate::test_support::app_with_script(script);
         let graph = DependencyGraph::from_doc(&app.session.doc);

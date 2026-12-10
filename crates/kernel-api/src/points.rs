@@ -3,7 +3,7 @@
 //! tool's flat faces sit back to back on a target. The values are plain numbers and the record's
 //! bodies, so the application holds no kernel type.
 
-use solidcore_record::brep::Brep;
+use orbecore_record::brep::Brep;
 
 use crate::Backend;
 

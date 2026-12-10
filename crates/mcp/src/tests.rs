@@ -11,7 +11,7 @@ fn server() -> Server {
 }
 
 fn panel_headless() -> Headless {
-    Headless::new(solidcraft_engine::Session::default()).with_panels(solidcraft_engine::panels::fixture_command_backend().unwrap())
+    Headless::new(orbe_engine::Session::default()).with_panels(orbe_engine::panels::fixture_command_backend().unwrap())
 }
 fn panel_mcp_steps() -> Vec<Value> {
     vec![
@@ -75,7 +75,7 @@ fn mcp_panel_tools_publish_structured_errors_and_committed_state_through_shared_
 #[test]
 fn headless_catalogue_atomic_batch_failure_keeps_presets_and_layout_and_session_only_is_truthful() {
     use crate::Backend;
-    use solidcraft_engine::panels::{ActionSink, commands::LayoutCatalogue};
+    use orbe_engine::panels::{ActionSink, commands::LayoutCatalogue};
     let mut h = panel_headless();
     let state = h.panels.as_ref().unwrap().service.inspect();
     let catalogue = h.panels.as_ref().unwrap().catalogue.state().clone();
@@ -87,7 +87,7 @@ fn headless_catalogue_atomic_batch_failure_keeps_presets_and_layout_and_session_
         {"command":"layout.workspace.select","params":{"workspace":"not-registered"}}]}),
         )
         .unwrap_err();
-    assert_eq!(solidcraft_engine::panels::commands::structured_error(&error).unwrap()["rule"], "missing_target");
+    assert_eq!(orbe_engine::panels::commands::structured_error(&error).unwrap()["rule"], "missing_target");
     assert_eq!(h.panels.as_ref().unwrap().service.inspect(), state);
     assert_eq!(h.panels.as_ref().unwrap().catalogue.state(), &catalogue);
     let mut plain = Headless::default();
@@ -95,7 +95,7 @@ fn headless_catalogue_atomic_batch_failure_keeps_presets_and_layout_and_session_
     assert!(got["kinds"].as_array().unwrap().is_empty());
     assert_eq!(got["state"]["capabilities"]["native_windows"], false);
     assert!(plain.call("engine.execute", json!({"command":"layout.reset"})).is_err());
-    assert!(solidcraft_engine::Session::default().run_script(&json!({"commands":[{"command":"layout.get"}]})).is_err());
+    assert!(orbe_engine::Session::default().run_script(&json!({"commands":[{"command":"layout.get"}]})).is_err());
 }
 
 #[test]
@@ -122,7 +122,7 @@ fn auto_backend_keeps_headless_layout_work_even_without_document_features() {
 #[test]
 fn remote_panel_single_batch_and_script_forward_to_one_authoritative_backend() {
     use crate::Backend;
-    let authoritative = std::sync::Arc::new(std::sync::Mutex::new(solidcraft_engine::panels::fixture_command_backend().unwrap()));
+    let authoritative = std::sync::Arc::new(std::sync::Mutex::new(orbe_engine::panels::fixture_command_backend().unwrap()));
     let state = authoritative.clone();
     // This is an authored local transport fixture, never run during implementation.
     let (addr, seen) = scripted_app(move |request| {
@@ -142,7 +142,7 @@ fn remote_panel_single_batch_and_script_forward_to_one_authoritative_backend() {
         };
         match result {
             Ok(result) => json!({"ok":true,"result":result}),
-            Err(reason) => json!({"ok":false,"error":solidcraft_engine::panels::commands::error_text(reason)}),
+            Err(reason) => json!({"ok":false,"error":orbe_engine::panels::commands::error_text(reason)}),
         }
     });
     let mut remote = crate::Remote::connect_with_token(&addr, Some("0123456789abcdef0123456789abcdef")).unwrap();
@@ -236,7 +236,7 @@ fn fallback_tool_reply(backend: &mut LayoutFallbackBackend, args: Value) -> (Val
 
 #[test]
 fn atomic_tool_layout_batches_never_emulate_an_unavailable_backend_with_document_undo() {
-    use solidcraft_engine::panels::{ActionSink, commands::LayoutCatalogue};
+    use orbe_engine::panels::{ActionSink, commands::LayoutCatalogue};
     let open = panel_mcp_steps()[0].clone();
     for steps in [
         json!([open.clone()]),
@@ -267,14 +267,14 @@ fn atomic_tool_layout_batches_never_emulate_an_unavailable_backend_with_document
 
 #[test]
 fn oversized_atomic_tool_layout_batch_refuses_before_any_backend_or_checkpoint_call() {
-    use solidcraft_engine::panels::{ActionSink, commands::LayoutCatalogue};
+    use orbe_engine::panels::{ActionSink, commands::LayoutCatalogue};
     let mut backend = LayoutFallbackBackend::new();
     let before = backend.headless.panels.as_ref().unwrap().service.inspect();
     let catalogue = backend.headless.panels.as_ref().unwrap().catalogue.state().clone();
     let document = backend.headless.session.doc.clone();
     let model = backend.headless.session.model.state();
-    let args = json!({"commands":[panel_mcp_steps()[0],{"command":"parameters.change","params":{"name":"broken","expression":"x".repeat(solidcraft_engine::MAX_LINE-32768)}}]});
-    assert!(args.to_string().len() < solidcraft_engine::MAX_LINE, "fixture fits the incoming line but exceeds the outgoing margin");
+    let args = json!({"commands":[panel_mcp_steps()[0],{"command":"parameters.change","params":{"name":"broken","expression":"x".repeat(orbe_engine::MAX_LINE-32768)}}]});
+    assert!(args.to_string().len() < orbe_engine::MAX_LINE, "fixture fits the incoming line but exceeds the outgoing margin");
     let (tool, body) = fallback_tool_reply(&mut backend, args);
     assert_eq!(tool["isError"], true);
     assert_eq!(tool["structuredContent"]["panel_error"]["rule"], "collection_limit");
@@ -289,7 +289,7 @@ fn oversized_atomic_tool_layout_batch_refuses_before_any_backend_or_checkpoint_c
 
 #[test]
 fn sequential_tool_layout_fallback_truthfully_retains_completed_changes_without_checkpointing() {
-    use solidcraft_engine::panels::{ActionSink, InstanceId, commands::LayoutCatalogue};
+    use orbe_engine::panels::{ActionSink, InstanceId, commands::LayoutCatalogue};
     let mut backend = LayoutFallbackBackend::new();
     let (_, body) = fallback_tool_reply(
         &mut backend,
@@ -327,18 +327,18 @@ fn document_only_atomic_tool_fallback_keeps_existing_checkpoint_rollback_behavio
     assert!(backend.calls.iter().any(|(_, command)| command == "edit.restore_checkpoint"));
 }
 
-/// Screenshots are drawn on the GPU by the renderer the host installs (`solidcraft-cli mcp`); the
+/// Screenshots are drawn on the GPU by the renderer the host installs (`orbe-cli mcp`); the
 /// tests install the same one. `false`, with the reason printed, on a machine without a GPU
 /// adapter: the screenshots are then left out of the test.
 fn renders() -> bool {
-    match solidcraft_viewport_gpu::capture::shared(solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
+    match orbe_viewport_gpu::capture::shared(orbe_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
         Ok(c) => {
-            solidcraft_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| {
-                c.rgba(scene, cam, w, h).map(|rgba| solidcraft_engine::capture::Picture { rgba, renderer: c.renderer() }).map_err(|e| e.to_string())
+            orbe_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| {
+                c.rgba(scene, cam, w, h).map(|rgba| orbe_engine::capture::Picture { rgba, renderer: c.renderer() }).map_err(|e| e.to_string())
             }));
             true
         }
-        Err(e @ solidcraft_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
+        Err(e @ orbe_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("ORBE_REQUIRE_GPU").is_none() => {
             eprintln!("screenshots left out: {e}");
             false
         }
@@ -369,7 +369,7 @@ fn tool(s: &mut Server, name: &str, args: Value) -> Value {
 #[test]
 fn whitespace_does_not_bypass_mcp_request_limit() {
     let mut s = server();
-    let request = format!("{}{}", " ".repeat(solidcraft_engine::MAX_LINE), r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#);
+    let request = format!("{}{}", " ".repeat(orbe_engine::MAX_LINE), r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#);
     let reply: Value = serde_json::from_str(&s.handle_line(&request).expect("size error")).unwrap();
     assert_eq!(reply["error"]["code"], -32600, "{reply}");
     assert!(reply["result"].is_null(), "oversized request must not execute: {reply}");
@@ -378,7 +378,7 @@ fn whitespace_does_not_bypass_mcp_request_limit() {
 /// The transport must discard an oversized line in bounded space and resume on the next one.
 #[test]
 fn oversized_mcp_stdio_line_does_not_poison_the_next_request() {
-    let mut bytes = vec![b'X'; solidcraft_engine::MAX_LINE + 1];
+    let mut bytes = vec![b'X'; orbe_engine::MAX_LINE + 1];
     bytes.extend_from_slice(b"\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}\n");
     let input = std::io::BufReader::with_capacity(64, std::io::Cursor::new(bytes));
     let mut output = Vec::new();
@@ -447,12 +447,12 @@ fn version_identifies_the_headless_build_without_changing_the_design() {
     let before = (backend.session.revision, backend.session.undo.len(), backend.session.is_dirty());
     assert_eq!(
         version_reply(&mut backend, json!({})),
-        json!({"version": env!("CARGO_PKG_VERSION"), "commit": solidcraft_engine::io::SOURCE_COMMIT, "mode": "headless"})
+        json!({"version": env!("CARGO_PKG_VERSION"), "commit": orbe_engine::io::SOURCE_COMMIT, "mode": "headless"})
     );
     assert_eq!((backend.session.revision, backend.session.undo.len(), backend.session.is_dirty()), before);
     assert!(backend.call("ui.help", json!({"item": "about"})).is_err());
-    assert!(solidcraft_engine::control_pending::reads_only("ui.help", &json!({})));
-    assert!(!solidcraft_engine::control_pending::reads_only("ui.help", &json!({"item": "about"})));
+    assert!(orbe_engine::control_pending::reads_only("ui.help", &json!({})));
+    assert!(!orbe_engine::control_pending::reads_only("ui.help", &json!({"item": "about"})));
 }
 
 #[test]
@@ -525,7 +525,7 @@ fn handshake_and_tools_list() {
     let init =
         call(&mut s, 1, "initialize", json!({"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}));
     assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
-    assert_eq!(init["result"]["serverInfo"]["name"], "solidcraft");
+    assert_eq!(init["result"]["serverInfo"]["name"], "orbe");
     assert!(init["result"]["capabilities"]["tools"].is_object());
     assert!(init["result"]["instructions"].as_str().unwrap().contains("headless"));
     assert!(s.handle_line(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none());
@@ -576,9 +576,9 @@ fn handshake_and_tools_list() {
 
     let res = call(&mut s, 5, "resources/list", json!({}));
     assert_eq!(res["result"]["resources"].as_array().unwrap().len(), 2);
-    let d = call(&mut s, 6, "resources/read", json!({"uri": "solidcraft://design"}));
+    let d = call(&mut s, 6, "resources/read", json!({"uri": "orbe://design"}));
     assert!(d["result"]["contents"][0]["text"].as_str().unwrap().contains("timeline"));
-    assert_eq!(call(&mut s, 7, "resources/read", json!({"uri": "solidcraft://nope"}))["error"]["code"], -32002);
+    assert_eq!(call(&mut s, 7, "resources/read", json!({"uri": "orbe://nope"}))["error"]["code"], -32002);
     assert_eq!(call(&mut s, 8, "nope/nope", json!({}))["error"]["code"], -32601);
 }
 
@@ -586,15 +586,15 @@ fn handshake_and_tools_list() {
 fn skill_reference_returns_bundled_text_without_backend_calls() {
     let mut b = Recorder { calls: Vec::new(), batch: Err("unused".into()) };
     let docs = [
-        ("solidcraft-modeling", "reference.md", include_str!("../../../skills/solidcraft-modeling/reference.md")),
-        ("solidcraft-mechanisms", "reference.md", include_str!("../../../skills/solidcraft-mechanisms/reference.md")),
-        ("solidcraft-checking", "reference/porting.md", include_str!("../../../skills/solidcraft-checking/reference/porting.md")),
-        ("solidcraft-modeling", "SKILL.md", include_str!("../../../skills/solidcraft-modeling/SKILL.md")),
-        ("solidcraft-mechanisms", "SKILL.md", include_str!("../../../skills/solidcraft-mechanisms/SKILL.md")),
-        ("solidcraft-checking", "SKILL.md", include_str!("../../../skills/solidcraft-checking/SKILL.md")),
-        ("solidcraft-editing", "SKILL.md", include_str!("../../../skills/solidcraft-editing/SKILL.md")),
-        ("solidcraft-sheetmetal", "SKILL.md", include_str!("../../../skills/solidcraft-sheetmetal/SKILL.md")),
-        ("solidcraft-sheetmetal", "reference.md", include_str!("../../../skills/solidcraft-sheetmetal/reference.md")),
+        ("orbe-modeling", "reference.md", include_str!("../../../skills/orbe-modeling/reference.md")),
+        ("orbe-mechanisms", "reference.md", include_str!("../../../skills/orbe-mechanisms/reference.md")),
+        ("orbe-checking", "reference/porting.md", include_str!("../../../skills/orbe-checking/reference/porting.md")),
+        ("orbe-modeling", "SKILL.md", include_str!("../../../skills/orbe-modeling/SKILL.md")),
+        ("orbe-mechanisms", "SKILL.md", include_str!("../../../skills/orbe-mechanisms/SKILL.md")),
+        ("orbe-checking", "SKILL.md", include_str!("../../../skills/orbe-checking/SKILL.md")),
+        ("orbe-editing", "SKILL.md", include_str!("../../../skills/orbe-editing/SKILL.md")),
+        ("orbe-sheetmetal", "SKILL.md", include_str!("../../../skills/orbe-sheetmetal/SKILL.md")),
+        ("orbe-sheetmetal", "reference.md", include_str!("../../../skills/orbe-sheetmetal/reference.md")),
     ];
     for (skill, file, expected) in docs {
         let args = json!({"skill": skill, "file": file});
@@ -611,8 +611,8 @@ fn skill_reference_returns_bundled_text_without_backend_calls() {
 #[test]
 fn skill_reference_refuses_unknown_names_and_paths_with_available_choices() {
     let mut s = server();
-    let skills = ["solidcraft-checking", "solidcraft-editing", "solidcraft-mechanisms", "solidcraft-modeling", "solidcraft-sheetmetal"];
-    for skill in ["unknown", "../solidcraft-modeling", "/tmp/solidcraft-modeling"] {
+    let skills = ["orbe-checking", "orbe-editing", "orbe-mechanisms", "orbe-modeling", "orbe-sheetmetal"];
+    for skill in ["unknown", "../orbe-modeling", "/tmp/orbe-modeling"] {
         let r = raw_tool(&mut s, "skill_reference", json!({"skill": skill}));
         assert_eq!(r["result"]["isError"], true, "{r}");
         let text = r["result"]["content"][0]["text"].as_str().unwrap();
@@ -621,12 +621,12 @@ fn skill_reference_refuses_unknown_names_and_paths_with_available_choices() {
         }
     }
     for file in ["missing.md", "../reference.md", "/etc/passwd", "reference/../reference.md"] {
-        let r = raw_tool(&mut s, "skill_reference", json!({"skill": "solidcraft-modeling", "file": file}));
+        let r = raw_tool(&mut s, "skill_reference", json!({"skill": "orbe-modeling", "file": file}));
         assert_eq!(r["result"]["isError"], true, "{r}");
         let text = r["result"]["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("Available files: SKILL.md, reference.md"), "{text}");
     }
-    for (skill, files) in [("solidcraft-checking", "SKILL.md, reference/porting.md"), ("solidcraft-editing", "SKILL.md")] {
+    for (skill, files) in [("orbe-checking", "SKILL.md, reference/porting.md"), ("orbe-editing", "SKILL.md")] {
         let r = raw_tool(&mut s, "skill_reference", json!({"skill": skill}));
         assert_eq!(r["result"]["isError"], true, "{r}");
         assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains(files), "{r}");
@@ -658,7 +658,7 @@ fn skill_reference_is_advertised_as_read_only() {
 fn export_tool_writes_a_urdf_package() {
     let mut s = server();
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10}}));
-    let dir = std::env::temp_dir().join(format!("solidcraft-mcp-urdf-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mcp-urdf-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let urdf = dir.join("robot.urdf");
     let r = tool(&mut s, "export", json!({"path": urdf.to_string_lossy(), "mesh_prefix": "package://robot/meshes/", "place_meshes": true}));
@@ -684,7 +684,7 @@ fn export_tool_writes_a_urdf_package() {
 fn export_tool_passes_the_mesh_quality_and_chord() {
     let mut s = server();
     tool(&mut s, "execute", json!({"command": "solid.cylinder", "params": {"diameter": 3, "height": 14}}));
-    let dir = std::env::temp_dir().join(format!("solidcraft-mcp-chord-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mcp-chord-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let triangles = |name: &str| -> u32 {
@@ -712,7 +712,7 @@ fn export_tool_passes_the_mesh_quality_and_chord() {
 fn export_tool_format_argument_accepts_iges() {
     let mut s = server();
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10}}));
-    let dir = std::env::temp_dir().join(format!("solidcraft-mcp-iges-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mcp-iges-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for (format, expect) in [("iges", "Iges"), ("igs", "Iges"), ("stp", "Step")] {
         let path = dir.join(format!("part-{format}.out"));
@@ -776,7 +776,7 @@ fn agent_builds_box_fillet_hole() {
     }
 
     // Export, save, start over, open.
-    let dir = std::env::temp_dir().join(format!("solidcraft-mcp-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mcp-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let step = dir.join("part.step");
     tool(&mut s, "export", json!({"path": step.to_string_lossy()}));
@@ -789,7 +789,7 @@ fn agent_builds_box_fillet_hole() {
         tool(&mut s, "screenshot", json!({"path": shot.to_string_lossy(), "width": 64, "height": 64}));
         assert!(std::fs::metadata(&shot).unwrap().len() > 100);
     }
-    let design = dir.join("part.solidcraft");
+    let design = dir.join("part.orbe");
     tool(&mut s, "save", json!({"path": design.to_string_lossy()}));
     tool(&mut s, "new_design", json!({"name": "Empty"}));
     assert_eq!(tool(&mut s, "measure", json!({}))["body_count"], 0);
@@ -947,7 +947,7 @@ fn measure_region_filters_bodies_and_totals_in_tools_and_batches() {
 fn open_stands_a_y_up_step_file_up() {
     let mut s = server();
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 40, "height": 5}}));
-    let dir = std::env::temp_dir().join(format!("solidcraft-mcp-up-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mcp-up-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let step = dir.join("tall.step").to_string_lossy().to_string();
     tool(&mut s, "export", json!({"path": step}));
@@ -974,11 +974,11 @@ fn open_stands_a_y_up_step_file_up() {
 fn save_selects_container_or_json_and_reopens_by_contents() {
     let mut s = server();
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 20, "height": 30}}));
-    let dir = std::env::temp_dir().join(format!("solidcraft-mcp-encodings-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mcp-encodings-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for (name, format, is_json) in [
-        ("default.solidcraft", None, false),
-        ("explicit.solidcraft", Some("json"), true),
+        ("default.orbe", None, false),
+        ("explicit.orbe", Some("json"), true),
         ("inferred.json", None, true),
         ("container.json", Some("container"), false),
     ] {
@@ -1728,10 +1728,10 @@ fn a_failed_batch_with_file_new_restores_the_original_design() {
 
 #[test]
 fn a_failed_headless_batch_can_restore_its_design_after_opening_another() {
-    let folder = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-batch-open-{}", std::process::id()));
+    let folder = orbe_engine::io::vfs::temp_dir().join(format!("orbe-mcp-batch-open-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let path = folder.join("replacement.sc");
-    solidcraft_engine::Session::default().execute("file.save_as", &json!({"path": path, "overwrite": true})).unwrap();
+    orbe_engine::Session::default().execute("file.save_as", &json!({"path": path, "overwrite": true})).unwrap();
 
     let mut s = server();
     tool(&mut s, "set_parameter", json!({"name": "width", "value": 5}));
@@ -2291,22 +2291,22 @@ fn list_commands_narrows_by_prefix_panel_fields_and_page() {
 #[test]
 fn legacy_design_files_open_by_contents() {
     let mut s = server();
-    let saved = String::from_utf8(solidcraft_engine::io::write_design(&solidcraft_engine::doc::Document::default()).unwrap()).unwrap();
-    assert!(saved.contains("\"solidcraft/"), "{saved}");
-    let legacy = saved.replace("\"solidcraft/", "\"solvecraft/");
-    let path = std::env::temp_dir().join(format!("solidcraft-mcp-legacy-{}.solvecraft", std::process::id()));
+    let saved = String::from_utf8(orbe_engine::io::write_design(&orbe_engine::doc::Document::default()).unwrap()).unwrap();
+    assert!(saved.contains("\"orbe/"), "{saved}");
+    let legacy = saved.replace("\"orbe/", "\"solvecraft/");
+    let path = std::env::temp_dir().join(format!("orbe-mcp-legacy-{}.solvecraft", std::process::id()));
     std::fs::write(&path, legacy).unwrap();
     tool(&mut s, "open", json!({"path": path.to_string_lossy()}));
     let _ = std::fs::remove_file(&path);
-    let d = call(&mut s, 1, "resources/read", json!({"uri": "solidcraft://design"}));
+    let d = call(&mut s, 1, "resources/read", json!({"uri": "orbe://design"}));
     assert!(d["result"]["contents"][0]["text"].as_str().unwrap().contains("timeline"));
 
-    // `.sc` is what new designs are saved as; a `.solidcraft` file opens and `save {}` writes it
+    // `.sc` is what new designs are saved as; a `.orbe` file opens and `save {}` writes it
     // back under its own name.
-    let dir = std::env::temp_dir().join(format!("solidcraft-mcp-ext-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mcp-ext-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let (new, old) = (dir.join("part.sc"), dir.join("part.solidcraft"));
+    let (new, old) = (dir.join("part.sc"), dir.join("part.orbe"));
     let mut s = server();
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10}}));
     tool(&mut s, "save", json!({"path": new.to_string_lossy()}));
@@ -2316,7 +2316,7 @@ fn legacy_design_files_open_by_contents() {
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 5, "width": 5, "height": 5}}));
     tool(&mut s, "save", json!({}));
     assert!(old.is_file() && !new.exists(), "save keeps the opened file's name");
-    assert_eq!(solidcraft_engine::io::read_design(&std::fs::read(&old).unwrap()).unwrap().features.len(), 2);
+    assert_eq!(orbe_engine::io::read_design(&std::fs::read(&old).unwrap()).unwrap().features.len(), 2);
     tool(&mut s, "open", json!({"path": old.to_string_lossy()}));
     tool(&mut s, "save", json!({"path": new.to_string_lossy()}));
     tool(&mut s, "open", json!({"path": new.to_string_lossy()}));
@@ -2328,7 +2328,7 @@ fn legacy_design_files_open_by_contents() {
 /// refused without it and replaced with it.
 #[test]
 fn save_overwrite_replaces_a_design_file_changed_on_disk() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-mcp-overwrite-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mcp-overwrite-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("part.sc");
@@ -2342,7 +2342,7 @@ fn save_overwrite_replaces_a_design_file_changed_on_disk() {
     let refused = raw_tool(&mut s, "save", json!({}));
     assert_eq!(refused["result"]["isError"], json!(true), "{refused}");
     tool(&mut s, "save", json!({"overwrite": true}));
-    assert_eq!(solidcraft_engine::io::read_design(&std::fs::read(&path).unwrap()).unwrap().features.len(), 1);
+    assert_eq!(orbe_engine::io::read_design(&std::fs::read(&path).unwrap()).unwrap().features.len(), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -2351,8 +2351,8 @@ fn save_overwrite_replaces_a_design_file_changed_on_disk() {
 fn compare_picture_returns_the_overlay_as_an_image() {
     use image::ImageEncoder as _;
     use std::io::Cursor;
-    // A scoped server, like `solidcraft-cli mcp`: the reference must be inside the folders.
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-compare-{}", std::process::id()));
+    // A scoped server, like `orbe-cli mcp`: the reference must be inside the folders.
+    let base = orbe_engine::io::vfs::temp_dir().join(format!("orbe-mcp-compare-{}", std::process::id()));
     let recovery = base.join("recovery");
     std::fs::create_dir_all(&recovery).unwrap();
     let scope = crate::agent_scope_with(Some(recovery.clone()), []);
@@ -2391,7 +2391,7 @@ fn compare_picture_returns_the_overlay_as_an_image() {
 /// design is open there, without its hidden files. The working folder doesn't count at all.
 #[test]
 fn the_default_folders_are_the_designs_the_recovery_folder_and_the_scratch_folder() {
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-defaults-{}", std::process::id()));
+    let base = orbe_engine::io::vfs::temp_dir().join(format!("orbe-mcp-defaults-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (proj, other, recovery) = (base.join("proj"), base.join("other"), base.join("recovery"));
     std::fs::create_dir_all(&proj).unwrap();
@@ -2404,20 +2404,20 @@ fn the_default_folders_are_the_designs_the_recovery_folder_and_the_scratch_folde
     assert!(scope.roots().contains(&std::fs::canonicalize(&recovery).unwrap()), "{scope:?}");
     assert!(scope.roots().contains(&std::fs::canonicalize(crate::scratch_dir().unwrap()).unwrap()), "{scope:?}");
 
-    let mut session = solidcraft_engine::Session::default();
+    let mut session = orbe_engine::Session::default();
     session.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
-    session.execute("file.save_as", &json!({"path": at(&proj, "part.solidcraft")})).unwrap();
+    session.execute("file.save_as", &json!({"path": at(&proj, "part.orbe")})).unwrap();
     let mut s = Server::new(Box::new(Headless::new(session))).with_path_scope(Some(scope));
     // Legitimate work in the design's folder: export, save, open, screenshots, the recovery folder.
     tool(&mut s, "export", json!({"path": at(&proj, "part.step")}));
     tool(&mut s, "execute", json!({"command": "parameters.export", "params": {"path": at(&proj, "params.csv")}}));
-    tool(&mut s, "save", json!({"path": at(&proj, "copy.solidcraft")}));
-    tool(&mut s, "open", json!({"path": at(&proj, "part.solidcraft")}));
+    tool(&mut s, "save", json!({"path": at(&proj, "copy.orbe")}));
+    tool(&mut s, "open", json!({"path": at(&proj, "part.orbe")}));
     if renders() {
         tool(&mut s, "screenshot", json!({"width": 32, "height": 32}));
     }
     tool(&mut s, "execute", json!({"command": "doc.recovery_list", "params": {"dir": recovery.to_string_lossy()}}));
-    assert!(proj.join("part.step").exists() && proj.join("copy.solidcraft").exists());
+    assert!(proj.join("part.step").exists() && proj.join("copy.orbe").exists());
     // Hidden files in it, and folders beside it, stay out of reach.
     for (name, args) in [
         ("export", json!({"path": at(&proj, ".env")})),
@@ -2439,35 +2439,35 @@ fn the_default_folders_are_the_designs_the_recovery_folder_and_the_scratch_folde
 /// and a refused call adds nothing.
 #[test]
 fn a_folder_the_agent_saved_a_design_in_stays_its_folder() {
-    use solidcraft_engine::io::vfs::PathScope;
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-remembered-{}", std::process::id()));
+    use orbe_engine::io::vfs::PathScope;
+    let base = orbe_engine::io::vfs::temp_dir().join(format!("orbe-mcp-remembered-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (proj, other) = (base.join("proj"), base.join("other"));
     std::fs::create_dir_all(proj.join("sub")).unwrap();
     std::fs::create_dir_all(&other).unwrap();
     let at = |d: &std::path::Path, f: &str| d.join(f).to_string_lossy().to_string();
-    let mut session = solidcraft_engine::Session::default();
+    let mut session = orbe_engine::Session::default();
     session.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
-    session.execute("file.save_as", &json!({"path": at(&proj, "part.solidcraft")})).unwrap();
+    session.execute("file.save_as", &json!({"path": at(&proj, "part.orbe")})).unwrap();
     let mut s = Server::new(Box::new(Headless::new(session))).with_path_scope(Some(PathScope::new([])));
     tool(&mut s, "export", json!({"path": at(&proj, "part.step")}));
     tool(&mut s, "new_design", json!({}));
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 5, "width": 5, "height": 5}}));
-    tool(&mut s, "save", json!({"path": at(&proj, "part-2.solidcraft")}));
+    tool(&mut s, "save", json!({"path": at(&proj, "part-2.orbe")}));
     // A STEP file opens as a new, unsaved design; it saves beside its file.
     tool(&mut s, "open", json!({"path": at(&proj, "part.step")}));
-    tool(&mut s, "save", json!({"path": at(&proj, "part-3.solidcraft")}));
+    tool(&mut s, "save", json!({"path": at(&proj, "part-3.orbe")}));
     // A save-as into a subfolder moves the design there; the folder above goes on counting.
-    tool(&mut s, "execute", json!({"command": "file.save_as", "params": {"path": at(&proj.join("sub"), "part-4.solidcraft")}}));
-    tool(&mut s, "save", json!({"path": at(&proj, "part-5.solidcraft")}));
+    tool(&mut s, "execute", json!({"command": "file.save_as", "params": {"path": at(&proj.join("sub"), "part-4.orbe")}}));
+    tool(&mut s, "save", json!({"path": at(&proj, "part-5.orbe")}));
     for f in ["part-2", "part-3", "sub/part-4", "part-5"] {
-        assert!(proj.join(format!("{f}.solidcraft")).exists(), "{f}");
+        assert!(proj.join(format!("{f}.orbe")).exists(), "{f}");
     }
     // Twice: the first refusal must not have added anything.
     for _ in 0..2 {
         let r = raw_tool(&mut s, "export", json!({"path": at(&proj, ".env")}));
         assert_eq!(r["result"]["isError"], json!(true), "{r}");
-        let r = raw_tool(&mut s, "save", json!({"path": at(&other, "x.solidcraft")}));
+        let r = raw_tool(&mut s, "save", json!({"path": at(&other, "x.orbe")}));
         assert!(r.to_string().contains("outside the folders this agent may use"), "{r}");
     }
     assert!(!proj.join(".env").exists());
@@ -2476,12 +2476,12 @@ fn a_folder_the_agent_saved_a_design_in_stays_its_folder() {
     #[cfg(unix)]
     {
         std::os::unix::fs::symlink(proj.join("part.step"), other.join("link.step")).unwrap();
-        std::os::unix::fs::symlink(proj.join("part.solidcraft"), other.join("link.solidcraft")).unwrap();
+        std::os::unix::fs::symlink(proj.join("part.orbe"), other.join("link.orbe")).unwrap();
         tool(&mut s, "open", json!({"path": at(&other, "link.step")}));
-        tool(&mut s, "open", json!({"path": at(&other, "link.solidcraft")}));
-        let r = raw_tool(&mut s, "save", json!({"path": at(&other, "x.solidcraft")}));
+        tool(&mut s, "open", json!({"path": at(&other, "link.orbe")}));
+        let r = raw_tool(&mut s, "save", json!({"path": at(&other, "x.orbe")}));
         assert!(r.to_string().contains("outside the folders this agent may use"), "{r}");
-        assert!(!other.join("x.solidcraft").exists());
+        assert!(!other.join("x.orbe").exists());
     }
     let _ = std::fs::remove_dir_all(&base);
 }
@@ -2491,8 +2491,8 @@ fn a_folder_the_agent_saved_a_design_in_stays_its_folder() {
 /// symlink that leads out, is refused with a clear error and nothing is written.
 #[test]
 fn tool_calls_stay_inside_the_agents_folders() {
-    use solidcraft_engine::io::vfs::PathScope;
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-scope-{}", std::process::id()));
+    use orbe_engine::io::vfs::PathScope;
+    let base = orbe_engine::io::vfs::temp_dir().join(format!("orbe-mcp-scope-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (root, out) = (base.join("root"), base.join("out"));
     std::fs::create_dir_all(&root).unwrap();
@@ -2504,9 +2504,9 @@ fn tool_calls_stay_inside_the_agents_folders() {
     // Only `root` here, to tell inside from outside within the temporary folder.
     let mut s = Server::new(Box::new(Headless::default())).with_path_scope(Some(PathScope::new([root.clone()])));
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10}}));
-    tool(&mut s, "save", json!({"path": at(&root, "part.solidcraft")}));
+    tool(&mut s, "save", json!({"path": at(&root, "part.orbe")}));
     tool(&mut s, "export", json!({"path": at(&root, "part.step")}));
-    tool(&mut s, "open", json!({"path": at(&root, "part.solidcraft")}));
+    tool(&mut s, "open", json!({"path": at(&root, "part.orbe")}));
     if renders() {
         tool(&mut s, "screenshot", json!({"path": at(&root, "shot.png"), "width": 64, "height": 64}));
     }
@@ -2543,7 +2543,7 @@ fn short_spelling(path: &std::path::Path) -> Option<std::path::PathBuf> {
     use std::os::windows::process::CommandExt;
     let out = std::process::Command::new("cmd").raw_arg(format!("/d /c for %I in (\"{}\") do @echo %~sI", path.display())).output().ok()?;
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
-        .filter(|s| solidcraft_engine::io::vfs::windows_refusal(s).is_some_and(|why| why.contains("8.3")))
+        .filter(|s| orbe_engine::io::vfs::windows_refusal(s).is_some_and(|why| why.contains("8.3")))
         .map(Into::into)
 }
 
@@ -2551,11 +2551,11 @@ fn short_spelling(path: &std::path::Path) -> Option<std::path::PathBuf> {
 /// `NAME~1.XYZ` when its name is long). The server's own folders are spelled with long names
 /// there, so `screenshot` without a `path` (the scratch folder) and `doc.recovery_list` (the
 /// recovery folder) work; on such a machine both were refused as short names. Run in a child
-/// process whose `TMP`, `TEMP` and `SOLIDCRAFT_RECOVERY_DIR` are short spellings.
+/// process whose `TMP`, `TEMP` and `ORBE_RECOVERY_DIR` are short spellings.
 #[cfg(windows)]
 #[test]
 fn the_servers_own_folders_work_when_the_temporary_folder_has_a_short_name() {
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-short-names-{}", std::process::id()));
+    let base = orbe_engine::io::vfs::temp_dir().join(format!("orbe-mcp-short-names-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (temp, recovery) = (base.join("temporary"), base.join("recovery folder"));
     std::fs::create_dir_all(&temp).unwrap();
@@ -2569,8 +2569,8 @@ fn the_servers_own_folders_work_when_the_temporary_folder_has_a_short_name() {
         .args(["--exact", "tests::short_names_child", "--test-threads=1", "--nocapture"])
         .env("TMP", &short_temp)
         .env("TEMP", &short_temp)
-        .env("SOLIDCRAFT_RECOVERY_DIR", &short_recovery)
-        .env("SOLIDCRAFT_MCP_SHORT_NAMES_CHILD", "1")
+        .env("ORBE_RECOVERY_DIR", &short_recovery)
+        .env("ORBE_MCP_SHORT_NAMES_CHILD", "1")
         .output()
         .unwrap();
     let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
@@ -2582,10 +2582,10 @@ fn the_servers_own_folders_work_when_the_temporary_folder_has_a_short_name() {
 #[cfg(windows)]
 #[test]
 fn short_names_child() {
-    if std::env::var_os("SOLIDCRAFT_MCP_SHORT_NAMES_CHILD").is_none() {
+    if std::env::var_os("ORBE_MCP_SHORT_NAMES_CHILD").is_none() {
         return;
     }
-    use solidcraft_engine::io::vfs::windows_refusal;
+    use orbe_engine::io::vfs::windows_refusal;
     let temp = std::env::temp_dir();
     assert!(windows_refusal(&temp.to_string_lossy()).is_some_and(|why| why.contains("8.3")), "{}", temp.display());
     let mut s = Server::new(Box::new(Headless::default())).with_path_scope(Some(crate::agent_scope([])));
@@ -2608,7 +2608,7 @@ fn short_names_child() {
 fn a_bridged_request_carries_the_agents_folders() {
     use std::io::{BufRead, BufReader, Write};
 
-    use solidcraft_engine::io::vfs::{PathScope, scoped};
+    use orbe_engine::io::vfs::{PathScope, scoped};
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap().to_string();
     let echo = std::thread::spawn(move || {
@@ -2669,15 +2669,15 @@ fn a_bridge_holds_no_idle_connection_and_survives_one_closed_before_its_first_ca
 /// resolves those against its own working folder).
 #[test]
 fn a_bridged_server_sends_the_folders_the_agent_saved_designs_in() {
-    use solidcraft_engine::io::vfs::PathScope;
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-bridged-folders-{}", std::process::id()));
+    use orbe_engine::io::vfs::PathScope;
+    let base = orbe_engine::io::vfs::temp_dir().join(format!("orbe-mcp-bridged-folders-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (proj, other) = (base.join("proj"), base.join("other"));
     std::fs::create_dir_all(&proj).unwrap();
     std::fs::create_dir_all(&other).unwrap();
     let at = |d: &std::path::Path, f: &str| d.join(f).to_string_lossy().to_string();
     let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
-    let (log, refused) = (sent.clone(), at(&other, "x.solidcraft"));
+    let (log, refused) = (sent.clone(), at(&other, "x.orbe"));
     let (addr, _) = scripted_app(move |req| {
         if req["method"] == "engine.execute" {
             log.lock().unwrap().push(req["params"]["design_folders"].clone());
@@ -2690,10 +2690,10 @@ fn a_bridged_server_sends_the_folders_the_agent_saved_designs_in() {
     });
     let remote = crate::Remote::connect_with_token(&addr, Some("0123456789abcdef0123456789abcdef")).unwrap();
     let mut s = Server::new(Box::new(remote)).with_path_scope(Some(PathScope::new([])));
-    let r = raw_tool(&mut s, "save", json!({"path": at(&other, "x.solidcraft")}));
+    let r = raw_tool(&mut s, "save", json!({"path": at(&other, "x.orbe")}));
     assert_eq!(r["result"]["isError"], json!(true), "{r}");
-    tool(&mut s, "save", json!({"path": "relative/y.solidcraft"}));
-    tool(&mut s, "save", json!({"path": at(&proj, "a.solidcraft")}));
+    tool(&mut s, "save", json!({"path": "relative/y.orbe"}));
+    tool(&mut s, "save", json!({"path": at(&proj, "a.orbe")}));
     tool(&mut s, "new_design", json!({}));
     let proj = std::fs::canonicalize(&proj).unwrap();
     assert_eq!(*sent.lock().unwrap(), [Value::Null, Value::Null, Value::Null, json!([proj.to_string_lossy()])]);
@@ -2791,7 +2791,7 @@ fn bridged_screenshots_with_grid_or_axes_are_model_renders() {
             "app".into()
         }
     }
-    let dir = std::env::temp_dir().join(format!("solidcraft-mcp-guides-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mcp-guides-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("shot.png").to_string_lossy().to_string();
     let shoot = |extra: Value| {
@@ -2847,7 +2847,7 @@ fn a_hidden_window_screenshot_says_so() {
             "app".into()
         }
     }
-    let dir = std::env::temp_dir().join(format!("solidcraft-mcp-hidden-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mcp-hidden-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("shot.png").to_string_lossy().to_string();
     let shoot = |extra: Value| {
@@ -2972,9 +2972,9 @@ fn hidden_body_stays_hidden_after_save_and_reopen() {
     };
     assert_eq!(visible(&mut s, "Variant"), false);
 
-    let dir = std::env::temp_dir().join(format!("solidcraft-mcp-visibility-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mcp-visibility-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let design = dir.join("variants.solidcraft");
+    let design = dir.join("variants.orbe");
     tool(&mut s, "save", json!({"path": design.to_string_lossy()}));
     tool(&mut s, "new_design", json!({"name": "Empty"}));
     tool(&mut s, "open", json!({"path": design.to_string_lossy()}));
@@ -3084,7 +3084,7 @@ fn compact_reply_counts_repeated_mesh_warnings() {
 fn compact_batch_reply_of_parameters_export_and_script() {
     // A new folder for this test alone, removed however the test ends; each run writes its own
     // files, so the compact run's checks read what the compact run wrote (#19249).
-    let dir = tempfile::Builder::new().prefix("solidcraft-mcp-quiet-").tempdir_in(solidcraft_engine::io::vfs::temp_dir()).unwrap();
+    let dir = tempfile::Builder::new().prefix("orbe-mcp-quiet-").tempdir_in(orbe_engine::io::vfs::temp_dir()).unwrap();
     let (stl, script) = (dir.path().join("disc.stl"), dir.path().join("disc.json"));
     let steps = json!([
         {"command": "parameters.add", "params": {"name": "R", "expression": "20 mm"}},
@@ -3193,7 +3193,7 @@ fn headless_view_pick_answers_rays_on_the_exact_surface() {
     let z = hit["point"][2].as_f64().unwrap_or(f64::NAN);
     assert!((z - 300f64.sqrt()).abs() < 1e-9, "{r}");
     let refused = raw_tool(&mut s, "execute", json!({"command": "view.pick", "params": {"pixels": [[1, 1]]}}));
-    assert!(refused.to_string().contains("running SolidCraft app"), "{refused}");
+    assert!(refused.to_string().contains("running OrbeCad app"), "{refused}");
 }
 
 /// A connected app sees exactly one engine call; no inventory inspection is needed.
@@ -3225,11 +3225,11 @@ fn compact_execute_uses_one_backend_call_and_keeps_removed_bodies() {
     assert_eq!(v, json!({"feature": 7, "name": "Combine1", "created_bodies": [], "changed_bodies": ["Base"], "removed_bodies": ["Tool"]}));
 }
 
-/// The worked example in `skills/solidcraft-modeling/reference.md` is what agents copy, so it has
+/// The worked example in `skills/orbe-modeling/reference.md` is what agents copy, so it has
 /// to keep building with the volume the file documents, and follow a parameter change.
 #[test]
 fn skill_reference_example_builds_as_documented() {
-    let doc = include_str!("../../../skills/solidcraft-modeling/reference.md");
+    let doc = include_str!("../../../skills/orbe-modeling/reference.md");
     let start = doc.find("{\"commands\":[").expect("the reference has a worked example");
     let end = start + doc[start..].find("```").expect("the example's code block ends");
     let example: Value = serde_json::from_str(&doc[start..end]).expect("the example is JSON");
@@ -3363,11 +3363,11 @@ fn instructions_recipe_builds_a_parametric_shelled_box() {
     axes(&mut s, 30.0, 20.0);
 }
 
-/// The worked example in `skills/solidcraft-sheetmetal/reference.md` is what agents copy: one
+/// The worked example in `skills/orbe-sheetmetal/reference.md` is what agents copy: one
 /// request in words, one flange feature with segments, and the numbers the file states.
 #[test]
 fn sheetmetal_skill_example_builds_as_documented() {
-    let doc = include_str!("../../../skills/solidcraft-sheetmetal/reference.md");
+    let doc = include_str!("../../../skills/orbe-sheetmetal/reference.md");
     let start = doc.find("{\"commands\":[").expect("the reference has a worked example");
     let end = start + doc[start..].find("```").expect("the example's code block ends");
     let example: Value = serde_json::from_str(&doc[start..end]).expect("the example is JSON");
@@ -3455,12 +3455,12 @@ fn sketch_plane_axes_match_the_skill_reference() {
     }
 }
 
-/// The worked example in `skills/solidcraft-mechanisms/reference.md` is what agents copy: the
+/// The worked example in `skills/orbe-mechanisms/reference.md` is what agents copy: the
 /// actuator has to follow the hinge with the stroke the file computes, the mirrored panel its link,
 /// and the drive has to stop where the rod reaches its limit.
 #[test]
 fn mechanisms_skill_example_moves_as_documented() {
-    let doc = include_str!("../../../skills/solidcraft-mechanisms/reference.md");
+    let doc = include_str!("../../../skills/orbe-mechanisms/reference.md");
     let start = doc.find("{\"commands\":[").expect("the reference has a worked example");
     let end = start + doc[start..].find("```").expect("the example's code block ends");
     let example: Value = serde_json::from_str(&doc[start..end]).expect("the example is JSON");
@@ -3511,10 +3511,10 @@ fn mechanisms_skill_example_moves_as_documented() {
 /// that name, never the tool's id).
 #[test]
 fn every_tool_has_a_name_for_the_person_watching() {
-    use solidcraft_engine::agent_tools::{MESSAGE_TOOLS, tool_command};
+    use orbe_engine::agent_tools::{MESSAGE_TOOLS, tool_command};
     for tool in tool_definitions() {
         let name = tool["name"].as_str().unwrap();
-        assert!(tool_command(name).is_some() || MESSAGE_TOOLS.contains(&name), "tool `{name}` needs a name in solidcraft_engine::agent_tools");
+        assert!(tool_command(name).is_some() || MESSAGE_TOOLS.contains(&name), "tool `{name}` needs a name in orbe_engine::agent_tools");
     }
 }
 
@@ -3523,17 +3523,17 @@ fn every_tool_has_a_name_for_the_person_watching() {
 #[test]
 fn skills_name_only_real_tools_and_commands() {
     let docs = [
-        include_str!("../../../skills/solidcraft-modeling/SKILL.md"),
-        include_str!("../../../skills/solidcraft-modeling/reference.md"),
-        include_str!("../../../skills/solidcraft-editing/SKILL.md"),
-        include_str!("../../../skills/solidcraft-checking/SKILL.md"),
-        include_str!("../../../skills/solidcraft-checking/reference/porting.md"),
-        include_str!("../../../skills/solidcraft-mechanisms/SKILL.md"),
-        include_str!("../../../skills/solidcraft-mechanisms/reference.md"),
-        include_str!("../../../skills/solidcraft-reporting/SKILL.md"),
-        include_str!("../../../skills/solidcraft-reporting/reference/report-template.md"),
-        include_str!("../../../skills/solidcraft-sheetmetal/SKILL.md"),
-        include_str!("../../../skills/solidcraft-sheetmetal/reference.md"),
+        include_str!("../../../skills/orbe-modeling/SKILL.md"),
+        include_str!("../../../skills/orbe-modeling/reference.md"),
+        include_str!("../../../skills/orbe-editing/SKILL.md"),
+        include_str!("../../../skills/orbe-checking/SKILL.md"),
+        include_str!("../../../skills/orbe-checking/reference/porting.md"),
+        include_str!("../../../skills/orbe-mechanisms/SKILL.md"),
+        include_str!("../../../skills/orbe-mechanisms/reference.md"),
+        include_str!("../../../skills/orbe-reporting/SKILL.md"),
+        include_str!("../../../skills/orbe-reporting/reference/report-template.md"),
+        include_str!("../../../skills/orbe-sheetmetal/SKILL.md"),
+        include_str!("../../../skills/orbe-sheetmetal/reference.md"),
     ];
     let mut s = server();
     let tools: Vec<String> = tool_definitions().iter().filter_map(|t| t["name"].as_str()).map(str::to_owned).collect();
@@ -3764,7 +3764,7 @@ fn rollback_batch_does_not_retry_a_tab_switch_refused_by_a_newer_app() {
 
 #[test]
 fn bridged_rollback_batch_checks_command_ids_before_sequential_execution() {
-    let large_text = "x".repeat(solidcraft_engine::MAX_LINE / 2);
+    let large_text = "x".repeat(orbe_engine::MAX_LINE / 2);
     let mut oversized = json!([
         {"command": "parameters.import", "params": {"text": large_text}},
         {"command": "parameters.import", "params": {"text": large_text}},
@@ -3814,7 +3814,7 @@ fn batch_falls_back_while_the_agent_cursor_is_shown() {
 #[test]
 fn batch_does_not_resend_after_a_transport_error() {
     let (b, body, is_error) =
-        recorded_batch(Err("SolidCraft at 127.0.0.1:1: timed out".into()), json!({"commands": [{"command": "a.one"}, {"command": "a.two"}]}));
+        recorded_batch(Err("OrbeCad at 127.0.0.1:1: timed out".into()), json!({"commands": [{"command": "a.one"}, {"command": "a.two"}]}));
     assert_eq!(methods(&b), ["engine.batch"]);
     assert!(is_error);
     assert!(body.as_str().is_some_and(|t| t.contains("may have run") && t.contains("timed out")), "{body}");
@@ -3833,7 +3833,7 @@ fn batch_declined_by_the_user_says_it_did_not_run() {
 /// A batch longer than one control line goes step by step instead of being refused unrun.
 #[test]
 fn batch_too_large_for_one_control_line_goes_per_step() {
-    let big = "x".repeat(solidcraft_engine::MAX_LINE);
+    let big = "x".repeat(orbe_engine::MAX_LINE);
     let (b, body, is_error) = recorded_batch(Ok(json!({})), json!({"commands": [{"command": "parameters.import", "params": {"text": big}}]}));
     assert!(!is_error, "{body}");
     assert!(!methods(&b).contains(&"engine.batch"), "{:?}", methods(&b));
@@ -3906,10 +3906,10 @@ fn a_bridge_made_before_the_app_runs_connects_once_it_does() {
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let addr = format!("127.0.0.1:{port}");
     let mut remote = crate::Remote::new(&addr, Some("0123456789abcdef0123456789abcdef"));
-    // Still "connected to the SolidCraft app", which the skills read as bridged.
-    assert!(remote.describe().starts_with("connected to the SolidCraft app") && remote.describe().contains("not running"), "{}", remote.describe());
+    // Still "connected to the OrbeCad app", which the skills read as bridged.
+    assert!(remote.describe().starts_with("connected to the OrbeCad app") && remote.describe().contains("not running"), "{}", remote.describe());
     let e = remote.call("engine.execute", json!({"command": "inspect.measure"})).unwrap_err();
-    assert!(e.starts_with(crate::backend::NOT_RUNNING) && e.contains(&format!("solidcraft --control {port}")), "{e}");
+    assert!(e.starts_with(crate::backend::NOT_RUNNING) && e.contains(&format!("orbe --control {port}")), "{e}");
     let batch = crate::call_tool(&mut remote, "batch", &json!({"commands": [{"command": "solid.box"}]}));
     let text = batch["content"][0]["text"].as_str().unwrap_or_default();
     assert_eq!(batch["isError"], true);
@@ -4514,8 +4514,8 @@ fn a_failed_batch_reports_what_really_happened() {
 /// fails before anything runs.
 #[test]
 fn batch_runs_a_script_file() {
-    use solidcraft_engine::io::vfs::PathScope;
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-script-{}", std::process::id()));
+    use orbe_engine::io::vfs::PathScope;
+    let base = orbe_engine::io::vfs::temp_dir().join(format!("orbe-mcp-script-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (root, out) = (base.join("root"), base.join("out"));
     std::fs::create_dir_all(&root).unwrap();
@@ -4536,7 +4536,7 @@ fn batch_runs_a_script_file() {
     let bodies = tool(&mut s, "inspect_design", json!({"measure": false}))["bodies"].as_array().map(Vec::len);
     assert_eq!(bodies, Some(1));
 
-    // `{commands}`, as `solidcraft-cli script` writes it; a failing step rolls the batch back.
+    // `{commands}`, as `orbe-cli script` writes it; a failing step rolls the batch back.
     let script = json!({"commands": [{"command": "solid.box", "params": {"length": 5, "width": 5, "height": 5}}, {"command": "parameters.change", "params": {"name": "h2", "expression": "1 +"}}]});
     let r = raw_tool(&mut s, "batch", json!({"path": file(&root, "script.json", &script.to_string())}));
     assert_eq!(r["result"]["isError"], true, "{r}");
@@ -4636,7 +4636,7 @@ fn open_takes_the_kicad_board_options_of_doc_open() {
     let listed = call(&mut s, 1, "tools/list", json!({}));
     let open = listed["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "open").unwrap().clone();
     let properties = &open["inputSchema"]["properties"];
-    let published = solidcraft_engine::schema::file::kicad_open_properties();
+    let published = orbe_engine::schema::file::kicad_open_properties();
     assert!(!published.is_empty());
     for (name, schema) in &published {
         assert_eq!(&properties[name.as_str()], schema, "`{name}` is doc.open's own");
@@ -4645,7 +4645,7 @@ fn open_takes_the_kicad_board_options_of_doc_open() {
     let text = open["description"].as_str().unwrap();
     assert!(text.contains("KiCad") && text.contains("`execute` with `doc.open`") && text.contains("--allow-path"), "{text}");
     // A board opens with the options, as `execute` with `doc.open` opens it.
-    let dir = std::env::temp_dir().join(format!("solidcraft-mcp-kicad-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mcp-kicad-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let board = dir.join("board.kicad_pcb");
     std::fs::write(
@@ -4701,7 +4701,7 @@ fn describe_command_and_strict_parameter_checking() {
     assert!(d["output"]["properties"].get("created_bodies").is_some(), "{d}");
 
     let mut headless = Headless::default();
-    headless.session.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+    headless.session.param_check = orbe_engine::schema::ParamCheck::Strict;
     let mut s = Server::new(Box::new(headless));
     call(&mut s, 1, "initialize", json!({"protocolVersion": PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}));
     let r = raw_tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 5, "width": 5, "height": 5, "operaton": "cut"}}));
@@ -4718,7 +4718,7 @@ fn describe_command_and_strict_parameter_checking() {
 /// this server has no contract for goes to the app unchecked.
 #[test]
 fn a_bridged_server_checks_calls_at_its_param_check_level() {
-    use solidcraft_engine::schema::ParamCheck;
+    use orbe_engine::schema::ParamCheck;
     let (addr, seen) = scripted_app(|req| match req["method"].as_str() {
         Some("engine.batch") => {
             let n = req["params"]["commands"].as_array().map_or(0, Vec::len);
@@ -4743,7 +4743,7 @@ fn a_bridged_server_checks_calls_at_its_param_check_level() {
     assert_eq!(sent("engine.execute solid.box"), 0, "refused unsent");
     // A body command with no contract yet: the first stands for them all, so converting a command
     // doesn't break this.
-    let unchecked = solidcraft_engine::cmd::command_specs().into_iter().find(|c| c.contract.is_none() && c.id.starts_with("solid."));
+    let unchecked = orbe_engine::cmd::command_specs().into_iter().find(|c| c.contract.is_none() && c.id.starts_with("solid."));
     if let Some(id) = unchecked.map(|c| c.id) {
         let r = raw_tool(&mut s, "execute", json!({"command": id, "params": {"nonsense": 1}}));
         assert_ne!(r["result"]["isError"], json!(true), "{id}: {r}");
@@ -4780,7 +4780,7 @@ fn a_bridged_server_checks_calls_at_its_param_check_level() {
 /// refused, and its answer is the one the agent sees.
 #[test]
 fn a_bridged_server_leaves_the_check_to_an_app_that_makes_it() {
-    use solidcraft_engine::schema::ParamCheck;
+    use orbe_engine::schema::ParamCheck;
     let levels = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
     let log = levels.clone();
     let (addr, seen) = scripted_app(move |req| {
@@ -4824,7 +4824,7 @@ fn a_bridged_server_leaves_the_check_to_an_app_that_makes_it() {
 /// call may have run unchecked, and from then on the server checks the calls itself.
 #[test]
 fn a_bridged_server_at_strict_refuses_an_unconfirmed_reply() {
-    use solidcraft_engine::schema::ParamCheck;
+    use orbe_engine::schema::ParamCheck;
     for echo in [Value::Null, json!("off")] {
         let (addr, seen) = scripted_app(move |req| match req["method"].as_str() {
             Some("control.capabilities") => json!({"ok": true, "result": {"param_check": ["off", "warn", "strict"]}}),
@@ -4855,7 +4855,7 @@ fn auto_session_bridges_to_a_late_app_only_while_empty() {
     let text = |r: &Value| r["result"]["content"].as_array().unwrap().iter().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join("\n");
 
     let r = raw_tool(&mut s, "list_commands", json!({}));
-    assert!(text(&r).contains("headless session because the SolidCraft app was not found"), "{r}");
+    assert!(text(&r).contains("headless session because the OrbeCad app was not found"), "{r}");
     let init = call(&mut s, 1, "initialize", json!({}));
     assert!(init["result"]["instructions"].as_str().unwrap().contains("was not running when this server started"));
 
@@ -4864,14 +4864,14 @@ fn auto_session_bridges_to_a_late_app_only_while_empty() {
     let r = raw_tool(&mut s, "inspect_design", json!({}));
     assert!(!text(&r).contains("headless session because"), "{r}");
     assert!(s.backend().has_ui());
-    assert!(s.backend().describe().contains("connected to the SolidCraft app"));
+    assert!(s.backend().describe().contains("connected to the OrbeCad app"));
     // The headless session's `--param-check` level goes on checking the bridged calls.
     let mut headless = Headless::default();
-    headless.session.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+    headless.session.param_check = orbe_engine::schema::ParamCheck::Strict;
     let mut strict = Server::new(Box::new(crate::Auto::new(headless, Box::new(|| Some(1)), None)));
     raw_tool(&mut strict, "inspect_design", json!({}));
     assert!(strict.backend().has_ui());
-    assert_eq!(strict.backend().param_check(), solidcraft_engine::schema::ParamCheck::Strict);
+    assert_eq!(strict.backend().param_check(), orbe_engine::schema::ParamCheck::Strict);
 
     // With work in the headless session, the app showing up changes nothing.
     port.set(None);
@@ -4887,7 +4887,7 @@ fn auto_session_bridges_to_a_late_app_only_while_empty() {
     assert_ne!(r["result"]["isError"], json!(true), "{r}");
     port.set(Some(1));
     let r = raw_tool(&mut s, "inspect_design", json!({}));
-    assert!(text(&r).contains("headless session because the SolidCraft app was not found"), "{r}");
+    assert!(text(&r).contains("headless session because the OrbeCad app was not found"), "{r}");
     assert!(!s.backend().has_ui());
 }
 
@@ -4913,7 +4913,7 @@ fn auto_session_stays_headless_after_new_design() {
     port.set(Some(1));
     let r = raw_tool(&mut s, "inspect_design", json!({}));
     assert!(!s.backend().has_ui());
-    assert!(text(&r).contains("headless session because the SolidCraft app was not found"), "{r}");
+    assert!(text(&r).contains("headless session because the OrbeCad app was not found"), "{r}");
 
     // 2) Calling `new_design` directly from a fresh headless session also commits the session to headless.
     let port = Rc::new(Cell::new(None::<u16>));
@@ -4924,7 +4924,7 @@ fn auto_session_stays_headless_after_new_design() {
     port.set(Some(1));
     let r = raw_tool(&mut s, "inspect_design", json!({}));
     assert!(!s.backend().has_ui());
-    assert!(text(&r).contains("headless session because the SolidCraft app was not found"), "{r}");
+    assert!(text(&r).contains("headless session because the OrbeCad app was not found"), "{r}");
 
     // 3) A failing `engine.script` that already ran `file.new` before a later step failed
     // still commits the session to headless (its `file.new` effect was kept on the session).
@@ -5074,7 +5074,7 @@ fn compact_inspect_design_summarises_sketches_unless_asked() {
     assert_eq!(def, crate::tool_definitions_with(crate::Options { compact: true }).into_iter().find(|d| d["name"] == "inspect_design").unwrap());
     // Arguments are checked against the tools as listed: `bodies` only with compact output.
     let bodies = json!({"bodies": ["Body1"]});
-    let check = |options| solidcraft_mcp_server::check_arguments(&crate::tool_definitions_with(options), "inspect_design", &bodies);
+    let check = |options| orbe_mcp_server::check_arguments(&crate::tool_definitions_with(options), "inspect_design", &bodies);
     assert!(check(crate::Options { compact: true }).is_ok());
     assert!(check(crate::Options::default()).is_err_and(|e| e.contains("bodies")));
 
@@ -5417,7 +5417,7 @@ fn ordinary_tool_calls_do_not_look_up_plugin_tools() {
     });
     let remote = crate::Remote::new(&addr, Some("0123456789abcdef0123456789abcdef"));
     let mut s = Server::new(Box::new(remote));
-    tool(&mut s, "save", json!({"path": "part.solidcraft"}));
+    tool(&mut s, "save", json!({"path": "part.orbe"}));
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 1, "width": 1, "height": 1}}));
     tool(&mut s, "new_design", json!({}));
     let unknown = raw_tool(&mut s, "no_such_tool", json!({}));
@@ -5556,7 +5556,7 @@ fn plugin_tool_arguments_must_be_objects_before_any_backend_call() {
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 #[test]
 fn plugin_panel_row_action_runs_the_same_entry_over_mcp() {
-    let root = std::env::temp_dir().join(format!("solidcraft-mcp-panel-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orbe-mcp-panel-{}", std::process::id()));
     let folder = root.join("sample");
     std::fs::create_dir_all(&folder).unwrap();
     let manifest = json!({"id":"sample","name":"Sample","version":"1","capabilities":["commands@0.2","ui@0.1"],"runtime":{
@@ -5568,7 +5568,7 @@ fn plugin_panel_row_action_runs_the_same_entry_over_mcp() {
             "bind":"/jobs","row_id":"id","columns":[{"key":"state","label":"state","unit":null}],"select":"single","on_select":"make","on_edit":"make"
         }}}]}}],"workspaces":[]}
     }});
-    let (package, version) = solidcraft_engine::plugin::API.split_once('@').unwrap();
+    let (package, version) = orbe_engine::plugin::API.split_once('@').unwrap();
     let source = include_str!("../../craft-plugin-wasm/src/ui_fixture.wat")
         .replace("__PACKAGE__", package)
         .replace("__VERSION__", version)
@@ -5578,23 +5578,23 @@ fn plugin_panel_row_action_runs_the_same_entry_over_mcp() {
         .replace("__ARGS_LEN__", "2");
     std::fs::write(folder.join("plugin.json"), manifest.to_string()).unwrap();
     std::fs::write(folder.join("plugin.wasm"), wat::parse_str(source).unwrap()).unwrap();
-    let mut session = solidcraft_engine::Session::default();
+    let mut session = orbe_engine::Session::default();
     session.plugin_state.plugins_dir = Some(root.clone());
     let mut backend = Headless::new(session);
     let initial = crate::call_tool(&mut backend, "sample.make", &json!({"panel":"jobs","event":"refresh"}));
     assert_ne!(initial["isError"], true, "{initial}");
     backend.session.merge_plugin_panel_data();
-    assert_eq!(backend.session.plugin_panels()[0].data.get("/jobs/0/state"), Some(&solidcraft_engine::plugin::ui::UiValue::Text("ready".into())));
-    let described = solidcraft_engine::plugin::describe_entry(&backend.session, "sample.make").unwrap().unwrap();
+    assert_eq!(backend.session.plugin_panels()[0].data.get("/jobs/0/state"), Some(&orbe_engine::plugin::ui::UiValue::Text("ready".into())));
+    let described = orbe_engine::plugin::describe_entry(&backend.session, "sample.make").unwrap().unwrap();
     assert!(described.pointer("/input/properties/ui_event").is_some(), "the explicit event envelope is discoverable");
-    backend.session.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+    backend.session.param_check = orbe_engine::schema::ParamCheck::Strict;
     let event = json!({"panel":"jobs","event":"edit","path":"/jobs","row":"op1","value":null});
-    let approval = solidcraft_engine::plugin::read_package(&folder.to_string_lossy()).unwrap().approval;
+    let approval = orbe_engine::plugin::read_package(&folder.to_string_lossy()).unwrap().approval;
     let posted =
         crate::call_tool(&mut backend, "execute", &json!({"command":"sample.make","params":{"approval":approval,"params":event,"ui_event":event}}));
     assert_ne!(posted["isError"], true, "{posted}");
     backend.session.merge_plugin_panel_data();
-    assert_eq!(backend.session.plugin_panels()[0].data.get("/jobs/0/state"), Some(&solidcraft_engine::plugin::ui::UiValue::Text("posted".into())));
+    assert_eq!(backend.session.plugin_panels()[0].data.get("/jobs/0/state"), Some(&orbe_engine::plugin::ui::UiValue::Text("posted".into())));
     assert!(backend.session.doc.features.is_empty(), "read entry updates panels without editing the design");
     std::fs::remove_dir_all(root).unwrap();
 }
@@ -5604,7 +5604,7 @@ fn plugin_panel_row_action_runs_the_same_entry_over_mcp() {
 /// as data, and gone from the next listing once removed.
 #[test]
 fn installed_plugins_are_listed_and_called_as_tools_until_removed() {
-    let root = std::env::temp_dir().join(format!("solidcraft-mcp-plugin-tools-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orbe-mcp-plugin-tools-{}", std::process::id()));
     let plugins = root.join("plugins");
     let write = |id: &str, manifest: Value| {
         std::fs::create_dir_all(plugins.join(id)).unwrap();
@@ -5628,13 +5628,13 @@ fn installed_plugins_are_listed_and_called_as_tools_until_removed() {
         "runtime":{"module":"plugin.wasm","commands":[],"entries":[{"name":"save","kind":"exporter","extensions":["out"],
         "input_schema":{"type":"object","properties":{"precision":{"type":"integer","minimum":1}}}}]}}),
     );
-    let mut session = solidcraft_engine::Session::default();
+    let mut session = orbe_engine::Session::default();
     session.plugin_state.plugins_dir = Some(plugins.clone());
     // Grants approved for an older package: this one needs approving again.
     session
         .plugin_state
         .grants
-        .insert("gears".into(), solidcraft_engine::plugin::Grants { package_hash: Some("older".into()), ..Default::default() });
+        .insert("gears".into(), orbe_engine::plugin::Grants { package_hash: Some("older".into()), ..Default::default() });
     let mut s = Server::new(Box::new(Headless::new(session)));
     let listed = call(&mut s, 1, "tools/list", json!({}));
     let tools = listed["result"]["tools"].as_array().unwrap();
@@ -5716,7 +5716,7 @@ fn every_reply_carries_the_selection_and_none_when_nothing_is_selected() {
     let content = r["result"]["content"].as_array().unwrap();
     assert_eq!(content.len(), 2, "{r}");
     let block = content[1]["text"].as_str().unwrap();
-    assert!(block.starts_with("[Selected in SolidCraft right now: 2 item(s)."), "{block}");
+    assert!(block.starts_with("[Selected in OrbeCad right now: 2 item(s)."), "{block}");
     for want in ["Elements:", "face ", "· Body1", "Edge ", "index "] {
         assert!(block.contains(want), "{want:?} missing from {block}");
     }

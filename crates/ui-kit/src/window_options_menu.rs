@@ -4,7 +4,7 @@ use crate::choice::{Segments, segmented};
 use crate::menu::{Menu, MenuItem};
 use crate::{Container, Surface};
 use egui::{Id, Key, Modifiers, Pos2, Rect, Response, Ui, pos2, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 const WIDTH: f32 = 328.0;
 const ROW_HEIGHT: f32 = 34.0;
@@ -291,7 +291,7 @@ fn middle(ui: &mut Ui, id: Id, menu: &WindowMenu<'_>, state: &mut State, focus: 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(t.space_8);
             let response = crate::preferences::theme_option_switch(ui, key, &mut on);
-            solidcraft_ui_registry::publish_target("window_options:keep_on_top", response.rect);
+            orbe_ui_registry::publish_target("window_options:keep_on_top", response.rect);
             focus.row(ui, &response);
         });
     });
@@ -326,7 +326,7 @@ fn ribbon_options(ui: &mut Ui, menu: &WindowMenu<'_>, focus: &mut FocusRows) -> 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(t.space_8);
             let response = crate::preferences::theme_option_switch_with_focus_ring(ui, label, &mut ribbon, false);
-            solidcraft_ui_registry::publish_target("window_options:ribbon", response.rect);
+            orbe_ui_registry::publish_target("window_options:ribbon", response.rect);
             focus.row(ui, &response);
         });
     });
@@ -340,7 +340,7 @@ fn ribbon_options(ui: &mut Ui, menu: &WindowMenu<'_>, focus: &mut FocusRows) -> 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(t.space_8);
                 let response = crate::preferences::theme_option_switch(ui, name, &mut auto_hide);
-                solidcraft_ui_registry::publish_target("window_options:ribbon_auto_hide", response.rect);
+                orbe_ui_registry::publish_target("window_options:ribbon_auto_hide", response.rect);
                 focus.row(ui, &response);
             });
         });
@@ -366,7 +366,7 @@ fn panel_options(ui: &mut Ui, text: &WindowText, current: bool, focus: &mut Focu
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(t.space_8);
             let response = crate::preferences::theme_option_switch(ui, label, &mut panels).backing_on_hover_text(description);
-            solidcraft_ui_registry::publish_target("window_options:other_panels", response.rect);
+            orbe_ui_registry::publish_target("window_options:other_panels", response.rect);
             focus.row(ui, &response);
         });
     });

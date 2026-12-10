@@ -4,13 +4,13 @@ use crate::{
     ui_kit::{DetailEvent, DetailFinding, DetailKey, DetailSetting, DetailValue, Details},
 };
 use serde_json::{Value, json};
-use solidcraft_engine::{
+use orbe_engine::{
     status_details::ContinuityDetail,
     status_items::{StatusItem, StatusSetting},
 };
 
 fn tr(id: &str) -> String {
-    solidcraft_ui_text::tr(id).to_owned()
+    orbe_ui_text::tr(id).to_owned()
 }
 fn field(id: &str, label: &str, value: DetailValue) -> DetailSetting {
     DetailSetting { id: id.into(), label: tr(label), value, enabled: true, stacked: false }
@@ -41,7 +41,7 @@ fn record_id(row: &ContinuityDetail) -> String {
     json!([row.body, row.edge]).to_string()
 }
 fn record_label(row: &ContinuityDetail) -> String {
-    solidcraft_ui_text::format("ui.details_seam", &[("body", &row.body), ("edge", &row.edge.to_string())])
+    orbe_ui_text::format("ui.details_seam", &[("body", &row.body), ("edge", &row.edge.to_string())])
 }
 fn selected<'a>(app: &SolveApp, rows: &'a [ContinuityDetail]) -> Option<&'a ContinuityDetail> {
     app.viewport_status.selected_record.as_ref().and_then(|id| rows.iter().find(|row| record_id(row) == *id)).or_else(|| rows.first())
@@ -98,7 +98,7 @@ pub(crate) fn description(app: &SolveApp, effect: &StatusItem) -> Details {
             // "Other parts display as" is longer than the label column: above its choice.
             details.settings.push(DetailSetting { stacked: true, ..field("show", "ui.isolate_show", DetailValue::Choice { selected, options }) });
             // Whether clicks select the parts drawn, only while they are drawn.
-            if app.preferences.isolate_others != solidcraft_engine::schema::view_navigation::IsolateShow::Hidden {
+            if app.preferences.isolate_others != orbe_engine::schema::view_navigation::IsolateShow::Hidden {
                 let selected = usize::from(!app.preferences.isolate_others_pick);
                 let options = vec![tr("ui.isolate_pick_select"), tr("ui.isolate_pick_through")];
                 details.settings.push(DetailSetting { stacked: true, ..field("pick", "ui.isolate_pick", DetailValue::Choice { selected, options }) });
@@ -127,7 +127,7 @@ pub(crate) fn description(app: &SolveApp, effect: &StatusItem) -> Details {
 }
 
 fn continuity_description(app: &SolveApp, details: &mut Details) {
-    use solidcraft_engine::status_details::ContinuityVerdict as V;
+    use orbe_engine::status_details::ContinuityVerdict as V;
     let rows = app.session.continuity_details();
     let Some(row) = selected(app, &rows) else { return };
     details.caption = Some(tr("ui.details_continuity_caption"));
@@ -146,7 +146,7 @@ fn continuity_description(app: &SolveApp, details: &mut Details) {
     if !row.current {
         details.caption = Some(tr("ui.details_continuity_stale"));
     }
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     for (label, colour, count) in [
         ("ui.details_smooth", t.continuity[0], rows.iter().filter(|s| s.verdict == V::Smooth).count()),
         ("ui.details_jump", t.continuity[1], rows.iter().filter(|s| s.verdict == V::CurvatureJump).count()),
@@ -249,7 +249,7 @@ pub(crate) fn dispatch(app: &mut SolveApp, ctx: &egui::Context, owner: &str, eve
         }
         // Whether clicks select the parts drawn: a display setting too.
         DetailEvent::Change(id, DetailValue::Choice { selected, .. })
-            if id == "pick" && effect.id == solidcraft_engine::status_items::StatusId::Isolate =>
+            if id == "pick" && effect.id == orbe_engine::status_items::StatusId::Isolate =>
         {
             if let Err(error) = app.run("view.isolate_others", json!({ "pick": selected == 0 })) {
                 app.set_status(error, true);
@@ -257,7 +257,7 @@ pub(crate) fn dispatch(app: &mut SolveApp, ctx: &egui::Context, owner: &str, eve
         }
         // How the view shows what the Isolate hid: a display setting, not the Isolate's own command.
         DetailEvent::Change(id, DetailValue::Choice { selected, .. })
-            if id == "show" && effect.id == solidcraft_engine::status_items::StatusId::Isolate =>
+            if id == "show" && effect.id == orbe_engine::status_items::StatusId::Isolate =>
         {
             if let Some((_, show, _)) = crate::viewport::ISOLATE_SHOWS.get(selected)
                 && let Err(error) = app.run("view.isolate_others", json!({ "show": show }))
@@ -275,7 +275,7 @@ pub(crate) fn dispatch(app: &mut SolveApp, ctx: &egui::Context, owner: &str, eve
         DetailEvent::Target(id) if effect.command == "inspect.continuity" => {
             let Some((body, edge)) = serde_json::from_str::<(String, usize)>(&id).ok() else { return };
             let Some(points) = app.session.continuity_target_points(&body, edge) else { return };
-            let mut bounds = solidcraft_engine::geom::Aabb3::EMPTY;
+            let mut bounds = orbe_engine::geom::Aabb3::EMPTY;
             for point in points {
                 bounds.add(*point);
             }
@@ -283,7 +283,7 @@ pub(crate) fn dispatch(app: &mut SolveApp, ctx: &egui::Context, owner: &str, eve
                 return;
             }
             let mut camera = app.cam;
-            camera.fit(&solidcraft_engine::render::view_bounds(&bounds));
+            camera.fit(&orbe_engine::render::view_bounds(&bounds));
             let params = json!({"camera":{"target":camera.target,"yaw":camera.yaw,"pitch":camera.pitch,"distance":camera.distance,"fov":camera.fov,"roll":camera.roll}});
             if let Err(error) = app.run("view.apply", params) {
                 app.set_status(error, true);
@@ -327,10 +327,10 @@ pub(crate) fn legacy_legends(app: &SolveApp, ui: &mut egui::Ui, viewport: egui::
         descriptions.push(("analysis:legend", legacy_description(app)));
     }
     if (!app.preferences.viewport_analysis_status || !app.preferences.viewport_status_details) && !app.session.continuity.is_empty() {
-        let t = solidcraft_theme::Tokens::get();
+        let t = orbe_theme::Tokens::get();
         // Best to worst: the curvature-continuous orders share a colour, then a gap between faces.
-        let mut classes: Vec<Option<solidcraft_engine::kernel::Continuity>> =
-            solidcraft_engine::kernel::Continuity::ALL.into_iter().rev().map(Some).collect();
+        let mut classes: Vec<Option<orbe_engine::kernel::Continuity>> =
+            orbe_engine::kernel::Continuity::ALL.into_iter().rev().map(Some).collect();
         classes.push(None);
         let key = classes
             .into_iter()
@@ -347,10 +347,10 @@ pub(crate) fn legacy_legends(app: &SolveApp, ui: &mut egui::Ui, viewport: egui::
     }
     let mut free = crate::shell::workspace_content(app, viewport);
     if let Some(frame) = app.universal_panel_frame() {
-        let gap = solidcraft_theme::Tokens::get().space_8;
+        let gap = orbe_theme::Tokens::get().space_8;
         for section in &frame.layout.sections {
             let bounds = crate::panel_runtime::egui_rect(section.outer);
-            if section.zone == solidcraft_engine::panels::Zone::Left && bounds.intersects(free) {
+            if section.zone == orbe_engine::panels::Zone::Left && bounds.intersects(free) {
                 free.min.x = (bounds.right() + gap).clamp(free.left(), free.right());
             }
         }
@@ -359,7 +359,7 @@ pub(crate) fn legacy_legends(app: &SolveApp, ui: &mut egui::Ui, viewport: egui::
     for (id, description) in descriptions {
         if let Some(rect) = legacy_legend(app, ui, free, id, &description) {
             placed.push(rect);
-            free.max.y = (rect.top() - solidcraft_theme::Tokens::get().space_8).max(free.top());
+            free.max.y = (rect.top() - orbe_theme::Tokens::get().space_8).max(free.top());
         }
     }
     placed
@@ -369,7 +369,7 @@ fn legacy_legend(_app: &SolveApp, ui: &mut egui::Ui, free: egui::Rect, id: &str,
     if description.key.is_empty() {
         return None;
     }
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let container = crate::ui_kit::Container::new(ui.ctx(), crate::ui_kit::Surface::ViewportStatus);
     let result = container
         .area(egui::Id::unique(id))

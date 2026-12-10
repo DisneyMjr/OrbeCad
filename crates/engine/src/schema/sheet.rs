@@ -18,8 +18,8 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_doc::FlangeEdge;
+use orbecore_record::Vec3;
+use orbe_doc::FlangeEdge;
 
 use super::check::whole;
 use super::types::{AngleExpr, FaceRef, FeatureCommon, IdOrName, LengthExpr, Point3, ProfilesParam, SketchRef, StringList, feature_common, present};
@@ -268,13 +268,13 @@ impl JsonSchema for ContourOrientation {
 /// A corner relief's shape: notch, round, rectangular or tear, in any case and with blanks
 /// around it (read by `ReliefShape::parse`).
 #[derive(Clone, Debug, PartialEq)]
-pub struct ReliefShapeParam(pub solidcraft_doc::sheet::ReliefShape);
+pub struct ReliefShapeParam(pub orbe_doc::sheet::ReliefShape);
 
 impl<'de> Deserialize<'de> for ReliefShapeParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         Value::deserialize(d)?
             .as_str()
-            .and_then(solidcraft_doc::sheet::ReliefShape::parse)
+            .and_then(orbe_doc::sheet::ReliefShape::parse)
             .map(ReliefShapeParam)
             .ok_or_else(|| D::Error::custom("must be notch, round, rectangular or tear"))
     }
@@ -295,13 +295,13 @@ impl JsonSchema for ReliefShapeParam {
 
 /// A rule's bend relief shape, checked by the same parser as the handler.
 #[derive(Debug)]
-pub struct BendReliefShapeParam(pub solidcraft_doc::sheet::BendReliefShape);
+pub struct BendReliefShapeParam(pub orbe_doc::sheet::BendReliefShape);
 
 impl<'de> Deserialize<'de> for BendReliefShapeParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         Value::deserialize(d)?
             .as_str()
-            .and_then(solidcraft_doc::sheet::BendReliefShape::parse)
+            .and_then(orbe_doc::sheet::BendReliefShape::parse)
             .map(BendReliefShapeParam)
             .ok_or_else(|| D::Error::custom("must be rectangular, obround or tear"))
     }
@@ -323,13 +323,13 @@ impl JsonSchema for BendReliefShapeParam {
 /// Where an edge flange's height is measured from: outer, inner or tangent, in any case and with
 /// blanks around it (read by `HeightFrom::parse`).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct HeightFromParam(pub solidcraft_doc::sheet::HeightFrom);
+pub struct HeightFromParam(pub orbe_doc::sheet::HeightFrom);
 
 impl<'de> Deserialize<'de> for HeightFromParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         Value::deserialize(d)?
             .as_str()
-            .and_then(solidcraft_doc::sheet::HeightFrom::parse)
+            .and_then(orbe_doc::sheet::HeightFrom::parse)
             .map(HeightFromParam)
             .ok_or_else(|| D::Error::custom("must be outer, inner or tangent"))
     }
@@ -1046,13 +1046,13 @@ impl JsonSchema for RuleName {
 
 /// A rule's bend-note angle display, checked by the same parser as the handler.
 #[derive(Debug)]
-pub struct AngleDisplayParam(pub solidcraft_doc::sheet::AngleDisplay);
+pub struct AngleDisplayParam(pub orbe_doc::sheet::AngleDisplay);
 
 impl<'de> Deserialize<'de> for AngleDisplayParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         Value::deserialize(d)?
             .as_str()
-            .and_then(solidcraft_doc::sheet::AngleDisplay::parse)
+            .and_then(orbe_doc::sheet::AngleDisplay::parse)
             .map(AngleDisplayParam)
             .ok_or_else(|| D::Error::custom("must be bend or included"))
     }
@@ -1089,8 +1089,8 @@ pub struct RuleReply {
     pub material: String,
 }
 
-impl From<&solidcraft_doc::sheet::SheetRule> for RuleReply {
-    fn from(r: &solidcraft_doc::sheet::SheetRule) -> Self {
+impl From<&orbe_doc::sheet::SheetRule> for RuleReply {
+    fn from(r: &orbe_doc::sheet::SheetRule) -> Self {
         Self {
             name: r.name.clone(),
             thickness: r.thickness.clone(),
@@ -1125,8 +1125,8 @@ pub struct RuleValuesReply {
     pub angle_display: String,
 }
 
-impl From<solidcraft_doc::sheet::RuleValues> for RuleValuesReply {
-    fn from(r: solidcraft_doc::sheet::RuleValues) -> Self {
+impl From<orbe_doc::sheet::RuleValues> for RuleValuesReply {
+    fn from(r: orbe_doc::sheet::RuleValues) -> Self {
         Self {
             thickness: r.thickness,
             k_factor: r.k_factor,
@@ -1399,7 +1399,7 @@ impl JsonSchema for DxfProfileParam {
     }
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
         json_schema!({
-            "description": "A DXF profile file's path, or the profile itself: {format: \"solidcraft-dxf-profile\", version?, name?, note?, roles?: {<role>: {on?, layer?, color?, linetype?}}}.",
+            "description": "A DXF profile file's path, or the profile itself: {format: \"orbe-dxf-profile\", version?, name?, note?, roles?: {<role>: {on?, layer?, color?, linetype?}}}.",
             "anyOf": [
                 {"type": "string", "minLength": 1},
                 {"type": "object", "required": ["format"]}

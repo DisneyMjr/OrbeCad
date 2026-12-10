@@ -1,6 +1,6 @@
 //! GnuPG for design provenance.
 //!
-//! SolidCraft does not touch the user's secret keys. It asks GnuPG for a detached OpenPGP
+//! OrbeCad does not touch the user's secret keys. It asks GnuPG for a detached OpenPGP
 //! signature over a manifest and for the matching transferable public key; the private key (often
 //! on a YubiKey's OpenPGP smartcard) never leaves GnuPG or the card. Verification happens in the
 //! provenance module against the public key embedded in the record, so it works without GnuPG and
@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// A GnuPG installation SolidCraft can run.
+/// A GnuPG installation OrbeCad can run.
 pub struct Gpg {
     program: PathBuf,
 }
@@ -199,12 +199,12 @@ impl<'a> Signer<'a> {
     }
 }
 
-impl solidcraft_io::OpenPgpSigner for Signer<'_> {
-    fn sign(&self, manifest: &[u8]) -> solidcraft_io::Result<solidcraft_io::OpenPgpSignature> {
-        let done = self.gpg.sign_manifest(self.key, manifest).map_err(solidcraft_io::IoError::Invalid)?;
+impl orbe_io::OpenPgpSigner for Signer<'_> {
+    fn sign(&self, manifest: &[u8]) -> orbe_io::Result<orbe_io::OpenPgpSignature> {
+        let done = self.gpg.sign_manifest(self.key, manifest).map_err(orbe_io::IoError::Invalid)?;
         let info = SigningInfo { fingerprint: done.signing_fingerprint, user_id: done.user_id.clone() };
         *self.done.borrow_mut() = Some(info);
-        Ok(solidcraft_io::OpenPgpSignature { signature: done.signature, key: done.key })
+        Ok(orbe_io::OpenPgpSignature { signature: done.signature, key: done.key })
     }
 }
 
@@ -381,13 +381,13 @@ fn unescape_colon(value: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// A temporary directory only SolidCraft may read, removed when it goes out of scope.
+/// A temporary directory only OrbeCad may read, removed when it goes out of scope.
 struct TempDir(PathBuf);
 
 impl TempDir {
     fn new() -> Result<TempDir, String> {
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|since| since.as_nanos()).unwrap_or(0);
-        let path = std::env::temp_dir().join(format!("solidcraft-gpg-{}-{stamp}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("orbe-gpg-{}-{stamp}", std::process::id()));
         std::fs::create_dir(&path).map_err(|error| format!("could not make a temporary folder for GnuPG: {error}"))?;
         set_private(&path)?;
         Ok(TempDir(path))

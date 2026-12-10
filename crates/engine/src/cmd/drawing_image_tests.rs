@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use serde_json::json;
-use solidcraft_geom::paper::MAX_IMAGE_PIXELS;
-use solidcraft_io::vfs::{self, PathScope};
+use orbe_geom::paper::MAX_IMAGE_PIXELS;
+use orbe_io::vfs::{self, PathScope};
 
 use super::*;
 use crate::drawing_pictures::tests::png;
@@ -13,7 +13,7 @@ const RECT: [f64; 4] = [10.0, 20.0, 60.0, 45.0];
 /// A folder of this test's own, holding `bytes` as `logo.png`: the folder and the file. It is under the temporary
 /// folder spelled with long names, as the agents' path check needs (it refuses a short 8.3 name).
 fn on_disk(test: &str, bytes: &[u8]) -> (PathBuf, String) {
-    let dir = vfs::temp_dir().join(format!("solidcraft-drawing-image-{}-{test}", std::process::id()));
+    let dir = vfs::temp_dir().join(format!("orbe-drawing-image-{}-{test}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("logo.png");
     std::fs::write(&file, bytes).unwrap();
@@ -91,8 +91,8 @@ fn the_same_bytes_are_one_file_on_each_sheet() {
     s.execute("edit.undo", &json!({})).unwrap();
     assert_eq!(s.drawing("test").unwrap().images.len(), 2, "an undo brings it back");
     s.execute("edit.redo", &json!({})).unwrap();
-    let saved = solidcraft_io::write_design_container(&s.doc).unwrap();
-    assert_eq!(solidcraft_io::read_design(&saved).unwrap().drawings, s.doc.drawings);
+    let saved = orbe_io::write_design_container(&s.doc).unwrap();
+    assert_eq!(orbe_io::read_design(&saved).unwrap().drawings, s.doc.drawings);
     for d in [dir, other_dir] {
         std::fs::remove_dir_all(d).unwrap();
     }
@@ -172,8 +172,8 @@ fn images_never_make_the_drawing_too_large_to_save() {
     s.execute(ADD, &p(&file_b)).unwrap();
     let record = s.drawing("test").unwrap().to_json().unwrap();
     assert!(record.len() < 7 << 20, "{}", record.len());
-    let saved = solidcraft_io::write_design_container(&s.doc).unwrap();
-    assert_eq!(solidcraft_io::read_design(&saved).unwrap().drawings, s.doc.drawings);
+    let saved = orbe_io::write_design_container(&s.doc).unwrap();
+    assert_eq!(orbe_io::read_design(&saved).unwrap().drawings, s.doc.drawings);
     for d in [dir, dir_b] {
         std::fs::remove_dir_all(d).unwrap();
     }
@@ -305,10 +305,10 @@ fn a_logo_travels_in_a_template_file() {
     assert!(again.get("renamed_from").is_none(), "{again}");
     // An older .json template kept its logo as base64 in the record: it still opens, logo and all.
     // (Its records in `images`, its logo cells naming their files, as such a file has them.)
-    let mut older: Value = serde_json::from_str(&solidcraft_io::read_drawing_file(&template).unwrap().to_json().unwrap()).unwrap();
+    let mut older: Value = serde_json::from_str(&orbe_io::read_drawing_file(&template).unwrap().to_json().unwrap()).unwrap();
     let mut files = older.as_object_mut().unwrap().remove("image_files").unwrap();
     for image in files.as_array_mut().unwrap() {
-        image["data"] = json!(solidcraft_doc::canvas::base64_encode(&bytes));
+        image["data"] = json!(orbe_doc::canvas::base64_encode(&bytes));
         image.as_object_mut().unwrap().remove("part");
     }
     older["images"] = files;

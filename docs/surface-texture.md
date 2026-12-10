@@ -1,6 +1,6 @@
 # Surface texture indications (W30a, #7258)
 
-`solidcraft_geom::surface_texture` holds manually specified requirements without
+`orbe_geom::surface_texture` holds manually specified requirements without
 reading model surfaces. It is below the UI and uses only the geometry crate's
 existing serde/thiserror dependencies. It does not register commands, save an
 annotation in a Drawing, place it on a sheet, make leaders, attach it to a view or

@@ -39,7 +39,7 @@ fn schemas_and_the_key_check_agree() {
 
 #[test]
 fn strict_keeps_todays_errors() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-pointcloud-strict-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-pointcloud-strict-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("scan.ply");
     std::fs::write(&path, SCAN).unwrap();
@@ -72,7 +72,7 @@ fn strict_keeps_todays_errors() {
 
 #[test]
 fn the_reply_matches_the_output_schema() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-pointcloud-schema-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-pointcloud-schema-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("two.xyz");
     std::fs::write(&path, "0 0 0\n1 0 0\n").unwrap();
@@ -96,7 +96,7 @@ const SCAN: &str = "ply\nformat ascii 1.0\ncomment role: 7 wall, -1 none\nelemen
 
 #[test]
 fn an_inserted_and_edited_cloud_matches_its_schema() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-pointcloud-insert-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-pointcloud-insert-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("scan.ply");
     std::fs::write(&path, SCAN).unwrap();
@@ -140,7 +140,7 @@ fn an_inserted_and_edited_cloud_matches_its_schema() {
 
 #[test]
 fn a_listed_cloud_and_a_deleted_one_match_their_schemas() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-pointcloud-list-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-pointcloud-list-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("scan.ply");
     std::fs::write(&path, SCAN).unwrap();

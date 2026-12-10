@@ -4,8 +4,8 @@
 
 use crate::scenario::Harness;
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::sketch::CurveKind;
+use orbe_engine::geom::prelude::*;
+use orbe_engine::sketch::CurveKind;
 
 fn harness(command: &str) -> Harness {
     let mut h = Harness::new();
@@ -56,7 +56,7 @@ fn clicks_that_move_place_their_points() {
         // The points went where the button was let go: the first one is at its spot.
         let sid = h.app.session.active_sketch.unwrap();
         let sk = h.app.session.model.state().sketch(sid).unwrap().sketch.clone();
-        let first = solidcore_record::Vec2::new(points[0][0], points[0][1]);
+        let first = orbecore_record::Vec2::new(points[0][0], points[0][1]);
         // (A three-point circle keeps only its centre: through all three, its radius is 20.)
         let through = sk.curves.iter().any(|c| matches!(c.kind, CurveKind::Circle { r, .. } if (r - 20.0).abs() < 0.5));
         assert!(sk.points.iter().any(|p| (p.pos - first).len() < 0.5) || through, "{command}: no point at {first:?}");
@@ -83,8 +83,8 @@ fn a_short_drag_starts_a_rectangle_circle_or_polygon_by_clicks() {
         assert_eq!(curves(&h), count, "{command}: {:?}", h.app.status);
         let sid = h.app.session.active_sketch.unwrap();
         let sk = h.app.session.model.state().sketch(sid).unwrap().sketch.clone();
-        let far = solidcore_record::Vec2::new(second[0], second[1]);
-        let circle = |c: &solidcraft_engine::sketch::Curve| matches!(c.kind, CurveKind::Circle { r, .. } if (r - far.len()).abs() < 0.5);
+        let far = orbecore_record::Vec2::new(second[0], second[1]);
+        let circle = |c: &orbe_engine::sketch::Curve| matches!(c.kind, CurveKind::Circle { r, .. } if (r - far.len()).abs() < 0.5);
         let on_shape = sk.points.iter().any(|p| (p.pos - far).len() < 0.5) || sk.curves.iter().any(circle);
         assert!(on_shape, "{command}: the second click wasn't where it was let go");
     }
@@ -99,12 +99,12 @@ fn drag(h: &mut Harness, from: [f64; 2], to: [f64; 2]) {
 }
 
 /// The lines of the sketch being edited, end to end.
-fn lines(h: &Harness) -> Vec<[solidcore_record::Vec2; 2]> {
+fn lines(h: &Harness) -> Vec<[orbecore_record::Vec2; 2]> {
     let sid = h.app.session.active_sketch.unwrap();
     let sk = h.app.session.model.state().sketch(sid).unwrap().sketch.clone();
     (0..sk.curves.len())
         .filter_map(|i| match sk.shape(i) {
-            Some(solidcraft_engine::sketch::Shape::Line { a, b }) => Some([a, b]),
+            Some(orbe_engine::sketch::Shape::Line { a, b }) => Some([a, b]),
             _ => None,
         })
         .collect()
@@ -121,7 +121,7 @@ fn a_line_drag_draws_one_line_with_the_preference() {
     drag(&mut h, [-20.0, 0.0], [20.0, 10.0]);
     let drawn = lines(&h);
     assert_eq!(drawn.len(), 1, "one line: {:?}", h.app.status);
-    let near = |p: solidcore_record::Vec2, q: [f64; 2]| (p - solidcore_record::Vec2::new(q[0], q[1])).len() < 0.5;
+    let near = |p: orbecore_record::Vec2, q: [f64; 2]| (p - orbecore_record::Vec2::new(q[0], q[1])).len() < 0.5;
     assert!(near(drawn[0][0], [-20.0, 0.0]) && near(drawn[0][1], [20.0, 10.0]), "from the press to the release: {drawn:?}");
     let tool = h.app.tool.as_ref().expect("the Line tool stays on");
     assert_eq!((tool.cmd, tool.pts.len()), ("sketch.line", 0), "no chain goes on from the line's end");
@@ -133,7 +133,7 @@ fn a_line_drag_draws_one_line_with_the_preference() {
     let sid = h.app.session.active_sketch.unwrap();
     let sk = h.app.session.model.state().sketch(sid).unwrap().sketch.clone();
     assert!(
-        sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Vertical { .. })),
+        sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Vertical { .. })),
         "the nearly vertical drag lined up as a click does: {:?}",
         sk.constraints
     );
@@ -161,7 +161,7 @@ fn without_the_preference_a_line_drag_is_a_click_where_it_is_let_go() {
     assert!(lines(&h).is_empty());
     let tool = h.app.tool.as_ref().unwrap();
     assert_eq!(tool.pts.len(), 1);
-    assert!((tool.pts[0].0 - solidcore_record::Vec2::new(20.0, 10.0)).len() < 0.5, "{:?}", tool.pts);
+    assert!((tool.pts[0].0 - orbecore_record::Vec2::new(20.0, 10.0)).len() < 0.5, "{:?}", tool.pts);
 }
 
 /// The preference saves, and the Sketch page's checkbox, Restore Defaults and Cancel treat it as
@@ -177,7 +177,7 @@ fn the_line_drag_preference_saves_and_follows_the_sketch_page() {
     h.frames(2);
     assert!(h.app.preferences.line_drag_draws_one, "the checkbox turns it on");
     control(&mut h.app, &json!({"button": "apply"})).unwrap();
-    let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut other = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
     other.load_prefs(&h.app.prefs());
     assert!(other.preferences.line_drag_draws_one, "saved");
     control(&mut h.app, &json!({"button": "defaults"})).unwrap();
@@ -240,13 +240,13 @@ fn leave_and_rest(h: &mut Harness, on: [f64; 2], frames: usize) {
 /// A rest long enough for the switch: about half a second (it takes 0.35 s).
 const REST: usize = 30;
 
-fn sketch(h: &Harness) -> solidcraft_engine::sketch::Sketch {
+fn sketch(h: &Harness) -> orbe_engine::sketch::Sketch {
     let sid = h.app.session.active_sketch.unwrap();
     h.app.session.model.state().sketch(sid).unwrap().sketch.clone()
 }
 
 /// The arc last drawn: centre, radius and where it starts and ends as drawn.
-fn last_arc(sk: &solidcraft_engine::sketch::Sketch) -> (solidcore_record::Vec2, f64, solidcore_record::Vec2, solidcore_record::Vec2) {
+fn last_arc(sk: &orbe_engine::sketch::Sketch) -> (orbecore_record::Vec2, f64, orbecore_record::Vec2, orbecore_record::Vec2) {
     let (index, curve) = sk.curves.iter().enumerate().rfind(|(_, c)| matches!(c.kind, CurveKind::Arc { .. })).expect("an arc");
     let CurveKind::Arc { c, a, b } = curve.kind else { panic!("not an arc: {curve:?}") };
     let centre = sk.point(c).unwrap();
@@ -284,14 +284,14 @@ fn a_rest_on_the_last_point_makes_the_next_click_a_tangent_arc_and_back_to_a_lin
     assert_eq!(curves(&h), 2, "{:?}", h.app.status);
     let sk = sketch(&h);
     let (centre, radius, start, end) = last_arc(&sk);
-    assert!(centre.dist(solidcore_record::Vec2::new(0.0, 10.0)) < 1e-6, "centre {centre:?}");
+    assert!(centre.dist(orbecore_record::Vec2::new(0.0, 10.0)) < 1e-6, "centre {centre:?}");
     assert!((radius - 10.0).abs() < 1e-6, "radius {radius}");
-    assert!(start.dist(solidcore_record::Vec2::ZERO) < 1e-6 && end.dist(solidcore_record::Vec2::new(10.0, 10.0)) < 1e-6);
+    assert!(start.dist(orbecore_record::Vec2::ZERO) < 1e-6 && end.dist(orbecore_record::Vec2::new(10.0, 10.0)) < 1e-6);
     let (line, arc) = (sk.curves.first().unwrap(), sk.curves.get(1).unwrap());
     let shared = sk.resolve_point(&format!("{}.end", line.id)) == sk.resolve_point(&format!("{}.start", arc.id));
     assert!(shared, "the arc starts on the line's own end");
     assert!(
-        sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Tangent { a: 0, b: 1 })),
+        sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Tangent { a: 0, b: 1 })),
         "tangent to the line: {:?}",
         sk.constraints
     );
@@ -338,7 +338,7 @@ fn a_rounded_corner_outline_closes_in_one_line_session() {
     click_at(&mut h, [-20.0, -20.0]);
     let sk = sketch(&h);
     assert_eq!(sk.curves.len(), 8, "{:?}", h.app.status);
-    let tangents = sk.constraints.iter().filter(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Tangent { .. })).count();
+    let tangents = sk.constraints.iter().filter(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Tangent { .. })).count();
     assert!(tangents >= 4, "every arc is tangent to the line before it: {tangents}");
     let first = sk.resolve_point(&format!("{}.start", sk.curves[0].id));
     let last = sk.resolve_point(&format!("{}.end", sk.curves[7].id));
@@ -484,7 +484,7 @@ fn the_tangent_arc_preference_saves_and_follows_the_sketch_page() {
     h.frames(2);
     assert!(h.app.preferences.line_hover_tangent_arc, "the checkbox turns it on");
     control(&mut h.app, &json!({"button": "apply"})).unwrap();
-    let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut other = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
     other.load_prefs(&h.app.prefs());
     assert!(other.preferences.line_hover_tangent_arc, "saved");
     control(&mut h.app, &json!({"button": "defaults"})).unwrap();
@@ -507,14 +507,14 @@ fn arcs_follow_one_another_each_tangent_to_the_last_and_a_pause_after_one_switch
     assert_eq!(curves(&h), 3, "{:?}", h.app.status);
     let sk = sketch(&h);
     let (centre, radius, start, end) = last_arc(&sk);
-    assert!(centre.dist(solidcore_record::Vec2::new(20.0, 10.0)) < 1e-6, "centre {centre:?}");
+    assert!(centre.dist(orbecore_record::Vec2::new(20.0, 10.0)) < 1e-6, "centre {centre:?}");
     assert!((radius - 10.0).abs() < 1e-6, "radius {radius}");
     assert!(
-        start.dist(solidcore_record::Vec2::new(10.0, 10.0)) < 1e-6 && end.dist(solidcore_record::Vec2::new(20.0, 20.0)) < 1e-6,
+        start.dist(orbecore_record::Vec2::new(10.0, 10.0)) < 1e-6 && end.dist(orbecore_record::Vec2::new(20.0, 20.0)) < 1e-6,
         "from {start:?} to {end:?}"
     );
     assert!(
-        sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Tangent { a: 1, b: 2 })),
+        sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Tangent { a: 1, b: 2 })),
         "tangent to the arc before it: {:?}",
         sk.constraints
     );

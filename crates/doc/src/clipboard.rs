@@ -340,13 +340,13 @@ fn remap_occurrence_path(path: &mut Vec<u64>, placements: Option<&ClonePlacement
 }
 
 pub(crate) fn remap_link(
-    source: &mut solidcraft_sketch::LinkSource,
+    source: &mut orbe_sketch::LinkSource,
     ids: &BTreeMap<u64, u64>,
     names: &BTreeMap<String, String>,
     bodies: &BTreeMap<String, String>,
     depth: usize,
 ) {
-    use solidcraft_sketch::LinkSource;
+    use orbe_sketch::LinkSource;
     if depth > 64 {
         return;
     }
@@ -638,11 +638,11 @@ fn checked_plane(p: &PlaneRef, depth: usize) -> crate::Result<()> {
     }
     Ok(())
 }
-fn checked_link(source: &solidcraft_sketch::LinkSource, depth: usize) -> crate::Result<()> {
+fn checked_link(source: &orbe_sketch::LinkSource, depth: usize) -> crate::Result<()> {
     if depth > 64 {
         return Err(crate::DocError::Invalid("copy link nesting exceeds 64".into()));
     }
-    if let solidcraft_sketch::LinkSource::Intersection { a, b } = source {
+    if let orbe_sketch::LinkSource::Intersection { a, b } = source {
         checked_link(a, depth + 1)?;
         checked_link(b, depth + 1)?;
     }
@@ -681,7 +681,7 @@ mod clone_tests {
             body: "Box".into(),
             path: vec![2],
             author_path: vec![1],
-            at: solidcore_record::Vec3::ZERO,
+            at: orbecore_record::Vec3::ZERO,
             name: "e".into(),
         };
         let error = remap_geo(&mut edge, &BTreeMap::new(), &BTreeMap::new(), 0, Some(&placements)).unwrap_err();

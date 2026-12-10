@@ -14,11 +14,11 @@
 //! 2000 file without them). Layers can be dashed and a drawing can carry TEXT (for annotations).
 //! Group codes follow Autodesk's public DXF reference.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::TAU;
 use std::fmt::Write as _;
 
-use solidcore_record::{Loop2, MAX_BEZIER_DEGREE, Seg2, Vec2};
+use orbecore_record::{Loop2, MAX_BEZIER_DEGREE, Seg2, Vec2};
 
 use crate::{IoError, Result};
 
@@ -426,8 +426,8 @@ pub(super) fn admit_bulged(vertices: &[DxfVertex], closed: bool) -> Result<()> {
     }
     let check = |from: DxfVertex, to: Vec2| -> Result<()> {
         if from.bulge != 0.0
-            && solidcraft_kernel::services::dxf::export::bulge_arc(
-                solidcraft_kernel::services::dxf::export::Vertex { at: from.at, bulge: from.bulge },
+            && orbe_kernel::services::dxf::export::bulge_arc(
+                orbe_kernel::services::dxf::export::Vertex { at: from.at, bulge: from.bulge },
                 to,
             )
             .is_none()
@@ -469,8 +469,8 @@ fn sample_bulged(vertices: &[DxfVertex], closed: bool, out: &mut Vec<Vec2>) -> R
 }
 
 fn sample_bulged_edge(from: DxfVertex, to: Vec2, out: &mut Vec<Vec2>) -> Result<()> {
-    let points = solidcraft_kernel::services::dxf::export::bulged_edge_points(
-        solidcraft_kernel::services::dxf::export::Vertex { at: from.at, bulge: from.bulge },
+    let points = orbe_kernel::services::dxf::export::bulged_edge_points(
+        orbe_kernel::services::dxf::export::Vertex { at: from.at, bulge: from.bulge },
         to,
     )
     .map_err(|error| IoError::Invalid(error.reason))?;
@@ -948,17 +948,17 @@ fn shape_preflight(shape: &DxfShape) -> Result<()> {
         DxfShape::Polyline { points } => points.len() >= 2 && points.len() <= MAX_DXF_FILE_VALUES && points.iter().all(|p| p.is_finite()),
         DxfShape::Circle { c, r } => c.is_finite() && r.is_finite() && *r > 0.0,
         DxfShape::Arc { c, r, a0, a1 } => {
-            c.is_finite() && r.is_finite() && *r > 0.0 && solidcraft_kernel::services::dxf::export::arc_fields_finite(*a0, *a1)
+            c.is_finite() && r.is_finite() && *r > 0.0 && orbe_kernel::services::dxf::export::arc_fields_finite(*a0, *a1)
         }
         DxfShape::Ellipse { c, major, ratio, t0, t1 } => {
             c.is_finite()
-                && solidcraft_kernel::services::dxf::export::axis_nonzero(*major)
+                && orbe_kernel::services::dxf::export::axis_nonzero(*major)
                 && ratio.is_finite()
                 && *ratio > 0.0
                 && *ratio <= 1.0
                 && t0.is_finite()
                 && t1.is_finite()
-                && solidcraft_kernel::services::dxf::export::finite_span(*t0, *t1)
+                && orbe_kernel::services::dxf::export::finite_span(*t0, *t1)
         }
         DxfShape::Spline { degree, knots, ctrl, weights } => {
             let degree = usize::from(*degree);
@@ -984,7 +984,7 @@ fn shape_preflight(shape: &DxfShape) -> Result<()> {
         }
         DxfShape::Text { at, height, angle_deg, text } | DxfShape::AlignedText { at, height, angle_deg, text, .. } => {
             text_encode::writable(text)?;
-            at.is_finite() && height.is_finite() && *height > 0.0 && solidcraft_kernel::services::dxf::export::finite_degrees(*angle_deg)
+            at.is_finite() && height.is_finite() && *height > 0.0 && orbe_kernel::services::dxf::export::finite_degrees(*angle_deg)
         }
     };
     if !finite {
@@ -1130,7 +1130,7 @@ fn shape_emission_preflight(shape: &DxfShape) -> Result<()> {
         DxfShape::Circle { r, .. } => positive(emitted_length(*r)?)?,
         DxfShape::Arc { r, a0, a1, .. } => {
             positive(emitted_length(*r)?)?;
-            if !solidcraft_kernel::services::dxf::export::distinct_degrees(emitted_number(*a0)?, emitted_number(*a1)?) {
+            if !orbe_kernel::services::dxf::export::distinct_degrees(emitted_number(*a0)?, emitted_number(*a1)?) {
                 return Err(collapse());
             }
         }
@@ -1173,7 +1173,7 @@ fn shape_emission_preflight(shape: &DxfShape) -> Result<()> {
 
 fn extend_extents(extents: Option<(Vec2, Vec2)>, point: Vec2) -> (Vec2, Vec2) {
     extents.map_or((point, point), |(lo, hi)| {
-        let b = solidcraft_kernel::services::dxf::export::union_bounds(lo, hi, point, point);
+        let b = orbe_kernel::services::dxf::export::union_bounds(lo, hi, point, point);
         (b.min, b.max)
     })
 }
@@ -1673,7 +1673,7 @@ mod tests {
 
     use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI};
 
-    use solidcore_record::{Loop2, Seg2};
+    use orbecore_record::{Loop2, Seg2};
 
     use super::*;
     use crate::dxf::{test_wire_entities as entities, test_wire_pairs as pairs, test_wire_table_records as table_records};
@@ -2186,7 +2186,7 @@ mod tests {
         assert!(degree_2(&conic(2.0), Some(vec![1.0, 2.0, 1.0])));
         assert!(degree_2(&conic(1.0 - 1e-9), Some(vec![1.0, 1.0 - 1e-9, 1.0])));
         // A quintic piece: six control points and twelve knots.
-        let mut q = [Vec2::ZERO; solidcore_record::MAX_BEZIER_CTRL];
+        let mut q = [Vec2::ZERO; orbecore_record::MAX_BEZIER_CTRL];
         for (i, s) in q.iter_mut().enumerate() {
             *s = Vec2::new(i as f64, (i * i) as f64);
         }
@@ -2197,13 +2197,13 @@ mod tests {
 
     #[test]
     fn a_bezier_is_a_spline_of_its_own_degree_over_all_its_control_points() {
-        let mut q = [Vec2::ZERO; solidcore_record::MAX_BEZIER_CTRL];
+        let mut q = [Vec2::ZERO; orbecore_record::MAX_BEZIER_CTRL];
         for (i, s) in q.iter_mut().enumerate() {
             *s = Vec2::new(i as f64, (i * i) as f64);
         }
         // Every degree a Bézier piece can have, up to a G4 blend's 9: n + 1 control points, all of
         // them, and 2(n + 1) clamped knots.
-        for n in 4..=solidcore_record::MAX_BEZIER_DEGREE as u8 {
+        for n in 4..=orbecore_record::MAX_BEZIER_DEGREE as u8 {
             let k = usize::from(n) + 1;
             let DxfShape::Spline { degree, knots, ctrl, weights } = seg_shape(&Seg2::Bezier { n, p: q }) else { panic!("degree {n}") };
             assert_eq!((degree, knots.len(), weights), (n, 2 * k, None), "degree {n}");
@@ -2298,7 +2298,7 @@ mod tests {
         let Geom2::Spline { pts, control: true, degree: 3 } = &back[5] else { panic!("{:?}", back[5]) };
         assert!(pts.iter().zip(&cubic).all(|(a, b)| a.dist(*b) < 1e-9) && pts.len() == 4);
         // A degree-9 Bézier (a G4 blend) comes back at its own degree over all ten points.
-        let mut q = [Vec2::ZERO; solidcore_record::MAX_BEZIER_CTRL];
+        let mut q = [Vec2::ZERO; orbecore_record::MAX_BEZIER_CTRL];
         for (i, s) in q.iter_mut().enumerate() {
             *s = Vec2::new(i as f64, (i % 3) as f64);
         }
@@ -2542,7 +2542,7 @@ mod tests {
             let h = u64::from_str_radix(v, 16).unwrap();
             assert!(h == 0 || handles.binary_search(&h).is_ok(), "owner {v}");
         }
-        // SolidCraft's own reader still reads it.
+        // OrbeCad's own reader still reads it.
         assert_eq!(read_dxf(&dxf).unwrap().len(), 2);
     }
 
@@ -3297,7 +3297,7 @@ mod tests {
     }
 
     fn profile(roles: serde_json::Value) -> Result<DxfExportProfile> {
-        DxfExportProfile::from_json(&serde_json::json!({"format": "solidcraft-dxf-profile", "version": 1, "roles": roles}))
+        DxfExportProfile::from_json(&serde_json::json!({"format": "orbe-dxf-profile", "version": 1, "roles": roles}))
     }
 
     #[test]
@@ -3409,13 +3409,13 @@ mod tests {
         use serde_json::json;
         for (given, why) in [
             (json!([]), "a profile is a JSON object"),
-            (json!({}), "`format` must be \"solidcraft-dxf-profile\""),
-            (json!({"format": "solidcraft-sheet-rules"}), "`format` must be"),
-            (json!({"format": "solidcraft-dxf-profile", "version": 2}), "the profile is version 2; this SolidCraft reads version 1"),
-            (json!({"format": "solidcraft-dxf-profile", "version": "1"}), "`version` must be 1"),
-            (json!({"format": "solidcraft-dxf-profile", "units": "inch"}), "`units` is not known"),
-            (json!({"format": "solidcraft-dxf-profile", "name": "a\nb"}), "`name` must be text of at most 128 characters on one line"),
-            (json!({"format": "solidcraft-dxf-profile", "roles": []}), "`roles` must be an object"),
+            (json!({}), "`format` must be \"orbe-dxf-profile\""),
+            (json!({"format": "orbe-sheet-rules"}), "`format` must be"),
+            (json!({"format": "orbe-dxf-profile", "version": 2}), "the profile is version 2; this OrbeCad reads version 1"),
+            (json!({"format": "orbe-dxf-profile", "version": "1"}), "`version` must be 1"),
+            (json!({"format": "orbe-dxf-profile", "units": "inch"}), "`units` is not known"),
+            (json!({"format": "orbe-dxf-profile", "name": "a\nb"}), "`name` must be text of at most 128 characters on one line"),
+            (json!({"format": "orbe-dxf-profile", "roles": []}), "`roles` must be an object"),
         ] {
             let error = DxfExportProfile::from_json(&given).unwrap_err().to_string();
             assert!(error.starts_with("DXF profile: ") && error.contains(why), "{given}: {error}");

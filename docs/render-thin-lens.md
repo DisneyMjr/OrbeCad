@@ -72,7 +72,7 @@ with test-only uniform environment lighting, not a claim of HDRI implementation.
 ## Historical coordination
 
 The original GPU lens work compared the then-current CPU integration draft
-[#1698](https://github.com/tangency-labs/solidcraft/pull/1698), head
+[#1698](https://github.com/tangency-labs/orbe/pull/1698), head
 `463a3e0daaa6b84f169ba5f8f215fba4642c194a` (2026-10-17), without copying its
 source. That draft predates the current CPU lens and certified optical transport.
 It is not the current capability contract.

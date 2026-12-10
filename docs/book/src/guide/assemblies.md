@@ -48,7 +48,7 @@ A component is placed by its **occurrences**. Paste creates another instance of 
 component, and **Paste New** creates an independent copy. Move an occurrence with the move
 triad, then **Capture Position** to keep it or **Revert** to put it back. **Capture Position**
 also saves every joint's current values, and **Revert Position** puts the joints back to them,
-clamped to their limits, together with the parts, as one undo step. SolidCraft asks before the
+clamped to their limits, together with the parts, as one undo step. OrbeCad asks before the
 next command if a move wasn't captured. **Ground** fixes an occurrence in place, and
 **Unground** (the same row of **Placement** in the browser's context menu) frees it again.
 A joint solve that moves a part drops the part's move not captured, so the part is shown where
@@ -124,7 +124,7 @@ dimension parameters. Repeated child instances remain shared within the new copy
 appearances and wholly internal joints/motion records receive copied references. Design-wide
 user parameters remain shared; retained external links and omitted cross-boundary motion
 records are reported. Unsupported destructive links refuse the entire copy. See
-[individual-instance and copy details](https://github.com/tangency-labs/solidcraft/blob/main/docs/occurrence-workflows.md).
+[individual-instance and copy details](https://github.com/tangency-labs/orbe/blob/main/docs/occurrence-workflows.md).
 
 **Extract to File** (`component.extract`, under **Component** in a component's right-click menu) moves a component
 into a design of its own: its sketches, features, bodies, subcomponents and the joints among them
@@ -394,7 +394,7 @@ association is detached. Changes and their generated curves undo and redo togeth
 A trace takes 2 to 500
 samples: 100 by default for a joint, one per step for a study.
 
-The [Chebyshev linkage demo](https://github.com/tangency-labs/solidcraft/blob/main/docs/chebyshev-motion-trace.md)
+The [Chebyshev linkage demo](https://github.com/tangency-labs/orbe/blob/main/docs/chebyshev-motion-trace.md)
 builds a complete four-joint mechanism, plays a saved study and demonstrates the
 same retained trajectory updating after a link-length or driving-range edit.
 
@@ -410,7 +410,7 @@ their size in pixels (800 × 500 by default, at most 4096 a side), and `fps` the
 by default); `grid: false` and `axes: false` leave out the ground grid and the origin's axes.
 `camera` takes the reply of the control channel's `ui.camera` (or any of its fields;
 the rest come from the view `view.apply` chose, or the home view framing the model). The frames
-are drawn by the same renderer as `solidcraft-cli snapshot`, on a copy of the design, which is not
+are drawn by the same renderer as `orbe-cli snapshot`, on a copy of the design, which is not
 changed. A GIF keeps one palette for all its frames, so colours don't flicker, and stores only
 what changed from one frame to the next. Frames are capped: at most 1000, and a GIF holds at most
 2^26 pixels of frames (about 160 frames of 800 × 500).
@@ -546,7 +546,7 @@ reads it once the file is back. The assembly keeps the choice: later saves, **Sa
 leave the bodies out until a save with `linked_bodies: true` puts them back. A link whose part
 file cannot be read when the assembly is saved keeps its bodies in the file, and the save says
 which. So does a link whose part file changed since the assembly read it, and a link from an
-older SolidCraft that kept no record of the file it read: run **Update Links**, then save again. A `.sc` assembly saved this way has no saved model, so it is evaluated when it opens. A
+older OrbeCad that kept no record of the file it read: run **Update Links**, then save again. A `.sc` assembly saved this way has no saved model, so it is evaluated when it opens. A
 part that is a plain `.json` design is evaluated the first time it is read this way, and that
 evaluation is kept on this computer with the reused imports (**Clear Reused Imports** removes
 them), so later opens read an unchanged part without building it again. A linked STEP file
@@ -561,7 +561,7 @@ yet: run the command from a script, the command line or an agent.
 
 Linked files from other folders load after you allow them. When an assembly opens, the parts in
 its own folder, or below it, are read again by themselves as above. If a changed part is in
-another folder, SolidCraft asks once, naming the folders: **Load** reads those parts now and
+another folder, OrbeCad asks once, naming the folders: **Load** reads those parts now and
 remembers the folders, so designs that link files from them load them as they open from then
 on; **Not now** leaves them out of date, and **Update Links** reads them whenever you choose.
 An assembly saved without the bodies of its linked parts follows the same rule: parts in another
@@ -651,7 +651,7 @@ measuring their union. A placement's Properties also shows where it sits: **Posi
 **Rotation** (angle, then axis), with **Frame** choosing between **In parent** and **World**, and
 **Copy matrix** for the matrix `occurrence.move` takes. The same workflow is available through `component.properties` and
 `occurrence.properties`; see
-[placement and measurement details](https://github.com/tangency-labs/solidcraft/blob/main/docs/assembly-properties.md).
+[placement and measurement details](https://github.com/tangency-labs/orbe/blob/main/docs/assembly-properties.md).
 
 ## Part properties and the bill of materials
 
@@ -759,10 +759,10 @@ spreadsheet shows it as text; children follow their row) or a `.json` file. A fo
 starts with `=`, `+`, `-` or `@`, their full-width forms, a tab or a line break, after any spaces and
 `'`; a plain number such as `-5` is not one. A script that reads the CSV sees the `'` too: a part number
 `=1+1` is `'=1+1` in the file, and `'=1+1` is `''=1+1`. To get the value back, take off one leading `'`
-when what follows starts a formula, as `solidcraft_doc::csv::unguard` does, or read the `.json` file,
-which holds the values unchanged. The `'` holds only while the file is as SolidCraft wrote it: a
+when what follows starts a formula, as `orbe_doc::csv::unguard` does, or read the `.json` file,
+which holds the values unchanged. The `'` holds only while the file is as OrbeCad wrote it: a
 spreadsheet that saves the file again as CSV can drop it (Excel does), and the formula then runs the next
-time that file opens. Export again from SolidCraft instead of passing on a CSV a spreadsheet has saved.
+time that file opens. Export again from OrbeCad instead of passing on a CSV a spreadsheet has saved.
 The window lists the same rows, switches
 between the levels and groupings and shows children under their part, edits a picked row's part
 number, description and revision, and exports them. Changing part properties or a bill of

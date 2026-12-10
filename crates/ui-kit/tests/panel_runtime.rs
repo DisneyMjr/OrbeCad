@@ -2,16 +2,16 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use solidcraft_panel_layout::*;
-use solidcraft_ui_kit::panel_runtime::{
+use orbe_panel_layout::*;
+use orbe_ui_kit::panel_runtime::{
     ContentCommandSink, ContentOwner, ContentServices, ContentSlot, ControllerBinding, HostControlTarget, HostDropTargetId, HostFrame, HostOptions,
     HostPointerTarget, HostResizeEdge, HostSharedAction, LifecycleEvent, LocalRequest, LocalScope, Motion, NativeHostAdapter, Ownership,
     PanelContext, PanelController, PanelLayoutStore, PanelLocalServices, PanelModels, PanelPresentation, PanelRuntime, RuntimeEnvironment,
     WorkspacePanelHost, egui_rect, normalize_native_reply,
 };
 #[cfg(not(target_arch = "wasm32"))]
-use solidcraft_ui_kit::panel_runtime::{DesktopNativeAdapter, NativeMonitor};
-use solidcraft_ui_kit::type_face::install_weight_families;
+use orbe_ui_kit::panel_runtime::{DesktopNativeAdapter, NativeMonitor};
+use orbe_ui_kit::type_face::install_weight_families;
 
 #[derive(Default)]
 struct StubModels;

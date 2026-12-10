@@ -5,7 +5,7 @@ use crate::{
     schema::appearance::{AppearanceCopyResult, AppearancePaintResult, AppearancePickUpResult, LookReply},
 };
 use serde_json::{Value, json};
-use solidcraft_doc::appearance::Look;
+use orbe_doc::appearance::Look;
 
 fn reply(cmd: &str, reply: impl serde::Serialize) -> Result<Value> {
     serde_json::to_value(reply).map_err(|e| bad(cmd, e.to_string()))

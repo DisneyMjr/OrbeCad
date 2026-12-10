@@ -19,7 +19,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
-use solidcraft_kernel as kernel;
+use orbe_kernel as kernel;
 
 use super::{CacheEntry, EvalCache, FeatureResult, KeptSlot, ModelBody, ModelState};
 
@@ -354,8 +354,8 @@ mod tests {
     #[test]
     fn checked_thread_outputs_are_excluded_before_the_native_check_is_detached() {
         use super::super::{EvalValidationGuard, cost_tests, remember_checked_thread_output};
-        let body = kernel::box_solid(solidcore_record::Vec3::ZERO, solidcore_record::Vec3::new(2.0, 2.0, 2.0)).unwrap();
-        let equal_geometry = kernel::box_solid(solidcore_record::Vec3::ZERO, solidcore_record::Vec3::new(2.0, 2.0, 2.0)).unwrap();
+        let body = kernel::box_solid(orbecore_record::Vec3::ZERO, orbecore_record::Vec3::new(2.0, 2.0, 2.0)).unwrap();
+        let equal_geometry = kernel::box_solid(orbecore_record::Vec3::ZERO, orbecore_record::Vec3::new(2.0, 2.0, 2.0)).unwrap();
         let after = ModelState {
             bodies: vec![ModelBody::new("Checked".into(), body.clone(), 1), ModelBody::new("Other".into(), equal_geometry, 1)],
             ..ModelState::default()
@@ -377,8 +377,8 @@ mod tests {
     #[test]
     fn a_changed_thread_output_still_detaches_its_final_check() {
         use super::super::{EvalValidationGuard, cost_tests, remember_checked_thread_output};
-        let body = kernel::box_solid(solidcore_record::Vec3::ZERO, solidcore_record::Vec3::new(2.0, 2.0, 2.0)).unwrap();
-        let changed = kernel::box_solid(solidcore_record::Vec3::ZERO, solidcore_record::Vec3::new(3.0, 2.0, 2.0)).unwrap();
+        let body = kernel::box_solid(orbecore_record::Vec3::ZERO, orbecore_record::Vec3::new(2.0, 2.0, 2.0)).unwrap();
+        let changed = kernel::box_solid(orbecore_record::Vec3::ZERO, orbecore_record::Vec3::new(3.0, 2.0, 2.0)).unwrap();
         let after = ModelState { bodies: vec![ModelBody::new("Part".into(), changed, 1)], ..ModelState::default() };
         let _scope = EvalValidationGuard::new(kernel::Validation::EachFeature);
         kernel::check_kept(&body).unwrap();
@@ -506,7 +506,7 @@ mod tests {
             let mut doc = crate::Document::new("good");
             for i in 0..4 {
                 let kind = crate::FeatureKind::Box {
-                    corner: crate::point_expr(solidcore_record::Vec3::new(i as f64 * 5.0, 0.0, 0.0)),
+                    corner: crate::point_expr(orbecore_record::Vec3::new(i as f64 * 5.0, 0.0, 0.0)),
                     length: "8".into(),
                     width: "8".into(),
                     height: "8".into(),
@@ -521,7 +521,7 @@ mod tests {
         refused
             .add_feature(
                 crate::FeatureKind::Box {
-                    corner: crate::point_expr(solidcore_record::Vec3::new(15.0, 25.0, 5.0)),
+                    corner: crate::point_expr(orbecore_record::Vec3::new(15.0, 25.0, 5.0)),
                     length: "10".into(),
                     width: "10".into(),
                     height: "10".into(),

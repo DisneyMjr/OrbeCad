@@ -3,15 +3,15 @@
 //! with their faces, loops, edge and vertex lists, on analytic surfaces (planes, cylinders,
 //! cones, spheres, tori), surfaces of revolution and rational B-splines, with body names (406
 //! name properties) and colours (314). Geometry is the record's, exact, in the same STEP form
-//! the STEP export writes ([`solidcore_step::write::topology`]); IGES loops run
+//! the STEP export writes ([`orbecore_step::write::topology`]); IGES loops run
 //! counter-clockwise about their surface's normal.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use solidcore_record::brep::{Brep, Loop, Shell};
-use solidcore_step::geom::{Curve, Placement, Surface};
-use solidcore_step::write::topology;
+use orbecore_record::brep::{Brep, Loop, Shell};
+use orbecore_step::geom::{Curve, Placement, Surface};
+use orbecore_step::write::topology;
 
 use crate::{ExportBody, KernelError, Result, StepHeader};
 
@@ -432,7 +432,7 @@ fn layout(w: &W, header: &StepHeader, max_coord: f64) -> String {
     let line = |out: &mut String, data: &str, sect: char, seq: usize| {
         let _ = writeln!(out, "{data:<72}{sect}{seq:>7}");
     };
-    line(&mut out, "SolidCraft IGES export", 'S', 1);
+    line(&mut out, "OrbeCad IGES export", 'S', 1);
     let stamp = {
         let t = header.time_stamp.replace(['-', ':', 'T'], "");
         let t: String = t.chars().filter(char::is_ascii_digit).collect();
@@ -441,10 +441,10 @@ fn layout(w: &W, header: &StepHeader, max_coord: f64) -> String {
     let g = [
         "1H,".to_string(),
         "1H;".to_string(),
-        holl("SolidCraft"),
+        holl("OrbeCad"),
         holl(&header.file_name),
-        holl("SolidCraft"),
-        holl("SolidCraft IGES 5.3"),
+        holl("OrbeCad"),
+        holl("OrbeCad IGES 5.3"),
         "32".into(),
         "38".into(),
         "6".into(),

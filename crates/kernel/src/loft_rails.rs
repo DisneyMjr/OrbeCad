@@ -17,9 +17,9 @@
 //! those of an arc or a spline against it (#12512); a station's control points then go straight
 //! between the sections' and its weights with them, so the weights need not agree either.
 
-use solidcore_record::{Plane, Seg2, Vec3};
-use solidcraft_geom::bspline::{CurveN, HPoint};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Plane, Seg2, Vec3};
+use orbe_geom::bspline::{CurveN, HPoint};
+use orbe_geom::prelude::*;
 
 use crate::sweep_path::RailFit;
 use crate::{KernelError, Result};
@@ -54,8 +54,8 @@ impl Section {
 }
 
 /// A record line or (rational) B-spline as a homogeneous NURBS curve.
-fn nurbs(c: &solidcore_record::brep::Curve) -> Result<CurveN<4>> {
-    use solidcore_record::brep::Curve;
+fn nurbs(c: &orbecore_record::brep::Curve) -> Result<CurveN<4>> {
+    use orbecore_record::brep::Curve;
     let degree = |knots: &[f64], n: usize| knots.len().checked_sub(n + 1).ok_or_else(|| KernelError::Invalid("spline degree".into()));
     Ok(match c {
         Curve::Line { start, end } => {
@@ -157,7 +157,7 @@ fn raised(c: &CurveN<4>, degree: usize) -> Result<CurveN<4>> {
     let mut ctrl: Vec<[f64; 4]> = Vec::new();
     let mut knots = vec![0.0; degree + 1];
     for (i, w) in breaks.windows(2).enumerate() {
-        let (_, mut piece) = solidcraft_geom::bspline::segment(c.degree, &c.knots, &h, w[0], w[1]).map_err(|e| fail(&e.to_string()))?;
+        let (_, mut piece) = orbe_geom::bspline::segment(c.degree, &c.knots, &h, w[0], w[1]).map_err(|e| fail(&e.to_string()))?;
         while piece.len() < degree + 1 {
             piece = elevated(&piece);
         }
@@ -204,7 +204,7 @@ pub(crate) fn unified(sections: &[Section]) -> Result<Vec<Section>> {
             for (u, m) in &union {
                 let have = k.iter().filter(|x| near(**x, *u)).count();
                 for _ in have..*m {
-                    (k, h) = solidcraft_geom::bspline::insert_knot(degree, &k, &h, *u).map_err(|e| fail(&e.to_string()))?;
+                    (k, h) = orbe_geom::bspline::insert_knot(degree, &k, &h, *u).map_err(|e| fail(&e.to_string()))?;
                 }
             }
             if k.len() != knots.len() {
@@ -325,7 +325,7 @@ fn railed_ending(sections: &[Section], closed: bool, rails: &[Vec<Vec3>], fit: R
         })
         .collect();
     let ctrl: Vec<Vec<Vec<Vec3>>> = sections.iter().map(|s| s.curves.iter().map(|c| points(c).0).collect()).collect();
-    let mut bounds = solidcraft_geom::Aabb3::EMPTY;
+    let mut bounds = orbe_geom::Aabb3::EMPTY;
     for p in ctrl.iter().flatten().flatten() {
         if !p.is_finite() {
             return Err(fail("sections"));
@@ -621,7 +621,7 @@ fn rail(pts: &[Vec3], sections: &[Section], tol: f64) -> Result<Rail> {
 fn opened(ring: &[Vec3], section: Option<&Section>, tol: f64) -> Option<Vec<Vec3>> {
     let section = section?;
     let points: Vec<[f64; 3]> = ring.iter().map(|p| <[f64; 3]>::from(*p)).collect();
-    let departures = solidcore_ops::sweep::polyline_plane_departures(&points, section.plane.origin.into(), section.plane.normal().into(), tol);
+    let departures = orbecore_ops::sweep::polyline_plane_departures(&points, section.plane.origin.into(), section.plane.normal().into(), tol);
     let (k, hit) =
         departures.into_iter().map(|(k, p)| (k, Vec3::from(p))).find(|(_, p)| nearest_on(&section.curves, *p).is_some_and(|(_, _, d)| d <= tol))?;
     // From that point on to the end of the ring, which is its start, and on to the point again.
@@ -732,7 +732,7 @@ fn centroid(section: &[CurveN<4>]) -> Option<Vec3> {
                 continue;
             }
             let (mid, half) = (0.5 * (a + b), 0.5 * (b - a));
-            for (x, wt) in solidcraft_geom::bspline::GAUSS_8 {
+            for (x, wt) in orbe_geom::bspline::GAUSS_8 {
                 let ([hx, hy, hz, hw], [dx, dy, dz, dw]) = c.eval(mid + half * x)?;
                 if !(hw.abs() > 1e-300) {
                     return None;
@@ -793,7 +793,7 @@ pub(crate) fn station_map(pairs: &[(Vec3, Vec3)], middle: Vec3, dir: Vec3, fit: 
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod unify_tests {
     use super::*;
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
 
     fn plane(z: f64) -> Plane {
         Plane { origin: Vec3::new(0.0, 0.0, z), x: Vec3::X, y: Vec3::Y }

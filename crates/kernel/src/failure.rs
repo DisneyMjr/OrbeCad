@@ -4,7 +4,7 @@
 //! carry equal codes whatever the design, its numbers or its names (RFC 0016).
 //!
 //! The kernel leaves the code of the last call that failed on each thread
-//! ([`solidcraft_smlib::failure`]). The application takes it for work that failed in the kernel
+//! ([`orbe_smlib::failure`]). The application takes it for work that failed in the kernel
 //! ([`clear`] before the work, [`last`] after it failed); [`code_in`] gives it only for an error
 //! whose text carries that call's error word for word. A failure on another thread (a pool thread
 //! of a feature that works on its bodies side by side) leaves its code there: the work's failure
@@ -13,9 +13,9 @@
 use serde::{Deserialize, Serialize};
 
 /// A failed kernel call's code as data to keep and send: the call (`"blend"`), the kernel's
-/// stable number for the kind of failure (`kind`, 0 for a failure solidcore-ops decided itself),
+/// stable number for the kind of failure (`kind`, 0 for a failure orbecore-ops decided itself),
 /// the kernel routine that failed (`operation`, a module path; for kind 0, the name of
-/// solidcore-ops' error) and the kernel's class of the error (`class`: `refusal`, `defect`,
+/// orbecore-ops' error) and the kernel's class of the error (`class`: `refusal`, `defect`,
 /// `port_failure` or `unclassed`), copied from the kernel's code, never derived here.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ErrorCode {
@@ -33,8 +33,8 @@ pub(crate) fn unclassed() -> String {
     "unclassed".to_owned()
 }
 
-impl From<solidcraft_smlib::failure::FailureCode> for ErrorCode {
-    fn from(c: solidcraft_smlib::failure::FailureCode) -> Self {
+impl From<orbe_smlib::failure::FailureCode> for ErrorCode {
+    fn from(c: orbe_smlib::failure::FailureCode) -> Self {
         ErrorCode { call: c.call.to_owned(), kind: c.kind, operation: c.operation.to_owned(), class: c.class.name().to_owned() }
     }
 }
@@ -49,21 +49,21 @@ impl std::fmt::Display for ErrorCode {
 /// Forgets the last failed call on this thread: before the work whose failure [`code_in`] is
 /// asked about.
 pub fn clear() {
-    solidcraft_smlib::failure::clear();
+    orbe_smlib::failure::clear();
 }
 
 /// The code of the last kernel call that failed on this thread since [`clear`]: for work that
 /// failed in the kernel, the call it failed with.
 #[must_use]
 pub fn last() -> Option<ErrorCode> {
-    solidcraft_smlib::failure::last().map(|(code, _)| ErrorCode::from(code))
+    orbe_smlib::failure::last().map(|(code, _)| ErrorCode::from(code))
 }
 
 /// The code of the last kernel call that failed on this thread, when `error` (an error's text,
 /// as the application words it) carries that call's error: the failure `error` was made from.
 #[must_use]
 pub fn code_in(error: &str) -> Option<ErrorCode> {
-    solidcraft_smlib::failure::code_in(error).map(ErrorCode::from)
+    orbe_smlib::failure::code_in(error).map(ErrorCode::from)
 }
 
 #[cfg(test)]

@@ -37,14 +37,14 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_geom::cell::{Projection, check_label};
-use solidcraft_geom::drawing_detail::Boundary;
-use solidcraft_geom::drawing_sheet::view_letter;
-use solidcraft_geom::drawing_view::{ProjectedSide, Scale, is_paper_coordinate, projected_basis};
-use solidcraft_geom::paper::MAX_SIDE_MM;
-use solidcraft_geom::paper::line::LineGroup;
-use solidcraft_render::VisualStyle;
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_geom::cell::{Projection, check_label};
+use orbe_geom::drawing_detail::Boundary;
+use orbe_geom::drawing_sheet::view_letter;
+use orbe_geom::drawing_view::{ProjectedSide, Scale, is_paper_coordinate, projected_basis};
+use orbe_geom::paper::MAX_SIDE_MM;
+use orbe_geom::paper::line::LineGroup;
+use orbe_render::VisualStyle;
 
 use super::cutting_line::CuttingLine;
 use super::dimension::{ModelEdge, check_edge};

@@ -31,7 +31,7 @@ fn status(h: &Harness) -> String {
 }
 
 fn folder(name: &str) -> std::path::PathBuf {
-    let folder = std::env::temp_dir().join(format!("solidcraft-sheet-library-{name}-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("orbe-sheet-library-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     folder
 }
@@ -123,7 +123,7 @@ fn a_rule_pack_imports_into_the_personal_rules_and_they_export_as_one() {
     h.step(&json!({"click":{"handle":"dialog:sheet.library:export"}})).unwrap();
     h.frames(4);
     let written = std::fs::read(&out).unwrap();
-    let back = solidcraft_engine::doc::sheet_library::read(&written).unwrap();
+    let back = orbe_engine::doc::sheet_library::read(&written).unwrap();
     assert_eq!(back.pack.rules.iter().map(|r| r.rule.clone()).collect::<Vec<_>>(), rules);
     let _ = std::fs::remove_dir_all(&dir);
 }

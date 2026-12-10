@@ -31,7 +31,7 @@
 
 use std::collections::BTreeMap;
 
-use solidcore_record::brep as b;
+use orbecore_record::brep as b;
 
 use super::{R, Unsupported};
 

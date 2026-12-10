@@ -2,10 +2,10 @@
 //! through SMLib ([`crate::smlib_sweeps`]); a profile face as its schema 4 record
 //! ([`planar_face_record`]).
 
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
+use orbe_geom::prelude::*;
 
-pub use solidcore_ops::prism::{symmetric_offset_intervals, symmetric_offset_probe_points};
+pub use orbecore_ops::prism::{symmetric_offset_intervals, symmetric_offset_probe_points};
 
 use crate::body::Body;
 use crate::draft_corners::DraftCorner;
@@ -53,7 +53,7 @@ fn seg_ok(s: &Seg2) -> bool {
         }
         Seg2::Cubic { p0, p1, p2, p3 } => p0.is_finite() && p1.is_finite() && p2.is_finite() && p3.is_finite(),
         Seg2::Conic { a, apex, b, w } => a.is_finite() && apex.is_finite() && b.is_finite() && w.is_finite() && w > 1e-9,
-        Seg2::Bezier { n, p } => (4..=solidcore_record::MAX_BEZIER_DEGREE as u8).contains(&n) && p.iter().all(|q| q.is_finite()),
+        Seg2::Bezier { n, p } => (4..=orbecore_record::MAX_BEZIER_DEGREE as u8).contains(&n) && p.iter().all(|q| q.is_finite()),
     }
 }
 
@@ -69,7 +69,7 @@ pub(crate) fn frame_ok(plane: &Plane) -> bool {
 
 /// Extrude each region from `start` to `end` along the plane normal (offsets in mm, `end > start`).
 pub fn extrude(plane: &Plane, regions: &[Region2], start: f64, end: f64) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "extrude");
+    let _span = orbe_profile::span("kernel", "extrude");
     extrude_with(plane, regions, start, end, None)
 }
 
@@ -81,7 +81,7 @@ pub fn extrude(plane: &Plane, regions: &[Region2], start: f64, end: f64) -> Resu
 /// history lists every piece under it. For the Extrude feature; other builders (sheet metal's
 /// flat pattern, tools) keep a face per segment.
 pub fn extrude_whole_sides(plane: &Plane, regions: &[Region2], start: f64, end: f64, one_curve: &dyn Fn(&Seg2, &Seg2) -> bool) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "extrude_whole_sides");
+    let _span = orbe_profile::span("kernel", "extrude_whole_sides");
     extrude_with(plane, regions, start, end, Some(one_curve))
 }
 
@@ -164,7 +164,7 @@ pub fn canonical_revolve_axis(plane: &Plane, region: &Region2, axis_origin: Vec2
 /// Revolve each region about the sketch axis by `angle` radians.
 /// This legacy API preserves its historical sweep sign behavior.
 pub fn revolve(plane: &Plane, regions: &[Region2], axis_origin: Vec2, axis_dir: Vec2, angle: f64) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "revolve");
+    let _span = orbe_profile::span("kernel", "revolve");
     revolved(plane, regions, axis_origin, axis_dir, angle, None)
 }
 
@@ -172,7 +172,7 @@ pub fn revolve(plane: &Plane, regions: &[Region2], axis_origin: Vec2, axis_dir: 
 /// face whole (#726): SMLib's revolution makes one face of each profile segment and of each
 /// cap, so this is [`revolve`].
 pub fn revolve_whole(plane: &Plane, regions: &[Region2], axis_origin: Vec2, axis_dir: Vec2, angle: f64) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "revolve_whole");
+    let _span = orbe_profile::span("kernel", "revolve_whole");
     revolved(plane, regions, axis_origin, axis_dir, angle, None)
 }
 
@@ -187,7 +187,7 @@ pub fn revolve_whole_sides(
     angle: f64,
     one_curve: &dyn Fn(&Seg2, &Seg2) -> bool,
 ) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "revolve_whole_sides");
+    let _span = orbe_profile::span("kernel", "revolve_whole_sides");
     revolved(plane, regions, axis_origin, axis_dir, angle, Some(one_curve))
 }
 
@@ -298,7 +298,7 @@ fn revolved(
 
 /// Axis-aligned box between two corners.
 pub fn box_solid(a: Vec3, b: Vec3) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "box_solid");
+    let _span = orbe_profile::span("kernel", "box_solid");
     let (lo, hi) = (a.min(b), a.max(b));
     let s = hi - lo;
     if !(s.x > 1e-6 && s.y > 1e-6 && s.z > 1e-6 && s.is_finite() && s.len() < 1e7) {
@@ -346,7 +346,7 @@ pub(crate) const SEAM_ANGLE: f64 = 0.6131;
 
 /// Cylinder with base centre `base`, axis direction `axis`, radius and height.
 pub fn cylinder(base: Vec3, axis: Vec3, radius: f64, height: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "cylinder");
+    let _span = orbe_profile::span("kernel", "cylinder");
     let plane = Plane::from_normal(base, axis).ok_or_else(|| KernelError::Invalid("cylinder axis".into()))?;
     if !frame_ok(&plane) {
         return Err(KernelError::Invalid("extrude frame is not finite and orthonormal".into()));
@@ -370,7 +370,7 @@ pub fn cylinder(base: Vec3, axis: Vec3, radius: f64, height: f64) -> Result<Body
 /// Sphere: SMLib's own (smlib_make_sphere), each face swept from the arc (segment 0) of the half
 /// disc a sphere revolves.
 pub fn sphere(center: Vec3, radius: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "sphere");
+    let _span = orbe_profile::span("kernel", "sphere");
     let radius = finite(radius, "radius")?;
     if radius <= 1e-6 || !center.is_finite() || center.len() >= 1e7 {
         return Err(KernelError::Invalid("radius must be positive".into()));
@@ -380,7 +380,7 @@ pub fn sphere(center: Vec3, radius: f64) -> Result<Body> {
 
 /// Torus about the Z axis through `center`.
 pub fn torus(center: Vec3, major: f64, minor: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "torus");
+    let _span = orbe_profile::span("kernel", "torus");
     let (major, minor) = (finite(major, "major radius")?, finite(minor, "minor radius")?);
     if !center.is_finite() {
         return Err(KernelError::Invalid("torus center must be finite".into()));
@@ -598,7 +598,7 @@ fn offset_curve(s: &Seg2, a: Vec2, b: Vec2, d: f64) -> Option<Seg2> {
             q
         }
         Seg2::Bezier { n, p } => {
-            let k = (n as usize).clamp(1, solidcore_record::MAX_BEZIER_DEGREE);
+            let k = (n as usize).clamp(1, orbecore_record::MAX_BEZIER_DEGREE);
             let mut q = offset_polygon(p.get(..=k)?, n0, n1, d)?;
             let mut all = p;
             for (dst, src) in all.iter_mut().zip(&q) {
@@ -834,7 +834,7 @@ fn with_end(s: &Seg2, x: Vec2) -> Seg2 {
         Seg2::Conic { a, apex, w, .. } => Seg2::Conic { a, apex, b: x, w },
         Seg2::Bezier { n, p } => {
             let mut q = p;
-            if let Some(last) = q.get_mut((n as usize).clamp(1, solidcore_record::MAX_BEZIER_DEGREE)) {
+            if let Some(last) = q.get_mut((n as usize).clamp(1, orbecore_record::MAX_BEZIER_DEGREE)) {
                 *last = x;
             }
             Seg2::Bezier { n, p: q }
@@ -867,7 +867,7 @@ const MEET_SAMPLES: usize = 48;
 /// (radians; positive grows the profile), its sharp corners closed by `corner`
 /// ([`crate::draft_corners`] says what each rule gives at each corner).
 pub fn extrude_tapered(plane: &Plane, region: &Region2, length: f64, dir_sign: f64, taper: f64, corner: DraftCorner) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "extrude_tapered");
+    let _span = orbe_profile::span("kernel", "extrude_tapered");
     extrude_tapered_between(plane, region, 0.0, length, 0.0, dir_sign, taper, corner)
 }
 
@@ -888,7 +888,7 @@ pub fn extrude_tapered_between(
     taper: f64,
     corner: DraftCorner,
 ) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "extrude_tapered_between");
+    let _span = orbe_profile::span("kernel", "extrude_tapered_between");
     let (from, to, foot, taper) = (finite(from, "start")?, finite(to, "distance")?, finite(foot, "foot")?, finite(taper, "taper")?);
     if to - from <= 1e-6 {
         return Err(KernelError::Invalid("extrude distance is zero".into()));
@@ -976,9 +976,9 @@ fn smlib_tapered(plane: &Plane, region: &Region2, from: f64, to: f64, foot: f64,
 /// counter-clockwise and the holes clockwise, each sketch segment one edge of its exact record
 /// curve ([`crate::point_path::sketch_record_curve`]) with its exact pcurve on the plane. The record
 /// equivalent of a profile face: SMLib takes it with `Brep::from_record`.
-pub fn planar_face_record(plane: &Plane, r: &Region2) -> Result<solidcore_record::brep::Brep> {
-    use solidcore_ops::pcurve;
-    use solidcore_record::brep::{self as rec};
+pub fn planar_face_record(plane: &Plane, r: &Region2) -> Result<orbecore_record::brep::Brep> {
+    use orbecore_ops::pcurve;
+    use orbecore_record::brep::{self as rec};
     if !frame_ok(plane) {
         return Err(KernelError::Invalid("the face's plane is not finite and orthonormal".into()));
     }
@@ -1053,7 +1053,7 @@ pub fn planar_face_record(plane: &Plane, r: &Region2) -> Result<solidcore_record
         edges,
         vertices,
     };
-    solidcore_ops::record_check::validate(&brep).map_err(|e| KernelError::Failed(format!("profile face: {e}")))?;
+    orbecore_ops::record_check::validate(&brep).map_err(|e| KernelError::Failed(format!("profile face: {e}")))?;
     Ok(brep)
 }
 
@@ -1068,7 +1068,7 @@ pub fn planar_face_record(plane: &Plane, r: &Region2) -> Result<solidcore_record
 /// point at parameter `t` is paired with the other span's point at `t`. An arc is one rational
 /// quadratic span below 91 degrees, two from 91 up to (not including) 181, three from 181 to 271
 /// and four beyond, as NLib's conic count makes it (`conic_data` in
-/// `solidcore/crates/solidcore/src/nurbs/crv_basic.rs`, the Piegl & Tiller quarter-turn bound), so
+/// `orbecore/crates/orbecore/src/nurbs/crv_basic.rs`, the Piegl & Tiller quarter-turn bound), so
 /// a 90.5 degree arc is one span and a 200 degree arc is three. Where an arc has two spans the
 /// knot between them is a point of the wall, so a rectangle lofted to a circle has its x-sides'
 /// middles at the circle's 0 and 180 degree points (pinned by
@@ -1079,9 +1079,9 @@ pub fn planar_face_record(plane: &Plane, r: &Region2) -> Result<solidcore_record
 /// derivative does not jump where two spans of different lengths meet (`smlib_sweeps::loft`,
 /// #22319). Sections of one outline at different sizes always agree; sections of different
 /// shapes agree where their spans divide their curves alike. The kernel decides it
-/// (`solidcore_ops::sweep::loft_one_curve_runs`).
+/// (`orbecore_ops::sweep::loft_one_curve_runs`).
 pub fn loft(sections: &[(Plane, Loop2)]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "loft");
+    let _span = orbe_profile::span("kernel", "loft");
     loft_with_rails(sections, &[], RailFit::Scale)
 }
 
@@ -1089,7 +1089,7 @@ pub fn loft(sections: &[(Plane, Loop2)]) -> Result<Body> {
 /// through every section's curve; see [`crate::loft_rails`]), `fit` saying how they reshape the
 /// sections between. Without rails, the plain loft.
 pub fn loft_with_rails(sections: &[(Plane, Loop2)], rails: &[Vec<Vec3>], fit: RailFit) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "loft_with_rails");
+    let _span = orbe_profile::span("kernel", "loft_with_rails");
     let reversed = loft_reversed(sections)?;
     let numbered = sections.iter().map(|(p, _)| *p).zip(numbered::number_loops(sections.iter().map(|(_, l)| l))).collect::<Vec<_>>();
     let loops = loft_numbered_loops(&numbered, reversed)?;
@@ -1102,7 +1102,7 @@ pub fn loft_with_rails(sections: &[(Plane, Loop2)], rails: &[Vec<Vec3>], fit: Ra
     // can give each section more segments than the largest has, so past that bound the sections
     // are re-split instead, to no more than the largest has.
     if rails.is_empty() {
-        if pieces.iter().map(|(_, p)| p.len()).sum::<usize>() > solidcraft_smlib::sweeps::MAX_CURVES {
+        if pieces.iter().map(|(_, p)| p.len()).sum::<usize>() > orbe_smlib::sweeps::MAX_CURVES {
             pieces = pieces_of(&loft_numbered_loops_by(&numbered, reversed, true)?);
         }
         return crate::smlib_sweeps::loft(&pieces, first);
@@ -1111,7 +1111,7 @@ pub fn loft_with_rails(sections: &[(Plane, Loop2)], rails: &[Vec<Vec3>], fit: Ra
         return crate::smlib_sweeps::loft_many_rails(&pieces, first, rails, fit);
     }
     let mut all = crate::smlib_sweeps::rail_curves(&pieces, rails, fit)?;
-    if all.iter().map(Vec::len).sum::<usize>() > solidcraft_smlib::sweeps::MAX_CURVES {
+    if all.iter().map(Vec::len).sum::<usize>() > orbe_smlib::sweeps::MAX_CURVES {
         pieces = pieces_of(&loft_numbered_loops_by(&numbered, reversed, true)?);
         all = crate::smlib_sweeps::rail_curves(&pieces, rails, fit)?;
     }
@@ -1123,7 +1123,7 @@ pub fn loft_with_rails(sections: &[(Plane, Loop2)], rails: &[Vec<Vec3>], fit: Ra
 /// Holes are paired by their positions relative to the outline, independently of sketch
 /// curve order. A hole cannot appear or disappear partway through a loft.
 pub fn loft_regions(sections: &[(Plane, Region2)]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "loft_regions");
+    let _span = orbe_profile::span("kernel", "loft_regions");
     if !(2..=50).contains(&sections.len()) {
         return Err(KernelError::Invalid("a loft needs 2…50 sections".into()));
     }
@@ -1242,7 +1242,7 @@ fn smlib_loft_regions_by(
     // `loft_regions` bounded.
     if !resplit
         && (sections.iter().any(|(_, pieces)| pieces.len() > MAX_SEGS)
-            || sections.iter().map(|(_, pieces)| pieces.len()).sum::<usize>() > solidcraft_smlib::sweeps::MAX_CURVES)
+            || sections.iter().map(|(_, pieces)| pieces.len()).sum::<usize>() > orbe_smlib::sweeps::MAX_CURVES)
     {
         return smlib_loft_regions_by(outlines, planes, numbered, reversed, true);
     }
@@ -1285,7 +1285,7 @@ pub(crate) fn loft_reversed(sections: &[(Plane, Loop2)]) -> Result<bool> {
 /// The loft's sections as the walls are built through them: in canonical order (`reversed`
 /// turns them round), each wound the way the one before it is, cut to the vertices it shares
 /// with the others and started at the segment that joins the first segment of the section before
-/// it, by solidcore's matching ([`solidcore_ops::sweep::match_loft_sections`]). Sections whose
+/// it, by orbecore's matching ([`orbecore_ops::sweep::match_loft_sections`]). Sections whose
 /// match would have more than [`MAX_SEGS`] segments, or that are too large to pair, are
 /// re-split instead ([`resplit_numbered_loops`]), which needs no more segments than the largest
 /// section has; the builders re-split too where the matched sections are more curves in all than
@@ -1309,9 +1309,9 @@ fn loft_numbered_loops_by(sections: &[(Plane, NumberedLoop)], reversed: bool, re
     if resplit {
         return resplit_numbered_loops(&ordered);
     }
-    let given: Vec<_> = ordered.iter().map(|(p, l)| solidcore_ops::sweep::LoftSection { plane: *p, segs: l.lp.segs.clone() }).collect();
-    let matched = solidcore_ops::sweep::match_loft_sections(&given, MAX_SEGS).map_err(|e| match e {
-        solidcore_ops::Error::Argument => {
+    let given: Vec<_> = ordered.iter().map(|(p, l)| orbecore_ops::sweep::LoftSection { plane: *p, segs: l.lp.segs.clone() }).collect();
+    let matched = orbecore_ops::sweep::match_loft_sections(&given, MAX_SEGS).map_err(|e| match e {
+        orbecore_ops::Error::Argument => {
             KernelError::Invalid("these loft sections cannot be matched (no length, or plane axes that are not a frame)".into())
         }
         e => KernelError::Failed(format!("loft sections could not be paired: {e}")),
@@ -1362,7 +1362,7 @@ pub(crate) fn resplit_numbered_loops(ordered: &[(Plane, NumberedLoop)]) -> Resul
     for (p, l) in ordered {
         let centre = p.to_world(l.lp.centroid());
         let back =
-            before.is_some_and(|c: Vec3| solidcore_ops::sweep::loft_section_faces_back(normal.into(), c.into(), p.normal().into(), centre.into()));
+            before.is_some_and(|c: Vec3| orbecore_ops::sweep::loft_section_faces_back(normal.into(), c.into(), p.normal().into(), centre.into()));
         before = Some(centre);
         let local: Vec<Vec2> = dirs.iter().map(|d| Vec2::new(d.dot(p.x), d.dot(p.y))).collect();
         // Break angles: the matched corners seen in this plane. A re-split circle runs counter-
@@ -1454,7 +1454,7 @@ impl PathSeg {
     /// the weights). `None` for a line or an arc, which have closed forms of their own, and for a
     /// span that does not evaluate.
     fn space_bezier(&self) -> Option<crate::point_path::SpaceBezier> {
-        use solidcraft_geom::bspline::HPoint;
+        use orbe_geom::bspline::HPoint;
         let PathSeg::Curve { plane, seg } = *self else {
             return match *self {
                 PathSeg::Bezier(b) => Some(b),
@@ -1557,10 +1557,10 @@ impl PathSeg {
     /// parallel, checked against every segment over its whole length: a line's direction, an
     /// arc's axis, and a free-form segment's control points ([`PathSeg::control_points`]). A
     /// straight path lies in many planes and gets one of them. `None` for a path that leaves
-    /// every plane, or has no direction. Solidcore decides it
-    /// ([`solidcore_ops::path_plane::plane_normal`]); this reads the segments for it.
+    /// every plane, or has no direction. Orbecore decides it
+    /// ([`orbecore_ops::path_plane::plane_normal`]); this reads the segments for it.
     pub fn plane_normal(path: &[PathSeg], tol: f64) -> Option<Vec3> {
-        use solidcore_ops::path_plane::{PathPlanePiece, PieceFit};
+        use orbecore_ops::path_plane::{PathPlanePiece, PieceFit};
         let directions = |s: &PathSeg| -> Vec<[f64; 3]> {
             match s {
                 PathSeg::Line { .. } | PathSeg::Arc { .. } => s.tangents().map(|(a, b)| vec![point3(a), point3(b)]).unwrap_or_default(),
@@ -1584,7 +1584,7 @@ impl PathSeg {
                 },
             })
             .collect();
-        let [x, y, z] = solidcore_ops::path_plane::plane_normal(&pieces, tol)?;
+        let [x, y, z] = orbecore_ops::path_plane::plane_normal(&pieces, tol)?;
         Some(Vec3::new(x, y, z))
     }
 
@@ -1592,12 +1592,12 @@ impl PathSeg {
     /// its control points in space (a rational Bézier span with positive weights lies in their
     /// hull, so they decide the whole span). A segment that is no free-form span, or a control
     /// point with no point in space, gives no points, which fit no plane.
-    fn control_points(&self) -> solidcore_ops::path_plane::PieceFit {
+    fn control_points(&self) -> orbecore_ops::path_plane::PieceFit {
         let Some(b) = self.space_bezier() else {
-            return solidcore_ops::path_plane::PieceFit::ControlPoints { start: point3(self.start()), points: None };
+            return orbecore_ops::path_plane::PieceFit::ControlPoints { start: point3(self.start()), points: None };
         };
         let points = b.ctrl().iter().map(|q| q.project().map(point3)).collect();
-        solidcore_ops::path_plane::PieceFit::ControlPoints { start: point3(b.start()), points }
+        orbecore_ops::path_plane::PieceFit::ControlPoints { start: point3(b.start()), points }
     }
 
     /// Points along the segment (an arc within `tol` of its chords), without its start.
@@ -1617,7 +1617,7 @@ impl PathSeg {
     }
 }
 
-/// A point or a direction as the plain numbers solidcore-ops takes.
+/// A point or a direction as the plain numbers orbecore-ops takes.
 fn point3(v: Vec3) -> [f64; 3] {
     [v.x, v.y, v.z]
 }
@@ -1665,42 +1665,42 @@ pub fn path_polyline(path: &[PathSeg]) -> Result<Vec<Vec3>> {
 /// [`sweep`] with sweep options. The default options are exactly [`sweep`]; a twist, an end
 /// scale, guide rails or an orientation direction place the profile at stations along the path.
 pub fn sweep_with(plane: &Plane, region: &Region2, path: &[PathSeg], ctl: &crate::SweepControl) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "sweep_with");
+    let _span = orbe_profile::span("kernel", "sweep_with");
     smlib_sweep(plane, region, path, ctl)
 }
 
 /// Sweep a planar region along a chain of path segments, keeping the profile perpendicular to
 /// the path; at sharp corners the walls meet in mitres.
 pub fn sweep(plane: &Plane, region: &Region2, path: &[PathSeg]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "sweep");
+    let _span = orbe_profile::span("kernel", "sweep");
     smlib_sweep(plane, region, path, &crate::SweepControl::default())
 }
 
 /// Where the line along `sketch`'s normal through `point` meets `plane`, as a level along that
-/// normal ([`solidcore_ops::prism::level_on_plane`]).
+/// normal ([`orbecore_ops::prism::level_on_plane`]).
 pub fn level_on_plane(sketch: &Plane, point: Vec3, plane: &Plane) -> Result<f64> {
-    solidcore_ops::prism::level_on_plane(sketch, point, plane).map_err(|e| KernelError::Invalid(e.to_string()))
+    orbecore_ops::prism::level_on_plane(sketch, point, plane).map_err(|e| KernelError::Invalid(e.to_string()))
 }
 
 /// The least and the most level of `plane` above `sketch` over the profiles' outer loops
-/// ([`solidcore_ops::prism::plane_rise`]).
+/// ([`orbecore_ops::prism::plane_rise`]).
 pub fn plane_rise(sketch: &Plane, plane: &Plane, regions: &[Region2]) -> Result<(f64, f64)> {
-    solidcore_ops::prism::plane_rise(sketch, plane, regions).map_err(|e| KernelError::Invalid(e.to_string()))
+    orbecore_ops::prism::plane_rise(sketch, plane, regions).map_err(|e| KernelError::Invalid(e.to_string()))
 }
 
 /// The least and the most of `to`'s level above `sketch` less `from`'s over the profiles' outer
-/// loops ([`solidcore_ops::prism::plane_gap`]).
+/// loops ([`orbecore_ops::prism::plane_gap`]).
 pub fn plane_gap(sketch: &Plane, from: &Plane, to: &Plane, regions: &[Region2]) -> Result<(f64, f64)> {
-    solidcore_ops::prism::plane_gap(sketch, from, to, regions).map_err(|e| KernelError::Invalid(e.to_string()))
+    orbecore_ops::prism::plane_gap(sketch, from, to, regions).map_err(|e| KernelError::Invalid(e.to_string()))
 }
 
-/// `plane` moved by `by` along `sketch`'s normal ([`solidcore_ops::prism::plane_raised`]).
+/// `plane` moved by `by` along `sketch`'s normal ([`orbecore_ops::prism::plane_raised`]).
 pub fn plane_raised(sketch: &Plane, plane: &Plane, by: f64) -> Result<Plane> {
-    solidcore_ops::prism::plane_raised(sketch, plane, by).map_err(|e| KernelError::Invalid(e.to_string()))
+    orbecore_ops::prism::plane_raised(sketch, plane, by).map_err(|e| KernelError::Invalid(e.to_string()))
 }
 
 /// Which side of `from` and of `to` holds what lies between them along `travel`, `true` for the
-/// side each plane's normal points to ([`solidcore_ops::prism::slab_sides`]).
+/// side each plane's normal points to ([`orbecore_ops::prism::slab_sides`]).
 pub fn slab_sides(travel: Vec3, from: &Plane, to: &Plane) -> Result<(bool, bool)> {
-    solidcore_ops::prism::slab_sides(travel, from, to).map_err(|e| KernelError::Invalid(e.to_string()))
+    orbecore_ops::prism::slab_sides(travel, from, to).map_err(|e| KernelError::Invalid(e.to_string()))
 }

@@ -1,7 +1,7 @@
 //! Collected glyph artwork. Caption geometry adapted from VectorCraft (MIT OR Apache-2.0).
 use egui::{Color32, Pos2, Rect, Stroke, Ui, pos2, vec2};
-use solidcraft_ui_kit::icons::glyphs::Glyphs;
-use solidcraft_ui_kit::window_chrome::Caption;
+use orbe_ui_kit::icons::glyphs::Glyphs;
+use orbe_ui_kit::window_chrome::Caption;
 
 /// [`Glyphs::transport`]: a history transport mark centred on `c`.
 pub fn transport_glyph(p: &egui::Painter, c: egui::Pos2, what: &str, col: Color32) {
@@ -116,7 +116,7 @@ pub fn breadcrumb(p: &egui::Painter, c: egui::Pos2, col: Color32) {
 
 /// Compact version of the OrbeCAD app icon, centred on `c`.
 pub fn orbe_mark(p: &egui::Painter, c: Pos2) {
-    let theme = solidcraft_theme::Tokens::get();
+    let theme = orbe_theme::Tokens::get();
     let [top, front, side] = theme.logo;
     let face = |points: [egui::Vec2; 4], fill| {
         p.add(egui::Shape::convex_polygon(points.map(|point| c + point).to_vec(), fill, Stroke::NONE));
@@ -131,7 +131,7 @@ pub fn orbe_mark(p: &egui::Painter, c: Pos2) {
 
 /// The original mark in its colours, 20 points high, centred on `c`.
 pub fn brand_mark(p: &egui::Painter, c: Pos2) {
-    brand_mark_styled(p, c, 20.0, solidcraft_theme::Tokens::get().logo, true);
+    brand_mark_styled(p, c, 20.0, orbe_theme::Tokens::get().logo, true);
 }
 
 /// The same original mark as a single quiet silhouette, without face seams or outlines.
@@ -148,7 +148,7 @@ fn brand_mark_styled(p: &egui::Painter, c: Pos2, height: f32, colours: [Color32;
     };
     // The faces are separated by gaps that show the application bar, not by white lines.
     let [light, mid, dark] = colours;
-    let edge_col = solidcraft_theme::Tokens::get().app_bar;
+    let edge_col = orbe_theme::Tokens::get().app_bar;
     face(light, &[(3.5, 105.9), (177.0, 5.8), (263.4, 55.6), (263.8, 156.0), (177.0, 406.4)]);
     face(light, &[(177.0, 206.1), (263.8, 156.0), (350.5, 206.2), (350.5, 306.3), (177.0, 406.4)]);
     face(mid, &[(3.5, 105.9), (177.0, 206.1), (177.0, 406.4)]);
@@ -192,7 +192,7 @@ pub fn cross(p: &egui::Painter, r: Rect, s: Stroke) {
     p.line_segment([r.right_top(), r.left_bottom()], s);
 }
 
-/// SolidCraft's code-drawn glyphs, as the kit draws them ([`solidcraft_ui_kit::icons::glyphs`]).
+/// OrbeCad's code-drawn glyphs, as the kit draws them ([`orbe_ui_kit::icons::glyphs`]).
 pub static GLYPHS: Glyphs = Glyphs {
     transport: transport_glyph,
     caption: paint_glyph,
@@ -208,5 +208,5 @@ pub static GLYPHS: Glyphs = Glyphs {
 
 /// Make [`GLYPHS`] the glyphs the kit draws, once per process; calling it again does nothing.
 pub fn install() {
-    solidcraft_ui_kit::icons::glyphs::install(&GLYPHS);
+    orbe_ui_kit::icons::glyphs::install(&GLYPHS);
 }

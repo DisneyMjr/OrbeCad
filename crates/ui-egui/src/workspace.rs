@@ -1,9 +1,9 @@
 //! Ribbon structure is UI data; command registrations retain their original placements.
 //! Explicit ids override the old placement table and can also share a command across sections.
 
-use solidcraft_engine::CommandSpec;
-use solidcraft_engine::doc::FeatureKind;
-use solidcraft_theme::{AccentRamp, TabAccent, TabStyle, TabTable, Tokens};
+use orbe_engine::CommandSpec;
+use orbe_engine::doc::FeatureKind;
+use orbe_theme::{AccentRamp, TabAccent, TabStyle, TabTable, Tokens};
 
 pub const RENDER_TABS: &[&str] = &["RENDER"];
 
@@ -26,8 +26,8 @@ pub fn word_cased(name: &str) -> String {
 /// A ribbon tab's name as the ribbon shows it, in the current language: "SHEET METAL" reads
 /// "Sheet Metal", or "Blech" in German. A partial catalog may translate only the word-cased name.
 pub fn tab_name(tab: &str) -> String {
-    let cased = word_cased(solidcraft_ui_text::tr_label(tab_label(tab)));
-    solidcraft_ui_text::tr_label(&cased).to_string()
+    let cased = word_cased(orbe_ui_text::tr_label(tab_label(tab)));
+    orbe_ui_text::tr_label(&cased).to_string()
 }
 
 pub const TABS: &[&str] = &["MODEL", "SURFACE", "ASSEMBLE", "INSERT", "INSPECT", "MANAGE", "VIEW"];
@@ -85,7 +85,7 @@ pub(crate) fn focused_sketch(app: &crate::SolveApp) -> Option<u64> {
 }
 
 pub(crate) fn sheet_scope(app: &crate::SolveApp) -> bool {
-    app.docs.views.active().kind == solidcraft_views::ViewKind::Sheet
+    app.docs.views.active().kind == orbe_views::ViewKind::Sheet
 }
 
 pub(crate) fn sync_history(app: &mut crate::SolveApp) {
@@ -111,8 +111,8 @@ pub(crate) fn remember_view(app: &mut crate::SolveApp, view: u64) {
 
 /// Project committed local focus. This is presentation and receiver state, never an edit.
 /// It deliberately leaves the current sketch/tool and every view camera untouched.
-pub(crate) fn apply_focused_view(app: &mut crate::SolveApp, view: &solidcraft_views::DesignView) -> Result<(), String> {
-    use solidcraft_views::ViewKind;
+pub(crate) fn apply_focused_view(app: &mut crate::SolveApp, view: &orbe_views::DesignView) -> Result<(), String> {
+    use orbe_views::ViewKind;
     if !app.preferences.workspace_follows_view {
         return Ok(());
     }
@@ -152,9 +152,9 @@ pub(crate) fn apply_focused_view(app: &mut crate::SolveApp, view: &solidcraft_vi
 /// Commands use committed focus even while the main window paints a different ribbon.
 /// Camera/display commands keep the temporary canvas receiver borrowed by navigation.
 pub(crate) fn command_receiver(app: &mut crate::SolveApp, id: &str, params: &serde_json::Value) -> Result<(), String> {
-    use solidcraft_engine::cmd::Part;
-    use solidcraft_views::ViewKind;
-    let authoring = solidcraft_engine::find_command(id).is_some_and(|command| {
+    use orbe_engine::cmd::Part;
+    use orbe_views::ViewKind;
+    let authoring = orbe_engine::find_command(id).is_some_and(|command| {
         command.undoable || app.session.command_starts_edit(command, params) || matches!(command.part, Part::Drawing | Part::Sketch)
     });
     if !app.preferences.workspace_follows_view || !(authoring || id.starts_with("edit.") || id.starts_with("select.")) {
@@ -178,7 +178,7 @@ pub(crate) fn command_receiver(app: &mut crate::SolveApp, id: &str, params: &ser
                     view.subject
                         .as_deref()
                         .and_then(|subject| subject.split_once('/'))
-                        .and_then(|(drawing, _)| solidcraft_engine::doc::ids::decode(drawing))
+                        .and_then(|(drawing, _)| orbe_engine::doc::ids::decode(drawing))
                 })
                 .flatten()
                 .filter(|drawing| app.session.doc.drawing(*drawing).is_some());
@@ -206,9 +206,9 @@ pub(crate) fn switcher_available(app: &crate::SolveApp) -> bool {
 }
 
 fn focus_workspace(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
-    use solidcraft_views::ViewKind;
+    use orbe_views::ViewKind;
     if !switcher_available(app) {
-        return Err(solidcraft_ui_text::tr("workspace_focus.finish_operation").into());
+        return Err(orbe_ui_text::tr("workspace_focus.finish_operation").into());
     }
     let kind = match workspace {
         "design" => ViewKind::Model,
@@ -220,7 +220,7 @@ fn focus_workspace(app: &mut crate::SolveApp, workspace: &str) -> Result<(), Str
     let origin = app.view_windows.current_window();
     let open = app.session.view_context.descriptors();
     let recent = app.session.view_context.recent();
-    let eligible = |view: &&solidcraft_engine::ViewDescriptor| {
+    let eligible = |view: &&orbe_engine::ViewDescriptor| {
         view.kind == kind && (kind != ViewKind::Sheet || crate::sheet_views::resolve(app, view.subject.as_deref()).is_ok())
     };
     let candidate = recent
@@ -265,13 +265,13 @@ fn focus_workspace(app: &mut crate::SolveApp, workspace: &str) -> Result<(), Str
     let reply = app.run("tab.view.open", serde_json::json!({"kind":kind.key(), "subject":subject, "reuse":false, "window":origin}))?;
     let id = reply.get("id").and_then(serde_json::Value::as_u64).unwrap_or_else(|| app.docs.views.active().id);
     if !app.docs.views.get(id).is_some_and(|view| view.kind == kind) {
-        return Err(solidcraft_ui_text::tr("workspace_focus.view_unavailable").into());
+        return Err(orbe_ui_text::tr("workspace_focus.view_unavailable").into());
     }
     if was_tiled && !app.docs.views.tiles().is_some_and(|tiles| tiles.contains(id)) {
         crate::documents::change_views(app, |views| {
             views.activate(previous);
             if !views.fill_empty(0, id) {
-                views.show_beside(id, solidcraft_views::Edge::Right);
+                views.show_beside(id, orbe_views::Edge::Right);
             }
             views.activate(id);
         });
@@ -310,7 +310,7 @@ const fn tab_style(name: &'static str, ramp: AccentRamp, icon_accent: Option<&'s
 /// these names): at startup, before any theme file is read, and in every test context. Calling
 /// it again does nothing.
 pub fn install_tabs() {
-    solidcraft_theme::install_tabs(TAB_ACCENTS);
+    orbe_theme::install_tabs(TAB_ACCENTS);
 }
 
 /// The selection colours of `tab` in `t` ([`TAB_ACCENTS`]).
@@ -379,7 +379,7 @@ pub const CONSTRAINT_GALLERY: &[&str] = &[
 /// other constraint the user pins, since every constraint has a small `c_` icon in the same style.
 pub fn constraint_cell(id: &str) -> bool {
     CONSTRAINT_GALLERY.contains(&id)
-        || (id.starts_with("sketch.constraint.") && solidcraft_engine::find_command(id).is_some_and(|c| c.icon.starts_with("c_")))
+        || (id.starts_with("sketch.constraint.") && orbe_engine::find_command(id).is_some_and(|c| c.icon.starts_with("c_")))
 }
 
 pub struct CommandGroup {
@@ -1087,7 +1087,7 @@ pub(crate) fn layout_for<'a>(tab: &str, panel: &str, specs: &[&'a CommandSpec], 
 /// unknown command ids follow the old panel's default destination.
 pub fn legacy_destination(tab: &str, panel: &str, id: &str) -> Option<(&'static str, &'static str)> {
     legacy_panel(tab, panel)?;
-    solidcraft_engine::find_command(id).and_then(destination).or_else(|| legacy_panel(tab, panel))
+    orbe_engine::find_command(id).and_then(destination).or_else(|| legacy_panel(tab, panel))
 }
 
 pub fn legacy_panel(tab: &str, panel: &str) -> Option<(&'static str, &'static str)> {
@@ -1131,8 +1131,8 @@ pub fn feature_icon(k: &FeatureKind) -> Option<&'static str> {
 
 /// Selected geometry identifies the active body; without a body selection use the last body
 /// of the active component, matching feature dialogs.
-fn active_body<'a>(app: &'a crate::SolveApp, state: &'a solidcraft_engine::doc::ModelState) -> Option<&'a str> {
-    use solidcraft_engine::Sel;
+fn active_body<'a>(app: &'a crate::SolveApp, state: &'a orbe_engine::doc::ModelState) -> Option<&'a str> {
+    use orbe_engine::Sel;
     let selected = app.session.selection.iter().find_map(|s| match s {
         Sel::Body { name } => Some(name.as_str()),
         Sel::Face { body, .. } | Sel::Edge { body, .. } => Some(body.as_str()),
@@ -1249,7 +1249,7 @@ fn home_tab(app: &crate::SolveApp) -> &'static str {
 pub fn starts_a_sketch(app: &crate::SolveApp, id: &str) -> bool {
     app.preferences.sketch_tab_always
         && focused_sketch(app).is_none()
-        && solidcraft_engine::find_command(id)
+        && orbe_engine::find_command(id)
             .and_then(destination)
             .is_some_and(|(tab, panel)| tab == "SKETCH" && matches!(panel, "CREATE" | "REFERENCE"))
 }
@@ -1328,7 +1328,7 @@ pub fn select_command_tab(app: &mut crate::SolveApp, id: &str) {
 /// The tab to switch to so the ribbon shows command `id`, or `None` to stay: the current tab
 /// already lists it, or its home tab can't be shown.
 pub fn command_tab(app: &crate::SolveApp, id: &str) -> Option<&'static str> {
-    let c = solidcraft_engine::find_command(id)?;
+    let c = orbe_engine::find_command(id)?;
     // Keep the tab a toolbar click came from when it already lists this shared command.
     if crate::toolbar_custom::panel_lists_for(app, &app.ui.tab).iter().any(|(_, cmds, _)| cmds.iter().any(|c| c.id == id)) {
         return None;
@@ -1371,7 +1371,7 @@ pub fn legacy_buttons(tab: &str, panel: &str) -> Vec<&'static str> {
         _ => (&[], 2, tab),
     };
     let mut out = ids.to_vec();
-    for c in solidcraft_engine::command_specs().into_iter().filter(|c| c.tab == source && c.panel == panel) {
+    for c in orbe_engine::command_specs().into_iter().filter(|c| c.tab == source && c.panel == panel) {
         if !out.contains(&c.id) {
             out.push(c.id);
         }
@@ -1388,7 +1388,7 @@ mod tests {
     /// Every Construct command appears once, under its entity heading, including filtered menus.
     #[test]
     fn construct_groups_keep_every_command_in_planes_axes_points_order() {
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         let (commands, _) = layout("MODEL", "CONSTRUCT", &specs).unwrap();
         let grouped = grouped_commands("MODEL", "CONSTRUCT", &commands);
         assert_eq!(grouped.iter().filter_map(|(h, _)| *h).collect::<Vec<_>>(), ["ui.construct_planes", "ui.construct_axes", "ui.construct_points"]);
@@ -1490,7 +1490,7 @@ mod tests {
         h.step(&json!({"click":{"handle":"tab:DRAWING PARTS"}})).unwrap();
         assert!(crate::scenario::handle_at("button:assembly.bom").is_none(), "BOM stays in the Assembly list");
         assert!(
-            layout("DRAWING PARTS", "ASSEMBLY", &solidcraft_engine::command_specs())
+            layout("DRAWING PARTS", "ASSEMBLY", &orbe_engine::command_specs())
                 .is_some_and(|(commands, _)| commands.iter().any(|command| command.id == "assembly.bom"))
         );
         assert_eq!(h.app.ui.tab, "DRAWING PARTS");
@@ -1504,7 +1504,7 @@ mod tests {
     #[test]
     fn drawing_ribbon_has_the_designed_views_and_planned_commands_do_not_run() {
         let mut h = crate::scenario::Harness::new();
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         let (views, count) = layout("DRAWING LAYOUT", "VIEWS", &specs).unwrap();
         let buttons = crate::toolbar_custom::buttons(&h.app, "DRAWING LAYOUT", "VIEWS", &views, count);
         assert_eq!(
@@ -1625,7 +1625,7 @@ mod tests {
 
     #[test]
     fn modify_groups_order_commands_and_keep_unlisted_commands_at_the_end() {
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         let (commands, _) = layout("MODEL", "MODIFY", &specs).unwrap();
         let grouped = grouped_commands("MODEL", "MODIFY", &commands);
         assert_eq!(grouped.iter().filter_map(|(h, _)| *h).collect::<Vec<_>>(), ["Edges", "Faces", "Bodies", "Specialise"]);
@@ -1659,7 +1659,7 @@ mod tests {
     /// is in the section's menu, after the four promoted commands, so no one's default ribbon changes.
     #[test]
     fn constrain_joins_the_joints_menu_without_changing_its_buttons() {
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         let (commands, count) = layout("ASSEMBLE", "JOINTS", &specs).unwrap();
         let ids: Vec<&str> = commands.iter().map(|c| c.id).collect();
         assert_eq!(ids.get(..count), Some(&["joint.create", "joint.as_built", "joint.origin", "joint.rigid_group"][..]), "{ids:?}");
@@ -1668,7 +1668,7 @@ mod tests {
 
     #[test]
     fn promoted_long_labels_have_compact_ribbon_names() {
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         let english: std::collections::BTreeMap<String, String> =
             serde_json::from_str(include_str!(concat!(env!("OUT_DIR"), "/locales/en.json"))).unwrap();
         for section in SECTIONS {
@@ -1684,12 +1684,12 @@ mod tests {
             }
         }
         for (id, label) in RIBBON_LABELS {
-            assert!(solidcraft_engine::find_command(id).is_some(), "unknown command {id}");
+            assert!(orbe_engine::find_command(id).is_some(), "unknown command {id}");
             assert!(label.chars().count() <= 13, "{id}: {label}");
             assert!(english.values().any(|value| value == label), "untranslated ribbon label {label}");
         }
-        assert_eq!(ribbon_button_label(solidcraft_engine::find_command("sketch.create").unwrap()), "New Sketch");
-        assert_eq!(solidcraft_engine::find_command("sketch.create").unwrap().label, "Create Sketch");
+        assert_eq!(ribbon_button_label(orbe_engine::find_command("sketch.create").unwrap()), "New Sketch");
+        assert_eq!(orbe_engine::find_command("sketch.create").unwrap().label, "Create Sketch");
         let construction = crate::sketch_families::family("sketch.construction_line").unwrap();
         assert_eq!(ribbon_family_label(construction), "X-Lines");
         assert_eq!(construction.label, "Construction Line");
@@ -1697,7 +1697,7 @@ mod tests {
 
     #[test]
     fn every_placed_command_is_reachable_and_every_layout_id_exists() {
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         let lists: Vec<_> = SECTIONS.iter().map(|s| (s, layout(s.tab, s.panel, &specs).unwrap())).collect();
         for c in specs.iter().filter(|c| !c.tab.is_empty() && !c.tab.starts_with("RENDER")) {
             assert!(lists.iter().any(|(_, (cmds, _))| cmds.iter().any(|x| x.id == c.id)), "lost toolbar command {} ({}/{})", c.id, c.tab, c.panel);
@@ -1719,7 +1719,7 @@ mod tests {
 
     #[test]
     fn model_defaults_and_shared_commands_follow_the_map() {
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         for (panel, expected) in [
             ("SKETCH", vec!["sketch.create"]),
             ("CREATE", vec!["solid.extrude", "solid.revolve", "solid.hole"]),
@@ -1749,10 +1749,10 @@ mod tests {
     /// inventory prints the placement a spec declares (#133).
     #[test]
     fn no_command_is_advertised_at_a_tab_the_ribbon_removed() {
-        for c in solidcraft_engine::command_specs() {
+        for c in orbe_engine::command_specs() {
             assert!(!matches!(c.tab, "MESH" | "UTILITIES"), "{} declares the removed {} tab", c.id, c.tab);
         }
-        let spec = solidcraft_engine::find_command("file.save_mesh").expect("file.save_mesh is registered");
+        let spec = orbe_engine::find_command("file.save_mesh").expect("file.save_mesh is registered");
         assert_eq!((spec.tab, spec.panel), ("INSERT", "FILES"), "Save As Mesh declares the panel that shows it");
         assert_eq!(destination(spec), Some(("INSERT", "FILES")));
     }
@@ -1793,7 +1793,7 @@ mod tests {
         h.app.run("sheet.flange", json!({"name":"Sheet", "body_name":"Sheet"})).unwrap();
         assert_eq!(h.app.ui.tab, "SHEET METAL");
         assert!(visible_tabs(&h.app).contains(&"SHEET METAL"));
-        let path = h.dir.join("sheet.solidcraft");
+        let path = h.dir.join("sheet.orbe");
         h.app.run("file.save", json!({"path":path})).unwrap();
         h.app.ui.tab = "INSPECT".into();
         h.app.run("doc.open", json!({"path":path})).unwrap();
@@ -1815,7 +1815,7 @@ mod tests {
     /// Rotate Member sits in Weldments' MODIFY panel, after CREATE, as a button of its own.
     #[test]
     fn weldments_modify_panel_lists_rotate_member() {
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         let (modify, n) = layout("WELDMENTS", "MODIFY", &specs).unwrap();
         assert_eq!(modify.iter().take(n).map(|c| c.id).collect::<Vec<_>>(), ["frame.rotate_member"]);
         let at = |p: &str| panels("WELDMENTS").iter().position(|q| *q == p);
@@ -1827,7 +1827,7 @@ mod tests {
     /// a sheet body, but keeps the ordinary tab look.
     #[test]
     fn weldments_tab_holds_frame_member_and_follows_a_member_body() {
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         assert_eq!(panels("WELDMENTS"), ["SKETCH", "CREATE", "MODIFY", "CONFIGURE"]);
         let (create, n) = layout("WELDMENTS", "CREATE", &specs).unwrap();
         assert_eq!(create.iter().take(n).map(|c| c.id).collect::<Vec<_>>(), ["frame.member", "frame.end_cap", "frame.plate", "frame.gusset"]);
@@ -1899,7 +1899,7 @@ mod tests {
         assert!(h.call("ui.prefs", json!({"hidden_toolbar_tabs": ["SKETCH"]}))["error"].is_string(), "only choosable tabs");
         assert!(h.call("ui.prefs", json!({"hidden_toolbar_tabs": ["VIEW", "VIEW"]}))["error"].is_string(), "each once");
         assert!(h.call("ui.prefs", json!({"hidden_toolbar_tabs": choosable_tabs().collect::<Vec<_>>()}))["error"].is_null());
-        let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&h.app.prefs());
         assert!(visible_tabs(&other).is_empty());
 
@@ -1959,7 +1959,7 @@ mod tests {
         assert_eq!(h.app.preferences.hidden_toolbar_tabs, ["SHEET METAL"]);
         assert!(crate::scenario::handle_at("tab:SHEET METAL").is_none());
         assert!(visible_tabs(&h.app).contains(&"WELDMENTS"));
-        let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&h.app.prefs());
         assert!(!visible_tabs(&other).contains(&"SHEET METAL"));
 
@@ -1973,7 +1973,7 @@ mod tests {
         assert!(!visible_tabs(&h.app).contains(&"SHEET METAL"));
         assert!(crate::scenario::handle_at("tab:SHEET METAL").is_none());
         assert_eq!(h.app.preferences.hidden_toolbar_tabs, ["SHEET METAL"], "features do not change the saved choice");
-        let path = h.dir.join("hidden-sheet.solidcraft");
+        let path = h.dir.join("hidden-sheet.orbe");
         h.app.run("file.save", json!({"path":path})).unwrap();
         other.run("doc.open", json!({"path":path})).unwrap();
         assert!(!visible_tabs(&other).contains(&"SHEET METAL"), "opening a sheet design respects the saved hiding choice");
@@ -2021,7 +2021,7 @@ mod tests {
     /// fresh document reaches Sheet Metal (to flange a sketch or convert a solid) by its tab.
     #[test]
     fn parameters_and_configurations_are_on_model_and_sheet_metal_and_the_sheet_tab_opens_fresh() {
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         for tab in ["MODEL", "SHEET METAL", "SKETCH", "MANAGE"] {
             let ids = panel_ids(tab, &specs);
             assert!(ids.contains(&"parameters.change"), "{tab}: Parameters");
@@ -2037,7 +2037,7 @@ mod tests {
         h.step(&json!({"click":{"handle":"tab:SHEET METAL"}})).unwrap();
         h.frames(2);
         assert_eq!(h.app.ui.tab, "SHEET METAL");
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         let (create, _) = layout("SHEET METAL", "CREATE", &specs).unwrap();
         assert!(create.iter().any(|c| c.id == "sheet.convert"), "Convert to Sheet Metal is in the Sheet Metal tab's Create panel");
         for id in ["sheet.flange", "parameters.change", "config.table"] {
@@ -2096,7 +2096,7 @@ mod tests {
     fn parameters_and_configurations_open_separately() {
         use serde_json::json;
         let mut h = crate::scenario::Harness::new();
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         let (commands, _) = layout("MANAGE", "CONFIGURATIONS", &specs).unwrap();
         assert!(commands.iter().any(|c| c.id == "config.configure"));
         h.step(&json!({"click":{"handle":"tab:MANAGE"}})).unwrap();
@@ -2129,7 +2129,7 @@ mod tests {
     /// Shared assembly, sheet and plastic commands remain reachable in their ribbon sections.
     #[test]
     fn ribbon_sections_keep_shared_commands_reachable() {
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         let ids = |tab, panel| layout(tab, panel, &specs).unwrap().0.iter().map(|c| c.id).collect::<Vec<_>>();
         let joints = ids("ASSEMBLE", "JOINTS");
         assert_eq!(joints.first().copied(), Some("joint.create"));
@@ -2176,15 +2176,15 @@ mod tests {
     #[test]
     fn insert_design_is_on_the_assemble_panel_and_inserts_a_saved_part() {
         use serde_json::json;
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         assert!(layout("ASSEMBLE", "COMPONENTS", &specs).unwrap().0.iter().any(|c| c.id == "component.insert_design"));
         let mut h = crate::scenario::Harness::new();
-        let part = h.dir.join("part1.solidcraft");
-        let mut s = solidcraft_engine::Session::default();
+        let part = h.dir.join("part1.orbe");
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
         s.execute("file.save", &json!({"path": part})).unwrap();
         s.execute("file.export", &json!({"path": h.dir.join("part2.step")})).unwrap();
-        h.step(&json!({"choose_file": "part1.solidcraft"})).unwrap();
+        h.step(&json!({"choose_file": "part1.orbe"})).unwrap();
         h.step(&json!({"start": "component.insert_design"})).unwrap();
         // The file pick and the insert finish on later frames; wait for them like the STEP case below
         // instead of assuming three frames is enough on a loaded machine.
@@ -2346,7 +2346,7 @@ mod tests {
     fn view_icon_colours_hold_graphic_contrast_and_accent_tabs_exist() {
         for (dark, panel) in [(false, Tokens::light().panel), (true, Tokens::dark().panel)] {
             for kind in ["Model", "Sheet", "Render", "Animation", "other"] {
-                let ratio = solidcraft_theme::contrast_ratio(view_icon_colour(kind, dark), panel);
+                let ratio = orbe_theme::contrast_ratio(view_icon_colour(kind, dark), panel);
                 assert!(ratio >= 3.0, "{kind} dark={dark}: {ratio:.2}:1");
             }
         }
@@ -2382,7 +2382,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn workspace_switcher_prefers_local_mru_then_foreign_mru_then_opens_a_view() {
-        use solidcraft_views::ViewKind;
+        use orbe_views::ViewKind;
         let mut app = crate::SolveApp::new(Default::default(), Default::default());
         let model = app.docs.views.active().id;
         let local = crate::documents::view_open(&mut app, ViewKind::Render, None, false);
@@ -2413,7 +2413,7 @@ mod tests {
 
     #[test]
     fn workspace_switcher_opens_a_missing_kind_beside_the_existing_layout() {
-        use solidcraft_views::{Preset, ViewKind};
+        use orbe_views::{Preset, ViewKind};
         let mut app = crate::SolveApp::new(Default::default(), Default::default());
         crate::documents::view_layout(&mut app, Preset::SideBySide);
         let before = app.docs.views.tiles().unwrap().views();
@@ -2426,13 +2426,13 @@ mod tests {
 
     #[test]
     fn sheet_focus_selects_its_exact_receiver_and_keeps_drawing_open_on_return_to_model() {
-        use solidcraft_views::ViewKind;
+        use orbe_views::ViewKind;
         let mut app = crate::SolveApp::new(Default::default(), Default::default());
         let model = app.docs.views.active().id;
         app.run("solid.box", json!({"length":40,"width":30,"height":5})).unwrap();
         let drawing = app.run("drawing.create", json!({})).unwrap();
         let drawing_id = app.session.open_drawing.unwrap();
-        let sheet = solidcraft_engine::doc::ids::decode(drawing["sheets"][0]["id"].as_str().unwrap()).unwrap();
+        let sheet = orbe_engine::doc::ids::decode(drawing["sheets"][0]["id"].as_str().unwrap()).unwrap();
         let camera = app.cam;
         enter(&mut app, "drawing").unwrap();
         assert_eq!(app.docs.views.active().kind, ViewKind::Sheet);
@@ -2451,7 +2451,7 @@ mod tests {
     fn a_hover_and_passive_paint_never_change_workspace_focus_history() {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
-        crate::documents::view_layout(&mut h.app, solidcraft_views::Preset::SideBySide);
+        crate::documents::view_layout(&mut h.app, orbe_views::Preset::SideBySide);
         h.frames(2);
         let focused = h.app.session.view_context.focused();
         let recent = h.app.session.view_context.recent().to_vec();
@@ -2482,7 +2482,7 @@ mod tests {
     fn a_canvas_press_and_strip_activation_project_focus_without_finishing_the_sketch() {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
-        crate::documents::view_layout(&mut h.app, solidcraft_views::Preset::SideBySide);
+        crate::documents::view_layout(&mut h.app, orbe_views::Preset::SideBySide);
         let owner = h.app.docs.views.active().id;
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
         let sketch = h.app.session.active_sketch;
@@ -2501,7 +2501,7 @@ mod tests {
 
     #[test]
     fn switching_to_a_hidden_existing_view_keeps_other_cells_in_place() {
-        use solidcraft_views::{Preset, Rect, ViewKind};
+        use orbe_views::{Preset, Rect, ViewKind};
         let mut app = crate::SolveApp::new(Default::default(), Default::default());
         crate::documents::view_layout(&mut app, Preset::SideBySide);
         let model = app.docs.views.active().id;
@@ -2523,13 +2523,13 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_scoped_sheet_window_restores_outer_ribbon_history_receiver_and_focus_order() {
-        use solidcraft_views::ViewKind;
+        use orbe_views::ViewKind;
         let mut app = crate::SolveApp::new(Default::default(), Default::default());
         let model = app.docs.views.active().id;
         app.run("solid.box", json!({"length":40,"width":30,"height":5})).unwrap();
         let drawing = app.run("drawing.create", json!({})).unwrap();
         let drawing_id = app.session.open_drawing.unwrap();
-        let sheet = solidcraft_engine::doc::ids::decode(drawing["sheets"][0]["id"].as_str().unwrap()).unwrap();
+        let sheet = orbe_engine::doc::ids::decode(drawing["sheets"][0]["id"].as_str().unwrap()).unwrap();
         let page = crate::documents::view_open(&mut app, ViewKind::Sheet, Some(crate::sheet_views::subject(drawing_id, sheet)), false);
         app.run("tab.view.move_to_window", json!({"view":page})).unwrap();
         let window = app.docs.views.window_of(page).unwrap();
@@ -2568,7 +2568,7 @@ mod tests {
         h.frames(4);
         assert!(!crate::drawing_workspace::active(&h.app), "the Model tab shows the model");
         let view =
-            crate::documents::view_open(&mut h.app, solidcraft_views::ViewKind::Sheet, Some(crate::sheet_views::subject(drawing, sheet)), true);
+            crate::documents::view_open(&mut h.app, orbe_views::ViewKind::Sheet, Some(crate::sheet_views::subject(drawing, sheet)), true);
         h.frames(4);
         assert_eq!(h.app.docs.views.active().id, view);
         assert!(crate::drawing_workspace::active(&h.app), "the active Sheet tab shows its sheet");
@@ -2600,9 +2600,9 @@ mod tests {
         let drawing = h.app.session.drawing("drawing.inspect").unwrap();
         let (drawing, sheet) = (drawing.id, drawing.sheets[0].id);
         let note = h.app.run("drawing.note.add", json!({"anchor":{"sheet":"Sheet 1"},"at":[50,50],"content":"Undo this note"})).unwrap();
-        let note = solidcraft_engine::doc::ids::decode(note["note"].as_str().unwrap()).unwrap();
+        let note = orbe_engine::doc::ids::decode(note["note"].as_str().unwrap()).unwrap();
         let view =
-            crate::documents::view_open(&mut h.app, solidcraft_views::ViewKind::Sheet, Some(crate::sheet_views::subject(drawing, sheet)), false);
+            crate::documents::view_open(&mut h.app, orbe_views::ViewKind::Sheet, Some(crate::sheet_views::subject(drawing, sheet)), false);
         h.app.run("tab.view.move_to_window", json!({"view":view})).unwrap();
         let window = h.app.docs.views.window_of(view).unwrap();
         crate::documents::view_activate(&mut h.app, model);
@@ -2621,11 +2621,11 @@ mod tests {
         let reply = h.call(
             "engine.execute",
             json!({"command":"drawing.note.add","params":{
-                "anchor":{"sheet":solidcraft_engine::doc::ids::encode(sheet)},"at":[80,80],"content":"Focused child"
+                "anchor":{"sheet":orbe_engine::doc::ids::encode(sheet)},"at":[80,80],"content":"Focused child"
             }}),
         );
         assert_eq!(reply["ok"], true, "{reply}");
-        let added = solidcraft_engine::doc::ids::decode(reply["result"]["note"].as_str().unwrap()).unwrap();
+        let added = orbe_engine::doc::ids::decode(reply["result"]["note"].as_str().unwrap()).unwrap();
         assert!(h.app.session.doc.drawing(drawing).unwrap().on_sheet(sheet).notes.contains(&added));
     }
     #[test]
@@ -2650,7 +2650,7 @@ mod tests {
         let sheet = h.app.docs.views.active().id;
         crate::documents::focus_view(&mut h.app, owner);
         let other = crate::documents::view_duplicate(&mut h.app, owner).unwrap();
-        let render = crate::documents::view_open(&mut h.app, solidcraft_views::ViewKind::Render, None, false);
+        let render = crate::documents::view_open(&mut h.app, orbe_views::ViewKind::Render, None, false);
         crate::documents::focus_view(&mut h.app, owner);
         h.app.run("tab.view.beside", json!({"id":render,"edge":"right"})).unwrap();
         h.app.run("sketch.create", json!({"plane":"XY","view":owner})).unwrap();

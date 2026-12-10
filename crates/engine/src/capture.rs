@@ -8,7 +8,7 @@
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
-use solidcraft_viewport::{Camera, Rgb, Scene};
+use orbe_viewport::{Camera, Rgb, Scene};
 
 /// A picture: straight RGBA, rows top to bottom, and the renderer that drew it (`gpu`,
 /// `gpu-software` or `cpu`).
@@ -24,7 +24,7 @@ pub struct Png {
 }
 
 /// What a reply says when the CPU rasterizer drew the picture.
-pub const CPU_WARNING: &str = "drawn by the CPU rasterizer (no GPU adapter qualified, or SOLIDCRAFT_GPU=cpu): surface analysis colours, highlights and legends are not drawn; `solidcraft-cli gpu` lists the adapters";
+pub const CPU_WARNING: &str = "drawn by the CPU rasterizer (no GPU adapter qualified, or ORBE_GPU=cpu): surface analysis colours, highlights and legends are not drawn; `orbe-cli gpu` lists the adapters";
 
 /// The warning that goes with a picture drawn by `renderer`, if any.
 pub fn warning(renderer: &str) -> Option<&'static str> {
@@ -172,12 +172,12 @@ pub fn rgba_with(renderer: Option<&Renderer>, scene: &Scene, cam: &Camera, width
 /// [`png`] with `renderer` instead of the installed one.
 pub fn png_with(renderer: Option<&Renderer>, scene: &Scene, cam: &Camera, width: u32, height: u32) -> Result<Png, String> {
     let Picture { rgba, renderer } = rgba_with(renderer, scene, cam, width, height)?;
-    let bytes = solidcraft_viewport::png(width as usize, height as usize, rgba).ok_or_else(|| "PNG encoding failed".to_string())?;
+    let bytes = orbe_viewport::png(width as usize, height as usize, rgba).ok_or_else(|| "PNG encoding failed".to_string())?;
     Ok(Png { bytes, renderer })
 }
 
 /// [`rgba_with`] on a transparent background: `scene` drawn over black and over white, each
-/// pixel's alpha recovered from the difference ([`solidcraft_viewport::unblend`]). Straight RGBA:
+/// pixel's alpha recovered from the difference ([`orbe_viewport::unblend`]). Straight RGBA:
 /// alpha 0 where nothing is drawn, 255 on an opaque body, in between on anti-aliased edges,
 /// see-through bodies and faded lines. Any renderer, at the cost of two drawings.
 /// `scene.background` is put back as it was, also on an error.
@@ -186,7 +186,7 @@ pub fn rgba_transparent_with(renderer: Option<&Renderer>, scene: &mut Scene, cam
     let drawn = over_black_and_white(renderer, scene, cam, width, height);
     scene.background = keep;
     let (over_black, mut over_white) = drawn?;
-    solidcraft_viewport::unblend(&mut over_white.rgba, &over_black.rgba);
+    orbe_viewport::unblend(&mut over_white.rgba, &over_black.rgba);
     Ok(over_white)
 }
 
@@ -204,7 +204,7 @@ fn over_black_and_white(renderer: Option<&Renderer>, scene: &mut Scene, cam: &Ca
 /// [`rgba_transparent_with`] by the installed renderer, as PNG.
 pub fn png_transparent(scene: &mut Scene, cam: &Camera, width: u32, height: u32) -> Result<Png, String> {
     let Picture { rgba, renderer } = rgba_transparent_with(installed().as_deref(), scene, cam, width, height)?;
-    let bytes = solidcraft_viewport::png(width as usize, height as usize, rgba).ok_or_else(|| "PNG encoding failed".to_string())?;
+    let bytes = orbe_viewport::png(width as usize, height as usize, rgba).ok_or_else(|| "PNG encoding failed".to_string())?;
     Ok(Png { bytes, renderer })
 }
 

@@ -11,10 +11,10 @@
 //! Input is hostile: every constructor checks finiteness and sizes and returns
 //! [`SplineError`] instead of panicking; no function here indexes with an unchecked number.
 
-pub use solidcore_tess::eval::basis::{Side, basis_derivatives, binomial, local_basis, local_basis_array};
+pub use orbecore_tess::eval::basis::{Side, basis_derivatives, binomial, local_basis, local_basis_array};
 use std::ops::{Add, AddAssign, Mul, Sub};
 
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 mod curve;
 mod interval;
@@ -25,7 +25,7 @@ pub use curve::{CurvePiece, NurbsCurve};
 /// (`Brep::validate`), so every spline a record may hold can be evaluated. A G4 blend is of
 /// degree 9 (five conditions at each end). A [`NurbsCurve`] has the same bound, which bounds
 /// the work a hostile curve can ask for.
-pub const MAX_SPLINE_DEGREE: usize = solidcore_record::brep::MAX_SPLINE_DEGREE;
+pub const MAX_SPLINE_DEGREE: usize = orbecore_record::brep::MAX_SPLINE_DEGREE;
 /// Most knots accepted in one knot vector.
 pub const MAX_KNOTS: usize = 1 << 14;
 /// Most control points accepted in one tensor surface.
@@ -744,7 +744,7 @@ pub(crate) mod tests {
     #[test]
     fn a_segment_is_the_same_curve_on_its_interval() {
         use crate::brep::eval::CurveEval;
-        use solidcore_record::brep::Curve;
+        use orbecore_record::brep::Curve;
         let p = 3;
         let mut rng = Lcg(11);
         let ctrl: Vec<HPoint> = (0..KNOTS.len() - p - 1)
@@ -961,8 +961,8 @@ impl<const N: usize> CurveN<N> {
         // N · P = Q, dense with partial pivoting (the matrix is banded; m is small here).
         let mut a = vec![vec![0.0f64; m]; m];
         for (row, &t) in a.iter_mut().zip(params) {
-            let span = solidcore_tess::eval::span_of(&knots, degree, m, t);
-            let Some(b) = solidcore_tess::eval::basis_ders(&knots, span, degree, t) else { return invalid("basis") };
+            let span = orbecore_tess::eval::span_of(&knots, degree, m, t);
+            let Some(b) = orbecore_tess::eval::basis_ders(&knots, span, degree, t) else { return invalid("basis") };
             for (x, n) in row.iter_mut().skip(span - degree).zip(&b[0][..=degree]) {
                 *x = *n;
             }
@@ -1011,8 +1011,8 @@ impl<const N: usize> CurveN<N> {
             return None;
         }
         let t = t.clamp(*self.knots.get(p)?, *self.knots.get(n)?);
-        let span = solidcore_tess::eval::span_of(&self.knots, p, n, t);
-        let b = solidcore_tess::eval::basis_ders(&self.knots, span, p, t)?;
+        let span = orbecore_tess::eval::span_of(&self.knots, p, n, t);
+        let b = orbecore_tess::eval::basis_ders(&self.knots, span, p, t)?;
         let (mut x, mut dx) = ([0.0; N], [0.0; N]);
         let ctrl = self.ctrl.get(span - p..=span)?;
         for ((c, n), dn) in ctrl.iter().zip(&b[0]).zip(&b[1]) {
@@ -1147,7 +1147,7 @@ mod curve_n_tests {
 
     #[test]
     fn cubic_nurbs_matches_the_geom_surface() {
-        // Cross-check the plan evaluator (the kernel's, solidcore::eval::plan) against `bspline::NurbsSurface::eval` on a weighted patch.
+        // Cross-check the plan evaluator (the kernel's, orbecore::eval::plan) against `bspline::NurbsSurface::eval` on a weighted patch.
         let knots = [vec![0.0, 0.0, 0.0, 0.0, 0.4, 1.0, 1.0, 1.0, 1.0], vec![0.0, 0.0, 0.0, 1.0, 2.0, 2.0, 2.0]];
         let (nu, nv) = (5, 4);
         let mut pts = Vec::new();

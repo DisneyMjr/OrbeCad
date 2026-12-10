@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcraft_panel_layout::*;
+use orbe_panel_layout::*;
 
 use super::host::{ContentSlot, LocalScope, Motion, NativeHostAdapter, PanelContext, PanelHost, PanelLocalServices, PanelPresentation};
 use super::interaction::{HostProposalSnapshot, PreparedHostLayout, prepare_host_layout_with_snapshot};

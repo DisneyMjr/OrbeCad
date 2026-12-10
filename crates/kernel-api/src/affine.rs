@@ -2,9 +2,9 @@
 //! images of x, y and z, row 3 the translation, `p' = p·A + t`), points, axes and lines carried
 //! through them, how far points and boxes reach along a direction, parallelograms on a plane,
 //! and the planar angle and curve helpers placement reads. Every value is plain numbers or the
-//! record's (`solidcore_record`), so the application holds no kernel type.
+//! record's (`orbecore_record`), so the application holds no kernel type.
 
-use solidcore_record::{Loop2, Seg2, Vec2};
+use orbecore_record::{Loop2, Seg2, Vec2};
 
 use crate::Backend;
 

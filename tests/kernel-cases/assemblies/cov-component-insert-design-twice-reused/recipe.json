@@ -3,13 +3,13 @@
   {
    "command": "component.insert_design",
    "params": {
-    "path": "$CASE/plate.solidcraft"
+    "path": "$CASE/plate.orbe"
    }
   },
   {
    "command": "component.insert_design",
    "params": {
-    "path": "$CASE/plate.solidcraft",
+    "path": "$CASE/plate.orbe",
     "reuse": true,
     "translate": [
      0,

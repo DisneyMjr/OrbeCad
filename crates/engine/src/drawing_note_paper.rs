@@ -9,13 +9,13 @@
 //! the view's centre; one on a sheet sits from the sheet's corner. A view's label is set the same way,
 //! without a leader ([`label_group`]).
 
-use solidcore_record::Vec2;
-use solidcraft_doc::drawing::note::Note;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::cell::HAlign;
-use solidcraft_geom::paper::annotate::{LANDING_PER_LINE_WIDTH, Leader};
-use solidcraft_geom::paper::{Group, Item, ObjectKind};
-use solidcraft_sketch::{PaperFonts, TextAlign, TextStyle};
+use orbecore_record::Vec2;
+use orbe_doc::drawing::note::Note;
+use orbe_geom::Aabb2;
+use orbe_geom::cell::HAlign;
+use orbe_geom::paper::annotate::{LANDING_PER_LINE_WIDTH, Leader};
+use orbe_geom::paper::{Group, Item, ObjectKind};
+use orbe_sketch::{PaperFonts, TextAlign, TextStyle};
 
 use crate::drawing_dimension_paper::{ARROW, GAP_MM, Layout, OnPaper, TEXT_MM, Text, placed};
 

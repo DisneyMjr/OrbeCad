@@ -161,7 +161,7 @@ fn spheres_apart_join_as_two_lumps() {
 }
 
 fn certified_lump_witness() -> Body {
-    use solidcore_record::{Loop2, Plane, Region2, Vec2};
+    use orbecore_record::{Loop2, Plane, Region2, Vec2};
     // The current trimmed lower prism: a rectangular tool with a circular stop
     // removed. Its cap footprint differs materially from the original sketch.
     let region = Region2 {
@@ -176,8 +176,8 @@ fn certified_lump_witness() -> Body {
     let inputs = [&named, &unknown, &lower];
     let sources: Vec<Option<FaceSource>> =
         inputs.iter().flat_map(|b| b.face_sources().map_or_else(|| vec![None; b.face_count()], |s| s.to_vec())).collect();
-    let records: Vec<&solidcore_record::brep::Brep> = inputs.iter().map(|b| b.record()).collect();
-    let part = solidcore_record::brep::part::compound(&records).unwrap();
+    let records: Vec<&orbecore_record::brep::Brep> = inputs.iter().map(|b| b.record()).collect();
+    let part = orbecore_record::brep::part::compound(&records).unwrap();
     let body = Body::from_record(part.brep).unwrap();
     let table = part.faces.iter().map(|f| sources.get(*f as usize).cloned().flatten()).collect();
     body.with_face_sources(Some(std::sync::Arc::new(table)))
@@ -249,7 +249,7 @@ fn grouping_lumps_does_not_infer_absent_or_misaligned_sources() {
 /// It must still come out outward, or a Cut with it removes the wrong side (#559).
 #[test]
 fn a_long_thin_cylinder_comes_out_outward() {
-    use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
+    use orbecore_record::{Loop2, Plane, Region2, Vec2, Vec3};
     let plane = Plane::from_normal(Vec3::new(0., 24., 30.), Vec3::Z).unwrap();
     for (lo, seam) in [(-181.0, 0.613), (-100.0, 0.613), (-10.0, 0.613), (-181.0, 0.0)] {
         let disc = Region2 { outer: Loop2::circle_from(Vec2::ZERO, 0.5, seam), holes: vec![] };
@@ -305,7 +305,7 @@ fn points_classify_exactly_against_the_body() {
 #[test]
 fn points_just_inside_a_cylinder_wall_are_inside_at_any_seam() {
     use crate::{PointClass::Inside, build::extrude};
-    use solidcore_record::{Loop2, Plane, Region2, Vec2};
+    use orbecore_record::{Loop2, Plane, Region2, Vec2};
     for seam in [0.0_f64, 10.0, 20.0, 35.13, 45.0, 60.0, 90.0, 130.0] {
         let region = Region2 { outer: Loop2::circle_from(Vec2::ZERO, 10.0, seam.to_radians()), holes: vec![] };
         let body = extrude(&Plane::XY, &[region], 0.0, 20.0).unwrap().pop().unwrap();
@@ -335,8 +335,8 @@ fn points_classify_against_a_mesh_body() {
 }
 
 #[test]
-fn point_lies_on_face_answers_through_solidcore() {
-    // The query itself is tested in solidcore-ops (`tests/measure.rs`); this is the wrapper.
+fn point_lies_on_face_answers_through_orbecore() {
+    // The query itself is tested in orbecore-ops (`tests/measure.rs`); this is the wrapper.
     let body = cube(10.0);
     let found = (0..body.record().faces.len()).filter_map(|f| body.point_lies_on_face(f, Vec3::new(10.0, 3.0, -4.0), 1e-6).ok().flatten()).count();
     assert_eq!(found, 1);
@@ -344,8 +344,8 @@ fn point_lies_on_face_answers_through_solidcore() {
 }
 
 #[test]
-fn face_normal_at_answers_through_solidcore() {
-    // The query itself is tested in solidcore-ops (`measure.rs`); this is the wrapper. On the
+fn face_normal_at_answers_through_orbecore() {
+    // The query itself is tested in orbecore-ops (`measure.rs`); this is the wrapper. On the
     // cube's x = +10 face the normal points out of the material, along +X.
     let body = cube(10.0);
     let on = Vec3::new(10.0, 3.0, -4.0);
@@ -363,8 +363,8 @@ fn face_normal_at_answers_through_solidcore() {
 /// 0) and z, meets that rim where 5 sin t = 3: at asin 0.6 and pi less it, away from the rim's
 /// vertex. A whole ball's faces have no rim, and a mesh body has no exact form.
 #[test]
-fn outline_cuts_answer_through_solidcore() {
-    // The query itself is tested in solidcore-ops (`tests/measure.rs`); this is the wrapper.
+fn outline_cuts_answer_through_orbecore() {
+    // The query itself is tested in orbecore-ops (`tests/measure.rs`); this is the wrapper.
     use std::f64::consts::{PI, TAU};
     let above = box_solid(Vec3::new(-10.0, -10.0, 3.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
     let cut = boolean(&sphere(Vec3::ZERO, 5.0).unwrap(), &above, BoolOp::Cut).unwrap().unwrap();
@@ -385,11 +385,11 @@ fn outline_cuts_answer_through_solidcore() {
     assert!(mesh.outline_cuts(&[0], &contour, [0.0, TAU], Vec3::ZERO, normal).is_err());
 }
 
-/// solidcore-ops' calls on a body run with the kernel's fix set: by the time a body has its
-/// solidcore-ops form, the session has been told the fixes the modelling runs with.
+/// orbecore-ops' calls on a body run with the kernel's fix set: by the time a body has its
+/// orbecore-ops form, the session has been told the fixes the modelling runs with.
 #[test]
-fn a_bodys_solidcore_ops_form_runs_with_the_kernels_fixes() {
+fn a_bodys_orbecore_ops_form_runs_with_the_kernels_fixes() {
     let body = crate::build::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 2.0, 3.0)).unwrap();
     assert!(body.ops_body().is_some());
-    assert_eq!(solidcore_ops::session::fixes(), crate::smlib_trace::fixes());
+    assert_eq!(orbecore_ops::session::fixes(), crate::smlib_trace::fixes());
 }

@@ -8,7 +8,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
-use solidcraft_doc::drawing::symbol::Piece;
+use orbe_doc::drawing::symbol::Piece;
 
 /// A symbol, by its id.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,7 +17,7 @@ pub struct SymbolIdParam(pub u64);
 impl<'de> Deserialize<'de> for SymbolIdParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => solidcraft_doc::ids::decode(&s).map(SymbolIdParam).ok_or_else(|| D::Error::custom("must be a symbol's id")),
+            Value::String(s) => orbe_doc::ids::decode(&s).map(SymbolIdParam).ok_or_else(|| D::Error::custom("must be a symbol's id")),
             _ => Err(D::Error::custom("must be a symbol's id")),
         }
     }

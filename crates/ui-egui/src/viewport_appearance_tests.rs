@@ -1,12 +1,12 @@
 use super::build_scene;
 use crate::{Services, SolveApp};
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::{Session, doc, kernel};
+use orbecore_record::Vec3;
+use orbe_engine::{Session, doc, kernel};
 
 #[test]
 fn a_finished_sketch_on_a_face_draws_a_halo_under_its_own_curves_only() {
-    use solidcraft_theme::{ColorVision, Tokens};
+    use orbe_theme::{ColorVision, Tokens};
 
     let mut app = SolveApp::new(Session::default(), Services::default());
     app.run("solid.box", json!({"length":40,"width":30,"height":20})).unwrap();
@@ -15,16 +15,16 @@ fn a_finished_sketch_on_a_face_draws_a_halo_under_its_own_curves_only() {
     app.run("sketch.circle.center", json!({"center":[0,0],"radius":3})).unwrap();
     app.run("sketch.line", json!({"points":[[-4,0],[4,0]]})).unwrap();
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
-    let original_dark = solidcraft_theme::is_dark();
-    let original_vision = solidcraft_theme::vision();
+    let original_dark = orbe_theme::is_dark();
+    let original_vision = orbe_theme::vision();
     for finished in [false, true] {
         if finished {
             app.run("sketch.finish", json!({})).unwrap();
         }
         for dark in [false, true] {
             for vision in ColorVision::ALL {
-                solidcraft_theme::set_dark(dark);
-                solidcraft_theme::set_vision(vision);
+                orbe_theme::set_dark(dark);
+                orbe_theme::set_vision(vision);
                 let tokens = Tokens::get();
                 crate::prefs::set(&mut app, &json!({"sketch_halo": true})).unwrap();
                 let projection = super::projection(&app, rect);
@@ -74,8 +74,8 @@ fn a_finished_sketch_on_a_face_draws_a_halo_under_its_own_curves_only() {
             }
         }
     }
-    solidcraft_theme::set_dark(original_dark);
-    solidcraft_theme::set_vision(original_vision);
+    orbe_theme::set_dark(original_dark);
+    orbe_theme::set_vision(original_vision);
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn placed_step_body_uses_imported_opacity_until_a_design_look_overrides_it() {
     app.ui.ground_shadow = false;
     app.set_origin_shown(false);
     let placed = app.session.world_state().unwrap().bodies.iter().find(|b| b.name != source).unwrap().name.clone();
-    app.session.selection = vec![solidcraft_engine::Sel::Body { name: placed }];
+    app.session.selection = vec![orbe_engine::Sel::Body { name: placed }];
     app.start("appearance.assign");
     let crate::dialogs::Kind::Appearance(appearance) = &app.dialog.as_ref().unwrap().kind else { panic!("appearance dialog") };
     assert!((appearance.opacity - 0.4).abs() < 1e-6);
@@ -166,7 +166,7 @@ fn selection_does_not_rebuild_the_model_scene() {
     // Clear the scene the first frame uploaded; an untouched model must not upload another.
     let _ = h.app.viewport.slot.lock().unwrap().take();
     let name = h.app.session.world_state().unwrap().bodies[0].name.clone();
-    h.app.session.selection = vec![solidcraft_engine::Sel::Body { name }];
+    h.app.session.selection = vec![orbe_engine::Sel::Body { name }];
     h.frame();
     assert_eq!(h.app.viewport.key, key, "a selection does not change the model scene key");
     assert!(h.app.viewport.slot.lock().unwrap().is_none(), "and does not rebuild it");
@@ -336,7 +336,7 @@ fn a_placed_parts_triangles_and_edges_are_uploaded_once_and_a_part_added_alone_a
         .bodies
         .iter()
         .rev()
-        .map(|b| std::sync::Arc::new(solidcraft_viewport_gpu::view::SharedEdges::new(&b.mesh(), |_| true, Vec::new())))
+        .map(|b| std::sync::Arc::new(orbe_viewport_gpu::view::SharedEdges::new(&b.mesh(), |_| true, Vec::new())))
         .collect();
     let edge_bytes = |k: usize| if with_edges { edges[k].levels.iter().map(|(r, _)| r.len() as u64).sum() } else { 0 };
     let bytes = |k: usize| (meshes[k].vertices.len() + meshes[k].indices.len() * 4) as u64 + edge_bytes(k);
@@ -345,11 +345,11 @@ fn a_placed_parts_triangles_and_edges_are_uploaded_once_and_a_part_added_alone_a
         let mut sc = crate::gpu::GpuScene::default();
         let red = sc.color([200, 30, 30, 255]);
         for (k, tris) in meshes.iter().take(parts).enumerate() {
-            let mut inst = solidcraft_viewport_gpu::view::InstancedMesh {
+            let mut inst = orbe_viewport_gpu::view::InstancedMesh {
                 key: k as u64 + 1,
                 tris: tris.clone(),
                 instances: Vec::new(),
-                look: solidcraft_viewport_gpu::view::InstanceLook::Opaque,
+                look: orbe_viewport_gpu::view::InstanceLook::Opaque,
                 levels: Vec::new(),
                 closed: true,
                 edges: with_edges.then(|| edges[k].clone()),
@@ -423,7 +423,7 @@ fn bodies_out_of_the_view_are_not_drawn() {
     frames.frame(crate::scale_tests::view_frame(&app, SIZE, (1, &slot), (0, &none)));
     let both = frames.stats().triangles;
     assert_eq!(both, near + far, "both boxes in view");
-    app.cam.target = solidcore_record::Vec3::new(5.0, 5.0, 5.0);
+    app.cam.target = orbecore_record::Vec3::new(5.0, 5.0, 5.0);
     app.cam.distance = 40.0;
     frames.frame(crate::scale_tests::view_frame(&app, SIZE, (1, &slot), (0, &none)));
     assert_eq!(frames.stats().triangles, near, "the far box is not drawn");
@@ -444,12 +444,12 @@ fn theme_switches_refresh_cached_viewport_colours_without_remeshing() {
     h.app.viewport.gpu =
         Some(super::GpuTarget { format: egui_wgpu::wgpu::TextureFormat::Rgba8Unorm, depth: None, samples: 1, tess: false, oit: false, edges: false });
     let body = crate::open_meshing::session_world(&h.app.session).bodies[0].name.clone();
-    h.app.session.selection = vec![solidcraft_engine::Sel::Body { name: body.clone() }];
+    h.app.session.selection = vec![orbe_engine::Sel::Body { name: body.clone() }];
     h.frame();
     let revision = h.app.session.revision;
     let mesh = crate::open_meshing::session_world(&h.app.session).bodies[0].cached_mesh().unwrap();
     let mut previous: Option<(u64, u64, u64)> = None;
-    for theme in ["dark", "gruvbox-dark", "blueprint", "dark", "light", "solidcraft-95", "cupertino", "light"] {
+    for theme in ["dark", "gruvbox-dark", "blueprint", "dark", "light", "orbe-95", "cupertino", "light"] {
         let result = h.call("ui.prefs", json!({"theme": theme}));
         assert!(result.get("error").is_none(), "{result}");
         h.frame();
@@ -463,7 +463,7 @@ fn theme_switches_refresh_cached_viewport_colours_without_remeshing() {
         let scene = h.app.viewport.slot.lock().unwrap().take().expect("new model colours uploaded").merged();
         let (vertices, remainder) = scene.tris.as_chunks::<{ crate::gpu::TRI_SIZE }>();
         assert!(remainder.is_empty() && !vertices.is_empty());
-        let colour = super::c4(solidcraft_theme::Tokens::get().body);
+        let colour = super::c4(orbe_theme::Tokens::get().body);
         assert!(vertices.iter().all(|v| vertex_color(&scene, v) == colour), "{theme}: stale body colour");
         assert_eq!(h.app.session.revision, revision, "theme changes must not edit the design");
         assert!(std::sync::Arc::ptr_eq(&mesh, &crate::open_meshing::session_world(&h.app.session).bodies[0].cached_mesh().unwrap()));
@@ -472,7 +472,7 @@ fn theme_switches_refresh_cached_viewport_colours_without_remeshing() {
         assert!(h.app.viewport.slot.lock().unwrap().is_none(), "an unchanged theme reuses its scene");
     }
     h.app.run("appearance.assign", json!({"bodies": [body], "color": "#336699"})).unwrap();
-    for theme in ["gruvbox-dark", "blueprint", "solidcraft-95"] {
+    for theme in ["gruvbox-dark", "blueprint", "orbe-95"] {
         h.call("ui.prefs", json!({"theme": theme}));
         h.frame();
         let scene = h.app.viewport.slot.lock().unwrap().take().unwrap().merged();
@@ -498,7 +498,7 @@ fn cancelling_theme_preview_restores_viewport_palette_keys() {
     h.frame();
     assert_eq!(keys(&h.app), before);
     // Replacing an imported palette keeps its id and base but still changes geometry colours.
-    let custom = |color| json!({"format":"solidcraft-theme/1","name":"Viewport test","base":"dark","colors":{"body":color}});
+    let custom = |color| json!({"format":"orbe-theme/1","name":"Viewport test","base":"dark","colors":{"body":color}});
     h.call("ui.prefs", json!({"theme_import": custom("#abcdef")}));
     h.call("ui.prefs", json!({"theme": "viewport-test"}));
     h.frame();
@@ -519,7 +519,7 @@ fn inspect_menu_toggles_component_colors_without_a_dialog_and_refreshes_scene() 
     let mut h = crate::scenario::Harness::new();
     h.app.preferences.language = "en".into();
     h.frames(3);
-    let command = solidcraft_engine::find_command("inspect.colored_components").unwrap();
+    let command = orbe_engine::find_command("inspect.colored_components").unwrap();
     let info = command.info(&h.app.session);
     assert_eq!((info.label, info.icon), ("Component Colors", "colored_components"));
     h.step(&json!({"click": {"handle": "tab:INSPECT"}})).unwrap();
@@ -580,7 +580,7 @@ fn projected_and_lost_point_colours_require_the_project_option() {
     h.app.home.open = false;
     h.call(
         "ui.prefs",
-        json!({"theme_import":{"format":"solidcraft-theme/1","name":"Projection markers","base":"light",
+        json!({"theme_import":{"format":"orbe-theme/1","name":"Projection markers","base":"light",
             "colors":{"sketch_projected":"#12ab34","sketch_lost":"#ef1256","sketch_point":"#ab3412","sketch_point_free":"#3412ab"}}}),
     );
     h.app.run("solid.box", json!({"length":20,"width":20,"height":10})).unwrap();
@@ -622,10 +622,10 @@ fn conflicting_curves_points_glyphs_and_dimensions_take_the_conflict_colour_unti
     let marker = egui::Color32::from_rgb(0x12, 0xab, 0x34);
     h.call(
         "ui.prefs",
-        json!({"theme_import": {"format":"solidcraft-theme/1","name":"Conflict marker","base":"light","colors":{"sketch_conflict":"#12ab34"}}}),
+        json!({"theme_import": {"format":"orbe-theme/1","name":"Conflict marker","base":"light","colors":{"sketch_conflict":"#12ab34"}}}),
     );
     h.frame();
-    assert_eq!(solidcraft_theme::Tokens::get().sketch_conflict, marker);
+    assert_eq!(orbe_theme::Tokens::get().sketch_conflict, marker);
     // `w` places a guide line; a second sketch ends a 12 mm line on it. Moving the guide out of
     // reach makes the second sketch's constraints conflict (#7244).
     let app = &mut h.app;
@@ -694,7 +694,7 @@ fn conflicting_curves_points_glyphs_and_dimensions_take_the_conflict_colour_unti
             assert_eq!((lines, shapes), (0, 0), "w = {w}, preference {preference}: nothing in the conflict colour");
         }
         if conflicting && !preference {
-            let error = solidcraft_theme::Tokens::get().error;
+            let error = orbe_theme::Tokens::get().error;
             assert!(painted_in(&h.shapes, error) > 0, "the failing glyphs and dimensions stay red");
         }
     }
@@ -743,7 +743,7 @@ fn vertex_markers_follow_the_edges_display_mode() {
 /// floor that left the depth map's precision to show as specks; nothing drawn, or AO off, is off.
 #[test]
 fn the_ambient_occlusion_radius_follows_what_is_drawn() {
-    use solidcraft_engine::geom::Aabb3;
+    use orbe_engine::geom::Aabb3;
 
     let mut app = SolveApp::new(Session::default(), Services::default());
     app.preferences.ambient_occlusion = true;
@@ -785,7 +785,7 @@ fn a_pbr_appearance_reaches_the_model_palette_and_the_finish_preference_the_shad
     }
     let old: crate::prefs::Prefs = serde_json::from_value(json!({"msaa": 4})).unwrap();
     assert!(old.viewport_material_finish, "older preferences get the finish too (a changed default)");
-    let up = solidcraft_viewport::UpAxis::Z;
+    let up = orbe_viewport::UpAxis::Z;
     let sky = |app: &SolveApp| super::sky_uniform(app.preferences.dark_parts_shading, app.preferences.viewport_material_finish, up);
     assert_eq!(sky(&app), [0.0, 0.0, 1.0, 2.0]);
     crate::prefs::set(&mut app, &json!({"viewport_material_finish": false})).unwrap();
@@ -847,8 +847,8 @@ fn sketch_lines_in(app: &SolveApp, colour: egui::Color32) -> usize {
 #[test]
 fn a_shown_sketch_failing_for_a_lost_projection_draws_its_last_geometry() {
     let (mut h, outline, _) = part_lost(true);
-    let t = solidcraft_theme::Tokens::get();
-    assert!(!solidcraft_engine::view::sketch_shown(&h.app.session, outline), "used by Peg");
+    let t = orbe_theme::Tokens::get();
+    assert!(!orbe_engine::view::sketch_shown(&h.app.session, outline), "used by Peg");
     assert_eq!(sketch_lines_in(&h.app, t.sketch_lost), 0, "used by Peg");
     h.app.session.visibility.shown_sketches.push(outline);
     assert!(sketch_lines_in(&h.app, t.sketch_lost) > 0, "the lost projection is drawn");
@@ -865,7 +865,7 @@ fn a_shown_sketch_failing_for_a_lost_projection_draws_its_last_geometry() {
 /// follows its component when the component moves.
 #[test]
 fn a_lost_projection_marks_where_its_face_was_on_the_model() {
-    use solidcraft_engine::geom::prelude::*;
+    use orbe_engine::geom::prelude::*;
     let (mut h, outline, part) = part_lost(true);
     assert!(super::lost_sources(&h.app).is_empty(), "used by Peg, not shown");
     h.app.session.visibility.shown_sketches.push(outline);
@@ -932,7 +932,7 @@ fn lost_without_components(offset: f64, copies: usize) -> (crate::scenario::Harn
 fn a_shown_failed_sketch_follows_its_edits_in_a_design_without_components() {
     let (mut h, sketches) = lost_without_components(30.0, 1);
     let outline = sketches[0];
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let drawn = |h: &crate::scenario::Harness| {
         let (shown, _) = super::failed_sketches(&h.app);
         shown.iter().find(|ss| ss.feature == outline).map(|ss| (ss.sketch.curves.len(), ss.plane.origin))
@@ -962,7 +962,7 @@ fn a_shown_failed_sketch_follows_its_edits_in_a_design_without_components() {
 #[test]
 fn dragging_in_a_later_sketch_does_not_build_an_earlier_failed_one_again() {
     let (mut h, _) = lost_without_components(30.0, 1);
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     h.app.run("sketch.create", json!({"plane":"XY","offset":50,"name":"Later"})).unwrap();
     h.app.run("sketch.line", json!({"points":[[0,0],[10,0]]})).unwrap();
     h.app.finish_sketch();
@@ -1020,7 +1020,7 @@ fn a_failed_sketch_far_from_the_bodies_is_in_the_depth_range_not_in_fit() {
     let (h, _) = lost_without_components(10_000.0, 1);
     let (shown, far) = super::failed_sketches(&h.app);
     assert_eq!(shown.len(), 1);
-    let inside = |b: &solidcraft_engine::geom::Aabb3| {
+    let inside = |b: &orbe_engine::geom::Aabb3| {
         [(b.min.x, b.max.x, far.min.x, far.max.x), (b.min.y, b.max.y, far.min.y, far.max.y), (b.min.z, b.max.z, far.min.z, far.max.z)]
             .into_iter()
             .all(|(lo, hi, flo, fhi)| lo <= flo + 1e-6 && fhi <= hi + 1e-6)
@@ -1035,7 +1035,7 @@ fn a_failed_sketch_far_from_the_bodies_is_in_the_depth_range_not_in_fit() {
 #[test]
 fn failed_sketches_drawn_each_have_their_own_sampling_budget() {
     let (mut h, sketches) = lost_without_components(30.0, 2);
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     h.app.session.visibility.hidden_sketches.push(sketches[1]);
     let one = sketch_lines_in(&h.app, t.sketch_lost);
     assert!(one > 0);
@@ -1044,9 +1044,9 @@ fn failed_sketches_drawn_each_have_their_own_sampling_budget() {
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
     let proj = super::projection(&h.app, rect);
     let ppp = h.app.viewport.pixels_per_point();
-    let mut all = solidcraft_engine::render::SamplingBudget::new(131_072, 1_048_576);
+    let mut all = orbe_engine::render::SamplingBudget::new(131_072, 1_048_576);
     let need: usize = (0..ss.sketch.curves.len())
-        .filter(|i| solidcraft_engine::view::sketch_curve_visible(&ss.sketch, *i))
+        .filter(|i| orbe_engine::view::sketch_curve_visible(&ss.sketch, *i))
         .map(|i| crate::sketch_display::curve_with_budget(&ss.sketch, i, &ss.plane, &proj, ppp, &mut all).vertex_count)
         .sum();
     h.app.session.visibility.hidden_sketches.clear();
@@ -1061,8 +1061,8 @@ fn failed_sketches_drawn_each_have_their_own_sampling_budget() {
 #[test]
 fn a_failed_sketch_is_not_drawn_while_the_model_cannot_be_placed() {
     let (mut h, outline, part) = part_lost(false);
-    let t = solidcraft_theme::Tokens::get();
-    assert!(solidcraft_engine::view::sketch_shown(&h.app.session, outline));
+    let t = orbe_theme::Tokens::get();
+    assert!(orbe_engine::view::sketch_shown(&h.app.session, outline));
     assert!(sketch_lines_in(&h.app, t.sketch_lost) > 0);
     h.app.session.pending_moves.insert(part, [[0.0; 4]; 4]);
     assert!(h.app.session.world_state().is_err(), "the model can't be placed");

@@ -1,1 +1,1 @@
-| `assets/locales/pending/pdf-real-text.json` | SolidCraft contributors | Original PDF text option labels | MIT OR Apache-2.0 |
+| `assets/locales/pending/pdf-real-text.json` | OrbeCad contributors | Original PDF text option labels | MIT OR Apache-2.0 |

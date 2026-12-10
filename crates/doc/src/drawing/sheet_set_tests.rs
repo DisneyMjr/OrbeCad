@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use solidcraft_geom::drawing_sheet::{Orientation, PaperSize};
+use orbe_geom::drawing_sheet::{Orientation, PaperSize};
 
 use super::super::{DEFAULT_DPI, Excluded, MAX_NAME_BYTES, MAX_SHEETS, Sheet};
 use super::*;
@@ -11,7 +11,7 @@ const SEED: u64 = 9723;
 /// A drawing of `names.len()` sheets named `names`, in that order, its ids from [`SEED`].
 fn drawing(names: &[&str]) -> Drawing {
     let mut id_source = IdSource::seeded(SEED);
-    let a3 = || solidcraft_geom::drawing_sheet::Sheet::standard(PaperSize::A3, Orientation::Landscape);
+    let a3 = || orbe_geom::drawing_sheet::Sheet::standard(PaperSize::A3, Orientation::Landscape);
     let first = names.first().copied().unwrap_or("Sheet 1");
     let mut d = Drawing::new("Gearbox", "en-GB", first, a3(), None, &BTreeSet::new(), &mut id_source).unwrap();
     for name in names.iter().skip(1) {

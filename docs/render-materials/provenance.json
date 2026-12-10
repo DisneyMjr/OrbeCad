@@ -8,15 +8,15 @@
   "items": [
     {
       "id": "ORIGINAL-2026-10-CATALOG",
-      "name": "Original SolidCraft catalog contribution",
+      "name": "Original OrbeCad catalog contribution",
       "license": "MIT OR Apache-2.0",
-      "author": "SolidCraft contributors",
+      "author": "OrbeCad contributors",
       "authorship": "Original AI-assisted specification and developer tooling prepared for the repository owner.",
       "external_assets_bundled": false,
       "commercial_product_extraction": false,
       "gpl_implementation_reference": false,
       "sources": [
-        "SRC-SOLIDCRAFT-BASE",
+        "SRC-ORBE-BASE",
         "SRC-SETTINGS",
         "SRC-SELENE-V7",
         "SRC-SELENE-ATTRIBUTION",
@@ -35,9 +35,9 @@
   ],
   "sources": [
     {
-      "id": "SRC-SOLIDCRAFT-BASE",
-      "name": "SolidCraft personal integration base",
-      "url": "https://github.com/0xlillith/solidcraft/tree/93a2922c5ee272fb605703ae84c05825b4a74607",
+      "id": "SRC-ORBE-BASE",
+      "name": "OrbeCad personal integration base",
+      "url": "https://github.com/0xlillith/orbe/tree/93a2922c5ee272fb605703ae84c05825b4a74607",
       "use": "Own-project rules and documented architecture.",
       "accessed": "2026-10-21",
       "redistribution": "Reference only; no external source assets or implementation bundled."
@@ -45,7 +45,7 @@
     {
       "id": "SRC-SETTINGS",
       "name": "Published render settings contract",
-      "url": "https://github.com/0xlillith/solidcraft/blob/93a2922c5ee272fb605703ae84c05825b4a74607/docs/render-settings.md",
+      "url": "https://github.com/0xlillith/orbe/blob/93a2922c5ee272fb605703ae84c05825b4a74607/docs/render-settings.md",
       "use": "Bounds and fields for six baseline examples.",
       "accessed": "2026-10-21",
       "redistribution": "Reference only; no external source assets or implementation bundled."
@@ -53,7 +53,7 @@
     {
       "id": "SRC-SELENE-V7",
       "name": "Historical SELENE v7 source revision",
-      "url": "https://github.com/0xlillith/solidcraft-rover/tree/b32437915372d32b71419dc8f5143fe22ff1e869",
+      "url": "https://github.com/0xlillith/orbe-rover/tree/b32437915372d32b71419dc8f5143fe22ff1e869",
       "use": "Historical pinned inventory only; excluded as the selected improved source.",
       "accessed": "2026-10-21",
       "redistribution": "Reference only; no external source assets or implementation bundled."
@@ -61,7 +61,7 @@
     {
       "id": "SRC-SELENE-ATTRIBUTION",
       "name": "SELENE source attribution",
-      "url": "https://github.com/0xlillith/solidcraft-rover/blob/b32437915372d32b71419dc8f5143fe22ff1e869/ATTRIBUTION.md",
+      "url": "https://github.com/0xlillith/orbe-rover/blob/b32437915372d32b71419dc8f5143fe22ff1e869/ATTRIBUTION.md",
       "use": "Notices required for a later model derivative.",
       "accessed": "2026-10-21",
       "redistribution": "Reference only; no external source assets or implementation bundled."
@@ -109,7 +109,7 @@
     {
       "id": "SRC-SELENE-SHOWCASE",
       "name": "Improved SELENE mechanism demonstration",
-      "url": "https://github.com/tangency-labs/solidcraft/pull/1540#issuecomment-6205857321",
+      "url": "https://github.com/tangency-labs/orbe/pull/1540#issuecomment-6205857321",
       "use": "Documented improved mechanisms; the owner-supplied native file is now pinned separately in assets/render/selene/source-lock.json.",
       "accessed": "2026-10-21",
       "redistribution": "This public comment is reference only; published demonstration media are not bundled. The separately supplied native file has its own admission and retained-notice record."
@@ -117,23 +117,23 @@
     {
       "id": "SRC-SELENE-EXPORT",
       "name": "SELENE motion export demonstration",
-      "url": "https://github.com/tangency-labs/solidcraft/pull/1680",
-      "use": "Identification of SELENE-showcase.solidcraft and existing motion export behavior.",
+      "url": "https://github.com/tangency-labs/orbe/pull/1680",
+      "use": "Identification of SELENE-showcase.orbe and existing motion export behavior.",
       "accessed": "2026-10-21",
       "redistribution": "Reference only; no external source assets, media or implementation bundled."
     },
     {
       "id": "SRC-SELENE-ANALYSIS",
       "name": "SELENE motion analysis demonstration",
-      "url": "https://github.com/tangency-labs/solidcraft/pull/1712",
+      "url": "https://github.com/tangency-labs/orbe/pull/1712",
       "use": "Existing sampled kinematic analysis and its limitations.",
       "accessed": "2026-10-21",
       "redistribution": "Reference only; no external source assets, media or implementation bundled."
     },
     {
       "id": "SRC-SELENE-MECHANISMS",
-      "name": "Pinned SolidCraft mechanism reference",
-      "url": "https://github.com/tangency-labs/solidcraft/blob/463cea0615a22be2f7d6c30512211f9eda97ff28/skills/solidcraft-mechanisms/reference.md",
+      "name": "Pinned OrbeCad mechanism reference",
+      "url": "https://github.com/tangency-labs/orbe/blob/463cea0615a22be2f7d6c30512211f9eda97ff28/skills/orbe-mechanisms/reference.md",
       "use": "Project command conventions and documented actuator planning geometry.",
       "accessed": "2026-10-21",
       "redistribution": "Reference only; no external source assets, media or implementation bundled."

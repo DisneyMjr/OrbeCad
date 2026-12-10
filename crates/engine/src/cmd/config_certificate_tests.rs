@@ -1,11 +1,11 @@
 use crate::Session;
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::{
+use orbecore_record::Vec3;
+use orbe_doc::{
     FeatureKind,
     config::{Column, FaceCertificate},
 };
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 
 fn run(session: &mut Session, command: &str, params: Value) -> Value {
     session.execute(command, &params).unwrap_or_else(|error| panic!("{command} {params}: {error}"))
@@ -23,12 +23,12 @@ fn painted_radius(session: &Session, name: &str, radius: f64) -> usize {
     let body =
         state.body(name).unwrap_or_else(|| panic!("missing {name}; bodies {:?}", state.bodies.iter().map(|body| &body.name).collect::<Vec<_>>()));
     let painted = session.doc.face_colors(body);
-    let mesh = body.body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap();
-    let inverse = solidcraft_doc::mat_inverse(&body.source_transform).unwrap();
+    let mesh = body.body.mesh(&orbe_kernel::MeshTolerance::chord(0.001)).unwrap();
+    let inverse = orbe_doc::mat_inverse(&body.source_transform).unwrap();
     for (triangle, face) in mesh.triangles.iter().zip(&mesh.tri_face) {
         if painted.iter().any(|(index, _)| *index == *face as usize) {
             for vertex in mesh.tri(triangle).unwrap() {
-                let vertex = solidcraft_doc::apply_point(&inverse, vertex);
+                let vertex = orbe_doc::apply_point(&inverse, vertex);
                 assert!((vertex.x.hypot(vertex.y) - radius).abs() < 1e-7, "{name}: {vertex:?}");
             }
         }
@@ -63,7 +63,7 @@ fn certified_annulus_side_rows_follow_radius_edits_and_clone() {
     assert_eq!(s.doc.configs.columns.len(), 2);
     run(&mut s, "config.activate", json!({"row":"Painted"}));
     assert_eq!(painted_radius(&s, "Ring (2)", 12.), pieces);
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let mut reopened = Session::new(reopened);
     run(&mut reopened, "config.activate", json!({"row":"Painted"}));
     assert_eq!(painted_radius(&reopened, "Ring", 12.), pieces);
@@ -92,48 +92,48 @@ fn imported(session: &mut Session, step: String, name: &str) -> u64 {
 #[test]
 fn legacy_v9_imported_emboss_anchor_and_ordinary_face_paint_replay_without_renaming() {
     let mut s = Session::default();
-    let cylinder = solidcraft_kernel::cylinder(Vec3::ZERO, Vec3::Z, 10., 20.).unwrap();
-    let step = solidcraft_kernel::step_export(&[&cylinder], "legacy anchored cylinder").unwrap();
+    let cylinder = orbe_kernel::cylinder(Vec3::ZERO, Vec3::Z, 10., 20.).unwrap();
+    let step = orbe_kernel::step_export(&[&cylinder], "legacy anchored cylinder").unwrap();
     let source = imported(&mut s, step, "Sleeve");
     run(&mut s, "material.assign", json!({"bodies":["Sleeve"],"material":"Steel"}));
-    let before_volume = s.model.state().body("Sleeve").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
-    let legacy_names = solidcraft_doc::naming::face_names(s.model.state().body("Sleeve").unwrap());
+    let before_volume = s.model.state().body("Sleeve").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
+    let legacy_names = orbe_doc::naming::face_names(s.model.state().body("Sleeve").unwrap());
     assert!(legacy_names.iter().all(|name| name.starts_with(&format!("F{source}:face:"))));
     run(&mut s, "appearance.assign", json!({"faces":[{"body":"Sleeve","point":[6,0,20]}],"appearance":"ABS - Blue"}));
     assert!(s.doc.appearances.faces[0].certificate.is_none());
     let badge = run(&mut s, "sketch.create", json!({"plane":{"face":[0,0,20]},"name":"Badge","project_edges":false}))["sketch"].as_u64().unwrap();
     let FeatureKind::Sketch { plane: saved_plane, .. } = &s.doc.feature(badge).unwrap().kind else { panic!() };
     let saved_plane = saved_plane.clone();
-    assert!(matches!(&saved_plane, solidcraft_doc::PlaneRef::Face { name: Some(name), .. } if legacy_names.contains(name)));
+    assert!(matches!(&saved_plane, orbe_doc::PlaneRef::Face { name: Some(name), .. } if legacy_names.contains(name)));
     run(&mut s, "sketch.rectangle.two_point", json!({"p0":[-2,-2],"p1":[2,2]}));
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.emboss", json!({"sketch":"Badge","profiles":"all","depth":1,"targets":["Sleeve"],"name":"Raised Badge"}));
     let anchored = s.doc.find_feature("Raised Badge").unwrap().clone();
     assert!(matches!(anchored.kind, FeatureKind::Emboss { face: None, .. }));
-    let volume = s.model.state().body("Sleeve").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
+    let volume = s.model.state().body("Sleeve").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
     assert!((volume - std::f64::consts::PI * 2000. - 16.).abs() < 0.1, "volume {volume}");
     assert!((volume - before_volume - 16.).abs() < 0.01, "addedvolume {} baseline {before_volume}", volume - before_volume);
     let paint = s.doc.appearances.faces.clone();
     let mut legacy: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
-    legacy["format"] = json!("solidcraft/9");
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&legacy.to_string()).unwrap());
+    legacy["format"] = json!("orbe/9");
+    let reopened = Session::new(orbe_doc::Document::from_json(&legacy.to_string()).unwrap());
     // Saved before format 14, it keeps naming the pieces it makes in the kernel's shell order,
     // and numbering the pieces of its faces as that build did (#3902); saved before joins split
     // off pieces that touch only along an edge or at a point, it keeps them in
     // one body; saved before #21552, it orders its pieces by their least face name.
-    let anchored = solidcraft_doc::Feature {
+    let anchored = orbe_doc::Feature {
         shell_piece_order: true,
         kernel_piece_order: true,
         least_face_piece_order: true,
-        touching: solidcraft_doc::Touching::OneBody,
+        touching: orbe_doc::Touching::OneBody,
         ..anchored
     };
     assert_eq!(reopened.doc.feature(anchored.id).unwrap(), &anchored);
     // Names saved before format 14 open with the legacy mark; the sketch is held by its anchor,
     // not by its name.
-    let mark = |name: &Option<String>| name.as_ref().map(|n| format!("{}{n}", solidcraft_doc::naming::LEGACY_MARK));
+    let mark = |name: &Option<String>| name.as_ref().map(|n| format!("{}{n}", orbe_doc::naming::LEGACY_MARK));
     let mut saved_plane = saved_plane;
-    if let solidcraft_doc::PlaneRef::Face { name, .. } = &mut saved_plane {
+    if let orbe_doc::PlaneRef::Face { name, .. } = &mut saved_plane {
         *name = mark(name);
     }
     let paint: Vec<_> = paint
@@ -152,7 +152,7 @@ fn legacy_v9_imported_emboss_anchor_and_ordinary_face_paint_replay_without_renam
     assert!(reopened.model.result(anchored.id).unwrap().error.is_none());
     let state = reopened.model.state();
     let body = state.body("Sleeve").unwrap();
-    assert!((body.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume - volume).abs() < 1e-8);
+    assert!((body.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume - volume).abs() < 1e-8);
     assert!(!reopened.doc.face_colors(body).is_empty());
 }
 
@@ -191,10 +191,10 @@ fn legacy_v9_annulus_outer_side_emboss_asks_for_its_face_again() {
     run(&mut s, "sketch.circle.center", json!({"center":[0,0],"radius":9,"id":"inner"}));
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.extrude", json!({"distance":20,"profiles":[{"point":[9.5,0]}],"body_name":"Sleeve"}));
-    let names = solidcraft_doc::naming::face_names(s.model.state().body("Sleeve").unwrap());
+    let names = orbe_doc::naming::face_names(s.model.state().body("Sleeve").unwrap());
     // The outer wall is named after its own sketch curve: its history says so. (Builds before
     // format 14 named it after the curve nearest its centre, the inner circle; see below.)
-    let name = solidcraft_doc::naming::face_names_at(&s.model.state(), &[Vec3::new(0., 10., 7.5)]).remove(0);
+    let name = orbe_doc::naming::face_names_at(&s.model.state(), &[Vec3::new(0., 10., 7.5)]).remove(0);
     assert!(name.contains("side:outer"));
     run(&mut s, "sketch.create", json!({"plane":{"origin":[0,10,0],"x_dir":[-1,0,0],"y_dir":[0,0,1]},"name":"Badge"}));
     run(&mut s, "sketch.rectangle.two_point", json!({"p0":[-2,5],"p1":[2,10]}));
@@ -204,10 +204,10 @@ fn legacy_v9_annulus_outer_side_emboss_asks_for_its_face_again() {
     assert_eq!(feature.face_names, vec![name]);
     assert!(feature.face_names.iter().all(|name| names.contains(name)));
     let feature_id = feature.id;
-    let volume = s.model.state().body("Sleeve").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
+    let volume = s.model.state().body("Sleeve").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
     assert!((volume - std::f64::consts::PI * 380. - 21.).abs() < 0.2, "volume {volume}");
     let mut legacy: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
-    legacy["format"] = json!("solidcraft/9");
+    legacy["format"] = json!("orbe/9");
     // What a version 9 design stored for that pick: the centroid-family name of the outer wall
     // piece holding the point, worked out from geometry. It names no face today (the outer wall
     // is one face, named after its own curve): the emboss fails and asks for its face again,
@@ -217,10 +217,10 @@ fn legacy_v9_annulus_outer_side_emboss_asks_for_its_face_again() {
             feature["face_names"] = json!(["F2:side:inner#4"]);
         }
     }
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&legacy.to_string()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&legacy.to_string()).unwrap());
     let error = reopened.model.result(feature_id).unwrap().error.clone().unwrap();
-    assert_eq!(solidcraft_doc::reselect_parts(&error), Some(("Raised Badge", "?F2:side:inner#4")), "{error}");
-    let sleeve = reopened.model.state().body("Sleeve").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
+    assert_eq!(orbe_doc::reselect_parts(&error), Some(("Raised Badge", "?F2:side:inner#4")), "{error}");
+    let sleeve = reopened.model.state().body("Sleeve").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
     assert!((sleeve - std::f64::consts::PI * 380.).abs() < 0.2, "volume {sleeve}");
     assert!(reopened.model.results.iter().filter(|r| r.id != feature_id).all(|r| r.error.is_none()), "{:?}", reopened.model.results);
 }
@@ -241,7 +241,7 @@ fn certified_side_transfer_preserves_geometry_and_unsupported_taper_refuses_atom
     run(&mut s, "config.activate", json!({"row":"Painted"}));
     let pieces = painted_radius(&s, "Round", 10.);
     let before = s.world_state().unwrap().body("Round").unwrap().mesh().bounds();
-    let mut s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut s = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     run(&mut s, "config.activate", json!({"row":"Painted"}));
     assert_eq!(painted_radius(&s, "Round", 10.), pieces);
     assert!(
@@ -265,8 +265,8 @@ fn certified_side_transfer_preserves_geometry_and_unsupported_taper_refuses_atom
 
 #[test]
 fn certified_import_payload_binding_roundtrip_clone_and_replacement_refusal() {
-    let geometry = solidcraft_kernel::cylinder(Vec3::ZERO, Vec3::Z, 10., 10.).unwrap();
-    let step = solidcraft_kernel::step_export(&[&geometry], "certificate fixture").unwrap();
+    let geometry = orbe_kernel::cylinder(Vec3::ZERO, Vec3::Z, 10., 10.).unwrap();
+    let step = orbe_kernel::step_export(&[&geometry], "certificate fixture").unwrap();
     let mut s = Session::default();
     let part = run(&mut s, "component.create", json!({"name":"ImportedPart"}))["component"].as_u64().unwrap();
     let source = imported(&mut s, step.clone(), "Imported");
@@ -279,7 +279,7 @@ fn certified_import_payload_binding_roundtrip_clone_and_replacement_refusal() {
     run(&mut s, "component.paste_new", json!({"component":part,"translate":[30,0,0]}));
     run(&mut s, "config.activate", json!({"row":"Painted"}));
     assert_eq!(painted_radius(&s, "Imported (2)", 10.), pieces);
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let mut s = Session::new(reopened);
     run(&mut s, "config.activate", json!({"row":"Painted"}));
     assert_eq!(painted_radius(&s, "Imported", 10.), pieces);

@@ -2,8 +2,8 @@
 //! world land in the component's own frame (user bug #4).
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 
 use crate::Session;
 
@@ -214,7 +214,7 @@ fn canvases_move_with_their_component() {
     let root = s.doc.canvases.iter().find(|c| c.name == "Root").unwrap();
     assert!(near(s.doc.canvas_plane(&vals, root, &s.model.state()).unwrap().origin, Vec3::ZERO));
     // The component survives a save and reopen.
-    let back = solidcraft_io::read_design(&solidcraft_io::write_design_container(&s.doc).unwrap()).unwrap();
+    let back = orbe_io::read_design(&orbe_io::write_design_container(&s.doc).unwrap()).unwrap();
     assert_eq!(back.canvases, s.doc.canvases);
 }
 
@@ -279,7 +279,7 @@ fn move_expression_distances_keep_parameters_through_rebuild_and_reopen() {
         assert_shift(&s, 4.0);
         run(&mut s, "parameters.change", json!({"name": "travel", "expression": "8 mm"}));
         assert_shift(&s, 8.0);
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_shift(&reopened, 8.0);
         run(&mut reopened, "parameters.change", json!({"name": "travel", "expression": "12 mm"}));
         assert_shift(&reopened, 12.0);
@@ -665,7 +665,7 @@ fn root_picks_on_a_moved_component_build_where_it_is_shown() {
     assert!((lid.origin.z - 10.0).abs() < 1e-6 && lid.normal().z.abs() > 1.0 - 1e-9, "{lid:?}");
     let st = s.model.state();
     let axis = st.construct.iter().find(|c| c.name == "FrontEdge").map(|c| c.geom.clone()).unwrap();
-    let solidcraft_doc::construct::ConstructGeom::Axis { origin, dir } = axis else { panic!("{axis:?}") };
+    let orbe_doc::construct::ConstructGeom::Axis { origin, dir } = axis else { panic!("{axis:?}") };
     assert!(origin.y.abs() < 1e-6 && origin.z.abs() < 1e-6 && dir.x.abs() > 1.0 - 1e-9, "{origin:?} {dir:?}");
     let v0 = volume(&mut s);
     run(&mut s, "solid.hole", json!({"position": [60, 10, 10], "diameter": 4, "depth": 5}));
@@ -829,7 +829,7 @@ fn body_volume(s: &Session, body: &str) -> f64 {
 /// The body the last feature, a fillet or chamfer, keeps.
 fn blend_body(s: &Session) -> Option<String> {
     match &s.doc.features.last().unwrap().kind {
-        solidcraft_doc::FeatureKind::Fillet { body, .. } | solidcraft_doc::FeatureKind::Chamfer { body, .. } => body.as_ref().map(|b| b.0.clone()),
+        orbe_doc::FeatureKind::Fillet { body, .. } | orbe_doc::FeatureKind::Chamfer { body, .. } => body.as_ref().map(|b| b.0.clone()),
         k => panic!("{k:?}"),
     }
 }
@@ -837,7 +837,7 @@ fn blend_body(s: &Session) -> Option<String> {
 /// The points the last feature, a fillet or chamfer, keeps.
 fn blend_edges(s: &Session) -> Vec<Vec3> {
     match &s.doc.features.last().unwrap().kind {
-        solidcraft_doc::FeatureKind::Fillet { edges, .. } | solidcraft_doc::FeatureKind::Chamfer { edges, .. } => edges.iter().map(|p| p.0).collect(),
+        orbe_doc::FeatureKind::Fillet { edges, .. } | orbe_doc::FeatureKind::Chamfer { edges, .. } => edges.iter().map(|p| p.0).collect(),
         k => panic!("{k:?}"),
     }
 }
@@ -964,8 +964,8 @@ fn a_hole_picked_on_a_turned_part_drills_it_past_other_parts_frames() {
         run(&mut s, "solid.hole", json!({"position": at, "diameter": 4, "depth": 5, "name": "H"}));
         let f = s.doc.find_feature("H").unwrap();
         let participants = f.participants.clone();
-        let solidcraft_doc::FeatureKind::Hole { direction, .. } = &f.kind else { panic!("{case}: not a hole") };
-        let direction = solidcraft_doc::literal_dir(direction).unwrap();
+        let orbe_doc::FeatureKind::Hole { direction, .. } = &f.kind else { panic!("{case}: not a hole") };
+        let direction = orbe_doc::literal_dir(direction).unwrap();
         let (b, c) = (body_volume(&s, "Base block"), body_volume(&s, "Cap block"));
         // The box's 6 faces, 12 edges and 8 corners, and the hole's wall and floor, its two rims
         // and the wall's seam, and the seam's two ends.
@@ -996,7 +996,7 @@ fn a_hole_by_reference_edges_on_a_turned_part_finds_its_edges() {
     let references = json!([{"edge": [-10, -15, 10], "distance": 10}, {"edge": [-30, 0, 10], "distance": 12}]);
     run(&mut s, "solid.hole", json!({"position": [-30, -15, 10], "diameter": 4, "depth": 5, "references": references, "name": "H"}));
     let f = s.doc.find_feature("H").unwrap();
-    let solidcraft_doc::FeatureKind::Hole { position, .. } = &f.kind else { panic!("not a hole") };
+    let orbe_doc::FeatureKind::Hole { position, .. } = &f.kind else { panic!("not a hole") };
     assert!(near(position.0, Vec3::new(10.0, 12.0, 10.0)), "{:?}", position.0);
     assert_eq!(body_volume(&s, "Base block"), BLOCK);
     let cap = body_volume(&s, "Cap block");
@@ -1299,7 +1299,7 @@ fn press_pull_on_an_edge_where_two_parts_meet_takes_body() {
 fn edge_picks_with_no_placement_to_look_through_are_checked() {
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 40, "width": 30, "height": 10, "body_name": "Box"}));
-    let mut flat = solidcraft_doc::IDENTITY;
+    let mut flat = orbe_doc::IDENTITY;
     flat[2][2] = 0.0;
     s.doc_mut().body_offsets.insert("Box".into(), flat);
     let err = refused(&mut s, "solid.chamfer", json!({"edges": [[20, 15, 10]], "distance": 1}));
@@ -1313,7 +1313,7 @@ fn edge_picks_with_no_placement_to_look_through_are_checked() {
 /// where the component was when it was picked (#7313).
 #[test]
 fn cross_component_sketch_refs_follow_the_component() {
-    use solidcraft_doc::construct::DatumItem;
+    use orbe_doc::construct::DatumItem;
     let mut s = Session::default();
     let made = run(&mut s, "component.create", json!({"name": "Assembly", "grounded": false}));
     let (parent, first) = (made["component"].as_u64().unwrap(), made["occurrence"].as_u64().unwrap());
@@ -1326,7 +1326,7 @@ fn cross_component_sketch_refs_follow_the_component() {
     let plane = crate::origins::key(&[first, child], "XY");
     let sid = run(&mut s, "sketch.create", json!({"plane": plane, "name": "On child"}))["sketch"].as_u64().unwrap();
     let f = s.doc.feature(sid).unwrap();
-    let solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Datum { datum }, .. } = &f.kind else { panic!("{:?}", f.kind) };
+    let orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Datum { datum }, .. } = &f.kind else { panic!("{:?}", f.kind) };
     assert_eq!(datum.item, DatumItem::XY);
     assert_eq!(datum.path, vec![first, child]);
     run(&mut s, "construct.plane.offset", json!({"base": plane, "offset": "5 mm", "name": "Off child"}));
@@ -1390,7 +1390,7 @@ fn a_mirror_or_pattern_of_a_root_cut_lands_where_shown_in_a_placed_component() {
     };
     let body_volume = |s: &Session, name: &str| {
         let state = s.model.state();
-        solidcraft_kernel::measure(&state.body(name).unwrap_or_else(|| panic!("{name}")).body).unwrap().volume
+        orbe_kernel::measure(&state.body(name).unwrap_or_else(|| panic!("{name}")).body).unwrap().volume
     };
     let faces = |s: &Session, name: &str| s.model.state().body(name).map_or(0, |b| b.body.face_count());
     // Mirrored across x = 5: the copy is at x 3..9, so each body loses x 1..9 (A 400, B 200 mm³),

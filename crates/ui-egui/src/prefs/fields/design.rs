@@ -118,7 +118,7 @@ macro_rules! design_preferences {
             /// When SMLib's full check runs while features are computed (`diagnostics.validation`):
             /// `each_feature` (the default) checks the bodies each feature keeps once; `each_step`, as
             /// before, checks after every sweep, boolean and blend; `off` (experimental) never does.
-            validation: solidcraft_engine::kernel::Validation = solidcraft_engine::kernel::Validation::EachFeature, PAGE_DESIGN;
+            validation: orbe_engine::kernel::Validation = orbe_engine::kernel::Validation::EachFeature, PAGE_DESIGN;
             /// A command's value (Extrude's Distance, Fillet's Radius…) in a box beside its handle in the
             /// view (`canvas::boxes_shown`). Off: it is typed in the command window only, which takes the
             /// keyboard after a pick instead, and nothing covers the model (#9479).

@@ -28,7 +28,7 @@ use crate::expr;
 use crate::sheet::{AngleDisplay, ReliefShape, SheetRule};
 
 /// The `format` a JSON pack names.
-pub const FORMAT: &str = "solidcraft-sheet-rules";
+pub const FORMAT: &str = "orbe-sheet-rules";
 /// The pack version this build writes and reads in full.
 pub const VERSION: u64 = 1;
 /// The largest pack file read.

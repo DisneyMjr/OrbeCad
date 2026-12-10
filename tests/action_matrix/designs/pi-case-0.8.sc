@@ -1,5 +1,5 @@
 {
-  "format": "solidcraft/16",
+  "format": "orbe/16",
   "name": "enclosure-pi",
   "units": "mm",
   "params": [

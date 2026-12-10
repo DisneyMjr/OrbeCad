@@ -1,4 +1,4 @@
-use solidcraft_geom::{MeshGeom, Vec3Geom};
+use orbe_geom::{MeshGeom, Vec3Geom};
 use std::f64::consts::PI;
 use std::sync::Arc;
 
@@ -45,7 +45,7 @@ fn mirrored_bodies_keep_face_appearances_after_rebuild_and_reopen() {
     fn check(s: &Session, body: &str, point: [f64; 3], color: [u8; 3], opacity: f64) {
         let state = s.model.state();
         let body = state.body(body).unwrap();
-        let face = solidcraft_doc::appearance::face_index_at(body, solidcore_record::Vec3::from(point)).unwrap();
+        let face = orbe_doc::appearance::face_index_at(body, orbecore_record::Vec3::from(point)).unwrap();
         let colors = s.doc.authored_face_colors(body);
         let look = colors.iter().find(|(index, _)| *index == face).map(|(_, look)| look);
         assert_eq!(look.map(|l| (l.color, l.opacity)), Some((color, opacity)), "{} at {point:?}", body.name);
@@ -75,7 +75,7 @@ fn mirrored_bodies_keep_face_appearances_after_rebuild_and_reopen() {
     check(&s, &nested, [-5., -15., 10.], [255, 0, 0], 1.0);
     check(&s, &nested, [-5., -10., 5.], [0, 255, 0], 1.0);
     run(&mut s, "parameters.change", json!({"name":"height","expression":"20 mm"}));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     for session in [&s, &reopened] {
         check(session, "Red", [5., 15., 20.], [255, 0, 0], 1.0);
         check(session, "Blue", [25., 15., 20.], [0, 0, 255], 0.6);
@@ -95,7 +95,7 @@ fn a_mirrored_curved_face_keeps_its_appearance() {
     let copy = reply["created_bodies"][0].as_str().unwrap();
     let state = s.model.state();
     let body = state.body(copy).unwrap();
-    let face = solidcraft_doc::appearance::face_index_at(body, solidcore_record::Vec3::new(3., -10., 5.)).unwrap();
+    let face = orbe_doc::appearance::face_index_at(body, orbecore_record::Vec3::new(3., -10., 5.)).unwrap();
     let colors = s.doc.authored_face_colors(body);
     assert_eq!(colors.len(), 1);
     assert_eq!(colors[0].0, face);
@@ -240,7 +240,7 @@ fn rectangular_hole_pattern_warns_for_copies_that_miss_and_clears_after_edit() {
     assert_eq!(reply["warning"], "3 of 3 cut copies remove no material");
     // The remaining copy lands in the existing through hole, so the plate stays intact.
     assert!(rel(volume(&mut s), before) < 1e-8);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&reopened);
     run(
         &mut s,
@@ -272,17 +272,17 @@ fn rectangular_cut_pattern_counts_only_target_contacts_and_keeps_landing_copies(
     assert_eq!(reply["warning"], "2 of 3 cut copies remove no material");
     let state = s.world_state().unwrap();
     let plate = &state.body("Plate").unwrap().body;
-    assert_eq!(plate.classify_point(solidcore_record::Vec3::new(30., 15., 5.)).unwrap(), solidcraft_kernel::PointClass::Outside);
+    assert_eq!(plate.classify_point(orbecore_record::Vec3::new(30., 15., 5.)).unwrap(), orbe_kernel::PointClass::Outside);
     assert_eq!(
-        state.body("Neighbor").unwrap().body.classify_point(solidcore_record::Vec3::new(50., 15., 5.)).unwrap(),
-        solidcraft_kernel::PointClass::Inside
+        state.body("Neighbor").unwrap().body.classify_point(orbecore_record::Vec3::new(50., 15., 5.)).unwrap(),
+        orbe_kernel::PointClass::Inside
     );
     assert!(rel(volume(&mut s), 24000.0 - 2.0 * PI * 4.0 * 10.0) < 1e-3);
 }
 
 #[test]
 fn feature_rectangular_center_flip_and_oblique_direction_keep_source_and_recompute() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     for flipped in [false, true] {
         let mut s = feature_pattern_plate();
         let before = s.doc.to_json();
@@ -302,8 +302,8 @@ fn feature_rectangular_center_flip_and_oblique_direction_keep_source_and_recompu
         for i in [0.0, 1.0, -1.0, 2.0] {
             for j in [0.0, 1.0] {
                 let p = Vec3::new(60.0 + sign * (15.0 * i + 12.0 * j), 60.0 + sign * 16.0 * j, 2.5);
-                assert_eq!(body.classify_point(p).unwrap(), solidcraft_kernel::PointClass::Outside, "hole at {p:?}");
-                assert_eq!(body.classify_point(p + Vec3::new(0.0, 2.0, 0.0)).unwrap(), solidcraft_kernel::PointClass::Inside);
+                assert_eq!(body.classify_point(p).unwrap(), orbe_kernel::PointClass::Outside, "hole at {p:?}");
+                assert_eq!(body.classify_point(p + Vec3::new(0.0, 2.0, 0.0)).unwrap(), orbe_kernel::PointClass::Inside);
             }
         }
         assert!(rel(volume(&mut s), 120.0 * 120.0 * 5.0 - 8.0 * PI * 5.0) < 1e-5);
@@ -312,7 +312,7 @@ fn feature_rectangular_center_flip_and_oblique_direction_keep_source_and_recompu
         assert_eq!(s.doc.to_json(), before);
         run(&mut s, "edit.redo", json!({}));
         assert_eq!(s.doc.to_json(), saved);
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
         assert!(rel(volume(&mut reopened), volume(&mut s)) < 1e-8);
         // The copies replay the edited feature rather than freezing its original tool.
         run(&mut reopened, "timeline.redefine", json!({"feature":"Hole","command":"solid.hole","params":{"position":[60,60,5],"diameter":3}}));
@@ -322,7 +322,7 @@ fn feature_rectangular_center_flip_and_oblique_direction_keep_source_and_recompu
 
 #[test]
 fn feature_circular_center_flip_uses_partial_arc_endpoints_and_full_circle_spacing() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     for total in [90.0_f64, 360.0] {
         for flipped in [false, true] {
             let mut s = feature_pattern_plate();
@@ -339,15 +339,15 @@ fn feature_circular_center_flip_uses_partial_arc_endpoints_and_full_circle_spaci
             for slot in [0.0, 1.0, -1.0, 2.0, -2.0, 3.0] {
                 let a = (step * slot * if flipped { -1.0 } else { 1.0 }).to_radians();
                 let p = Vec3::new(40.0 + 20.0 * a.cos(), 60.0 + 20.0 * a.sin(), 2.5);
-                assert_eq!(st.bodies[0].body.classify_point(p).unwrap(), solidcraft_kernel::PointClass::Outside, "hole at {p:?}");
+                assert_eq!(st.bodies[0].body.classify_point(p).unwrap(), orbe_kernel::PointClass::Outside, "hole at {p:?}");
                 assert_eq!(
                     st.bodies[0].body.classify_point(p + Vec3::new(2.0 * a.cos(), 2.0 * a.sin(), 0.0)).unwrap(),
-                    solidcraft_kernel::PointClass::Inside
+                    orbe_kernel::PointClass::Inside
                 );
             }
             assert!(rel(volume(&mut s), 120.0 * 120.0 * 5.0 - 6.0 * PI * 5.0) < 1e-5);
             let saved = s.doc.to_json();
-            let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+            let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
             assert!(rel(volume(&mut reopened), volume(&mut s)) < 1e-8);
         }
     }
@@ -364,11 +364,11 @@ fn a_pattern_before_the_feature_it_copies_follows_that_features_parameter() {
     run(&mut s, "solid.box", json!({"length": "w", "width": 10, "height": 10}));
     run(&mut s, "timeline.rollback", json!({"position": 0}));
     run(&mut s, "solid.pattern.rectangular", json!({"features": ["Box1"], "dir1": [1, 0, 0], "count1": 2, "spacing1": 30}));
-    let lengths = |st: &solidcraft_doc::ModelState| {
+    let lengths = |st: &orbe_doc::ModelState| {
         st.bodies.iter().map(|b| (b.name.clone(), b.body.outline_bounds())).map(|(n, bb)| (n, bb.max.x - bb.min.x)).collect::<Vec<_>>()
     };
     let fresh = |s: &Session| {
-        let mut m = solidcraft_doc::Model::new();
+        let mut m = orbe_doc::Model::new();
         m.no_cache = true;
         m.evaluate(&s.doc);
         lengths(&m.state())
@@ -395,8 +395,8 @@ fn a_pattern_finds_a_later_feature_that_takes_its_deleted_sources_name() {
     run(&mut s, "solid.pattern.rectangular", json!({"features": ["Cylinder1"], "dir1": [1, 0, 0], "count1": 2, "spacing1": 19}));
     run(&mut s, "timeline.delete", json!({"feature": "Cylinder1"}));
     run(&mut s, "solid.cylinder", json!({"radius": 5, "height": 19, "base": [-3, -7, -1]}));
-    let bodies = |st: &solidcraft_doc::ModelState| st.bodies.iter().map(|b| (b.name.clone(), b.body.outline_bounds().min.x)).collect::<Vec<_>>();
-    let mut fresh = solidcraft_doc::Model::new();
+    let bodies = |st: &orbe_doc::ModelState| st.bodies.iter().map(|b| (b.name.clone(), b.body.outline_bounds().min.x)).collect::<Vec<_>>();
+    let mut fresh = orbe_doc::Model::new();
     fresh.no_cache = true;
     fresh.evaluate(&s.doc);
     assert_eq!(bodies(&s.model.state()), bodies(&fresh.state()));
@@ -456,7 +456,7 @@ fn circular_axis_origin_expressions_follow_their_parameters() {
         let st = s.model.state();
         assert_eq!(st.bodies.len(), 4);
         let mut out = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY];
-        for b in st.bodies.iter().filter_map(|mb| solidcraft_kernel::measure(&mb.body).ok()).map(|m| m.bbox) {
+        for b in st.bodies.iter().filter_map(|mb| orbe_kernel::measure(&mb.body).ok()).map(|m| m.bbox) {
             out = [out[0].min(b.min.x), out[1].max(b.max.x), out[2].min(b.min.y), out[3].max(b.max.y)];
         }
         out
@@ -469,7 +469,7 @@ fn circular_axis_origin_expressions_follow_their_parameters() {
     let about = |s: &Session, x: f64, y: f64| about_at(s, x, y, 22.0);
     // The origin as the pattern saves it.
     let saved_origin = |s: &Session| match s.doc.features.last().map(|f| &f.kind) {
-        Some(solidcraft_doc::FeatureKind::Pattern { pattern, .. }) => serde_json::to_value(pattern).unwrap_or_default()["origin"].clone(),
+        Some(orbe_doc::FeatureKind::Pattern { pattern, .. }) => serde_json::to_value(pattern).unwrap_or_default()["origin"].clone(),
         other => panic!("not a pattern: {other:?}"),
     };
     about(&s, 50.0, 40.0);
@@ -481,7 +481,7 @@ fn circular_axis_origin_expressions_follow_their_parameters() {
     run(&mut s, "parameters.change", json!({"name":"py","expression":"45 mm"}));
     about(&s, 60.0, 45.0);
     assert_eq!(saved_origin(&s), json!(["cx", "py", 0.0]));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap_or_else(|e| panic!("{e}")));
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap_or_else(|e| panic!("{e}")));
     about(&reopened, 60.0, 45.0);
     // timeline.edit sets the origin as expressions too: 10 mm back, so the cube is 30 mm away.
     let pattern = s.doc.features.last().map(|f| f.id).unwrap_or_default();
@@ -518,7 +518,7 @@ fn circular_numeric_axis_origin_preserves_hole_geometry_and_reopens() {
         assert_eq!(s.doc.to_json(), before);
         run(&mut s, "edit.redo", json!({}));
         assert_eq!(s.doc.to_json(), saved);
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
         assert!(rel(volume(&mut reopened), expected) < 1e-4);
     }
     // The documented omission of origin still means zero.
@@ -527,7 +527,7 @@ fn circular_numeric_axis_origin_preserves_hole_geometry_and_reopens() {
     let before = s.doc.to_json();
     run(&mut s, "solid.pattern.circular", json!({"bodies":["Cube"],"axis":{"dir":[0,0,1]},"count":4}));
     let implicit = s.doc.to_json();
-    let mut explicit = Session::new(solidcraft_doc::Document::from_json(&before).unwrap());
+    let mut explicit = Session::new(orbe_doc::Document::from_json(&before).unwrap());
     run(&mut explicit, "solid.pattern.circular", json!({"bodies":["Cube"],"axis":{"origin":[0,0,0],"dir":[0,0,1]},"count":4}));
     assert_eq!(implicit, explicit.doc.to_json());
 }
@@ -714,10 +714,10 @@ fn rectangular_offsets(p: Value) -> (Vec<[f64; 2]>, Session) {
     let mut p = p;
     p["bodies"] = json!(["Cube"]);
     run(&mut s, "solid.pattern.rectangular", p);
-    let Some(solidcraft_doc::FeatureKind::Pattern { pattern, .. }) = s.doc.features.last().map(|f| &f.kind) else {
+    let Some(orbe_doc::FeatureKind::Pattern { pattern, .. }) = s.doc.features.last().map(|f| &f.kind) else {
         panic!("no pattern");
     };
-    let mats = solidcraft_doc::pattern_matrices(&s.doc, &s.model.state(), pattern).unwrap();
+    let mats = orbe_doc::pattern_matrices(&s.doc, &s.model.state(), pattern).unwrap();
     let mut offsets: Vec<[f64; 2]> = mats.iter().map(|m| [m[3][0], m[3][1]]).collect();
     offsets.sort_by(|a, b| a.partial_cmp(b).unwrap());
     (offsets, s)
@@ -739,7 +739,7 @@ fn rectangular_pattern_distance_types_place_the_copies() {
     let (got, s) = rectangular_offsets(json!({"dir1": [1, 0, 0], "distance1": "count_extent", "count1": 5, "extent1": 80}));
     assert_offsets(&got, &x(&[20.0, 40.0, 60.0, 80.0]));
     // The worked-out spacing is kept, so switching back to count and spacing finds it.
-    let Some(solidcraft_doc::FeatureKind::Pattern { pattern: solidcraft_doc::PatternKind::Rectangular { spacing1, .. }, .. }) =
+    let Some(orbe_doc::FeatureKind::Pattern { pattern: orbe_doc::PatternKind::Rectangular { spacing1, .. }, .. }) =
         s.doc.features.last().map(|f| &f.kind)
     else {
         panic!("no rectangular pattern");
@@ -747,7 +747,7 @@ fn rectangular_pattern_distance_types_place_the_copies() {
     assert_eq!(spacing1.as_str(), "20 mm");
     let (got, s) = rectangular_offsets(json!({"dir1": [1, 0, 0], "distance1": "spacing_extent", "spacing1": 15, "extent1": 80}));
     assert_offsets(&got, &x(&[15.0, 30.0, 45.0, 60.0, 75.0]));
-    let Some(solidcraft_doc::FeatureKind::Pattern { pattern: solidcraft_doc::PatternKind::Rectangular { count1, .. }, .. }) =
+    let Some(orbe_doc::FeatureKind::Pattern { pattern: orbe_doc::PatternKind::Rectangular { count1, .. }, .. }) =
         s.doc.features.last().map(|f| &f.kind)
     else {
         panic!("no rectangular pattern");
@@ -796,10 +796,10 @@ fn rectangular_pattern_extent_reads_an_expression_in_the_design_unit() {
         let mut p = p;
         p["bodies"] = json!(["Cube"]);
         run(&mut s, "solid.pattern.rectangular", p);
-        let Some(solidcraft_doc::FeatureKind::Pattern { pattern, .. }) = s.doc.features.last().map(|f| f.kind.clone()) else {
+        let Some(orbe_doc::FeatureKind::Pattern { pattern, .. }) = s.doc.features.last().map(|f| f.kind.clone()) else {
             panic!("no pattern");
         };
-        let mats = solidcraft_doc::pattern_matrices(&s.doc, &s.model.state(), &pattern).unwrap();
+        let mats = orbe_doc::pattern_matrices(&s.doc, &s.model.state(), &pattern).unwrap();
         let mut xs: Vec<f64> = mats.iter().map(|m| m[3][0]).collect();
         xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
         (xs, pattern)
@@ -807,12 +807,12 @@ fn rectangular_pattern_extent_reads_an_expression_in_the_design_unit() {
     let (xs, p) = pattern(json!({"dir1": [1, 0, 0], "distance1": "spacing_extent", "spacing1": "1 in", "extent1": "2 + 0"}));
     assert_eq!(xs.len(), 2, "{xs:?}");
     assert!((xs[0] - 25.4).abs() < 1e-9 && (xs[1] - 50.8).abs() < 1e-9, "{xs:?}");
-    let solidcraft_doc::PatternKind::Rectangular { count1, .. } = &p else { panic!("not rectangular") };
+    let orbe_doc::PatternKind::Rectangular { count1, .. } = &p else { panic!("not rectangular") };
     assert_eq!(count1.as_str(), "3");
     let (xs, p) = pattern(json!({"dir1": [1, 0, 0], "distance1": "count_extent", "count1": 3, "extent1": "2 + 0"}));
     assert_eq!(xs.len(), 2, "{xs:?}");
     assert!((xs[1] - 50.8).abs() < 1e-9, "{xs:?}");
-    let solidcraft_doc::PatternKind::Rectangular { spacing1, .. } = &p else { panic!("not rectangular") };
+    let orbe_doc::PatternKind::Rectangular { spacing1, .. } = &p else { panic!("not rectangular") };
     assert_eq!(spacing1.as_str(), "25.4 mm");
 }
 
@@ -842,7 +842,7 @@ fn rectangular_pattern_extent_saves_reopens_and_follows_parameters() {
     assert_eq!(s.doc.to_json(), before);
     run(&mut s, "edit.redo", json!({}));
     assert_eq!(s.doc.to_json(), saved);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     assert_eq!(reopened.model.state().bodies.len(), 7);
     run(&mut reopened, "parameters.change", json!({"name": "span", "expression": "45 mm"}));
     // 45 mm at 15 mm: copies at 0, 15, 30 and 45, which the spacing divides, so none more.
@@ -900,7 +900,7 @@ fn circular_pattern_about_a_construction_axis_follows_it() {
         let st = s.model.state();
         assert_eq!(st.bodies.len(), 4);
         let mut out = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY];
-        for b in st.bodies.iter().filter_map(|mb| solidcraft_kernel::measure(&mb.body).ok()).map(|m| m.bbox) {
+        for b in st.bodies.iter().filter_map(|mb| orbe_kernel::measure(&mb.body).ok()).map(|m| m.bbox) {
             out = [out[0].min(b.min.x), out[1].max(b.max.x), out[2].min(b.min.y), out[3].max(b.max.y)];
         }
         out
@@ -1013,7 +1013,7 @@ fn inactive_component_patterns_keep_their_occurrences_and_joints() {
     shown(&mut s, false);
     assert_eq!(s.doc.assembly.joints, joints);
     assert_eq!(s.visibility.shown_component_origins, vec![vec![copy]]);
-    let mut s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).expect("rolled-back design"));
+    let mut s = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).expect("rolled-back design"));
     shown(&mut s, false);
     run(&mut s, "timeline.roll_to", json!({"position": "end"}));
     shown(&mut s, true);
@@ -1077,14 +1077,14 @@ fn an_inactive_pattern_does_not_drive_an_active_joints_reported_value() {
     check(&mut s, 7.0);
     run(&mut s, "timeline.suppress", json!({"feature": pattern["feature"], "suppressed": true}));
     check(&mut s, 0.0);
-    let target = solidcraft_doc::joints::Reach {
+    let target = orbe_doc::joints::Reach {
         occurrence: seed,
-        point: solidcore_record::Vec3::ZERO,
-        to: solidcore_record::Vec3::new(0.0, 0.0, 3.0),
+        point: orbecore_record::Vec3::ZERO,
+        to: orbecore_record::Vec3::new(0.0, 0.0, 3.0),
         axis: None,
         joints: None,
     };
-    let reached = solidcraft_doc::joints::reach(&s.doc, &s.model.state(), &target).unwrap();
+    let reached = orbe_doc::joints::reach(&s.doc, &s.model.state(), &target).unwrap();
     assert_eq!(reached.values.keys().copied().collect::<Vec<_>>(), [follower]);
     run(&mut s, "timeline.suppress", json!({"feature": pattern["feature"], "suppressed": false}));
     check(&mut s, 7.0);
@@ -1564,7 +1564,7 @@ fn path_pattern_orientation_follows_a_3d_path() {
     // tilts it with the path.
     let mut doc = (*s.doc).clone();
     for f in &mut doc.features {
-        if let solidcraft_doc::FeatureKind::Pattern { pattern: solidcraft_doc::PatternKind::Path { follow_frame, .. }, .. } = &mut f.kind {
+        if let orbe_doc::FeatureKind::Pattern { pattern: orbe_doc::PatternKind::Path { follow_frame, .. }, .. } = &mut f.kind {
             assert!(*follow_frame, "a pattern made now follows the frame");
             *follow_frame = false;
         }
@@ -1601,7 +1601,7 @@ fn ball_on_helix() -> (Session, Value) {
 /// The path pattern's `follow_frame`, for the one Pattern on Path in `s`.
 fn follows_frame(s: &Session) -> bool {
     s.doc.features.iter().any(|f| {
-        matches!(&f.kind, solidcraft_doc::FeatureKind::Pattern { pattern: solidcraft_doc::PatternKind::Path { follow_frame: true, .. }, .. })
+        matches!(&f.kind, orbe_doc::FeatureKind::Pattern { pattern: orbe_doc::PatternKind::Path { follow_frame: true, .. }, .. })
     })
 }
 
@@ -1617,7 +1617,7 @@ fn editing_an_older_path_pattern_keeps_its_copies_where_they_were() {
     // As the design was saved before the frame: no `follow_frame`.
     let mut doc = (*s.doc).clone();
     for f in &mut doc.features {
-        if let solidcraft_doc::FeatureKind::Pattern { pattern: solidcraft_doc::PatternKind::Path { follow_frame, .. }, .. } = &mut f.kind {
+        if let orbe_doc::FeatureKind::Pattern { pattern: orbe_doc::PatternKind::Path { follow_frame, .. }, .. } = &mut f.kind {
             *follow_frame = false;
         }
     }
@@ -1963,7 +1963,7 @@ fn copies_of_a_join_that_merged_its_targets_join_the_merged_body() {
 /// middle; the rib's triangle (8, 5)-(8, 25)-(30, 5) in the XZ plane, 4 thick, is 880 mm³.
 #[test]
 fn patterns_and_mirrors_of_a_rib() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let rib = 0.5 * 22.0 * 20.0 * 4.0;
     let ribbed = || {
         let mut s = Session::default();
@@ -1987,10 +1987,10 @@ fn patterns_and_mirrors_of_a_rib() {
         assert_eq!(st.bodies.len(), 1);
         let body = &st.bodies[0].body;
         for p in inside {
-            assert_eq!(body.classify_point(*p).unwrap(), solidcraft_kernel::PointClass::Inside, "a rib at {p:?}");
+            assert_eq!(body.classify_point(*p).unwrap(), orbe_kernel::PointClass::Inside, "a rib at {p:?}");
             // Beside it, across its thickness: no material (clear of the boss too).
             let side = if p.y == 0.0 { Vec3::new(0.0, 3.0, 0.0) } else { Vec3::new(3.0, 0.0, 0.0) };
-            assert_eq!(body.classify_point(*p + side).unwrap(), solidcraft_kernel::PointClass::Outside, "nothing beside the rib at {p:?}");
+            assert_eq!(body.classify_point(*p + side).unwrap(), orbe_kernel::PointClass::Outside, "nothing beside the rib at {p:?}");
         }
     };
     check(&s, &ribs);
@@ -2007,7 +2007,7 @@ fn patterns_and_mirrors_of_a_rib() {
 /// box with a hole `H` at (−15, −10) and `Pat`, two more holes along x at 10 mm steps.
 #[test]
 fn patterns_and_mirrors_of_patterns_and_mirrors() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let hole = PI * 1.5 * 1.5 * 20.0;
     let design = || {
         let mut s = Session::default();
@@ -2083,15 +2083,15 @@ fn patterns_and_mirrors_of_patterns_and_mirrors() {
         assert_eq!(st.bodies.len(), 1, "{what}");
         let body = &st.bodies[0].body;
         for [x, y] in &holes {
-            assert_eq!(body.classify_point(Vec3::new(*x, *y, 10.0)).unwrap(), solidcraft_kernel::PointClass::Outside, "{what}: a hole at ({x}, {y})");
+            assert_eq!(body.classify_point(Vec3::new(*x, *y, 10.0)).unwrap(), orbe_kernel::PointClass::Outside, "{what}: a hole at ({x}, {y})");
             assert_eq!(
                 body.classify_point(Vec3::new(*x, *y + 2.5, 10.0)).unwrap(),
-                solidcraft_kernel::PointClass::Inside,
+                orbe_kernel::PointClass::Inside,
                 "{what}: material beside ({x}, {y})"
             );
         }
         for [x, y] in &material {
-            assert_eq!(body.classify_point(Vec3::new(*x, *y, 10.0)).unwrap(), solidcraft_kernel::PointClass::Inside, "{what}: no hole at ({x}, {y})");
+            assert_eq!(body.classify_point(Vec3::new(*x, *y, 10.0)).unwrap(), orbe_kernel::PointClass::Inside, "{what}: no hole at ({x}, {y})");
         }
         // The listed holes the steps added (in the last two cases `Mir` made the first of them).
         let added = holes.len();
@@ -2138,7 +2138,7 @@ fn mirror_of_a_boss_and_a_cut_from_its_face_makes_both_copies() {
         if let Some(features) = value.get_mut("features").and_then(Value::as_array_mut) {
             features.retain(|f| f.get("id").and_then(Value::as_i64).is_some_and(|id| id <= through));
         }
-        let doc = solidcraft_doc::Document::from_json(&value.to_string()).unwrap_or_else(|e| panic!("{e}"));
+        let doc = orbe_doc::Document::from_json(&value.to_string()).unwrap_or_else(|e| panic!("{e}"));
         Session::opened(doc, None)
     };
     let ring = volume(&mut open(4));
@@ -2795,7 +2795,7 @@ fn a_pattern_of_a_moved_copy_follows_the_part_its_second_copy_was_moved_into() {
     let copies = |s: &Session| {
         let pat = s.doc.features.iter().find(|f| f.name == "Pat").unwrap().id;
         let st = s.model.state();
-        let centroid = |b: &solidcraft_doc::ModelBody| b.measure().map(|m| [m.centroid.x, m.centroid.y, m.centroid.z]).unwrap();
+        let centroid = |b: &orbe_doc::ModelBody| b.measure().map(|m| [m.centroid.x, m.centroid.y, m.centroid.z]).unwrap();
         let mut at: Vec<[f64; 3]> = st.bodies.iter().filter(|b| b.feature == pat).map(centroid).collect();
         at.sort_by(|a, b| a[0].total_cmp(&b[0]));
         at
@@ -2831,7 +2831,7 @@ fn a_mirror_of_a_thread_on_two_bodies_threads_each_where_its_body_is_kept() {
     }
     let faces = json!([{"body": "PlateA", "point": [13.4, 15, 5]}, {"body": "PlateB", "point": [-26.6, 65, 5]}]);
     run(&mut s, "solid.thread", json!({"faces": faces, "designation": "M8", "name": "Thread"}));
-    let mut offset = solidcraft_doc::IDENTITY;
+    let mut offset = orbe_doc::IDENTITY;
     offset[3][0] = 40.0;
     s.doc_mut().body_offsets.insert("PlateB".into(), offset);
     let r = s.execute("solid.mirror", &json!({"features": ["Thread"], "plane": {"origin": [20, 0, 0], "normal": [1, 0, 0]}}));
@@ -2964,7 +2964,7 @@ fn pattern_count_integer_parameters_survive_save_and_reject_fractional_edits() -
     run(&mut s, "parameters.add", json!({"name": "n", "expression": "3", "unit": ""}));
     run(&mut s, "solid.pattern.rectangular", json!({"bodies": ["Seed"], "dir1": [1, 0, 0], "count1": "n", "spacing1": 10, "name": "Copies"}));
     assert_eq!(s.model.state().bodies.len(), 3);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json())?);
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json())?);
     assert!(reopened.model.results.iter().all(|r| r.error.is_none()));
     assert_eq!(reopened.model.state().bodies.len(), 3);
     let error = reopened
@@ -2973,13 +2973,13 @@ fn pattern_count_integer_parameters_survive_save_and_reject_fractional_edits() -
         .ok_or("fractional edit was accepted")?
         .to_string();
     assert!(error.contains("a count must be a whole number;"), "{error}");
-    let mut saved = solidcraft_doc::Document::from_json(&s.doc.to_json())?;
+    let mut saved = orbe_doc::Document::from_json(&s.doc.to_json())?;
     for feature in &mut saved.features {
-        if let solidcraft_doc::FeatureKind::Pattern { pattern: solidcraft_doc::PatternKind::Rectangular { count1, .. }, .. } = &mut feature.kind {
+        if let orbe_doc::FeatureKind::Pattern { pattern: orbe_doc::PatternKind::Rectangular { count1, .. }, .. } = &mut feature.kind {
             *count1 = "n / 2".into();
         }
     }
-    let invalid = Session::new(solidcraft_doc::Document::from_json(&saved.to_json())?);
+    let invalid = Session::new(orbe_doc::Document::from_json(&saved.to_json())?);
     assert!(invalid.model.results.iter().any(|r| r.error.as_ref().is_some_and(|e| e.contains("a count must be a whole number;"))));
     Ok(())
 }
@@ -3518,7 +3518,7 @@ fn circular_pattern_of_a_groove_and_its_fillet_rounds_every_copy_alike() {
 /// filleted cylinder meshed and planned every copy, twice, and took over a minute to show.
 #[test]
 fn pattern_copies_share_their_bodys_meshes_through_a_move_to_a_component() {
-    use solidcraft_doc::display_quality::DisplayQuality;
+    use orbe_doc::display_quality::DisplayQuality;
     let mut s = Session::default();
     run(&mut s, "solid.cylinder", json!({"radius": 3, "height": 6}));
     run(&mut s, "solid.fillet", json!({"edges": [[3, 0, 6]], "radius": 1}));
@@ -3534,7 +3534,7 @@ fn pattern_copies_share_their_bodys_meshes_through_a_move_to_a_component() {
         let st = s.model.state();
         let source = st.body("Body1").unwrap();
         let (own, at) = source.mesh_in_place();
-        assert_eq!(at, solidcraft_doc::IDENTITY);
+        assert_eq!(at, orbe_doc::IDENTITY);
         let own_plan = source.plan_mesh_at(q).unwrap();
         for name in &copies {
             let copy = st.body(name).unwrap();
@@ -3544,7 +3544,7 @@ fn pattern_copies_share_their_bodys_meshes_through_a_move_to_a_component() {
             // The moved triangles lie where the copy is.
             let (bounds, shown) = (copy.body.exact_bounds().unwrap(), copy.mesh().bounds());
             assert!(bounds.min.dist(shown.min) < 0.05 && bounds.max.dist(shown.max) < 0.05, "{when}: `{name}` {bounds:?} vs {shown:?}");
-            assert_ne!(m, solidcraft_doc::IDENTITY);
+            assert_ne!(m, orbe_doc::IDENTITY);
         }
     };
     check(&s, "patterned");
@@ -3586,7 +3586,7 @@ fn a_pattern_of_a_placement_places_that_placement_again() {
     assert!(s.execute("solid.pattern.rectangular", &p).is_ok(), "{p}");
     // A placement shown moved and not captured yet is refused, as a body picked there is: the
     // pattern goes by where the design places it, not where it is shown.
-    let mut moved = solidcraft_doc::IDENTITY;
+    let mut moved = orbe_doc::IDENTITY;
     moved[3] = [0.0, 0.0, 25.0, 1.0];
     s.pending_moves.insert(second, moved);
     let count = s.doc.occurrences.len();
@@ -3597,7 +3597,7 @@ fn a_pattern_of_a_placement_places_that_placement_again() {
 }
 
 /// The box of `body` as the world shows it.
-fn world_bounds(s: &Session, body: &str) -> (solidcore_record::Vec3, solidcore_record::Vec3) {
+fn world_bounds(s: &Session, body: &str) -> (orbecore_record::Vec3, orbecore_record::Vec3) {
     let b = s.world_state().unwrap().body(body).unwrap_or_else(|| panic!("no body `{body}`")).mesh().bounds();
     (b.min, b.max)
 }
@@ -3625,11 +3625,11 @@ fn a_pattern_copies_each_placement_of_a_part_where_it_is_shown() {
     let pattern = s.doc.features.last().unwrap().id;
     let copies: Vec<String> = s.model.state().bodies.iter().filter(|b| b.feature == pattern).map(|b| b.name.clone()).collect();
     assert_eq!(copies.len(), 2, "{r}");
-    let shifted = |(lo, hi): (solidcore_record::Vec3, solidcore_record::Vec3)| {
-        let d = solidcore_record::Vec3::new(100.0, 0.0, 0.0);
+    let shifted = |(lo, hi): (orbecore_record::Vec3, orbecore_record::Vec3)| {
+        let d = orbecore_record::Vec3::new(100.0, 0.0, 0.0);
         (lo + d, hi + d)
     };
-    let close = |a: (solidcore_record::Vec3, solidcore_record::Vec3), b: (solidcore_record::Vec3, solidcore_record::Vec3)| {
+    let close = |a: (orbecore_record::Vec3, orbecore_record::Vec3), b: (orbecore_record::Vec3, orbecore_record::Vec3)| {
         a.0.dist(b.0) < 1e-6 && a.1.dist(b.1) < 1e-6
     };
     let wanted = [shifted(world_bounds(&s, "ArmBody")), shifted(world_bounds(&s, &instance))];
@@ -3637,7 +3637,7 @@ fn a_pattern_copies_each_placement_of_a_part_where_it_is_shown() {
         assert!(close(world_bounds(&s, copy), want), "{copy}: {:?}, want {want:?}", world_bounds(&s, copy));
     }
     // It reads back the same from a saved design.
-    let t = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let t = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     for (copy, want) in copies.iter().zip(wanted) {
         assert!(close(world_bounds(&t, copy), want), "{copy} after reopening");
     }
@@ -3654,7 +3654,7 @@ fn a_pattern_leaves_out_a_body_it_cannot_copy_and_copies_the_rest() {
     run(&mut s, "solid.pattern.rectangular", json!({"bodies": ["ArmBody", instance, "Block"], "dir1": [1, 0, 0], "count1": 3, "spacing1": 100}));
     let pattern = s.doc.features.last().unwrap().id;
     if let Some(f) = Arc::make_mut(&mut s.doc).feature_mut(pattern)
-        && let solidcraft_doc::FeatureKind::Pattern { placements, .. } = &mut f.kind
+        && let orbe_doc::FeatureKind::Pattern { placements, .. } = &mut f.kind
     {
         assert_eq!(placements.len(), 3, "{placements:?}");
         // The further instance's placement, as if its occurrence were deleted since.
@@ -3873,7 +3873,7 @@ fn a_body_pattern_of_a_split_surface_copies_its_split_faces() {
         .bodies
         .iter()
         .map(|b| {
-            let t = solidcraft_kernel::merged_topology(&b.body).unwrap();
+            let t = orbe_kernel::merged_topology(&b.body).unwrap();
             (b.name.clone(), t.faces, t.edges)
         })
         .collect();
@@ -3923,7 +3923,7 @@ fn a_patterns_join_makes_one_body_of_the_copies_that_touch() {
         run(&mut s, "parameters.change", json!({"name": "teeth", "expression": "9"}));
         assert_eq!(body_names(&s), ["Tooth", "Other"], "{what}: nine teeth");
         // Saved and opened again.
-        let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
         let mut reopened = Session::new(doc);
         reopened.refresh();
         assert_eq!(body_names(&reopened), ["Tooth", "Other"], "{what}: reopened");
@@ -3955,7 +3955,7 @@ fn a_patterns_join_makes_one_body_of_the_copies_that_touch() {
 /// must not break it in the reverse direction either).
 #[test]
 fn deleting_or_adding_sibling_occurrences_keeps_mirror_of_pattern_copy_working() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-mirror-pattern-occ-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mirror-pattern-occ-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let plate_path = dir.join("plate.sc");
@@ -4001,8 +4001,8 @@ fn deleting_or_adding_sibling_occurrences_keeps_mirror_of_pattern_copy_working()
                 if !s.doc.feature(mb.feature).is_some_and(|f| f.name == "SYM") {
                     return None;
                 }
-                let placed = solidcraft_kernel::transform_matrix(&mb.body, m).ok()?;
-                let bb = solidcraft_kernel::measure(&placed).ok()?.bbox;
+                let placed = orbe_kernel::transform_matrix(&mb.body, m).ok()?;
+                let bb = orbe_kernel::measure(&placed).ok()?.bbox;
                 Some(([bb.min.x, bb.min.y, bb.min.z], [bb.max.x, bb.max.y, bb.max.z]))
             })
             .collect();
@@ -4305,21 +4305,21 @@ fn assigning_default_to_a_copy_overrides_seed_material_while_root_clears_entry()
     // Explicitly assigning Default to a copy keeps it (and its downstream copy) on Default
     // rather than falling back to the Steel seed.
     run(&mut s, "material.assign", json!({"bodies": ["Seed (2)"], "material": "Default"}));
-    assert_eq!(s.doc.materials.get("Seed (2)").map(String::as_str), Some(solidcraft_doc::DEFAULT_MATERIAL));
-    assert_eq!(s.doc.body_material("Seed (2)"), solidcraft_doc::DEFAULT_MATERIAL);
-    assert!((s.doc.density("Seed (2)") - solidcraft_doc::DEFAULT_DENSITY).abs() < 1e-9);
+    assert_eq!(s.doc.materials.get("Seed (2)").map(String::as_str), Some(orbe_doc::DEFAULT_MATERIAL));
+    assert_eq!(s.doc.body_material("Seed (2)"), orbe_doc::DEFAULT_MATERIAL);
+    assert!((s.doc.density("Seed (2)") - orbe_doc::DEFAULT_DENSITY).abs() < 1e-9);
     assert_eq!(s.doc.body_look("Seed (2)", pat), None);
-    assert_eq!(measured_material(&mut s, "Seed (2)"), solidcraft_doc::DEFAULT_MATERIAL);
-    assert_eq!(s.doc.body_material(&mirrored), solidcraft_doc::DEFAULT_MATERIAL);
-    assert_eq!(measured_material(&mut s, &mirrored), solidcraft_doc::DEFAULT_MATERIAL);
+    assert_eq!(measured_material(&mut s, "Seed (2)"), orbe_doc::DEFAULT_MATERIAL);
+    assert_eq!(s.doc.body_material(&mirrored), orbe_doc::DEFAULT_MATERIAL);
+    assert_eq!(measured_material(&mut s, &mirrored), orbe_doc::DEFAULT_MATERIAL);
     assert_eq!(s.doc.body_material("Seed"), "Steel");
     assert_eq!(s.doc.body_material("Seed (3)"), "Steel");
 
     // Assigning Default to a non-copy root body still removes its stored entry.
     run(&mut s, "material.assign", json!({"bodies": ["Seed"], "material": "Default"}));
     assert!(!s.doc.materials.contains_key("Seed"));
-    assert_eq!(s.doc.body_material("Seed"), solidcraft_doc::DEFAULT_MATERIAL);
-    assert_eq!(s.doc.body_material("Seed (3)"), solidcraft_doc::DEFAULT_MATERIAL);
+    assert_eq!(s.doc.body_material("Seed"), orbe_doc::DEFAULT_MATERIAL);
+    assert_eq!(s.doc.body_material("Seed (3)"), orbe_doc::DEFAULT_MATERIAL);
 }
 
 #[test]
@@ -4398,6 +4398,6 @@ fn multi_seed_joined_pattern_separate_copies_inherit_unanimous_seed_material() {
         assert_eq!(s.doc.body_material(copy), "Steel", "{copy}");
     }
     run(&mut s, "material.assign", json!({"bodies": [copies[0].as_str()], "material": "Default"}));
-    assert_eq!(s.doc.body_material(&copies[0]), solidcraft_doc::DEFAULT_MATERIAL);
+    assert_eq!(s.doc.body_material(&copies[0]), orbe_doc::DEFAULT_MATERIAL);
     assert_eq!(s.doc.body_material(&copies[1]), "Steel");
 }

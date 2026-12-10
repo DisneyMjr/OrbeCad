@@ -1,8 +1,8 @@
 use std::f64::consts::FRAC_PI_4;
 
 use serde_json::json;
-use solidcore_record::Vec2;
-use solidcore_record::profile::line_family::LineFamily;
+use orbecore_record::Vec2;
+use orbecore_record::profile::line_family::LineFamily;
 
 use super::Pattern;
 

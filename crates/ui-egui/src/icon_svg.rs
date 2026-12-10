@@ -1,15 +1,15 @@
-//! OrbeCad's icon lookups over its set (`solidcraft_look::icons::SET`), drawn by the kit's
+//! OrbeCad's icon lookups over its set (`orbe_look::icons::SET`), drawn by the kit's
 //! renderer ([`crate::ui_kit::icons`]).
 //!
 //! The masters, their colour roles, accents and aliases live in the look crate, which compiles
-//! them and installs the set at startup and in the test contexts (`solidcraft_look::install`).
+//! them and installs the set at startup and in the test contexts (`orbe_look::install`).
 //! The lookups here ([`resolve`], [`doc_for`], …) read OrbeCad's set whether or not it is
 //! installed; the look crate's tests hold that every master parses.
 
 pub use crate::ui_kit::icons::{
     Doc, Look, PLACEHOLDER, Palette, Resolved, audit, render, render_tinted, set_theme_palette, theme_palette, theme_palette_state,
 };
-use solidcraft_look::icons::SET;
+use orbe_look::icons::SET;
 
 /// The master and accent for an app icon id: an alias (with its accent), a master of that name,
 /// or the placeholder.
@@ -28,7 +28,7 @@ pub fn accent_index(name: &str) -> Option<usize> {
 }
 
 /// Primary semantic stroke, also used by toolbar affordances. The palette owns its value.
-pub fn primary(name: &str, dark: bool, vision: solidcraft_theme::ColorVision) -> egui::Color32 {
+pub fn primary(name: &str, dark: bool, vision: orbe_theme::ColorVision) -> egui::Color32 {
     SET.primary(name, dark, vision)
 }
 
@@ -40,12 +40,12 @@ pub fn role_colour(name: &str, look: Look) -> egui::Color32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_look::icons::{ACCENT_NAMES, ACCENT_VARIANTS};
+    use orbe_look::icons::{ACCENT_NAMES, ACCENT_VARIANTS};
 
     #[test]
     fn command_meanings_choose_the_same_accent_on_every_surface() {
         let accent = |name| resolve(name).accent.map(|i| ACCENT_NAMES[i]);
-        for c in solidcraft_engine::command_specs() {
+        for c in orbe_engine::command_specs() {
             let want = if c.id.starts_with("surface.") {
                 Some("surface")
             } else if c.panel == "CONSTRAINTS" {
@@ -82,7 +82,7 @@ mod tests {
                 assert_ne!(ramp[0], ramp[1], "{} pale/medium", file.id);
                 assert_ne!(ramp[1], ramp[2], "{} medium/strong", file.id);
             }
-            for vision in solidcraft_theme::ColorVision::ALL {
+            for vision in orbe_theme::ColorVision::ALL {
                 for name in ["extrude", "surface_extrude", "mesh_export", "line", "c_parallel", "construction"] {
                     let resolved = resolve(name);
                     let plain = Look { dark: file.base.is_dark(), accent: resolved.accent, vision, palette: None };
@@ -93,9 +93,9 @@ mod tests {
                     assert!(before.pixels().iter().zip(after.pixels()).all(|(a, b)| a.alpha() == b.alpha()), "{} {name} alpha", file.id);
                     for (variant, accent, role, light, dark) in ACCENT_VARIANTS {
                         let selected = match vision {
-                            solidcraft_theme::ColorVision::Off => "",
-                            solidcraft_theme::ColorVision::Protan | solidcraft_theme::ColorVision::Deutan => "red-green",
-                            solidcraft_theme::ColorVision::Tritan => "blue-yellow",
+                            orbe_theme::ColorVision::Off => "",
+                            orbe_theme::ColorVision::Protan | orbe_theme::ColorVision::Deutan => "red-green",
+                            orbe_theme::ColorVision::Tritan => "blue-yellow",
                         };
                         if *variant == selected && Some(*accent) == custom.accent {
                             assert_eq!(SET.role_rgb(custom, *role), if file.base.is_dark() { *dark } else { *light });
@@ -108,9 +108,9 @@ mod tests {
 
     #[test]
     fn command_artwork_resolves_and_construct_methods_are_distinct() {
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         for command in &specs {
-            if let Some(candidate) = solidcraft_engine::cmd::drawing_pending_icon(command.id) {
+            if let Some(candidate) = orbe_engine::cmd::drawing_pending_icon(command.id) {
                 assert!(command.planned.is_some(), "{} must remain explicitly planned", command.id);
                 assert_eq!(command.icon, candidate, "{} uses its Drawing artwork", command.id);
                 assert!(!resolve(candidate).placeholder, "{}: missing review draft {candidate}", command.id);
@@ -128,15 +128,15 @@ mod tests {
     #[test]
     fn pending_drawing_artwork_renders_at_review_sizes_in_both_themes() {
         let mut candidates = std::collections::HashSet::new();
-        for command in solidcraft_engine::command_specs() {
-            let Some(candidate) = solidcraft_engine::cmd::drawing_pending_icon(command.id) else { continue };
+        for command in orbe_engine::command_specs() {
+            let Some(candidate) = orbe_engine::cmd::drawing_pending_icon(command.id) else { continue };
             assert!(candidates.insert(candidate), "distinct Drawing operations need distinct artwork: {candidate}");
             let resolved = resolve(candidate);
             assert_eq!(resolved.master, candidate, "review draft must have an original master");
             for dark in [false, true] {
                 for size in [16, 24, 64, 128] {
                     let doc = doc_for(resolved.master, size).unwrap();
-                    let image = render(doc, Look { dark, accent: None, vision: solidcraft_theme::ColorVision::Off, palette: None }, size).unwrap();
+                    let image = render(doc, Look { dark, accent: None, vision: orbe_theme::ColorVision::Off, palette: None }, size).unwrap();
                     assert!(image.pixels().iter().any(|pixel| pixel.alpha() > 0), "{candidate}: {dark} at {size}px");
                 }
             }
@@ -154,7 +154,7 @@ mod tests {
             &["sketch.chamfer.equal_distance", "sketch.chamfer.distance_angle", "sketch.chamfer.two_distance"],
         ];
         for commands in families {
-            let icons: std::collections::HashSet<_> = commands.iter().map(|id| solidcraft_engine::find_command(id).unwrap().icon).collect();
+            let icons: std::collections::HashSet<_> = commands.iter().map(|id| orbe_engine::find_command(id).unwrap().icon).collect();
             assert_eq!(icons.len(), commands.len(), "Sketch modes share an icon: {commands:?}");
             for icon in icons {
                 assert!(!resolve(icon).placeholder, "{icon}");
@@ -165,9 +165,9 @@ mod tests {
     #[test]
     fn contact_actions_have_distinct_icons_from_interference_analysis() {
         let mut icons = std::collections::HashSet::new();
-        let interference = solidcraft_engine::find_command("inspect.interference").unwrap().icon;
+        let interference = orbe_engine::find_command("inspect.interference").unwrap().icon;
         for id in ["contact.enable_sets", "contact.enable_all", "contact.disable_all", "contact.create"] {
-            let icon = solidcraft_engine::find_command(id).unwrap().icon;
+            let icon = orbe_engine::find_command(id).unwrap().icon;
             assert_ne!(icon, interference, "{id} is a contact control, not an interference result");
             assert!(icons.insert(icon), "contact controls share an icon: {id}");
             assert!(!resolve(icon).placeholder, "{id}: {icon}");

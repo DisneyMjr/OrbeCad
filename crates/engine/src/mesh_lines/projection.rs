@@ -1,11 +1,11 @@
 //! Vector hidden-line removal: intersect each projected edge with triangle half planes and
 //! its depth plane, then union occluded parameter intervals. A BVH bounds the candidate work.
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_geom::Aabb3;
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_geom::Aabb3;
 #[cfg(test)]
-use solidcraft_geom::Mesh;
-use solidcraft_geom::prelude::*;
-use solidcraft_viewport::Camera;
+use orbe_geom::Mesh;
+use orbe_geom::prelude::*;
+use orbe_viewport::Camera;
 use std::collections::BTreeMap;
 
 use super::Refused;

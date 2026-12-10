@@ -1,8 +1,8 @@
 use crate::Session;
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::WireSpace;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
+use orbe_sketch::WireSpace;
 
 fn run(s: &mut Session, cmd: &str, params: Value) -> Value {
     s.execute(cmd, &params).unwrap_or_else(|e| panic!("{cmd}: {e}"))
@@ -58,7 +58,7 @@ fn wire_frame_second_occurrence_world_inputs_move_and_reopen() {
     run(&mut s, "edit.redo", json!({}));
     run(&mut s, "sketch.move3d", json!({"wire":point,"to":[18,33,46]}));
     near(s.doc.sketch(sketch).unwrap().wires.iter().find(|w| w.id == point).unwrap().fit[0], Vec3::new(3.0, 2.0, 6.0));
-    let restored = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let restored = orbe_doc::format::read(&s.doc.to_json()).unwrap();
     assert_eq!(restored.sketch(sketch).unwrap().wires, s.doc.sketch(sketch).unwrap().wires);
     // Same definition at the first placement has the local geometry; selected second is exact.
     run(&mut s, "component.activate", json!({"component":component,"occurrence":first,"path":[first]}));
@@ -148,21 +148,21 @@ fn wire_frame_include_other_component_refresh_break_lost_and_reopen() {
     run(&mut s, "sketch.break_link", json!({"link":link}));
     assert_eq!(s.doc.sketch(sketch).unwrap().wires[0].space, WireSpace::Component);
     assert!(s.doc.sketch(sketch).unwrap().wires[0].link.is_none());
-    let restored = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let restored = orbe_doc::format::read(&s.doc.to_json()).unwrap();
     assert_eq!(restored.sketch(sketch).unwrap().wires[0], s.doc.sketch(sketch).unwrap().wires[0]);
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(s.doc.to_json(), before);
     // Lost references retain the last coordinates and explicit marker, with no guessing.
     let sk = s.doc_mut().sketch_mut(sketch).unwrap();
     let entry = sk.links.iter_mut().find(|l| l.id == link).unwrap();
-    entry.source = solidcraft_sketch::LinkSource::Edge { body: "Missing".into(), at: Vec3::ZERO };
+    entry.source = orbe_sketch::LinkSource::Edge { body: "Missing".into(), at: Vec3::ZERO };
     // The link is the edge it names; without the name it is the edge nearest its point.
     entry.edge_name = None;
     run(&mut s, "sketch.line", json!({"points":[[2,0],[3,0]]}));
     let sk = s.doc.sketch(sketch).unwrap();
     assert!(sk.link(&link).unwrap().lost);
     assert_eq!(sk.wires[0], initial);
-    let restored = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let restored = orbe_doc::format::read(&s.doc.to_json()).unwrap();
     assert_eq!(restored.sketch(sketch).unwrap().wires[0], initial);
 }
 
@@ -189,7 +189,7 @@ fn wire_frame_pipe_component_and_world_paths_have_analytic_volume_and_position()
         let body = world.bodies.last().unwrap();
         // Property measurement uses fine adaptive tessellation; the viewport mesh alone
         // undershoots a small circular profile by about 0.64% at its display chord tolerance.
-        let measure = solidcraft_kernel::measure(&body.body).unwrap();
+        let measure = orbe_kernel::measure(&body.body).unwrap();
         assert!((measure.volume - 40.0 * std::f64::consts::PI).abs() < 0.05, "{}", measure.volume);
         let bounds = body.mesh().bounds();
         near((bounds.min + bounds.max) / 2.0, Vec3::new(17.0, 32.0, 50.0));
@@ -221,20 +221,20 @@ fn wire_frame_wide_owner_graph_has_bounded_indexed_traversal() {
     // A legal wide assembly used to force one whole occurrence scan for each leaf.
     let doc = s.doc_mut();
     for i in 0..9998u64 {
-        doc.components.push(solidcraft_doc::Component { id: 10_000 + i, name: format!("Sibling{i}"), parent: 0, ..Default::default() });
-        doc.occurrences.push(solidcraft_doc::Occurrence {
+        doc.components.push(orbe_doc::Component { id: 10_000 + i, name: format!("Sibling{i}"), parent: 0, ..Default::default() });
+        doc.occurrences.push(orbe_doc::Occurrence {
             id: 100_000 + i,
             component: 10_000 + i,
             parent: 0,
             name: format!("Sibling{i}"),
-            transform: solidcraft_doc::IDENTITY,
+            transform: orbe_doc::IDENTITY,
             base_transform: None,
             grounded: false,
             bom_type: None,
             expressed_moves: Vec::new(),
         });
     }
-    assert_eq!(super::inverse_owner_frame(&s, &json!({"sketch":target}), "sketch.point3d").unwrap(), solidcraft_doc::IDENTITY);
+    assert_eq!(super::inverse_owner_frame(&s, &json!({"sketch":target}), "sketch.point3d").unwrap(), orbe_doc::IDENTITY);
 }
 
 #[test]
@@ -253,7 +253,7 @@ fn wire_frame_cross_owner_sweep_follows_world_path_edit_undo_and_reopen() {
     let check = |s: &Session, length: f64| {
         let world = s.world_state().unwrap();
         let body = world.bodies.last().unwrap();
-        let measure = solidcraft_kernel::measure(&body.body).unwrap();
+        let measure = orbe_kernel::measure(&body.body).unwrap();
         assert!((measure.volume - 4.0 * std::f64::consts::PI * length).abs() < 0.05, "{}", measure.volume);
         near(measure.centroid, Vec3::new(17.0, 32.0, 45.0 + length / 2.0));
     };
@@ -265,7 +265,7 @@ fn wire_frame_cross_owner_sweep_follows_world_path_edit_undo_and_reopen() {
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(s.doc.to_json(), saved);
     check(&s, 10.0);
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&saved).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: orbe_doc::format::read(&saved).unwrap().into(), ..Default::default() };
     reopened.refresh();
     check(&reopened, 10.0);
 }
@@ -296,7 +296,7 @@ fn wire_frame_three_owner_sweep_profile_move_invalidates_warm_cache() {
         let state = session.world_state().unwrap();
         let body = state.bodies.last().unwrap();
         assert_eq!(body.component, consumer["component"].as_u64().unwrap());
-        let result = solidcraft_kernel::measure(&body.body).unwrap();
+        let result = orbe_kernel::measure(&body.body).unwrap();
         assert!((result.volume - 40.0 * std::f64::consts::PI).abs() < 0.05, "{}", result.volume);
         near(result.centroid, Vec3::new(x, 7.0, 10.0));
         result
@@ -313,7 +313,7 @@ fn wire_frame_three_owner_sweep_profile_move_invalidates_warm_cache() {
     assert_eq!(s.doc.component_transform(path_owner["component"].as_u64().unwrap()), fixed_path);
     assert_eq!(s.doc.component_transform(consumer["component"].as_u64().unwrap()), fixed_consumer);
     let warm = measure(&s, 7.0);
-    let mut cold = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut cold = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     cold.refresh();
     let reopened = measure(&cold, 7.0);
     near(warm.centroid, reopened.centroid);
@@ -352,7 +352,7 @@ fn arc3d_is_exact_inspectable_movable_and_reopens() {
     let arc = sk.wires[sk.wire_index(&id).unwrap()].arc.unwrap();
     assert!((arc.radius - 62.5_f64.sqrt()).abs() < 1e-9, "radius {}", arc.radius);
     let saved = s.doc.to_json();
-    let restored = solidcraft_doc::format::read(&saved).unwrap();
+    let restored = orbe_doc::format::read(&saved).unwrap();
     assert_eq!(restored.sketch(sketch).unwrap().wires, s.doc.sketch(sketch).unwrap().wires);
     let idx = s.doc.sketch(sketch).unwrap().wire_index(&id).unwrap();
     run(&mut s, "edit.undo", json!({}));
@@ -422,7 +422,7 @@ fn arc3d_pipes_along_the_arc() {
     run(&mut s, "solid.pipe", json!({"path_sketch":sketch,"path":[wire],"diameter":4}));
     let world = s.world_state().unwrap();
     let body = world.bodies.last().unwrap();
-    let measure = solidcraft_kernel::measure(&body.body).unwrap();
+    let measure = orbe_kernel::measure(&body.body).unwrap();
     let quarter = 20.0 * std::f64::consts::FRAC_PI_2;
     assert!((measure.volume - 4.0 * std::f64::consts::PI * quarter).abs() < 0.5, "{}", measure.volume);
 }
@@ -451,7 +451,7 @@ fn line3d_spline3d_point3d_need_a_3d_sketch() {
 
 /// Is `sketch` a 3D sketch on the XY origin plane?
 fn rests_on_xy_with_3d_on(s: &Session, sketch: u64) -> bool {
-    use solidcraft_doc::{FeatureKind, PlaneRef};
+    use orbe_doc::{FeatureKind, PlaneRef};
     s.doc
         .feature(sketch)
         .is_some_and(|f| matches!(&f.kind, FeatureKind::Sketch { plane: PlaneRef::Origin { name }, sketch } if name == "XY" && sketch.view.three_d))
@@ -524,7 +524,7 @@ fn create3d_paths_carry_a_pipe_and_a_sweep_and_reopen() {
         assert!(n >= 2, "a pipe and a sweep: {n} bodies");
         // A cylinder along the 10 mm line: the pipe of radius 3, then the swept circle of radius 2.
         for (body, radius) in world.bodies[n - 2..].iter().zip([3.0_f64, 2.0]) {
-            let measure = solidcraft_kernel::measure(&body.body).unwrap();
+            let measure = orbe_kernel::measure(&body.body).unwrap();
             let expected = std::f64::consts::PI * radius * radius * 10.0;
             assert!((measure.volume - expected).abs() < 0.05, "radius {radius}: {} != {expected}", measure.volume);
             near(measure.centroid, Vec3::new(17.0, 32.0, 50.0));
@@ -533,7 +533,7 @@ fn create3d_paths_carry_a_pipe_and_a_sweep_and_reopen() {
     check(&s);
     // Saved and read back: still a 3D sketch with the same curve, and the same solids.
     let saved = s.doc.to_json();
-    let restored = solidcraft_doc::format::read(&saved).unwrap();
+    let restored = orbe_doc::format::read(&saved).unwrap();
     assert!(restored.sketch(path).unwrap().view.three_d);
     assert_eq!(restored.sketch(path).unwrap().wires, s.doc.sketch(path).unwrap().wires);
     let mut reopened = Session { doc: restored.into(), ..Default::default() };
@@ -617,7 +617,7 @@ fn wire_frame_copies_keep_component_and_legacy_coordinates() {
     near(wires.iter().find(|w| w.id == copied[0]).unwrap().arc.unwrap().center, Vec3::new(1.6, 0.0, 5.0));
     near(wires.iter().find(|w| w.id == copied[1]).unwrap().arc.unwrap().center, Vec3::new(20.0, 31.6, 45.0));
     run(&mut s, "component.activate", json!({"component":component,"occurrence":second,"path":[second]}));
-    let restored = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let restored = orbe_doc::format::read(&s.doc.to_json()).unwrap();
     assert_eq!(restored.sketch(sketch).unwrap().wires, s.doc.sketch(sketch).unwrap().wires);
 }
 
@@ -664,7 +664,7 @@ fn constraints_3d_join_hold_axes_follow_moves_undo_and_reopen() {
     assert_eq!(s.doc.to_json(), before);
 
     // It is saved and read back; undo takes the last constraint off, and delete removes one.
-    let restored = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let restored = orbe_doc::format::read(&s.doc.to_json()).unwrap();
     assert_eq!(restored.sketch(sketch).unwrap().wire_constraints, s.doc.sketch(sketch).unwrap().wire_constraints);
     let n = s.doc.sketch(sketch).unwrap().wire_constraints.len();
     let id = last["constraints"][0].as_str().unwrap().to_string();
@@ -769,9 +769,9 @@ fn a_3d_conflict_does_not_block_planar_edits_and_shows() {
     let sk = doc.sketch_mut(sketch).unwrap();
     let end = sk.wire_point(&format!("{l3}.end")).unwrap();
     let start = sk.wire_point(&format!("{l3}.start")).unwrap();
-    sk.add_wire_constraint(solidcraft_sketch::WireConstraintKind::Fix { p: start, at: Vec3::ZERO, exprs: None }).unwrap();
-    sk.add_wire_constraint(solidcraft_sketch::WireConstraintKind::Fix { p: end, at: Vec3::new(10.0, 5.0, 5.0), exprs: None }).unwrap();
-    sk.add_wire_constraint(solidcraft_sketch::WireConstraintKind::AlongAxis { line: l3.clone(), axis: solidcraft_sketch::Axis::X }).unwrap();
+    sk.add_wire_constraint(orbe_sketch::WireConstraintKind::Fix { p: start, at: Vec3::ZERO, exprs: None }).unwrap();
+    sk.add_wire_constraint(orbe_sketch::WireConstraintKind::Fix { p: end, at: Vec3::new(10.0, 5.0, 5.0), exprs: None }).unwrap();
+    sk.add_wire_constraint(orbe_sketch::WireConstraintKind::AlongAxis { line: l3.clone(), axis: orbe_sketch::Axis::X }).unwrap();
     s.set_doc(doc);
     let l = run(&mut s, "sketch.line", json!({"points":[[0,0],[10,1]]}))["curves"][0].as_str().unwrap().to_string();
     let r = run(&mut s, "sketch.constraint.horizontal_vertical", json!({"line": l, "mode": "horizontal"}));
@@ -809,8 +809,8 @@ fn a_planar_conflict_does_not_block_3d_edits_and_solved_groups_still_move() {
     let mut doc = (*s.doc).clone();
     let sk = doc.sketch_mut(sketch).unwrap();
     let c = sk.curve_index(&l).unwrap();
-    sk.add_constraint(solidcraft_sketch::ConstraintKind::Horizontal { l: c }, None).unwrap();
-    sk.add_constraint(solidcraft_sketch::ConstraintKind::Vertical { l: c }, None).unwrap();
+    sk.add_constraint(orbe_sketch::ConstraintKind::Horizontal { l: c }, None).unwrap();
+    sk.add_constraint(orbe_sketch::ConstraintKind::Vertical { l: c }, None).unwrap();
     s.set_doc(doc);
     // 3D edits go ahead.
     let a = run(&mut s, "sketch.line3d", json!({"points":[[0,0,0],[10,1,1]]}))["curves"][0].as_str().unwrap().to_string();
@@ -852,7 +852,7 @@ fn a_deleted_joint_stays_deleted() {
             .unwrap()
             .wire_constraints
             .iter()
-            .filter(|c| matches!(c.kind, solidcraft_sketch::WireConstraintKind::Coincident { .. }))
+            .filter(|c| matches!(c.kind, orbe_sketch::WireConstraintKind::Coincident { .. }))
             .count()
     };
     assert_eq!(joins(&s), 0, "the deleted joint is not put back");
@@ -903,7 +903,7 @@ fn an_older_unjoined_path_is_joined_once_and_a_deleted_joint_stays_gone() {
         .unwrap()
         .wire_constraints
         .iter()
-        .filter(|c| matches!(c.kind, solidcraft_sketch::WireConstraintKind::Coincident { .. }))
+        .filter(|c| matches!(c.kind, orbe_sketch::WireConstraintKind::Coincident { .. }))
         .count();
     assert_eq!(joins, 0);
 }
@@ -916,15 +916,15 @@ fn a_motion_trace_curve_takes_no_constraints_and_counts_no_freedoms() {
     let sketch = s.active_sketch.unwrap();
     let t = run(&mut s, "sketch.spline3d", json!({"points":[[0,0,0],[5,2,1],[10,0,3]]}))["curves"][0].as_str().unwrap().to_string();
     let mut doc = (*s.doc).clone();
-    doc.assembly.traces.push(solidcraft_doc::motion::MotionTrace {
+    doc.assembly.traces.push(orbe_doc::motion::MotionTrace {
         sketch,
         wire: t.clone(),
         occurrence: Vec::new(),
-        point: solidcraft_doc::joints::JointOrigin::new(
+        point: orbe_doc::joints::JointOrigin::new(
             0,
-            solidcraft_doc::joints::Snap::Frame { origin: Vec3::ZERO, z: Vec3::new(0.0, 0.0, 1.0), x: None },
+            orbe_doc::joints::Snap::Frame { origin: Vec3::ZERO, z: Vec3::new(0.0, 0.0, 1.0), x: None },
         ),
-        motion: solidcraft_doc::motion::TraceMotion::Study { study: 0 },
+        motion: orbe_doc::motion::TraceMotion::Study { study: 0 },
         samples: None,
         seeds: Vec::new(),
     });
@@ -960,7 +960,7 @@ fn a_move_that_breaks_a_constraint_in_a_group_too_large_to_solve_is_refused() {
     let mut doc = (*s.doc).clone();
     let sk = doc.sketch_mut(sketch).unwrap();
     for line in &lines {
-        sk.add_wire_constraint(solidcraft_sketch::WireConstraintKind::AlongAxis { line: line.clone(), axis: solidcraft_sketch::Axis::X }).unwrap();
+        sk.add_wire_constraint(orbe_sketch::WireConstraintKind::AlongAxis { line: line.clone(), axis: orbe_sketch::Axis::X }).unwrap();
     }
     s.set_doc(doc);
     let before = s.doc.sketch(sketch).unwrap().wires.clone();
@@ -1046,7 +1046,7 @@ fn dimensions_3d_drive_measure_and_follow_their_parameters() {
     let diagonal = (150.0f64 * 150.0 + 80.0 * 80.0).sqrt();
     assert!((driven["measured"].as_f64().unwrap() - diagonal).abs() < 1e-6, "{driven}");
     // The dimensions' parameters are in use: not pruned, and they survive a save.
-    let restored = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let restored = orbe_doc::format::read(&s.doc.to_json()).unwrap();
     let params = restored.sketch(sketch).unwrap().dimension_params().into_iter().cloned().collect::<Vec<_>>();
     assert_eq!(params.len(), 3, "{params:?}");
     for p in &params {
@@ -1283,7 +1283,7 @@ fn a_spline_fit_point_and_a_lone_point_lift() {
     let (mut s, sketch) = plane_3d_sketch();
     run(&mut s, "sketch.spline.fit_point", json!({"points":[[0,0],[10,5],[20,0]]}));
     let sk = s.doc.sketch(sketch).unwrap();
-    let solidcraft_sketch::CurveKind::Spline { pts, .. } = &sk.curves[0].kind else { panic!("{:?}", sk.curves[0].kind) };
+    let orbe_sketch::CurveKind::Spline { pts, .. } = &sk.curves[0].kind else { panic!("{:?}", sk.curves[0].kind) };
     let middle = sk.points[pts[1]].id.clone();
     let r = run(&mut s, "sketch.move3d", json!({"point": middle, "to":[10,5,7]}));
     let sk = s.doc.sketch(sketch).unwrap();
@@ -1335,7 +1335,7 @@ fn a_lifted_spline_point_moves_again_by_wire_and_index() {
     let (mut s, sketch) = plane_3d_sketch();
     let spline = run(&mut s, "sketch.spline.fit_point", json!({"points":[[0,0],[10,5],[20,0]]}))["curves"][0].as_str().unwrap().to_string();
     let sk = s.doc.sketch(sketch).unwrap();
-    let solidcraft_sketch::CurveKind::Spline { pts, .. } = &sk.curves[sk.curve_index(&spline).unwrap()].kind else { panic!("a spline") };
+    let orbe_sketch::CurveKind::Spline { pts, .. } = &sk.curves[sk.curve_index(&spline).unwrap()].kind else { panic!("a spline") };
     let middle = sk.points[pts[1]].id.clone();
     let before = s.doc.to_json();
     let r = run(&mut s, "sketch.move3d", json!({"point": middle, "by": [0, 0, 7]}));
@@ -1530,7 +1530,7 @@ fn move_with_z_lifts_picked_points_too() {
     let spline = run(&mut s, "sketch.spline.fit_point", json!({"points":[[0,10],[5,14],[10,10]]}));
     let sk = s.doc.sketch(sketch).unwrap();
     let ci = sk.curve_index(spline["curves"][0].as_str().unwrap()).unwrap();
-    let solidcraft_sketch::CurveKind::Spline { pts, .. } = &sk.curves[ci].kind else { panic!("not a spline") };
+    let orbe_sketch::CurveKind::Spline { pts, .. } = &sk.curves[ci].kind else { panic!("not a spline") };
     let mid = sk.points[pts[1]].id.clone();
     let r = run(&mut s, "sketch.move", json!({"entities":[mid], "translate":[0,0], "z": 4}));
     let sk = s.doc.sketch(sketch).unwrap();
@@ -1632,11 +1632,11 @@ fn move3d_point_lift_takes_lines_joined_by_coincident() {
     let (end_pt, start_pt) = {
         let sk = s.doc.sketch(sketch).unwrap();
         let end = match &sk.curves[0].kind {
-            solidcraft_sketch::CurveKind::Line { b, .. } => sk.points[*b].id.clone(),
+            orbe_sketch::CurveKind::Line { b, .. } => sk.points[*b].id.clone(),
             _ => panic!("first curve is not a line"),
         };
         let start = match &sk.curves[1].kind {
-            solidcraft_sketch::CurveKind::Line { a, .. } => sk.points[*a].id.clone(),
+            orbe_sketch::CurveKind::Line { a, .. } => sk.points[*a].id.clone(),
             _ => panic!("second curve is not a line"),
         };
         (end, start)
@@ -1652,7 +1652,7 @@ fn move3d_point_lift_takes_lines_joined_by_coincident() {
     assert!(fits.iter().all(|f| has(f, Vec3::new(10.0, 0.0, 4.0))), "{fits:?}");
     assert!(fits.iter().any(|f| has(f, Vec3::new(0.0, 0.0, 0.0))), "{fits:?}");
     assert!(fits.iter().any(|f| has(f, Vec3::new(10.0, 5.0, 0.0))), "{fits:?}");
-    assert!(!sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_sketch::ConstraintKind::Coincident { .. })), "the coincident constraint goes");
+    assert!(!sk.constraints.iter().any(|c| matches!(c.kind, orbe_sketch::ConstraintKind::Coincident { .. })), "the coincident constraint goes");
 }
 
 /// A joined lift leaves unrelated points where they were: a separate point and a line drawn
@@ -1665,11 +1665,11 @@ fn move3d_joined_lift_keeps_unrelated_points() {
     let (end_pt, start_pt) = {
         let sk = s.doc.sketch(sketch).unwrap();
         let end = match &sk.curves[0].kind {
-            solidcraft_sketch::CurveKind::Line { b, .. } => sk.points[*b].id.clone(),
+            orbe_sketch::CurveKind::Line { b, .. } => sk.points[*b].id.clone(),
             _ => panic!("first curve is not a line"),
         };
         let start = match &sk.curves[1].kind {
-            solidcraft_sketch::CurveKind::Line { a, .. } => sk.points[*a].id.clone(),
+            orbe_sketch::CurveKind::Line { a, .. } => sk.points[*a].id.clone(),
             _ => panic!("second curve is not a line"),
         };
         (end, start)
@@ -1693,7 +1693,7 @@ fn move3d_point_joined_to_the_origin_is_refused() {
     let (line, start_pt) = {
         let sk = s.doc.sketch(sketch).unwrap();
         let start = match &sk.curves[0].kind {
-            solidcraft_sketch::CurveKind::Line { a, .. } => sk.points[*a].id.clone(),
+            orbe_sketch::CurveKind::Line { a, .. } => sk.points[*a].id.clone(),
             _ => panic!("curve is not a line"),
         };
         (sk.curves[0].id.clone(), start)
@@ -2100,7 +2100,7 @@ fn a_3d_point_is_held_on_a_planar_face_and_dimensioned_from_it() {
     assert!((solved_fit(&s, sketch, &w, 0).z - 20.0).abs() < 1e-7);
     assert!((solved_fit(&s, sketch, &w, 1).z - 35.0).abs() < 1e-7);
     // Saved and opened, it is found again.
-    let reopened = Session::new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::format::read(&s.doc.to_json()).unwrap());
     assert!((solved_fit(&reopened, sketch, &w, 1).z - 35.0).abs() < 1e-7);
 }
 
@@ -2120,8 +2120,8 @@ fn a_paste_into_another_design_drops_what_is_held_to_this_designs_model() {
     let kinds: Vec<_> = t.doc.sketch(pasted).unwrap().wire_constraints.iter().map(|c| c.kind.clone()).collect();
     assert_eq!(kinds.len(), 1, "{kinds:?}");
     assert!(kinds[0].model_plane().is_none());
-    assert!(matches!(&kinds[0], solidcraft_sketch::WireConstraintKind::OnPlane { p, plane }
-        if p.wire == r && p.index == 0 && plane.origin_plane() == Some(solidcraft_sketch::OriginPlane::Xy)));
+    assert!(matches!(&kinds[0], orbe_sketch::WireConstraintKind::OnPlane { p, plane }
+        if p.wire == r && p.index == 0 && plane.origin_plane() == Some(orbe_sketch::OriginPlane::Xy)));
 }
 
 #[test]
@@ -2165,7 +2165,7 @@ fn a_3d_point_held_to_a_second_occurrences_face_follows_the_copy() {
     near(fit(&s, &q, 0), Vec3::new(60.0, 10.0, 15.0));
     run(&mut s, "sketch.finish", json!({}));
     near(solved_fit(&s, sketch, &q, 0), Vec3::new(60.0, 10.0, 15.0));
-    let reopened = Session::new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::format::read(&s.doc.to_json()).unwrap());
     near(solved_fit(&reopened, sketch, &q, 0), Vec3::new(60.0, 10.0, 15.0));
     // Only the second placement moves: its top face rises from 15 to 20.
     run(&mut s, "occurrence.move", json!({"occurrence":copy,"translate":[0,0,5],"capture":true}));
@@ -2189,8 +2189,8 @@ fn a_3d_attachment_follows_a_named_planes_owner_placement_and_rename() {
     near(solved_fit(&s, sketch, &q, 0), Vec3::new(3.0, 4.0, 20.0));
     run(&mut s, "timeline.rename", json!({"feature":"Shelf","name":"Deck"}));
     let source = &s.doc.sketch(sketch).unwrap().wire_constraints[0].kind.model_plane().unwrap().source;
-    assert!(matches!(source, solidcraft_sketch::LinkSource::Plane { name } if name == "Deck"));
-    let mut reopened = Session::new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+    assert!(matches!(source, orbe_sketch::LinkSource::Plane { name } if name == "Deck"));
+    let mut reopened = Session::new(orbe_doc::format::read(&s.doc.to_json()).unwrap());
     near(solved_fit(&reopened, sketch, &q, 0), Vec3::new(3.0, 4.0, 20.0));
     run(&mut reopened, "timeline.edit", json!({"feature":"Deck","set":{"plane.distance":"8"}}));
     near(solved_fit(&reopened, sketch, &q, 0), Vec3::new(3.0, 4.0, 23.0));
@@ -2246,7 +2246,7 @@ fn toggling_a_driven_plane_angle_uses_the_refreshed_plane() {
     run(&mut s, "parameters.change", json!({"name":"tilt","expression":"15 deg"}));
     run(&mut s, "sketch.toggle_driven", json!({"constraint":dimension,"driven":false}));
     let slot = s.doc.sketch(sketch).unwrap().wire_constraints.iter().find(|c| c.id == dimension).unwrap();
-    let value = s.doc.param_values().0[slot.param.as_ref().unwrap()].to_kind(solidcraft_doc::expr::Kind::Angle).unwrap();
+    let value = s.doc.param_values().0[slot.param.as_ref().unwrap()].to_kind(orbe_doc::expr::Kind::Angle).unwrap();
     assert!((value - 15.0_f64.to_radians()).abs() < 1e-9, "{value}");
     near(fit(&s, &line, 1), Vec3::new(0.0, 10.0, 0.0));
 }
@@ -2261,8 +2261,8 @@ fn a_foreign_model_plane_dimension_does_not_consume_the_paste_parameter_budget()
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "timeline.copy", json!({"features":["Path"]}));
     let mut target = Session { foreign_copy: s.foreign_copy.clone(), ..Default::default() };
-    for index in 0..solidcraft_doc::MAX_PARAMS {
-        target.doc_mut().params.push(solidcraft_doc::Param {
+    for index in 0..orbe_doc::MAX_PARAMS {
+        target.doc_mut().params.push(orbe_doc::Param {
             name: format!("p{index}"),
             expr: "1 mm".into(),
             unit: "mm".into(),
@@ -2273,7 +2273,7 @@ fn a_foreign_model_plane_dimension_does_not_consume_the_paste_parameter_budget()
     let result = run(&mut target, "timeline.paste", json!({"from_design":true}));
     let id = result["pasted"][0]["id"].as_u64().unwrap();
     assert!(target.doc.sketch(id).unwrap().wire_constraints.is_empty());
-    assert_eq!(target.doc.params.len(), solidcraft_doc::MAX_PARAMS);
+    assert_eq!(target.doc.params.len(), orbe_doc::MAX_PARAMS);
 }
 
 const CONTROL: &str = "sketch.spline3d.control_point";
@@ -2288,7 +2288,7 @@ fn sketch_3d() -> (Session, u64) {
 }
 
 /// The drawn 3D curve `wire` of `sketch`, as stored.
-fn stored_wire(s: &Session, sketch: u64, wire: &str) -> solidcraft_sketch::Wire {
+fn stored_wire(s: &Session, sketch: u64, wire: &str) -> orbe_sketch::Wire {
     let sk = s.doc.sketch(sketch).unwrap();
     sk.wires[sk.wire_index(wire).unwrap()].clone()
 }
@@ -2296,7 +2296,7 @@ fn stored_wire(s: &Session, sketch: u64, wire: &str) -> solidcraft_sketch::Wire 
 /// The volume of the body made last.
 fn last_volume(s: &Session) -> f64 {
     let world = s.world_state().unwrap();
-    solidcraft_kernel::measure(&world.bodies.last().unwrap().body).unwrap().volume
+    orbe_kernel::measure(&world.bodies.last().unwrap().body).unwrap().volume
 }
 
 /// Length of the cubic Bézier over `p`, by Simpson's rule on the speed
@@ -2343,7 +2343,7 @@ fn a_3d_control_point_spline_is_drawn_over_its_control_points_in_one_undo_step()
     let id = r["curves"][0].as_str().unwrap().to_string();
     let w = stored_wire(&s, sketch, &id);
     assert_eq!(w.fit, ctrl.to_vec());
-    assert_eq!(w.control, Some(solidcraft_sketch::WireControl { degree: 3 }));
+    assert_eq!(w.control, Some(orbe_sketch::WireControl { degree: 3 }));
     assert!(w.arc.is_none() && w.link.is_none());
     // The curve starts and ends on its end control points and passes the others by: the two
     // spans of five control points join at (P1 + 2 P2 + P3) / 4, by inserting the knot ½.
@@ -2393,7 +2393,7 @@ fn a_3d_control_point_moves_its_curve_through_undo_redo_and_reopening() {
     let wires: Vec<&Value> = file["features"].as_array().unwrap().iter().filter_map(|f| f["sketch"]["wires"].as_array()).flatten().collect();
     assert_eq!(wires.len(), 1);
     assert_eq!(wires[0]["control"], json!({"degree": 3}), "the design saves the curve's control form");
-    let restored = solidcraft_doc::format::read(&saved).unwrap();
+    let restored = orbe_doc::format::read(&saved).unwrap();
     assert_eq!(restored.sketch(sketch).unwrap().wires, s.doc.sketch(sketch).unwrap().wires);
     assert_eq!(restored.to_json(), saved);
     run(&mut s, "edit.undo", json!({}));
@@ -2458,7 +2458,7 @@ fn a_pipe_follows_a_3d_control_point_spline_and_its_moved_control_point() {
     assert!((last_volume(&s) - along_parabola).abs() < 0.5, "{} is not {along_parabola}", last_volume(&s));
     // Reopened, the pipe is built along the same curve.
     let saved = s.doc.to_json();
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&saved).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: orbe_doc::format::read(&saved).unwrap().into(), ..Default::default() };
     reopened.refresh();
     assert!((last_volume(&reopened) - along_parabola).abs() < 0.5, "{}", last_volume(&reopened));
     // The middle control point lifted between the ends: the curve is the straight 40 mm between
@@ -2531,14 +2531,14 @@ fn a_3d_control_point_spline_follows_its_owner_takes_constraints_and_copies() {
     run(&mut s, "sketch.move3d", json!({"wire": id, "index": 1, "by": [-3, 0, 0]}));
     let slid = stored_wire(&s, sketch, &id);
     near(slid.fit[1], Vec3::new(0.0, 3.0, 20.0));
-    assert_eq!(slid.pts, solidcraft_sketch::control_polyline(&slid.fit, 3));
+    assert_eq!(slid.pts, orbe_sketch::control_polyline(&slid.fit, 3));
     // A distance between two control points drives them, and the curve follows.
     let d = run(&mut s, "sketch.dimension", json!({"entities": [format!("{id}.start"), format!("{id}.1")], "value": 25}));
     assert_eq!(d["type"], "distance", "{d}");
     let slid = stored_wire(&s, sketch, &id);
     assert!((slid.fit[0].dist(slid.fit[1]) - 25.0).abs() < 1e-6, "{:?}", slid.fit);
     assert!(slid.fit[1].x.abs() < 1e-6, "still on the YZ plane: {:?}", slid.fit[1]);
-    assert_eq!(slid.pts, solidcraft_sketch::control_polyline(&slid.fit, 3));
+    assert_eq!(slid.pts, orbe_sketch::control_polyline(&slid.fit, 3));
     // A copy is a control point spline too, over the copied control points.
     let out = run(&mut s, "sketch.move", json!({"entities":[id],"copy":true,"translate":[0,0],"z":7}));
     let copy = out["curves"][0].as_str().unwrap().to_string();
@@ -2547,7 +2547,7 @@ fn a_3d_control_point_spline_follows_its_owner_takes_constraints_and_copies() {
     for (p, q) in copied.fit.iter().zip(&slid.fit) {
         near(*p, *q + Vec3::new(0.0, 0.0, 7.0));
     }
-    assert_eq!(copied.pts, solidcraft_sketch::control_polyline(&copied.fit, 3));
-    let restored = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    assert_eq!(copied.pts, orbe_sketch::control_polyline(&copied.fit, 3));
+    let restored = orbe_doc::format::read(&s.doc.to_json()).unwrap();
     assert_eq!(restored.sketch(sketch).unwrap().wires, s.doc.sketch(sketch).unwrap().wires);
 }

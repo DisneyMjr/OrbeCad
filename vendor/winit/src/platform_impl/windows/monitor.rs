@@ -152,14 +152,14 @@ impl MonitorHandle {
 
     #[inline]
     pub fn name(&self) -> Option<String> {
-        // SolidCraft: no name, not a panic, for a monitor that has gone away (OS error 1461).
+        // OrbeCad: no name, not a panic, for a monitor that has gone away (OS error 1461).
         let monitor_info = get_monitor_info(self.0).ok()?;
         Some(decode_wide(&monitor_info.szDevice).to_string_lossy().to_string())
     }
 
     #[inline]
     pub fn native_identifier(&self) -> String {
-        // SolidCraft: empty for a monitor that has gone away, as `name` is then `None`.
+        // OrbeCad: empty for a monitor that has gone away, as `name` is then `None`.
         self.name().unwrap_or_default()
     }
 
@@ -170,7 +170,7 @@ impl MonitorHandle {
 
     #[inline]
     pub fn size(&self) -> PhysicalSize<u32> {
-        // SolidCraft: a monitor that has gone away (OS error 1461) reports 0x0 instead of
+        // OrbeCad: a monitor that has gone away (OS error 1461) reports 0x0 instead of
         // panicking, as `position` falls back to (0, 0).
         get_monitor_info(self.0)
             .map(|info| {

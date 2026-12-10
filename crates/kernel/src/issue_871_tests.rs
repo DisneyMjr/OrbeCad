@@ -1,6 +1,6 @@
 //! #871: a fillet that opened holes in the model must be refused, not accepted.
 
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 use crate::{
     Body, BoolOp,

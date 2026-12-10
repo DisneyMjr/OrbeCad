@@ -15,13 +15,13 @@
 //! wall comes from the profile segments its edges in the start plane lie along; a stitched or
 //! offset face carries the tag of the face it was made from through SMLib.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeSet;
 
-use solidcore_record::brep::{self as b, Brep, Curve2};
-use solidcore_record::{Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::brep::eval::CurveEval;
-use solidcraft_geom::bspline::{HPoint, NurbsSurface};
+use orbecore_record::brep::{self as b, Brep, Curve2};
+use orbecore_record::{Plane, Region2, Seg2, Vec2, Vec3};
+use orbe_geom::brep::eval::CurveEval;
+use orbe_geom::bspline::{HPoint, NurbsSurface};
 
 use crate::body::Body;
 use crate::history::{Change, EdgeOrigin, EdgeProv, FaceOrigin, FaceProv, History};
@@ -40,7 +40,7 @@ impl Body {
         self.require_brep("open boundary edges")?;
         let form = self.ops_body().ok_or_else(|| failed("open boundary edges: the body's topology could not be read"))?;
         let (body, _) = &*form;
-        solidcore_ops::stitch::open_edges(body).map(|edges| edges.len()).map_err(|e| failed(format!("open boundary edges: {e}")))
+        orbecore_ops::stitch::open_edges(body).map(|edges| edges.len()).map_err(|e| failed(format!("open boundary edges: {e}")))
     }
 }
 
@@ -417,7 +417,7 @@ pub fn patch_region(plane: &Plane, region: &Region2) -> Result<Body> {
 /// A record tolerance for geometry spanning `points`: 10⁻⁶ of its size, at least 10⁻⁵ mm (the
 /// kernel's working tolerance).
 fn tolerance_of(points: impl Iterator<Item = Vec3>) -> f64 {
-    let mut bx = solidcraft_geom::Aabb3::EMPTY;
+    let mut bx = orbe_geom::Aabb3::EMPTY;
     for p in points {
         bx.add(p);
     }
@@ -698,7 +698,7 @@ fn without_t_junctions(c: Canonical, offsets: &Offsets, tol: f64) -> Result<Cano
         return Ok(c);
     }
     let split =
-        solidcraft_geom::brep::split_edges(r, &splits).map_err(|e| failed(format!("stitch: splitting edges at the other sheets' vertices: {e}")))?;
+        orbe_geom::brep::split_edges(r, &splits).map_err(|e| failed(format!("stitch: splitting edges at the other sheets' vertices: {e}")))?;
     let faces =
         split.faces.iter().map(|f| c.faces.get(*f as usize).copied().ok_or_else(|| failed("stitch: a face reference"))).collect::<Result<_>>()?;
     let edges =
@@ -786,7 +786,7 @@ pub fn thicken(body: &Body, thickness: f64, symmetric: bool) -> Result<Body> {
     body.require_brep("thicken")?;
     // SMLib's import gives each face its record's side in its surface, which SMLib thickens along;
     // its thicken grows a sheet one way, so a sheet whose faces face apart is refused by name.
-    if let Some([a, b]) = solidcore_ops::record_check::faces_facing_apart(body.record()) {
+    if let Some([a, b]) = orbecore_ops::record_check::faces_facing_apart(body.record()) {
         return Err(invalid(format!(
             "not supported yet: thickening a sheet whose faces face different ways (faces {a} and {b}): turn them to one side with Reverse Normal first"
         )));
@@ -878,7 +878,7 @@ pub fn extend(body: &Body, at: &[Vec3], distance: f64) -> Result<Body> {
         .iter()
         .enumerate()
         .map(|(i, e)| {
-            Ok(solidcore_ops::pcurve::EdgeUse {
+            Ok(orbecore_ops::pcurve::EdgeUse {
                 edge: index(i)?,
                 curve: e.parameters(),
                 interval: e.interval,
@@ -889,7 +889,7 @@ pub fn extend(body: &Body, at: &[Vec3], distance: f64) -> Result<Body> {
         })
         .collect::<Result<Vec<_>>>()?;
     let surface = b::Surface::Plane { origin: a3(origin), u_axis: a3(du), v_axis: a3(dv) };
-    let pcurves = solidcore_ops::pcurve::pcurves(&surface, &[uses], r.tolerance).map_err(|e| failed(format!("extend: {e}")))?;
+    let pcurves = orbecore_ops::pcurve::pcurves(&surface, &[uses], r.tolerance).map_err(|e| failed(format!("extend: {e}")))?;
     let edges = pcurves
         .into_iter()
         .flatten()
@@ -978,7 +978,7 @@ fn swept_from(r: &Brep, start: &Plane, pieces: &[Numbered]) -> Vec<FaceProv> {
 
 /// The sheet `r` swept from `pieces` that start on `start`, each face turned where it faces away
 /// from the side the curves give it: the curve's direction crossed with `start`'s normal, as
-/// [`extrude_sheet`]'s faces face. Each curve is sampled at its middle and solidcore judges the
+/// [`extrude_sheet`]'s faces face. Each curve is sampled at its middle and orbecore judges the
 /// faces through it (`Query::faces_against`); a face no sample lies on keeps its side, and a
 /// closed shell (a solid) is left as it is.
 fn faced_by_curves(r: Brep, start: &Plane, pieces: &[Numbered]) -> Result<Brep> {
@@ -988,7 +988,7 @@ fn faced_by_curves(r: Brep, start: &Plane, pieces: &[Numbered]) -> Result<Brep> 
     // each curve at its middle, with its direction there
     let samples: Vec<(Vec3, Vec3)> = pieces.iter().map(|(s, _)| (start.to_world(s.point_at(0.5)), start.dir_to_world(s.derivative(0.5)))).collect();
     let accept = 4.0 * r.edges.iter().map(|e| e.tolerance).fold(r.tolerance, f64::max).max(1e-6);
-    let against = solidcore_ops::query::Query::new(&r).faces_against(start.normal(), &samples, accept);
+    let against = orbecore_ops::query::Query::new(&r).faces_against(start.normal(), &samples, accept);
     if against.is_empty() {
         return Ok(r);
     }
@@ -1319,7 +1319,7 @@ fn lofted_sheet(sections: &[(Plane, Vec<Seg2>)], rails: &[Vec<Vec3>], fit: crate
     }
     let matched = if all_closed { closed_sections(sections)? } else { open_sections(sections)? };
     if rails.len() > 2 {
-        // solidcore's skin is open, so a closed loop's sheet is not built along three or more rails.
+        // orbecore's skin is open, so a closed loop's sheet is not built along three or more rails.
         if all_closed {
             return Err(KernelError::Failed("not supported yet: a sheet loft of closed sections along three or more guide rails".into()));
         }
@@ -1328,10 +1328,10 @@ fn lofted_sheet(sections: &[(Plane, Vec<Seg2>)], rails: &[Vec<Vec3>], fit: crate
     }
     let lofted = crate::loft_rails::railed(&matched, all_closed, rails, fit)?;
     let curves: usize = lofted.iter().map(Vec::len).sum();
-    if curves > solidcore_ops::sweep::MAX_CURVES {
+    if curves > orbecore_ops::sweep::MAX_CURVES {
         return Err(invalid(format!(
             "a surface loft takes at most {} curves in all its sections and stations, this one has {curves}",
-            solidcore_ops::sweep::MAX_CURVES
+            orbecore_ops::sweep::MAX_CURVES
         )));
     }
     let (r, sources) = imp::lofted(&lofted)?;
@@ -1362,10 +1362,10 @@ fn lofted_sheet(sections: &[(Plane, Vec<Seg2>)], rails: &[Vec<Vec3>], fit: crate
 /// first section `first` gives it: each segment's direction crossed with the section plane's
 /// normal, that direction counted counter-clockwise about the normal when the section is
 /// `closed` (so out of the region it bounds). Each segment is sampled at its middle and
-/// solidcore judges the faces through it (`Query::faces_against`); a face no sample lies on
+/// orbecore judges the faces through it (`Query::faces_against`); a face no sample lies on
 /// keeps its side. The history is carried through the turn.
 fn faced_at_section(sheet: Body, first: &crate::loft_rails::Section, closed: bool) -> Result<Body> {
-    let backwards = closed && solidcore_record::Loop2 { segs: first.segs.clone() }.signed_area() < 0.0;
+    let backwards = closed && orbecore_record::Loop2 { segs: first.segs.clone() }.signed_area() < 0.0;
     let samples: Vec<(Vec3, Vec3)> = first
         .segs
         .iter()
@@ -1376,7 +1376,7 @@ fn faced_at_section(sheet: Body, first: &crate::loft_rails::Section, closed: boo
         .collect();
     let r = sheet.record();
     let accept = 4.0 * r.edges.iter().map(|e| e.tolerance).fold(r.tolerance, f64::max).max(1e-6);
-    let against = solidcore_ops::query::Query::new(r).faces_against(first.plane.normal(), &samples, accept);
+    let against = orbecore_ops::query::Query::new(r).faces_against(first.plane.normal(), &samples, accept);
     if against.is_empty() {
         return Ok(sheet);
     }
@@ -1388,7 +1388,7 @@ fn faced_at_section(sheet: Body, first: &crate::loft_rails::Section, closed: boo
 /// Closed sections matched as the solid loft matches them ([`crate::build::loft_numbered_loops`]),
 /// in loft order.
 fn closed_sections(sections: &[(Plane, Vec<Seg2>)]) -> Result<Vec<crate::loft_rails::Section>> {
-    let loops: Vec<(Plane, solidcore_record::Loop2)> = sections.iter().map(|(p, c)| (*p, solidcore_record::Loop2 { segs: c.clone() })).collect();
+    let loops: Vec<(Plane, orbecore_record::Loop2)> = sections.iter().map(|(p, c)| (*p, orbecore_record::Loop2 { segs: c.clone() })).collect();
     let reversed = crate::build::loft_reversed(&loops)?;
     let numbered = loops.iter().map(|(p, _)| *p).zip(crate::numbered::number_loops(loops.iter().map(|(_, l)| l))).collect::<Vec<_>>();
     crate::build::loft_numbered_loops(&numbered, reversed)?
@@ -1429,12 +1429,12 @@ fn open_sections(sections: &[(Plane, Vec<Seg2>)]) -> Result<Vec<crate::loft_rail
 
 /// SMLib's side of this module.
 mod imp {
-    use solidcraft_smlib::sweeps::{Affine, Curve, Ends, SweepFrame};
-    use solidcraft_smlib::{Brep as SmBrep, CheckLevel};
+    use orbe_smlib::sweeps::{Affine, Curve, Ends, SweepFrame};
+    use orbe_smlib::{Brep as SmBrep, CheckLevel};
 
     use super::*;
 
-    fn sm(what: &'static str) -> impl Fn(solidcraft_smlib::Error) -> KernelError {
+    fn sm(what: &'static str) -> impl Fn(orbe_smlib::Error) -> KernelError {
         move |e| KernelError::smlib(format!("SMLib {what}"), e)
     }
 
@@ -1542,7 +1542,7 @@ mod imp {
 
     pub(super) fn extruded(base: &Plane, chain: &[Numbered], n: Vec3, distance: f64) -> Result<Brep> {
         checked(
-            &SmBrep::extrude(&curves(base, chain)?, a3(n), distance, 0.0, solidcraft_smlib::sweeps::DraftCorner::default(), false)
+            &SmBrep::extrude(&curves(base, chain)?, a3(n), distance, 0.0, orbe_smlib::sweeps::DraftCorner::default(), false)
                 .map_err(sm("surface extrude"))?,
             "surface extrude",
         )
@@ -1811,12 +1811,12 @@ mod imp {
     }
 
     /// A loft's sheet: each section's (and station's) curves in loft order, the k-th of each
-    /// making column k, in one skin with no caps (`solidcore_ops::sweep::loft_sheet`), ruled
+    /// making column k, in one skin with no caps (`orbecore_ops::sweep::loft_sheet`), ruled
     /// between two, cubic through four or more; with the curves each record face is skinned
     /// from (curve k of section s as s n + k), when the kernel traced them. SMLib's own check
     /// accepts it.
-    pub(super) fn lofted(sections: &[Vec<solidcraft_geom::bspline::CurveN<4>>]) -> Result<(Brep, Option<Vec<Vec<usize>>>)> {
-        use solidcore_ops::sweep::Curve as OpsCurve;
+    pub(super) fn lofted(sections: &[Vec<orbe_geom::bspline::CurveN<4>>]) -> Result<(Brep, Option<Vec<Vec<usize>>>)> {
+        use orbecore_ops::sweep::Curve as OpsCurve;
         let curves: Vec<Vec<OpsCurve>> = sections
             .iter()
             .map(|s| {
@@ -1829,8 +1829,8 @@ mod imp {
             })
             .collect();
         let degree = u32::try_from(sections.len().saturating_sub(1).clamp(1, 3)).unwrap_or(3);
-        let ops = |e: solidcore_ops::Error| failed(format!("surface loft: {e}"));
-        let (body, sources) = solidcore_ops::sweep::loft_sheet(&curves, degree).map_err(ops)?;
+        let ops = |e: orbecore_ops::Error| failed(format!("surface loft: {e}"));
+        let (body, sources) = orbecore_ops::sweep::loft_sheet(&curves, degree).map_err(ops)?;
         let (r, _) = body.to_record().map_err(ops)?;
         let check = SmBrep::from_record(&r, true).and_then(|b| b.check(CheckLevel::All)).map_err(sm("surface loft"))?;
         if !check.is_valid() {
@@ -1844,8 +1844,8 @@ mod imp {
 mod tests {
     use super::*;
     use crate::{box_solid, cylinder, measure, trim};
-    use solidcore_record::Loop2;
-    use solidcraft_geom::brep::eval::SurfaceEval;
+    use orbecore_record::Loop2;
+    use orbe_geom::brep::eval::SurfaceEval;
 
     fn rel(a: f64, b: f64) -> f64 {
         (a - b).abs() / b.abs().max(1e-9)
@@ -2207,7 +2207,7 @@ mod tests {
         let plane = Plane { origin: Vec3::new(20.0, 0.0, 0.0), x: Vec3::X, y: Vec3::Z };
         let band = sweep_sheet_point_path_with(&plane, std::slice::from_ref(&line), &path, &SweepControl::default()).unwrap();
         let length: f64 =
-            solidcraft_geom::catmull_rom::beziers(&flat).unwrap().into_iter().map(|p| SpaceBezier::cubic(p).unwrap().length().unwrap()).sum();
+            orbe_geom::catmull_rom::beziers(&flat).unwrap().into_iter().map(|p| SpaceBezier::cubic(p).unwrap().length().unwrap()).sum();
         // One wall, its two ends one seam: the seam and the line's two ends round the path.
         assert!(band.is_surface() && band.face_count() == 1 && band.edge_count() == 3, "{} faces, {} edges", band.face_count(), band.edge_count());
         let area = measure(&band).unwrap().area;

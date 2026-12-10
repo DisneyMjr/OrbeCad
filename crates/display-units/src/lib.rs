@@ -1,6 +1,6 @@
 //! Length display: a millimetre value in one of the five design units (mm, cm, m, in, ft), with
 //! a given number of decimal places. Plain functions with no dependencies, so any application or
-//! component can show lengths as SolidCraft does without its document model.
+//! component can show lengths as OrbeCad does without its document model.
 //!
 //! Unknown unit names keep the millimetre fallback. These functions format values, not validate
 //! them: non-finite inputs keep Rust's `NaN`, `inf` and `-inf` text; callers that require finite

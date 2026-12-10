@@ -2,11 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Write};
 
 use serde_json::{Value, json};
-use solidcraft_doc::drawing::image::{ImageFile, SheetImage};
-use solidcraft_doc::drawing::{MAX_DRAWINGS, Source};
-use solidcraft_doc::format::DRAWING;
-use solidcraft_doc::ids::IdSource;
-use solidcraft_geom::drawing_sheet::{self, DrawingBorderProfile, Orientation, PaperSize};
+use orbe_doc::drawing::image::{ImageFile, SheetImage};
+use orbe_doc::drawing::{MAX_DRAWINGS, Source};
+use orbe_doc::format::DRAWING;
+use orbe_doc::ids::IdSource;
+use orbe_geom::drawing_sheet::{self, DrawingBorderProfile, Orientation, PaperSize};
 
 use super::*;
 use crate::{is_drawing_path, read_design, read_drawing, write_design, write_design_container, write_drawing_container};
@@ -120,7 +120,7 @@ fn an_image_on_a_sheet_round_trips_and_a_lying_one_is_refused() {
     let mut older = entries.clone();
     let mut record = layout;
     record["images"][0].as_object_mut().unwrap().remove("part");
-    record["images"][0]["data"] = json!(solidcraft_doc::canvas::base64_encode(&header));
+    record["images"][0]["data"] = json!(orbe_doc::canvas::base64_encode(&header));
     older.insert(entry(doc.drawings[0].id), record.to_string().into_bytes());
     older.remove(&part);
     assert_eq!(read_design(&container(&older)).unwrap().drawings, doc.drawings);
@@ -247,7 +247,7 @@ fn a_drawing_file_round_trips_through_both_forms_byte_for_byte() {
     assert_eq!(write_drawing_container(&read_drawing(&bytes).unwrap()).unwrap(), bytes, "save, open, save: the same bytes");
     let inside = parts(&bytes);
     assert_eq!(inside.keys().map(String::as_str).collect::<Vec<_>>(), ["container.json", "drawing.json"]);
-    assert_eq!(inside["container.json"], br#"{"content":"drawing","format":"solidcraft-container/1"}"#);
+    assert_eq!(inside["container.json"], br#"{"content":"drawing","format":"orbe-container/1"}"#);
     let json = d.to_json().unwrap();
     assert_eq!(inside["drawing.json"], json.as_bytes(), "the container holds the plain form's text");
     let again = read_drawing(json.as_bytes()).unwrap();
@@ -260,15 +260,15 @@ fn a_drawing_file_round_trips_through_both_forms_byte_for_byte() {
 fn file_kind_tells_designs_and_drawings_apart() {
     let doc = Document::new("Plate");
     let design = write_design_container(&doc).unwrap();
-    assert_eq!(parts(&design)["container.json"], br#"{"format":"solidcraft-container/1"}"#, "a design's container is as it was");
+    assert_eq!(parts(&design)["container.json"], br#"{"format":"orbe-container/1"}"#, "a design's container is as it was");
     let d = drawing();
     let cases = [
         (design, FileKind::Design),
         (write_design(&doc).unwrap(), FileKind::Design),
         (write_drawing_container(&d).unwrap(), FileKind::Drawing),
         (d.to_json().unwrap().into_bytes(), FileKind::Drawing),
-        (b"{\"format\": \"solidcraft-drawing/1\"}".to_vec(), FileKind::Drawing),
-        (b"{\"format\": \"solidcraft/1\"}".to_vec(), FileKind::Design),
+        (b"{\"format\": \"orbe-drawing/1\"}".to_vec(), FileKind::Drawing),
+        (b"{\"format\": \"orbe/1\"}".to_vec(), FileKind::Design),
         (b"not json".to_vec(), FileKind::Design),
     ];
     for (bytes, kind) in cases {
@@ -281,11 +281,11 @@ fn file_kind_tells_designs_and_drawings_apart() {
 fn a_design_is_never_read_as_a_drawing_nor_a_drawing_as_a_design() {
     let d = drawing();
     for bytes in [write_drawing_container(&d).unwrap(), d.to_json().unwrap().into_bytes()] {
-        assert!(error(read_design(&bytes)).contains("is a SolidCraft drawing, not a design"));
+        assert!(error(read_design(&bytes)).contains("is a OrbeCad drawing, not a design"));
     }
     let doc = Document::new("Plate");
     for bytes in [write_design_container(&doc).unwrap(), write_design(&doc).unwrap()] {
-        assert!(error(read_drawing(&bytes)).contains("is a SolidCraft design, not a drawing"));
+        assert!(error(read_drawing(&bytes)).contains("is a OrbeCad design, not a drawing"));
     }
 }
 
@@ -294,7 +294,7 @@ fn a_design_is_never_read_as_a_drawing_nor_a_drawing_as_a_design() {
 #[test]
 fn a_drawing_container_refuses_what_it_cant_take() {
     let text = drawing().to_json().unwrap();
-    let drawing_json = |content: &str| format!(r#"{{"content":{content},"format":"solidcraft-container/1"}}"#);
+    let drawing_json = |content: &str| format!(r#"{{"content":{content},"format":"orbe-container/1"}}"#);
     let cases: [(Vec<u8>, &str); 6] = [
         (package(&[("container.json", drawing_json("\"sketch\"").as_bytes()), ("drawing.json", text.as_bytes())]), "it holds \"sketch\""),
         (package(&[("container.json", drawing_json("7").as_bytes()), ("drawing.json", text.as_bytes())]), "it holds 7"),
@@ -315,7 +315,7 @@ fn a_drawing_container_refuses_what_it_cant_take() {
     }
     assert!(error(read_design(&package(&[("container.json", drawing_json("\"sketch\"").as_bytes())]))).contains("this version doesn't know"));
     // A later container of ours still holds a drawing: it opens.
-    let later = package(&[("container.json", &br#"{"content":"drawing","format":"solidcraft-container/9"}"#[..]), ("drawing.json", text.as_bytes())]);
+    let later = package(&[("container.json", &br#"{"content":"drawing","format":"orbe-container/9"}"#[..]), ("drawing.json", text.as_bytes())]);
     assert!(read_drawing(&later).is_ok());
 }
 
@@ -329,7 +329,7 @@ fn drawing_files_open_from_disk_in_either_form() {
         assert_eq!(is_drawing_path(path), drawing, "{path}");
     }
     let d = drawing();
-    let dir = std::env::temp_dir().join(format!("solidcraft-drawing-files-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-drawing-files-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for (name, bytes) in [("container.scdwg", write_drawing_container(&d).unwrap()), ("plain.scdwg", d.to_json().unwrap().into_bytes())] {
         let path = dir.join(name);
@@ -342,9 +342,9 @@ fn drawing_files_open_from_disk_in_either_form() {
 
 // W38a acceptance through the real design container, not only Drawing JSON.
 fn design_with_sheet_sketches() -> Document {
-    use solidcore_record::Vec2;
-    use solidcraft_doc::drawing::{Owner, SheetSketch, Units};
-    use solidcraft_doc::sketch::{ConstraintKind, PointExprs, Sketch};
+    use orbecore_record::Vec2;
+    use orbe_doc::drawing::{Owner, SheetSketch, Units};
+    use orbe_doc::sketch::{ConstraintKind, PointExprs, Sketch};
 
     let mut doc = plate();
     let mut ids = IdSource::seeded(7082);
@@ -380,7 +380,7 @@ fn sheet_sketches_round_trip_through_real_container_and_plain_design() {
         assert_eq!(reopened.drawings, source.drawings);
         for (i, d) in reopened.drawings.iter().enumerate() {
             let record = &d.sketches[0];
-            assert_eq!(record.owner, solidcraft_doc::drawing::Owner::Sheet(d.sheets[0].id));
+            assert_eq!(record.owner, orbe_doc::drawing::Owner::Sheet(d.sheets[0].id));
             assert_eq!(record.name, format!("Outline {i}"));
             assert_eq!(record.sketch.points[1].pos.x, 15.0 + i as f64);
             assert_eq!(record.sketch.points[2].pos.x - record.sketch.points[1].pos.x, 40.0);
@@ -556,7 +556,7 @@ fn a_newer_drawing_keeps_opaque_record_text_in_every_file_form() {
     for newer_design in [false, true] {
         let mut design_record = value.clone();
         if newer_design {
-            let design = solidcraft_doc::format::DESIGN;
+            let design = orbe_doc::format::DESIGN;
             design_record["format"] = json!(design.format_string(design.current() + 1));
             design_record["foreign_design_data"] = json!({"example": [1, 2, 3]});
         }
@@ -589,9 +589,9 @@ fn a_newer_drawing_keeps_unreadable_images_placements_and_container_parts() {
     let name = original.keys().find(|name| name.starts_with("drawings/")).unwrap();
     let record: Value = serde_json::from_slice(&original[name]).unwrap();
     let payload = b"later drawing payload";
-    let blob = solidcraft_doc::blob::part_name(&solidcraft_doc::blob::Blob::from(&payload[..]), "future");
+    let blob = orbe_doc::blob::part_name(&orbe_doc::blob::Blob::from(&payload[..]), "future");
     let keyed_payload = b"later drawing payload named in a key";
-    let keyed_blob = solidcraft_doc::blob::part_name(&solidcraft_doc::blob::Blob::from(&keyed_payload[..]), "future");
+    let keyed_blob = orbe_doc::blob::part_name(&orbe_doc::blob::Blob::from(&keyed_payload[..]), "future");
 
     for (key, kind) in [("image_files", "image"), ("placed_images", "placed image"), ("logo_cells", "title block logo")] {
         let mut entries = original.clone();
@@ -645,7 +645,7 @@ fn a_newer_builds_unreadable_drawing_is_kept_and_the_rest_opens() {
     let payload = b"a future drawing's part".to_vec();
     let blob = format!("blobs/{}.future", "ab".repeat(32));
     let keyed_payload = b"a future drawing's part named in a key".to_vec();
-    let keyed_blob = solidcraft_doc::blob::part_name(&solidcraft_doc::blob::Blob::from(keyed_payload.as_slice()), "future");
+    let keyed_blob = orbe_doc::blob::part_name(&orbe_doc::blob::Blob::from(keyed_payload.as_slice()), "future");
     record["format"] = json!(DRAWING.format_string(DRAWING.current() + 1));
     record["hologram"] = json!({"part": blob, (keyed_blob.as_str()): {"layers": 3}});
     record["sheets"] = json!("in a shape this build can't read");
@@ -658,7 +658,7 @@ fn a_newer_builds_unreadable_drawing_is_kept_and_the_rest_opens() {
     assert_eq!(opened.drawings.len(), 1, "the drawing it can read");
     assert_eq!(opened.drawings[0].id, doc.drawings[0].id);
     let said = &opened.newer_file.as_ref().unwrap().not_understood;
-    assert!(said.iter().any(|what| what.contains("drawing `Details`") && what.contains("newer SolidCraft")), "{said:?}");
+    assert!(said.iter().any(|what| what.contains("drawing `Details`") && what.contains("newer OrbeCad")), "{said:?}");
     let resaved = parts(&write_design_container(&opened).unwrap());
     assert_eq!(resaved.get(&name), Some(&future), "the drawing's entry, as it came");
     assert_eq!(resaved.get(&blob), Some(&payload), "the part it names, as it came");

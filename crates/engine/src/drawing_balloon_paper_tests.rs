@@ -1,7 +1,7 @@
-use solidcraft_doc::drawing::dimension::ModelEdge;
-use solidcraft_geom::paper::Scene;
-use solidcraft_geom::paper::annotate::Terminator;
-use solidcraft_geom::paper::text::TextRun;
+use orbe_doc::drawing::dimension::ModelEdge;
+use orbe_geom::paper::Scene;
+use orbe_geom::paper::annotate::Terminator;
+use orbe_geom::paper::text::TextRun;
 
 use super::*;
 
@@ -40,7 +40,7 @@ fn parts(group: &Group) -> (Vec<&Item>, Vec<Vec2>, Option<Vec2>, Option<&TextRun
     (circles, line, tip, run)
 }
 
-fn circle_of(group: &Group) -> Vec<solidcore_record::Seg2> {
+fn circle_of(group: &Group) -> Vec<orbecore_record::Seg2> {
     let (circles, ..) = parts(group);
     assert_eq!(circles.len(), 1, "one circle: {group:?}");
     let Item::Stroke { path, width_mm, .. } = circles[0] else { panic!("a circle") };

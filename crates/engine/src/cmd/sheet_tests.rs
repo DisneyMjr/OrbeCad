@@ -1,23 +1,23 @@
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::{FRAC_PI_2, PI};
 
 use serde_json::{Value, json};
-use solidcraft_io::DxfShape;
+use orbe_io::DxfShape;
 
 use crate::Session;
 
 fn dxf_has_layer(text: &str, name: &str) -> bool {
-    solidcraft_io::read_dxf_file(text).unwrap().layers().iter().any(|layer| layer.name() == name)
+    orbe_io::read_dxf_file(text).unwrap().layers().iter().any(|layer| layer.name() == name)
 }
 
 /// How many entities the file puts on the layer `name`.
 fn dxf_on_layer(text: &str, name: &str) -> usize {
-    let file = solidcraft_io::read_dxf_file(text).unwrap();
+    let file = orbe_io::read_dxf_file(text).unwrap();
     file.entities().iter().filter(|entity| file.layer(entity.layer()).unwrap().name() == name).count()
 }
 
 fn dxf_count(text: &str, predicate: impl Fn(&DxfShape) -> bool) -> usize {
-    solidcraft_io::read_dxf_file(text).unwrap().entities().iter().filter(|entity| predicate(entity.geometry())).count()
+    orbe_io::read_dxf_file(text).unwrap().entities().iter().filter(|entity| predicate(entity.geometry())).count()
 }
 
 fn run(s: &mut Session, id: &str, p: Value) -> Value {
@@ -42,7 +42,7 @@ fn flat(s: &mut Session) -> Value {
 /// The frame of a sheet's base as a base flange's sketch has it: its origin on the face the
 /// sketch is on, its axes the sketch's. (The base panel's own frame is on the sheet's surface,
 /// the other face, its y the other way.)
-fn base_frame(sh: &solidcraft_doc::SurfaceSheet) -> (solidcore_record::Vec3, solidcore_record::Vec3, solidcore_record::Vec3) {
+fn base_frame(sh: &orbe_doc::SurfaceSheet) -> (orbecore_record::Vec3, orbecore_record::Vec3, orbecore_record::Vec3) {
     let place = sh.places[0].unwrap();
     (place.shift + place.z * sh.thickness, place.x, place.y * -1.0)
 }
@@ -81,7 +81,7 @@ fn plain_solid_sheet_operations_explain_how_to_start_sheet_metal() {
 
 #[test]
 fn side_edge_flanges_across_a_bend_keep_their_relief_through_rebuild_and_reopen() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
 
     for shape in ["round", "rectangular"] {
         for reverse in [false, true] {
@@ -123,7 +123,7 @@ fn side_edge_flanges_across_a_bend_keep_their_relief_through_rebuild_and_reopen(
             assert_eq!(pattern["cutouts"].as_array().map(Vec::len), Some(0), "{pattern}");
             let c = 3.0 - FRAC_PI_2;
             let (arcs, ends) = relief_drawing(&mut s);
-            let at = |p: &solidcore_record::Vec2, x: f64, y: f64| (p.x - x).abs() < 1e-6 && (p.y - y).abs() < 1e-6;
+            let at = |p: &orbecore_record::Vec2, x: f64, y: f64| (p.x - x).abs() < 1e-6 && (p.y - y).abs() < 1e-6;
             if shape == "round" {
                 assert!(arcs.len() == 1 && at(&arcs[0].0, 120.0 - c, c) && (arcs[0].1 - 2.0).abs() < 1e-6, "{shape}, reverse={reverse}: {arcs:?}");
             } else {
@@ -142,12 +142,12 @@ fn side_edge_flanges_across_a_bend_keep_their_relief_through_rebuild_and_reopen(
                 run(&mut s, command, json!({}));
                 assert!((volume(&mut s) - formed).abs() < formed * 1e-3);
             }
-            let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+            let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
             assert!(no_errors_or_warnings(&reopened), "{:?}", reopened.model.results);
             assert!((volume(&mut reopened) - formed).abs() < 1e-6);
             assert_eq!(flat(&mut reopened), pattern);
             let dxf = run(&mut reopened, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap().to_owned();
-            assert!(!solidcraft_io::read_dxf(&dxf).unwrap().is_empty());
+            assert!(!orbe_io::read_dxf(&dxf).unwrap().is_empty());
         }
     }
 }
@@ -174,9 +174,9 @@ fn two_arc_sheet_cut_does_not_depend_on_the_sketch_plane_origin() {
         let pattern = flat(&mut s);
         assert_eq!(pattern["cutouts"].as_array().map(Vec::len), Some(1));
         let body = &s.model.state().bodies[0].body;
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(50.0, 50.0, 0.75)).unwrap(), solidcraft_kernel::PointClass::Outside);
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(60.0, 50.0, 0.75)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(50.0, 50.0, 0.75)).unwrap(), orbe_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(60.0, 50.0, 0.75)).unwrap(), orbe_kernel::PointClass::Inside);
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((volume(&mut reopened) - expected).abs() < 1e-5);
         assert_eq!(flat(&mut reopened), pattern);
     }
@@ -195,7 +195,7 @@ fn shallow_sheet_pocket_preserves_material_depth_export_undo_and_reopen() {
     assert_eq!(f["pockets"][0]["depth_mm"], 1.0);
     let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap().to_string();
     assert!(dxf_has_layer(&dxf, "POCKET_BOTTOM_Z0.000000_TO_1.000000_MM"));
-    assert_eq!(solidcraft_io::read_dxf(&dxf).unwrap().len(), 8);
+    assert_eq!(orbe_io::read_dxf(&dxf).unwrap().len(), 8);
     run(&mut s, "edit.undo", json!({}));
     assert!((volume(&mut s) - 15000.0).abs() < 1e-6);
     run(&mut s, "edit.redo", json!({}));
@@ -204,10 +204,10 @@ fn shallow_sheet_pocket_preserves_material_depth_export_undo_and_reopen() {
         assert!((volume(&mut s) - 14900.0).abs() < 1e-6);
         let state = s.model.state();
         let body = &state.bodies[0].body;
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(25.0, 25.0, 0.5)).unwrap(), solidcraft_kernel::PointClass::Outside);
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(25.0, 25.0, 1.5)).unwrap(), solidcraft_kernel::PointClass::Inside);
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(25.0, 25.0, 0.5)).unwrap(), orbe_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(25.0, 25.0, 1.5)).unwrap(), orbe_kernel::PointClass::Inside);
     }
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!((volume(&mut reopened) - 14900.0).abs() < 1e-6);
     assert_eq!(flat(&mut reopened)["pockets"], f["pockets"]);
 }
@@ -226,7 +226,7 @@ fn planar_sheet_intersection_retains_exact_outline_and_islands() {
         assert_eq!(flat(&mut s)["flat_size_mm"], json!([10.0, 10.0, 2.5]));
     }
     let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap().to_string();
-    assert_eq!(solidcraft_io::read_dxf(&dxf).unwrap().len(), 4);
+    assert_eq!(orbe_io::read_dxf(&dxf).unwrap().len(), 4);
     let mut imported = Session::default();
     run(&mut imported, "sketch.insert_dxf", json!({"name":"Retained","text":dxf}));
     run(&mut imported, "sketch.finish", json!({}));
@@ -377,19 +377,19 @@ fn intersect_preserves_both_material_regions_of_a_logical_ring_sheet() {
         let area: f64 = regions.iter().map(|r| r.area()).sum();
         assert!((area - (900.0 - PI * 75.0)).abs() < 1e-8, "area={area}");
         let body = &state.bodies[0].body;
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(50.0, 30.0, 1.0)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(57.0, 30.0, 1.0)).unwrap(), solidcraft_kernel::PointClass::Outside);
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(64.0, 30.0, 1.0)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(70.0, 30.0, 1.0)).unwrap(), solidcraft_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(50.0, 30.0, 1.0)).unwrap(), orbe_kernel::PointClass::Inside);
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(57.0, 30.0, 1.0)).unwrap(), orbe_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(64.0, 30.0, 1.0)).unwrap(), orbe_kernel::PointClass::Inside);
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(70.0, 30.0, 1.0)).unwrap(), orbe_kernel::PointClass::Outside);
         assert!((volume(&mut s) - (900.0 - PI * 75.0) * 2.5).abs() < 0.2);
     }
     let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap().to_string();
-    assert_eq!(solidcraft_io::read_dxf(&dxf).unwrap().len(), 6);
+    assert_eq!(orbe_io::read_dxf(&dxf).unwrap().len(), 6);
 }
 
 #[test]
 fn machining_a_folded_parallel_panel_preserves_its_pocket_on_unfold() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     base(&mut s, 100.0, 60.0);
     run(&mut s, "sheet.flange", json!({"edges":[[50,0,2.5]],"height":20}));
@@ -405,12 +405,12 @@ fn machining_a_folded_parallel_panel_preserves_its_pocket_on_unfold() {
     let n = pocket.len().max(1) as f64;
     let c = pocket
         .iter()
-        .fold(solidcore_record::Vec2::ZERO, |sum, p| sum + solidcore_record::Vec2::new(p[0].as_f64().unwrap_or(0.0), p[1].as_f64().unwrap_or(0.0)))
+        .fold(orbecore_record::Vec2::ZERO, |sum, p| sum + orbecore_record::Vec2::new(p[0].as_f64().unwrap_or(0.0), p[1].as_f64().unwrap_or(0.0)))
         / n;
     let state = s.model.state();
     let body = &state.bodies[0].body;
-    assert_eq!(body.classify_point(Vec3::new(c.x, c.y, 0.5)).unwrap(), solidcraft_kernel::PointClass::Outside);
-    assert_eq!(body.classify_point(Vec3::new(c.x, c.y, 1.5)).unwrap(), solidcraft_kernel::PointClass::Inside);
+    assert_eq!(body.classify_point(Vec3::new(c.x, c.y, 0.5)).unwrap(), orbe_kernel::PointClass::Outside);
+    assert_eq!(body.classify_point(Vec3::new(c.x, c.y, 1.5)).unwrap(), orbe_kernel::PointClass::Inside);
     assert_eq!(flat(&mut s)["pockets"][0]["depth_mm"], 1.0);
     run(&mut s, "sheet.refold", json!({}));
     assert!((volume(&mut s) - (18972.62196081845 - 16.0)).abs() < 0.2);
@@ -430,12 +430,12 @@ fn flipped_sheet_pocket_keeps_depth_in_the_local_thickness_direction() {
         assert!((volume(&mut s) - 14900.0).abs() < 1e-6);
         let state = s.model.state();
         assert_eq!(
-            state.bodies[0].body.classify_point(solidcore_record::Vec3::new(25.0, 25.0, -0.5)).unwrap(),
-            solidcraft_kernel::PointClass::Outside
+            state.bodies[0].body.classify_point(orbecore_record::Vec3::new(25.0, 25.0, -0.5)).unwrap(),
+            orbe_kernel::PointClass::Outside
         );
         assert_eq!(
-            state.bodies[0].body.classify_point(solidcore_record::Vec3::new(25.0, 25.0, -1.5)).unwrap(),
-            solidcraft_kernel::PointClass::Inside
+            state.bodies[0].body.classify_point(orbecore_record::Vec3::new(25.0, 25.0, -1.5)).unwrap(),
+            orbe_kernel::PointClass::Inside
         );
     }
 }
@@ -471,17 +471,17 @@ fn multiple_profile_intersect_keeps_tool_union_for_solids_and_sheet_groups() {
                 state
                     .bodies
                     .iter()
-                    .any(|b| b.body.classify_point(solidcore_record::Vec3::new(x, 25.0, 1.0)).unwrap() == solidcraft_kernel::PointClass::Inside)
+                    .any(|b| b.body.classify_point(orbecore_record::Vec3::new(x, 25.0, 1.0)).unwrap() == orbe_kernel::PointClass::Inside)
             );
         }
         assert!(
             !state
                 .bodies
                 .iter()
-                .any(|b| b.body.classify_point(solidcore_record::Vec3::new(50.0, 25.0, 1.0)).unwrap() == solidcraft_kernel::PointClass::Inside)
+                .any(|b| b.body.classify_point(orbecore_record::Vec3::new(50.0, 25.0, 1.0)).unwrap() == orbe_kernel::PointClass::Inside)
         );
         assert!(state.bodies.iter().any(|b| b.name == "Control"
-            && b.body.classify_point(solidcore_record::Vec3::new(205.0, 5.0, 5.0)).unwrap() == solidcraft_kernel::PointClass::Inside));
+            && b.body.classify_point(orbecore_record::Vec3::new(205.0, 5.0, 5.0)).unwrap() == orbe_kernel::PointClass::Inside));
     }
 }
 
@@ -500,14 +500,14 @@ fn deleting_sheet_material_prunes_cosmetic_threads_and_undo_restores_them() {
     assert!(s.model.state().bodies.is_empty());
     assert!(s.model.state().surface_sheets.is_empty());
     assert!(s.model.state().threads.is_empty());
-    assert!(solidcraft_doc::world_state(&s.doc, &s.model.state()).unwrap().threads.is_empty());
+    assert!(orbe_doc::world_state(&s.doc, &s.model.state()).unwrap().threads.is_empty());
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(s.model.state().threads.len(), 1);
 }
 
 #[test]
 fn sheet_pocket_transfer_keeps_local_depth_world_pose_and_history() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     fn check(s: &Session, name: &str, owner: u64, local_origin: Vec3, local_y: Vec3, transferred: bool) {
         let state = s.model.state();
         let mb = state.body(name).unwrap();
@@ -523,16 +523,16 @@ fn sheet_pocket_transfer_keeps_local_depth_world_pose_and_history() {
         let normal = x.cross(y);
         let cut = origin + x * 25.0 + y * 25.0 + normal * 0.5;
         let floor = origin + x * 25.0 + y * 25.0 + normal * 1.5;
-        assert_eq!(mb.body.classify_point(cut).unwrap(), solidcraft_kernel::PointClass::Outside);
-        assert_eq!(mb.body.classify_point(floor).unwrap(), solidcraft_kernel::PointClass::Inside);
+        assert_eq!(mb.body.classify_point(cut).unwrap(), orbe_kernel::PointClass::Outside);
+        assert_eq!(mb.body.classify_point(floor).unwrap(), orbe_kernel::PointClass::Inside);
         let world = s.world_state().unwrap();
         let body = &world.body(name).unwrap().body;
-        let bounds = body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap().bounds();
+        let bounds = body.mesh(&orbe_kernel::MeshTolerance::chord(1e-3)).unwrap().bounds();
         assert!(bounds.min.dist(Vec3::ZERO) < 1e-6, "{bounds:?}");
         assert!(bounds.max.dist(Vec3::new(100.0, 60.0, 2.5)) < 1e-6, "{bounds:?}");
-        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.5)).unwrap(), solidcraft_kernel::PointClass::Outside);
-        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.5)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        assert!((solidcraft_kernel::measure(body).unwrap().volume - 14900.0).abs() < 1e-6);
+        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.5)).unwrap(), orbe_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.5)).unwrap(), orbe_kernel::PointClass::Inside);
+        assert!((orbe_kernel::measure(body).unwrap().volume - 14900.0).abs() < 1e-6);
     }
     let mut s = Session::default();
     base(&mut s, 100.0, 60.0);
@@ -561,7 +561,7 @@ fn sheet_pocket_transfer_keeps_local_depth_world_pose_and_history() {
         assert_eq!(f["pockets"][0]["side"], "bottom");
         assert_eq!(f["pockets"][0]["depth_mm"], 1.0);
     }
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&reopened, &name, component, origin, y, true);
     run(&mut reopened, "component.activate", json!({"component":component}));
     run(&mut reopened, "sheet.unfold", json!({"body":name}));
@@ -594,7 +594,7 @@ fn base_and_edge_flange_follow_the_k_factor() {
     // DXF: outline and an up bend line.
     let d = run(&mut s, "sheet.export_dxf", json!({}));
     let text = d["dxf"].as_str().unwrap_or_default();
-    let file = solidcraft_io::read_dxf_file(text).unwrap();
+    let file = orbe_io::read_dxf_file(text).unwrap();
     assert!(file.layers().iter().any(|layer| layer.name() == "BEND_UP") && file.layers().iter().any(|layer| layer.name() == "OUTLINE"), "{text}");
     assert!(s.execute("sheet.flange", &json!({"edges": [[50, 30, 40]], "height": 20})).is_err(), "not on an edge");
 }
@@ -939,8 +939,8 @@ fn contour_flange_orientation_meets_the_same_limit_at_a_sharp_corner_at_an_arc()
 /// thickness (`center`: half of it; the reference on the inner face: none, on the outer: all).
 #[test]
 fn contour_flange_orientation_tracks_all_segments_of_a_bent_chain() {
-    use solidcore_record::Vec3;
-    use solidcraft_develop::{JointKind, prelude::*};
+    use orbecore_record::Vec3;
+    use orbe_develop::{JointKind, prelude::*};
     let pts = [[0.0, 0.0], [100.0, 0.0], [200.0, 25.0], [260.0, 110.0]];
     let (t, r) = (2.5, 1.5);
     let world = |p: [f64; 2]| Vec3::new(p[0], 0.0, -p[1]);
@@ -1558,7 +1558,7 @@ fn a_pattern_of_holes_in_a_flange_is_kept_in_the_flat_material() {
     assert_eq!(flat(&mut s)["cutouts"], pattern["cutouts"]);
     run(&mut s, "sheet.refold", json!({}));
     assert!(rel(volume(&mut s), folded - 5.0 * each) < 1e-9);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(flat(&mut reopened)["cutouts"], pattern["cutouts"]);
     assert!(rel(volume(&mut reopened), folded - 5.0 * each) < 1e-9);
 }
@@ -1980,9 +1980,9 @@ fn fold_line_at(s: &mut Session, x: f64) {
 }
 
 /// The side the last feature, a fold, keeps put.
-fn fold_stays(s: &Session) -> Option<solidcraft_doc::FoldSide> {
+fn fold_stays(s: &Session) -> Option<orbe_doc::FoldSide> {
     match s.doc.features.last().map(|f| &f.kind) {
-        Some(solidcraft_doc::FeatureKind::SheetFold { stays, .. }) => *stays,
+        Some(orbe_doc::FeatureKind::SheetFold { stays, .. }) => *stays,
         _ => None,
     }
 }
@@ -2000,7 +2000,7 @@ fn a_fold_keeps_the_side_its_fixed_point_picked_when_its_line_moves_past_the_poi
     base(&mut s, 100.0, 60.0);
     fold_line_at(&mut s, 60.0);
     run(&mut s, "sheet.fold", json!({"sketch": "FoldLine", "curve": "fl", "fixed": [80, 30, 2.5]}));
-    assert_eq!(fold_stays(&s), Some(solidcraft_doc::FoldSide::Right));
+    assert_eq!(fold_stays(&s), Some(orbe_doc::FoldSide::Right));
     // The left side stands up as in fold_takes_the_bend_out_of_the_flat_sheet, its line at x:
     // the outer face at the zone's end, x + BA/2, less R + T; the leg x − BA/2 tall above the
     // bend; the right side flat out to x = 100.
@@ -2012,7 +2012,7 @@ fn a_fold_keeps_the_side_its_fixed_point_picked_when_its_line_moves_past_the_poi
     };
     check(&mut s, 60.0);
     run(&mut s, "parameters.change", json!({"name": "x_fold", "expression": "90 mm"}));
-    assert_eq!(fold_stays(&s), Some(solidcraft_doc::FoldSide::Right));
+    assert_eq!(fold_stays(&s), Some(orbe_doc::FoldSide::Right));
     check(&mut s, 90.0);
 }
 
@@ -2038,7 +2038,7 @@ fn strip_stays(v: &mut Value) {
 /// line at x = 90: the point at x = 80 is left of it now).
 #[test]
 fn an_older_designs_fold_gets_its_side_once_as_it_opens_and_keeps_it() {
-    use solidcraft_doc::FoldSide::{Left, Right};
+    use orbe_doc::FoldSide::{Left, Right};
     let (t, r, k) = (2.5, 2.5, 0.44);
     let ba = FRAC_PI_2 * (r + k * t);
     let near = |a: &Value, b: &Value| {
@@ -2058,16 +2058,16 @@ fn an_older_designs_fold_gets_its_side_once_as_it_opens_and_keeps_it() {
         let made = bbox(&mut s);
         let mut file: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
         strip_stays(&mut file);
-        let mut older = solidcraft_doc::Document::from_json(&file.to_string()).unwrap();
+        let mut older = orbe_doc::Document::from_json(&file.to_string()).unwrap();
         // A fold made then kept the point it was given, which the one made now does not.
         if let Some([x, y, z]) = fixed {
             for f in &mut older.features {
-                if let solidcraft_doc::FeatureKind::SheetFold { fixed: kept, .. } = &mut f.kind {
-                    *kept = Some(solidcraft_doc::Position(solidcore_record::Vec3::new(x, y, z)));
+                if let orbe_doc::FeatureKind::SheetFold { fixed: kept, .. } = &mut f.kind {
+                    *kept = Some(orbe_doc::Position(orbecore_record::Vec3::new(x, y, z)));
                 }
             }
         }
-        assert!(older.features.iter().any(|f| matches!(f.kind, solidcraft_doc::FeatureKind::SheetFold { stays: None, .. })), "{fixed:?}");
+        assert!(older.features.iter().any(|f| matches!(f.kind, orbe_doc::FeatureKind::SheetFold { stays: None, .. })), "{fixed:?}");
         let mut s = Session::new(older);
         assert_eq!(fold_stays(&s), Some(side), "{fixed:?}: converted as it opens");
         let opened = bbox(&mut s);
@@ -2303,13 +2303,13 @@ fn a_named_edge_picked_at_its_corner_keeps_its_flange_and_hem() {
                 plate(&mut s);
                 edge(&mut s, hem, mid);
                 let v0 = volume(&mut s);
-                let corner = solidcraft_doc::Position(solidcore_record::Vec3::new(end[0], end[1], 2.5));
+                let corner = orbe_doc::Position(orbecore_record::Vec3::new(end[0], end[1], 2.5));
                 {
                     let doc = std::sync::Arc::make_mut(&mut s.doc);
                     for f in doc.features.iter_mut().filter(|f| f.name == "Edge") {
                         match &mut f.kind {
-                            solidcraft_doc::FeatureKind::SheetFlange { edges, .. } => edges.iter_mut().for_each(|e| e.point = corner),
-                            solidcraft_doc::FeatureKind::SheetHem { edges, .. } => edges.iter_mut().for_each(|e| *e = corner),
+                            orbe_doc::FeatureKind::SheetFlange { edges, .. } => edges.iter_mut().for_each(|e| e.point = corner),
+                            orbe_doc::FeatureKind::SheetHem { edges, .. } => edges.iter_mut().for_each(|e| *e = corner),
                             _ => {}
                         }
                     }
@@ -2364,7 +2364,7 @@ fn contains(s: &Session, p: [f64; 3]) -> bool {
         .state()
         .bodies
         .first()
-        .is_some_and(|b| b.body.classify_point(solidcore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == solidcraft_kernel::PointClass::Inside)
+        .is_some_and(|b| b.body.classify_point(orbecore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == orbe_kernel::PointClass::Inside)
 }
 
 #[test]
@@ -2381,8 +2381,8 @@ fn a_sketch_on_a_flange_face_attaches_to_its_panel() {
     // The sketch keeps the face's name, the model's: the flange's top, after the base's rim on the
     // sketch line `l1` it stands on.
     let sketch = s.doc.find_feature("Holes").cloned().unwrap();
-    let solidcraft_doc::FeatureKind::Sketch { plane, .. } = &sketch.kind else { panic!("{:?}", sketch.kind) };
-    let name = solidcraft_doc::face_anchor::plane_face_anchor(plane).map(|a| a.target.name.clone()).unwrap_or_default();
+    let orbe_doc::FeatureKind::Sketch { plane, .. } = &sketch.kind else { panic!("{:?}", sketch.kind) };
+    let name = orbe_doc::face_anchor::plane_face_anchor(plane).map(|a| a.target.name.clone()).unwrap_or_default();
     assert!(name.starts_with('F') && name.contains(":top:F") && name.ends_with(":side:l1"), "{name}");
     // A cut through the flange from that sketch is a round hole 7 mm up the face, at x = 30.
     run(&mut s, "solid.extrude", json!({"sketch": "Holes", "distance": 2.5, "direction": "negative", "operation": "cut"}));
@@ -2484,7 +2484,7 @@ fn sketches_on_the_top_and_bottom_faces_of_a_sheet_survive_unfold_refold_and_reo
         assert!((centres[1].0 - 60.0).abs() < 0.01 && (centres[1].1 - 20.0).abs() < 0.01, "{centres:?}");
         assert!((volume(&mut s) - want).abs() < 0.1);
     }
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!((volume(&mut reopened) - want).abs() < 0.1);
     assert_eq!(holes(&flat(&mut reopened)), holes(&flat(&mut s)));
 }
@@ -2512,24 +2512,24 @@ fn a_sketch_on_a_sheet_face_reports_a_lost_attachment_instead_of_moving_to_anoth
     circle_sketch(&mut s, "Holes", json!({"face": [50, 2.5, 12]}), [30.0, -8.0], 3.6);
     let id = s.doc.find_feature("Holes").map(|f| f.id).unwrap_or(0);
     let status = |s: &Session| s.placed_document().sketch_face_attachment(id, &s.model);
-    assert!(matches!(status(&s), solidcraft_doc::FaceAttachmentStatus::Healthy { .. }), "{:?}", status(&s));
+    assert!(matches!(status(&s), orbe_doc::FaceAttachmentStatus::Healthy { .. }), "{:?}", status(&s));
     // With the flange suppressed there is no such face; the base's top face is not a substitute.
     run(&mut s, "timeline.suppress", json!({"feature": "EdgeFlange1", "suppressed": true}));
     let error = run(&mut s, "timeline.inspect", json!({"feature": "Holes"}))["error"].as_str().unwrap_or_default().to_string();
     assert!(!error.is_empty(), "the sketch's face is gone");
-    let solidcraft_doc::FaceAttachmentStatus::Lost { message, repair_plane } = status(&s) else { panic!("{:?}", status(&s)) };
+    let orbe_doc::FaceAttachmentStatus::Lost { message, repair_plane } = status(&s) else { panic!("{:?}", status(&s)) };
     assert!(message.contains("lost face attachment") && repair_plane.is_some(), "{message}");
     // Redefine Sketch Plane repairs it on another face, here the base's top (its sketch keeps its geometry).
     let repaired = run(&mut s, "sketch.redefine", json!({"sketch": "Holes", "plane": {"face": [10, 30, 2.5]}}));
     assert_eq!(repaired["attachment"], "exact_face");
     assert!(run(&mut s, "timeline.inspect", json!({"feature": "Holes"}))["error"].is_null());
-    assert!(matches!(status(&s), solidcraft_doc::FaceAttachmentStatus::Healthy { .. }));
+    assert!(matches!(status(&s), orbe_doc::FaceAttachmentStatus::Healthy { .. }));
     // The flange is back, and a sketch attached to it again is healthy.
     run(&mut s, "timeline.suppress", json!({"feature": "EdgeFlange1", "suppressed": false}));
     let again = run(&mut s, "sketch.redefine", json!({"sketch": "Holes", "plane": {"face": [50, 2.5, 12]}}));
     assert_eq!(again["attachment"], "exact_face");
     assert!(run(&mut s, "timeline.inspect", json!({"feature": "Holes"}))["error"].is_null());
-    assert!(matches!(status(&s), solidcraft_doc::FaceAttachmentStatus::Healthy { .. }));
+    assert!(matches!(status(&s), orbe_doc::FaceAttachmentStatus::Healthy { .. }));
 }
 
 /// The last design format without `sheet-face-names`, which 0.45.0-rc.4 folded into format 62
@@ -2552,7 +2552,7 @@ fn sketches_saved_on_a_base_flanges_faces_by_the_sheets_names_open_on_those_face
     cut_through(&mut s, "Bottom");
     let want = 15000.0 - 2.0 * PI * 4.0 * 2.5;
     assert!((volume(&mut s) - want).abs() < 0.1, "{}", volume(&mut s));
-    let b = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::SheetBase { .. })).map_or(0, |f| f.id);
+    let b = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::SheetBase { .. })).map_or(0, |f| f.id);
     // As a design from before saved them: by the sheet's names for the faces, with no anchor, at
     // the last format without sheet-face-names.
     let mut older: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
@@ -2562,11 +2562,11 @@ fn sketches_saved_on_a_base_flanges_faces_by_the_sheets_names_open_on_those_face
         plane.remove("anchor");
         plane.insert("name".into(), json!(format!("sheet:Body1:base:{side}")));
     }
-    older["format"] = json!(solidcraft_doc::format::format_string(BEFORE_SHEET_FACE_NAMES));
+    older["format"] = json!(orbe_doc::format::format_string(BEFORE_SHEET_FACE_NAMES));
     older.as_object_mut().unwrap().remove("format_pending");
-    let doc = solidcraft_doc::Document::from_json(&older.to_string()).unwrap();
+    let doc = orbe_doc::Document::from_json(&older.to_string()).unwrap();
     for (sketch, side) in [("Top", "top"), ("Bottom", "bottom")] {
-        let Some(solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { name, anchor: None, .. }, .. }) =
+        let Some(orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Face { name, anchor: None, .. }, .. }) =
             doc.find_feature(sketch).map(|f| &f.kind)
         else {
             panic!("{sketch}: {:?}", doc.find_feature(sketch));
@@ -2590,12 +2590,12 @@ fn renaming_a_sheet_body_keeps_its_sketches_on_their_faces() {
     circle_sketch(&mut s, "Holes", json!({"face": [50, 2.5, 12]}), [30.0, -8.0], 3.6);
     run(&mut s, "sketch.create", json!({"plane": {"face": [10, 30, 2.5]}, "offset": "5 mm", "name": "Above"}));
     run(&mut s, "sketch.finish", json!({}));
-    let base = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::SheetBase { .. })).map_or(0, |f| f.id);
+    let base = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::SheetBase { .. })).map_or(0, |f| f.id);
     run(&mut s, "body.rename", json!({"body": "Body1", "name": "Bracket"}));
     for (sketch, face) in [("Holes", ":side:l1".to_string()), ("Above", format!("F{base}:top"))] {
         let feature = s.doc.find_feature(sketch).cloned().unwrap();
-        let solidcraft_doc::FeatureKind::Sketch { plane, .. } = &feature.kind else { panic!("{:?}", feature.kind) };
-        let anchor = solidcraft_doc::face_anchor::plane_face_anchor(plane);
+        let orbe_doc::FeatureKind::Sketch { plane, .. } = &feature.kind else { panic!("{:?}", feature.kind) };
+        let anchor = orbe_doc::face_anchor::plane_face_anchor(plane);
         assert!(anchor.is_some_and(|a| a.target.body == "Bracket" && a.target.name.ends_with(&face)), "{sketch}: {:?}", feature.kind);
         assert!(run(&mut s, "timeline.inspect", json!({"feature": sketch}))["error"].is_null(), "{sketch}");
     }
@@ -2709,13 +2709,13 @@ fn the_bend_table_and_the_dxf_follow_what_flat_cuts_leave_of_a_bend() {
     // BEND_UP layer holds nothing else.
     let bend_lines = |s: &mut Session| -> Vec<(f64, f64)> {
         let text = run(s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap_or_default().to_string();
-        let file = solidcraft_io::read_dxf_file(&text).unwrap();
+        let file = orbe_io::read_dxf_file(&text).unwrap();
         let on_layer = file.entities().iter().filter(|entity| file.layer(entity.layer()).unwrap().name() == "BEND_UP").count();
-        let mut found: Vec<(f64, f64)> = solidcraft_io::read_dxf(&text)
+        let mut found: Vec<(f64, f64)> = orbe_io::read_dxf(&text)
             .unwrap()
             .iter()
             .filter_map(|g| match g {
-                solidcraft_io::Geom2::Line(a, b) if (a.y + FRAC_PI_2).abs() < 1e-6 && (b.y + FRAC_PI_2).abs() < 1e-6 => {
+                orbe_io::Geom2::Line(a, b) if (a.y + FRAC_PI_2).abs() < 1e-6 && (b.y + FRAC_PI_2).abs() < 1e-6 => {
                     Some((a.x.min(b.x), a.x.max(b.x)))
                 }
                 _ => None,
@@ -3059,10 +3059,10 @@ fn a_flange_bent_inside_keeps_the_base_sketchs_arcs_in_the_flat_pattern_and_the_
         run(&mut s, "sheet.flange", json!({"edges": [[100, 0, 2]], "height": 40, "angle": 90, "position": position}));
         assert!(no_errors_or_warnings(&s), "{position}: {:?}", s.model.results);
         let text = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap_or_default().to_string();
-        let shapes = solidcraft_io::read_dxf(&text).unwrap();
-        let lines = shapes.iter().filter(|g| matches!(g, solidcraft_io::Geom2::Line(..))).count();
+        let shapes = orbe_io::read_dxf(&text).unwrap();
+        let lines = shapes.iter().filter(|g| matches!(g, orbe_io::Geom2::Line(..))).count();
         let radii: Vec<f64> =
-            shapes.iter().filter_map(|g| if let solidcraft_io::Geom2::Arc { c, a, .. } = g { Some(c.dist(*a)) } else { None }).collect();
+            shapes.iter().filter_map(|g| if let orbe_io::Geom2::Arc { c, a, .. } = g { Some(c.dist(*a)) } else { None }).collect();
         // Six lines of outline (the plate's top, left and right; the flange's two sides and its
         // end) and the bend's centre line; the four corners.
         assert_eq!((lines, radii.len(), shapes.len()), (7, 4, 11), "{position}");
@@ -3145,7 +3145,7 @@ fn shop_bend(deg: f64, display: Option<&str>) -> Session {
 /// The DXF bend notes of the last sheet body.
 fn bend_notes(s: &mut Session) -> Vec<String> {
     let dxf = run(s, "sheet.export_dxf", json!({"bend_notes": true}))["dxf"].as_str().unwrap_or_default().to_string();
-    let file = solidcraft_io::read_dxf_file(&dxf).unwrap();
+    let file = orbe_io::read_dxf_file(&dxf).unwrap();
     file.entities()
         .iter()
         .filter(|entity| matches!(entity.geometry(), DxfShape::Text { .. }) && file.layer(entity.layer()).unwrap().name() == "BEND_NOTES")
@@ -3213,13 +3213,13 @@ fn the_angle_display_is_a_rule_setting_checked_saved_and_undone() {
     // Saved with the design and read back; a design saved without it reads bend angles.
     let mut saved: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     assert_eq!(saved["sheet"]["rules"][0]["angle_display"], "included");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
     assert_eq!(display(&mut reopened).0, "included");
     assert_eq!(bend_notes(&mut reopened), ["B1 UP 122%%d R1"]);
     if let Some(rule) = saved["sheet"]["rules"][0].as_object_mut() {
         rule.remove("angle_display");
     }
-    let mut older = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+    let mut older = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
     assert_eq!(display(&mut older), (json!("bend"), json!("bend")));
     assert_eq!(bend_notes(&mut older), ["B1 UP 58%%d R1"]);
     // Undone like the rule's other changes.
@@ -3249,7 +3249,7 @@ fn malformed_fold_points_are_rejected_atomically() {
 
 #[test]
 fn flat_dxf_preserves_exact_cutout_entities() {
-    use solidcore_record::{Loop2, Seg2, Vec2};
+    use orbecore_record::{Loop2, Seg2, Vec2};
     let mut s = Session::default();
     base(&mut s, 100.0, 60.0);
     // The base panel's chart runs y the other way from the flat as it is read (see `shown`).
@@ -3263,9 +3263,9 @@ fn flat_dxf_preserves_exact_cutout_entities() {
         with_hole(&s, Loop2 { segs: vec![Seg2::Arc { center: Vec2::new(40.0, -30.0), radius: 5.0, start: PI, sweep: 2.0 * PI }] }.ccw().reversed());
     assert_eq!(dxf.matches("0\nCIRCLE\n").count(), 1, "{dxf}");
     assert!(!dxf.contains("0\nARC\n"), "a full circle must not become a zero-length ARC");
-    let read = solidcraft_io::read_dxf(&dxf).unwrap();
+    let read = orbe_io::read_dxf(&dxf).unwrap();
     assert_eq!(read.len(), 5);
-    assert!(read.iter().any(|g| matches!(g, solidcraft_io::Geom2::Circle(c, r) if c.dist(Vec2::new(40.0, 30.0)) < 1e-9 && (*r - 5.0).abs() < 1e-9)));
+    assert!(read.iter().any(|g| matches!(g, orbe_io::Geom2::Circle(c, r) if c.dist(Vec2::new(40.0, 30.0)) < 1e-9 && (*r - 5.0).abs() < 1e-9)));
     let d = Loop2 {
         segs: vec![
             Seg2::Line { a: Vec2::new(10.0, -10.0), b: Vec2::new(30.0, -10.0) },
@@ -3281,11 +3281,11 @@ fn flat_dxf_preserves_exact_cutout_entities() {
     let half =
         |shape: &DxfShape| matches!(shape, DxfShape::Arc { c, r, a0, a1 } if *c == Vec2::new(20.0, 10.0) && *r == 10.0 && (*a0, *a1) == (0.0, 180.0));
     assert_eq!(dxf_count(&dxf, half), 1, "the half circle from 0° to 180°: {dxf}");
-    let read = solidcraft_io::read_dxf(&dxf).unwrap();
+    let read = orbe_io::read_dxf(&dxf).unwrap();
     assert_eq!(read.len(), 6);
     let at = |p: Vec2, x: f64, y: f64| p.dist(Vec2::new(x, y)) < 1e-9;
     let arc = |c: Vec2, a: Vec2, b: Vec2| at(c, 20.0, 10.0) && at(a, 30.0, 10.0) && at(b, 10.0, 10.0);
-    assert!(read.iter().any(|g| matches!(g, solidcraft_io::Geom2::Arc { c, a, b } if arc(*c, *a, *b))), "{read:?}");
+    assert!(read.iter().any(|g| matches!(g, orbe_io::Geom2::Arc { c, a, b } if arc(*c, *a, *b))), "{read:?}");
 }
 
 #[test]
@@ -3315,7 +3315,7 @@ fn base_flange_default_profiles_keep_holes_and_explicit_picks() {
             assert!(s.model.state().bodies.is_empty());
             run(&mut s, "edit.redo", json!({}));
             assert!((volume(&mut s) - expected).abs() < 1e-6);
-            let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+            let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
             assert!((volume(&mut reopened) - expected).abs() < 1e-6);
         }
     }
@@ -3353,7 +3353,7 @@ fn inherited_base_profile_holes_survive_every_sheet_state() {
         let f = flat(&mut s);
         assert_eq!(f["cutouts"].as_array().map(Vec::len), Some(1));
         let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap().to_string();
-        assert_eq!(solidcraft_io::read_dxf(&dxf).unwrap().len(), 8);
+        assert_eq!(orbe_io::read_dxf(&dxf).unwrap().len(), 8);
         let mut reopened = Session::default();
         run(&mut reopened, "sketch.insert_dxf", json!({"text": dxf, "name": "Blank"}));
         run(&mut reopened, "sketch.finish", json!({}));
@@ -3381,7 +3381,7 @@ fn edge_notch_uses_the_same_material_boundary_in_solid_flat_and_dxf() {
     assert_eq!(f["outline"][0].as_array().map(Vec::len), Some(8));
     assert_eq!(f["cutouts"].as_array().map(Vec::len), Some(0));
     let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap().to_string();
-    assert_eq!(solidcraft_io::read_dxf(&dxf).unwrap().len(), 8);
+    assert_eq!(orbe_io::read_dxf(&dxf).unwrap().len(), 8);
     let mut reopened = Session::default();
     run(&mut reopened, "sketch.insert_dxf", json!({"text": dxf, "name": "Blank"}));
     run(&mut reopened, "sketch.finish", json!({}));
@@ -3409,8 +3409,8 @@ fn inherited_round_hole_survives_flange_and_unfold_in_flipped_frames() {
         assert_eq!(f["cutouts"].as_array().map(Vec::len), Some(1));
         let regions = s.model.state().surface_sheets[0].shown().regions;
         assert_eq!(regions[0].holes[0].segs.len(), 2);
-        assert!(regions[0].holes[0].segs.iter().all(|s| matches!(s, solidcore_record::Seg2::Arc { radius, .. } if (*radius - 5.0).abs() < 1e-9)));
-        let expected = regions.iter().map(solidcore_record::Region2::area).sum::<f64>() * 2.5;
+        assert!(regions[0].holes[0].segs.iter().all(|s| matches!(s, orbecore_record::Seg2::Arc { radius, .. } if (*radius - 5.0).abs() < 1e-9)));
+        let expected = regions.iter().map(orbecore_record::Region2::area).sum::<f64>() * 2.5;
         run(&mut s, "sheet.unfold", json!({}));
         assert!((volume(&mut s) - expected).abs() < 0.1);
         run(&mut s, "sheet.refold", json!({}));
@@ -3469,7 +3469,7 @@ fn faces(s: &mut Session) -> (u64, u64) {
 
 #[test]
 fn elliptic_cut_out_stays_exact_in_the_flat_pattern_and_follows_arcs_when_folded() {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     let mut s = Session::default();
     base(&mut s, 100.0, 60.0);
     run(&mut s, "sheet.flange", json!({"edges": [[50, 0, 2.5]], "height": 20}));
@@ -3523,7 +3523,7 @@ fn flipped_base_flange_keeps_its_elliptic_outline() {
         let regions = s.model.state().surface_sheets[0].shown().regions;
         let outline = &regions[0].outer.segs;
         assert!(
-            outline.len() == 4 && outline.iter().all(|x| matches!(x, solidcore_record::Seg2::Conic { .. })),
+            outline.len() == 4 && outline.iter().all(|x| matches!(x, orbecore_record::Seg2::Conic { .. })),
             "flip {flip}: {} segments",
             outline.len()
         );
@@ -3661,15 +3661,15 @@ fn a_round_flange_stays_a_circle_and_keeps_a_cut_near_its_rim_through_unfold_ref
             let regions = s.model.state().surface_sheets[0].shown().regions;
             let rim = &regions[0].outer.segs;
             assert!(
-                !rim.is_empty() && rim.iter().all(|seg| matches!(seg, solidcore_record::Seg2::Arc { radius, .. } if (*radius - 10.0).abs() < 1e-12)),
+                !rim.is_empty() && rim.iter().all(|seg| matches!(seg, orbecore_record::Seg2::Arc { radius, .. } if (*radius - 10.0).abs() < 1e-12)),
                 "{rim:?}"
             );
             assert_eq!(regions[0].holes.len(), 1);
             assert!((regions[0].holes[0].signed_area().abs() - 1.0).abs() < 1e-12);
             assert_eq!(s.model.state().bodies.len(), 1);
             let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap().to_string();
-            let drawn = solidcraft_io::read_dxf(&dxf).unwrap();
-            assert!(drawn.iter().any(|g| matches!(g, solidcraft_io::Geom2::Circle(_, r) if (*r - 10.0).abs() < 1e-12)), "{drawn:?}");
+            let drawn = orbe_io::read_dxf(&dxf).unwrap();
+            assert!(drawn.iter().any(|g| matches!(g, orbe_io::Geom2::Circle(_, r) if (*r - 10.0).abs() < 1e-12)), "{drawn:?}");
             assert_eq!(drawn.len(), 5, "the circle and the square's four sides: {drawn:?}");
             if stage == "sheet.unfold" && initially_flat {
                 run(&mut s, "sheet.refold", json!({}));
@@ -3712,8 +3712,8 @@ fn unrelated_box_cut_preserves_logical_ring_sheet_compound() {
         assert_eq!(s.model.state().bodies.len(), 2);
         let state = s.model.state();
         let body = &state.bodies.iter().find(|b| b.name == sheet_name).unwrap().body;
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(50.0, 30.0, 1.25)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(57.0, 30.0, 1.25)).unwrap(), solidcraft_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(50.0, 30.0, 1.25)).unwrap(), orbe_kernel::PointClass::Inside);
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(57.0, 30.0, 1.25)).unwrap(), orbe_kernel::PointClass::Outside);
     }
 }
 
@@ -3748,9 +3748,9 @@ fn specialized_sheet_cuts_respect_component_and_explicit_participants() {
 fn ring_cut_preserves_retained_island_through_unfold_and_refold() {
     fn material_probes(s: &Session) {
         let body = &s.model.state().bodies[0].body;
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(50.0, 30.0, 1.25)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(57.0, 30.0, 1.25)).unwrap(), solidcraft_kernel::PointClass::Outside);
-        assert_eq!(body.classify_point(solidcore_record::Vec3::new(65.0, 30.0, 1.25)).unwrap(), solidcraft_kernel::PointClass::Inside);
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(50.0, 30.0, 1.25)).unwrap(), orbe_kernel::PointClass::Inside);
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(57.0, 30.0, 1.25)).unwrap(), orbe_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(orbecore_record::Vec3::new(65.0, 30.0, 1.25)).unwrap(), orbe_kernel::PointClass::Inside);
     }
     let mut s = Session::default();
     base(&mut s, 100.0, 60.0);
@@ -3768,9 +3768,9 @@ fn ring_cut_preserves_retained_island_through_unfold_and_refold() {
     material_probes(&s);
     assert_eq!(flat(&mut s)["outline"].as_array().map(Vec::len), Some(2));
     let regions = s.model.state().surface_sheets[0].shown().regions;
-    assert!(regions.iter().any(|r| r.contains(solidcore_record::Vec2::new(50.0, 30.0))));
-    assert!(!regions.iter().any(|r| r.contains(solidcore_record::Vec2::new(57.0, 30.0))));
-    assert!(regions.iter().any(|r| r.contains(solidcore_record::Vec2::new(65.0, 30.0))));
+    assert!(regions.iter().any(|r| r.contains(orbecore_record::Vec2::new(50.0, 30.0))));
+    assert!(!regions.iter().any(|r| r.contains(orbecore_record::Vec2::new(57.0, 30.0))));
+    assert!(regions.iter().any(|r| r.contains(orbecore_record::Vec2::new(65.0, 30.0))));
     let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap().to_string();
     let mut reopened = Session::default();
     run(&mut reopened, "sketch.insert_dxf", json!({"text": dxf, "name": "RingBlank"}));
@@ -3786,39 +3786,39 @@ fn ring_cut_preserves_retained_island_through_unfold_and_refold() {
 }
 
 fn retained_depth_check(s: &mut Session, want: f64, z0: f64, z1: f64) {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     assert!((volume(s) - want).abs() < 1e-6, "{} vs {want}", volume(s));
     let state = s.model.state();
     assert_eq!(state.surface_sheets.len(), 1);
     assert_eq!(state.surface_sheets[0].thickness, 2.5, "rule stock gauge is preserved");
     assert!(
-        state.bodies.iter().any(|b| b.body.classify_point(Vec3::new(25.0, 25.0, (z0 + z1) * 0.5)).unwrap() == solidcraft_kernel::PointClass::Inside)
+        state.bodies.iter().any(|b| b.body.classify_point(Vec3::new(25.0, 25.0, (z0 + z1) * 0.5)).unwrap() == orbe_kernel::PointClass::Inside)
     );
-    assert!(!state.bodies.iter().any(|b| b.body.classify_point(Vec3::new(25.0, 25.0, z0 - 0.1)).unwrap() == solidcraft_kernel::PointClass::Inside));
-    assert!(!state.bodies.iter().any(|b| b.body.classify_point(Vec3::new(25.0, 25.0, z1 + 0.1)).unwrap() == solidcraft_kernel::PointClass::Inside));
+    assert!(!state.bodies.iter().any(|b| b.body.classify_point(Vec3::new(25.0, 25.0, z0 - 0.1)).unwrap() == orbe_kernel::PointClass::Inside));
+    assert!(!state.bodies.iter().any(|b| b.body.classify_point(Vec3::new(25.0, 25.0, z1 + 0.1)).unwrap() == orbe_kernel::PointClass::Inside));
     assert!(
-        !state.bodies.iter().any(|b| b.body.classify_point(Vec3::new(10.0, 25.0, (z0 + z1) * 0.5)).unwrap() == solidcraft_kernel::PointClass::Inside)
+        !state.bodies.iter().any(|b| b.body.classify_point(Vec3::new(10.0, 25.0, (z0 + z1) * 0.5)).unwrap() == orbe_kernel::PointClass::Inside)
     );
     let bounds = state.bodies[0].mesh().bounds();
     assert!((bounds.min.z - z0).abs() < 1e-8 && (bounds.max.z - z1).abs() < 1e-8, "{bounds:?}");
 }
 
-fn depth_step_reopen(s: &mut Session, suffix: &str, want: f64, inside: solidcore_record::Vec3, outside: solidcore_record::Vec3) {
-    let path = std::env::temp_dir().join(format!("solidcraft-depth-intersect-{suffix}-{}.step", std::process::id()));
+fn depth_step_reopen(s: &mut Session, suffix: &str, want: f64, inside: orbecore_record::Vec3, outside: orbecore_record::Vec3) {
+    let path = std::env::temp_dir().join(format!("orbe-depth-intersect-{suffix}-{}.step", std::process::id()));
     run(s, "file.export", json!({"path":path.to_string_lossy()}));
     let mut imported = Session::default();
     run(&mut imported, "doc.open", json!({"path":path.to_string_lossy()}));
     assert!((volume(&mut imported) - want).abs() < 1e-6);
-    assert!(imported.model.state().bodies.iter().any(|b| b.body.classify_point(inside).unwrap() == solidcraft_kernel::PointClass::Inside));
-    assert!(!imported.model.state().bodies.iter().any(|b| b.body.classify_point(outside).unwrap() == solidcraft_kernel::PointClass::Inside));
+    assert!(imported.model.state().bodies.iter().any(|b| b.body.classify_point(inside).unwrap() == orbe_kernel::PointClass::Inside));
+    assert!(!imported.model.state().bodies.iter().any(|b| b.body.classify_point(outside).unwrap() == orbe_kernel::PointClass::Inside));
     std::fs::remove_file(path).unwrap();
 }
 
 /// Reimport the actual material layers at a separately known depth. Selection
 /// uses owned geometry and layer handles from the shared layered reader.
 fn dxf_outline_only(text: &str) -> String {
-    let source = solidcraft_io::read_dxf_file(text).unwrap();
-    let mut selected = solidcraft_io::DxfFile::new().unwrap();
+    let source = orbe_io::read_dxf_file(text).unwrap();
+    let mut selected = orbe_io::DxfFile::new().unwrap();
     let mut layers = std::collections::BTreeMap::new();
     for entity in source.entities() {
         let layer = source.layer(entity.layer()).unwrap();
@@ -3832,12 +3832,12 @@ fn dxf_outline_only(text: &str) -> String {
             .or_insert_with(|| selected.declare_layer(layer.name(), layer.color(), layer.linetype(), layer.weight()).unwrap());
         selected.push(handle, entity.geometry().clone(), entity.weight()).unwrap();
     }
-    solidcraft_io::write_dxf_file(&selected).unwrap()
+    orbe_io::write_dxf_file(&selected).unwrap()
 }
 
 #[test]
 fn partial_depth_intersect_retains_bottom_top_and_middle_material_through_history_and_exports() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     for (offset, z0, z1, layers) in [
         (0.0, 0.0, 1.0, vec![("top", 1.0, 2.5)]),
         (1.5, 1.5, 2.5, vec![("bottom", 0.0, 1.5)]),
@@ -3863,7 +3863,7 @@ fn partial_depth_intersect_retains_bottom_top_and_middle_material_through_histor
             assert!(dxf_has_layer(&dxf, &format!("POCKET_{}_Z{a:.6}_TO_{b:.6}_MM", side.to_uppercase())));
         }
         let outline = dxf_outline_only(&dxf);
-        assert_eq!(solidcraft_io::read_dxf(&outline).unwrap().len(), 4);
+        assert_eq!(orbe_io::read_dxf(&outline).unwrap().len(), 4);
         let mut outline_import = Session::default();
         run(&mut outline_import, "sketch.insert_dxf", json!({"text":outline,"name":"Outline"}));
         run(&mut outline_import, "sketch.finish", json!({}));
@@ -3877,7 +3877,7 @@ fn partial_depth_intersect_retains_bottom_top_and_middle_material_through_histor
             retained_depth_check(&mut s, 100.0, z0, z1);
             assert_eq!(flat(&mut s)["pockets"], exported["pockets"]);
         }
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         retained_depth_check(&mut reopened, 100.0, z0, z1);
         depth_step_reopen(&mut s, &format!("offset{offset}"), 100.0, Vec3::new(25.0, 25.0, (z0 + z1) * 0.5), Vec3::new(25.0, 25.0, z1 + 0.1));
     }
@@ -3885,7 +3885,7 @@ fn partial_depth_intersect_retains_bottom_top_and_middle_material_through_histor
 
 #[test]
 fn partial_depth_intersect_preserves_prior_pockets_and_actual_interval_intersections() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     base(&mut s, 100.0, 60.0);
     rectangle_tool(&mut s, "OldPocket", [20.0, 20.0], [25.0, 30.0]);
@@ -3899,10 +3899,10 @@ fn partial_depth_intersect_preserves_prior_pockets_and_actual_interval_intersect
         assert!((volume(&mut s) - 75.0).abs() < 1e-6);
         let state = s.model.state();
         let body = &state.bodies[0].body;
-        assert_eq!(body.classify_point(Vec3::new(22.0, 25.0, 0.75)).unwrap(), solidcraft_kernel::PointClass::Outside);
-        assert_eq!(body.classify_point(Vec3::new(22.0, 25.0, 1.25)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        assert_eq!(body.classify_point(Vec3::new(27.0, 25.0, 0.75)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        assert_eq!(body.classify_point(Vec3::new(27.0, 25.0, 0.25)).unwrap(), solidcraft_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(Vec3::new(22.0, 25.0, 0.75)).unwrap(), orbe_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(Vec3::new(22.0, 25.0, 1.25)).unwrap(), orbe_kernel::PointClass::Inside);
+        assert_eq!(body.classify_point(Vec3::new(27.0, 25.0, 0.75)).unwrap(), orbe_kernel::PointClass::Inside);
+        assert_eq!(body.classify_point(Vec3::new(27.0, 25.0, 0.25)).unwrap(), orbe_kernel::PointClass::Outside);
     }
     let records = s.model.state().surface_sheets[0].pockets.clone();
     run(&mut s, "solid.extrude", json!({"sketch":"RetainDepth","distance":1.5,"start_offset":0.25,"operation":"intersect"}));
@@ -3912,14 +3912,14 @@ fn partial_depth_intersect_preserves_prior_pockets_and_actual_interval_intersect
     assert!((volume(&mut s) - 25.0).abs() < 1e-6);
     run(&mut s, "sheet.unfold", json!({}));
     assert!((volume(&mut s) - 25.0).abs() < 1e-6);
-    let mut cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!((volume(&mut cold) - 25.0).abs() < 1e-6);
     depth_step_reopen(&mut s, "prior", 25.0, Vec3::new(22.0, 25.0, 1.125), Vec3::new(22.0, 25.0, 0.75));
 }
 
 #[test]
 fn partial_depth_intersect_keeps_disconnected_tool_islands_and_annular_curves() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     base(&mut s, 100.0, 60.0);
     rectangle_tool(&mut s, "Islands", [20.0, 20.0], [30.0, 30.0]);
@@ -3934,9 +3934,9 @@ fn partial_depth_intersect_keeps_disconnected_tool_islands_and_annular_curves() 
         assert!((volume(&mut s) - 200.0).abs() < 1e-6);
         assert_eq!(s.model.state().surface_sheets[0].shown().regions.len(), 2);
         for x in [25.0, 65.0] {
-            assert_eq!(s.model.state().bodies[0].body.classify_point(Vec3::new(x, 25.0, 0.5)).unwrap(), solidcraft_kernel::PointClass::Inside);
+            assert_eq!(s.model.state().bodies[0].body.classify_point(Vec3::new(x, 25.0, 0.5)).unwrap(), orbe_kernel::PointClass::Inside);
         }
-        assert_eq!(s.model.state().bodies[0].body.classify_point(Vec3::new(45.0, 25.0, 0.5)).unwrap(), solidcraft_kernel::PointClass::Outside);
+        assert_eq!(s.model.state().bodies[0].body.classify_point(Vec3::new(45.0, 25.0, 0.5)).unwrap(), orbe_kernel::PointClass::Outside);
     }
     depth_step_reopen(&mut s, "islands", 200.0, Vec3::new(65.0, 25.0, 0.5), Vec3::new(45.0, 25.0, 0.5));
     let mut ring = Session::default();
@@ -3955,13 +3955,13 @@ fn partial_depth_intersect_keeps_disconnected_tool_islands_and_annular_curves() 
         let area: f64 = state.surface_sheets[0].shown().regions.iter().map(|r| r.area()).sum();
         assert!((area - 75.0 * PI).abs() < 1e-8);
         assert!((volume(&mut ring) - 75.0 * PI).abs() < 0.1);
-        assert_eq!(state.bodies[0].body.classify_point(Vec3::new(57.0, 30.0, 0.5)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        assert_eq!(state.bodies[0].body.classify_point(Vec3::new(50.0, 30.0, 0.5)).unwrap(), solidcraft_kernel::PointClass::Outside);
-        assert_eq!(state.bodies[0].body.classify_point(Vec3::new(57.0, 30.0, 1.5)).unwrap(), solidcraft_kernel::PointClass::Outside);
+        assert_eq!(state.bodies[0].body.classify_point(Vec3::new(57.0, 30.0, 0.5)).unwrap(), orbe_kernel::PointClass::Inside);
+        assert_eq!(state.bodies[0].body.classify_point(Vec3::new(50.0, 30.0, 0.5)).unwrap(), orbe_kernel::PointClass::Outside);
+        assert_eq!(state.bodies[0].body.classify_point(Vec3::new(57.0, 30.0, 1.5)).unwrap(), orbe_kernel::PointClass::Outside);
     }
     let dxf = run(&mut ring, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap().to_string();
     assert!(dxf_has_layer(&dxf, "POCKET_TOP_Z1.000000_TO_2.500000_MM"));
-    assert_eq!(solidcraft_io::read_dxf(&dxf_outline_only(&dxf)).unwrap().len(), 2);
+    assert_eq!(orbe_io::read_dxf(&dxf_outline_only(&dxf)).unwrap().len(), 2);
 }
 
 #[test]
@@ -3980,7 +3980,7 @@ fn partial_depth_intersect_of_material_already_removed_by_a_pocket_is_refused() 
 
 #[test]
 fn partial_depth_intersect_flipped_tool_and_transferred_sheet_keep_depth_side_and_world_pose() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut flipped = Session::default();
     base(&mut flipped, 100.0, 60.0);
     run(&mut flipped, "sketch.create", json!({"name":"FlippedTool","plane":{"origin":[0,0,2.5],"x_dir":[1,0,0],"y_dir":[0,-1,0]}}));
@@ -4016,29 +4016,29 @@ fn partial_depth_intersect_flipped_tool_and_transferred_sheet_keep_depth_side_an
         assert!(state.body(&name).unwrap().transferred);
         let world = s.world_state().unwrap();
         let body = &world.body(&name).unwrap().body;
-        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.0)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.25)).unwrap(), solidcraft_kernel::PointClass::Outside);
-        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 2.0)).unwrap(), solidcraft_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.0)).unwrap(), orbe_kernel::PointClass::Inside);
+        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.25)).unwrap(), orbe_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 2.0)).unwrap(), orbe_kernel::PointClass::Outside);
         let bounds = world.body(&name).unwrap().mesh().bounds();
         assert!(before.min.dist(bounds.min) < 1e-8 && before.max.dist(bounds.max) < 1e-8);
-        assert!((solidcraft_kernel::measure(body).unwrap().volume - 100.0).abs() < 1e-6);
+        assert!((orbe_kernel::measure(body).unwrap().volume - 100.0).abs() < 1e-6);
     }
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let reopened_world = reopened.world_state().unwrap();
     let body = &reopened_world.body(&name).unwrap().body;
-    assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.0)).unwrap(), solidcraft_kernel::PointClass::Inside);
-    assert!((solidcraft_kernel::measure(body).unwrap().volume - 100.0).abs() < 1e-6);
+    assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.0)).unwrap(), orbe_kernel::PointClass::Inside);
+    assert!((orbe_kernel::measure(body).unwrap().volume - 100.0).abs() < 1e-6);
     run(&mut reopened, "timeline.edit", json!({"feature":"RetainSlab","set":{"extent":{"distance":"1.5"}}}));
     let world = reopened.world_state().unwrap();
     let body = &world.body(&name).unwrap().body;
-    assert!((solidcraft_kernel::measure(body).unwrap().volume - 150.0).abs() < 1e-6);
-    assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.75)).unwrap(), solidcraft_kernel::PointClass::Inside);
-    assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 2.25)).unwrap(), solidcraft_kernel::PointClass::Outside);
+    assert!((orbe_kernel::measure(body).unwrap().volume - 150.0).abs() < 1e-6);
+    assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.75)).unwrap(), orbe_kernel::PointClass::Inside);
+    assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 2.25)).unwrap(), orbe_kernel::PointClass::Outside);
 }
 
 #[test]
 fn partial_depth_intersect_full_gauge_in_rotated_frames_does_not_invent_pockets() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     for (angle, translate) in [(37.0, [30.0, 20.0, 10.0]), (121.0, [12345.678, 98765.432, 4321.123])] {
         let mut s = Session::default();
         base(&mut s, 100.0, 60.0);
@@ -4055,7 +4055,7 @@ fn partial_depth_intersect_full_gauge_in_rotated_frames_does_not_invent_pockets(
         run(&mut s, "sketch.create", json!({"name":"WorldTool","plane":{"origin":[0,0,0],"x_dir":[1,0,0],"y_dir":[0,1,0]}}));
         run(&mut s, "sketch.rectangle.two_point", json!({"p0":[20,20],"p1":[30,30]}));
         run(&mut s, "sketch.finish", json!({}));
-        let mut tool_session = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut tool_session = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         // The witness is built in the sketch's own component, so its caps lie in the sketch's frame.
         run(&mut tool_session, "component.activate", json!({"component":owner}));
         run(&mut tool_session, "solid.extrude", json!({"sketch":"WorldTool","distance":2.5,"body_name":"CapWitness"}));
@@ -4066,7 +4066,7 @@ fn partial_depth_intersect_full_gauge_in_rotated_frames_does_not_invent_pockets(
         assert_eq!(sources.len(), witness.face_count());
         let mut cap_count = 0;
         for (index, source) in sources.iter().enumerate() {
-            if let Some(solidcraft_kernel::FaceSource::CertifiedExtrudeCap { high, plane, .. }) = source {
+            if let Some(orbe_kernel::FaceSource::CertifiedExtrudeCap { high, plane, .. }) = source {
                 cap_count += 1;
                 let current = witness.planar_face(index).unwrap();
                 assert!(current.normal().cross(tool_plane.normal()).len() < 1e-10);
@@ -4083,12 +4083,12 @@ fn partial_depth_intersect_full_gauge_in_rotated_frames_does_not_invent_pockets(
             assert!(s.model.state().surface_sheets[0].pockets.is_empty(), "full gauge must not acquire roundoff-depth pockets");
             let world = s.world_state().unwrap();
             let body = &world.body(&name).unwrap().body;
-            assert!((solidcraft_kernel::measure(body).unwrap().volume - 250.0).abs() < 1e-5);
-            assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.1)).unwrap(), solidcraft_kernel::PointClass::Inside);
-            assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 2.4)).unwrap(), solidcraft_kernel::PointClass::Inside);
-            assert_eq!(body.classify_point(Vec3::new(10.0, 25.0, 1.0)).unwrap(), solidcraft_kernel::PointClass::Outside);
+            assert!((orbe_kernel::measure(body).unwrap().volume - 250.0).abs() < 1e-5);
+            assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.1)).unwrap(), orbe_kernel::PointClass::Inside);
+            assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 2.4)).unwrap(), orbe_kernel::PointClass::Inside);
+            assert_eq!(body.classify_point(Vec3::new(10.0, 25.0, 1.0)).unwrap(), orbe_kernel::PointClass::Outside);
         }
-        let mut cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!(cold.model.state().surface_sheets[0].pockets.is_empty());
         assert!(flat(&mut cold)["pockets"].as_array().unwrap().is_empty());
         run(&mut s, "timeline.edit", json!({"feature":"PostTransferRetain","set":{"extent":{"distance":"1","start_offset":"0.5"}}}));
@@ -4099,24 +4099,24 @@ fn partial_depth_intersect_full_gauge_in_rotated_frames_does_not_invent_pockets(
             assert_eq!(s.model.state().surface_sheets[0].pockets.len(), 2);
             let world = s.world_state().unwrap();
             let body = &world.body(&name).unwrap().body;
-            let measured = solidcraft_kernel::measure(body).unwrap().volume;
+            let measured = orbe_kernel::measure(body).unwrap().volume;
             assert!((measured - 100.0).abs() < 1e-5, "retained volume {measured}");
-            assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.0)).unwrap(), solidcraft_kernel::PointClass::Inside);
-            assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.1)).unwrap(), solidcraft_kernel::PointClass::Outside);
-            assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 2.4)).unwrap(), solidcraft_kernel::PointClass::Outside);
+            assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.0)).unwrap(), orbe_kernel::PointClass::Inside);
+            assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.1)).unwrap(), orbe_kernel::PointClass::Outside);
+            assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 2.4)).unwrap(), orbe_kernel::PointClass::Outside);
         }
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         let world = cold.world_state().unwrap();
         let body = &world.body(&name).unwrap().body;
-        assert!((solidcraft_kernel::measure(body).unwrap().volume - 100.0).abs() < 1e-5);
-        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.0)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.1)).unwrap(), solidcraft_kernel::PointClass::Outside);
+        assert!((orbe_kernel::measure(body).unwrap().volume - 100.0).abs() < 1e-5);
+        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.0)).unwrap(), orbe_kernel::PointClass::Inside);
+        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.1)).unwrap(), orbe_kernel::PointClass::Outside);
     }
 }
 
 #[test]
 fn partial_depth_intersect_planar_to_object_retains_current_target_depth() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     base(&mut s, 100.0, 60.0);
     let name = s.model.state().surface_sheets[0].body.clone();
@@ -4129,15 +4129,15 @@ fn partial_depth_intersect_planar_to_object_retains_current_target_depth() {
         }
         let state = s.model.state();
         let body = &state.body(&name).unwrap().body;
-        assert!((solidcraft_kernel::measure(body).unwrap().volume - 100.0).abs() < 1e-6);
-        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.0)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.1)).unwrap(), solidcraft_kernel::PointClass::Outside);
-        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 2.0)).unwrap(), solidcraft_kernel::PointClass::Outside);
+        assert!((orbe_kernel::measure(body).unwrap().volume - 100.0).abs() < 1e-6);
+        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 1.0)).unwrap(), orbe_kernel::PointClass::Inside);
+        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.1)).unwrap(), orbe_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 2.0)).unwrap(), orbe_kernel::PointClass::Outside);
         assert_eq!(state.surface_sheets[0].pockets.len(), 2);
-        assert!((solidcraft_kernel::measure(&state.body("Roof").unwrap().body).unwrap().volume - 100.0).abs() < 1e-6);
+        assert!((orbe_kernel::measure(&state.body("Roof").unwrap().body).unwrap().volume - 100.0).abs() < 1e-6);
     }
-    let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
-    assert!((solidcraft_kernel::measure(&cold.model.state().body(&name).unwrap().body).unwrap().volume - 100.0).abs() < 1e-6);
+    let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    assert!((orbe_kernel::measure(&cold.model.state().body(&name).unwrap().body).unwrap().volume - 100.0).abs() < 1e-6);
 }
 
 #[test]
@@ -4157,14 +4157,14 @@ fn partial_depth_intersect_curved_to_object_refuses_unrepresentable_depth_atomic
             run(&mut s, command, json!({"body":name}));
         }
         let state = s.model.state();
-        assert!((solidcraft_kernel::measure(&state.body(&name).unwrap().body).unwrap().volume - 15000.0).abs() < 1e-6);
+        assert!((orbe_kernel::measure(&state.body(&name).unwrap().body).unwrap().volume - 15000.0).abs() < 1e-6);
         assert!(state.surface_sheets[0].pockets.is_empty());
     }
 }
 
 #[test]
 fn partial_depth_intersect_curved_to_object_preserves_current_trimmed_cap_footprint() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     base(&mut s, 100.0, 60.0);
     let name = s.model.state().surface_sheets[0].body.clone();
@@ -4172,13 +4172,13 @@ fn partial_depth_intersect_curved_to_object_preserves_current_trimmed_cap_footpr
     run(&mut s, "solid.box", json!({"corner":[19,19,1],"length":12,"width":12,"height":1,"body_name":"StopPlate"}));
     run(&mut s, "solid.combine", json!({"target":"CurvedRoof","tools":["StopPlate"],"operation":"join"}));
     rectangle_tool(&mut s, "Tool", [20.0, 20.0], [30.0, 30.0]);
-    let mut tool_session = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut tool_session = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     run(&mut tool_session, "solid.extrude", json!({"sketch":"Tool","to":[27,25,10],"body_name":"TrimWitness"}));
     let ts = tool_session.model.state();
     let witness = &ts.body("TrimWitness").unwrap().body;
-    assert!((solidcraft_kernel::measure(witness).unwrap().volume - (100.0 - 4.0 * std::f64::consts::PI)).abs() < 0.01);
-    assert_eq!(witness.classify_point(Vec3::new(21.0, 21.0, 0.5)).unwrap(), solidcraft_kernel::PointClass::Inside);
-    assert_eq!(witness.classify_point(Vec3::new(25.0, 25.0, 0.5)).unwrap(), solidcraft_kernel::PointClass::Outside);
+    assert!((orbe_kernel::measure(witness).unwrap().volume - (100.0 - 4.0 * std::f64::consts::PI)).abs() < 0.01);
+    assert_eq!(witness.classify_point(Vec3::new(21.0, 21.0, 0.5)).unwrap(), orbe_kernel::PointClass::Inside);
+    assert_eq!(witness.classify_point(Vec3::new(25.0, 25.0, 0.5)).unwrap(), orbe_kernel::PointClass::Outside);
     run(&mut s, "solid.extrude", json!({"sketch":"Tool","to":[27,25,10],"operation":"intersect","participants":[name]}));
     for command in [None, Some("sheet.unfold"), Some("sheet.refold")] {
         if let Some(command) = command {
@@ -4186,23 +4186,23 @@ fn partial_depth_intersect_curved_to_object_preserves_current_trimmed_cap_footpr
         }
         let state = s.model.state();
         let body = &state.body(&name).unwrap().body;
-        let measured = solidcraft_kernel::measure(body).unwrap().volume;
+        let measured = orbe_kernel::measure(body).unwrap().volume;
         assert!((measured - (100.0 - 4.0 * std::f64::consts::PI)).abs() < 0.01);
         let area: f64 = state.surface_sheets[0].shown().regions.iter().map(|r| r.area()).sum();
         assert!((area - (100.0 - 4.0 * std::f64::consts::PI)).abs() < 1e-8);
-        assert_eq!(body.classify_point(Vec3::new(21.0, 21.0, 0.5)).unwrap(), solidcraft_kernel::PointClass::Inside);
-        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.5)).unwrap(), solidcraft_kernel::PointClass::Outside);
-        assert_eq!(body.classify_point(Vec3::new(21.0, 21.0, 1.5)).unwrap(), solidcraft_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(Vec3::new(21.0, 21.0, 0.5)).unwrap(), orbe_kernel::PointClass::Inside);
+        assert_eq!(body.classify_point(Vec3::new(25.0, 25.0, 0.5)).unwrap(), orbe_kernel::PointClass::Outside);
+        assert_eq!(body.classify_point(Vec3::new(21.0, 21.0, 1.5)).unwrap(), orbe_kernel::PointClass::Outside);
     }
-    let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(
         cold.model.state().body(&name).unwrap().body.classify_point(Vec3::new(25.0, 25.0, 0.5)).unwrap(),
-        solidcraft_kernel::PointClass::Outside
+        orbe_kernel::PointClass::Outside
     );
     let dxf = run(&mut s, "sheet.export_dxf", json!({"body":name}))["dxf"].as_str().unwrap().to_string();
     assert!(dxf_has_layer(&dxf, "POCKET_TOP_Z1.000000_TO_2.500000_MM"));
     let outline = dxf_outline_only(&dxf);
-    assert_eq!(solidcraft_io::read_dxf(&outline).unwrap().len(), 5);
+    assert_eq!(orbe_io::read_dxf(&outline).unwrap().len(), 5);
     let mut outline_import = Session::default();
     run(&mut outline_import, "sketch.insert_dxf", json!({"text":outline,"name":"Outline"}));
     run(&mut outline_import, "sketch.finish", json!({}));
@@ -4210,14 +4210,14 @@ fn partial_depth_intersect_curved_to_object_preserves_current_trimmed_cap_footpr
     assert!((volume(&mut outline_import) - (100.0 - 4.0 * std::f64::consts::PI)).abs() < 0.01);
     assert_eq!(
         outline_import.model.state().bodies[0].body.classify_point(Vec3::new(25.0, 25.0, 0.5)).unwrap(),
-        solidcraft_kernel::PointClass::Outside
+        orbe_kernel::PointClass::Outside
     );
-    let path = std::env::temp_dir().join(format!("solidcraft-current-trim-cap-{}.step", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orbe-current-trim-cap-{}.step", std::process::id()));
     run(&mut s, "file.export", json!({"path":path.to_string_lossy(),"bodies":[name]}));
     let mut imported = Session::default();
     run(&mut imported, "doc.open", json!({"path":path.to_string_lossy()}));
     assert!((volume(&mut imported) - (100.0 - 4.0 * std::f64::consts::PI)).abs() < 0.01);
-    assert_eq!(imported.model.state().bodies[0].body.classify_point(Vec3::new(25.0, 25.0, 0.5)).unwrap(), solidcraft_kernel::PointClass::Outside);
+    assert_eq!(imported.model.state().bodies[0].body.classify_point(Vec3::new(25.0, 25.0, 0.5)).unwrap(), orbe_kernel::PointClass::Outside);
     std::fs::remove_file(path).unwrap();
 }
 
@@ -4247,7 +4247,7 @@ fn partial_depth_intersect_sub_extrusion_resolution_layers_refuse_atomically() {
         assert!(error.contains("resolution") || error.contains("distance is zero") || error.contains("sheet machining"), "{error}");
         assert_eq!(s.doc.to_json(), before);
         assert!(s.model.state().surface_sheets[0].pockets.is_empty());
-        assert!((solidcraft_kernel::measure(&s.world_state().unwrap().body(&name).unwrap().body).unwrap().volume - 15000.0).abs() < 1e-5);
+        assert!((orbe_kernel::measure(&s.world_state().unwrap().body(&name).unwrap().body).unwrap().volume - 15000.0).abs() < 1e-5);
     }
 }
 
@@ -5612,7 +5612,7 @@ fn flanges_go_on_a_curved_outline_folded_across_its_straight_part() {
 /// piece the cut parts stays, a loose piece, as the cut says.
 #[test]
 fn a_cut_across_a_free_form_rim_keeps_its_curves() {
-    use solidcore_record::Seg2;
+    use orbecore_record::Seg2;
     let spline = (
         "sketch.spline.fit_point",
         json!({"points": [[-37.22, 26.29], [-2.29, -8.73], [34, 17], [58.5, -6], [32.19, -37.73], [-2.1, -17.06], [-45.64, -35.44]], "periodic": true}),
@@ -5864,8 +5864,8 @@ fn has_round_cutout(f: &Value, c: [f64; 2], r: f64) -> bool {
 /// Whether the flat DXF holds the circle of radius `r` about `c` as a `CIRCLE`.
 fn dxf_has_circle(s: &mut Session, c: [f64; 2], r: f64) -> bool {
     let dxf = run(s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap_or_default().to_string();
-    let centre = solidcore_record::Vec2::new(c[0], c[1]);
-    solidcraft_io::read_dxf_file(&dxf)
+    let centre = orbecore_record::Vec2::new(c[0], c[1]);
+    orbe_io::read_dxf_file(&dxf)
         .unwrap()
         .entities()
         .iter()
@@ -6010,10 +6010,10 @@ fn holes_in_a_contour_flanges_end_panels_are_cut_outs_or_notches_of_its_flat_pat
         holes.extend([(15.5, 15.5), (-15.5, 15.5), (15.5, -15.5), (-15.5, -15.5)].map(|(x, y)| (at(c, mid + x, 20.0 + y), r)));
         holes
     };
-    let circles = |s: &mut Session| -> Vec<(solidcore_record::Vec2, f64)> {
+    let circles = |s: &mut Session| -> Vec<(orbecore_record::Vec2, f64)> {
         let dxf = run(s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap_or_default().to_string();
-        let geoms = solidcraft_io::read_dxf(&dxf).unwrap_or_default();
-        geoms.into_iter().filter_map(|g| if let solidcraft_io::Geom2::Circle(c, radius) = g { Some((c, radius)) } else { None }).collect()
+        let geoms = orbe_io::read_dxf(&dxf).unwrap_or_default();
+        geoms.into_iter().filter_map(|g| if let orbe_io::Geom2::Circle(c, radius) = g { Some((c, radius)) } else { None }).collect()
     };
 
     // The part alone: the flat's area times the thickness, plus (π/2)·T²·(½ − K) for each 40 of bend.
@@ -6039,7 +6039,7 @@ fn holes_in_a_contour_flanges_end_panels_are_cut_outs_or_notches_of_its_flat_pat
     for (centre, radius) in holes {
         assert!(has_round_cutout(&f, centre, radius), "{centre:?}: {}", f["cutouts"]);
         assert!(
-            drawn.iter().any(|(p, rr)| p.dist(solidcore_record::Vec2::new(centre[0], centre[1])) < 1e-5 && (rr - radius).abs() < 1e-5),
+            drawn.iter().any(|(p, rr)| p.dist(orbecore_record::Vec2::new(centre[0], centre[1])) < 1e-5 && (rr - radius).abs() < 1e-5),
             "{centre:?}"
         );
     }
@@ -6061,17 +6061,17 @@ fn holes_in_a_contour_flanges_end_panels_are_cut_outs_or_notches_of_its_flat_pat
     for (centre, radius) in top_holes(c) {
         assert!(has_round_cutout(&f, centre, radius), "{centre:?}: {}", f["cutouts"]);
         assert!(
-            drawn.iter().any(|(p, rr)| p.dist(solidcore_record::Vec2::new(centre[0], centre[1])) < 1e-5 && (rr - radius).abs() < 1e-5),
+            drawn.iter().any(|(p, rr)| p.dist(orbecore_record::Vec2::new(centre[0], centre[1])) < 1e-5 && (rr - radius).abs() < 1e-5),
             "{centre:?}"
         );
     }
     // The feet holes are notches: the outline runs round their circles, and the DXF draws them as
     // arcs ending on the end edge, ±0.8 (√(1.7² − 1.5²)) either side of v 15.
     let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap_or_default().to_string();
-    let arcs: Vec<_> = solidcraft_io::read_dxf(&dxf)
+    let arcs: Vec<_> = orbe_io::read_dxf(&dxf)
         .unwrap_or_default()
         .into_iter()
-        .filter_map(|g| if let solidcraft_io::Geom2::Arc { c, a, b } = g { Some((c, a, b)) } else { None })
+        .filter_map(|g| if let orbe_io::Geom2::Arc { c, a, b } = g { Some((c, a, b)) } else { None })
         .collect();
     let outline: Vec<[f64; 2]> = f["outline"]
         .as_array()
@@ -6082,14 +6082,14 @@ fn holes_in_a_contour_flanges_end_panels_are_cut_outs_or_notches_of_its_flat_pat
         .collect();
     for (u, edge) in [(1.5, 0.0), (length - 1.5, length)] {
         let centre = at(c, u, 15.0);
-        let centre = solidcore_record::Vec2::new(centre[0], centre[1]);
-        let on_circle = outline.iter().filter(|p| (solidcore_record::Vec2::new(p[0], p[1]).dist(centre) - r).abs() < 1e-3).count();
+        let centre = orbecore_record::Vec2::new(centre[0], centre[1]);
+        let on_circle = outline.iter().filter(|p| (orbecore_record::Vec2::new(p[0], p[1]).dist(centre) - r).abs() < 1e-3).count();
         assert!(on_circle >= 3, "the outline does not run round the notch at u {u}: {on_circle} points");
         let notch: Vec<_> = arcs.iter().filter(|(ac, a, _)| ac.dist(centre) < 1e-5 && (a.dist(centre) - r).abs() < 1e-5).collect();
-        let ends: Vec<solidcore_record::Vec2> = notch.iter().flat_map(|(_, a, b)| [*a, *b]).collect();
+        let ends: Vec<orbecore_record::Vec2> = notch.iter().flat_map(|(_, a, b)| [*a, *b]).collect();
         for v in [15.0 - 0.8, 15.0 + 0.8] {
             let p = at(c, edge, v);
-            assert!(ends.iter().any(|e| e.dist(solidcore_record::Vec2::new(p[0], p[1])) < 1e-5), "no notch arc ends at {p:?}: {notch:?}");
+            assert!(ends.iter().any(|e| e.dist(orbecore_record::Vec2::new(p[0], p[1])) < 1e-5), "no notch arc ends at {p:?}: {notch:?}");
         }
     }
 
@@ -6111,7 +6111,7 @@ fn holes_in_a_contour_flanges_end_panels_are_cut_outs_or_notches_of_its_flat_pat
     hat(&mut bend);
     let hat_volume = |s: &Session| {
         let b = s.model.state().bodies.iter().find(|b| b.name == "Hat").map(|b| b.body.clone());
-        b.and_then(|b| solidcraft_kernel::measure_mass(&b).ok()).map_or(f64::NAN, |m| m.volume)
+        b.and_then(|b| orbe_kernel::measure_mass(&b).ok()).map_or(f64::NAN, |m| m.volume)
     };
     let before = hat_volume(&bend);
     let size = bend.model.state().bodies.iter().find(|b| b.name == "Hat").map_or(f64::NAN, |b| b.body.size());
@@ -6345,7 +6345,7 @@ fn closed_corners_reach_the_flat_pattern_and_the_dxf() {
 
 #[test]
 fn corner_reliefs_of_the_rule_reach_the_part_the_flat_pattern_and_the_dxf() {
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     // The tray at 72°: its bends' zones, BA = 2θ wide from the tangent lines s0 = 3·tan 36° in from
     // the sheet's edges, cross with their center lines c = s0 − BA/2 in, where each corner's relief
     // is centered. A relief 8 mm across takes what [`corner_relief_takes`] finds of the base, the two
@@ -6390,9 +6390,9 @@ fn corner_reliefs_of_the_rule_reach_the_part_the_flat_pattern_and_the_dxf() {
             }
         } else {
             let corner = Vec2::new(c + 4.0, c + 4.0);
-            let read = solidcraft_io::read_dxf(&dxf).unwrap_or_default();
+            let read = orbe_io::read_dxf(&dxf).unwrap_or_default();
             let at_corner =
-                |g: &solidcraft_io::Geom2| matches!(g, solidcraft_io::Geom2::Line(a, b) if a.dist(corner) < 1e-6 || b.dist(corner) < 1e-6);
+                |g: &orbe_io::Geom2| matches!(g, orbe_io::Geom2::Line(a, b) if a.dist(corner) < 1e-6 || b.dist(corner) < 1e-6);
             assert!(arcs.is_empty() && read.iter().any(at_corner), "{arcs:?}");
         }
         // Unfold and refold keep it, and a cut made folded still goes through: a Ø20 hole in the base.
@@ -6405,7 +6405,7 @@ fn corner_reliefs_of_the_rule_reach_the_part_the_flat_pattern_and_the_dxf() {
         run(&mut s, "sketch.finish", json!({}));
         run(&mut s, "solid.extrude", json!({"sketch": "Hole", "distance": 10, "operation": "cut", "through_all": true}));
         assert!((v - volume(&mut s) - PI * 100.0 * 2.0).abs() < 0.5, "{shape}: {v} - {}", volume(&mut s));
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((volume(&mut reopened) - volume(&mut s)).abs() < 1e-6, "{shape}");
     }
 }
@@ -6445,7 +6445,7 @@ fn trimmed_corner(c: (f64, f64), dirs: [(f64, f64); 2], s0: f64) -> (f64, f64) {
 }
 
 /// What a corner relief 8 mm across takes from the flat at a corner of [`rhombus_sheet`] whose
-/// edges meet at `deg`, by hand, from the relief's definition (`solidcraft_develop::Corner`): it
+/// edges meet at `deg`, by hand, from the relief's definition (`orbe_develop::Corner`): it
 /// is centered where the two bends' zones' center lines cross, and cut from every piece of the
 /// flat it reaches, none of them first. Measured in from each edge, and along each edge from the
 /// corner (T 2, R 1, K 0.5, gap g 0.5, the flanges at 90°, α = `deg`), the flat round the corner
@@ -6607,7 +6607,7 @@ fn corner_reliefs_at_non_orthogonal_corners_reach_the_flat_pattern_and_the_dxf()
         run(&mut s, "sheet.unfold", json!({}));
         run(&mut s, "sheet.refold", json!({}));
         assert!((volume(&mut s) - v).abs() < 1e-6 * v, "{shape}");
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((volume(&mut reopened) - v).abs() < 1e-6 * v, "{shape}");
     }
 }
@@ -6667,9 +6667,9 @@ fn a_tear_of_the_rule_reaches_the_part_the_flat_pattern_and_the_dxf() {
         let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap_or_default().to_string();
         assert_eq!(dxf.matches("0\nLINE\n").count(), 12 + 4, "{deg}");
         assert!(dxf.matches("0\nSPLINE\n").count() >= 8, "{deg}");
-        let cut_end = solidcore_record::Vec2::new(x_end(s0), s0 - ba);
-        let read = solidcraft_io::read_dxf(&dxf).unwrap_or_default();
-        let at_cut_end = |g: &solidcraft_io::Geom2| matches!(g, solidcraft_io::Geom2::Line(a, b) if a.dist(cut_end) < 1e-6 || b.dist(cut_end) < 1e-6);
+        let cut_end = orbecore_record::Vec2::new(x_end(s0), s0 - ba);
+        let read = orbe_io::read_dxf(&dxf).unwrap_or_default();
+        let at_cut_end = |g: &orbe_io::Geom2| matches!(g, orbe_io::Geom2::Line(a, b) if a.dist(cut_end) < 1e-6 || b.dist(cut_end) < 1e-6);
         assert!(read.iter().any(at_cut_end), "{deg}");
         // Unfold and refold keep it, and a cut made folded still goes through: a Ø20 hole in the base.
         run(&mut s, "sheet.unfold", json!({}));
@@ -6681,7 +6681,7 @@ fn a_tear_of_the_rule_reaches_the_part_the_flat_pattern_and_the_dxf() {
         run(&mut s, "sketch.finish", json!({}));
         run(&mut s, "solid.extrude", json!({"sketch": "Hole", "distance": 10, "operation": "cut", "through_all": true}));
         assert!((v - volume(&mut s) - PI * 100.0 * 2.0).abs() < 0.5, "{deg}: {v} - {}", volume(&mut s));
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((volume(&mut reopened) - volume(&mut s)).abs() < 1e-6, "{deg}");
     }
 }
@@ -6743,21 +6743,21 @@ fn two_flange_groups(rule: Value, near: Value, far: Value) -> Session {
 
 /// What the DXF of the flat pattern draws of the corner reliefs: the arcs (centre, radius) and the
 /// lines' end points.
-fn relief_drawing(s: &mut Session) -> (Vec<(solidcore_record::Vec2, f64)>, Vec<solidcore_record::Vec2>) {
+fn relief_drawing(s: &mut Session) -> (Vec<(orbecore_record::Vec2, f64)>, Vec<orbecore_record::Vec2>) {
     let dxf = run(s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap_or_default().to_string();
-    let read = solidcraft_io::read_dxf(&dxf).unwrap_or_default();
+    let read = orbe_io::read_dxf(&dxf).unwrap_or_default();
     // Each circle once, however many arcs the pieces it cuts across leave of it (an edge of the
     // flat is an edge of the folded sheet).
-    let mut arcs: Vec<(solidcore_record::Vec2, f64)> = Vec::new();
+    let mut arcs: Vec<(orbecore_record::Vec2, f64)> = Vec::new();
     for g in &read {
-        if let solidcraft_io::Geom2::Arc { c, a, .. } = g {
+        if let orbe_io::Geom2::Arc { c, a, .. } = g {
             let r = a.dist(*c);
             if !arcs.iter().any(|(k, q)| k.dist(*c) < 1e-6 && (q - r).abs() < 1e-6) {
                 arcs.push((*c, r));
             }
         }
     }
-    let ends = read.iter().flat_map(|g| if let solidcraft_io::Geom2::Line(a, b) = g { vec![*a, *b] } else { Vec::new() }).collect();
+    let ends = read.iter().flat_map(|g| if let orbe_io::Geom2::Line(a, b) = g { vec![*a, *b] } else { Vec::new() }).collect();
     (arcs, ends)
 }
 
@@ -6837,7 +6837,7 @@ fn tear_gives(deg: f64) -> f64 {
 
 #[test]
 fn each_edge_flange_feature_chooses_the_corner_relief_of_its_own_corners() {
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     // At 90° the bends' zones (BA = π wide from the tangent lines 3 in from the sheet's edges) cross
     // with their center lines c = 3 − π/2 in from the edges, where a corner's relief is centered. A
     // corner takes the relief of the later of its bends that asks for one, else the rule's: the
@@ -6876,11 +6876,11 @@ fn each_edge_flange_feature_chooses_the_corner_relief_of_its_own_corners() {
     run(&mut s, "sheet.unfold", json!({}));
     run(&mut s, "sheet.refold", json!({}));
     assert!((volume(&mut s) - v).abs() < 1e-6 * v);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!((volume(&mut reopened) - v).abs() < 1e-6 * v);
     assert_eq!(relief_drawing(&mut reopened).0.len(), 1);
     // The size is an input of the feature like its height: another size moves the relief.
-    let near_feature = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::SheetFlange { .. }));
+    let near_feature = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::SheetFlange { .. }));
     let names = near_feature.map(|f| f.param_names.clone()).unwrap_or_default();
     assert_eq!(names.len(), 3, "height, angle and the relief: {names:?}");
     run(&mut s, "parameters.change", json!({"name": names[2], "expression": "4 mm"}));
@@ -6890,7 +6890,7 @@ fn each_edge_flange_feature_chooses_the_corner_relief_of_its_own_corners() {
 
 #[test]
 fn an_edge_flange_feature_follows_the_rule_for_the_relief_it_leaves_out() {
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     // Each corner's relief is centered where its zones' center lines cross, c = 3 − π/2 in from the
     // sheet's edges, and is the later of its bends' that asks for one, else the rule's (see
     // each_edge_flange_feature_chooses_the_corner_relief_of_its_own_corners).
@@ -6933,7 +6933,7 @@ fn an_edge_flange_feature_can_tear_its_corners_under_a_notch_rule() {
         .state()
         .surface_sheets
         .last()
-        .map_or(0, |k| k.sheet.corners.iter().filter(|c| c.relief == solidcraft_develop::CornerRelief::Tear).count());
+        .map_or(0, |k| k.sheet.corners.iter().filter(|c| c.relief == orbe_develop::CornerRelief::Tear).count());
     // By hand: the base's four corners and the bends that meet at each, (0, 0) two of the near
     // feature's, (120, 90) two of the far one's, (120, 0) and (0, 90) one of each. A corner takes
     // the relief of the later of its bends' features that asks for one, else the rule's (`chosen`
@@ -6996,7 +6996,7 @@ fn a_corner_between_the_flanges_of_two_features_is_torn_as_one_features_corner_i
             .state()
             .surface_sheets
             .last()
-            .map_or(0, |k| k.sheet.corners.iter().filter(|c| c.relief == solidcraft_develop::CornerRelief::Tear).count());
+            .map_or(0, |k| k.sheet.corners.iter().filter(|c| c.relief == orbe_develop::CornerRelief::Tear).count());
         assert_eq!(torn, 4, "{what}");
         // The same tray as one feature makes.
         let mut one = butt_tray("tear", t, r, g, false);
@@ -7105,7 +7105,7 @@ fn a_corner_relief_of_an_edge_flange_is_saved_with_it_and_designs_without_one_sa
     assert_eq!(features[1]["corner_relief_shape"], "tear");
     assert!(features[1].get("corner_relief").is_none(), "{}", features[1]);
     let saved = s.doc.to_json();
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     assert_eq!(reopened.doc.features, s.doc.features);
     assert!((volume(&mut reopened) - volume(&mut s)).abs() < 1e-6);
     assert_eq!(relief_drawing(&mut reopened), relief_drawing(&mut s));
@@ -7290,7 +7290,7 @@ fn edge_flanges_take_their_own_angle_and_height_per_edge() {
         "{saved}"
     );
     // Reopened, it is the same part.
-    let mut again = Session::new(solidcraft_doc::Document::from_json(&text).unwrap());
+    let mut again = Session::new(orbe_doc::Document::from_json(&text).unwrap());
     assert!(no_errors_or_warnings(&again), "{:?}", again.model.results);
     assert!(rel(volume(&mut again), v1) < 1e-9);
 }
@@ -7535,7 +7535,7 @@ fn returns_on_a_tray_close_at_its_corners() {
     run(&mut s, "sheet.refold", json!({}));
     assert!(rel(volume(&mut s), v) < 1e-9);
     // Reopened, it is the same part.
-    let mut again = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut again = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(no_errors_or_warnings(&again), "{:?}", again.model.results);
     assert!(rel(volume(&mut again), v) < 1e-9);
     assert!(same_points(&outline_points(&flat(&mut again)), &outline));
@@ -7766,11 +7766,11 @@ fn designs_without_per_edge_values_are_read_and_written_as_before() {
     let mut design: Value = serde_json::from_str(&text).unwrap();
     let flange = design["features"].as_array().and_then(|f| f.iter().position(|f| f["type"] == "sheet_flange")).unwrap();
     assert_eq!(design["features"][flange]["edges"], json!([[60.0, 0.0, 2.0], [120.0, 45.0, 2.0], [60.0, 90.0, 2.0], [0.0, 45.0, 2.0]]));
-    let mut same = Session::new(solidcraft_doc::Document::from_json(&text).unwrap());
+    let mut same = Session::new(orbe_doc::Document::from_json(&text).unwrap());
     assert!(rel(volume(&mut same), v) < 1e-12);
     // A design file whose last edge carries its own angle is the part the command makes.
     design["features"][flange]["edges"][3] = json!({"point": [0.0, 45.0, 2.0], "angle": "100 deg"});
-    let mut opened = Session::new(solidcraft_doc::Document::from_json(&design.to_string()).unwrap());
+    let mut opened = Session::new(orbe_doc::Document::from_json(&design.to_string()).unwrap());
     assert!(no_errors_or_warnings(&opened), "{:?}", opened.model.results);
     let mut made = Session::default();
     alu_base(&mut made);
@@ -7780,7 +7780,7 @@ fn designs_without_per_edge_values_are_read_and_written_as_before() {
     assert!(rel(vo, vm) < 1e-9 && rel(vo, v) > 1e-4, "{vo} vs {vm} vs {v}");
     // A key this build doesn't know is refused, not dropped.
     design["features"][flange]["edges"][3] = json!({"point": [0.0, 45.0, 2.0], "twist": "3 deg"});
-    assert!(solidcraft_doc::Document::from_json(&design.to_string()).is_err());
+    assert!(orbe_doc::Document::from_json(&design.to_string()).is_err());
 }
 
 /// Names of the hole's side faces (curved, smaller than the bend faces) in `Body1`.
@@ -8172,7 +8172,7 @@ fn fold_refuses_a_new_fixed_point_off_the_sheet_and_keeps_only_its_side() {
     assert!(run(&mut s, "timeline.inspect", json!({"feature": "Fold1"}))["warning"].is_null());
     let kept = s.doc.features.last().map(|f| f.kind.clone());
     assert!(
-        matches!(kept, Some(solidcraft_doc::FeatureKind::SheetFold { fixed: None, stays: Some(solidcraft_doc::FoldSide::Right), .. })),
+        matches!(kept, Some(orbe_doc::FeatureKind::SheetFold { fixed: None, stays: Some(orbe_doc::FoldSide::Right), .. })),
         "{kept:?}"
     );
     run(&mut s, "parameters.change", json!({"name": "w", "expression": "80 mm"}));
@@ -8198,9 +8198,9 @@ fn a_fold_given_its_side_ignores_its_fixed_point() {
     fold_line(&mut s);
     let out = run(&mut s, "sheet.fold", json!({"sketch": "FoldLine", "curve": "fl", "stays": "right", "fixed": [150, 30, 2.5]}));
     assert!(out["warning"].is_null(), "{out}");
-    assert_eq!(fold_stays(&s), Some(solidcraft_doc::FoldSide::Right));
+    assert_eq!(fold_stays(&s), Some(orbe_doc::FoldSide::Right));
     let kept = s.doc.features.last().map(|f| f.kind.clone());
-    assert!(matches!(kept, Some(solidcraft_doc::FeatureKind::SheetFold { fixed: None, .. })), "{kept:?}");
+    assert!(matches!(kept, Some(orbe_doc::FeatureKind::SheetFold { fixed: None, .. })), "{kept:?}");
     let b = bbox(&mut s);
     assert!((b["min"][0].as_f64().unwrap_or(0.0) - (40.0 + ba / 2.0 - r - t)).abs() < 1e-6, "{b}");
     assert!((b["max"][2].as_f64().unwrap_or(0.0) - (t + r + 40.0 - ba / 2.0)).abs() < 1e-6, "{b}");
@@ -8249,10 +8249,10 @@ fn fold_fixed_point_must_touch_the_sheet_but_any_face_will_do() {
 }
 
 /// The middle of the largest triangle of each flat face of the first body: well inside it.
-fn flat_face_points(s: &Session) -> Vec<(usize, solidcore_record::Vec3, solidcore_record::Vec3)> {
+fn flat_face_points(s: &Session) -> Vec<(usize, orbecore_record::Vec3, orbecore_record::Vec3)> {
     let state = s.model.state();
     let body = &state.bodies[0].body;
-    let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let mesh = body.mesh(&orbe_kernel::MeshTolerance::chord(0.01)).unwrap();
     (0..body.face_count())
         .filter_map(|index| {
             let normal = body.planar_face(index)?.normal();
@@ -8295,7 +8295,7 @@ fn every_flat_face_of_a_sheet_takes_an_attached_sketch() {
         run(&mut s, "sketch.finish", json!({}));
         assert_eq!(made["attachment"], "exact_face", "face {index} at {point:?}");
         let id = made["sketch"].as_u64().unwrap();
-        let solidcraft_doc::FaceAttachmentStatus::Healthy { plane, .. } = s.placed_document().sketch_face_attachment(id, &s.model) else {
+        let orbe_doc::FaceAttachmentStatus::Healthy { plane, .. } = s.placed_document().sketch_face_attachment(id, &s.model) else {
             panic!("face {index} at {point:?}")
         };
         assert!(plane.normal().dot(normal) > 1.0 - 1e-9 && (point - plane.origin).dot(normal).abs() < 1e-6, "face {index}: {plane:?}");
@@ -8306,7 +8306,7 @@ fn every_flat_face_of_a_sheet_takes_an_attached_sketch() {
     // The base's rim along x = W (the sketch's l2) moves with W.
     let side = on_side.expect("the base rim on x = 100");
     run(&mut s, "parameters.change", json!({"name": "W", "expression": "120 mm"}));
-    let solidcraft_doc::FaceAttachmentStatus::Healthy { plane, .. } = s.placed_document().sketch_face_attachment(side, &s.model) else {
+    let orbe_doc::FaceAttachmentStatus::Healthy { plane, .. } = s.placed_document().sketch_face_attachment(side, &s.model) else {
         panic!("the rim sketch after the edit")
     };
     assert!((plane.origin.x - 120.0).abs() < 1e-9 && (plane.normal().x - 1.0).abs() < 1e-9, "{plane:?}");
@@ -8347,7 +8347,7 @@ fn a_hole_drilled_into_a_rim_is_a_bore_the_sheet_keeps_when_it_unfolds() {
     assert_eq!(f["bores"].as_array().map(Vec::len), Some(1), "{f}");
     assert_eq!(f["cutouts"], json!([]));
     let inside = |s: &Session, p: [f64; 3]| {
-        s.model.state().bodies[0].body.classify_point(solidcore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == solidcraft_kernel::PointClass::Inside
+        s.model.state().bodies[0].body.classify_point(orbecore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == orbe_kernel::PointClass::Inside
     };
     // The flat pattern loses the same bore (the bends unroll to their own length).
     let flat_after = unfolded_volume(&mut s);
@@ -8356,7 +8356,7 @@ fn a_hole_drilled_into_a_rim_is_a_bore_the_sheet_keeps_when_it_unfolds() {
     // Folded again: the bore is where it was drilled, the material beside it stays.
     assert!(!inside(&s, [30.0, y, t / 2.0]));
     assert!(inside(&s, [30.0, y + d, t / 2.0]));
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(rel(volume(&mut reopened), folded) < 1e-3);
     assert!(rel(unfolded_volume(&mut reopened), flat_after) < 1e-6);
 }
@@ -8395,7 +8395,7 @@ fn a_rim_hole_in_a_flange_follows_it_into_the_flat_pattern() {
     let before = volume(&mut s);
     let flat_before = unfolded_volume(&mut s);
     let inside = |s: &Session, p: [f64; 3]| {
-        s.model.state().bodies[0].body.classify_point(solidcore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == solidcraft_kernel::PointClass::Inside
+        s.model.state().bodies[0].body.classify_point(orbecore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == orbe_kernel::PointClass::Inside
     };
     // Halfway up the flange, in the middle of its thickness (whichever way the rule put it).
     let mid = [[40.0 - t / 2.0, 15.0], [40.0 - t / 2.0, -15.0], [40.0 + t / 2.0, 15.0], [40.0 + t / 2.0, -15.0]]
@@ -8521,7 +8521,7 @@ fn staggered_count(w: f64, h: f64, d: f64, pitch: f64, margin: f64) -> usize {
 }
 
 fn perforation_circles(dxf: &str) -> Vec<(f64, f64, f64)> {
-    let file = solidcraft_io::read_dxf_file(dxf).unwrap();
+    let file = orbe_io::read_dxf_file(dxf).unwrap();
     file.entities()
         .iter()
         .filter_map(|entity| {
@@ -8597,7 +8597,7 @@ fn perforation_runs_through_bends_and_survives_fold_unfold_and_reopen() {
     assert_eq!(flat(&mut s)["perforations"][0]["count"].as_u64(), Some(count));
     run(&mut s, "sheet.refold", json!({}));
     assert!(rel(volume(&mut s), volume_folded) < 1e-9);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(flat(&mut reopened)["perforations"][0]["count"].as_u64(), Some(count));
     assert!(rel(volume(&mut reopened), volume_folded) < 1e-9);
 }
@@ -8780,7 +8780,7 @@ fn last_warning(s: &Session) -> String {
 }
 
 fn flat_pieces(s: &Session) -> Vec<f64> {
-    s.model.state().surface_sheets[0].shown().regions.iter().map(solidcore_record::Region2::area).collect()
+    s.model.state().surface_sheets[0].shown().regions.iter().map(orbecore_record::Region2::area).collect()
 }
 
 /// Whether `pieces` hold one of area `want` (mm²), to a millionth of it.
@@ -8793,7 +8793,7 @@ fn has_piece(pieces: &[f64], want: f64) -> bool {
 /// bend's and its rims' are all named after the feature that made the panel.
 fn panel_at(s: &Session, p: [f64; 3]) -> String {
     let st = s.model.state();
-    let name = solidcraft_doc::naming::face_names_at(&st, &[solidcore_record::Vec3::new(p[0], p[1], p[2])]).into_iter().next().unwrap_or_default();
+    let name = orbe_doc::naming::face_names_at(&st, &[orbecore_record::Vec3::new(p[0], p[1], p[2])]).into_iter().next().unwrap_or_default();
     maker(&name)
 }
 
@@ -9071,7 +9071,7 @@ fn flat_exports(s: &mut Session) -> Vec<std::result::Result<Value, String>> {
 /// opposite hand's blank, each bend turning the same way, its pocket on the same face.
 #[test]
 fn a_mirrored_or_patterned_sheet_body_is_sheet_metal_with_its_flat_pattern() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     run(&mut s, "sheet.manage_rules", json!({"name": "S", "thickness": "2 mm", "active": true, "bend_radius": "2 mm", "k_factor": 0.4}));
     base(&mut s, 100.0, 60.0);
@@ -9108,7 +9108,7 @@ fn a_mirrored_or_patterned_sheet_body_is_sheet_metal_with_its_flat_pattern() {
         (Vec3::new(-99.0, 30.0, 8.0), true),
         (Vec3::new(-99.0, 30.0, -8.0), false),
     ] {
-        assert_eq!(body.classify_point(p).unwrap() == solidcraft_kernel::PointClass::Inside, inside, "{p:?}");
+        assert_eq!(body.classify_point(p).unwrap() == orbe_kernel::PointClass::Inside, inside, "{p:?}");
     }
     drop(state);
 
@@ -9364,7 +9364,7 @@ fn a_mirrored_sheet_copy_is_the_opposite_hand_with_the_mirror_image_flat_pattern
     let in_copy =
         |p: [f64; 3]| {
             s.model.state().bodies.iter().find(|b| b.name == "Body1 (2)").is_some_and(|b| {
-                b.body.classify_point(solidcore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == solidcraft_kernel::PointClass::Inside
+                b.body.classify_point(orbecore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == orbe_kernel::PointClass::Inside
             })
         };
     assert!(!in_copy([-25.0, 40.0, 1.0]) && in_copy([-35.0, 40.0, 1.0]));
@@ -9389,7 +9389,7 @@ fn a_mirrored_sheet_copy_is_the_opposite_hand_with_the_mirror_image_flat_pattern
 /// faces at either end of the copy's front flange keep their names.
 #[test]
 fn a_flange_on_a_mirrored_sheet_copy_is_picked_by_its_rims_name_and_lands_on_the_copys_edge() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     // A 100 x H base (T = 2.5, the default rule) on XY with flanges up its front (y = 0) and
     // right (x = 100) edges, which meet at a corner; its sketch's back edge, y = H, is l3.
@@ -9422,7 +9422,7 @@ fn a_flange_on_a_mirrored_sheet_copy_is_picked_by_its_rims_name_and_lands_on_the
     let names_at = |s: &Session| {
         let state = s.model.state();
         let body = state.body(copy).expect("the copy");
-        ends.map(|p| solidcraft_doc::naming::face_name_at_body(body, p).unwrap_or_default())
+        ends.map(|p| orbe_doc::naming::face_name_at_body(body, p).unwrap_or_default())
     };
     let before = names_at(&s);
     // Four faces, each its own: the leg's two end rims (`end0`, `end1`) and the bend's two ends
@@ -9436,8 +9436,8 @@ fn a_flange_on_a_mirrored_sheet_copy_is_picked_by_its_rims_name_and_lands_on_the
     // the source's back edge's as the copy's, and lands on the copy: a wall up from y = 60 - 2.5 to
     // 60.
     let state = s.model.state();
-    let source_name = solidcraft_doc::sheet::sheet_edge_names(&state, &[Vec3::new(50.0, 60.0, 2.5)]);
-    let copy_name = solidcraft_doc::sheet::sheet_edge_names(&state, &[Vec3::new(-50.0, 60.0, 2.5)]);
+    let source_name = orbe_doc::sheet::sheet_edge_names(&state, &[Vec3::new(50.0, 60.0, 2.5)]);
+    let copy_name = orbe_doc::sheet::sheet_edge_names(&state, &[Vec3::new(-50.0, 60.0, 2.5)]);
     drop(state);
     assert!(source_name.len() == 1 && source_name[0].contains("side:l3"), "{source_name:?}");
     assert!(copy_name.len() == 1 && copy_name[0].starts_with(source_name[0].split('|').next().unwrap()), "{copy_name:?} for {source_name:?}");
@@ -9452,7 +9452,7 @@ fn a_flange_on_a_mirrored_sheet_copy_is_picked_by_its_rims_name_and_lands_on_the
         s.model
             .state()
             .body(name)
-            .is_some_and(|b| b.body.classify_point(Vec3::new(p[0], p[1], p[2])).unwrap() == solidcraft_kernel::PointClass::Inside)
+            .is_some_and(|b| b.body.classify_point(Vec3::new(p[0], p[1], p[2])).unwrap() == orbe_kernel::PointClass::Inside)
     };
     assert!(inside(&s, copy, [-50.0, 59.0, 8.0]) && !inside(&s, copy, [-50.0, 59.0, -8.0]));
     assert!(!inside(&s, "Body1", [50.0, 59.0, 8.0]), "the source has no flange on its back edge");
@@ -9490,7 +9490,7 @@ fn mirroring_or_copying_a_sheet_body_leaves_the_original_sheet_as_it_was() {
 fn names_after(s: &Session, id: u64) -> Vec<String> {
     let body = s.model.state().bodies[0].name.clone();
     let st = s.model.results.iter().find(|r| r.id == id).map(|r| r.state.clone()).expect("the feature's state");
-    let mut names = st.bodies.iter().find(|b| b.name == body).map(|b| solidcraft_doc::naming::face_names(b).as_ref().clone()).unwrap_or_default();
+    let mut names = st.bodies.iter().find(|b| b.name == body).map(|b| orbe_doc::naming::face_names(b).as_ref().clone()).unwrap_or_default();
     names.sort();
     names
 }
@@ -10005,12 +10005,12 @@ fn flange_segment_expressions_follow_parameters() {
     let f = flat(&mut s);
     assert!((flat_area(&f) - want / 2.0).abs() < 1e-6, "{} vs {}", flat_area(&f), want / 2.0);
     // Save and reopen: the segments are kept, and an older design without them still opens.
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(no_errors_or_warnings(&reopened), "{:?}", reopened.model.results);
     assert!(rel(volume(&mut reopened), want) < 1e-6);
     assert_eq!(flat(&mut reopened), f);
     let mut older = Session::new(
-        solidcraft_doc::Document::from_json(&{
+        orbe_doc::Document::from_json(&{
             let mut doc: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
             for feature in doc["features"].as_array_mut().into_iter().flatten() {
                 if feature["type"] == "sheet_flange" {
@@ -10667,10 +10667,10 @@ fn flange_segments_a_sliver_only_edge_builds_the_whole_edge() {
     {
         let doc = std::sync::Arc::make_mut(&mut s.doc);
         for f in doc.features.iter_mut() {
-            let solidcraft_doc::FeatureKind::SheetFlange { edges, .. } = &mut f.kind else { continue };
+            let orbe_doc::FeatureKind::SheetFlange { edges, .. } = &mut f.kind else { continue };
             for e in edges.iter_mut() {
                 if !e.segments.is_empty() {
-                    let at = |from: f64, to: f64| solidcraft_doc::FlangeSegment { from, to, angle: None, height: None, flip: None };
+                    let at = |from: f64, to: f64| orbe_doc::FlangeSegment { from, to, angle: None, height: None, flip: None };
                     e.segments = vec![at(0.0, 2.5e-10), at(2.5e-10, 5e-10), at(5e-10, 7.5e-10), at(7.5e-10, 1e-9)];
                 }
             }
@@ -10725,12 +10725,12 @@ fn flange_segments_stored_bounds_outside_the_partition_are_refused() {
         {
             let doc = std::sync::Arc::make_mut(&mut s.doc);
             for f in doc.features.iter_mut() {
-                let solidcraft_doc::FeatureKind::SheetFlange { edges, .. } = &mut f.kind else { continue };
+                let orbe_doc::FeatureKind::SheetFlange { edges, .. } = &mut f.kind else { continue };
                 for e in edges.iter_mut() {
                     if !e.segments.is_empty() {
                         e.segments = list
                             .iter()
-                            .map(|&(from, to)| solidcraft_doc::FlangeSegment { from, to, angle: None, height: None, flip: None })
+                            .map(|&(from, to)| orbe_doc::FlangeSegment { from, to, angle: None, height: None, flip: None })
                             .collect();
                     }
                 }
@@ -10792,7 +10792,7 @@ fn a_cut_passing_a_hair_off_a_flange_corner_builds() {
             // taper through (c + d, 30) and (0, 10), the nearer of its edges, |d|·20/√((c + d)² + 20²);
             // past, from the taper through (0, 10) at slope (20 + d)/c, |d|·c/√(c² + (20 + d)²).
             let off = if along { d.abs() * 20.0 / ((c + d).powi(2) + 400.0).sqrt() } else { d.abs() * c / (c * c + (20.0 + d).powi(2)).sqrt() };
-            if off > solidcraft_geom::LINEAR_TOL && off < reach {
+            if off > orbe_geom::LINEAR_TOL && off < reach {
                 let e = s.execute("solid.extrude", &cut).err().map(|e| e.to_string()).unwrap_or_default();
                 assert!(e.contains("from a corner of `Part`") && e.contains("not through it"), "{what}: {off:e} from the corner: {e}");
                 assert!((volume(&mut s) - before).abs() < 1e-9 * before, "{what}: the part changed");
@@ -10908,10 +10908,10 @@ fn walls_on_the_outside_of_a_bend_are_left_open_and_unfold() {
     // between them (the points are on those edges, halfway along each).
     run(&mut s, "sheet.flange", json!({"edges":[[0, 134.141016, 20.866025], [0, 219.282032, 40.866025]],"height":30}));
     let said = last_warning(&s);
-    assert!(said.contains(solidcraft_doc::OUTSIDE_BEND_OPEN), "{said}");
-    assert_eq!(said.matches(solidcraft_doc::OUTSIDE_BEND_OPEN).count(), 1, "{said}");
+    assert!(said.contains(orbe_doc::OUTSIDE_BEND_OPEN), "{said}");
+    assert_eq!(said.matches(orbe_doc::OUTSIDE_BEND_OPEN).count(), 1, "{said}");
     // No rip parts the two walls: the V stays open.
-    let rips = s.model.state().surface_sheets[0].sheet.joints.iter().filter(|j| matches!(j.kind, solidcraft_develop::JointKind::Rip(_))).count();
+    let rips = s.model.state().surface_sheets[0].sheet.joints.iter().filter(|j| matches!(j.kind, orbe_develop::JointKind::Rip(_))).count();
     assert_eq!(rips, 0);
     // Each wall's bend is (R + T)·tan(15°) = 2·tan 15° = 0.5358983848622454 shorter than the
     // same wall made alone, where no other wall meets it over the bend.
@@ -10951,7 +10951,7 @@ fn wall_bends(s: &Session) -> Vec<f64> {
         .joints
         .iter()
         .filter_map(|j| match &j.kind {
-            solidcraft_develop::JointKind::Bend(b) if (b.angle - FRAC_PI_2).abs() < 1e-9 => Some(b.length),
+            orbe_develop::JointKind::Bend(b) if (b.angle - FRAC_PI_2).abs() < 1e-9 => Some(b.length),
             _ => None,
         })
         .collect()
@@ -10978,11 +10978,11 @@ fn slanted_flange(s: &mut Session) {
 /// 2 (R + T) − (π/2)(R + K T) = 3.476, so that the flat's edge ran straight, it lay at x 30.893.
 #[test]
 fn a_flange_on_a_slanted_edge_carries_the_plates_side_straight_on_across_the_sharp() {
-    use solidcraft_kernel::PointClass::{Inside, Outside};
+    use orbe_kernel::PointClass::{Inside, Outside};
     let mut s = Session::default();
     slanted_flange(&mut s);
     let body = &s.model.state().bodies[0].body;
-    let at = |x: f64, y: f64, z: f64| body.classify_point(solidcore_record::Vec3::new(x, y, z)).unwrap();
+    let at = |x: f64, y: f64, z: f64| body.classify_point(orbecore_record::Vec3::new(x, y, z)).unwrap();
     // The plate's side as drawn, 30 from the edge.
     assert_eq!((at(-2.2, 30.0, 1.0), at(-2.8, 30.0, 1.0)), (Inside, Outside));
     // The flange's, 18 below the sharp, halfway through the sheet.
@@ -10998,11 +10998,11 @@ fn a_flange_on_a_slanted_edge_carries_the_plates_side_straight_on_across_the_sha
 /// (x 23) would put it a quarter of the way, at x 18.5.
 #[test]
 fn a_bends_free_end_follows_the_slanted_sides_square_through_the_sheet() {
-    use solidcraft_kernel::PointClass::{Inside, Outside};
+    use orbe_kernel::PointClass::{Inside, Outside};
     let mut s = Session::default();
     slanted_flange(&mut s);
     let body = &s.model.state().bodies[0].body;
-    let at = |x: f64, y: f64, z: f64| body.classify_point(solidcore_record::Vec3::new(x, y, z)).unwrap();
+    let at = |x: f64, y: f64, z: f64| body.classify_point(orbecore_record::Vec3::new(x, y, z)).unwrap();
     let (sin, cos) = (PI / 8.0).sin_cos();
     let (y, z) = (4.0 - 3.0 * sin, -2.0 + 3.0 * cos);
     let x = 20.0 - 0.75 * (4.0 - 4.0 * (PI / 8.0).tan());
@@ -11089,7 +11089,7 @@ fn regular_tray(n: usize, walls: &[usize], height: f64) -> (Session, Result<Valu
 /// two walls on the line halving the corner, and both walls stand on to their full 20 there.
 #[test]
 fn walls_on_every_edge_of_a_regular_base_build_mitred_whatever_its_number_of_sides() {
-    use solidcraft_develop::{JointKind, Lap};
+    use orbe_develop::{JointKind, Lap};
     for n in [16, 20, 24] {
         let (s, made) = regular_tray(n, &(0..n).collect::<Vec<_>>(), 20.0);
         assert!(made.is_ok(), "{n} sides: {made:?}");
@@ -11123,7 +11123,7 @@ fn walls_on_every_edge_of_a_regular_base_build_mitred_whatever_its_number_of_sid
             // wall ends square to itself, its inner corner half the gap off that line, so halfway
             // out to its outer face it ends 0.25 + 0.5 sin(180°/n) off it.
             let e = ((c.0 - b.0) / 100.0, (c.1 - b.1) / 100.0);
-            let Some(u) = solidcore_record::Vec2::new(e.0 - d.0, e.1 - d.1).normalized() else { panic!("{n} sides: corner {k}") };
+            let Some(u) = orbecore_record::Vec2::new(e.0 - d.0, e.1 - d.1).normalized() else { panic!("{n} sides: corner {k}") };
             let p = (b.0 + u.x * 0.5 / half.sin(), b.1 + u.y * 0.5 / half.sin());
             let t = (u.y, -u.x);
             let gap = 0.25 + 0.5 * (PI / n as f64).sin();
@@ -11166,7 +11166,7 @@ fn a_wall_alone_whose_sides_cross_below_its_height_is_still_refused() {
 /// 100 / 3.078 = 32.5 up, above the wall's 19 from its sharp, so the walls build.
 #[test]
 fn walls_beside_a_gap_in_a_regular_base_keep_the_plates_side_where_no_wall_meets_them() {
-    use solidcraft_develop::JointKind;
+    use orbe_develop::JointKind;
     let (s, made) = regular_tray(20, &(0..19).collect::<Vec<_>>(), 20.0);
     assert!(made.is_ok() && no_errors_or_warnings(&s), "{made:?} {:?}", s.model.results);
     assert_eq!(wall_bends(&s).len(), 19);

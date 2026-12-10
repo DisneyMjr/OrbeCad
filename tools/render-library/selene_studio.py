@@ -36,16 +36,16 @@ class RenderMcp(NativeMcp):
         self.transcript = (directory / "native.rpc.jsonl").open("x", encoding="utf-8")
         env = os.environ.copy()
         for key in list(env):
-            if key.startswith(("SOLIDCRAFT_", "SOLVECRAFT_", "WGPU_")):
+            if key.startswith(("ORBE_", "SOLVECRAFT_", "WGPU_")):
                 env.pop(key)
         for name in ("temporary", "recovery", "crash", "control"):
             (directory / name).mkdir()
-        env.update(RAYON_NUM_THREADS="2", SOLIDCRAFT_GPU="hardware", SOLIDCRAFT_REQUIRE_GPU="1",
-                   WGPU_BACKEND="vulkan", RUST_LOG="solidcraft_gpu::path=info,wgpu_core=warn",
+        env.update(RAYON_NUM_THREADS="2", ORBE_GPU="hardware", ORBE_REQUIRE_GPU="1",
+                   WGPU_BACKEND="vulkan", RUST_LOG="orbe_gpu::path=info,wgpu_core=warn",
                    TEMP=str(directory / "temporary"), TMP=str(directory / "temporary"),
-                   SOLIDCRAFT_RECOVERY_DIR=str(directory / "recovery"),
-                   SOLIDCRAFT_CRASH_DIR=str(directory / "crash"),
-                   SOLIDCRAFT_CONTROL_DIR=str(directory / "control"))
+                   ORBE_RECOVERY_DIR=str(directory / "recovery"),
+                   ORBE_CRASH_DIR=str(directory / "crash"),
+                   ORBE_CONTROL_DIR=str(directory / "control"))
         self.process = subprocess.Popen(
             [str(cli), "mcp", "--in", str(model), "--render-gpu", "--allow-path", str(directory)],
             cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.stderr, env=env)
@@ -165,7 +165,7 @@ class Studio:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", type=Path, required=True)
-    parser.add_argument("--model", type=Path, default=ROOT / "assets/render/selene/models/SELENE-functional.solidcraft")
+    parser.add_argument("--model", type=Path, default=ROOT / "assets/render/selene/models/SELENE-functional.orbe")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     studio = Studio(args.cli, args.model, args.out)

@@ -1,6 +1,6 @@
 {
  "sources": [
-  "tangency-labs/solidcraft#2076"
+  "tangency-labs/orbe#2076"
  ],
  "what": "a rectangular pattern of a cylinder join (pin-fin plate) scales quadratically in time",
  "source": "analytic",

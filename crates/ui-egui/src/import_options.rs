@@ -1,6 +1,6 @@
 //! A file's import options, asked before it is opened or inserted from the window.
 //!
-//! The format table (`solidcraft_engine::io::formats`) lists each format's import options, every
+//! The format table (`orbe_engine::io::formats`) lists each format's import options, every
 //! one a parameter of `doc.open` and of the matching `file.insert_*` command. When a person opens,
 //! inserts or drops a file whose format has options shown here, a small dialog lists them, one row
 //! each, at the values the import would use anyway (the table's default, or what Preferences
@@ -26,7 +26,7 @@
 //! or MCP calls the commands with their own options and never meets this dialog.
 
 use serde_json::{Map, Value, json};
-use solidcraft_engine::io::formats::{self, ImportTarget, OptionKind, OptionSpec};
+use orbe_engine::io::formats::{self, ImportTarget, OptionKind, OptionSpec};
 
 use crate::{SolveApp, file_load, ui_kit};
 
@@ -197,7 +197,7 @@ pub fn option_rows(ui: &mut egui::Ui, values: &mut Values) {
         };
         let handle = format!("import_options:{}", field.param);
         let response = match (&spec.kind, &mut field.value) {
-            (OptionKind::Bool { .. }, Choice::Bool(on)) => ui_kit::checkbox(ui, solidcraft_ui_text::tr_label(spec.label), on),
+            (OptionKind::Bool { .. }, Choice::Bool(on)) => ui_kit::checkbox(ui, orbe_ui_text::tr_label(spec.label), on),
             (OptionKind::Choice { choices, .. }, Choice::Choice(index)) => {
                 let labels: Vec<&str> = choices.iter().map(|(_, label)| *label).collect();
                 ui_kit::choice_row(ui, spec.label, &handle, index, &labels)
@@ -272,15 +272,15 @@ fn request(app: &SolveApp, ask: &Ask) -> file_load::Request {
 pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(mut ask) = app.import_options.take() else { return };
     let file = std::path::Path::new(&ask.path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| ask.path.clone());
-    let format = formats::find(ask.values.format).map_or("", |f| solidcraft_ui_text::tr_label(f.label));
+    let format = formats::find(ask.values.format).map_or("", |f| orbe_ui_text::tr_label(f.label));
     let (title_id, ok) = if ask.insert { ("import_options.title_insert", "ui.insert") } else { ("import_options.title_open", "ui.open") };
-    let title = solidcraft_ui_text::format(title_id, &[("format", format)]);
-    let ok = solidcraft_ui_text::tr(ok);
-    let cancel = solidcraft_ui_text::tr("ui.cancel");
+    let title = orbe_ui_text::format(title_id, &[("format", format)]);
+    let ok = orbe_ui_text::tr(ok);
+    let cancel = orbe_ui_text::tr("ui.cancel");
     // The window widens so its longest label (a KiCad board's copper) is not cut short: the rows'
     // form publishes the width its label column needs beyond the design's (#10620), within the
     // screen.
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let grow = egui::Id::unique("sc_import_options_label_grow");
     let extra = ctx.data(|d| d.get_temp::<f32>(grow)).unwrap_or(0.0);
     let width = (t.form_card_width * 1.5 + extra).min((ctx.content_rect().width() - t.space_24 * 2.0).max(t.form_card_width));
@@ -337,7 +337,7 @@ mod tests {
         history.value = Choice::Choice(0);
         assert_eq!(Value::Object(fc.params()), json!({"history": "features"}));
 
-        for path in ["mesh.stl", "design.solidcraft", "cloud.ply", "notes.txt"] {
+        for path in ["mesh.stl", "design.orbe", "cloud.ply", "notes.txt"] {
             assert!(Values::for_path(path, &[], &none).is_none_or(|v| v.fields.is_empty()), "{path} has nothing to ask");
         }
         // No stand-up offer follows a glTF import: its up axis is asked here, Y up first.
@@ -358,7 +358,7 @@ mod tests {
     fn every_shown_label_is_in_the_catalogs() {
         crate::i18n::install();
         let mut english = std::collections::HashSet::new();
-        solidcraft_ui_text::each_english_message(|_, text| {
+        orbe_ui_text::each_english_message(|_, text| {
             english.insert(text.to_string());
         });
         for f in formats::importable(true) {
@@ -378,14 +378,14 @@ mod tests {
 
     #[test]
     fn a_step_file_waits_for_its_options_and_the_preference_skips_them() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         assert!(app.preferences.ask_import_options, "asked by default");
         file_load::begin(&mut app, "part.step", false);
         let held = app.import_options.clone().expect("asked");
         assert_eq!((held.path.as_str(), held.insert), ("part.step", false));
         assert!(app.file_load.idle(), "nothing is imported until Open");
 
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.preferences.ask_import_options = false;
         file_load::begin(&mut app, "part.step", true);
         assert!(app.import_options.is_none(), "the preference turns the dialog off");
@@ -396,7 +396,7 @@ mod tests {
     #[test]
     fn a_preference_changed_while_the_question_waits_does_not_change_the_import() {
         for (before, shown, sent) in [(false, "solids", "solids"), (true, "features", "features")] {
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+            let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
             app.preferences.freecad_history = before;
             assert!(ask(&mut app, "model.FCStd", false), "a FreeCAD file asks");
             let held = app.import_options.clone().expect("asked");
@@ -417,12 +417,12 @@ mod tests {
     /// an open has no tab to land in.
     #[test]
     fn an_insert_lands_in_the_tab_that_asked() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         assert!(ask(&mut app, "part.step", true));
         let asked = app.docs.current_tab();
         let held = app.import_options.take().expect("asked");
         assert_eq!(held.tab, Some(asked));
-        crate::documents::open_tab(&mut app, solidcraft_engine::Session::default()).unwrap();
+        crate::documents::open_tab(&mut app, orbe_engine::Session::default()).unwrap();
         assert_ne!(app.docs.current_tab(), asked, "another tab is shown");
         assert_eq!(request(&app, &held).tab, Some(asked), "the insert is for the tab that asked");
 
@@ -478,10 +478,10 @@ mod tests {
     /// A STEP file in a temporary folder, from another program (OrbeCad's own exports are
     /// never offered to be stood up), with two boxes in one product.
     fn step_file(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("solidcraft-import-options-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-import-options-{}-{name}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join(format!("{name}.step"));
-        let mut src = solidcraft_engine::Session::default();
+        let mut src = orbe_engine::Session::default();
         src.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         src.execute("file.export", &json!({"path": path.to_string_lossy()})).unwrap();
         path
@@ -553,17 +553,17 @@ mod tests {
     /// without this dialog.
     #[test]
     fn a_file_without_options_is_not_asked() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         file_load::begin(&mut app, "part.stl", true);
         assert!(app.import_options.is_none() && app.mesh_units.is_some(), "an STL asks its unit only");
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
-        file_load::begin(&mut app, "design.solidcraft", false);
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
+        file_load::begin(&mut app, "design.orbe", false);
         assert!(app.import_options.is_none(), "a design has nothing to ask");
     }
 
     /// The size of the design's bounding box along X, Y and Z.
-    fn size(session: &solidcraft_engine::Session) -> [f64; 3] {
-        let s = solidcraft_engine::view::bounds(session).expect("bodies").size();
+    fn size(session: &orbe_engine::Session) -> [f64; 3] {
+        let s = orbe_engine::view::bounds(session).expect("bodies").size();
         [s.x, s.y, s.z]
     }
 
@@ -572,16 +572,16 @@ mod tests {
     /// sends `up: "z"` and the file keeps its axes.
     #[test]
     fn a_gltf_file_asks_its_up_axis_and_sends_it_only_when_changed() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-import-options-{}-gltf", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-import-options-{}-gltf", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("slab.glb").to_string_lossy().to_string();
-        let mut src = solidcraft_engine::Session::default();
+        let mut src = orbe_engine::Session::default();
         src.execute("solid.box", &json!({"length": 10, "width": 40, "height": 5})).unwrap();
         src.execute("file.export", &json!({"path": path})).unwrap();
         // What the command makes of the file by itself, and with its axes kept.
-        let mut by_default = solidcraft_engine::Session::default();
+        let mut by_default = orbe_engine::Session::default();
         by_default.execute("doc.open", &json!({"path": path})).unwrap();
-        let mut kept = solidcraft_engine::Session::default();
+        let mut kept = orbe_engine::Session::default();
         kept.execute("doc.open", &json!({"path": path, "up": "z"})).unwrap();
         let (stood, axes) = (size(&by_default), size(&kept));
         assert!((stood[1] - axes[1]).abs() > 1.0, "the two imports differ: {stood:?} {axes:?}");
@@ -650,7 +650,7 @@ mod tests {
 
     /// A KiCad board 2.2 mm thick, its own thickness, with a trace on the front copper.
     fn board_file(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("solidcraft-import-options-{}-board-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-import-options-{}-board-{name}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join(format!("{name}.kicad_pcb"));
         std::fs::write(
@@ -814,11 +814,11 @@ mod tests {
         h.settle();
         assert!(h.app.import_options.is_none() && !h.app.file_load.busy());
 
-        let mut direct = solidcraft_engine::Session::default();
+        let mut direct = orbe_engine::Session::default();
         let mut with_path = params.clone();
         with_path.insert("path".into(), json!(p));
         direct.execute("doc.open", &Value::Object(with_path)).unwrap();
-        let names = |s: &solidcraft_engine::Session| {
+        let names = |s: &orbe_engine::Session| {
             let mut n: Vec<String> = s.world_state().unwrap().bodies.iter().map(|b| b.name.clone()).collect();
             n.sort();
             n

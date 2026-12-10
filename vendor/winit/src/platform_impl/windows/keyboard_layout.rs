@@ -53,7 +53,7 @@ fn key_pressed(vkey: VIRTUAL_KEY) -> bool {
     unsafe { (GetKeyState(vkey as i32) & (1 << 15)) == (1 << 15) }
 }
 
-// SolidCraft: physical/async key state for unfocused windows and focus gain, where the thread's
+// OrbeCad: physical/async key state for unfocused windows and focus gain, where the thread's
 // synchronous `GetKeyState` table has not received `WM_KEYDOWN` from another application (#20352).
 fn async_key_pressed(vkey: VIRTUAL_KEY) -> bool {
     unsafe { GetAsyncKeyState(vkey as i32) < 0 }
@@ -283,7 +283,7 @@ impl LayoutCache {
         self.agnostic_mods_with(key_pressed)
     }
 
-    /// SolidCraft: live modifier state via `GetAsyncKeyState`, preserving AltGr filtering (#20352).
+    /// OrbeCad: live modifier state via `GetAsyncKeyState`, preserving AltGr filtering (#20352).
     pub fn get_agnostic_mods_async(&mut self) -> ModifiersState {
         self.agnostic_mods_with(async_key_pressed)
     }

@@ -151,19 +151,19 @@ pub fn initialize_params(version: &str) -> Value {
             "auth": {"terminal": true},
             "_meta": {"terminal-auth": true},
         },
-        "clientInfo": {"name": "solidcraft", "title": "OrbeCad", "version": version},
+        "clientInfo": {"name": "orbe", "title": "OrbeCad", "version": version},
     })
 }
 
-/// The name the chat gives its MCP server (#2592): not `solidcraft`, the name docs/mcp.md suggests
+/// The name the chat gives its MCP server (#2592): not `orbe`, the name docs/mcp.md suggests
 /// for a user's own setup, so an agent that merges its own MCP servers with the session's (Codex
 /// keeps its own entry on a clash) can't shadow the bridge with a headless session.
-pub const BRIDGE_NAME: &str = "solidcraft-app";
+pub const BRIDGE_NAME: &str = "orbe-app";
 
 /// Whether a permission question is about a tool of the chat's own MCP server, whose calls
 /// OrbeCad's gate checks. The agent writes both values and ACP has nothing better to go on, so
 /// the test is strict: the whole title is the tool's name as the Claude adapter forms it
-/// (`mcp__solidcraft-app__batch`), one word with no room for a command line, a path or other free
+/// (`mcp__orbe-app__batch`), one word with no room for a command line, a path or other free
 /// text, and the kind is `other` (the kind an MCP tool has) or not given. Any other title goes
 /// through the user's mode and remembered answers: agents that word their MCP tools differently,
 /// and a user's own MCP server, which the gate doesn't see.
@@ -173,7 +173,7 @@ pub fn is_bridge_tool(title: &str, kind: Option<&str>) -> bool {
     named && matches!(kind, None | Some("other"))
 }
 
-/// The MCP server the agent starts to reach the design: `solidcraft-cli mcp --connect` bridged to
+/// The MCP server the agent starts to reach the design: `orbe-cli mcp --connect` bridged to
 /// this app's control port. The server finds the port's token in the token file the app wrote
 /// (docs/control-protocol.md), so the token never travels through the agent, and it keeps its
 /// folder limits (docs/mcp.md): only folders the user explicitly allowed in `allow_paths`, never
@@ -191,7 +191,7 @@ fn absolute_path(path: std::path::PathBuf) -> Option<std::path::PathBuf> {
 
 impl McpBridge {
     pub fn to_json(&self) -> Value {
-        let control_dir = solidcraft_engine::control_auth::APP
+        let control_dir = orbe_engine::control_auth::APP
             .token_path(self.port)
             .and_then(|path| path.parent().map(std::path::Path::to_path_buf))
             .and_then(absolute_path);
@@ -244,7 +244,7 @@ pub fn wsl_path(path: &std::path::Path) -> std::path::PathBuf {
 }
 
 /// Pass the app's effective token folder directly to its MCP child. XDG_DATA_HOME is also
-/// forwarded for other OrbeCad data lookups, but SOLIDCRAFT_CONTROL_DIR takes precedence in
+/// forwarded for other OrbeCad data lookups, but ORBE_CONTROL_DIR takes precedence in
 /// control_auth and therefore keeps authentication aligned with the exact token_path for this port.
 fn bridge_env(xdg_data_home: Option<std::ffi::OsString>, control_dir: Option<std::path::PathBuf>) -> Value {
     let mut env = Vec::with_capacity(2);
@@ -252,7 +252,7 @@ fn bridge_env(xdg_data_home: Option<std::ffi::OsString>, control_dir: Option<std
         env.push(json!({"name": "XDG_DATA_HOME", "value": value}));
     }
     if let Some(value) = control_dir.as_deref().and_then(|value| value.to_str()) {
-        env.push(json!({"name": "SOLIDCRAFT_CONTROL_DIR", "value": value}));
+        env.push(json!({"name": "ORBE_CONTROL_DIR", "value": value}));
     }
     Value::Array(env)
 }
@@ -260,9 +260,9 @@ fn bridge_env(xdg_data_home: Option<std::ffi::OsString>, control_dir: Option<std
 /// What every session is told about where it is. An agent with no route for it in
 /// [`session_new_params`] doesn't get it.
 pub const SYSTEM_NOTE: &str = "You are running inside OrbeCad, a parametric 3D CAD application, as the user's assistant. \
-The open design is reachable through the `solidcraft-app` MCP server: use its tools (list_commands, batch, execute, inspect_design, \
+The open design is reachable through the `orbe-app` MCP server: use its tools (list_commands, batch, execute, inspect_design, \
 measure, screenshot, set_parameter, undo, skill_reference) to read and change the design the user is looking at, and verify with \
-measure or inspect_design. Before building anything beyond one primitive, read `skill_reference` for `solidcraft-modeling` (its \
+measure or inspect_design. Before building anything beyond one primitive, read `skill_reference` for `orbe-modeling` (its \
 SKILL.md has the workflow, its reference.md the command shapes and this version's traps), work the numbers out first, and after \
 each stage compare `measure` with them. Prefer one `batch` over many small calls. Saving, opening or exporting files waits for the user's approval in \
 the chat, and each message allows a limited number of changes. Don't use shell or file tools: work through the OrbeCad tools. \
@@ -784,16 +784,16 @@ mod tests {
         assert!(split_command("   ").is_empty());
     }
 
-    /// #2592: the bridge is not called `solidcraft`, the name a user's own MCP entry takes from
+    /// #2592: the bridge is not called `orbe`, the name a user's own MCP entry takes from
     /// docs/mcp.md, and the note tells the agent the name it really has.
     #[test]
     fn the_bridge_has_a_name_of_its_own_and_the_note_uses_it() {
-        assert_ne!(BRIDGE_NAME, "solidcraft");
+        assert_ne!(BRIDGE_NAME, "orbe");
         assert!(SYSTEM_NOTE.contains(&format!("`{BRIDGE_NAME}` MCP server")), "{SYSTEM_NOTE}");
-        assert!(!SYSTEM_NOTE.contains("`solidcraft` MCP server"));
+        assert!(!SYSTEM_NOTE.contains("`orbe` MCP server"));
         // The panel still recognises the bridge's tools as OrbeCad's (agents name them after
-        // their server, e.g. `mcp__solidcraft-app__batch`).
-        assert!(BRIDGE_NAME.contains("solidcraft"));
+        // their server, e.g. `mcp__orbe-app__batch`).
+        assert!(BRIDGE_NAME.contains("orbe"));
         assert!(is_bridge_tool(&format!("mcp__{BRIDGE_NAME}__batch"), Some("other")));
     }
 
@@ -812,46 +812,46 @@ mod tests {
     #[test]
     fn only_the_bridges_exact_tool_names_are_its_tools() {
         for tool in ["batch", "inspect_design", "set_parameter"] {
-            assert!(is_bridge_tool(&format!("mcp__solidcraft-app__{tool}"), None), "{tool}");
-            assert!(is_bridge_tool(&format!("mcp__solidcraft-app__{tool}"), Some("other")), "{tool}");
+            assert!(is_bridge_tool(&format!("mcp__orbe-app__{tool}"), None), "{tool}");
+            assert!(is_bridge_tool(&format!("mcp__orbe-app__{tool}"), Some("other")), "{tool}");
         }
         for title in [
             "",
-            "solidcraft",
+            "orbe",
             "OrbeCad",
-            "run solidcraft-cli; ls",
-            "solidcraft-cli --version",
-            "Edit ~/.local/share/solidcraft/agent-chat/work/notes.txt",
+            "run orbe-cli; ls",
+            "orbe-cli --version",
+            "Edit ~/.local/share/orbe/agent-chat/work/notes.txt",
             // A user's own MCP server (docs/mcp.md), which OrbeCad's gate doesn't see.
-            "mcp__solidcraft__batch",
-            "mcp__solidcraft-live__batch",
-            "mcp__other__solidcraft-app",
-            "mcp__solidcraft-app__",
-            "mcp__solidcraft-app",
-            "solidcraft-app__batch",
-            "solidcraft-app: batch",
-            "Tool: solidcraft-app/batch",
-            "mcp.solidcraft-app.batch",
-            " mcp__solidcraft-app__batch",
-            "mcp__solidcraft-app__batch ",
-            "mcp__solidcraft-app__batch; ls",
-            "mcp__solidcraft-app__batch && ls",
-            "mcp__solidcraft-app__batch\nls",
-            "mcp__solidcraft-app__../../tool",
-            "mcp__SOLIDCRAFT-APP__batch",
-            "MCP__solidcraft-app__batch",
-            "mcp__solidcraft-app__Batch",
+            "mcp__orbe__batch",
+            "mcp__orbe-live__batch",
+            "mcp__other__orbe-app",
+            "mcp__orbe-app__",
+            "mcp__orbe-app",
+            "orbe-app__batch",
+            "orbe-app: batch",
+            "Tool: orbe-app/batch",
+            "mcp.orbe-app.batch",
+            " mcp__orbe-app__batch",
+            "mcp__orbe-app__batch ",
+            "mcp__orbe-app__batch; ls",
+            "mcp__orbe-app__batch && ls",
+            "mcp__orbe-app__batch\nls",
+            "mcp__orbe-app__../../tool",
+            "mcp__ORBE-APP__batch",
+            "MCP__orbe-app__batch",
+            "mcp__orbe-app__Batch",
         ] {
             assert!(!is_bridge_tool(title, None), "{title:?}");
         }
         for kind in ["execute", "edit", "delete", "move", "read", "search", "fetch", "think", ""] {
-            assert!(!is_bridge_tool("mcp__solidcraft-app__batch", Some(kind)), "{kind:?}");
+            assert!(!is_bridge_tool("mcp__orbe-app__batch", Some(kind)), "{kind:?}");
         }
     }
 
     #[test]
     fn the_session_gets_the_bridged_mcp_server_without_a_token_or_any_path() {
-        let b = McpBridge { cli: "/opt/solidcraft/solidcraft-cli".into(), port: 41234, allow_paths: Vec::new() };
+        let b = McpBridge { cli: "/opt/orbe/orbe-cli".into(), port: 41234, allow_paths: Vec::new() };
         let p = session_new_params(std::path::Path::new("/home/u/designs"), Some(&b), &json!({}), SYSTEM_NOTE);
         let s = &p["mcpServers"][0];
         assert_eq!(s["name"], BRIDGE_NAME);
@@ -861,7 +861,7 @@ mod tests {
         assert!(s.get("allow-any-path").is_none(), "{s}");
         // The env carries folders only, never a token or a token file.
         for e in s["env"].as_array().into_iter().flatten() {
-            assert!(matches!(e["name"].as_str(), Some("XDG_DATA_HOME" | "SOLIDCRAFT_CONTROL_DIR")), "{e}");
+            assert!(matches!(e["name"].as_str(), Some("XDG_DATA_HOME" | "ORBE_CONTROL_DIR")), "{e}");
             assert!(!e["value"].as_str().unwrap_or_default().ends_with(".token"), "{e}");
         }
         let text = p.to_string();
@@ -873,7 +873,7 @@ mod tests {
     #[test]
     fn the_bridged_mcp_server_forwards_configured_allow_paths() {
         let b = McpBridge {
-            cli: "/opt/solidcraft/solidcraft-cli".into(),
+            cli: "/opt/orbe/orbe-cli".into(),
             port: 41234,
             allow_paths: vec![" /work/cad ".into(), "".into(), "/work/shared".into()],
         };
@@ -890,7 +890,7 @@ mod tests {
     /// none of which the disallowed list turns off.
     #[test]
     fn claude_code_gets_only_the_chats_server_and_named_tools() {
-        let b = McpBridge { cli: "/opt/solidcraft/solidcraft-cli".into(), port: 41234, allow_paths: Vec::new() };
+        let b = McpBridge { cli: "/opt/orbe/orbe-cli".into(), port: 41234, allow_paths: Vec::new() };
         for bridge in [Some(&b), None] {
             let p = session_new_params(std::path::Path::new("/tmp"), bridge, &json!({}), SYSTEM_NOTE);
             let options = &p["_meta"]["claudeCode"]["options"];
@@ -962,43 +962,43 @@ mod tests {
 
         let wsl = |p: &str| wsl_path(std::path::Path::new(p)).to_string_lossy().into_owned();
         assert_eq!(wsl(r"C:\Users\u\AppData\Local\OrbeCad\agent-chat\work"), "/mnt/c/Users/u/AppData/Local/OrbeCad/agent-chat/work");
-        assert_eq!(wsl(r"\\?\D:\Program Files\OrbeCad\solidcraft-cli.exe"), "/mnt/d/Program Files/OrbeCad/solidcraft-cli.exe");
+        assert_eq!(wsl(r"\\?\D:\Program Files\OrbeCad\orbe-cli.exe"), "/mnt/d/Program Files/OrbeCad/orbe-cli.exe");
         assert_eq!(wsl("E:/designs"), "/mnt/e/designs");
         assert_eq!(wsl("C:"), "/mnt/c/");
         assert_eq!(wsl("/home/u/designs"), "/home/u/designs");
         assert_eq!(wsl(r"\\server\share\x"), r"\\server\share\x");
 
         let b =
-            McpBridge { cli: r"C:\Program Files\OrbeCad\solidcraft-cli.exe".into(), port: 41234, allow_paths: vec![r"D:\Projects\CAD".into()] };
+            McpBridge { cli: r"C:\Program Files\OrbeCad\orbe-cli.exe".into(), port: 41234, allow_paths: vec![r"D:\Projects\CAD".into()] };
         let p = session_new_params(&wsl_path(std::path::Path::new(r"C:\Users\u\work")), Some(&b.in_wsl()), &json!({}), SYSTEM_NOTE);
         assert_eq!(p["cwd"], "/mnt/c/Users/u/work");
-        assert_eq!(p["mcpServers"][0]["command"], "/mnt/c/Program Files/OrbeCad/solidcraft-cli.exe");
+        assert_eq!(p["mcpServers"][0]["command"], "/mnt/c/Program Files/OrbeCad/orbe-cli.exe");
         assert_eq!(p["mcpServers"][0]["args"], json!(["mcp", "--connect", "127.0.0.1:41234", "--allow-path", r"D:\Projects\CAD"]));
     }
 
     #[test]
     fn absolute_path_preserves_absolute_paths() {
-        let path = std::path::PathBuf::from("/tmp/solidcraft/control");
+        let path = std::path::PathBuf::from("/tmp/orbe/control");
         assert_eq!(absolute_path(path.clone()), Some(path));
     }
 
     #[test]
     fn absolute_path_resolves_relative_paths() {
-        let path = std::path::PathBuf::from("solidcraft/control");
+        let path = std::path::PathBuf::from("orbe/control");
         let result = absolute_path(path).unwrap();
 
         assert!(result.is_absolute());
-        assert!(result.ends_with("solidcraft/control"));
+        assert!(result.ends_with("orbe/control"));
     }
 
     #[test]
     fn bridge_environment_passes_data_root_and_effective_control_folder_without_secrets() {
-        let env = bridge_env(Some(std::ffi::OsString::from("/flatpak/data")), Some(std::path::PathBuf::from("/flatpak/data/solidcraft/control")));
+        let env = bridge_env(Some(std::ffi::OsString::from("/flatpak/data")), Some(std::path::PathBuf::from("/flatpak/data/orbe/control")));
         assert_eq!(
             env,
             json!([
                 {"name": "XDG_DATA_HOME", "value": "/flatpak/data"},
-                {"name": "SOLIDCRAFT_CONTROL_DIR", "value": "/flatpak/data/solidcraft/control"},
+                {"name": "ORBE_CONTROL_DIR", "value": "/flatpak/data/orbe/control"},
             ])
         );
         assert_eq!(bridge_env(None, None), json!([]));
@@ -1014,7 +1014,7 @@ mod tests {
 
         assert_eq!(
             bridge_env(Some(invalid.clone()), Some("/valid/control".into())),
-            json!([{"name": "SOLIDCRAFT_CONTROL_DIR", "value": "/valid/control"}])
+            json!([{"name": "ORBE_CONTROL_DIR", "value": "/valid/control"}])
         );
 
         assert_eq!(bridge_env(Some("/valid/data".into()), Some(invalid.into())), json!([{"name": "XDG_DATA_HOME", "value": "/valid/data"}]));

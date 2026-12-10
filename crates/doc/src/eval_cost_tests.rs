@@ -4,14 +4,14 @@
 //! component into its frame, and every evaluation wrote every imported STEP file out again to
 //! fingerprint it, so each sketch command took longer the more parts were inserted.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_kernel as kernel;
-use solidcraft_sketch::Sketch;
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_kernel as kernel;
+use orbe_sketch::Sketch;
 
 use crate::eval::{PlacementReads, body_world, hash_placement, placement_digest};
 use crate::*;
@@ -559,7 +559,7 @@ fn a_sketch_on_a_face_still_sees_the_placed_bodies() {
 /// evaluated once: the design, its model, the plate's component, the sketch, its anchor and the
 /// face picked.
 fn sketch_on_a_turned_occurrence() -> (Document, Model, u64, u64, FaceAnchor, Plane) {
-    use solidcraft_sketch::{LinkKind, LinkSource};
+    use orbe_sketch::{LinkKind, LinkSource};
 
     let mut doc = Document::new("turned face");
     let comp = doc.add_component(Some("Plate"), 0).unwrap();
@@ -799,7 +799,7 @@ fn deleting_an_early_import_keeps_later_independent_imports() {
         pitch: 1.25,
         internal: true,
         axis_point: Vec3::new(65.0, 5.0, 0.0),
-        axis: solidcraft_geom::UnitVec3::new(Vec3::Z).unwrap(),
+        axis: orbe_geom::UnitVec3::new(Vec3::Z).unwrap(),
         start: 0.0,
         end: 10.0,
         form: crate::thread_forms::ThreadForm::default(),
@@ -2224,7 +2224,7 @@ fn placed_parts(comps: usize, bodies: usize, sketches: usize, taps: usize, copie
                 pitch: 1.0,
                 internal: true,
                 axis_point: Vec3::new(1.0, 1.0, 0.0),
-                axis: solidcraft_geom::UnitVec3::Z,
+                axis: orbe_geom::UnitVec3::Z,
                 start: 0.0,
                 end: 4.0,
                 form: Default::default(),
@@ -2515,7 +2515,7 @@ fn a_pattern_replays_every_grouped_thread_pick_on_its_named_body() {
                     dir2: None,
                     count2: None,
                     spacing2: None,
-                    alignment: solidcraft_sketch::PatternAlignment::Right,
+                    alignment: orbe_sketch::PatternAlignment::Right,
                     alignment2: Default::default(),
                     reversed: false,
                     reversed2: false,
@@ -2572,7 +2572,7 @@ fn a_patterned_modelled_thread_reuses_its_final_check() {
                     dir2: None,
                     count2: None,
                     spacing2: None,
-                    alignment: solidcraft_sketch::PatternAlignment::Right,
+                    alignment: orbe_sketch::PatternAlignment::Right,
                     alignment2: Default::default(),
                     reversed: false,
                     reversed2: false,
@@ -2706,7 +2706,7 @@ fn grouped_thread_work(mode: kernel::Validation, refuse_trim: bool, continuous_f
 /// Separate tools share one target cut and one full native-result validity check.
 #[test]
 fn a_grouped_modelled_thread_cuts_and_checks_each_target_once() {
-    use solidcore_record::brep::Surface;
+    use orbecore_record::brep::Surface;
     for continuous_flanks in [false, true] {
         let (work, model, _) = grouped_thread_work(kernel::Validation::EachFeature, false, continuous_flanks);
         assert_eq!(work.thread_cuts, 1);
@@ -4067,7 +4067,7 @@ fn an_added_and_deleted_sketch_entity_keeps_its_fingerprint() {
 
 #[test]
 fn a_hole_skips_the_parts_its_line_cannot_reach() {
-    use solidcraft_geom::Aabb3;
+    use orbe_geom::Aabb3;
     let unit = Aabb3 { min: Vec3::ZERO, max: Vec3::new(1.0, 1.0, 1.0) };
     // Down through the box, from above and from below (the line runs both ways).
     assert!(super::line_meets_box(Vec3::new(0.5, 0.5, 5.0), Vec3::new(0.0, 0.0, -1.0), &unit));
@@ -4776,7 +4776,7 @@ fn round_of_every_edge(doc: &mut Document, body: &kernel::Body, radius: &str) ->
 #[test]
 fn a_refused_round_that_names_no_radius_to_try_does_not_search_for_one() {
     // A 60 x 40 x 25 block cut down to a ball of radius 35.75 about (0, 0, 12.5), and a 2 mm
-    // round of its four top edges (solidcore-ops'
+    // round of its four top edges (orbecore-ops'
     // `rounds_whose_rails_cross_past_their_edges_ends_on_a_sphere_are_refused`).
     // The top face is the rectangle less its corners outside the circle of radius
     // rho = sqrt(35.75^2 - 12.5^2) = 33.49, so the four edges end on the ball and share no
@@ -5589,7 +5589,7 @@ fn unrelated_earlier_edits_keep_downstream_cosmetic_threads_and_pattern_cached()
                     dir2: None,
                     count2: None,
                     spacing2: None,
-                    alignment: solidcraft_sketch::PatternAlignment::Right,
+                    alignment: orbe_sketch::PatternAlignment::Right,
                     alignment2: Default::default(),
                     reversed: false,
                     reversed2: false,
@@ -5822,7 +5822,7 @@ fn unrelated_earlier_edits_keep_downstream_shell_scale_mirror_and_extrude_patter
                     dir2: None,
                     count2: None,
                     spacing2: None,
-                    alignment: solidcraft_sketch::PatternAlignment::Right,
+                    alignment: orbe_sketch::PatternAlignment::Right,
                     alignment2: Default::default(),
                     reversed: false,
                     reversed2: false,
@@ -5943,7 +5943,7 @@ fn editing_external_sketch_line_axis_invalidates_revolve_and_pattern_cache() {
             dir2: None,
             count2: None,
             spacing2: None,
-            alignment: solidcraft_sketch::PatternAlignment::Right,
+            alignment: orbe_sketch::PatternAlignment::Right,
             alignment2: Default::default(),
             reversed: false,
             reversed2: false,

@@ -3,9 +3,9 @@
 use crate::test_support::sample_app;
 use egui::pos2;
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::Session;
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_engine::Session;
+use orbe_engine::geom::prelude::*;
 
 use crate::context_menu::{self, Target};
 use crate::ui_kit::Item;
@@ -18,7 +18,7 @@ fn properties_leave_with_the_document_but_survive_a_failed_open() {
     app.menu.props = Some(("Prior body".into(), json!({"volume_mm3":42})));
     app.start("config.table");
     assert!(app.dialog.is_some());
-    assert!(app.run("doc.open", json!({"path":"__missing_properties_regression__.solidcraft"})).is_err());
+    assert!(app.run("doc.open", json!({"path":"__missing_properties_regression__.orbe"})).is_err());
     assert!(app.menu.props.is_some());
     assert!(app.dialog.is_some());
     app.run("file.new", json!({"name":"New design"})).unwrap();
@@ -49,15 +49,15 @@ fn act(app: &mut SolveApp, t: &Target, label: &str) {
 #[test]
 fn linked_component_opens_its_part_in_a_tab_and_reports_a_missing_source() {
     let mut h = crate::scenario::Harness::new();
-    let part = h.dir.join("part.solidcraft");
-    let assembly = h.dir.join("assembly.solidcraft");
+    let part = h.dir.join("part.orbe");
+    let assembly = h.dir.join("assembly.orbe");
     let mut source = Session::default();
     source.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
     source.execute("file.save", &json!({"path": part})).unwrap();
     let inserted = h.app.run("component.insert_design", json!({"path": part})).unwrap();
     let component = inserted["component"].as_u64().unwrap();
     let occurrence = inserted["occurrence"].as_u64().unwrap();
-    let other_part = h.dir.join("other-part.solidcraft");
+    let other_part = h.dir.join("other-part.orbe");
     let mut other_source = Session::default();
     other_source.execute("solid.box", &json!({"length": 5, "width": 5, "height": 5})).unwrap();
     other_source.execute("file.save", &json!({"path": other_part})).unwrap();
@@ -118,7 +118,7 @@ fn appearance_browser_action_targets_the_clicked_body() {
     act(&mut app, &Target::Body { name: b.clone() }, "Appearance");
     let dialog = app.dialog.as_ref().unwrap();
     assert!(matches!(dialog.kind, crate::dialogs::Kind::Appearance(_)));
-    assert_eq!(dialog.inputs[0].items, vec![solidcraft_engine::Sel::Body { name: b }]);
+    assert_eq!(dialog.inputs[0].items, vec![orbe_engine::Sel::Body { name: b }]);
 }
 
 #[test]
@@ -240,7 +240,7 @@ fn right_click_on_a_face_of_a_selected_body_keeps_the_bodies() {
     let first = body(&app);
     app.run("solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [200, 0, 0]})).unwrap();
     let second = app.session.model.state().bodies.iter().map(|b| b.name.clone()).find(|n| *n != first).expect("a second body");
-    let both = vec![solidcraft_engine::Sel::Body { name: first.clone() }, solidcraft_engine::Sel::Body { name: second.clone() }];
+    let both = vec![orbe_engine::Sel::Body { name: first.clone() }, orbe_engine::Sel::Body { name: second.clone() }];
     app.run("select.set", json!({"items": [{"type": "body", "name": first}, {"type": "body", "name": second}]})).unwrap();
     // A face of the first body: both bodies stay selected, and the menu stays the bodies' menu.
     app.viewport.hover = Some(Hit::Face { body: first.clone(), index: 0, point: Vec3::new(9.0, 9.0, 9.0) });
@@ -256,7 +256,7 @@ fn right_click_on_a_face_of_a_selected_body_keeps_the_bodies() {
     app.viewport.hover = Some(Hit::Face { body: second, index: 0, point: Vec3::new(9.0, 9.0, 9.0) });
     context_menu::open(&mut app, pos2(400.0, 300.0), Default::default());
     assert!(
-        matches!(app.session.selection.as_slice(), [solidcraft_engine::Sel::Face { .. }]),
+        matches!(app.session.selection.as_slice(), [orbe_engine::Sel::Face { .. }]),
         "a face of an unselected body is picked: {:?}",
         app.session.selection
     );
@@ -273,7 +273,7 @@ fn face_menu_hides_and_finds_the_body() {
     }
     assert!(find(&items, "Appearance").enabled);
     context_menu::run_item(&mut app, &find(&items, "Find in Timeline"), pos2(0.0, 0.0));
-    assert!(matches!(app.session.selection.as_slice(), [solidcraft_engine::Sel::Feature { .. }]));
+    assert!(matches!(app.session.selection.as_slice(), [orbe_engine::Sel::Feature { .. }]));
     context_menu::run_item(&mut app, &find(&items, "Show/Hide"), pos2(0.0, 0.0));
     assert_eq!(app.session.visibility.hidden_bodies, vec![b]);
 }
@@ -285,7 +285,7 @@ fn face_menu_lists_only_what_acts_on_the_faces() {
     let mut app = SolveApp::new(Session::default(), Services::default());
     app.run("solid.box", json!({"length":40,"width":30,"height":20,"body_name":"Plate"})).unwrap();
     app.run("solid.hole", json!({"position":[20,15,20],"diameter":8})).unwrap();
-    let count = app.session.world_state().unwrap().body("Plate").map(|b| solidcraft_engine::doc::naming::face_names(b).len()).unwrap_or(0);
+    let count = app.session.world_state().unwrap().body("Plate").map(|b| orbe_engine::doc::naming::face_names(b).len()).unwrap_or(0);
     let planar = |app: &SolveApp, i: usize| crate::dialogs::planar_face(&app.session, "Plate", i).is_some();
     let flat: Vec<usize> = (0..count).filter(|&i| planar(&app, i)).collect();
     let curved = (0..count).find(|&i| !planar(&app, i)).expect("the hole has a curved wall");
@@ -505,7 +505,7 @@ fn sketch_menu_replaces_a_sketch_with_another_sketchs_contents() {
     assert_eq!(app.session.doc.sketch(small).unwrap().curves.len(), 1, "the circle took the square's place");
     assert_eq!(app.session.doc.find_feature("Small").map(|f| f.id), Some(small));
 
-    let dir = std::env::temp_dir().join(format!("solidcraft-menu-replace-sketch-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-menu-replace-sketch-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("Other.sc").to_string_lossy().to_string();
     let mut other = Session::default();
@@ -576,7 +576,7 @@ fn a_selected_arc_offers_an_arc_length_dimension() {
     let st = app.session.model.state();
     let ss = st.sketch(app.session.active_sketch.unwrap()).unwrap();
     let len = ss.sketch.constraints.iter().find_map(|c| match c.kind {
-        solidcraft_engine::sketch::ConstraintKind::ArcLength { value, .. } => Some(value),
+        orbe_engine::sketch::ConstraintKind::ArcLength { value, .. } => Some(value),
         _ => None,
     });
     // A quarter of a circle of radius 10.
@@ -629,7 +629,7 @@ fn sketch_dimension_menu_deletes_only_the_dimension_and_supports_undo() {
             h.step(&json!({"click":{"dimension":id}})).unwrap();
         }
         h.step(&json!({"click":{"dimension":id},"button":"right"})).unwrap();
-        assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::SketchConstraint { id: id.to_owned() }]);
+        assert_eq!(h.app.session.selection, vec![orbe_engine::Sel::SketchConstraint { id: id.to_owned() }]);
         let menu = h.call("ui.menu", json!({}));
         assert!(menu["result"]["items"].as_array().unwrap().iter().any(|i| i["id"] == "ui.delete" && i["enabled"] == true), "{menu}");
         assert_eq!(h.call("ui.menuPick", json!({"item":"ui.delete"}))["ok"], true);
@@ -671,7 +671,7 @@ fn sketch_constraint_menu_keeps_the_selection_and_respects_pick_filters() {
     // A non-dimensional constraint can be deleted too. Right-clicking a dimension already
     // in a multi-selection retains all the selected constraints for the same Delete action.
     for ids in [vec![horizontal.clone()], vec![horizontal.clone(), id.to_owned()]] {
-        let selection: Vec<_> = ids.iter().map(|id| solidcraft_engine::Sel::SketchConstraint { id: id.clone() }).collect();
+        let selection: Vec<_> = ids.iter().map(|id| orbe_engine::Sel::SketchConstraint { id: id.clone() }).collect();
         h.app.session.selection = selection.clone();
         if ids.len() > 1 {
             h.step(&json!({"click":{"dimension":id},"button":"right"})).unwrap();
@@ -718,7 +718,7 @@ fn component_menu_activates_grounds_and_pastes() {
     // Paste New pastes an independent copy of the copied component into another one (here the
     // design): it is off until a component is copied, and never into itself.
     let placement = Target::Occurrence { path: app.session.doc.first_path(c) };
-    app.session.selection = vec![solidcraft_engine::Sel::Occurrence { path: app.session.doc.first_path(c) }];
+    app.session.selection = vec![orbe_engine::Sel::Occurrence { path: app.session.doc.first_path(c) }];
     act(&mut app, &placement, "Copy");
     assert_eq!(app.copied_placements.len(), 1, "{:?}", app.status);
     let design = Target::Component { id: 0 };
@@ -816,7 +816,7 @@ fn move_shortcut_respects_grounding_and_keeps_body_selection_as_a_body_move() {
     assert!(crate::dialogs_move::moving(&app).is_none(), "a body selection still edits geometry");
     let dialog = app.dialog.as_ref().expect("body Move opens");
     assert!(matches!(dialog.kind, crate::dialogs::Kind::Move { .. }));
-    assert_eq!(dialog.inputs[0].items, vec![solidcraft_engine::Sel::Body { name: "Body1".into() }]);
+    assert_eq!(dialog.inputs[0].items, vec![orbe_engine::Sel::Body { name: "Body1".into() }]);
 }
 
 #[test]
@@ -930,7 +930,7 @@ fn expand_and_collapse_all_open_the_browser_tree_from_the_design_menu() {
 
 #[test]
 fn delete_key_handles_every_kind_and_asks_about_dependents() {
-    use solidcraft_engine::Sel;
+    use orbe_engine::Sel;
     let mut app = sample_app();
     app.run("construct.plane.offset", json!({"base": "XY", "offset": 10})).unwrap();
     app.run("solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [200, 0, 0]})).unwrap();
@@ -996,7 +996,7 @@ fn browser_feature_menu_deletes_its_target_and_supports_undo() {
     let keep = app.session.doc.features[0].id;
     let target = app.session.doc.features[1].id;
     // A Browser context menu acts on its row, even when another feature is selected.
-    app.session.selection = vec![solidcraft_engine::Sel::Feature { id: keep }];
+    app.session.selection = vec![orbe_engine::Sel::Feature { id: keep }];
     let saved = app.session.doc.to_json();
     let undo = app.session.undo.len();
     act(&mut app, &Target::Feature { id: target }, "Delete");
@@ -1023,7 +1023,7 @@ fn browser_feature_menu_renames_its_target_and_supports_undo() {
     let target = app.session.doc.features[1].id;
     let keep_name = app.session.doc.feature(keep).unwrap().name.clone();
     let target_name = app.session.doc.feature(target).unwrap().name.clone();
-    app.session.selection = vec![solidcraft_engine::Sel::Feature { id: keep }];
+    app.session.selection = vec![orbe_engine::Sel::Feature { id: keep }];
     let saved = app.session.doc.to_json();
     let undo = app.session.undo.len();
     act(&mut app, &Target::Feature { id: target }, "Rename");
@@ -1138,7 +1138,7 @@ fn a_refused_group_rename_is_given_up_with_its_design() {
         h.app.run("browser.group", json!({"folder": "bodies", "items": ["Block"], "name": "Held"})).unwrap()["group"].as_u64().unwrap()
     };
     let group = make(&mut h);
-    crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+    crate::documents::open_tab(&mut h.app, orbe_engine::Session::default()).unwrap();
     assert_eq!(make(&mut h), group, "the other design's group has the same id");
     crate::documents::switch(&mut h.app, 0);
     h.frames(2);
@@ -1216,7 +1216,7 @@ fn browser_feature_menu_confirms_dependent_changes_before_deleting() {
 fn menu_delete_items_use_the_same_path() {
     let mut app = sample_app();
     let b = body(&app);
-    let original_volume = solidcraft_engine::kernel::measure(&app.session.world_state().unwrap().body(&b).unwrap().body).unwrap().volume;
+    let original_volume = orbe_engine::kernel::measure(&app.session.world_state().unwrap().body(&b).unwrap().body).unwrap().volume;
     let created = app.run("component.from_bodies", json!({"bodies": [b]})).unwrap();
     let c = app.session.doc.components[0].id;
     let transfer = created["components"][0]["feature"].as_u64().unwrap();
@@ -1235,14 +1235,14 @@ fn menu_delete_items_use_the_same_path() {
     assert_eq!(restored.bodies.len(), 1, "the original joined plate stays intact");
     let plate = restored.body(&b).unwrap();
     assert_eq!(plate.component, 0);
-    assert!((solidcraft_engine::kernel::measure(&plate.body).unwrap().volume - original_volume).abs() < 1e-6);
-    assert!(plate.mesh().contains(solidcore_record::Vec3::new(40.0, 35.0, 12.0)));
-    let mut reopened = solidcraft_engine::Session::new(solidcraft_engine::doc::Document::from_json(&app.session.doc.to_json()).unwrap());
+    assert!((orbe_engine::kernel::measure(&plate.body).unwrap().volume - original_volume).abs() < 1e-6);
+    assert!(plate.mesh().contains(orbecore_record::Vec3::new(40.0, 35.0, 12.0)));
+    let mut reopened = orbe_engine::Session::new(orbe_engine::doc::Document::from_json(&app.session.doc.to_json()).unwrap());
     reopened.refresh();
     let reopened_state = reopened.world_state().unwrap();
     assert_eq!(reopened_state.bodies.len(), 1);
     assert_eq!(reopened_state.body(&b).unwrap().component, 0);
-    assert!((solidcraft_engine::kernel::measure(&reopened_state.body(&b).unwrap().body).unwrap().volume - original_volume).abs() < 1e-6);
+    assert!((orbe_engine::kernel::measure(&reopened_state.body(&b).unwrap().body).unwrap().volume - original_volume).abs() < 1e-6);
     // A sketch from the browser: asks, since its features go too.
     let id = app.session.doc.features.iter().find(|f| f.name == "Base").unwrap().id;
     act(&mut app, &Target::Sketch { id }, "Delete");
@@ -1280,7 +1280,7 @@ fn canvas_menu_hides_renames_calibrates_and_deletes() {
     let items = context_menu::items(&app, &t);
     for label in ["Edit Canvas", "Calibrate", "Straighten", "Delete"] {
         let item = find(&items, label);
-        assert!(!item.enabled && item.tip.as_deref() == Some(solidcraft_ui_text::tr("browser.canvas_locked")), "{label}: {item:?}");
+        assert!(!item.enabled && item.tip.as_deref() == Some(orbe_ui_text::tr("browser.canvas_locked")), "{label}: {item:?}");
     }
     assert!(find(&items, "Show/Hide").enabled && find(&items, "Rename").enabled);
     app.tree.picked_canvases = vec![id];
@@ -1441,7 +1441,7 @@ fn v_on_a_selected_profile_toggles_its_sketch() {
     let mut app = sample_app();
     let sk = app.session.doc.features.iter().find(|f| f.name == "Base").unwrap().id;
     crate::browser::set_sketch_visible(&mut app, sk, true);
-    app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch: sk, index: 0 }];
+    app.session.selection = vec![orbe_engine::Sel::Profile { sketch: sk, index: 0 }];
     context_menu::toggle_visibility(&mut app);
     assert!(!crate::browser::sketch_visible(&app, sk), "V on a picked profile hides its sketch");
     context_menu::toggle_visibility(&mut app);
@@ -1452,7 +1452,7 @@ fn v_on_a_selected_profile_toggles_its_sketch() {
 /// step) shows and hides with V and with its Features row's menu, as from the Construction folder.
 #[test]
 fn construction_picked_as_a_feature_shows_and_hides() {
-    use solidcraft_engine::doc::FeatureKind;
+    use orbe_engine::doc::FeatureKind;
     let mut app = sample_app();
     app.run("construct.plane.offset", json!({"base": "XY", "offset": 5, "name": "Lid"})).unwrap();
     app.run("construct.axis.two_planes", json!({"a": "XZ", "b": "YZ", "name": "Spine"})).unwrap();
@@ -1581,7 +1581,7 @@ fn v_on_selected_origin_plane_axis_or_point_toggles_visibility() {
 
     // Toggle plane XY
     h.step(&json!({"click": {"handle": "row:XY"}})).unwrap();
-    assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Plane { name: "XY".into() }]);
+    assert_eq!(h.app.session.selection, vec![orbe_engine::Sel::Plane { name: "XY".into() }]);
     h.step(&json!({"key": "V"})).unwrap();
     assert!(h.app.session.visibility.hidden_origin.iter().any(|h| h == "XY"), "V hides XY plane");
     h.step(&json!({"key": "V"})).unwrap();
@@ -1589,7 +1589,7 @@ fn v_on_selected_origin_plane_axis_or_point_toggles_visibility() {
 
     // Toggle axis Z
     h.step(&json!({"click": {"handle": "row:Z"}})).unwrap();
-    assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Axis { name: "Z".into() }]);
+    assert_eq!(h.app.session.selection, vec![orbe_engine::Sel::Axis { name: "Z".into() }]);
     h.step(&json!({"key": "V"})).unwrap();
     assert!(h.app.session.visibility.hidden_origin.iter().any(|h| h == "Z"), "V hides Z axis");
     h.step(&json!({"key": "V"})).unwrap();
@@ -1597,7 +1597,7 @@ fn v_on_selected_origin_plane_axis_or_point_toggles_visibility() {
 
     // Toggle origin point O
     h.step(&json!({"click": {"handle": "row:O"}})).unwrap();
-    assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Vertex { body: String::new(), point: solidcore_record::Vec3::ZERO }]);
+    assert_eq!(h.app.session.selection, vec![orbe_engine::Sel::Vertex { body: String::new(), point: orbecore_record::Vec3::ZERO }]);
     h.step(&json!({"key": "V"})).unwrap();
     assert!(h.app.session.visibility.hidden_origin.iter().any(|h| h == "O"), "V hides origin point O");
     h.step(&json!({"key": "V"})).unwrap();
@@ -1634,14 +1634,14 @@ fn origin_point_in_browser_picks_into_snap_points_input() {
     let d = h.app.dialog.as_ref().unwrap();
     assert_eq!(
         d.inputs[1].items,
-        vec![solidcraft_engine::Sel::Vertex { body: String::new(), point: solidcore_record::Vec3::ZERO }],
+        vec![orbe_engine::Sel::Vertex { body: String::new(), point: orbecore_record::Vec3::ZERO }],
         "Through point input (SNAP_POINTS) takes the origin point O"
     );
 }
 
 #[test]
 fn view_ribbon_save_view_keeps_the_screen_camera() {
-    use solidcraft_viewport::UpAxis;
+    use orbe_viewport::UpAxis;
 
     let mut app = sample_app();
     app.cam.roll = 0.45;
@@ -1652,7 +1652,7 @@ fn view_ribbon_save_view_keeps_the_screen_camera() {
     assert_eq!(app.session.doc.named_views[0].roll, before.roll);
     assert_eq!(app.session.doc.named_views[0].up, before.up);
 
-    app.cam.set_view(solidcraft_viewport::StandardView::Top);
+    app.cam.set_view(orbe_viewport::StandardView::Top);
     crate::browser::restore_view(&mut app, "Named View1");
     assert_eq!(app.cam_anim.map(|animation| animation.to), Some(before));
 }
@@ -1663,7 +1663,7 @@ fn named_views_save_restore_rename_and_delete() {
     act(&mut app, &Target::NamedViews, "New Named View");
     assert_eq!(app.session.doc.named_views.len(), 1);
     let saved = app.cam;
-    app.cam.set_view(solidcraft_viewport::StandardView::Top);
+    app.cam.set_view(orbe_viewport::StandardView::Top);
     let t = Target::NamedView { name: "Named View1".into() };
     act(&mut app, &t, "Restore");
     assert_eq!(app.cam_anim.map(|a| a.to), Some(saved), "animates back to the saved camera");
@@ -1711,7 +1711,7 @@ fn an_uncaptured_move_asks_before_the_next_command() {
     crate::browser::answer_capture(&mut app, "revert").unwrap();
     assert!(app.session.pending_moves.is_empty());
     assert!(app.dialog.is_some(), "Create Sketch started");
-    assert_eq!(app.session.doc.occurrences[0].transform, solidcraft_engine::doc::IDENTITY);
+    assert_eq!(app.session.doc.occurrences[0].transform, orbe_engine::doc::IDENTITY);
     // Capture keeps the move.
     app.dialog = None;
     app.run("occurrence.move", json!({"occurrence": occ, "translate": [10, 0, 0], "capture": false})).unwrap();
@@ -1727,7 +1727,7 @@ fn an_uncaptured_move_asks_before_the_next_command() {
 /// the same question first.
 #[test]
 fn closing_with_an_uncaptured_move_asks_to_save_and_to_capture() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-close-pending-move-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-close-pending-move-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("two.sc");
     let mut app = sample_app();
@@ -1760,7 +1760,7 @@ fn closing_with_an_uncaptured_move_asks_to_save_and_to_capture() {
     crate::browser::answer_capture(&mut app, "capture").unwrap();
     crate::save_job::tick(&mut app, true);
     assert!(app.docs.closing.is_none() && app.session.path.is_none(), "saved and closed: a blank design is left");
-    let saved = solidcraft_engine::io::read_design(&std::fs::read(&path).unwrap()).unwrap();
+    let saved = orbe_engine::io::read_design(&std::fs::read(&path).unwrap()).unwrap();
     assert_eq!(saved.occurrences[0].transform[3][0], 10.0, "the file holds the move");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1820,7 +1820,7 @@ fn rename_shows_f2_and_f2_with_a_menu_open_renames_what_the_menu_is_for() {
         assert_eq!(rename_key(&h.app, &target), "F2", "Rename shows F2: {target:?}");
     }
     assert_eq!(rename_key(&h.app, &Target::NamedView { name: "Top".into() }), "", "F2 does not rename a saved view");
-    let sample = solidcraft_engine::sample::samples().into_iter().find(|s| s.name == "Hinge Assembly").unwrap();
+    let sample = orbe_engine::sample::samples().into_iter().find(|s| s.name == "Hinge Assembly").unwrap();
     let mut assembly = SolveApp::new(Session::default(), Services::default());
     assembly.session.run_script(&(sample.script)()).unwrap();
     let joint = assembly.session.doc.assembly.joints[0].id;
@@ -2018,7 +2018,7 @@ fn construction_plane_row_opens_its_menu() {
     assert_eq!(labels, ["Create Sketch", "Edit Feature", "Reset Size", "Delete", "Rename", "Show/Hide", "Zoom to Selection", "Find in Timeline"]);
     let reset = menu["items"].as_array().unwrap().iter().find(|i| i["label"] == "Reset Size").unwrap();
     assert_eq!(reset["enabled"], false, "a plane never resized has no size to reset: {reset}");
-    assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Plane { name: "Cut".into() }], "the right-click picks the plane");
+    assert_eq!(h.app.session.selection, vec![orbe_engine::Sel::Plane { name: "Cut".into() }], "the right-click picks the plane");
     context_menu::close(&mut h.app);
 
     let t = Target::Plane { id };
@@ -2030,7 +2030,7 @@ fn construction_plane_row_opens_its_menu() {
     context_menu::finish_rename(&mut h.app, Some("Section"), true).unwrap();
     assert!(h.app.session.doc.find_feature("Section").is_some_and(|f| f.id == id));
     act(&mut h.app, &t, "Find in Timeline");
-    assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Feature { id }]);
+    assert_eq!(h.app.session.selection, vec![orbe_engine::Sel::Feature { id }]);
     act(&mut h.app, &t, "Edit Feature");
     assert!(h.app.dialog.is_some(), "Edit Feature opens the plane's dialog");
     h.app.dialog = None;
@@ -2043,7 +2043,7 @@ fn construction_plane_row_opens_its_menu() {
 /// starts the sketch on that plane.
 #[test]
 fn right_click_on_a_plane_offers_a_sketch_on_it() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let normal = |h: &crate::scenario::Harness| h.app.session.world_state().unwrap().sketches.first().map(|s| s.plane.normal()).unwrap_or_default();
     for (plane, axis) in [("XY", Vec3::Z), ("XZ", Vec3::Y), ("YZ", Vec3::X)] {
         let mut h = crate::scenario::Harness::new();
@@ -2145,7 +2145,7 @@ fn empty_space_leads_with_create_sketch() {
 /// Create Sketch from a right-click on empty space sketches on the next plane clicked (#3032).
 #[test]
 fn create_sketch_from_empty_space_sketches_on_the_plane_clicked_next() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut h = crate::scenario::Harness::new();
     h.app.home.open = false;
     h.settle();
@@ -2237,8 +2237,8 @@ fn typing_a_new_body_name_and_enter_renames_it() {
 
 #[test]
 fn contribution_picked_faces_open_their_own_feature_after_later_modifiers() {
-    use solidcore_record::Vec3;
-    use solidcraft_engine::Sel;
+    use orbecore_record::Vec3;
+    use orbe_engine::Sel;
     for expected in [1, 2, 3] {
         let mut app = SolveApp::new(Session::default(), Services::default());
         app.run("solid.box", json!({"length":40,"width":30,"height":20,"body_name":"Plate"})).unwrap();
@@ -2247,7 +2247,7 @@ fn contribution_picked_faces_open_their_own_feature_after_later_modifiers() {
         app.run("solid.hole", json!({"position":[32,20,20],"diameter":4})).unwrap();
         let state = app.session.world_state().unwrap();
         let b = state.body("Plate").unwrap();
-        let names = solidcraft_engine::doc::naming::face_names(b);
+        let names = orbe_engine::doc::naming::face_names(b);
         let index = names.iter().position(|n| n.starts_with(&format!("F{expected}:"))).unwrap();
         let mesh = b.mesh();
         let point = mesh
@@ -2282,7 +2282,7 @@ fn contribution_picked_faces_open_their_own_feature_after_later_modifiers() {
 fn contribution_unresolvable_face_does_not_edit_the_body_creator() {
     let mut app = SolveApp::new(Session::default(), Services::default());
     app.run("solid.box", json!({"length":10,"width":10,"height":10,"body_name":"Plate"})).unwrap();
-    app.session.selection = vec![solidcraft_engine::Sel::Face { body: "Plate".into(), index: usize::MAX, point: solidcore_record::Vec3::ZERO }];
+    app.session.selection = vec![orbe_engine::Sel::Face { body: "Plate".into(), index: usize::MAX, point: orbecore_record::Vec3::ZERO }];
     let items = context_menu::items(&app, &Target::Viewport);
     assert!(!items.iter().any(|i| i.label == "Edit Feature" || i.label == "Find in Timeline"));
     assert!(find(&items, "Find in Browser").enabled, "the body is still known");
@@ -2342,7 +2342,7 @@ fn every_context_target_has_identified_icon_rows_including_submenus() {
         assert!(!rows.is_empty(), "unexercised target: {target:?}");
         check(&rows);
     }
-    let sample = solidcraft_engine::sample::samples().into_iter().find(|s| s.name == "Hinge Assembly").unwrap();
+    let sample = orbe_engine::sample::samples().into_iter().find(|s| s.name == "Hinge Assembly").unwrap();
     let mut assembly = SolveApp::new(Session::default(), Services::default());
     assembly.session.run_script(&(sample.script)()).unwrap();
     assert!(!assembly.session.doc.assembly.joints.is_empty());
@@ -2429,14 +2429,14 @@ fn appearance_browser_selection_reaches_the_editor_without_other_bodies() {
     for (clicked, expected) in [("Two", vec!["One", "Two"]), ("Other", vec!["Other"])] {
         let mut app = appearance_selection_app();
         // A face in the selection must not turn its whole body into another appearance target.
-        app.session.selection.push(solidcraft_engine::Sel::Face { body: "Other".into(), index: 0, point: Vec3::ZERO });
+        app.session.selection.push(orbe_engine::Sel::Face { body: "Other".into(), index: 0, point: Vec3::ZERO });
         let appearance = find(&context_menu::items(&app, &Target::Body { name: clicked.into() }), "Appearance");
         assert_eq!(appearance.children[0].params, appearance.params, "the library entry and parent use the same targets");
         context_menu::run_item(&mut app, &appearance, pos2(0.0, 0.0));
         let mut dialog = app.dialog.clone().expect("the Appearance editor opens");
         let crate::dialogs::Kind::Appearance(state) = &mut dialog.kind else { panic!("Appearance editor expected") };
         state.color = [196, 40, 36];
-        let targets: Vec<_> = expected.iter().map(|name| solidcraft_engine::Sel::Body { name: (*name).into() }).collect();
+        let targets: Vec<_> = expected.iter().map(|name| orbe_engine::Sel::Body { name: (*name).into() }).collect();
         assert_eq!(dialog.inputs[0].items, targets);
         for (command, params) in crate::dialogs::apply_commands(&app, &dialog).unwrap() {
             app.run(&command, params).unwrap();
@@ -2468,7 +2468,7 @@ fn mesh_export_from_a_selected_browser_body_takes_the_selected_bodies() {
             let item = find(&context_menu::items(&app, &Target::Body { name: (*clicked).into() }), label);
             context_menu::run_item(&mut app, &item, pos2(0.0, 0.0));
             let dialog = app.dialog.as_ref().unwrap_or_else(|| panic!("{label} opens its dialog"));
-            let bodies: Vec<_> = expected.iter().map(|name| solidcraft_engine::Sel::Body { name: (*name).into() }).collect();
+            let bodies: Vec<_> = expected.iter().map(|name| orbe_engine::Sel::Body { name: (*name).into() }).collect();
             assert_eq!(dialog.inputs[0].items, bodies, "{label}: clicked {clicked}, selected {selected:?}");
         }
     }
@@ -2523,7 +2523,7 @@ fn appearance_parent_click_opens_editor_after_hovering_quick_choices() {
     assert!(h.app.viewport.context_menu.is_none(), "activation closes the context menu");
     let dialog = h.app.dialog.as_ref().expect("parent click opens the full editor");
     assert!(matches!(dialog.kind, crate::dialogs::Kind::Appearance(_)));
-    assert_eq!(dialog.inputs[0].items, vec![solidcraft_engine::Sel::Body { name }]);
+    assert_eq!(dialog.inputs[0].items, vec![orbe_engine::Sel::Body { name }]);
 }
 
 #[test]
@@ -2609,7 +2609,7 @@ fn only_one_row_is_lit_while_a_flyout_is_closing() {
     fn lit_rows(h: &Harness, rows: &[Item]) -> Vec<String> {
         fn filled(shape: &egui::Shape, r: egui::Rect, found: &mut bool) {
             match shape {
-                egui::Shape::Rect(rect) => *found |= rect.rect == r && rect.fill == solidcraft_theme::Tokens::get().accent_soft,
+                egui::Shape::Rect(rect) => *found |= rect.rect == r && rect.fill == orbe_theme::Tokens::get().accent_soft,
                 egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| filled(s, r, found)),
                 _ => {}
             }
@@ -2824,7 +2824,7 @@ mod browser_rows {
         let mut h = Harness::new();
         h.app.home.open = false;
         h.app.ui.show_browser = true;
-        h.app.session.run_script(&solidcraft_engine::sample::script()).expect("sample");
+        h.app.session.run_script(&orbe_engine::sample::script()).expect("sample");
         h.frames(3);
         h
     }
@@ -2919,7 +2919,7 @@ fn insert_design_offers_the_other_open_designs_then_browse() {
     let menu_open = |app: &SolveApp| app.viewport.context_menu.is_some() && app.menu.target == Target::InsertDesign;
 
     // Alone: the picker, as before.
-    h.step(&json!({"choose_file": "none.solidcraft"})).unwrap();
+    h.step(&json!({"choose_file": "none.orbe"})).unwrap();
     h.app.start("component.insert_design");
     assert!(!menu_open(&h.app));
     h.frames(3);
@@ -2928,8 +2928,8 @@ fn insert_design_offers_the_other_open_designs_then_browse() {
     context_menu::close(&mut h.app);
 
     let dir = h.dir.clone();
-    crate::documents::open_tab(&mut h.app, open(&dir, "bracket.solidcraft", 10.0)).unwrap();
-    crate::documents::open_tab(&mut h.app, open(&dir, "plate.solidcraft", 20.0)).unwrap();
+    crate::documents::open_tab(&mut h.app, open(&dir, "bracket.orbe", 10.0)).unwrap();
+    crate::documents::open_tab(&mut h.app, open(&dir, "plate.orbe", 20.0)).unwrap();
     h.app.run("solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [40, 0, 0]})).unwrap();
     crate::documents::open_tab(&mut h.app, Session::default()).unwrap();
     h.app.run("solid.box", json!({"length": 5, "width": 5, "height": 5})).unwrap();
@@ -2946,7 +2946,7 @@ fn insert_design_offers_the_other_open_designs_then_browse() {
         rows,
         [
             ("Open designs", "", false),
-            (names[0].as_str(), "bracket.solidcraft", true),
+            (names[0].as_str(), "bracket.orbe", true),
             (names[1].as_str(), "Unsaved changes", true),
             (names[2].as_str(), "Not saved yet", false),
             ("", "", false),
@@ -2959,11 +2959,11 @@ fn insert_design_offers_the_other_open_designs_then_browse() {
     act(&mut h.app, &Target::InsertDesign, &names[0]);
     assert!(h.app.file_load.busy(), "the design is read off the window thread");
     h.settle();
-    assert_eq!(linked(&h.app, "bracket.solidcraft"), 1);
+    assert_eq!(linked(&h.app, "bracket.orbe"), 1);
     assert!(h.app.status.as_ref().is_none_or(|(s, _, _)| !s.contains("unsaved")), "{:?}", h.app.status);
     act(&mut h.app, &Target::InsertDesign, &names[1]);
     h.settle();
-    assert_eq!(linked(&h.app, "plate.solidcraft"), 1);
+    assert_eq!(linked(&h.app, "plate.orbe"), 1);
     assert!(
         h.app.status.as_ref().is_some_and(|(s, _, error)| !*error && s.contains("unsaved changes") && s.contains("Update Links")),
         "{:?}",
@@ -2971,21 +2971,21 @@ fn insert_design_offers_the_other_open_designs_then_browse() {
     );
 
     // Browse…: the picker, for any file on disk.
-    h.step(&json!({"choose_file": "bracket.solidcraft"})).unwrap();
+    h.step(&json!({"choose_file": "bracket.orbe"})).unwrap();
     act(&mut h.app, &Target::InsertDesign, "Browse…");
     h.frames(3);
     h.settle();
-    assert_eq!(linked(&h.app, "bracket.solidcraft"), 2);
+    assert_eq!(linked(&h.app, "bracket.orbe"), 2);
 
     // The preference off: straight to the picker.
     h.app.preferences.insert_lists_open_designs = false;
     context_menu::close(&mut h.app);
-    h.step(&json!({"choose_file": "plate.solidcraft"})).unwrap();
+    h.step(&json!({"choose_file": "plate.orbe"})).unwrap();
     h.app.start("component.insert_design");
     assert!(!menu_open(&h.app));
     h.frames(3);
     h.settle();
-    assert_eq!(linked(&h.app, "plate.solidcraft"), 2);
+    assert_eq!(linked(&h.app, "plate.orbe"), 2);
 }
 
 /// `ui.menu` opens a menu only on something the design has, as a right-click can (#10745).
@@ -3084,7 +3084,7 @@ fn the_history_bar_feature_menu_is_reported_and_picked() {
     assert!(!h.app.session.doc.feature(id).unwrap().suppressed);
     h.call("ui.menu", json!({"x": 400, "y": 900, "target": {"type": "timeline", "feature": id}}));
     assert_eq!(h.call("ui.menuPick", json!({"item": "Find in Browser"}))["ok"], true);
-    assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Body { name: "Blk".into() }]);
+    assert_eq!(h.app.session.selection, vec![orbe_engine::Sel::Body { name: "Blk".into() }]);
 
     // After the history marker, Delete and the delete of everything after the marker are two
     // items with their own ids, so each can be picked.
@@ -3114,7 +3114,7 @@ fn control_polygon_menu_makes_the_spline_sides_pickable() {
     let sketch = h.app.run("sketch.create", json!({"plane":"XY"})).unwrap()["sketch"].as_u64().unwrap();
     let spline =
         h.app.run("sketch.spline.control_point", json!({"points":[[0,0],[0,60],[80,60],[80,0]]})).unwrap()["curves"][0].as_str().unwrap().to_owned();
-    h.app.session.selection = vec![solidcraft_engine::Sel::SketchCurve { id: spline.clone(), sketch: None }];
+    h.app.session.selection = vec![orbe_engine::Sel::SketchCurve { id: spline.clone(), sketch: None }];
     let item = context_menu::items(&h.app, &Target::Viewport)
         .into_iter()
         .find(|item| item.id == "sketch.spline.control_polygon")
@@ -3138,7 +3138,7 @@ fn control_polygon_menu_makes_the_spline_sides_pickable() {
     h.frames(3);
     h.step(&json!({"click":{"sketch":[25,60]}})).unwrap();
     assert!(
-        h.app.session.selection.iter().any(|item| matches!(item, solidcraft_engine::Sel::SketchCurve { id, .. } if id == &side)),
+        h.app.session.selection.iter().any(|item| matches!(item, orbe_engine::Sel::SketchCurve { id, .. } if id == &side)),
         "{:?}",
         h.app.session.selection
     );
@@ -3164,7 +3164,7 @@ fn drawn_control_polygon_uses_the_palette_checkbox() {
         let guides: Vec<_> = (0..sk.curves.len()).filter(|&index| sk.is_control_polygon_segment(index)).collect();
         assert_eq!(guides.len(), 3);
         assert_eq!(!sk.view.hide_control_polygons, shown);
-        assert!(guides.iter().all(|&index| solidcraft_engine::view::sketch_curve_visible(sk, index) == shown));
+        assert!(guides.iter().all(|&index| orbe_engine::view::sketch_curve_visible(sk, index) == shown));
     };
     check(&h, true);
     h.step(&json!({"click":{"handle":"sketch_palette:options_fold"}})).unwrap();
@@ -3193,7 +3193,7 @@ fn a_menu_taller_than_the_window_scrolls_its_last_rows_into_view() {
             .unwrap()
             .to_owned();
         h.app.run("sketch.spline.handles", json!({"curve": curve})).unwrap();
-        h.app.session.selection = vec![solidcraft_engine::Sel::SketchCurve { id: curve.clone(), sketch: None }];
+        h.app.session.selection = vec![orbe_engine::Sel::SketchCurve { id: curve.clone(), sketch: None }];
         h.call("ui.view", json!({"view": "top"}));
         h.call("ui.view", json!({"view": "fit"}));
         h.frames(3);
@@ -3325,15 +3325,15 @@ fn a_whole_body_selection_holds_every_shown_body_and_ctrl_click_takes_one_out() 
     // A right-click on a body the scope covers keeps the selection for the menu.
     assert!(crate::selection::holds_body(&app.session, "Spare"), "Select All holds every shown body");
     // Ctrl+click on one of them leaves the others selected.
-    crate::viewport::select(&mut app, Some(solidcraft_engine::Sel::Body { name: "Spare".into() }), true, true);
-    let others: Vec<solidcraft_engine::Sel> = app
+    crate::viewport::select(&mut app, Some(orbe_engine::Sel::Body { name: "Spare".into() }), true, true);
+    let others: Vec<orbe_engine::Sel> = app
         .session
         .world_state()
         .unwrap()
         .bodies
         .iter()
         .filter(|b| b.name != "Spare")
-        .map(|b| solidcraft_engine::Sel::Body { name: b.name.clone() })
+        .map(|b| orbe_engine::Sel::Body { name: b.name.clone() })
         .collect();
     assert_eq!(app.session.selection, others);
     assert!(!app.session.selection_all_bodies);

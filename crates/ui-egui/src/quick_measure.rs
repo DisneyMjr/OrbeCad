@@ -9,7 +9,7 @@
 
 use crate::ui_kit::BackingTooltipExt as _;
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
+use orbe_engine::Sel;
 
 use crate::SolveApp;
 
@@ -104,7 +104,7 @@ fn start(app: &SolveApp, selection: &[Sel]) -> Option<std::sync::mpsc::Receiver<
 
 /// One or two items as the Measure tool measures them; more, their count and total length (edges
 /// and sketch curves) or area (faces and sketch regions). `None`: nothing to show.
-fn measure(session: &solidcraft_engine::Session, selection: &[Sel]) -> Option<Value> {
+fn measure(session: &orbe_engine::Session, selection: &[Sel]) -> Option<Value> {
     if selection.len() <= 2 {
         let r = session.measure_items(selection);
         return r.get("error").is_none().then_some(r);
@@ -136,7 +136,7 @@ pub(crate) fn item_lines(app: &SolveApp, it: &Value) -> Vec<String> {
 
 /// Measure can add a second unit to each dimensional item value.
 pub(crate) fn item_lines_with_units(app: &SolveApp, it: &Value, dual: bool) -> Vec<String> {
-    let tr = solidcraft_ui_text::tr;
+    let tr = orbe_ui_text::tr;
     let mm = |v: &Value| v.as_f64().map(|x| crate::prefs::show_measure(app, x, 1, dual)).unwrap_or_default();
     let component = |v: &Value| v.as_f64().map(|x| crate::prefs::show_mm(app, x, 1)).unwrap_or_default();
     let mut lines: Vec<String> = Vec::new();
@@ -147,7 +147,7 @@ pub(crate) fn item_lines_with_units(app: &SolveApp, it: &Value, dual: bool) -> V
             lines.push(format!("{}  {}", tr("Circumference"), mm(&it["circumference"])));
         } else if let Some(a) = it["angle_deg"].as_f64() {
             lines.push(format!("{}  {}", tr("Arc length"), mm(&it["arc_length"])));
-            lines.push(format!("{}  {a:.2}°", solidcraft_ui_text::tr_label("Angle")));
+            lines.push(format!("{}  {a:.2}°", orbe_ui_text::tr_label("Angle")));
         }
     }
     if let Some(sl) = it.get("slot") {
@@ -197,8 +197,8 @@ pub(crate) fn centre_distance_label(r: &Value) -> &'static str {
     let is_circle = |item: &Value| item.get("round").and_then(Value::as_str) == Some("circle");
     let is_line = |item: &Value| matches!(item.get("type").and_then(Value::as_str), Some("edge" | "sketch_curve")) && item.get("round").is_none();
     match r["items"].as_array().map(Vec::as_slice) {
-        Some([a, b]) if (is_circle(a) && is_line(b)) || (is_circle(b) && is_line(a)) => solidcraft_ui_text::tr("measure.line_to_centre"),
-        _ => solidcraft_ui_text::tr("Centre to centre"),
+        Some([a, b]) if (is_circle(a) && is_line(b)) || (is_circle(b) && is_line(a)) => orbe_ui_text::tr("measure.line_to_centre"),
+        _ => orbe_ui_text::tr("Centre to centre"),
     }
 }
 
@@ -211,8 +211,8 @@ fn lines(app: &SolveApp, r: &Value) -> Vec<(String, String)> {
     if let Some(n) = r["count"].as_u64() {
         let n = n.to_string();
         return match (r["total_length_mm"].as_f64(), r["total_area_mm2"].as_f64()) {
-            (Some(l), _) => vec![(solidcraft_ui_text::format("measure.quick_edges", &[("count", &n)]), crate::prefs::show_mm(app, l, 1))],
-            (_, Some(a)) => vec![(solidcraft_ui_text::format("measure.quick_faces", &[("count", &n)]), crate::prefs::show_mm(app, a, 2))],
+            (Some(l), _) => vec![(orbe_ui_text::format("measure.quick_edges", &[("count", &n)]), crate::prefs::show_mm(app, l, 1))],
+            (_, Some(a)) => vec![(orbe_ui_text::format("measure.quick_faces", &[("count", &n)]), crate::prefs::show_mm(app, a, 2))],
             _ => Vec::new(),
         };
     }
@@ -225,10 +225,10 @@ fn lines(app: &SolveApp, r: &Value) -> Vec<(String, String)> {
         rows.push((centre_distance_label(r).to_string(), crate::prefs::show_mm(app, d, 1)));
     }
     if let Some(d) = r["distance_mm"].as_f64() {
-        rows.push((solidcraft_ui_text::tr_label("Distance").to_string(), crate::prefs::show_mm(app, d, 1)));
+        rows.push((orbe_ui_text::tr_label("Distance").to_string(), crate::prefs::show_mm(app, d, 1)));
     }
     if let Some(a) = r["angle_deg"].as_f64() {
-        rows.push((solidcraft_ui_text::tr_label("Angle").to_string(), format!("{a:.2}°")));
+        rows.push((orbe_ui_text::tr_label("Angle").to_string(), format!("{a:.2}°")));
     }
     rows
 }
@@ -241,7 +241,7 @@ pub(crate) fn show(app: &mut SolveApp, ui: &egui::Ui, view: egui::Rect, taken: &
     if rows.is_empty() || !view.is_finite() || !view.is_positive() {
         return None;
     }
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let painter = ui.painter().clone();
     let font = egui::FontId::proportional(t.font_label);
     let pad = egui::vec2(t.space_8, t.space_4);
@@ -271,7 +271,7 @@ pub(crate) fn show(app: &mut SolveApp, ui: &egui::Ui, view: egui::Rect, taken: &
     }
     let response = ui
         .interact(r, egui::Id::unique("sc_quick_measure"), egui::Sense::click())
-        .backing_on_hover_text(solidcraft_ui_text::tr("measure.quick_copy"));
+        .backing_on_hover_text(orbe_ui_text::tr("measure.quick_copy"));
     crate::scenario::publish_rect("measure:quick", r);
     painter.rect_filled(r, t.radius_sm, if response.hovered() { t.hover } else { t.overlay });
     painter.rect_stroke(r, t.radius_sm, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
@@ -287,7 +287,7 @@ pub(crate) fn show(app: &mut SolveApp, ui: &egui::Ui, view: egui::Rect, taken: &
             .collect::<Vec<_>>()
             .join("\n");
         ui.ctx().copy_text(text);
-        app.set_status(solidcraft_ui_text::tr("measure.quick_copied"), false);
+        app.set_status(orbe_ui_text::tr("measure.quick_copied"), false);
     }
     Some(r)
 }

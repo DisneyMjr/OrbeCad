@@ -22,7 +22,7 @@ pub(crate) fn option_items(app: &SolveApp) -> Vec<crate::ui_kit::Item> {
     use crate::prefs::Timeline2dUnsuppressMode::{RestoreState, UnsuppressAll};
     use crate::ui_kit::Item;
     let p = &app.preferences;
-    let tr = solidcraft_ui_text::tr;
+    let tr = orbe_ui_text::tr;
     let mode = |mode: crate::prefs::Timeline2dUnsuppressMode, key: &str| {
         let item = Item::action("ui.timeline2dUnsuppress", tr(key), "suppress").with(json!({ "mode": mode }));
         if p.timeline_2d_unsuppress_mode == mode { item.key("current") } else { item }
@@ -74,13 +74,13 @@ mod tests {
         crate::i18n::install();
         let feats = [(3, "Boss", "Base"), (5, "Rib", "Base")];
         let en = {
-            let _en = solidcraft_ui_text::scope("en");
+            let _en = orbe_ui_text::scope("en");
             state::Timeline2DState::format_group_tooltip("Ribs", &feats, false)
         };
         assert!(en.starts_with("Ribs (2)\nSteps 03–05 • Rolled back (inactive)"), "{en}");
         assert!(en.contains("Features in this group:") && en.contains("[05] Rib (Base)") && en.ends_with("group options."), "{en}");
         let de = {
-            let _de = solidcraft_ui_text::scope("de");
+            let _de = orbe_ui_text::scope("de");
             state::Timeline2DState::format_group_tooltip("Ribs", &feats[..1], true)
         };
         assert!(de.starts_with("Ribs (1)\nSchritt 03 • Aktiv"), "{de}");
@@ -111,7 +111,7 @@ mod tests {
     /// selection made elsewhere shows in the 2D Timeline.
     #[test]
     fn test_chip_click_selects_the_feature_in_the_session() {
-        use solidcraft_engine::Sel;
+        use orbe_engine::Sel;
         let mut h = Harness::new();
         h.app.preferences.timeline_2d = true;
         h.call("ui.resize", json!({"width": 1400, "height": 900}));
@@ -141,7 +141,7 @@ mod tests {
     /// the ordinary selection alone, as in the 1D timeline.
     #[test]
     fn test_chip_click_picks_the_feature_into_an_open_dialog() {
-        use solidcraft_engine::Sel;
+        use orbe_engine::Sel;
         let mut h = Harness::new();
         h.app.preferences.timeline_2d = true;
         h.call("ui.resize", json!({"width": 1400, "height": 900}));
@@ -171,7 +171,7 @@ mod tests {
     fn grid_height(h: &Harness) -> f32 {
         let frame = h.app.universal_panel_frame().unwrap();
         let body = frame.layout.sections.iter().find(|s| s.instance.0 == "timeline-2d").and_then(|s| s.body).unwrap();
-        body.size.height - 2.0 * solidcraft_theme::Tokens::get().space_2
+        body.size.height - 2.0 * orbe_theme::Tokens::get().space_2
     }
 
     /// Drags the 2D Timeline panel's top edge by `dy` points (negative is up, taller).
@@ -203,7 +203,7 @@ mod tests {
     #[test]
     fn test_floating_the_2d_timeline_leaves_it_where_it_was() {
         use crate::panel_runtime::{HostControlTarget, HostSharedAction};
-        use solidcraft_engine::panels::{InstanceId, SectionLocation, Zone};
+        use orbe_engine::panels::{InstanceId, SectionLocation, Zone};
         let mut h = Harness::new();
         h.app.home.open = false;
         h.app.preferences.timeline_2d = true;
@@ -217,7 +217,7 @@ mod tests {
         let section = layout.containing(&instance).unwrap();
         assert!(matches!(section.location, SectionLocation::Floating { .. }), "{:?}", section.location);
         let floated = panel_rect(&h, "timeline-2d").unwrap();
-        let step = solidcraft_theme::Tokens::get().space_24;
+        let step = orbe_theme::Tokens::get().space_24;
         assert_eq!((floated.left(), floated.top()), (docked.left() + step, docked.top() - step));
         assert_eq!(floated.height(), docked.height());
     }
@@ -269,7 +269,7 @@ mod tests {
     /// design as it was.
     #[test]
     fn a_checked_corridor_narrows_to_the_moves_that_work() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         s.execute("solid.box", &json!({"length": 5, "width": 5, "height": 5, "corner": [30, 0, 0]})).unwrap();
         s.execute("solid.fillet", &json!({"edges": [[5, 0, 10]], "radius": 1})).unwrap();
@@ -295,7 +295,7 @@ mod tests {
     #[test]
     fn test_the_collapsed_floating_2d_timeline_keeps_its_bottom_edge() {
         use crate::panel_runtime::{HostControlTarget, HostPointerTarget, HostSharedAction};
-        use solidcraft_engine::panels::{InstanceId, Zone};
+        use orbe_engine::panels::{InstanceId, Zone};
         let mut h = Harness::new();
         h.app.home.open = false;
         h.app.preferences.timeline_2d = true;
@@ -322,7 +322,7 @@ mod tests {
     #[test]
     fn test_the_2d_timeline_menu_offers_no_join() {
         use crate::panel_runtime::{HostControlTarget, HostPointerTarget, HostSharedAction};
-        use solidcraft_engine::panels::{InstanceId, Zone};
+        use orbe_engine::panels::{InstanceId, Zone};
         let mut h = Harness::new();
         h.app.home.open = false;
         h.app.preferences.timeline_2d = true;
@@ -376,7 +376,7 @@ mod tests {
     /// turned on, in History's place.
     #[test]
     fn test_a_layout_saved_without_the_2d_panel_gains_it() {
-        use solidcraft_engine::panels::{InstanceId, LayoutAction, Mutation};
+        use orbe_engine::panels::{InstanceId, LayoutAction, Mutation};
         let mut h = Harness::new();
         h.app.home.open = false;
         h.call("ui.resize", json!({"width": 1400, "height": 900}));
@@ -920,7 +920,7 @@ mod tests {
         // 2. The options are behind the 2D Timeline's settings button: each item flips its option.
         use crate::context_menu::{Target, items, run_item};
         use crate::panel_runtime::{HostControlTarget, HostPointerTarget};
-        use solidcraft_engine::panels::{ControlId, InstanceId};
+        use orbe_engine::panels::{ControlId, InstanceId};
         h.app.home.open = false;
         h.frames(3);
         let button = |instance: &str, action: &str| {
@@ -1020,7 +1020,7 @@ mod tests {
         let j = &visual_joints[0];
         assert_eq!(j.name, "Hinge");
         assert_eq!(j.step_label, "J01");
-        assert_eq!(j.kind, solidcraft_engine::doc::joints::JointKind::Revolute);
+        assert_eq!(j.kind, orbe_engine::doc::joints::JointKind::Revolute);
 
         // 3. Render in split view (both open)
         h.frames(3);

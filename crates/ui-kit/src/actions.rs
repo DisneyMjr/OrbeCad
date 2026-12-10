@@ -3,7 +3,7 @@ use super::metrics::*;
 use crate::BackingTooltipExt as _;
 use crate::type_face::RichTextExt as _;
 use egui::{Response, RichText, Ui, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Action {
@@ -85,11 +85,11 @@ fn button_appearance(ui: &Ui, response: Option<&Response>, tone: ButtonTone) -> 
         }
         if matches!(tone, ButtonTone::Ghost) && (hovered || pressed || focused) {
             ink = if pressed { t.form_primary.lerp_to_gamma(t.form_ink, 0.24) } else { t.form_primary };
-        } else if solidcraft_theme::contrast_ratio(ink, fill) < 4.5 {
+        } else if orbe_theme::contrast_ratio(ink, fill) < 4.5 {
             // Custom themes can use a light accent with light on-accent text. Select a readable
             // foreground from that same theme for each interaction shade.
             ink = [t.form_ink, t.on_accent, t.tab_on_fill_dark].into_iter().fold(ink, |best, candidate| {
-                if solidcraft_theme::contrast_ratio(candidate, fill) > solidcraft_theme::contrast_ratio(best, fill) { candidate } else { best }
+                if orbe_theme::contrast_ratio(candidate, fill) > orbe_theme::contrast_ratio(best, fill) { candidate } else { best }
             });
         }
     }
@@ -209,9 +209,9 @@ fn icon_button_presentation(
             t.form_dim
         }),
     );
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), solidcraft_ui_text::tr_label(label)));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), orbe_ui_text::tr_label(label)));
     pointer_on_hover(ui, &response);
-    response.backing_on_hover_text(solidcraft_ui_text::tr_label(label))
+    response.backing_on_hover_text(orbe_ui_text::tr_label(label))
 }
 
 /// Plain secondary text action, sharing the kit's normal hit height and typography.
@@ -221,7 +221,7 @@ pub fn text_button(ui: &mut Ui, label: &str, enabled: bool) -> Response {
         enabled,
         egui::Button::new(RichText::new(label).size(t.font_label).color(t.form_ink)).frame(false).min_size(vec2(0.0, t.control_height)),
     );
-    solidcraft_ui_registry::publish_target(&format!("dialog:action:{label}"), response.rect);
+    orbe_ui_registry::publish_target(&format!("dialog:action:{label}"), response.rect);
     response
 }
 
@@ -255,7 +255,7 @@ pub(super) fn first_letter_action(ctx: &egui::Context, candidates: &[(Action, &s
                     return None;
                 };
                 let mut matches = candidates.iter().filter(|(_, label, _)| {
-                    solidcraft_ui_text::tr_label(label).trim().chars().next().is_some_and(|first| first.to_lowercase().eq(ch.to_lowercase()))
+                    orbe_ui_text::tr_label(label).trim().chars().next().is_some_and(|first| first.to_lowercase().eq(ch.to_lowercase()))
                 });
                 let (action, live) = match (matches.next(), matches.next()) {
                     (Some((action, _, live)), None) => (*action, *live),
@@ -314,7 +314,7 @@ pub(super) fn stacked_footer_height(ui: &Ui, ok: &str, cancel: &str, apply: Opti
     let normal_width = labels
         .map(|(label, action)| {
             let (padding, min_width) = action_button_space(action == Action::Ok, &t);
-            let size = ui.painter().layout_no_wrap(solidcraft_ui_text::tr_label(label).to_owned(), font(action), t.form_ink).size();
+            let size = ui.painter().layout_no_wrap(orbe_ui_text::tr_label(label).to_owned(), font(action), t.form_ink).size();
             (size.x.ceil() + padding * 2.0).max(min_width)
         })
         .sum::<f32>()
@@ -326,7 +326,7 @@ pub(super) fn stacked_footer_height(ui: &Ui, ok: &str, cancel: &str, apply: Opti
         .map(|(label, action)| {
             let (padding, _) = action_button_space(action == Action::Ok, &t);
             let wrap_at = width - padding.min(width / 8.0).floor() * 2.0;
-            let size = ui.painter().layout(solidcraft_ui_text::tr_label(label).to_owned(), font(action), t.form_ink, wrap_at).size();
+            let size = ui.painter().layout(orbe_ui_text::tr_label(label).to_owned(), font(action), t.form_ink, wrap_at).size();
             size.y.ceil().max(t.form_button_height).max(ui.spacing().interact_size.y)
         })
         .sum::<f32>();
@@ -367,17 +367,17 @@ pub(super) fn draw_footer(
         t.dialog_footer,
     );
     t.secondary_hline(ui.painter(), band.x_range(), band.top(), t.dialog_rule);
-    solidcraft_ui_registry::publish_rect("dialog:footer", band);
-    solidcraft_ui_registry::publish_count("dialog:ok:enabled", f64::from(ok_enabled && ui.is_enabled()));
+    orbe_ui_registry::publish_rect("dialog:footer", band);
+    orbe_ui_registry::publish_count("dialog:ok:enabled", f64::from(ok_enabled && ui.is_enabled()));
     let stacked = stacked_height.is_some();
     let inset = if stacked { t.space_12.min(band.width() / 2.0) } else { t.space_12 };
     let inner = band.shrink2(vec2(inset, t.space_10));
-    solidcraft_ui_registry::publish_rect("dialog:footer:actions", inner);
+    orbe_ui_registry::publish_rect("dialog:footer:actions", inner);
     let mut action = if ui.is_enabled() { keyboard(ui.ctx(), ok_enabled) } else { Action::None };
     let look = ActionLook::new(ok_enabled, !nothing_to_apply, selected, danger);
     if apply_label.is_some() {
         let live = if confirm { !nothing_to_apply } else { look.live(Action::Apply) };
-        solidcraft_ui_registry::publish_count("dialog:apply:enabled", f64::from(live && ui.is_enabled()));
+        orbe_ui_registry::publish_count("dialog:apply:enabled", f64::from(live && ui.is_enabled()));
     }
     let mut actions_left = inner.right();
     let layout = if stacked { egui::Layout::top_down(egui::Align::Max) } else { egui::Layout::right_to_left(egui::Align::Center) };
@@ -414,7 +414,7 @@ pub(super) fn draw_footer(
             };
             // A confirmation's third choice (Don't Save, Keep) never waited for OK's inputs.
             let response = ui.add_enabled(!nothing_to_apply, |ui: &mut Ui| {
-                let mut button = styled_button(ui, solidcraft_ui_text::tr_label(label).into(), tone)
+                let mut button = styled_button(ui, orbe_ui_text::tr_label(label).into(), tone)
                     .frame(secondary_left)
                     .selected(marked)
                     .min_size(vec2(0.0, t.form_button_height));
@@ -425,8 +425,8 @@ pub(super) fn draw_footer(
                 ui.add(button)
             });
             pointer_on_hover(ui, &response);
-            solidcraft_ui_registry::publish_target("dialog:apply", response.rect);
-            solidcraft_ui_registry::publish_handle(&format!("dialog:{label}"), response.rect.center());
+            orbe_ui_registry::publish_target("dialog:apply", response.rect);
+            orbe_ui_registry::publish_handle(&format!("dialog:{label}"), response.rect.center());
             if response.clicked() {
                 action = Action::Apply;
             }
@@ -480,7 +480,7 @@ fn action_button(ui: &mut Ui, label: &str, kind: Action, look: &ActionLook, padd
     let primary = look.primary(kind);
     let live = look.live(kind);
     ui.spacing_mut().button_padding = vec2(padding, 0.0);
-    let text = RichText::new(solidcraft_ui_text::tr_label(label)).size(t.font_label);
+    let text = RichText::new(orbe_ui_text::tr_label(label)).size(t.font_label);
     let tone = if primary && ok_enabled {
         if look.danger { ButtonTone::Danger } else { ButtonTone::Primary }
     } else if marked {
@@ -504,8 +504,8 @@ fn action_button(ui: &mut Ui, label: &str, kind: Action, look: &ActionLook, padd
         Action::Apply => "dialog:apply",
         _ => "dialog:cancel",
     };
-    solidcraft_ui_registry::publish_target(key, response.rect);
-    solidcraft_ui_registry::publish_handle(&format!("dialog:{label}"), response.rect.center());
+    orbe_ui_registry::publish_target(key, response.rect);
+    orbe_ui_registry::publish_handle(&format!("dialog:{label}"), response.rect.center());
     response
 }
 
@@ -556,7 +556,7 @@ impl<'a> HeaderActions<'a> {
             if label.is_empty() {
                 continue;
             }
-            let text = ui.painter().layout_no_wrap(solidcraft_ui_text::tr_label(label).to_owned(), crate::type_face::bold(t.font_label), t.form_ink);
+            let text = ui.painter().layout_no_wrap(orbe_ui_text::tr_label(label).to_owned(), crate::type_face::bold(t.font_label), t.form_ink);
             let width = (text.size().x.ceil() + t.space_8 * 2.0).min((x - band.left()).max(0.0));
             let rect = egui::Rect::from_min_max(
                 egui::pos2(x - width, band.center().y - t.form_button_height / 2.0),
@@ -580,7 +580,7 @@ impl<'a> HeaderActions<'a> {
     /// Draws the buttons; returns what was clicked, or what Enter and Esc ask for.
     pub fn show(&self, ui: &mut Ui, ok_enabled: bool) -> Action {
         let ok_enabled = ok_enabled && self.rect(Action::Ok).is_some();
-        solidcraft_ui_registry::publish_count("dialog:ok:enabled", f64::from(ok_enabled && ui.is_enabled()));
+        orbe_ui_registry::publish_count("dialog:ok:enabled", f64::from(ok_enabled && ui.is_enabled()));
         let mut action = if ui.is_enabled() { keyboard(ui.ctx(), ok_enabled) } else { Action::None };
         let look = ActionLook::new(ok_enabled, true, None, false);
         let padding = Tokens::get().space_8;
@@ -595,7 +595,7 @@ impl<'a> HeaderActions<'a> {
             }
         }
         if let Some(all) = self.slots.iter().map(|(_, _, rect)| *rect).reduce(|a, b| a.union(b)) {
-            solidcraft_ui_registry::publish_rect("dialog:header:actions", all);
+            orbe_ui_registry::publish_rect("dialog:header:actions", all);
         }
         action
     }
@@ -648,7 +648,7 @@ fn button_row_surface<const N: usize>(ui: &mut Ui, key: &str, states: [bool; N],
                     t.control_border_stroke(if rule { t.control_border } else { t.border }),
                     egui::StrokeKind::Inside,
                 );
-                let label = solidcraft_ui_text::tr_label(button.label);
+                let label = orbe_ui_text::tr_label(button.label);
                 let galley = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(t.font_label), ink);
                 let icon_width = if button.icon.is_some() { t.sketch_footer_icon_size + t.space_4 } else { 0.0 };
                 let left = rect.center().x - (galley.size().x + icon_width) / 2.0;
@@ -668,7 +668,7 @@ fn button_row_surface<const N: usize>(ui: &mut Ui, key: &str, states: [bool; N],
                 response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), on, label));
                 t.button_bevel(ui, &response, on);
                 pointer_on_hover(ui, &response);
-                solidcraft_ui_registry::publish_target(&format!("{key}:{}", button.key), rect);
+                orbe_ui_registry::publish_target(&format!("{key}:{}", button.key), rect);
                 if let Some(value) = clicked.get_mut(index) {
                     *value = response.backing_on_hover_text(label).clicked();
                 }
@@ -751,16 +751,16 @@ pub fn button(ui: &mut Ui, label: impl Into<egui::WidgetText>, options: Button) 
     }
     let response = match options {
         Button::Enabled(enabled) if super::settings_page_active(ui) => {
-            ui.add_enabled(enabled, button_widget(solidcraft_ui_text::tr_label(&key).into(), options))
+            ui.add_enabled(enabled, button_widget(orbe_ui_text::tr_label(&key).into(), options))
         }
-        Button::Enabled(enabled) => ui.add_enabled_ui(enabled, |ui| ui.add(button_widget(solidcraft_ui_text::tr_label(&key).into(), options))).inner,
+        Button::Enabled(enabled) => ui.add_enabled_ui(enabled, |ui| ui.add(button_widget(orbe_ui_text::tr_label(&key).into(), options))).inner,
         _ => ui.add(button_widget(label, options)),
     };
     if !matches!(options, Button::Ghost) {
         Tokens::get().button_bevel(ui, &response, matches!(options, Button::SmallSelected));
     }
     pointer_on_hover(ui, &response);
-    let key = if matches!(options, Button::Enabled(_)) { solidcraft_ui_text::tr_label(&key) } else { &key };
+    let key = if matches!(options, Button::Enabled(_)) { orbe_ui_text::tr_label(&key) } else { &key };
     publish_button(ui, &response, key);
     response
 }
@@ -777,7 +777,7 @@ pub fn button_at(ui: &mut Ui, id: &str, rect: egui::Rect, label: impl Into<egui:
                 super::scope(ui, |ui| {
                     let draw = |ui: &mut Ui, label| ui.add_sized(rect.size(), button_widget(label, options));
                     match options {
-                        Button::Enabled(enabled) => ui.add_enabled_ui(enabled, |ui| draw(ui, solidcraft_ui_text::tr_label(&key).into())).inner,
+                        Button::Enabled(enabled) => ui.add_enabled_ui(enabled, |ui| draw(ui, orbe_ui_text::tr_label(&key).into())).inner,
                         _ => draw(ui, label),
                     }
                 })
@@ -794,8 +794,8 @@ pub fn button_at(ui: &mut Ui, id: &str, rect: egui::Rect, label: impl Into<egui:
 
 /// Accent action outside the footer, using the same shared button component.
 pub fn primary_button(ui: &mut Ui, label: &str) -> Response {
-    let response = button(ui, solidcraft_ui_text::tr_label(label), Button::Primary);
-    solidcraft_ui_registry::publish_target(&format!("dialog:button:{label}"), response.rect);
+    let response = button(ui, orbe_ui_text::tr_label(label), Button::Primary);
+    orbe_ui_registry::publish_target(&format!("dialog:button:{label}"), response.rect);
     response
 }
 
@@ -803,7 +803,7 @@ pub fn primary_button(ui: &mut Ui, label: &str) -> Response {
 /// `form_primary, on_accent, form_button_height, font_label, control_radius, space_6/10`.
 pub fn wide_primary_button(ui: &mut Ui, label: &str) -> Response {
     let t = Tokens::get();
-    let text = RichText::new(solidcraft_ui_text::tr_label(label)).size(t.font_label);
+    let text = RichText::new(orbe_ui_text::tr_label(label)).size(t.font_label);
     let response = egui::Frame::NONE
         .inner_margin(egui::Margin::symmetric(t.space_10 as i8, t.space_6 as i8))
         .show(ui, |ui| {
@@ -823,13 +823,13 @@ mod tests;
 // Additional identities must never replace an existing field handle in compound rows.
 fn publish_button(ui: &Ui, response: &Response, label: &str) {
     let key = format!("dialog:button:{}:{label}", super::layout::label(ui));
-    solidcraft_ui_registry::publish_target(&key, response.rect);
+    orbe_ui_registry::publish_target(&key, response.rect);
 }
 
 /// Nested action menu in a dense table. Tokens: scope control/font tokens.
 pub fn action_menu<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<Option<R>> {
-    let response = super::Menu::button(ui, solidcraft_ui_text::tr_label(label), |ui| super::scope(ui, add));
-    solidcraft_ui_registry::publish_target(&format!("dialog:menu:{label}"), response.response.rect);
+    let response = super::Menu::button(ui, orbe_ui_text::tr_label(label), |ui| super::scope(ui, add));
+    orbe_ui_registry::publish_target(&format!("dialog:menu:{label}"), response.response.rect);
     response
 }
 
@@ -885,7 +885,7 @@ fn compact_button_presentation(ui: &mut Ui, glyph: &str, tooltip: &str, enabled:
             }
             response.widget_info(|| {
                 if toggle {
-                    egui::WidgetInfo::selected(egui::Role::CheckBox, ui.is_enabled(), selected, solidcraft_ui_text::tr_label(tooltip))
+                    egui::WidgetInfo::selected(egui::Role::CheckBox, ui.is_enabled(), selected, orbe_ui_text::tr_label(tooltip))
                 } else {
                     egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), glyph)
                 }
@@ -895,12 +895,12 @@ fn compact_button_presentation(ui: &mut Ui, glyph: &str, tooltip: &str, enabled:
         .inner;
     publish_button(ui, &response, glyph);
     pointer_on_hover(ui, &response);
-    response.backing_on_hover_text(solidcraft_ui_text::tr_label(tooltip))
+    response.backing_on_hover_text(orbe_ui_text::tr_label(tooltip))
 }
 
 /// Secondary action with an existing icon, optionally using the danger ink. Keeps button handles.
 pub fn icon_label_button(ui: &mut Ui, label: &str, icon: &str, enabled: bool, danger: bool) -> Response {
-    icon_label_presentation(ui, solidcraft_ui_text::tr_label(label), Some(icon), enabled, false, danger, false)
+    icon_label_presentation(ui, orbe_ui_text::tr_label(label), Some(icon), enabled, false, danger, false)
 }
 
 /// Icon-only action with an accessible name and tooltip, using the shared action
@@ -938,7 +938,7 @@ pub fn compact_icon_label_button(ui: &mut Ui, label: &str, icon: &str, enabled: 
 /// A name chip and quiet actions in a selection card. Feature code supplies command data only.
 pub fn selection_actions(ui: &mut Ui, name: &str, actions: &[super::StageAction<'_>]) -> Option<usize> {
     let t = Tokens::get();
-    let accent = solidcraft_theme::TabAccent::current(ui.ctx());
+    let accent = orbe_theme::TabAccent::current(ui.ctx());
     ui.spacing_mut().interact_size.y = t.control_height - t.space_2;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = t.space_2;
@@ -947,7 +947,7 @@ pub fn selection_actions(ui: &mut Ui, name: &str, actions: &[super::StageAction<
         let (rect, name_response) = ui.allocate_exact_size(vec2(width, t.control_height - t.space_2), egui::Sense::click());
         name_response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), name));
         super::text::paint_text(ui, rect.shrink2(vec2(t.space_6, 0.0)), name, font, accent.ink, false);
-        solidcraft_ui_registry::publish_target("selection:name", rect);
+        orbe_ui_registry::publish_target("selection:name", rect);
         let mut clicked = name_response.clicked().then_some(actions.len());
         for (index, action) in actions.iter().enumerate() {
             let response = ui
@@ -956,7 +956,7 @@ pub fn selection_actions(ui: &mut Ui, name: &str, actions: &[super::StageAction<
                     icon_button_colored(ui, rect, action.icon.unwrap_or("inspect"), action.label, action.primary.then_some(accent.ink))
                 })
                 .inner;
-            solidcraft_ui_registry::publish_target(&format!("selection:action:{index}"), response.rect);
+            orbe_ui_registry::publish_target(&format!("selection:action:{index}"), response.rect);
             if response.clicked() {
                 clicked = Some(index);
             }
@@ -1027,8 +1027,8 @@ fn icon_label_presentation(ui: &mut Ui, label: &str, icon: Option<&str>, enabled
     // A scope cannot reserve its natural width in the parent's wrapping row.
     let response = if super::settings_page_active(ui) { ui.add_enabled(enabled, paint) } else { ui.add_enabled_ui(enabled, paint).inner };
     let key = format!("dialog:button:{}:{label}", super::layout::label(ui));
-    solidcraft_ui_registry::publish_handle(&key, response.rect.center());
-    solidcraft_ui_registry::publish_rect(&key, response.rect);
+    orbe_ui_registry::publish_handle(&key, response.rect.center());
+    orbe_ui_registry::publish_rect(&key, response.rect);
     response
 }
 

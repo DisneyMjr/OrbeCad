@@ -4,7 +4,7 @@
 //! a file picker, and the outcome is taken up as running the command here would have left it.
 
 use serde_json::Value;
-use solidcraft_engine::Session;
+use orbe_engine::Session;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 
 use crate::SolveApp;
@@ -15,7 +15,7 @@ pub struct Saving {
     done: std::sync::mpsc::Receiver<(Session, Result<Value, String>, bool)>,
     /// How far the file is written, and its Cancel: until the file is replaced, a cancelled save
     /// leaves the file and its backup as they were, and the design unsaved.
-    pub(crate) progress: std::sync::Arc<solidcraft_engine::doc::progress::Progress>,
+    pub(crate) progress: std::sync::Arc<orbe_engine::doc::progress::Progress>,
 }
 
 pub type PersistDesign = Box<dyn Fn(String, Vec<u8>) -> Receiver<Result<(), String>>>;
@@ -28,7 +28,7 @@ pub(crate) struct HostSaving {
     original_name: String,
     value: Value,
     reply: Option<Sender<Value>>,
-    check: Option<solidcraft_engine::schema::ParamCheck>,
+    check: Option<orbe_engine::schema::ParamCheck>,
 }
 
 pub(crate) fn host_pending(app: &SolveApp, uid: u64) -> bool {
@@ -63,7 +63,7 @@ pub fn start(app: &mut SolveApp, command: &'static str, mut params: Value) -> bo
     // An assembly reading its links for a part edited in place takes them up when the read is
     // done: a save before then would record a design that is about to change as saved.
     if let Some(name) = crate::edit_in_place::refreshing_assembly(app) {
-        app.set_status(solidcraft_ui_text::format("ui.edit_in_place_save_waits", &[("name", &name)]), true);
+        app.set_status(orbe_ui_text::format("ui.edit_in_place_save_waits", &[("name", &name)]), true);
         return false;
     }
     // The window's saves keep the bodies' display meshes, so a file browser can show the model
@@ -91,13 +91,13 @@ pub fn start(app: &mut SolveApp, command: &'static str, mut params: Value) -> bo
         copy.signing_allowed = true;
         let (tx, rx) = std::sync::mpsc::channel();
         let given = params.clone();
-        let progress = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
+        let progress = std::sync::Arc::new(orbe_engine::doc::progress::Progress::default());
         let watching = progress.clone();
         let job = std::thread::Builder::new().name("save".into()).spawn(move || {
-            let r = solidcraft_engine::doc::progress::watch(watching, || copy.execute(command, &given));
+            let r = orbe_engine::doc::progress::watch(watching, || copy.execute(command, &given));
             // A cancelled save is the engine's cancellation, not an error: carry it as such
             // rather than reading the message again (the panel's outcome depends on it).
-            let cancelled = matches!(&r, Err(solidcraft_engine::EngineError::Cancelled(_)));
+            let cancelled = matches!(&r, Err(orbe_engine::EngineError::Cancelled(_)));
             let r = r.map_err(|e| e.to_string());
             let _ = tx.send((copy, r, cancelled));
         });
@@ -118,7 +118,7 @@ pub(crate) fn start_host(
     command: &'static str,
     params: Value,
     reply: Option<Sender<Value>>,
-    check: Option<solidcraft_engine::schema::ParamCheck>,
+    check: Option<orbe_engine::schema::ParamCheck>,
 ) -> Result<(), String> {
     if app.file_picker_busy() || app.file_load_holds() || host_pending(app, app.session.uid) {
         return Err("a file operation is in progress".into());
@@ -214,7 +214,7 @@ fn finish_host(app: &mut SolveApp, save: HostSaving, result: Result<(), String>)
 /// A JSON save refused because the design holds binary data (images, plugin files): its toast
 /// offers Save as .sc, so that data is saved rather than left out.
 fn offer_container<T>(app: &mut SolveApp, r: &Result<T, String>) {
-    if r.as_ref().err().is_some_and(|e| e.contains(solidcraft_engine::io::JSON_CANT_CARRY)) && app.status.as_ref().is_some_and(|s| s.2) {
+    if r.as_ref().err().is_some_and(|e| e.contains(orbe_engine::io::JSON_CANT_CARRY)) && app.status.as_ref().is_some_and(|s| s.2) {
         app.status_save_sc = true;
     }
 }
@@ -251,8 +251,8 @@ pub fn tick(app: &mut SolveApp, wait: bool) {
     crate::operations::ended(app, &format!("save:{command}"), outcome);
     if cancelled {
         // Not an error: the file is as it was, and the design still has its changes to save.
-        let name = solidcraft_ui_text::tr_command(command, crate::command_label(command)).to_string();
-        app.set_status(solidcraft_ui_text::format("operations.cancelled", &[("name", &name)]), false);
+        let name = orbe_ui_text::tr_command(command, crate::command_label(command)).to_string();
+        app.set_status(orbe_ui_text::format("operations.cancelled", &[("name", &name)]), false);
     } else {
         finish_result(app, command, &r);
     }
@@ -305,7 +305,7 @@ mod tests {
         assert_ne!(h.app.session.uid, uid, "the browser can switch designs while the host writes");
         let (sent_path, bytes, done) = writes.borrow_mut().pop().unwrap();
         assert_eq!(Some(sent_path.as_str()), path.to_str());
-        assert_eq!(solidcraft_engine::io::read_design(&bytes).unwrap().features.len(), 1);
+        assert_eq!(orbe_engine::io::read_design(&bytes).unwrap().features.len(), 1);
         done.send(Err("quota exceeded".into())).unwrap();
         super::tick(&mut h.app, false);
         let owner = crate::documents::open_sessions(&h.app).into_iter().find(|s| s.uid == uid).unwrap();
@@ -330,7 +330,7 @@ mod tests {
         assert!(h.app.status.as_ref().is_some_and(|(message, _, error)| *error && message.contains("already in progress")));
         crate::documents::new_tab(&mut h.app);
         let (_, bytes, done) = writes.borrow_mut().pop().unwrap();
-        assert_eq!(solidcraft_engine::io::read_design(&bytes).unwrap().features.len(), 1);
+        assert_eq!(orbe_engine::io::read_design(&bytes).unwrap().features.len(), 1);
         done.send(Ok(())).unwrap();
         super::tick(&mut h.app, false);
         let owner = crate::documents::open_sessions(&h.app).into_iter().find(|s| s.uid == uid).unwrap();
@@ -475,7 +475,7 @@ mod tests {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
-        let path = h.dir.join("Plate.solidcraft");
+        let path = h.dir.join("Plate.orbe");
         // The save, written on a worker, finishes when the test says.
         let mut copy = h.app.session.scratch();
         copy.execute("file.save_as", &json!({"path": path.to_string_lossy()})).unwrap();
@@ -504,7 +504,7 @@ mod tests {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
-        let path = h.dir.join("Plate.solidcraft");
+        let path = h.dir.join("Plate.orbe");
         let mut copy = h.app.session.scratch();
         copy.execute("file.save_as", &json!({"path": path.to_string_lossy()})).unwrap();
         let (finish, done) = std::sync::mpsc::channel();
@@ -525,7 +525,7 @@ mod tests {
     fn save_writes_on_a_worker_and_is_taken_up_like_a_save_here() {
         let mut h = crate::scenario::Harness::new();
         h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
-        let path = h.dir.join("Plate.solidcraft");
+        let path = h.dir.join("Plate.orbe");
         assert!(super::start(&mut h.app, "file.save_as", json!({"path": path.to_string_lossy()})), "under way on a worker");
         assert!(h.app.file_picker_busy() && h.app.run("solid.sphere", json!({"diameter": 4})).is_err(), "the design waits for it");
         h.frame();
@@ -537,7 +537,7 @@ mod tests {
         assert!(h.app.session.log.iter().any(|l| l.contains("Save As")), "{:?}", h.app.session.log);
         // A failing save reports why, and leaves the changes unsaved.
         h.app.run("solid.sphere", json!({"diameter": 4})).unwrap();
-        let bad = h.dir.join("missing").join("x.solidcraft");
+        let bad = h.dir.join("missing").join("x.orbe");
         super::start(&mut h.app, "file.save_as", json!({"path": bad.to_string_lossy()}));
         super::tick(&mut h.app, true);
         assert!(h.app.session.is_dirty() && h.app.status.as_ref().is_some_and(|(_, _, error)| *error));
@@ -552,7 +552,7 @@ mod tests {
         h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
         let sub = WATCH.join();
         let cursor = sub.from();
-        let path = h.dir.join("Worker.solidcraft");
+        let path = h.dir.join("Worker.orbe");
         assert!(super::start(&mut h.app, "file.save_as", json!({"path": path.to_string_lossy()})), "under way on a worker");
         h.frame();
         h.settle();
@@ -570,7 +570,7 @@ mod tests {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.session.path = Some("/work/Signed.sc".into());
-        h.app.session.provenance_chain = Some(solidcraft_engine::io::ProvenanceChain { records: vec![vec![1, 2, 3]], truncated: false });
+        h.app.session.provenance_chain = Some(orbe_engine::io::ProvenanceChain { records: vec![vec![1, 2, 3]], truncated: false });
         h.app.finish_command("file.save", &Ok(json!({"path": "/work/Signed.sc"})));
         let (text, _, error) = h.app.status.as_ref().expect("the save says where it went");
         assert!(text.contains("earlier signature") && text.contains("does not cover"), "{text}");
@@ -584,16 +584,16 @@ mod tests {
     fn a_save_cancelled_before_its_file_is_replaced_writes_nothing() {
         let mut h = crate::scenario::Harness::new();
         h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
-        let path = h.dir.join("Cancelled.solidcraft");
+        let path = h.dir.join("Cancelled.orbe");
         // The engine: a watched save asked to stop writes nothing.
-        let stop = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
+        let stop = std::sync::Arc::new(orbe_engine::doc::progress::Progress::default());
         stop.cancel();
-        let r = solidcraft_engine::doc::progress::watch(stop, || h.app.session.execute("file.save_as", &json!({"path": path.to_string_lossy()})));
-        assert!(matches!(r, Err(solidcraft_engine::EngineError::Cancelled(_))), "{r:?}");
+        let r = orbe_engine::doc::progress::watch(stop, || h.app.session.execute("file.save_as", &json!({"path": path.to_string_lossy()})));
+        assert!(matches!(r, Err(orbe_engine::EngineError::Cancelled(_))), "{r:?}");
         assert!(!path.exists() && h.app.session.is_dirty() && h.app.session.path.is_none());
         // The window: a save under way is a row with a working X.
         let (finish, done) = std::sync::mpsc::channel();
-        let progress = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
+        let progress = std::sync::Arc::new(orbe_engine::doc::progress::Progress::default());
         h.app.saving = Some(super::Saving { command: "file.save_as", done, progress: progress.clone() });
         let listed = crate::operations::control(&mut h.app, &json!({})).unwrap();
         assert_eq!(listed["operations"][0]["key"], "save:file.save_as", "{listed}");
@@ -606,7 +606,7 @@ mod tests {
         let shown = |h: &crate::scenario::Harness| {
             h.app.operations.rows(crate::operations::frame_ms(&h.ctx)).find(|(r, _)| r.key == "save:file.save_as").and_then(|(r, _)| r.status())
         };
-        assert_eq!(shown(&h), Some(solidcraft_ui_text::tr("operations.cancelling").to_string()), "drawn while it stops");
+        assert_eq!(shown(&h), Some(orbe_ui_text::tr("operations.cancelling").to_string()), "drawn while it stops");
         // The worker stops before replacing the file: cancelled, not an error, still unsaved.
         finish.send((h.app.session.scratch(), Err(format!("{}: save cancelled", path.display())), true)).unwrap();
         super::tick(&mut h.app, false);
@@ -616,7 +616,7 @@ mod tests {
         assert_eq!(listed["finished"][0]["outcome"], "cancelled", "{listed}");
         // Its row fades out saying it was cancelled, not still cancelling.
         h.frame();
-        assert_eq!(shown(&h), Some(solidcraft_ui_text::tr("operations.stopped").to_string()));
+        assert_eq!(shown(&h), Some(orbe_ui_text::tr("operations.stopped").to_string()));
     }
 
     /// A design holding binary data (here a plugin's file) can't be a plain JSON design: Save As

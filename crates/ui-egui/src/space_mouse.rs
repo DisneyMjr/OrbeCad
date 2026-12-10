@@ -8,11 +8,11 @@
 
 use std::time::Duration;
 
-pub use solidcraft_space_mouse::ButtonSet;
+pub use orbe_space_mouse::ButtonSet;
 
 use crate::SolveApp;
 
-pub use solidcraft_space_mouse::{AxisCalibration, Calibration};
+pub use orbe_space_mouse::{AxisCalibration, Calibration};
 
 /// What a 3Dconnexion device reports at full deflection, in raw units, on every axis.
 pub const FULL_SCALE: i16 = 350;
@@ -54,9 +54,9 @@ pub struct Input {
     /// This frame's reading, before calibration.
     pub raw: Axes,
     /// The guided calibration while its window is open, and the device it is for.
-    pub calibrating: Option<(String, solidcraft_space_mouse::Wizard)>,
+    pub calibrating: Option<(String, orbe_space_mouse::Wizard)>,
     /// Drops readings that have stopped changing close to the dead zone.
-    pub settle: solidcraft_space_mouse::Settle,
+    pub settle: orbe_space_mouse::Settle,
     /// The buttons down as of the last frame, by number (3Dconnexion's button ids).
     pub buttons: ButtonSet,
     /// The buttons held past the long-press threshold as of the last frame, for a reader that tells
@@ -236,25 +236,25 @@ fn device_ids(device: &str) -> Option<(u16, u16)> {
 /// measured (`T`, `Esc`, `V1`; a symbol key in the user's language), else `Button 3`; a long press's
 /// row adds that it is held.
 pub fn button_name(device: &str, number: u8, long: bool) -> String {
-    use solidcraft_space_mouse::buttons::Printed;
-    let printed = device_ids(device).and_then(|(vendor, product)| solidcraft_space_mouse::buttons::printed(vendor, product, number));
+    use orbe_space_mouse::buttons::Printed;
+    let printed = device_ids(device).and_then(|(vendor, product)| orbe_space_mouse::buttons::printed(vendor, product, number));
     let printed = printed.map(|printed| match printed {
         Printed::Text(text) => text.to_owned(),
-        Printed::Roll => solidcraft_ui_text::tr("ui.3d_mouse_view_roll").to_string(),
+        Printed::Roll => orbe_ui_text::tr("ui.3d_mouse_view_roll").to_string(),
         // Not "Rotation lock": that is the checkbox in the same section, which the key switches.
-        Printed::Lock => solidcraft_ui_text::tr("ui.3d_mouse_key_lock").to_string(),
+        Printed::Lock => orbe_ui_text::tr("ui.3d_mouse_key_lock").to_string(),
     });
     let number = number.to_string();
     match (printed, long) {
         (Some(key), false) => key,
-        (Some(key), true) => solidcraft_ui_text::format("ui.3d_mouse_key_held", &[("key", &key)]),
-        (None, false) => solidcraft_ui_text::format("ui.3d_mouse_button", &[("number", &number)]),
-        (None, true) => solidcraft_ui_text::format("ui.3d_mouse_button_long", &[("number", &number)]),
+        (Some(key), true) => orbe_ui_text::format("ui.3d_mouse_key_held", &[("key", &key)]),
+        (None, false) => orbe_ui_text::format("ui.3d_mouse_button", &[("number", &number)]),
+        (None, true) => orbe_ui_text::format("ui.3d_mouse_button_long", &[("number", &number)]),
     }
 }
 
-fn job_of(action: solidcraft_space_mouse::buttons::Action) -> Option<ButtonJob> {
-    use solidcraft_space_mouse::buttons::Action;
+fn job_of(action: orbe_space_mouse::buttons::Action) -> Option<ButtonJob> {
+    use orbe_space_mouse::buttons::Action;
     Some(match action {
         Action::Menu => ButtonJob::Settings,
         Action::Fit => ButtonJob::View("fit".into()),
@@ -284,20 +284,20 @@ fn measured_ids(device: &str) -> Option<(u16, u16)> {
     (ids != (0x256f, 0xc633) || device.starts_with("smed ")).then_some(ids)
 }
 
-/// The printed keys' jobs on a device we have measured (`solidcraft_space_mouse::buttons`), from
+/// The printed keys' jobs on a device we have measured (`orbe_space_mouse::buttons`), from
 /// its key (`hid 046d:c62b`, `web 046d:c62b`, `smed 256f:c633`). Only a key with vendor and product
 /// ids gets them: the `spacenavd` and `3dxware` keys carry no ids, and spacenavd numbers its buttons
 /// from 0, not by 3Dconnexion's ids as the table does. Keys with no job here (Roll, the rotation
 /// lock, which a driver that keeps one handles itself) start empty, and so does an Enterprise read
 /// without smed (`measured_ids`).
 pub fn default_button_jobs(device: &str) -> std::collections::BTreeMap<u8, ButtonJob> {
-    let table = measured_ids(device).and_then(|(vendor, product)| solidcraft_space_mouse::buttons::defaults(vendor, product));
+    let table = measured_ids(device).and_then(|(vendor, product)| orbe_space_mouse::buttons::defaults(vendor, product));
     table.unwrap_or_default().into_iter().filter_map(|(number, action)| Some((number, job_of(action)?))).collect()
 }
 
 /// The measured long-press jobs of `device` (the Enterprise's T, R and F give the opposite views).
 pub fn default_long_button_jobs(device: &str) -> std::collections::BTreeMap<u8, ButtonJob> {
-    let table = measured_ids(device).and_then(|(vendor, product)| solidcraft_space_mouse::buttons::long_defaults(vendor, product));
+    let table = measured_ids(device).and_then(|(vendor, product)| orbe_space_mouse::buttons::long_defaults(vendor, product));
     table.unwrap_or_default().into_iter().filter_map(|(number, action)| Some((number, job_of(action)?))).collect()
 }
 
@@ -446,7 +446,7 @@ fn run_button_job(app: &mut SolveApp, job: &ButtonJob, modifiers: egui::Modifier
         }
         ButtonJob::Key(_) => {}
         ButtonJob::Command(id) => {
-            if solidcraft_engine::find_command(id).is_some_and(|c| c.info(&app.session).enabled) {
+            if orbe_engine::find_command(id).is_some_and(|c| c.info(&app.session).enabled) {
                 app.start(id);
             }
         }
@@ -623,7 +623,7 @@ pub(crate) fn stories(language: &str, mapping: Option<DriverMapping>, source: [u
         let row = source.iter().position(|&s| s == motion);
         motion_story(mapping, source, motion)
             .zip(row)
-            .map(|(label, row)| solidcraft_ui_text::Locale::for_language(language).format(label, &[("n", &(row + 1).to_string())]))
+            .map(|(label, row)| orbe_ui_text::Locale::for_language(language).format(label, &[("n", &(row + 1).to_string())]))
             .unwrap_or_default()
     })
 }
@@ -705,7 +705,7 @@ pub fn navigate_frame(app: &mut SolveApp, ctx: &egui::Context, mapping: DriverMa
     // A hand leaning on a cap, holding it just past the dead zone, doesn't creep the view. A
     // trackball's slow roll is steady and meant, and a device without a calibration is read as it reports.
     let axes: Axes = match calibration {
-        Some(calibration) if calibration.kind == solidcraft_space_mouse::Kind::ReturnToCenter => {
+        Some(calibration) if calibration.kind == orbe_space_mouse::Kind::ReturnToCenter => {
             app.space_mouse.settle.filter(axes.into(), seconds).into()
         }
         _ => axes,
@@ -833,9 +833,9 @@ fn normalized(value: i16) -> f64 {
 mod tests {
     use super::*;
     use crate::Services;
-    use solidcraft_engine::Session;
-    use solidcraft_engine::geom::prelude::*;
-    use solidcraft_viewport::Camera;
+    use orbe_engine::Session;
+    use orbe_engine::geom::prelude::*;
+    use orbe_viewport::Camera;
 
     /// The camera math the page applies the motion with (`navigation::device`): `sketch` keeps
     /// the orientation, as editing a sketch does.
@@ -865,7 +865,7 @@ mod tests {
     /// same readings as a kept value end the step.
     #[test]
     fn the_calibration_window_is_told_whether_the_reading_is_fresh() {
-        use solidcraft_space_mouse::{Kind, Stage, Wizard};
+        use orbe_space_mouse::{Kind, Stage, Wizard};
         for (retained, step_done) in [(false, false), (true, true)] {
             let mut app = app();
             app.space_mouse.device = Some("hid 046d:c62b".into());
@@ -912,14 +912,14 @@ mod tests {
         assert_eq!(button_name("smed 256f:c633", 176, false), "Space");
         // Names that are not printed come from the text catalog, which a unit test does not load:
         // compare with the same lookup (the Preferences test checks the English text).
-        assert_eq!(button_name("smed 256f:c633", 3, true), solidcraft_ui_text::format("ui.3d_mouse_key_held", &[("key", "T")]));
+        assert_eq!(button_name("smed 256f:c633", 3, true), orbe_ui_text::format("ui.3d_mouse_key_held", &[("key", "T")]));
         assert_eq!(button_name("hid 046d:c62b", 23, false), "Esc");
         // The keys that carry a symbol are named in the user's language.
-        assert_eq!(button_name("smed 256f:c633", 9, false), solidcraft_ui_text::tr("ui.3d_mouse_view_roll").to_string());
-        assert_eq!(button_name("hid 046d:c62b", 27, false), solidcraft_ui_text::tr("ui.3d_mouse_key_lock").to_string());
-        assert_eq!(button_name("smed 256f:c633", 4, false), solidcraft_ui_text::format("ui.3d_mouse_button", &[("number", "4")]));
-        assert_eq!(button_name("spacenavd", 3, false), solidcraft_ui_text::format("ui.3d_mouse_button", &[("number", "3")]));
-        assert_eq!(button_name("spacenavd", 3, true), solidcraft_ui_text::format("ui.3d_mouse_button_long", &[("number", "3")]));
+        assert_eq!(button_name("smed 256f:c633", 9, false), orbe_ui_text::tr("ui.3d_mouse_view_roll").to_string());
+        assert_eq!(button_name("hid 046d:c62b", 27, false), orbe_ui_text::tr("ui.3d_mouse_key_lock").to_string());
+        assert_eq!(button_name("smed 256f:c633", 4, false), orbe_ui_text::format("ui.3d_mouse_button", &[("number", "4")]));
+        assert_eq!(button_name("spacenavd", 3, false), orbe_ui_text::format("ui.3d_mouse_button", &[("number", "3")]));
+        assert_eq!(button_name("spacenavd", 3, true), orbe_ui_text::format("ui.3d_mouse_button_long", &[("number", "3")]));
     }
 
     #[test]
@@ -1018,7 +1018,7 @@ mod tests {
     /// false".
     #[test]
     fn a_button_set_to_show_hide_toggles_the_selected_body() {
-        use solidcraft_engine::Sel;
+        use orbe_engine::Sel;
         let device = "hid 046d:c62b";
         let mut app = app();
         app.space_mouse.device = Some(device.into());
@@ -1152,7 +1152,7 @@ mod tests {
             assert!(default_button_jobs(direct).is_empty() && default_long_button_jobs(direct).is_empty(), "{direct}");
         }
         // Each view job is one the camera knows (the ISO key turns the view isometric).
-        assert_eq!(solidcraft_viewport::StandardView::parse("iso"), Some(solidcraft_viewport::StandardView::Iso));
+        assert_eq!(orbe_viewport::StandardView::parse("iso"), Some(orbe_viewport::StandardView::Iso));
         let long = default_long_button_jobs(device);
         assert_eq!(long, [(3, view("bottom")), (5, view("left")), (6, view("back"))].into());
         assert!(default_long_button_jobs("hid 046d:c62b").is_empty(), "a device without long presses has no long jobs");
@@ -1201,10 +1201,10 @@ mod tests {
         let (direct, smed) = ("hid 256f:c633", "smed 256f:c633");
         let mut prefs = crate::prefs::Prefs::default();
         assert!(!adopt_direct_settings(&mut prefs, smed), "nothing saved, nothing to carry over");
-        let calibration = solidcraft_space_mouse::Calibration {
+        let calibration = orbe_space_mouse::Calibration {
             dead_zone_share: 0.07,
-            kind: solidcraft_space_mouse::Kind::ReturnToCenter,
-            axes: std::array::from_fn(|source| solidcraft_space_mouse::AxisCalibration {
+            kind: orbe_space_mouse::Kind::ReturnToCenter,
+            axes: std::array::from_fn(|source| orbe_space_mouse::AxisCalibration {
                 source,
                 reversed: false,
                 rest: 3,
@@ -1263,7 +1263,7 @@ mod tests {
         }
         // Its own calibration is kept too; only what it lacks carries over.
         let (direct_pro, smed_pro) = ("hid 046d:c62b", "smed 046d:c62b");
-        let own = solidcraft_space_mouse::Calibration { dead_zone_share: 0.2, ..calibration };
+        let own = orbe_space_mouse::Calibration { dead_zone_share: 0.2, ..calibration };
         prefs.space_mouse_calibrations.insert(direct_pro.into(), calibration);
         prefs.space_mouse_buttons.insert(direct_pro.into(), [(1, ButtonJob::Settings)].into());
         prefs.space_mouse_calibrations.insert(smed_pro.into(), own);
@@ -1708,8 +1708,8 @@ mod tests {
     fn only_a_calibrated_cap_settles() {
         let axes = std::array::from_fn(|source| AxisCalibration { source, reversed: false, rest: 0, dead_zone: 0, full: [350; 2] });
         let calibration = |kind| Calibration { dead_zone_share: 0.0, kind, axes };
-        assert!(!still_moving_after_a_steady_lean(Some(calibration(solidcraft_space_mouse::Kind::ReturnToCenter))), "a leaning hand on a cap");
-        assert!(still_moving_after_a_steady_lean(Some(calibration(solidcraft_space_mouse::Kind::Trackball))), "a slow steady roll");
+        assert!(!still_moving_after_a_steady_lean(Some(calibration(orbe_space_mouse::Kind::ReturnToCenter))), "a leaning hand on a cap");
+        assert!(still_moving_after_a_steady_lean(Some(calibration(orbe_space_mouse::Kind::Trackball))), "a slow steady roll");
         assert!(still_moving_after_a_steady_lean(None), "a device read as it reports");
     }
 
@@ -1721,7 +1721,7 @@ mod tests {
         let axes = std::array::from_fn(|source| AxisCalibration { source, reversed: false, rest: 0, dead_zone: 0, full: [350; 2] });
         app.preferences
             .space_mouse_calibrations
-            .insert("hid 046d:c62b".into(), Calibration { dead_zone_share: 0.0, kind: solidcraft_space_mouse::Kind::ReturnToCenter, axes });
+            .insert("hid 046d:c62b".into(), Calibration { dead_zone_share: 0.0, kind: orbe_space_mouse::Kind::ReturnToCenter, axes });
         let lean = Axes { translation: [60, 0, 0], rotation: [0; 3] };
         for _ in 0..30 {
             frame(&mut app, &ctx, DriverMapping::default(), lean, 0.02);
@@ -1900,9 +1900,9 @@ mod tests {
 
     /// A homemade device that sends push forward/back as its fifth axis, the other way round, at
     /// ten times 3Dconnexion's range.
-    fn homemade() -> solidcraft_space_mouse::Calibration {
-        let axis = |source, reversed| solidcraft_space_mouse::AxisCalibration { source, reversed, rest: 0, dead_zone: 0, full: [3500; 2] };
-        solidcraft_space_mouse::Calibration {
+    fn homemade() -> orbe_space_mouse::Calibration {
+        let axis = |source, reversed| orbe_space_mouse::AxisCalibration { source, reversed, rest: 0, dead_zone: 0, full: [3500; 2] };
+        orbe_space_mouse::Calibration {
             dead_zone_share: 0.0,
             kind: Default::default(),
             axes: [axis(0, false), axis(4, true), axis(2, false), axis(3, false), axis(1, false), axis(5, false)],
@@ -1938,8 +1938,8 @@ mod tests {
         crate::space_mouse_calibration::start(&mut app);
         // It asks what kind of device it is first.
         let Some((_, wizard)) = &mut app.space_mouse.calibrating else { panic!("calibration didn't start") };
-        assert_eq!(wizard.stage(), solidcraft_space_mouse::Stage::Choose);
-        wizard.choose(solidcraft_space_mouse::Kind::ReturnToCenter);
+        assert_eq!(wizard.stage(), orbe_space_mouse::Stage::Choose);
+        wizard.choose(orbe_space_mouse::Kind::ReturnToCenter);
         let before = app.cam;
         assert!(!frame(&mut app, &ctx, DriverMapping::default(), PUSH, 0.02));
         assert_eq!(app.cam, before);
@@ -2165,7 +2165,7 @@ mod tests {
         app.preferences.space_mouse_axis_source = [0, 2, 1, 3, 4, 5];
         crate::space_mouse_calibration::start(&mut app);
         // The calibration asks what kind of device it is first.
-        app.space_mouse.calibrating.as_mut().unwrap().1.choose(solidcraft_space_mouse::Kind::ReturnToCenter);
+        app.space_mouse.calibrating.as_mut().unwrap().1.choose(orbe_space_mouse::Kind::ReturnToCenter);
         let feed = |app: &mut SolveApp, axes: Axes, seconds: f64| {
             for _ in 0..(seconds / 0.02).round() as usize {
                 frame(app, &ctx, DriverMapping::default(), axes, 0.02);
@@ -2174,7 +2174,7 @@ mod tests {
         feed(&mut app, Axes::default(), 1.6);
         // And a hand resting on the cap, before the steps.
         feed(&mut app, Axes::default(), 2.6);
-        for step in solidcraft_space_mouse::STEPS {
+        for step in orbe_space_mouse::STEPS {
             let mut raw = [0_i16; 6];
             raw[step.axis] = if step.positive { 300 } else { -300 };
             feed(&mut app, raw.into(), 0.5);
@@ -2251,7 +2251,7 @@ mod tests {
         app.preferences.look_at_anim = false;
         assert!(bridge(&mut app, &ctx, BridgeMotion::default(), &["top"]));
         let mut top = Camera::default();
-        top.set_view(solidcraft_viewport::StandardView::Top);
+        top.set_view(orbe_viewport::StandardView::Top);
         let target = app.cam_anim.map_or(app.cam, |a| a.to);
         assert_eq!((target.yaw, target.pitch), (top.yaw, top.pitch));
         // Names it doesn't know are no view.

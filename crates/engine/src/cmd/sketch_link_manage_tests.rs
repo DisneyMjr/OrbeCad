@@ -4,9 +4,9 @@
 
 use crate::Session;
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{CurveKind, LinkGeom, Sketch};
+use orbecore_record::Vec2;
+use orbe_geom::prelude::*;
+use orbe_sketch::{CurveKind, LinkGeom, Sketch};
 
 #[test]
 fn projection_member_distance_stays_on_the_segment_and_handles_collapsed_edges() {
@@ -135,7 +135,7 @@ fn construction_takes_projections_out_of_profiles_and_survives_moves_and_reopen(
         assert_eq!(st.sketch(sketch).unwrap().profiles.len(), 0);
     };
     check(&s);
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     reopened.refresh();
     check(&reopened);
     // Back to normal lines: profiles again, still linked.
@@ -164,7 +164,7 @@ fn deleted_members_stay_deleted_and_shared_points_stay() {
     run(&mut s, "sketch.update_references", json!({}));
     assert_eq!(after(&s).0, 3);
     assert!((hole_centre(&s, sketch, &face) - Vec2::new(120.0, 23.0)).len() < 1e-6);
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     reopened.refresh();
     assert_eq!(after(&reopened).0, 3);
     // Undo brings the member back.
@@ -244,7 +244,7 @@ fn freeze_holds_the_geometry_and_resume_follows_again() {
     assert!((hole_centre(&s, sketch, &face) - Vec2::new(120.0, 20.0)).len() < 1e-6, "frozen");
     let refs = run(&mut s, "sketch.references", json!({"sketch":sketch}));
     assert_eq!(refs["references"][0]["status"], "frozen");
-    let saved = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let saved = orbe_doc::format::read(&s.doc.to_json()).unwrap();
     assert!(saved.sketch(sketch).unwrap().link(&face).unwrap().frozen);
     run(&mut s, "sketch.resume_link", json!({"sketch":sketch,"link":face}));
     assert!((hole_centre(&s, sketch, &face) - Vec2::new(120.0, 29.0)).len() < 1e-6, "follows again");
@@ -394,9 +394,9 @@ fn stale_then_lost_keeps_the_updated_geometry_and_repair_reconnects() {
 
 #[test]
 fn update_with_files_reports_an_unavailable_design_and_keeps_geometry() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-placed-link-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-placed-link-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let part = dir.join("bar.solidcraft");
+    let part = dir.join("bar.orbe");
     let save = |length: f64| {
         let mut p = Session::default();
         run(&mut p, "solid.box", json!({"length":length,"width":5,"height":5,"body_name":"Bar"}));
@@ -488,7 +488,7 @@ fn a_turned_source_keeps_its_face_projection_and_ids() {
     assert_eq!(ids(&s, true), before);
     // Turned again, saved and reopened: still the same curves.
     run(&mut s, "occurrence.move", json!({"occurrence":a2,"space":"world","axis":[0,0,1],"angle":"95 deg","origin":[100,0,0]}));
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     reopened.refresh();
     assert!(!reopened.model.state().sketch(sketch).unwrap().sketch.link(&face).unwrap().lost);
     assert_eq!(ids(&reopened, false), before);
@@ -582,7 +582,7 @@ fn a_deleted_edge_stays_that_edge_when_the_source_is_resized() {
     };
     check(&s, false);
     check(&s, true);
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     reopened.refresh();
     check(&reopened, false);
     // Back to 40 mm and wider again: still the same edge left out.
@@ -626,7 +626,7 @@ fn plate_saved_with_a_halved_hole() -> (Session, u64, String) {
         .collect();
     assert_eq!(halved.iter().filter(|g| matches!(g, LinkGeom::Arc { .. })).count(), 2, "premise: the fresh hole was one circle");
     assert!(sk.update_link(&face, &halved).unwrap(), "premise: the stored rim is rebuilt as two halves");
-    let mut s = Session { doc: solidcraft_doc::format::read(&doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut s = Session { doc: orbe_doc::format::read(&doc.to_json()).unwrap().into(), ..Default::default() };
     s.refresh();
     run(&mut s, "sketch.edit", json!({"sketch":sketch}));
     (s, sketch, face)
@@ -652,7 +652,7 @@ fn the_whole_hole_stays_deleted_through_a_resize(mut s: Session, sketch: u64, fa
         assert!(on_x(&link_lines(s, sketch, face, false), 500.0).is_some(), "the right edge moved with the width");
     };
     check(&s);
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     reopened.refresh();
     check(&reopened);
 }
@@ -814,7 +814,7 @@ fn a_deleted_exact_spline_member_is_matched_to_its_source_edge() {
 /// probed; a piece that is not on the curve is not matched.
 #[test]
 fn exact_spline_and_conic_pieces_lie_on_their_curves() {
-    use solidcraft_sketch::LinkGeom;
+    use orbe_sketch::LinkGeom;
     let mut s = Session::default();
     let sketch = run(&mut s, "sketch.create", json!({"plane":"XY"}))["sketch"].as_u64().unwrap();
     run(&mut s, "sketch.spline.control_point", json!({"points":[[0,0],[0,12],[20,12],[20,0]],"connect":false}));
@@ -882,7 +882,7 @@ fn partial_projection_delete_defaults_to_break_and_explicit_preservation_survive
             run(&mut s, "occurrence.move", json!({"occurrence":a2,"translate":[0,3,0]}));
             run(&mut s, "sketch.update_references", json!({}));
             assert_link(&s, true);
-            let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+            let mut reopened = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
             reopened.refresh();
             assert_link(&reopened, true);
         }

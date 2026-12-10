@@ -10,7 +10,7 @@
 //! the edge, from the second fundamental form of each surface (G2); the curvature-change jump and
 //! its rate's jump compare the first and second arc-length derivatives of those normal sections'
 //! curvatures across the edge (G3, G4). All three come from each surface's exact partial
-//! derivatives ([`solidcraft_geom::brep::normal_section`]), never from samples. Each seam's
+//! derivatives ([`orbe_geom::brep::normal_section`]), never from samples. Each seam's
 //! [`SeamReport::order`] is the highest order whose test, and every lower one, its worst station
 //! passes. A rolling-ball fillet is
 //! tangent to the faces it joins but is not curvature continuous: where it meets a plane its
@@ -20,11 +20,11 @@
 //! the join, and backs the engine's `inspect.continuity`.
 
 use serde::Serialize;
-use solidcore_record::Vec3;
-use solidcore_record::brep::{self as b};
-use solidcraft_geom::brep::normal_section::{SectionJet, normal_section};
-use solidcraft_geom::brep::{eval::CurveEval, eval::SurfaceEval};
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbecore_record::brep::{self as b};
+use orbe_geom::brep::normal_section::{SectionJet, normal_section};
+use orbe_geom::brep::{eval::CurveEval, eval::SurfaceEval};
+use orbe_geom::prelude::*;
 
 use crate::body::Body;
 use crate::continuity_order::Continuity;
@@ -495,7 +495,7 @@ impl FaceSurface {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use solidcore_record::{Plane, Seg2};
+    use orbecore_record::{Plane, Seg2};
 
     fn tolerances() -> ContinuityTolerances {
         ContinuityTolerances::default()
@@ -550,7 +550,7 @@ mod tests {
 
     #[test]
     fn a_line_tangent_into_an_arc_reports_one_over_its_radius() {
-        use solidcore_record::{Loop2, Region2, Seg2, Vec2};
+        use orbecore_record::{Loop2, Region2, Seg2, Vec2};
         let v = |x: f64, y: f64| Vec2::new(x, y);
         let outer = Loop2 {
             segs: vec![
@@ -577,7 +577,7 @@ mod tests {
     /// into `transition` (starting at the origin, leaving along +x), and back straight to
     /// (-20, 20): its one tangent wall seam is the line meeting the transition.
     fn line_into(transition: Seg2) -> Body {
-        use solidcore_record::{Loop2, Region2, Vec2};
+        use orbecore_record::{Loop2, Region2, Vec2};
         let end = match transition {
             Seg2::Cubic { p3, .. } => p3,
             Seg2::Bezier { n, p } => p[usize::from(n)],
@@ -609,7 +609,7 @@ mod tests {
     /// L = H = 10, 2 / 900 per mm².
     #[test]
     fn a_plane_into_a_g2_transition_is_curvature_continuous_but_not_g3() {
-        use solidcore_record::Vec2;
+        use orbecore_record::Vec2;
         let v = Vec2::new;
         let body = line_into(Seg2::Cubic { p0: v(0.0, 0.0), p1: v(10.0, 0.0), p2: v(20.0, 0.0), p3: v(30.0, 10.0) });
         let seam = tangent_seam(&body);
@@ -627,8 +627,8 @@ mod tests {
     /// with L = 5, H = 10, 3 / 2000 per mm³.
     #[test]
     fn a_plane_into_a_g3_transition_holds_the_change_of_curvature_but_not_g4() {
-        use solidcore_record::Vec2;
-        let mut p = [Vec2::new(0.0, 0.0); solidcore_record::MAX_BEZIER_CTRL];
+        use orbecore_record::Vec2;
+        let mut p = [Vec2::new(0.0, 0.0); orbecore_record::MAX_BEZIER_CTRL];
         for (k, q) in [(5.0, 0.0), (10.0, 0.0), (15.0, 0.0), (20.0, 10.0)].into_iter().enumerate() {
             p[k + 1] = Vec2::new(q.0, q.1);
         }

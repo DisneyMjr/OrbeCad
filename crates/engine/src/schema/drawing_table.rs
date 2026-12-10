@@ -16,7 +16,7 @@ pub struct TableIdParam(pub u64);
 impl<'de> Deserialize<'de> for TableIdParam {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => solidcraft_doc::ids::decode(&s).map(TableIdParam).ok_or_else(|| serde::de::Error::custom("must be a table's id")),
+            Value::String(s) => orbe_doc::ids::decode(&s).map(TableIdParam).ok_or_else(|| serde::de::Error::custom("must be a table's id")),
             _ => Err(serde::de::Error::custom("must be a table's id")),
         }
     }

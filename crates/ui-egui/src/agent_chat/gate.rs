@@ -45,14 +45,14 @@ const METHODS: &[&str] = &[
 /// Commands the window answers itself, with no engine entry (`control.rs`, `execute`).
 const WINDOW_COMMANDS: &[&str] = &["view.pick"];
 
-/// The registered id `id` names, as the engine resolves it ([`solidcraft_engine::find_command`]:
+/// The registered id `id` names, as the engine resolves it ([`orbe_engine::find_command`]:
 /// surrounding whitespace ignored, any case, ASCII only), or a command the window answers itself.
 /// The gate decides on this id and never on the id as sent, so a request cannot reach a command
 /// the gate took for another (`FILE.SAVE` is `file.save`); `None` names nothing that runs.
 pub fn resolve(id: &str) -> Option<&'static str> {
-    solidcraft_engine::find_command(id)
+    orbe_engine::find_command(id)
         .map(|spec| spec.id)
-        .or_else(|| solidcraft_engine::normalize_command_id(id).and_then(|id| WINDOW_COMMANDS.iter().find(|w| **w == id).copied()))
+        .or_else(|| orbe_engine::normalize_command_id(id).and_then(|id| WINDOW_COMMANDS.iter().find(|w| **w == id).copied()))
 }
 
 /// A request's command id, as the control channel reads it: `command`, else `id`.
@@ -99,7 +99,7 @@ pub fn runs_plugin(method: &str, params: &Value) -> bool {
 /// The error for an id that names no command, as the engine words it.
 fn unknown(id: &str) -> Verdict {
     let shown: String = id.chars().filter(|c| !c.is_control()).take(120).collect();
-    Verdict::Unknown(solidcraft_engine::EngineError::UnknownCommand(shown).to_string())
+    Verdict::Unknown(orbe_engine::EngineError::UnknownCommand(shown).to_string())
 }
 
 /// Parameter names that hold a file or folder and nothing else.
@@ -112,7 +112,7 @@ const AMBIGUOUS_KEYS: &[&str] = &["path", "paths", "source"];
 
 /// File extensions that make a bare word a file name.
 const FILE_EXTENSIONS: &[&str] = &[
-    "solidcraft",
+    "orbe",
     "json",
     "csv",
     "step",
@@ -223,7 +223,7 @@ pub fn command(id: &str, params: &Value, undo_left: usize) -> Verdict {
             |key: &str| params.get(key).and_then(Value::as_str).unwrap_or_default().chars().filter(|c| !c.is_control()).take(200).collect::<String>();
         let path = shown("path");
         let entry = shown("entry");
-        return Verdict::Ask(solidcraft_ui_text::format("ui.plugin_run_consent", &[("entry", &entry), ("path", &path)]));
+        return Verdict::Ask(orbe_ui_text::format("ui.plugin_run_consent", &[("entry", &entry), ("path", &path)]));
     }
     // Files, and commands that replace or reload the whole design.
     let file_command = id.starts_with("file.") || id.starts_with("doc.") || matches!(id, "render.export" | "render.start");
@@ -370,7 +370,7 @@ fn is_scratch(params: &Value) -> bool {
             .iter()
             .filter_map(Value::as_str)
             .map(std::path::Path::new)
-            .any(|r| r.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("solidcraft-mcp-")) && path.starts_with(r))
+            .any(|r| r.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("orbe-mcp-")) && path.starts_with(r))
     })
 }
 
@@ -396,7 +396,7 @@ mod tests {
 
     #[test]
     fn files_and_replacing_the_design_ask_first() {
-        assert!(matches!(exec("file.save", json!({"path": "/tmp/a.solidcraft"})), Verdict::Ask(a) if a.contains("/tmp/a.solidcraft")));
+        assert!(matches!(exec("file.save", json!({"path": "/tmp/a.orbe"})), Verdict::Ask(a) if a.contains("/tmp/a.orbe")));
         assert!(matches!(exec("file.new", json!({})), Verdict::Ask(_)));
         assert!(matches!(exec("doc.open", json!({"path": "x.step"})), Verdict::Ask(_)));
         assert!(matches!(exec("file.export", json!({"path": "x.stl"})), Verdict::Ask(_)));
@@ -466,7 +466,7 @@ mod tests {
     #[test]
     fn every_registered_file_and_doc_command_asks() {
         let mut n = 0;
-        for spec in solidcraft_engine::command_specs() {
+        for spec in orbe_engine::command_specs() {
             if (spec.id.starts_with("file.") || spec.id.starts_with("doc.")) && !reads_only(spec.id) {
                 n += 1;
                 assert!(matches!(exec(spec.id, json!({})), Verdict::Ask(_)), "{}", spec.id);
@@ -594,7 +594,7 @@ mod tests {
             ["file.open_in_easyprint", "diagnostics.crash_reports", "file.new", "file.save", "file.save_as", "doc.open", "solid.box", "edit.undo"]
         {
             for alike in look_alikes(id) {
-                assert!(solidcraft_engine::find_command(&alike).is_none(), "{alike:?} resolves");
+                assert!(orbe_engine::find_command(&alike).is_none(), "{alike:?} resolves");
                 let v = exec(&alike, json!({"path": "part.sc"}));
                 assert!(matches!(v, Verdict::Unknown(_)), "{alike:?}: {v:?}");
                 let batch = json!({"commands": [{"command": "solid.box"}, {"command": alike}]});
@@ -712,9 +712,9 @@ mod tests {
 
     #[test]
     fn the_mcp_servers_own_pictures_need_no_question() {
-        let scratch = json!({"path": "/tmp/solidcraft-mcp-41-a3/shot-1.png", "allow_paths": ["/tmp/solidcraft-mcp-41-a3"]});
+        let scratch = json!({"path": "/tmp/orbe-mcp-41-a3/shot-1.png", "allow_paths": ["/tmp/orbe-mcp-41-a3"]});
         assert_eq!(request("ui.screenshot", &scratch, 0), Verdict::Run { change: false });
-        let elsewhere = json!({"path": "/home/u/Desktop/shot.png", "allow_paths": ["/tmp/solidcraft-mcp-41-a3", "/home/u/Desktop"]});
+        let elsewhere = json!({"path": "/home/u/Desktop/shot.png", "allow_paths": ["/tmp/orbe-mcp-41-a3", "/home/u/Desktop"]});
         assert!(matches!(request("ui.screenshot", &elsewhere, 0), Verdict::Ask(_)));
         assert_eq!(request("ui.render", &json!({"width": 400}), 0), Verdict::Run { change: false });
     }

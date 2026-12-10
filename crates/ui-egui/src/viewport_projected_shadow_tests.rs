@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn projected_ground_shadow_preserves_gaps_and_display_opacity() {
-    let mut session = solidcraft_engine::Session::default();
+    let mut session = orbe_engine::Session::default();
     // A connected rectangular frame still has one ellipse after main's per-group shadow
     // change. Its opening distinguishes that ellipse from the projected silhouette.
     for (x, y, length, width) in [(-20, -20, 4, 40), (16, -20, 4, 40), (-16, -20, 32, 4), (-16, 16, 32, 4)] {
@@ -27,7 +27,7 @@ fn projected_ground_shadow_preserves_gaps_and_display_opacity() {
                 app.cam.back().to_f32(),
                 [eye[0], eye[1], eye[2], 0.0],
                 256,
-                tess.then_some(solidcraft_viewport_gpu::SHADER),
+                tess.then_some(orbe_viewport_gpu::SHADER),
                 [0.0; 8],
                 [0.0; 36],
             )
@@ -35,7 +35,7 @@ fn projected_ground_shadow_preserves_gaps_and_display_opacity() {
         let Some(ellipse) = render("ellipse") else { return };
         let projected = render("projected").unwrap();
         let disabled = render("off").unwrap();
-        if !tess && let Ok(dir) = std::env::var("SOLIDCRAFT_GROUND_SHADOW_EVIDENCE") {
+        if !tess && let Ok(dir) = std::env::var("ORBE_GROUND_SHADOW_EVIDENCE") {
             std::fs::create_dir_all(&dir).unwrap();
             for (name, pixels) in [("ellipse", &ellipse), ("projected", &projected), ("off", &disabled)] {
                 image::save_buffer(std::path::Path::new(&dir).join(format!("{name}.png")), pixels, 256, 256, image::ColorType::Rgba8).unwrap();
@@ -58,7 +58,7 @@ fn projected_ground_shadow_preserves_gaps_and_display_opacity() {
             app.cam.back().to_f32(),
             [eye[0], eye[1], eye[2], 0.0],
             256,
-            Some(solidcraft_viewport_gpu::SHADER),
+            Some(orbe_viewport_gpu::SHADER),
             [0.0; 8],
             [0.0; 36],
         )
@@ -76,10 +76,10 @@ fn projected_ground_shadow_preserves_gaps_and_display_opacity() {
 
 #[test]
 fn projected_shadow_keeps_the_grouped_ellipse_fallback_and_ground_preference() {
-    use solidcraft_engine::geom::Aabb3;
-    use solidcraft_viewport::UpAxis;
+    use orbe_engine::geom::Aabb3;
+    use orbe_viewport::UpAxis;
 
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
     for up in [UpAxis::Z, UpAxis::Y] {
         app.cam.up = up;
         for bottom in [-20.0_f64, 20.0] {

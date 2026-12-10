@@ -1,5 +1,5 @@
 use serde_json::json;
-use solidcraft_doc::drawing::Drawing;
+use orbe_doc::drawing::Drawing;
 
 use super::*;
 use crate::schema::tests::conforms;
@@ -93,7 +93,7 @@ fn rows_are_saved_with_the_drawing() {
     assert_eq!(v["revisions"]["rows"][0]["id"], json!(row));
     // Revisions are a change of drawing format 2 (folded for 0.45.0-rc.1): the drawing is
     // written at 2 or later and no longer names the change as pending.
-    let format = v["format"].as_str().and_then(|f| solidcraft_doc::format::DRAWING.version_of(f));
+    let format = v["format"].as_str().and_then(|f| orbe_doc::format::DRAWING.version_of(f));
     assert!(format.is_some_and(|n| n >= 2), "{}", v["format"]);
     assert!(!v["format_pending"].as_array().is_some_and(|names| names.contains(&json!("revisions"))), "{}", v["format_pending"]);
     assert_eq!(Drawing::from_json(&saved).unwrap().revisions, s.drawing("test").unwrap().revisions);
@@ -109,9 +109,9 @@ fn rows_are_saved_with_the_drawing() {
     per_sheet["revisions"]["rows"][0]["sheet"] = v["sheets"][0]["id"].clone();
     let why = Drawing::from_json(&per_sheet.to_string()).unwrap_err().to_string();
     assert!(why.contains("one revision record for all its sheets"), "{why}");
-    s.execute("file.save", &json!({"path": folder.path("box.solidcraft")})).unwrap();
+    s.execute("file.save", &json!({"path": folder.path("box.orbe")})).unwrap();
     let mut opened = Session::default();
-    opened.execute("doc.open", &json!({"path": folder.path("box.solidcraft")})).unwrap();
+    opened.execute("doc.open", &json!({"path": folder.path("box.orbe")})).unwrap();
     assert_eq!(opened.doc.drawings[0].revisions, s.drawing("test").unwrap().revisions);
     // A row's id is one of the drawing's: no other object may take it, so no new id is it either.
     let mut d = (**s.drawing("test").unwrap()).clone();
@@ -163,7 +163,7 @@ fn hostile_revision_calls_are_refused() {
         refused(&mut s, cmd, p);
     }
     // A record holds at most 1000 rows.
-    for _ in 1..solidcraft_geom::revision::MAX_ROWS {
+    for _ in 1..orbe_geom::revision::MAX_ROWS {
         add(&mut s, json!({}));
     }
     assert!(refused(&mut s, ADD, json!({})).contains("at most 1000 rows"));
@@ -248,9 +248,9 @@ fn an_issued_copy_keeps_what_it_read() {
 #[test]
 fn a_revision_names_the_version_it_was_issued_against() {
     let mut s = drawing_session();
-    let version = |change: &str| ModelVersion { path: "parts/bracket.solidcraft".into(), change: change.into() };
+    let version = |change: &str| ModelVersion { path: "parts/bracket.orbe".into(), change: change.into() };
     let first = revise_against(&mut s, &json!({"set": {"description": "One"}}), Some(version("kpqmzrts"))).unwrap();
-    assert_eq!(first["version"], json!({"path": "parts/bracket.solidcraft", "change": "kpqmzrts"}), "{first}");
+    assert_eq!(first["version"], json!({"path": "parts/bracket.orbe", "change": "kpqmzrts"}), "{first}");
     assert_eq!(first["issued"][0]["version"]["change"], json!("kpqmzrts"));
     assert_eq!(first["rows"][0].get("version"), None, "a row has none, only its copy");
     let second = revise_against(&mut s, &json!({}), None).unwrap();

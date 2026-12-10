@@ -218,7 +218,7 @@ impl FileDropHandler {
 }
 
 impl FileDropHandlerData {
-    /// SolidCraft: say where a drag is over the window, as the pointer: winit 0.30 gives
+    /// OrbeCad: say where a drag is over the window, as the pointer: winit 0.30 gives
     /// `HoveredFile` and `DroppedFile` no position, and Windows sends the window no mouse moves
     /// while the drag runs. `pt` is in screen coordinates.
     unsafe fn send_pointer(&self, pt: POINTL) {

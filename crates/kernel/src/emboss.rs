@@ -25,11 +25,11 @@ use crate::history::Change;
 use crate::numbered::{NumberedLoop, NumberedRegion};
 use crate::offset::{Surf, face_edges, surf_of};
 use crate::{KernelError, Result, guard};
-use solidcore_record::brep::{Brep, Curve, Curve2, Frame, Loop, Surface};
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::brep::eval::{CurveEval, SurfaceEval};
-use solidcraft_geom::brep::form;
-use solidcraft_geom::prelude::*;
+use orbecore_record::brep::{Brep, Curve, Curve2, Frame, Loop, Surface};
+use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
+use orbe_geom::brep::eval::{CurveEval, SurfaceEval};
+use orbe_geom::brep::form;
+use orbe_geom::prelude::*;
 
 fn fail(s: &str) -> KernelError {
     KernelError::Invalid(format!("cylinder emboss: {s}"))
@@ -51,9 +51,9 @@ fn arr(v: Vec3) -> [f64; 3] {
 
 /// For a plane tangent to a cylinder about the axis `a` of radius `r` through `o`: the direction
 /// from the axis to the tangent line, and the direction the wrapped profile's x runs in (found by
-/// solidcore). An exterior wall needs the plane's normal pointing away from the axis.
+/// orbecore). An exterior wall needs the plane's normal pointing away from the axis.
 fn wall_frame(normal: Vec3, w: Vec3, a: Vec3, r: f64, convex: bool, tol: f64) -> Option<(Vec3, Vec3)> {
-    let f = solidcore_ops::cylinder_wall::wall_frame(arr(normal), arr(w), arr(a), r, convex, tol)?;
+    let f = orbecore_ops::cylinder_wall::wall_frame(arr(normal), arr(w), arr(a), r, convex, tol)?;
     Some((Vec3::from(f.radial), Vec3::from(f.tangent)))
 }
 
@@ -77,7 +77,7 @@ fn wall_angles(b: &Brep, face: usize, o: Vec3, axis: Vec3, radial: Vec3, tangent
         // turn, from the seam, for a wall in one piece). The ends are measured: `interval` is on
         // the circle's NURBS form where it has one, whose parameter is not the angle.
         let c = CurveEval::new(&e.curve).ok()?;
-        let [t0, t1] = solidcore_ops::label::edge_curve_interval(e)?;
+        let [t0, t1] = orbecore_ops::label::edge_curve_interval(e)?;
         let (p0, p1) = (c.point(t0)?, c.point(t1)?);
         let am = angle(c.point(0.5 * (t0 + t1))?, o, axis, radial, tangent);
         if p0.dist(p1) <= 1e-9 * (1.0 + p0.len()) {
@@ -338,7 +338,7 @@ fn patch_separates_ends(prism: &Body, patch: &Body, plane: &Plane, start: f64, e
 }
 
 /// The heights of a box's corners above `o` along `dir`: lowest and highest.
-fn span(b: solidcraft_geom::Aabb3, o: Vec3, dir: Vec3) -> (f64, f64) {
+fn span(b: orbe_geom::Aabb3, o: Vec3, dir: Vec3) -> (f64, f64) {
     let corners =
         [b.min.x, b.max.x].into_iter().flat_map(|x| [b.min.y, b.max.y].into_iter().flat_map(move |y| [b.min.z, b.max.z].map(|z| Vec3::new(x, y, z))));
     corners.map(|p| (p - o).dot(dir)).fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), x| (l.min(x), h.max(x)))
@@ -1842,7 +1842,7 @@ fn profile_interval_overlaps(plane: &Plane, regions: &[Region2], o: Vec3, axis: 
                         add(p)?;
                     }
                 }
-                Seg2::Bezier { n, p } if (1..=solidcore_record::MAX_BEZIER_DEGREE as u8).contains(&n) => {
+                Seg2::Bezier { n, p } if (1..=orbecore_record::MAX_BEZIER_DEGREE as u8).contains(&n) => {
                     for p in p.iter().take(usize::from(n) + 1) {
                         add(*p)?;
                     }

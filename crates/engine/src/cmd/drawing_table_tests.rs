@@ -1,5 +1,5 @@
 use serde_json::json;
-use solidcore_record::Vec2;
+use orbecore_record::Vec2;
 
 use super::*;
 use crate::schema::tests::conforms;
@@ -116,7 +116,7 @@ fn a_new_table_has_its_defaults_and_saves() {
 /// in the scene, and the scene and an export both say each one is drawn.
 #[test]
 fn a_table_draws_where_its_record_says() {
-    use solidcraft_geom::paper::ObjectKind;
+    use orbe_geom::paper::ObjectKind;
 
     let mut s = assembly();
     let sheet = sheet_of(&s);
@@ -290,7 +290,7 @@ fn a_list_of_a_linked_design_is_never_filled_from_this_one() {
     let table = id_of(&run(&mut s, ADD, json!({"sheet": sheet, "kind": "parts_list"})));
     let mut d = (**s.drawing("test").unwrap()).clone();
     let linked = d.sources.iter().map(|source| source.id).max().unwrap() + 1;
-    d.sources.push(solidcraft_doc::drawing::Source { id: linked, path: Some("plate.solidcraft".into()) });
+    d.sources.push(orbe_doc::drawing::Source { id: linked, path: Some("plate.orbe".into()) });
     s.doc_mut().put_drawing(Arc::new(d));
     put_table(&mut s, table, |table| {
         if let Kind::PartsList(list) = &mut table.kind {
@@ -389,8 +389,8 @@ fn the_window_keeps_a_table_until_what_it_reads_changes() {
 /// each one, and a redraw gives the same scene.
 #[test]
 fn a_tables_words_stand_where_their_cells_say() {
-    use solidcraft_geom::cell::HAlign;
-    use solidcraft_geom::paper::Item;
+    use orbe_geom::cell::HAlign;
+    use orbe_geom::paper::Item;
 
     let mut s = assembly();
     let sheet = s.drawing("test").unwrap().sheets[0].id;
@@ -429,7 +429,7 @@ fn a_tables_words_stand_where_their_cells_say() {
 /// still draw. Here an override puts an unassigned code point in one cell.
 #[test]
 fn a_word_no_font_can_set_is_left_off_and_says_why() {
-    use solidcraft_geom::paper::Item;
+    use orbe_geom::paper::Item;
 
     let mut s = assembly();
     let sheet = s.drawing("test").unwrap().sheets[0].id;
@@ -658,7 +658,7 @@ fn a_view_that_cant_be_numbered_still_places_its_list() {
     let mut doc = (*s.doc).clone();
     let Some(first) = doc.occurrences.first().cloned() else { panic!("an occurrence") };
     doc.occurrences =
-        (0..=solidcraft_doc::MAX_PLACEMENTS as u64).map(|i| solidcraft_doc::Occurrence { id: 1_000_000 + i, ..first.clone() }).collect();
+        (0..=orbe_doc::MAX_PLACEMENTS as u64).map(|i| orbe_doc::Occurrence { id: 1_000_000 + i, ..first.clone() }).collect();
     s.doc = Arc::new(doc);
     let reply = run(&mut s, ADD, json!({"sheet": sheet, "kind": "parts_list"}));
     assert!(reply["warnings"][0].as_str().is_some_and(|w| w.contains("can still move")), "{reply}");

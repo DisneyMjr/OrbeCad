@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use serde_json::json;
-use solidcraft_engine::Sel;
+use orbe_engine::Sel;
 
 use crate::scenario::Harness;
 use crate::test_support::{click, component_box as fixture};
@@ -31,13 +31,13 @@ fn a_language_change_words_the_cached_defect_tips_again() {
     let mut cache = super::cache::Cache::default();
     let sentinel = crate::ui_kit::StatusTip { head: "stale".into(), error: None, warning: None, tail: String::new() };
     {
-        let _en = solidcraft_ui_text::scope("en");
+        let _en = orbe_ui_text::scope("en");
         cache.prepare(&h.app);
         cache.defects.insert(u64::MAX, sentinel);
         cache.prepare(&h.app);
         assert!(cache.defects.contains_key(&u64::MAX), "nothing changed: the cache is kept");
     }
-    let _ja = solidcraft_ui_text::scope("ja");
+    let _ja = orbe_ui_text::scope("ja");
     cache.prepare(&h.app);
     assert!(!cache.defects.contains_key(&u64::MAX), "a new language words the tips again");
 }
@@ -50,7 +50,7 @@ fn pending_and_reverted_moves_replace_cached_transforms() {
     h.app.run("occurrence.move", json!({"occurrence":occurrence,"translate":[20,0,0],"capture":false})).unwrap();
     let moved = super::model_placement(&mut h.app, &[occurrence]).unwrap();
     assert!(!Arc::ptr_eq(&first, &moved));
-    assert!((solidcraft_engine::doc::apply_point(&moved.world, solidcore_record::Vec3::ZERO).x - 20.0).abs() < 1e-9);
+    assert!((orbe_engine::doc::apply_point(&moved.world, orbecore_record::Vec3::ZERO).x - 20.0).abs() < 1e-9);
     rows_find_what_the_session_finds(&mut h);
     h.app.run("component.revert_position", json!({"occurrences":[occurrence]})).unwrap();
     let reverted = super::model_placement(&mut h.app, &[occurrence]).unwrap();
@@ -89,7 +89,7 @@ fn rows_find_what_the_session_finds(h: &mut crate::scenario::Harness) {
             let ids: Vec<u64> = doc
                 .features
                 .iter()
-                .filter(|f| f.component == component && (history || !matches!(f.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. })))
+                .filter(|f| f.component == component && (history || !matches!(f.kind, orbe_engine::doc::FeatureKind::Sketch { .. })))
                 .map(|f| f.id)
                 .collect();
             let worst = model.folder_status(app, component, history);
@@ -169,7 +169,7 @@ fn body_index_and_placements_follow_geometry_undo_and_document_identity() {
     assert_eq!(super::model_placement(&mut h.app, &[occurrence]).unwrap().bodies.len(), 1);
     assert_eq!(super::entries(&h.app, component, "bodies").len(), 1);
     // A separate session can have the same revision and the same occurrence ids.
-    h.app.session = solidcraft_engine::Session::default();
+    h.app.session = orbe_engine::Session::default();
     assert!(super::model_placement(&mut h.app, &[occurrence]).is_none());
     assert!(super::model_children(&h.app, 0).is_empty());
     assert!(super::entries(&h.app, component, "bodies").is_empty());
@@ -192,7 +192,7 @@ fn a_face_picked_in_the_viewport_opens_the_browser_to_its_placements_body() {
         !h.app.tree.content.owner(crate::semantic_content::ContentOwner::BROWSER).unwrap().order.contains(&format!("b:{second}")),
         "the body's row is closed away"
     );
-    let face = Sel::Face { body: second.clone(), index: 0, point: solidcore_record::Vec3::new(55.0, 5.0, 10.0) };
+    let face = Sel::Face { body: second.clone(), index: 0, point: orbecore_record::Vec3::new(55.0, 5.0, 10.0) };
     crate::viewport::select(&mut h.app, Some(face), false, false);
     assert_eq!(h.app.tree.reveal.as_deref(), Some(second.as_str()));
     h.frames(2);
@@ -257,7 +257,7 @@ fn a_pick_in_the_viewport_leaves_the_browser_alone_while_its_rows_start_closed()
         h.app.tree.expanded.clone(),
         h.app.tree.content.owner(crate::semantic_content::ContentOwner::BROWSER).unwrap().order.clone(),
     );
-    let point = solidcore_record::Vec3::new(55.0, 5.0, 10.0);
+    let point = orbecore_record::Vec3::new(55.0, 5.0, 10.0);
     crate::viewport::select(&mut h.app, Some(Sel::Face { body: second.clone(), index: 0, point }), false, false);
     assert!(h.app.tree.reveal.is_none(), "nothing to scroll to");
     h.frames(3);
@@ -424,11 +424,11 @@ fn render_browser_swatch_resolves_face_body_component_then_physical_material() {
     assert_eq!(swatch(&h).name, "ABS - Red");
     h.app.run("appearance.assign", json!({"bodies":["Body1"],"appearance":"ABS - Blue"})).unwrap();
     assert_eq!(swatch(&h).name, "ABS - Blue");
-    let point = solidcore_record::Vec3::new(0.0, 5.0, 5.0);
+    let point = orbecore_record::Vec3::new(0.0, 5.0, 5.0);
     h.app.run("appearance.assign", json!({"body":"Body1","faces":[point],"appearance":"ABS - Red"})).unwrap();
     let state = crate::open_meshing::session_world(&h.app.session);
     let body = state.body("Body1").unwrap();
-    let face = solidcraft_engine::doc::appearance::face_index_at(body, point).unwrap();
+    let face = orbe_engine::doc::appearance::face_index_at(body, point).unwrap();
     h.app.run("select.set", json!({"items":[Sel::Face{body:"Body1".into(),index:face,point}]})).unwrap();
     let resolved = swatch(&h);
     assert_eq!(resolved.name, "ABS - Red");
@@ -673,7 +673,7 @@ fn feature_editor_browser_rows_follow_the_marker_and_return_after_cancel() {
 fn the_edited_sketch_is_marked_in_the_users_language() {
     let mut h = crate::scenario::Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY","name":"Sketch1"})).unwrap();
-    let _japanese = solidcraft_ui_text::scope("ja");
+    let _japanese = orbe_ui_text::scope("ja");
     let rows = super::entries(&h.app, 0, "sketches");
     assert_eq!(rows.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["スケッチ1  (編集中)"]);
 }
@@ -785,9 +785,9 @@ fn find_in_browser_opens_placements_that_start_closed() {
 fn a_body_keeps_a_faint_bar_while_one_of_its_faces_is_selected() {
     let (mut h, component, occurrence) = fixture();
     let body = super::model_placement(&mut h.app, &[occurrence]).unwrap().bodies[0].world.clone();
-    let point = solidcore_record::Vec3::new(0.0, 5.0, 5.0);
+    let point = orbecore_record::Vec3::new(0.0, 5.0, 5.0);
     let state = crate::open_meshing::session_world(&h.app.session);
-    let face = solidcraft_engine::doc::appearance::face_index_at(state.body(&body).unwrap(), point).unwrap();
+    let face = orbe_engine::doc::appearance::face_index_at(state.body(&body).unwrap(), point).unwrap();
     let row = |app: &mut crate::SolveApp| {
         let lit = super::Lit::of(app);
         lit.row(app, &super::entries(app, component, "bodies")[0])

@@ -1,5 +1,5 @@
 {
-  "description": "Issue #10: fuzzer seed 73. Extrude an arc-sided profile, fillet two top edges, then join a box. The join's boolean union is refused by solidcore's boolean check as \"Bad Gap: Edge/Vertex gap across Edgeuse start larger than tol\" (offset=7.7878382e-06, tolerance=7.5978919e-06). Every failing seed of the boolean fuzzer is a reproducible bug, fixed with a regression test that fails without the fix.",
+  "description": "Issue #10: fuzzer seed 73. Extrude an arc-sided profile, fillet two top edges, then join a box. The join's boolean union is refused by orbecore's boolean check as \"Bad Gap: Edge/Vertex gap across Edgeuse start larger than tol\" (offset=7.7878382e-06, tolerance=7.5978919e-06). Every failing seed of the boolean fuzzer is a reproducible bug, fixed with a regression test that fails without the fix.",
   "commands": [
     {"command": "sketch.create", "params": {"plane": "XY"}},
     {"command": "sketch.line", "params": {"points": [[0, 0], [45.0, 0], [45.0, 25.0], [0, 25.0]]}},

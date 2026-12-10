@@ -3,8 +3,8 @@
 //! meets, the stretches of its edges on its outline. A record made ready for queries is the
 //! kernel's own form ([`Queries::Query`]), held by the router.
 
-use solidcore_record::Vec3;
-use solidcore_record::brep::Brep;
+use orbecore_record::Vec3;
+use orbecore_record::brep::Brep;
 
 use crate::Backend;
 

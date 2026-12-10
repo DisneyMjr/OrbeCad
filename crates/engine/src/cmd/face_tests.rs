@@ -1,12 +1,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#[path = "../../../../solidcore/crates/solidcore/tests/support/annular_samples.rs"]
+#[path = "../../../../orbecore/crates/orbecore/tests/support/annular_samples.rs"]
 mod annular_samples;
 
 use crate::Session;
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::{Document, FeatureKind, PlaneRef};
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_doc::{Document, FeatureKind, PlaneRef};
+use orbe_geom::prelude::*;
 use std::f64::consts::PI;
 
 fn run(s: &mut Session, command: &str, params: Value) -> Value {
@@ -16,17 +16,17 @@ fn check(s: &mut Session, want: f64, hole: bool, height: f64) {
     s.refresh();
     assert!(s.model.results.iter().all(|result| result.error.is_none() && result.warning.is_none()), "{:?}", s.model.results);
     let state = s.model.state();
-    let got: f64 = state.bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum();
+    let got: f64 = state.bodies.iter().map(|b| orbe_kernel::measure(&b.body).unwrap().volume).sum();
     // Legacy linked outlines fit tessellated curves; enforce the existing 1e-4 material envelope.
     assert!((got - want).abs() < want * 1e-4, "{got} vs {want}");
-    assert!(state.bodies.iter().any(|b| b.body.classify_point(Vec3::new(5.0, 5.0, height - 1.0)).unwrap() == solidcraft_kernel::PointClass::Inside));
-    assert!(!state.bodies.iter().any(|b| b.body.classify_point(Vec3::new(5.0, 5.0, height + 1.0)).unwrap() == solidcraft_kernel::PointClass::Inside));
+    assert!(state.bodies.iter().any(|b| b.body.classify_point(Vec3::new(5.0, 5.0, height - 1.0)).unwrap() == orbe_kernel::PointClass::Inside));
+    assert!(!state.bodies.iter().any(|b| b.body.classify_point(Vec3::new(5.0, 5.0, height + 1.0)).unwrap() == orbe_kernel::PointClass::Inside));
     if hole {
         assert!(
             !state
                 .bodies
                 .iter()
-                .any(|b| b.body.classify_point(Vec3::new(20.0, 15.0, height - 1.0)).unwrap() == solidcraft_kernel::PointClass::Inside)
+                .any(|b| b.body.classify_point(Vec3::new(20.0, 15.0, height - 1.0)).unwrap() == orbe_kernel::PointClass::Inside)
         );
     }
 }
@@ -71,7 +71,7 @@ fn generated_face_profiles_keep_exact_links_live_after_edit_and_reopen() {
         let FeatureKind::Sketch { plane, sketch: profile } = &generated.kind else { panic!("sketch") };
         let PlaneRef::Face { anchor: Some(anchor), .. } = plane else { panic!("the original Box cap remains exact after a hole cut") };
         assert_eq!(anchor.target.origin_feature, base);
-        assert!(matches!(anchor.target.certificate, Some(solidcraft_doc::config::FaceCertificate::Box { axis: 2, high: true })));
+        assert!(matches!(anchor.target.certificate, Some(orbe_doc::config::FaceCertificate::Box { axis: 2, high: true })));
         assert!(!profile.links.is_empty());
         assert!(profile.links.iter().all(|link| link.auto_face && !link.lost));
         let area = 1200.0 - if hole { 25.0 * PI } else { 0.0 };
@@ -81,21 +81,21 @@ fn generated_face_profiles_keep_exact_links_live_after_edit_and_reopen() {
         check(&mut s, area * 35.0, hole, 35.0);
         let edited = s.model.state();
         assert!(
-            edited.bodies.iter().any(|body| body.body.classify_point(Vec3::new(49.0, 5.0, 34.0)).unwrap() == solidcraft_kernel::PointClass::Inside)
+            edited.bodies.iter().any(|body| body.body.classify_point(Vec3::new(49.0, 5.0, 34.0)).unwrap() == orbe_kernel::PointClass::Inside)
         );
         assert!(
-            !edited.bodies.iter().any(|body| body.body.classify_point(Vec3::new(51.0, 5.0, 34.0)).unwrap() == solidcraft_kernel::PointClass::Inside)
+            !edited.bodies.iter().any(|body| body.body.classify_point(Vec3::new(51.0, 5.0, 34.0)).unwrap() == orbe_kernel::PointClass::Inside)
         );
         assert!(edited.sketch(sketch.0).unwrap().sketch.links.iter().all(|link| link.auto_face && !link.lost));
         let solved = edited.sketch(sketch.0).unwrap().plane;
         assert!((solved.origin.z - 25.0).abs() < 1e-6);
         let before = s.model.state();
-        let before_volume: f64 = before.bodies.iter().map(|body| solidcraft_kernel::measure(&body.body).unwrap().volume).sum();
+        let before_volume: f64 = before.bodies.iter().map(|body| orbe_kernel::measure(&body.body).unwrap().volume).sum();
         let before_bounds: Vec<_> = before.bodies.iter().map(|body| (body.name.clone(), body.mesh().bounds())).collect();
         let mut reopened = Session::new(Document::from_json(&s.doc.to_json()).unwrap());
         check(&mut reopened, area * 35.0, hole, 35.0);
         let after = reopened.model.state();
-        let after_volume: f64 = after.bodies.iter().map(|body| solidcraft_kernel::measure(&body.body).unwrap().volume).sum();
+        let after_volume: f64 = after.bodies.iter().map(|body| orbe_kernel::measure(&body.body).unwrap().volume).sum();
         assert!((before_volume - after_volume).abs() < 1e-6);
         for (name, bounds) in before_bounds {
             let cold = after.body(&name).unwrap().mesh().bounds();
@@ -254,22 +254,22 @@ fn generated_profiles_and_press_pull_convert_rotated_occurrence_picks_once() {
         let world = s.world_state().unwrap();
         let occupied = Vec3::new(35.0, 21.0 - height, 15.0);
         let absent = Vec3::new(35.0, 19.0 - height, 15.0);
-        assert!(world.bodies.iter().any(|body| body.body.classify_point(occupied).unwrap() == solidcraft_kernel::PointClass::Inside));
-        assert!(!world.bodies.iter().any(|body| body.body.classify_point(absent).unwrap() == solidcraft_kernel::PointClass::Inside));
+        assert!(world.bodies.iter().any(|body| body.body.classify_point(occupied).unwrap() == orbe_kernel::PointClass::Inside));
+        assert!(!world.bodies.iter().any(|body| body.body.classify_point(absent).unwrap() == orbe_kernel::PointClass::Inside));
         if hole {
             assert!(
                 !world
                     .bodies
                     .iter()
-                    .any(|body| body.body.classify_point(Vec3::new(50.0, 21.0 - height, 25.0)).unwrap() == solidcraft_kernel::PointClass::Inside)
+                    .any(|body| body.body.classify_point(Vec3::new(50.0, 21.0 - height, 25.0)).unwrap() == orbe_kernel::PointClass::Inside)
             );
         }
-        let before_volume: f64 = world.bodies.iter().map(|body| solidcraft_kernel::measure(&body.body).unwrap().volume).sum();
+        let before_volume: f64 = world.bodies.iter().map(|body| orbe_kernel::measure(&body.body).unwrap().volume).sum();
         let before_bounds: Vec<_> = world.bodies.iter().map(|body| (body.name.clone(), body.mesh().bounds())).collect();
         let reopened = Session::new(Document::from_json(&s.doc.to_json()).unwrap());
         let after = reopened.world_state().unwrap();
-        assert!(after.bodies.iter().any(|body| body.body.classify_point(occupied).unwrap() == solidcraft_kernel::PointClass::Inside));
-        let v: f64 = after.bodies.iter().map(|body| solidcraft_kernel::measure(&body.body).unwrap().volume).sum();
+        assert!(after.bodies.iter().any(|body| body.body.classify_point(occupied).unwrap() == orbe_kernel::PointClass::Inside));
+        let v: f64 = after.bodies.iter().map(|body| orbe_kernel::measure(&body.body).unwrap().volume).sum();
         assert!((v - area * height).abs() < area * height * 1e-4);
         assert!((v - before_volume).abs() < 1e-6);
         for (name, bounds) in before_bounds {
@@ -321,7 +321,7 @@ fn internal_capture_in_another_component_anchors_an_offset_face_by_its_history_n
     )
     .unwrap();
     let anchor = super::super::sketch::face::anchor(&plane).expect("an exact attachment");
-    assert_eq!(anchor.target.certificate, Some(solidcraft_doc::config::FaceCertificate::Lineage));
+    assert_eq!(anchor.target.certificate, Some(orbe_doc::config::FaceCertificate::Lineage));
     assert_eq!(anchor.path, vec![occurrence]);
     assert_eq!(s.doc.to_json(), before);
     assert_eq!(s.pending_moves, pending);
@@ -367,8 +367,8 @@ fn repeated_source_face_profile_requires_and_uses_the_exact_active_occurrence() 
     run(&mut s, "solid.extrude", json!({"face":[55,5,10],"distance":5,"operation":"new"}));
     let state = s.world_state().unwrap();
     for x in [5.0, 55.0] {
-        assert!(state.bodies.iter().any(|body| body.body.classify_point(Vec3::new(x, 5.0, 14.0)).unwrap() == solidcraft_kernel::PointClass::Inside));
-        assert!(!state.bodies.iter().any(|body| body.body.classify_point(Vec3::new(x, 5.0, 16.0)).unwrap() == solidcraft_kernel::PointClass::Inside));
+        assert!(state.bodies.iter().any(|body| body.body.classify_point(Vec3::new(x, 5.0, 14.0)).unwrap() == orbe_kernel::PointClass::Inside));
+        assert!(!state.bodies.iter().any(|body| body.body.classify_point(Vec3::new(x, 5.0, 16.0)).unwrap() == orbe_kernel::PointClass::Inside));
     }
 }
 
@@ -416,7 +416,7 @@ fn blind_cut_inside_a_cylinder_keeps_only_planes_and_cylinders() {
     assert_eq!(body["faces"], 14, "{m}");
 }
 
-fn face_anchor(s: &Session, sketch: u64) -> solidcraft_doc::FaceAnchor {
+fn face_anchor(s: &Session, sketch: u64) -> orbe_doc::FaceAnchor {
     let FeatureKind::Sketch { plane: PlaneRef::Face { anchor: Some(anchor), .. }, .. } = &s.doc.feature(sketch).unwrap().kind else {
         panic!("sketch {sketch} has no face anchor")
     };
@@ -470,11 +470,11 @@ fn join_gives_a_face_merged_from_both_operands_its_history_name() {
     // Both boxes' tops share one support: no single construction certificate owns it, but its
     // exact history names it (#491).
     let top = run(&mut s, "sketch.create", json!({"plane":{"face":[10,10,10]}}))["sketch"].as_u64().unwrap();
-    assert_eq!(face_anchor(&s, top).target.certificate, Some(solidcraft_doc::config::FaceCertificate::Lineage));
+    assert_eq!(face_anchor(&s, top).target.certificate, Some(orbe_doc::config::FaceCertificate::Lineage));
     // An unshared support keeps its box role.
     run(&mut s, "sketch.finish", json!({}));
     let side = run(&mut s, "sketch.create", json!({"plane":{"face":[0,10,5]}}))["sketch"].as_u64().unwrap();
-    assert!(matches!(face_anchor(&s, side).target.certificate, Some(solidcraft_doc::config::FaceCertificate::Box { axis: 0, high: false })));
+    assert!(matches!(face_anchor(&s, side).target.certificate, Some(orbe_doc::config::FaceCertificate::Box { axis: 0, high: false })));
 }
 
 #[test]
@@ -503,7 +503,7 @@ fn join_covering_a_whole_attached_face_loses_the_attachment_without_moving_it() 
     assert!((s.model.state().sketch(top).unwrap().plane.origin.z - 10.).abs() < 1e-9);
 }
 
-fn certificate_of(s: &Session, sketch: u64) -> Option<solidcraft_doc::config::FaceCertificate> {
+fn certificate_of(s: &Session, sketch: u64) -> Option<orbe_doc::config::FaceCertificate> {
     let FeatureKind::Sketch { plane: PlaneRef::Face { anchor: Some(anchor), .. }, .. } = &s.doc.feature(sketch).unwrap().kind else {
         return None;
     };
@@ -512,7 +512,7 @@ fn certificate_of(s: &Session, sketch: u64) -> Option<solidcraft_doc::config::Fa
 
 #[test]
 fn cylinder_primitive_caps_take_attachments_that_follow_edits_and_reopen() {
-    use solidcraft_doc::config::FaceCertificate;
+    use orbe_doc::config::FaceCertificate;
     let mut s = Session::default();
     run(&mut s, "solid.cylinder", json!({"radius":10,"height":40,"name":"Post"}));
     let top = run(&mut s, "sketch.create", json!({"plane":{"face":[2,1,40]}}))["sketch"].as_u64().unwrap();
@@ -551,7 +551,7 @@ fn crossed_cylinder_primitives_keep_their_caps_attachable() {
 
 #[test]
 fn shelled_cylinder_floor_keeps_its_cap_identity() {
-    use solidcraft_doc::config::FaceCertificate;
+    use orbe_doc::config::FaceCertificate;
     let mut s = Session::default();
     run(&mut s, "solid.cylinder", json!({"radius":10,"height":40}));
     run(&mut s, "solid.shell", json!({"faces":[[2,1,40]],"thickness":2}));
@@ -578,7 +578,7 @@ fn body_volume(s: &mut Session, name: &str) -> f64 {
     s.refresh();
     let state = s.model.state();
     let b = state.bodies.iter().find(|b| b.name == name).unwrap_or_else(|| panic!("no body {name}"));
-    solidcraft_kernel::measure(&b.body).unwrap().volume
+    orbe_kernel::measure(&b.body).unwrap().volume
 }
 
 /// A 3.5 mm boss on a plate with a coaxial 1.75 mm through bore. The plate makes the display
@@ -597,7 +597,7 @@ fn offset_face_near_annular_rims_keeps_the_end_face_name_and_body() {
     let state = s.model.state();
     let boss = state.body("Boss").unwrap();
     let end = boss.body.face_at_point(Vec3::new(2.625, 0.0, 10.0)).unwrap().unwrap();
-    let name = solidcraft_doc::naming::face_names(boss)[end].clone();
+    let name = orbe_doc::naming::face_names(boss)[end].clone();
     run(&mut s, "solid.offset_face", json!({"faces": [[2.625, 0, 10]], "body": "Boss", "distance": 4}));
     let expected = s.model.state().body("Boss").unwrap().body.record().clone();
     // Plate less its bore, plus the annular boss extended from 10 to 14 mm.
@@ -630,7 +630,7 @@ fn offset_face_refuses_a_point_far_from_the_annular_end_but_takes_one_just_off_i
     let original = boss.body.record().clone();
     let off = 4.0 * original.tolerance;
     // Just off the end face (as a point on a display triangle is) still picks it.
-    let name = solidcraft_doc::naming::face_names(boss)[boss.body.face_at_point(Vec3::new(2.625, 0.0, 10.0)).unwrap().unwrap()].clone();
+    let name = orbe_doc::naming::face_names(boss)[boss.body.face_at_point(Vec3::new(2.625, 0.0, 10.0)).unwrap().unwrap()].clone();
     let mut near = Session::new(before.clone());
     let out = run(&mut near, "solid.offset_face", json!({"faces": [[2.625, 0, 10.0 + off]], "body": "Boss", "distance": 4}));
     let feature = near.doc.feature(out["feature"].as_u64().unwrap()).unwrap();
@@ -654,7 +654,7 @@ fn offset_a_curved_face_by_name_or_point_and_refuse_only_points_far_from_it() {
     let body = state.body("Cylinder").unwrap();
     assert!(body.display_tol() > 0.01, "the floating points are inside the display picking reach");
     let wall = body.body.face_at_point(Vec3::new(10.0, 0.0, 10.0)).unwrap().unwrap();
-    let name = solidcraft_doc::naming::face_names(body)[wall].clone();
+    let name = orbe_doc::naming::face_names(body)[wall].clone();
     for point in [[10.0, 0.0, 10.0], [9.99, 0.0, 10.0], [10.01, 0.0, 10.0]] {
         let mut s = Session::new(before.clone());
         run(&mut s, "solid.offset_face", json!({"faces": [point], "body": "Cylinder", "distance": 2}));
@@ -663,8 +663,8 @@ fn offset_a_curved_face_by_name_or_point_and_refuse_only_points_far_from_it() {
         let body = &state.body("Cylinder").unwrap().body;
         assert!(
             (0..body.face_count()).any(|f| matches!(
-                solidcraft_kernel::face_surface(body, f),
-                Some(solidcraft_kernel::FaceSurface::Cylinder { radius, .. }) if (radius - 12.0).abs() < 1e-6
+                orbe_kernel::face_surface(body, f),
+                Some(orbe_kernel::FaceSurface::Cylinder { radius, .. }) if (radius - 12.0).abs() < 1e-6
             )),
             "{point:?}"
         );
@@ -682,8 +682,8 @@ fn offset_a_curved_face_by_name_or_point_and_refuse_only_points_far_from_it() {
         let body = &state.body("Cylinder").unwrap().body;
         assert!(s.model.results.iter().all(|r| r.error.is_none()), "{pick}: {:?}", s.model.results);
         assert!((0..body.face_count()).any(|f| matches!(
-            solidcraft_kernel::face_surface(body, f),
-            Some(solidcraft_kernel::FaceSurface::Cylinder { radius, .. }) if (radius - 12.0).abs() < 1e-6
+            orbe_kernel::face_surface(body, f),
+            Some(orbe_kernel::FaceSurface::Cylinder { radius, .. }) if (radius - 12.0).abs() < 1e-6
         )));
     }
 }
@@ -812,7 +812,7 @@ fn a_face_with_too_many_edges_is_refused_with_its_count_and_the_limit() {
 fn volume_and_top(s: &mut Session) -> (f64, f64) {
     s.refresh();
     let state = s.model.state();
-    let m = state.bodies.first().and_then(|b| solidcraft_kernel::measure(&b.body).ok());
+    let m = state.bodies.first().and_then(|b| orbe_kernel::measure(&b.body).ok());
     m.map_or((f64::NAN, f64::NAN), |m| (m.volume, m.bbox.max.z))
 }
 

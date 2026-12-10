@@ -18,7 +18,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use solidcraft_icon_svg::{Item, Node, Paint};
+use orbe_icon_svg::{Item, Node, Paint};
 use tiny_skia as sk;
 
 /// The master drawn for every icon the set has no master for. A set without one draws nothing there.
@@ -237,7 +237,7 @@ impl IconSet {
 
     /// Parse one master in this set's colour roles.
     pub fn parse(&'static self, src: &str) -> Result<Doc, String> {
-        let solidcraft_icon_svg::Doc { items, masks, clips } = solidcraft_icon_svg::parse(src, self.data.role_names, self.data.role_source_hex)?;
+        let orbe_icon_svg::Doc { items, masks, clips } = orbe_icon_svg::parse(src, self.data.role_names, self.data.role_source_hex)?;
         Ok(Doc { set: self, items, masks, clips })
     }
 
@@ -360,9 +360,9 @@ impl IconSet {
     pub fn role_rgb(&self, look: Look, role: usize) -> [u8; 3] {
         let theme = usize::from(look.dark);
         let vision = match look.vision {
-            solidcraft_theme::ColorVision::Off => "",
-            solidcraft_theme::ColorVision::Protan | solidcraft_theme::ColorVision::Deutan => "red-green",
-            solidcraft_theme::ColorVision::Tritan => "blue-yellow",
+            orbe_theme::ColorVision::Off => "",
+            orbe_theme::ColorVision::Protan | orbe_theme::ColorVision::Deutan => "red-green",
+            orbe_theme::ColorVision::Tritan => "blue-yellow",
         };
         if let Some((_, _, _, l, d)) = self.data.accent_variants.iter().find(|(v, a, r, _, _)| *v == vision && Some(*a) == look.accent && *r == role)
         {
@@ -392,7 +392,7 @@ impl IconSet {
 
     /// The primary semantic stroke of icon `name` (its `active-3` role), also used by toolbar
     /// affordances. The set owns its value.
-    pub fn primary(&'static self, name: &str, dark: bool, vision: solidcraft_theme::ColorVision) -> egui::Color32 {
+    pub fn primary(&'static self, name: &str, dark: bool, vision: orbe_theme::ColorVision) -> egui::Color32 {
         let look = Look::themed(dark, self.resolve(name).accent, vision);
         self.role_colour("active-3", look)
     }
@@ -470,12 +470,12 @@ impl Palette {
 pub struct Look {
     pub dark: bool,
     pub accent: Option<usize>,
-    pub vision: solidcraft_theme::ColorVision,
+    pub vision: orbe_theme::ColorVision,
     pub palette: Option<Palette>,
 }
 
 impl Look {
-    pub fn themed(dark: bool, accent: Option<usize>, vision: solidcraft_theme::ColorVision) -> Self {
+    pub fn themed(dark: bool, accent: Option<usize>, vision: orbe_theme::ColorVision) -> Self {
         Self { dark, accent, vision, palette: theme_palette(dark) }
     }
 }

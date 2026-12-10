@@ -3,14 +3,14 @@
 //! so Delete, Escape and Select All work on it through the shared paths.
 use egui::{Align2, PointerButton, Rect, Stroke, pos2};
 use serde_json::json;
-use solidcore_record::Vec2;
-use solidcraft_engine::{
+use orbecore_record::Vec2;
+use orbe_engine::{
     Sel,
     doc::{drawing::Drawing, ids::encode},
     drawing_scene::{self, SheetObject},
     geom::{Aabb2, paper::ObjectKind},
 };
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 use super::{HOVER_BAND, OnScreen};
 use crate::{SolveApp, drawing_workspace};
@@ -359,7 +359,7 @@ impl Canvas<'_> {
                 // A table is placed by its outline's top left: where it says, or, anchored to a
                 // corner, where the sheet draws it.
                 let at = match table.place {
-                    solidcraft_engine::doc::drawing::table::Place::At([x, y]) => Some(Vec2::new(x, y)),
+                    orbe_engine::doc::drawing::table::Place::At([x, y]) => Some(Vec2::new(x, y)),
                     _ => self.objects.iter().find(|object| object.object == id).map(|o| Vec2::new(o.bounds_mm.min.x, o.bounds_mm.max.y)),
                 };
                 if let Some(at) = at {
@@ -427,7 +427,7 @@ impl Canvas<'_> {
         let corners = [from, pos2(destination.x, from.y), destination];
         self.painter.extend(egui::Shape::dashed_line(&corners, line, t.space_4, t.space_4));
         let offset = after - drag.from;
-        let text = solidcraft_ui_text::format(
+        let text = orbe_ui_text::format(
             "ui.drawing_view_selection.offset",
             &[("x", &format!("{:+.1}", offset.x)), ("y", &format!("{:+.1}", offset.y))],
         );

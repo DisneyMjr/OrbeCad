@@ -1,11 +1,11 @@
 //! Stable palette slots for the model scene.
 //!
-//! Cached block bytes index a scene palette (`solidcraft_viewport_gpu::view::Palette`). A body's faces,
+//! Cached block bytes index a scene palette (`orbe_viewport_gpu::view::Palette`). A body's faces,
 //! edges and placement keep their slots while the scene rebuilds, so an appearance or theme edit
 //! changes only palette entries — never a block's vertex bytes. Slots are append-only for the
 //! session and are reset when a different design replaces the one they belonged to.
 //!
-//! Each body also gets a slot of the renderer's motion table (`solidcraft_viewport_gpu::view::Motions`),
+//! Each body also gets a slot of the renderer's motion table (`orbe_viewport_gpu::view::Motions`),
 //! named by every one of its palette entries: whatever is drawn in a body's colours can then be
 //! drawn moved by writing that slot's motion, without building anything again. A design with more
 //! bodies than the table has slots leaves the rest without one (`BodySlots::motion` 0).

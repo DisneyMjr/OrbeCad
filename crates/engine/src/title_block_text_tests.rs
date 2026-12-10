@@ -3,12 +3,12 @@
 //! (`geom::cell`), widths from `paper_lines`, which measures what the runs are set from.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_geom::paper::text::TextRun;
-use solidcraft_geom::paper::{Item, ObjectKind};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::title_block::CellLayout;
-use solidcraft_sketch::paper_lines;
+use orbecore_record::Vec2;
+use orbe_geom::paper::text::TextRun;
+use orbe_geom::paper::{Item, ObjectKind};
+use orbe_geom::prelude::*;
+use orbe_geom::title_block::CellLayout;
+use orbe_sketch::paper_lines;
 
 use super::*;
 use crate::Session;
@@ -107,7 +107,7 @@ fn labels_and_values_sit_by_the_cell_text_rule() {
     let scene = build(&s, &d, sheet).unwrap().scene;
     let group = scene.groups.last().unwrap();
     let record = &d.sheets[0];
-    let lines = solidcraft_doc::drawing::projection_symbol::title_block_paper(&record.title_block_layout().unwrap().unwrap(), sheet, d.projection);
+    let lines = orbe_doc::drawing::projection_symbol::title_block_paper(&record.title_block_layout().unwrap().unwrap(), sheet, d.projection);
     assert_eq!(group.items[..lines.items.len()], lines.items[..]);
     assert!(group.items[lines.items.len()..].iter().all(|item| matches!(item, Item::Text(_))));
     // The drawing names no font: all of it in the built-in one, listed once.
@@ -136,7 +136,7 @@ fn text_typed_over_a_cell_replaces_its_value_and_a_field_with_none_shows_nothing
 fn the_material_and_finish_cells_read_the_part_and_a_single_part_designs_own() {
     let text = |s: &mut Session, name: &str| cells(s).into_iter().find(|c| c["name"] == name).unwrap()["text"].clone();
     let document = |s: &mut Session, component: u64| {
-        let source = solidcraft_doc::ids::encode(s.drawing("test").unwrap().sources[0].id);
+        let source = orbe_doc::ids::encode(s.drawing("test").unwrap().sources[0].id);
         run(s, "drawing.sheet.set", json!({"sheet": "Sheet 1", "documents": {"source": source, "component": component}}));
     };
     // A single-part design.
@@ -180,7 +180,7 @@ fn a_logo_cell_keeps_its_label_and_draws_no_value() {
     typed(&mut s, json!({"legal_owner": "Acme Ltd"}));
     let texts = |s: &Session| runs(s, sheet).into_iter().map(|r| r.text).collect::<Vec<_>>();
     assert!(texts(&s).iter().any(|t| t == "Acme Ltd") && texts(&s).iter().any(|t| t == "Legal owner"));
-    let dir = std::env::temp_dir().join(format!("solidcraft-title-block-text-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-title-block-text-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("logo.png");
     std::fs::write(&file, crate::drawing_pictures::tests::png(320, 80)).unwrap();
@@ -256,7 +256,7 @@ fn a_value_the_font_cant_set_is_left_off_and_noted() {
 #[test]
 fn the_sheet_page_follows_the_documented_designs_name() {
     let (mut s, sheet) = drawing();
-    let source = solidcraft_doc::ids::encode(s.drawing("test").unwrap().sources[0].id);
+    let source = orbe_doc::ids::encode(s.drawing("test").unwrap().sources[0].id);
     run(&mut s, "drawing.sheet.set", json!({"sheet": "Sheet 1", "documents": {"source": source, "component": 0}}));
     extract(&mut s, sheet).unwrap();
     while step(&mut s) {}
@@ -305,7 +305,7 @@ fn a_value_in_another_script_ends_as_an_export_draws_it() {
         run(&mut s, "drawing.set", json!({"language": language}));
         settled(&mut s);
         let plain = TextStyle::default();
-        if let Ok(Some((own, _))) = solidcraft_sketch::paper_text("\u{9f8d}", None, language, Vec2::ZERO, 3.5, 0.0, &plain) {
+        if let Ok(Some((own, _))) = orbe_sketch::paper_text("\u{9f8d}", None, language, Vec2::ZERO, 3.5, 0.0, &plain) {
             assert_eq!(find(&runs(&s, sheet), "\u{9f8d}").font, own[0].font, "{language}");
         }
     }

@@ -1,9 +1,9 @@
 //! Original bounded specular sampling. All values are linear-light quantities.
 use super::{Result, TraceError};
 use crate::anisotropic_surface::{AnisotropicSurface, VisualFrame};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
-use solidcraft_viewport::surface::{OpaqueSurface, unit_direction};
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
+use orbe_viewport::surface::{OpaqueSurface, unit_direction};
 #[cfg(test)]
 use std::f64::consts::{PI, TAU};
 #[derive(Clone, Copy, Debug)]
@@ -132,7 +132,7 @@ mod vndf_tests;
 #[cfg(test)]
 mod tests {
     use super::{OpaqueSurface, PI, Vec3, hash_variates as variates, mirror, rough_specular};
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
     fn white() -> OpaqueSurface {
         OpaqueSurface::new(Vec3::new(1.0, 1.0, 1.0), 1.0, 1.0, 1.5).unwrap()
     }

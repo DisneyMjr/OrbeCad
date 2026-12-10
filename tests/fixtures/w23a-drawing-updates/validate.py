@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the static W23a drawing-update contract against real oracle files.
 
-This is deliberately NOT a SolidCraft W13/W14 integration test. It must
+This is deliberately NOT a OrbeCad W13/W14 integration test. It must
 never report drawing updates as passed: no application command is run here.
 """
 import json

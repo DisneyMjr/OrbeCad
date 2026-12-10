@@ -2,21 +2,21 @@
 //! installs its own) and headless frames, pointer and key events and shape walks.
 use super::*;
 use egui::{Event, FullOutput, RawInput, Rect, Shape, Ui, vec2};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_registry as registry;
+use orbe_theme::Tokens;
+use orbe_ui_registry as registry;
 use std::collections::HashMap;
 
 /// The kit's own test catalogs: the messages its tests read, with the same English a host
 /// gives them, plus the German the first-letter test needs. Catalogs are host data; the kit's
 /// tests never rely on OrbeCad's.
-static ENGLISH: solidcraft_ui_text::Catalog = solidcraft_ui_text::Catalog::new("en", "English", include_str!("test_support/catalog.json"));
-static GERMAN: solidcraft_ui_text::Catalog = solidcraft_ui_text::Catalog::new("de", "Deutsch", include_str!("test_support/catalog.de.json"));
-static CATALOGS: [&solidcraft_ui_text::Catalog; 2] = [&ENGLISH, &GERMAN];
+static ENGLISH: orbe_ui_text::Catalog = orbe_ui_text::Catalog::new("en", "English", include_str!("test_support/catalog.json"));
+static GERMAN: orbe_ui_text::Catalog = orbe_ui_text::Catalog::new("de", "Deutsch", include_str!("test_support/catalog.de.json"));
+static CATALOGS: [&orbe_ui_text::Catalog; 2] = [&ENGLISH, &GERMAN];
 
 /// Install the kit's test catalog (once per process) and read the system language as English.
 pub fn install_catalog() {
-    solidcraft_ui_text::pin_system_language();
-    solidcraft_ui_text::install(&CATALOGS);
+    orbe_ui_text::pin_system_language();
+    orbe_ui_text::install(&CATALOGS);
 }
 
 /// A context for the kit's tests: egui's default faces with the kit's weight families bound to

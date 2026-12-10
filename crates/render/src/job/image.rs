@@ -5,18 +5,18 @@
 //! pixel windows, each handed back as straight-alpha sRGB rows). It prepares once (appearances,
 //! projected triangles, glass sorted back to front) and then draws each tile.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use serde::Serialize;
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_color::srgb;
-use solidcraft_geom::pixel_grid::{MAX_SIDE_PX, PixelGrid};
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_color::srgb;
+use orbe_geom::pixel_grid::{MAX_SIDE_PX, PixelGrid};
 
 use super::{CancelToken, ErrorCode, ImageRequest, JobError, Phase, Progress, Result};
 use crate::{FaceAppearance, ProductScene, RenderFormat, RenderMode, RenderOperation, RenderRequest};
-use solidcraft_viewport::{Camera, Mat4};
+use orbe_viewport::{Camera, Mat4};
 
 #[cfg(test)]
 #[path = "image_tests.rs"]
@@ -584,7 +584,7 @@ impl Projection {
             }
             Self::Ortho { frame, grid } => {
                 let request = |message: &str| JobError::new(ErrorCode::InvalidRequest, message);
-                solidcraft_geom::section::validate_plane(&frame.basis).map_err(|_| request("an orthographic frame needs an orthonormal basis"))?;
+                orbe_geom::section::validate_plane(&frame.basis).map_err(|_| request("an orthographic frame needs an orthonormal basis"))?;
                 if !frame.scale.is_finite() || frame.scale <= 0.0 || !frame.shift.is_finite() {
                     return Err(request("an orthographic frame needs a finite scale above 0 and a finite shift"));
                 }
@@ -744,9 +744,9 @@ fn look(body: &crate::ProductMesh, look: Option<&FaceAppearance>, paint: bool, [
     }
     let normals = if surface.is_some() {
         [
-            solidcraft_viewport::surface::unit_direction(na),
-            solidcraft_viewport::surface::unit_direction(nb),
-            solidcraft_viewport::surface::unit_direction(nc),
+            orbe_viewport::surface::unit_direction(na),
+            orbe_viewport::surface::unit_direction(nb),
+            orbe_viewport::surface::unit_direction(nc),
         ]
         .map(|n| n.map_err(|e| invalid(&e.to_string())))
     } else {
@@ -816,7 +816,7 @@ struct Triangle {
     inv_w: [f64; 3],
     colour: [f64; 3],
     opacity: f64,
-    surface: Option<solidcraft_viewport::surface::OpaqueSurface>,
+    surface: Option<orbe_viewport::surface::OpaqueSurface>,
     /// Off for a depth-only body.
     paint: bool,
     area: f64,
@@ -850,7 +850,7 @@ impl Triangle {
 struct Look {
     colour: [u8; 3],
     opacity: f64,
-    surface: Option<solidcraft_viewport::surface::OpaqueSurface>,
+    surface: Option<orbe_viewport::surface::OpaqueSurface>,
     paint: bool,
     normals: [Vec3; 3],
 }
@@ -1426,12 +1426,12 @@ fn raster_pixel(
         [mapped.x, mapped.y, mapped.z]
     } else if let Some(weights) = studio_weights {
         let [r, g, b] = t.colour;
-        let surface = solidcraft_viewport::surface::OpaqueSurface::new(Vec3::new(r, g, b), 0.0, 1.0, 1.5).map_err(|e| invalid(&e.to_string()))?;
+        let surface = orbe_viewport::surface::OpaqueSurface::new(Vec3::new(r, g, b), 0.0, 1.0, 1.5).map_err(|e| invalid(&e.to_string()))?;
         let radiance = crate::studio::shade_weighted(surface, n, view.back, weights).map_err(|e| invalid(&e.to_string()))?;
         let mapped = crate::studio::tone_map(radiance).map_err(|e| invalid(&e.to_string()))?;
         [mapped.x, mapped.y, mapped.z]
     } else {
-        solidcraft_viewport::shade(n, view.back, t.colour)
+        orbe_viewport::shade(n, view.back, t.colour)
     };
     if colour.iter().any(|v| !v.is_finite()) {
         return Err(invalid("non-finite shaded colour"));

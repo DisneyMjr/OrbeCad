@@ -14,7 +14,7 @@ fn run(s: &mut Session, cmd: &str, p: Value) -> Value {
 }
 
 fn volume(s: &Session, body: &str) -> f64 {
-    solidcraft_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap().volume
+    orbe_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap().volume
 }
 
 /// Two concentric circles, diameter 20 and 10, in a sketch `name` on `plane` at `offset`.

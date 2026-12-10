@@ -12,15 +12,15 @@
 //! its place (`line_through_mm`, or a radius's `text_to_mm`), so it is laid out as the placed one will be; the click adds the
 //! same thing. Esc drops the picks, then leaves the tool, through the workspace's own Esc.
 use serde_json::{Value, json};
-use solidcore_record::{Seg2, Vec2, Vec3};
-use solidcraft_engine::sketch::{LinearAxis, in_sector, linear_axis};
-use solidcraft_engine::{
+use orbecore_record::{Seg2, Vec2, Vec3};
+use orbe_engine::sketch::{LinearAxis, in_sector, linear_axis};
+use orbe_engine::{
     doc::{drawing::dimension::EdgePick, ids},
     drawing_scene,
     geom::{Seg2Geom, Vec2Geom},
 };
-use solidcraft_kernel::hlr::Source;
-use solidcraft_theme::Tokens;
+use orbe_kernel::hlr::Source;
+use orbe_theme::Tokens;
 
 use super::close_panel;
 use crate::{
@@ -301,19 +301,19 @@ pub(super) fn panel(app: &mut SolveApp, ui: &mut egui::Ui) {
         (false, _) => "ui.drawing_dimension_tool.pick",
     };
     let text = match &refused {
-        Some(reason) => solidcraft_ui_text::format(key, &[("reason", reason)]),
-        None => solidcraft_ui_text::tr(key).to_owned(),
+        Some(reason) => orbe_ui_text::format(key, &[("reason", reason)]),
+        None => orbe_ui_text::tr(key).to_owned(),
     };
     // The option is for a lone straight edge: what it picks stays the edge's own length without it.
     let straight = app.drawing_workspace.dimension.as_ref().is_some_and(Draft::offers_overall);
     let mut overall = app.drawing_workspace.dimension.as_ref().is_some_and(|draft| draft.overall);
     let close = super::inset(ui, |ui| {
         ui_kit::text(ui, &text, ui_kit::Text::Note(key));
-        if straight && ui_kit::checkbox(ui, solidcraft_ui_text::tr("ui.drawing_dimension_tool.overall"), &mut overall).changed() {
+        if straight && ui_kit::checkbox(ui, orbe_ui_text::tr("ui.drawing_dimension_tool.overall"), &mut overall).changed() {
             set_overall(app, overall);
         }
         ui.separator();
-        ui_kit::button(ui, solidcraft_ui_text::tr("ui.cancel"), Button::Normal).clicked()
+        ui_kit::button(ui, orbe_ui_text::tr("ui.cancel"), Button::Normal).clicked()
     });
     if close {
         close_panel(app);
@@ -326,7 +326,7 @@ pub(crate) fn refusal(app: &SolveApp) -> Option<&str> {
 }
 
 /// The engine's reason without the command's name in front, in the user's language where known.
-fn reason(error: &solidcraft_engine::EngineError) -> String {
+fn reason(error: &orbe_engine::EngineError) -> String {
     let text = error.to_string();
     let prefix = format!("invalid parameters for `{COMMAND}`: ");
     crate::i18n::tr_diagnostic(text.strip_prefix(&prefix).unwrap_or(&text))
@@ -395,7 +395,7 @@ fn params_for(app: &SolveApp, draft: &Draft, at: Vec2) -> Option<Value> {
 /// group from the same layout, at its paper size, so the preview is what the click places.
 fn preview(app: &mut SolveApp, draft: &Draft, at: Vec2) -> Option<Preview> {
     let params = params_for(app, draft, at)?;
-    Some(match solidcraft_engine::cmd::drawing_dimension_preview(&app.session, &params) {
+    Some(match orbe_engine::cmd::drawing_dimension_preview(&app.session, &params) {
         Ok(scene) => Preview { at, marks: Some(crate::drawing_sheet_page::Marks::of(&scene, 0, PREVIEW_TOLERANCE_MM)), refused: None },
         Err(error) => Preview { at, marks: None, refused: Some(reason(&error)) },
     })
@@ -446,7 +446,7 @@ pub(crate) fn on_sheet(app: &mut SolveApp, painter: &egui::Painter, at: OnScreen
             || matches!(pick(app, sheet, point, band), Ok(Some((view, ref hit))) if view == d.view && hit.same(only)),
         )
     {
-        app.set_status(solidcraft_ui_text::tr("ui.drawing_dimension_tool.overall_hint"), false);
+        app.set_status(orbe_ui_text::tr("ui.drawing_dimension_tool.overall_hint"), false);
     }
     if clicked {
         let more = draft.as_ref().is_none_or(|draft| draft.picks.len() < 2);
@@ -465,7 +465,7 @@ pub(crate) fn on_sheet(app: &mut SolveApp, painter: &egui::Painter, at: OnScreen
         // tilted circle) has no dimension the engine measures: say so rather than pick it.
         let hit = match hit {
             Some((_, picked)) if picked.shape == Shape::Other && !picked.is_outline() => {
-                app.set_status(solidcraft_ui_text::tr("ui.drawing_dimension_tool.curve"), true);
+                app.set_status(orbe_ui_text::tr("ui.drawing_dimension_tool.curve"), true);
                 None
             }
             hit => hit,
@@ -482,7 +482,7 @@ pub(crate) fn on_sheet(app: &mut SolveApp, painter: &egui::Painter, at: OnScreen
                     d.picks = picks;
                     d.preview = None;
                 } else {
-                    app.set_status(solidcraft_ui_text::tr("ui.drawing_dimension_tool.measures_nothing"), true);
+                    app.set_status(orbe_ui_text::tr("ui.drawing_dimension_tool.measures_nothing"), true);
                 }
             }
             // Anywhere else: the dimension the picks make goes where the pointer is.
@@ -491,7 +491,7 @@ pub(crate) fn on_sheet(app: &mut SolveApp, painter: &egui::Painter, at: OnScreen
                     Ok(_) => draft = None,
                     Err(error) => app.set_status(error, true),
                 },
-                None => app.set_status(solidcraft_ui_text::tr("ui.drawing_dimension_tool.measures_nothing"), true),
+                None => app.set_status(orbe_ui_text::tr("ui.drawing_dimension_tool.measures_nothing"), true),
             },
             (None, None) => {}
         }
@@ -544,7 +544,7 @@ mod tests {
 
     /// A box with a 6 mm hole through it inside component Block, and a front view of it.
     fn block_in_a_component() -> (SolveApp, Value, u64) {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         let block = s.execute("component.create", &json!({"name": "Block"})).unwrap()["occurrence"].as_u64().unwrap();
         s.execute("solid.box", &json!({"length": 20, "width": 30, "height": 10, "body_name": "Block", "operation": "new"})).unwrap();
         s.execute("solid.hole", &json!({"position": [10, 15, 10], "direction": [0, 0, -1], "diameter": 6})).unwrap();

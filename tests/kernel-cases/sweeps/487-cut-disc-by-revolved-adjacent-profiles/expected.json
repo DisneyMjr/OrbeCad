@@ -1,7 +1,7 @@
 {
  "sources": [
-  "tangency-labs/solidcraft#487",
-  "tangency-labs/solidcraft#490"
+  "tangency-labs/orbe#487",
+  "tangency-labs/orbe#490"
  ],
  "what": "a disc cut by the body made from two adjacent profiles revolved on the axis, around the disc flat end",
  "source": "analytic",

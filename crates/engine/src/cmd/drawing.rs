@@ -1,6 +1,6 @@
 //! Drawing commands (#3890, K4): make, list, open, close and delete a design's drawings, and read
 //! and change the open drawing's own settings. A drawing lives in its design's file
-//! ([`solidcraft_doc::Document::drawings`]); while one is open, the drawing commands change it and
+//! ([`orbe_doc::Document::drawings`]); while one is open, the drawing commands change it and
 //! the model's wait ([`super::Part`]). Each change of a drawing is one undo step of that drawing,
 //! and evaluates no model, but a view of another configuration it measures evaluates a copy of the
 //! design; the design is unchanged. Making and deleting one are steps of the model, whose list of
@@ -11,17 +11,17 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_doc::bom::{self, Tree};
-use solidcraft_doc::drawing::balloon::balloons_by_row;
-use solidcraft_doc::drawing::table::Kind;
-use solidcraft_doc::drawing::view::{Diagonal, MAX_VIEW_DEPTH, View, ViewKind};
-use solidcraft_doc::drawing::{self, Drawing, Source, template};
-use solidcraft_doc::drawing_view::ViewDirection;
-use solidcraft_doc::ids;
-use solidcraft_geom::cell::Warning;
-use solidcraft_geom::drawing_view::ProjectedSide;
-use solidcraft_geom::paper::line::LineGroup;
-use solidcraft_sketch::PaperFonts;
+use orbe_doc::bom::{self, Tree};
+use orbe_doc::drawing::balloon::balloons_by_row;
+use orbe_doc::drawing::table::Kind;
+use orbe_doc::drawing::view::{Diagonal, MAX_VIEW_DEPTH, View, ViewKind};
+use orbe_doc::drawing::{self, Drawing, Source, template};
+use orbe_doc::drawing_view::ViewDirection;
+use orbe_doc::ids;
+use orbe_geom::cell::Warning;
+use orbe_geom::drawing_view::ProjectedSide;
+use orbe_geom::paper::line::LineGroup;
+use orbe_sketch::PaperFonts;
 
 use super::CommandSpec;
 use super::design_link::{absolute, link_presence, same_file, stored};
@@ -130,7 +130,7 @@ pub(super) fn line_group(cmd: &str, v: &Value) -> Result<LineGroup> {
 /// drawing keeps, and a drawing read from a file.
 fn font<'a>(cmd: &str, font: Option<&'a str>) -> Result<Option<&'a str>> {
     if let Some(family) = font {
-        solidcraft_sketch::check_family(family).map_err(|e| bad(cmd, e.to_string()))?;
+        orbe_sketch::check_family(family).map_err(|e| bad(cmd, e.to_string()))?;
     }
     Ok(font.map(str::trim))
 }
@@ -161,7 +161,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "the design is empty: there is nothing to draw yet"));
     }
     let name = request.name.unwrap_or_else(|| s.doc.name.clone());
-    let fail = |e: solidcraft_doc::DocError| bad(cmd, e.to_string());
+    let fail = |e: orbe_doc::DocError| bad(cmd, e.to_string());
     let from = request.template.as_deref().unwrap_or_else(|| template::default_for(template::is_assembly(&s.doc)));
     let chosen = template_named(cmd, from)?;
     // Not the id of a drawing undo or redo could bring back either.
@@ -222,9 +222,9 @@ fn linked_source(cmd: &str, s: &Session, given: &str) -> Result<String> {
         return Err(bad(cmd, format!("`source` is at most {MAX_PATH_BYTES} bytes")));
     }
     let own = s.path.as_deref();
-    solidcraft_io::vfs::check_design_path(given, own).map_err(|e| bad(cmd, e.to_string()))?;
-    if !solidcraft_io::is_design_path(given) {
-        return Err(bad(cmd, format!("{given}: not a .{} design", solidcraft_io::DESIGN_EXT)));
+    orbe_io::vfs::check_design_path(given, own).map_err(|e| bad(cmd, e.to_string()))?;
+    if !orbe_io::is_design_path(given) {
+        return Err(bad(cmd, format!("{given}: not a .{} design", orbe_io::DESIGN_EXT)));
     }
     let file = absolute(Path::new(given));
     if own.is_some_and(|own| same_file(Path::new(own), &file)) {
@@ -238,7 +238,7 @@ fn linked_source(cmd: &str, s: &Session, given: &str) -> Result<String> {
 
 fn template_apply(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "drawing.template.apply";
-    let fail = |e: solidcraft_doc::DocError| bad(cmd, e.to_string());
+    let fail = |e: orbe_doc::DocError| bad(cmd, e.to_string());
     let from = text(cmd, p, "template")?.ok_or_else(|| bad(cmd, "`template` must be a template's name (drawing.template.list)"))?;
     let chosen = template_named(cmd, from)?;
     let dry_run = match p.get("dry_run") {
@@ -281,10 +281,10 @@ fn template_named(cmd: &str, from: &str) -> Result<Drawing> {
         return Err(bad(cmd, format!("no template `{from}`: a built-in's name (drawing.template.list) or a .json or .scdwg template file")));
     }
     // A container holds its images beside the record, up to a design file's size.
-    let bytes = solidcraft_io::vfs::read(from, solidcraft_io::MAX_DESIGN_BYTES).map_err(|e| bad(cmd, format!("template `{from}`: {e}")))?;
+    let bytes = orbe_io::vfs::read(from, orbe_io::MAX_DESIGN_BYTES).map_err(|e| bad(cmd, format!("template `{from}`: {e}")))?;
     // A container (a template with a logo keeps its image as a part), or JSON text.
-    let read = if solidcraft_io::is_design_container(&bytes) {
-        solidcraft_io::read_drawing(&bytes)
+    let read = if orbe_io::is_design_container(&bytes) {
+        orbe_io::read_drawing(&bytes)
             .map_err(|e| e.to_string())
             .and_then(|made| template::check(&made).map(|()| made).map_err(|e| e.to_string()))
     } else {
@@ -295,7 +295,7 @@ fn template_named(cmd: &str, from: &str) -> Result<Drawing> {
 
 /// Whether `path` can be a template file's: a .json or .scdwg file, at most [`MAX_PATH_BYTES`] long.
 fn template_path(path: &str) -> bool {
-    path.len() <= MAX_PATH_BYTES && (json_path(path) || solidcraft_io::is_drawing_path(path))
+    path.len() <= MAX_PATH_BYTES && (json_path(path) || orbe_io::is_drawing_path(path))
 }
 
 fn json_path(path: &str) -> bool {
@@ -308,16 +308,16 @@ fn template_save(s: &mut Session, p: &Value) -> Result<Value> {
     // A template is one container file, its images (a logo) parts of it, never text. A .json name,
     // as templates had, gets the container beside it with the same stem; the reply names it.
     let path =
-        if json_path(asked) { Path::new(asked).with_extension(solidcraft_io::DRAWING_EXT).to_string_lossy().into_owned() } else { asked.to_string() };
-    solidcraft_io::vfs::check(&path).map_err(|e| EngineError::Other(e.to_string()))?;
+        if json_path(asked) { Path::new(asked).with_extension(orbe_io::DRAWING_EXT).to_string_lossy().into_owned() } else { asked.to_string() };
+    orbe_io::vfs::check(&path).map_err(|e| EngineError::Other(e.to_string()))?;
     let made = template::from_drawing(s.drawing(cmd)?).map_err(|e| bad(cmd, e.to_string()))?;
-    let bytes = solidcraft_io::write_drawing_container(&made).map_err(|e| bad(cmd, e.to_string()))?;
-    if bytes.len() > solidcraft_io::MAX_DESIGN_BYTES {
-        return Err(bad(cmd, format!("the template is over {} MiB, more than a template file may be", solidcraft_io::MAX_DESIGN_BYTES >> 20)));
+    let bytes = orbe_io::write_drawing_container(&made).map_err(|e| bad(cmd, e.to_string()))?;
+    if bytes.len() > orbe_io::MAX_DESIGN_BYTES {
+        return Err(bad(cmd, format!("the template is over {} MiB, more than a template file may be", orbe_io::MAX_DESIGN_BYTES >> 20)));
     }
     // Checked again just before writing, as the sheet export does.
-    solidcraft_io::vfs::check(&path).map_err(|e| EngineError::Other(e.to_string()))?;
-    solidcraft_io::write_atomic(Path::new(&path), &bytes, false).map_err(|e| EngineError::Other(e.to_string()))?;
+    orbe_io::vfs::check(&path).map_err(|e| EngineError::Other(e.to_string()))?;
+    orbe_io::write_atomic(Path::new(&path), &bytes, false).map_err(|e| EngineError::Other(e.to_string()))?;
     let renamed_from = (path != asked).then(|| asked.to_string());
     let reply = TemplateSaveResult { path, bytes: bytes.len(), renamed_from, param_warnings: Vec::new() };
     serde_json::to_value(reply).map_err(|e| EngineError::Other(e.to_string()))
@@ -541,8 +541,8 @@ fn inspect(s: &mut Session, _p: &Value) -> Result<Value> {
         "font": d.font,
         "line_group": d.line_group,
         "view_letters": d.view_letters,
-        "font_note": solidcraft_sketch::paper_font_note(&solidcraft_sketch::font_dirs(), &d.font),
-        "font_fallbacks": solidcraft_sketch::paper_fallback_notes(&solidcraft_sketch::font_dirs(), &d.font, &d.language, texts.iter().map(String::as_str)),
+        "font_note": orbe_sketch::paper_font_note(&orbe_sketch::font_dirs(), &d.font),
+        "font_fallbacks": orbe_sketch::paper_fallback_notes(&orbe_sketch::font_dirs(), &d.font, &d.language, texts.iter().map(String::as_str)),
         "properties": d.properties,
         "sources": d.sources.iter().map(|source| listed_source(s.path.as_deref(), source)).collect::<Vec<_>>(),
         "sheets": sheets,
@@ -670,7 +670,7 @@ fn properties(s: &mut Session, _p: &Value) -> Result<Value> {
 }
 
 /// The open drawing with the properties `next`, kept when they changed: one undo step.
-fn keep_properties(s: &mut Session, cmd: &str, next: solidcraft_doc::Metadata) -> Result<Value> {
+fn keep_properties(s: &mut Session, cmd: &str, next: orbe_doc::Metadata) -> Result<Value> {
     s.edit_drawing(cmd, |d| {
         d.properties = Arc::new(next);
         Ok(())

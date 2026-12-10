@@ -4,7 +4,7 @@
 //! panel both edit a finish through [`editor`].
 
 use crate::ui_kit;
-use solidcraft_ui_text::tr;
+use orbe_ui_text::tr;
 
 /// The message ids of the common finishes, in the order the list shows them. Each message is the
 /// finish as it is written into the design (a colour or grade stays in the text).
@@ -27,11 +27,11 @@ pub fn common() -> impl Iterator<Item = &'static str> {
 /// The common finishes as they are written into a design (what a pick stores), in the list's order:
 /// in reading order, as the language's catalog holds them. [`common`] is what the list draws: a
 /// right-to-left line comes back in display order, as egui has no bidirectional layout (see
-/// `solidcraft_ui_text::bidi`), and stored that way it would read backwards everywhere else. A
+/// `orbe_ui_text::bidi`), and stored that way it would read backwards everywhere else. A
 /// message the language lacks reads in English, as it does on screen.
 pub fn common_values() -> Vec<String> {
-    let catalog = solidcraft_ui_text::locale().catalog();
-    let english = solidcraft_ui_text::Locale::for_language("en").catalog();
+    let catalog = orbe_ui_text::locale().catalog();
+    let english = orbe_ui_text::Locale::for_language("en").catalog();
     COMMON.iter().map(|id| catalog.messages().get(*id).or_else(|| english.messages().get(*id)).map_or(id.to_string(), String::clone)).collect()
 }
 
@@ -64,14 +64,14 @@ mod tests {
     #[test]
     fn the_common_finishes_are_distinct_text_a_design_can_hold() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = orbe_ui_text::scope("en");
         let all: Vec<&str> = common().collect();
         assert!(all.len() >= 6, "{all:?}");
         let mut seen = std::collections::BTreeSet::new();
         for finish in &all {
             assert!(!finish.is_empty() && !finish.starts_with("ui.finish."), "a message is missing: {finish}");
             assert!(finish.trim() == *finish && !finish.contains('\n'), "{finish}");
-            assert!(solidcraft_engine::doc::metadata::check_text("finish", finish).is_ok(), "{finish}");
+            assert!(orbe_engine::doc::metadata::check_text("finish", finish).is_ok(), "{finish}");
             assert!(seen.insert(*finish), "{finish} twice");
         }
         assert!(all.contains(&"Powder coat, RAL 9005, matt"), "a black powder coat is on the list");
@@ -85,9 +85,9 @@ mod tests {
     fn a_picked_finish_is_stored_in_reading_order_in_a_right_to_left_language() {
         crate::i18n::install();
         for language in ["he", "ar"] {
-            let _language = solidcraft_ui_text::scope(language);
-            let catalog = solidcraft_ui_text::locale().catalog();
-            let english = solidcraft_ui_text::Locale::for_language("en").catalog();
+            let _language = orbe_ui_text::scope(language);
+            let catalog = orbe_ui_text::locale().catalog();
+            let english = orbe_ui_text::Locale::for_language("en").catalog();
             let stored = common_values();
             assert_eq!(stored.len(), COMMON.len());
             let mut shown_differs = false;

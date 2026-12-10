@@ -1,5 +1,5 @@
 //! Imports kept as B-rep records instead of STEP text: what a file read through cadmpeg's neutral
-//! model (CADIR, `solidcore_cadir`) becomes. Each body is the record the reader assembled, with
+//! model (CADIR, `orbecore_cadir`) becomes. Each body is the record the reader assembled, with
 //! the faces of the file it came from and where it goes; the bodies are made from the records as
 //! a STEP import makes them from the records its reader assembles (SMLib takes each one as given,
 //! [`super::parallel`]), so both kinds of import give the same bodies for the same solid.
@@ -10,7 +10,7 @@
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::brep::Brep;
+use orbecore_record::brep::Brep;
 
 use super::parallel::{Part, placed, record_part};
 use super::{ImportIssue, ImportReport, ImportedBody, IssueKind, LeftOut, M4, StepImport, StepNode};
@@ -125,15 +125,15 @@ const MAX_MESH_TRIANGLES: usize = 2_000_000;
 
 /// The pcurves an importer gives the shared assembly stage for edge uses with no closed form:
 /// SMLib's own, as a STEP import's are. Readers outside the kernel (cadmpeg's neutral model, in
-/// `solidcraft-io`) pass this, so only the kernel uses SMLib.
-pub fn import_trims() -> &'static (dyn solidcore_ops::pcurve::Trims + Sync) {
-    &solidcraft_smlib::pcurves::SmlibImportTrims
+/// `orbe-io`) pass this, so only the kernel uses SMLib.
+pub fn import_trims() -> &'static (dyn orbecore_ops::pcurve::Trims + Sync) {
+    &orbe_smlib::pcurves::SmlibImportTrims
 }
 
 /// The bodies an import kept as records makes, with its tree and warnings: what a STEP import
 /// gives, so a design uses either the same way.
 pub fn records_import(records: &ImportRecords) -> Result<StepImport> {
-    let _span = solidcraft_profile::span("import", "records.import");
+    let _span = orbe_profile::span("import", "records.import");
     if records.bodies.len() > super::MAX_BODIES {
         return Err(KernelError::Invalid(format!("an import of {} bodies (at most {})", records.bodies.len(), super::MAX_BODIES)));
     }
@@ -387,8 +387,8 @@ fn part_of(r: &RecordBody) -> std::result::Result<Part, String> {
     if r.face_origin.len() != brep.faces.len() {
         return Err(format!("{} face origins for {} faces", r.face_origin.len(), brep.faces.len()));
     }
-    solidcore_ops::record_check::validate(brep).map_err(|e| format!("the record is invalid: {e}"))?;
-    solidcore_ops::record_check::agreement(brep).map_err(|e| format!("the record's geometry disagrees: {e}"))?;
+    orbecore_ops::record_check::validate(brep).map_err(|e| format!("the record is invalid: {e}"))?;
+    orbecore_ops::record_check::agreement(brep).map_err(|e| format!("the record's geometry disagrees: {e}"))?;
     // A sheet is what its record is, whatever the file says: no bounded region but the
     // infinite one's.
     let sheet = r.sheet || brep.regions.len() <= 1;
@@ -408,7 +408,7 @@ fn mesh_part(mesh: &RecordMesh) -> std::result::Result<Part, String> {
         if p.iter().any(|x| !(x.abs() < 1e9)) {
             return Err("a mesh vertex that is not finite or is too far out".into());
         }
-        positions.push(solidcore_record::Vec3::new(p[0], p[1], p[2]));
+        positions.push(orbecore_record::Vec3::new(p[0], p[1], p[2]));
     }
     if mesh.triangles.iter().flatten().any(|&i| usize::try_from(i).map_or(true, |i| i >= nv)) {
         return Err("a mesh triangle that names a vertex the mesh does not have".into());

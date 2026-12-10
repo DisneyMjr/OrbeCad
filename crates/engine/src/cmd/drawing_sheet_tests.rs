@@ -1,5 +1,5 @@
 use serde_json::json;
-use solidcraft_geom::paper::line::LineGroup;
+use orbe_geom::paper::line::LineGroup;
 
 use super::*;
 use crate::cmd::drawing_view::tests::three_views;
@@ -118,7 +118,7 @@ fn sheet_ids_come_from_the_sessions_seed() {
 #[test]
 fn a_drawing_has_at_most_1000_sheets() {
     let mut s = drawing_session();
-    for _ in 1..solidcraft_doc::drawing::MAX_SHEETS {
+    for _ in 1..orbe_doc::drawing::MAX_SHEETS {
         run(&mut s, "drawing.sheet.add", json!({}));
     }
     assert_eq!(sheets(&s).len(), 1000);
@@ -290,10 +290,10 @@ fn a_sheets_title_block_by_command() {
     assert_eq!((sheets(&s)[0].title_block.is_some(), sheets(&s)[1].title_block.is_some()), (true, false));
     // The built-in block comes back by name.
     run(&mut s, "drawing.sheet.set", json!({"sheet": "Sheet 2", "title_block": "built-in"}));
-    assert_eq!(sheets(&s)[1].title_block, Some(solidcraft_geom::title_block::default_block()));
+    assert_eq!(sheets(&s)[1].title_block, Some(orbe_geom::title_block::default_block()));
     // So does the older, compact one (#20126).
     run(&mut s, "drawing.sheet.set", json!({"sheet": "Sheet 2", "title_block": "compact"}));
-    assert_eq!(sheets(&s)[1].title_block, Some(solidcraft_geom::title_block::compact_block()));
+    assert_eq!(sheets(&s)[1].title_block, Some(orbe_geom::title_block::compact_block()));
 }
 
 /// A view a new block covers is listed with the ones the drawing space leaves out, and nothing
@@ -341,7 +341,7 @@ fn the_title_block_has_the_iso_7200_cells() {
     let own = |name: &str| shown.get(name).unwrap_or_else(|| panic!("no cell {name}")).clone();
     assert_eq!(own("scale"), ("1:2".into(), None));
     assert_eq!(own("language"), ("EN".into(), None));
-    assert_eq!(own("document_type").0, solidcraft_doc::drawing::template::PART_TYPE);
+    assert_eq!(own("document_type").0, orbe_doc::drawing::template::PART_TYPE);
     assert_eq!((own("document_status").0.as_str(), own("department").0.as_str(), own("revision").0.as_str()), ("", "", ""));
     run(&mut s, "drawing.revision.add", json!({"set": {"revision": "B"}}));
     assert_eq!(cells(&mut s)["revision"].0, "B");
@@ -395,7 +395,7 @@ fn a_title_blocks_cells_read_the_model() {
     let read = ["title", "identification_number", "material", "finish", "mass", "sheet", "general_tolerances", "legal_owner"];
     // The design places components, so its general tolerances are the assembly's note; with no number
     // of its own, the drawing is numbered by the component's name.
-    let expected = ["Block", "Block", "Steel", "Zinc plated", "0.40 kg", "1/1", solidcraft_doc::drawing::template::ASSEMBLY_NOTE, ""];
+    let expected = ["Block", "Block", "Steel", "Zinc plated", "0.40 kg", "1/1", orbe_doc::drawing::template::ASSEMBLY_NOTE, ""];
     assert_eq!(shown(&mut s, &read), expected);
     in_the_model(&mut s, "component.metadata.set", json!({"component": "Gauge", "bom_type": "reference"}));
     in_the_model(&mut s, "component.metadata.set", json!({"component": "Block", "properties": {"finish": null}}));
@@ -414,7 +414,7 @@ fn a_title_blocks_cells_read_the_model() {
         let refusal = refused(&mut s, "drawing.sheet.set", json!({"sheet": "Sheet 1", "title_block_overrides": overrides}));
         assert!(refusal.contains(why), "{refusal}");
     }
-    let mut weight = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let mut weight = serde_json::to_value(orbe_geom::title_block::default_block()).unwrap();
     weight["cells"][8]["kind"]["text"]["content"] = json!([{"field": {"source": "component", "key": "weight"}}]);
     let refusal = refused(&mut s, "drawing.sheet.set", json!({"sheet": "Sheet 1", "title_block": weight}));
     assert!(refusal.contains("cell `mass`: the component has no field `weight`"), "{refusal}");
@@ -433,7 +433,7 @@ fn a_title_blocks_cells_read_the_model() {
     assert!(overrides(&s).is_empty());
     // A new block without that text cell drops its typed text, and the reply names the cell.
     run(&mut s, "drawing.sheet.set", title);
-    let mut renamed = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let mut renamed = serde_json::to_value(orbe_geom::title_block::default_block()).unwrap();
     for cell in renamed["cells"].as_array_mut().unwrap().iter_mut().filter(|cell| cell["name"] == "title") {
         cell["name"] = json!("heading");
     }

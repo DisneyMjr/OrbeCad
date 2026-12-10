@@ -21,5 +21,5 @@
       22.505
     ]
   },
-  "note": "SolidCraft conventions: hem gap 0.01 mm (rule hem_gap) between the hem's leg and the face it folds over, hem length measured to the outer face of the hem bend (top at z 22.505), hem folds over the flange's inner face."
+  "note": "OrbeCad conventions: hem gap 0.01 mm (rule hem_gap) between the hem's leg and the face it folds over, hem length measured to the outer face of the hem bend (top at z 22.505), hem folds over the flange's inner face."
 }

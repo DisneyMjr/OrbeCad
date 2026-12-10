@@ -8,8 +8,8 @@
 use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::{FeatureKind, ids};
+use orbecore_record::Vec3;
+use orbe_doc::{FeatureKind, ids};
 
 use super::{CommandSpec, sketch_store};
 use crate::params::{bad, bool_};
@@ -59,7 +59,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Deletes the views and annotations `items` name in the drawing open, as one change: the
-/// record's removal ([`solidcraft_doc::drawing::Drawing::remove_objects`]), with no model evaluated. A
+/// record's removal ([`orbe_doc::drawing::Drawing::remove_objects`]), with no model evaluated. A
 /// view takes its sketches and their fills with it; the reply lists them too.
 fn delete_in_drawing(s: &mut Session, p: &Value, items: &[Sel]) -> Result<Value> {
     let cmd = "selection.delete";
@@ -317,10 +317,10 @@ fn apply(s: &mut Session, p: &Value) -> Result<Value> {
                     skip("nothing around that profile can be deleted".into());
                     continue;
                 };
-                let outer = ss.profiles.get(*index).map(|pr| solidcraft_sketch::distinct_curves(&pr.outer_curves)).unwrap_or_default();
+                let outer = ss.profiles.get(*index).map(|pr| orbe_sketch::distinct_curves(&pr.outer_curves)).unwrap_or_default();
                 let before = entities.len();
                 for c in outer.iter().filter_map(|id| sk.curves.iter().find(|c| &c.id == id)) {
-                    let text = c.link.as_ref().filter(|l| sk.link(l).is_some_and(|l| l.kind == solidcraft_sketch::LinkKind::Text));
+                    let text = c.link.as_ref().filter(|l| sk.link(l).is_some_and(|l| l.kind == orbe_sketch::LinkKind::Text));
                     let id = text.unwrap_or(&c.id);
                     if !entities.contains(id) {
                         entities.push(id.clone());
@@ -452,12 +452,12 @@ mod tests {
     use std::sync::Arc;
 
     use serde_json::{Value, json};
-    use solidcore_record::Vec2;
-    use solidcraft_doc::drawing::cutting_line::{ArrowSide, CuttingLine, SectionKind};
-    use solidcraft_doc::drawing::view::{View, ViewKind, ViewPlace};
-    use solidcraft_doc::drawing_view::{ViewDirection, ViewOverrides};
-    use solidcraft_doc::ids;
-    use solidcraft_geom::drawing_view::NamedView;
+    use orbecore_record::Vec2;
+    use orbe_doc::drawing::cutting_line::{ArrowSide, CuttingLine, SectionKind};
+    use orbe_doc::drawing::view::{View, ViewKind, ViewPlace};
+    use orbe_doc::drawing_view::{ViewDirection, ViewOverrides};
+    use orbe_doc::ids;
+    use orbe_geom::drawing_view::NamedView;
 
     use crate::{Sel, Session};
 
@@ -586,7 +586,7 @@ mod tests {
         }
         run(&mut s, "timeline.roll_to", json!({"position": 1}));
         run(&mut s, "sketch.edit", json!({"sketch": sk}));
-        *s.model.cache.lock().unwrap() = solidcraft_doc::EvalCache::with_budget(1);
+        *s.model.cache.lock().unwrap() = orbe_doc::EvalCache::with_budget(1);
         let doc = s.doc.clone();
         let dry = run(&mut s, "selection.delete", json!({"items": [{"type": "sketch_curve", "id": hole}], "dry_run": true}));
         assert_eq!(dry["would_fail"], json!([]), "{dry}");
@@ -613,7 +613,7 @@ mod tests {
         run(&mut s, "timeline.roll_to", json!({"position": 1}));
         run(&mut s, "sketch.edit", json!({"sketch": sk}));
         // A cache too small to keep a state, as on a large design: only what is kept carries over.
-        *s.model.cache.lock().unwrap() = solidcraft_doc::EvalCache::with_budget(1);
+        *s.model.cache.lock().unwrap() = orbe_doc::EvalCache::with_budget(1);
         let items = json!([{"type": "sketch_curve", "id": hole}]);
         let ahead = s.ahead();
         let kept = ahead.kept();
@@ -1063,7 +1063,7 @@ mod tests {
             let _ = s.execute("selection.delete", &p);
             let d = s.drawing("test").unwrap();
             d.validate().unwrap();
-            assert_eq!(solidcraft_doc::drawing::Drawing::from_json(&d.to_json().unwrap()).unwrap(), **d, "seed {seed}");
+            assert_eq!(orbe_doc::drawing::Drawing::from_json(&d.to_json().unwrap()).unwrap(), **d, "seed {seed}");
             assert!(d.dimensions.iter().all(|x| d.view(x.view).is_some()) && d.balloons.iter().all(|x| d.view(x.view).is_some()), "seed {seed}");
             if pick(seed, 4, 3) == 0 {
                 let _ = s.execute("edit.undo", &json!({}));
@@ -1204,7 +1204,7 @@ mod tests {
         run(&mut s, "sketch.circle.center", json!({"center": [10, 10], "radius": 3, "id": "hole"}));
         let index = {
             let st = s.model.state();
-            solidcraft_sketch::profile_at_point(&st.sketch(sk).unwrap().profiles, solidcore_record::Vec2::new(30.0, 10.0)).unwrap()
+            orbe_sketch::profile_at_point(&st.sketch(sk).unwrap().profiles, orbecore_record::Vec2::new(30.0, 10.0)).unwrap()
         };
         let before = curves(&s, sk);
         assert_eq!(before.len(), 5, "four lines and a circle: {before:?}");
@@ -1246,7 +1246,7 @@ mod tests {
     #[test]
     fn delete_on_a_mesh_face_removes_the_mesh_body() {
         let mut s = Session::default();
-        let dir = std::env::temp_dir().join(format!("solidcraft-delete-mesh-face-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-delete-mesh-face-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let stl = dir.join("cube.stl");
@@ -1275,7 +1275,7 @@ mod tests {
     /// when opening a legacy design saved with unpinned colliding `body_names`.
     #[test]
     fn deleting_an_occurrence_keeps_other_components_disambiguated_body_names_and_patterns() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-delete-occ-renumber-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-delete-occ-renumber-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let save_part = |name: &str| {
@@ -1305,7 +1305,7 @@ mod tests {
         run(&mut s, "solid.mirror", json!({"bodies": ["VIS (3)"], "plane": {"origin": [0, 0, 20], "normal": [0, 0, 1]}, "name": "MirrorVIS"}));
         let pat = s.doc.find_feature("PatternVIS").unwrap();
         assert!(
-            matches!(&pat.kind, solidcraft_doc::FeatureKind::Pattern { bodies, placements, .. } if bodies.len() == 1 && bodies[0] == "VIS (3)" && placements == &[vec![occ_s3]]),
+            matches!(&pat.kind, orbe_doc::FeatureKind::Pattern { bodies, placements, .. } if bodies.len() == 1 && bodies[0] == "VIS (3)" && placements == &[vec![occ_s3]]),
             "{:?}",
             pat.kind
         );
@@ -1315,7 +1315,7 @@ mod tests {
         // Save a legacy-style copy where the three linked Import features kept unpinned `["VIS"]`.
         let mut legacy_doc = (*s.doc).clone();
         for f in &mut legacy_doc.features {
-            if matches!(f.kind, solidcraft_doc::FeatureKind::Import { .. }) {
+            if matches!(f.kind, orbe_doc::FeatureKind::Import { .. }) {
                 f.body_names = vec!["VIS".into()];
             }
         }
@@ -1354,12 +1354,12 @@ mod tests {
         assert!(s.model.results.iter().all(|r| r.error.is_none()));
 
         // 2. Legacy design opened via `Session::opened_at` (the `doc.open` path).
-        let mut opened = Session::opened_at(solidcraft_doc::Document::from_json(&legacy_json).unwrap(), None, None);
+        let mut opened = Session::opened_at(orbe_doc::Document::from_json(&legacy_json).unwrap(), None, None);
         assert!(!opened.is_dirty(), "pinning disambiguated names on open must not mark the design dirty");
         assert_clean_delete(&mut opened, "opened_at legacy");
 
         // 3. Legacy design constructed directly in memory via `Session::new`.
-        let mut raw = Session::new(solidcraft_doc::Document::from_json(&legacy_json).unwrap());
+        let mut raw = Session::new(orbe_doc::Document::from_json(&legacy_json).unwrap());
         assert_clean_delete(&mut raw, "Session::new legacy");
 
         let _ = std::fs::remove_dir_all(&dir);

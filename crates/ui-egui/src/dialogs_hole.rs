@@ -5,11 +5,11 @@
 //! Hovering a field, or typing in it, lights its dimension.
 
 use egui::{Color32, Pos2, Rect, Shape, Stroke, pos2, vec2};
-use solidcraft_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::doc::expr::Kind as ValueKind;
 
 use crate::dialogs::{HoleOpts, Kind};
 use crate::ui_kit::FigureSlot;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// A size the section shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,7 +49,7 @@ pub(crate) const NORMAL_FIT: usize = 1;
 /// the table.
 pub(crate) fn clearance_table_diameter(opts: &HoleOpts) -> Option<f64> {
     let (_, fit) = CLEARANCE_FITS.get(opts.clearance_fit)?;
-    solidcraft_engine::cmd::clearance_diameter(&opts.clearance_size, fit)
+    orbe_engine::cmd::clearance_diameter(&opts.clearance_size, fit)
 }
 
 /// The screw heads a clearance counterbore or countersink can be sized to: (label id, the
@@ -76,8 +76,8 @@ fn head_for(opts: &HoleOpts, kind: usize) -> Option<&'static str> {
 pub(crate) fn head_texts(opts: &HoleOpts, kind: usize) -> Option<(String, String)> {
     let standard = head_for(opts, kind)?;
     match kind {
-        2 => solidcraft_engine::cmd::head_countersink(standard, &opts.clearance_size).map(|d| (format!("{d} mm"), "90 deg".to_string())),
-        _ => solidcraft_engine::cmd::head_counterbore(standard, &opts.clearance_size).map(|(d, h)| (format!("{d} mm"), format!("{h} mm"))),
+        2 => orbe_engine::cmd::head_countersink(standard, &opts.clearance_size).map(|d| (format!("{d} mm"), "90 deg".to_string())),
+        _ => orbe_engine::cmd::head_counterbore(standard, &opts.clearance_size).map(|(d, h)| (format!("{d} mm"), format!("{h} mm"))),
     }
 }
 
@@ -94,7 +94,7 @@ pub(crate) fn head_problem_for(opts: &HoleOpts, kind: usize) -> Option<String> {
     let standard = head_for(opts, kind)?;
     head_texts(opts, kind)
         .is_none()
-        .then(|| solidcraft_ui_text::format("hole.no_head", &[("standard", standard), ("size", opts.clearance_size.trim())]))
+        .then(|| orbe_ui_text::format("hole.no_head", &[("standard", standard), ("size", opts.clearance_size.trim())]))
 }
 
 /// [`head_problem_for`] a counterbore.
@@ -144,7 +144,7 @@ pub(crate) fn head_row(ui: &mut egui::Ui, opts: &mut HoleOpts, kind: usize, top:
 /// as an editable default (as the tap drill is for a tapped hole). A new size or fit goes back
 /// to its own diameter. Returns whether Enter was accepted in the diameter field.
 pub(crate) fn clearance_rows(ui: &mut egui::Ui, opts: &mut HoleOpts) -> bool {
-    let sizes = solidcraft_engine::cmd::clearance_sizes();
+    let sizes = orbe_engine::cmd::clearance_sizes();
     let labels: Vec<&str> = sizes.iter().map(String::as_str).collect();
     let before = (opts.clearance_size.clone(), opts.clearance_fit);
     crate::dialogs::form_row(ui, "Size", |ui| {
@@ -167,10 +167,10 @@ pub(crate) fn clearance_rows(ui: &mut egui::Ui, opts: &mut HoleOpts) -> bool {
     crate::dialogs::form_row(ui, "ui.clearance_diameter", |ui| match clearance_table_diameter(opts) {
         Some(d) => {
             let default = format!("{d} mm");
-            let fit = CLEARANCE_FITS.get(opts.clearance_fit).map_or("", |f| solidcraft_ui_text::tr(f.0));
+            let fit = CLEARANCE_FITS.get(opts.clearance_fit).map_or("", |f| orbe_ui_text::tr(f.0));
             let mm = format!("{d}");
             let tip =
-                solidcraft_ui_text::format("hole.clearance_tip", &[("size", opts.clearance_size.as_str()), ("fit", fit), ("diameter", mm.as_str())]);
+                orbe_ui_text::format("hole.clearance_tip", &[("size", opts.clearance_size.as_str()), ("fit", fit), ("diameter", mm.as_str())]);
             let mut text = opts.clearance_diameter.clone().unwrap_or_else(|| default.clone());
             let (submitted, changed) = crate::ui_kit::text_field_tip(ui, &mut text, &default, &tip);
             if changed {
@@ -179,7 +179,7 @@ pub(crate) fn clearance_rows(ui: &mut egui::Ui, opts: &mut HoleOpts) -> bool {
             enter = submitted;
         }
         None => {
-            ui.label(solidcraft_ui_text::tr("thread.select_size"));
+            ui.label(orbe_ui_text::tr("thread.select_size"));
         }
     });
     enter
@@ -223,7 +223,7 @@ pub(crate) fn bore_diameter(diameter: &str, opts: &HoleOpts, eval: &dyn Fn(&str,
         }
         match opts.drill.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
             Some(drill) => eval(drill, ValueKind::Length).filter(|v| v.is_finite() && *v > 0.0),
-            None => solidcraft_engine::doc::parse_tapped_thread(&opts.thread).map(|size| size.tap_drill),
+            None => orbe_engine::doc::parse_tapped_thread(&opts.thread).map(|size| size.tap_drill),
         }
     } else {
         eval(diameter, ValueKind::Length).filter(|v| v.is_finite() && *v > 0.0)
@@ -751,7 +751,7 @@ mod tests {
 
     #[test]
     fn every_dropdown_option_previews_a_different_hole() {
-        let app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         let form = crate::dialogs::Dialog::for_command(&app, "solid.hole").unwrap().kind;
         let ctx = crate::fonts::test_context();
         let drawn = |choice: Choice| {
@@ -786,7 +786,7 @@ mod tests {
     fn partial_tapping_fields_do_not_overlap_on_narrow_forms() {
         for width in [220.0, 280.0, 360.0] {
             let ctx = crate::fonts::test_context();
-            let app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             let mut kind = crate::dialogs::Dialog::for_command(&app, "solid.hole").unwrap().kind;
             if let Kind::Hole { kind, opts, .. } = &mut kind {
                 *kind = 1;

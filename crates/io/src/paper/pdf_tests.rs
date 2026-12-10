@@ -1,8 +1,8 @@
 use std::f64::consts::{FRAC_PI_2, TAU};
 use std::io::Read;
 
-use solidcore_record::{Loop2, Region2, Seg2, Vec2};
-use solidcraft_geom::paper::{Dashes, Group, Item, ObjectKind, Scene};
+use orbecore_record::{Loop2, Region2, Seg2, Vec2};
+use orbe_geom::paper::{Dashes, Group, Item, ObjectKind, Scene};
 
 use super::*;
 
@@ -80,7 +80,7 @@ fn an_a3_sheet_is_its_size_in_points() {
     let file = text(&bytes);
     assert!(file.starts_with("%PDF-"), "{}", &file[..20]);
     assert!(file.contains("/MediaBox [0 0 1190.5511 841.8898]"), "{file}");
-    assert!(file.contains(&format!("/Producer (SolidCraft {})", env!("CARGO_PKG_VERSION"))), "{file}");
+    assert!(file.contains(&format!("/Producer (OrbeCad {})", env!("CARGO_PKG_VERSION"))), "{file}");
     assert!(!file.contains("/Title"), "no title asked for: {file}");
 }
 
@@ -321,7 +321,7 @@ fn a_circle_whose_rounded_pieces_turn_past_a_quarter_is_written() {
         let prepared = circle.prepare().unwrap();
         for group in &prepared.on_grid(grid().unwrap()).unwrap().groups {
             for item in &group.items {
-                if let solidcraft_geom::paper::GridItem::Stroke { path, .. } = item {
+                if let orbe_geom::paper::GridItem::Stroke { path, .. } = item {
                     let mut at = path.start;
                     for piece in &path.pieces {
                         if let Seg2::Arc { sweep, .. } = seg(piece, at) {
@@ -563,7 +563,7 @@ fn pdf_layers_cover_all_five_kinds_and_preserve_paint_and_styles() {
     assert_eq!(styles, [("w", &[0.35][..]), ("w", &[0.7][..]), ("d", &[4.0, 2.0, 0.0][..]), ("w", &[0.35][..]), ("d", &[0.0][..])]);
     assert!(check_number_grid(&stream).is_ok());
     // A reviewer may retain these exact asserted bytes for independent PDF readers.
-    if let Some(path) = std::env::var_os("SOLIDCRAFT_PDF_LAYER_REVIEW_OUTPUT") {
+    if let Some(path) = std::env::var_os("ORBE_PDF_LAYER_REVIEW_OUTPUT") {
         let written = std::fs::write(&path, &bytes);
         assert!(written.is_ok(), "could not write the asserted layer fixture to {path:?}: {written:?}");
     }
@@ -590,8 +590,8 @@ fn pdf_layers_obey_content_budget_and_skip_empty_groups() {
 /// and doesn't break a run of the kind around it.
 #[test]
 fn pdf_layers_skip_groups_with_nothing_this_writer_draws() {
-    use solidcraft_geom::Aabb2;
-    use solidcraft_geom::paper::Picture;
+    use orbe_geom::Aabb2;
+    use orbe_geom::paper::Picture;
     let line = |y: f64| stroke(vec![Seg2::Line { a: p(10.0, y), b: p(100.0, y) }], false, 0.35, None);
     let picture = Item::Picture(Picture { source: 3, rect: Aabb2 { min: p(20.0, 20.0), max: p(60.0, 50.0) }, opacity: 1.0 });
     let sheet = Scene::new(
@@ -672,7 +672,7 @@ fn flat_pdf_omits_optional_content_and_preserves_vector_paint() {
             .map(|value| value.trim_ascii().to_vec())
             .collect::<Vec<_>>()
     };
-    let producer = format!("(SolidCraft {})", env!("CARGO_PKG_VERSION"));
+    let producer = format!("(OrbeCad {})", env!("CARGO_PKG_VERSION"));
     for (key, expected) in [
         ("/MediaBox", "[0 0 595.2756 841.8898]"),
         ("/Producer", producer.as_str()),
@@ -687,7 +687,7 @@ fn flat_pdf_omits_optional_content_and_preserves_vector_paint() {
         assert_eq!(flat_value, layered_value, "{key}");
     }
     // Optional independent-reader fixture, after all ordinary acceptance assertions.
-    if let Some(path) = std::env::var_os("SOLIDCRAFT_PDF_FLAT_REVIEW_OUTPUT") {
+    if let Some(path) = std::env::var_os("ORBE_PDF_FLAT_REVIEW_OUTPUT") {
         let written = std::fs::write(&path, &flat);
         assert!(written.is_ok(), "could not write the asserted flat fixture to {path:?}: {written:?}");
         let layered_path = std::path::PathBuf::from(&path).with_extension("layered.pdf");
@@ -751,13 +751,13 @@ fn flat_pdf_reproduces_the_original_p1_a3_sample_bytes() {
     let options =
         PdfOptions { title: Some("A3 sample".into()), output_time: Some(1_800_000_000), layers: false, actual_size: false, text: PdfText::Outlines };
     let bytes = pdf(&sheet, &options);
-    // The Info dictionary names the build ("SolidCraft <version>"), so the pin is every byte before it:
+    // The Info dictionary names the build ("OrbeCad <version>"), so the pin is every byte before it:
     // the header, catalog, page tree, page and content stream. Taken at 0.19.0 as the whole file (1063
     // bytes, SHA-256 0de09bc3...); those 721 bytes are unchanged since.
     let info = bytes.windows(7).position(|w| w == b"5 0 obj").unwrap();
     assert_eq!(info, 721);
     assert_eq!(format!("{:x}", sha2::Sha256::digest(&bytes[..info])), "4ed2ee8f77b5317f9306492b1880cd2a25b0d1f04931b0fa82d0cfdd4b75e241");
-    assert!(text(&bytes[info..]).contains(concat!("/Producer (SolidCraft ", env!("CARGO_PKG_VERSION"), ")")));
+    assert!(text(&bytes[info..]).contains(concat!("/Producer (OrbeCad ", env!("CARGO_PKG_VERSION"), ")")));
     assert_eq!(pdf(&sheet, &options), bytes);
     assert!(check_xref(&bytes).is_ok());
 }
@@ -790,7 +790,7 @@ fn adjacent_pdf_groups_share_one_run_without_reordering_noncontiguous_layers() {
     let starts: Vec<_> = operators.iter().filter(|(op, _)| op == "m").map(|(_, n)| (n[0], n[1])).collect();
     assert_eq!(starts, [(10.0, 10.0), (10.0, 20.0), (10.0, 30.0), (10.0, 40.0)]);
     assert_eq!(operators.iter().filter(|(op, _)| op == "S").count(), 4);
-    if let Some(path) = std::env::var_os("SOLIDCRAFT_PDF_COALESCING_REVIEW_OUTPUT") {
+    if let Some(path) = std::env::var_os("ORBE_PDF_COALESCING_REVIEW_OUTPUT") {
         let flat = pdf(&sheet, &PdfOptions { layers: false, ..NONE.clone() });
         let written = std::fs::write(&path, &bytes);
         assert!(written.is_ok(), "could not write the asserted coalescing fixture to {path:?}: {written:?}");
@@ -1019,8 +1019,8 @@ fn pages_are_refused_past_their_limits() {
 #[test]
 fn a_page_lists_no_layer_for_a_kind_it_only_has_pictures_of() {
     use ObjectKind::{SheetImage, View};
-    use solidcraft_geom::Aabb2;
-    use solidcraft_geom::paper::Picture;
+    use orbe_geom::Aabb2;
+    use orbe_geom::paper::Picture;
     let picture = Item::Picture(Picture { source: 3, rect: Aabb2 { min: p(20.0, 20.0), max: p(60.0, 50.0) }, opacity: 1.0 });
     let first = sheet_of(p(210.0, 297.0), &[View, SheetImage]);
     let mut second = sheet_of(p(210.0, 297.0), &[View]);
@@ -1043,7 +1043,7 @@ fn a_page_lists_no_layer_for_a_kind_it_only_has_pictures_of() {
 /// each of its loops. It is painted, so it has its kind's layer.
 #[test]
 fn text_is_its_outlines_filled_nonzero() {
-    use solidcraft_sketch::{TextStyle, paper_text};
+    use orbe_sketch::{TextStyle, paper_text};
     let (runs, fonts) = paper_text("Ø12 ±0.1", None, "", p(20.0, 30.0), 3.5, 0.0, &TextStyle::default()).unwrap().unwrap();
     let loops: usize = runs.iter().map(|r| r.outlines(&fonts[0]).count()).sum();
     let count = runs.len();
@@ -1069,8 +1069,8 @@ fn text_is_its_outlines_filled_nonzero() {
 #[test]
 fn pictures_are_embedded_when_their_pixels_are_given() {
     use crate::paper::png::tests::Provider;
-    use solidcraft_geom::Aabb2;
-    use solidcraft_geom::paper::{Clip, Picture};
+    use orbe_geom::Aabb2;
+    use orbe_geom::paper::{Clip, Picture};
     let picture = |source, min: Vec2, max: Vec2, opacity| Item::Picture(Picture { source, rect: Aabb2 { min, max }, opacity });
     let sheet = Scene {
         clips: vec![(2, Clip::Circle { center: p(110.0, 20.0), radius: 5.0 })],
@@ -1199,8 +1199,8 @@ fn extract(bytes: &[u8]) -> Vec<String> {
 }
 
 /// A font of `n` square glyphs, 1000 units to the em, for runs laid out by hand.
-fn synthetic_font(n: u16, embed: solidcraft_geom::paper::text::Embed) -> solidcraft_geom::paper::text::Font {
-    use solidcraft_geom::paper::text::{Font, FontFlags, FontGlyph, FontMetrics};
+fn synthetic_font(n: u16, embed: orbe_geom::paper::text::Embed) -> orbe_geom::paper::text::Font {
+    use orbe_geom::paper::text::{Font, FontFlags, FontGlyph, FontMetrics};
     let square = Loop2 {
         segs: vec![
             Seg2::Line { a: p(0.0, 0.0), b: p(500.0, 0.0) },
@@ -1233,8 +1233,8 @@ fn synthetic_font(n: u16, embed: solidcraft_geom::paper::text::Embed) -> solidcr
 
 /// A sheet holding `runs` (glyph ids, text, clusters as glyph and text ranges, right to left) set in
 /// `font`, which keeps just the glyphs they place.
-fn synthetic_sheet(mut font: solidcraft_geom::paper::text::Font, runs: &[(&[u16], &str, &[(u32, u32, u32, u32)], bool)]) -> Scene {
-    use solidcraft_geom::paper::text::{Cluster, PlacedGlyph, TextRun};
+fn synthetic_sheet(mut font: orbe_geom::paper::text::Font, runs: &[(&[u16], &str, &[(u32, u32, u32, u32)], bool)]) -> Scene {
+    use orbe_geom::paper::text::{Cluster, PlacedGlyph, TextRun};
     let items = runs
         .iter()
         .enumerate()
@@ -1262,7 +1262,7 @@ fn synthetic_sheet(mut font: solidcraft_geom::paper::text::Font, runs: &[(&[u16]
 /// reads back the words. Asked for outlines, the file is the old one: no font, no text.
 #[test]
 fn text_is_real_text_in_an_embedded_font_that_extracts() {
-    use solidcraft_sketch::{TextStyle, paper_text};
+    use orbe_sketch::{TextStyle, paper_text};
     let mut items = Vec::new();
     let mut fonts = Vec::new();
     let mut said = String::new();
@@ -1300,7 +1300,7 @@ fn ops_of(bytes: &[u8]) -> Vec<String> {
 /// A ligature, a base and its mark, and a right-to-left run read back in reading order.
 #[test]
 fn real_text_spans_fonts_ligatures_marks_and_right_to_left() {
-    use solidcraft_geom::paper::text::Embed;
+    use orbe_geom::paper::text::Embed;
     let many: Vec<u16> = (0..300).collect();
     let words: String = (0..300u32).map(|i| char::from_u32(0x100 + i).unwrap()).collect();
     let clusters: Vec<(u32, u32, u32, u32)> = (0..300u32).map(|i| (i, i + 1, 2 * i, 2 * i + 2)).collect();
@@ -1323,7 +1323,7 @@ fn real_text_spans_fonts_ligatures_marks_and_right_to_left() {
 /// extractor reads it, and no glyph of the face is in the file's fonts.
 #[test]
 fn a_font_that_may_not_be_embedded_keeps_outlines_and_hides_its_text() {
-    use solidcraft_geom::paper::text::Embed;
+    use orbe_geom::paper::text::Embed;
     let runs: [(&[u16], &str, &[(u32, u32, u32, u32)], bool); 1] = [(&[1, 2, 3], "abc", &[(0, 1, 0, 1), (1, 2, 1, 2), (2, 3, 2, 3)], false)];
     for embed in [Embed::Outlines, Embed::Whole] {
         let bytes = pdf(&synthetic_sheet(synthetic_font(10, embed), &runs), &PdfOptions::default());

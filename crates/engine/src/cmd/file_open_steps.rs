@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_doc::{Document, FeatureKind, Model, Visibility};
+use orbe_doc::{Document, FeatureKind, Model, Visibility};
 
 use super::{opened_design, read_design};
 use crate::params::bool_;
@@ -18,7 +18,7 @@ use crate::{Result, Session};
 pub struct OpenSteps {
     path: String,
     read_only: bool,
-    disk: Option<solidcraft_io::design_lock::FileStamp>,
+    disk: Option<orbe_io::design_lock::FileStamp>,
     /// The design as the session will hold it, its history marker moved to `next` meanwhile.
     doc: Arc<Document>,
     /// The history marker the design was saved with.
@@ -32,9 +32,9 @@ pub struct OpenSteps {
     adopted: bool,
     /// The signature check's result when one was asked for, made on the worker so landing the
     /// design does not hash its payloads on the window thread.
-    checked: Option<Option<solidcraft_io::ProvenanceReport>>,
+    checked: Option<Option<orbe_io::ProvenanceReport>>,
     /// The file's provenance records, read with the design.
-    chain: Option<solidcraft_io::ProvenanceChain>,
+    chain: Option<orbe_io::ProvenanceChain>,
     /// What reading the bodies of linked designs said, of a design saved without them.
     linked: Vec<String>,
     /// Whether the design's saves keep the bodies of linked designs ([`Session::linked_bodies`]).
@@ -45,11 +45,11 @@ impl OpenSteps {
     /// Read the design file `doc.open` would open with parameters `p`, without evaluating it.
     /// `None` when `p` names a file `doc.open` reads in another way (a CAD, mesh or drawing file,
     /// or a point cloud), or asks for something only those take: run `doc.open` for it.
-    pub fn start(p: &Value, validation: solidcraft_kernel::Validation) -> Result<Option<OpenSteps>> {
+    pub fn start(p: &Value, validation: orbe_kernel::Validation) -> Result<Option<OpenSteps>> {
         let Some(path) = p.get("path").and_then(Value::as_str) else { return Ok(None) };
-        let other = solidcraft_io::is_step_path(path)
-            || solidcraft_io::is_mesh_path(path)
-            || solidcraft_io::is_point_cloud_path(path)
+        let other = orbe_io::is_step_path(path)
+            || orbe_io::is_mesh_path(path)
+            || orbe_io::is_point_cloud_path(path)
             || super::super::drawing_import_command(path).is_some()
             || ["names", "up"].iter().any(|k| p.get(k).is_some_and(|v| !v.is_null()));
         if other || path.trim().is_empty() || path.len() >= 4096 {
@@ -58,7 +58,7 @@ impl OpenSteps {
         let read_only = bool_(p, "read_only").unwrap_or(false);
         let verify = bool_(p, "verify").unwrap_or(false);
         // Stamped before it is read, as `doc.open` does.
-        let disk = solidcraft_io::design_lock::stamp(path);
+        let disk = orbe_io::design_lock::stamp(path);
         // One reading of the file gives the document, the model, whether it is signed, its
         // provenance records and the signature check, so all describe the same bytes.
         let file = read_design(&mut Session::default(), path, verify)?;
@@ -72,7 +72,7 @@ impl OpenSteps {
         let linked = super::super::component_link::read_left_out_bodies(&mut doc, Some(path), validation, which);
         let linked_bodies = !std::mem::take(&mut doc.linked_bodies_left_out);
         // What `Session::opened` does before it evaluates.
-        solidcraft_io::vfs::install_checks();
+        orbe_io::vfs::install_checks();
         let visibility = std::mem::take(&mut doc.visibility);
         let doc = Arc::new(doc);
         let marker = doc.marker;
@@ -157,7 +157,7 @@ impl OpenSteps {
 }
 
 /// A model with no results yet, checking its features under `validation`.
-fn under(validation: solidcraft_kernel::Validation) -> Model {
+fn under(validation: orbe_kernel::Validation) -> Model {
     let mut model = Model::default();
     model.set_validation(validation);
     model

@@ -3,9 +3,9 @@
 //! without modifying shared component geometry across other instances.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::{IDENTITY, mat_inverse, mat_mul, rigid};
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_doc::{IDENTITY, mat_inverse, mat_mul, rigid};
+use orbe_geom::prelude::*;
 
 use super::{occurrence, occurrence_path, valid_position};
 use crate::params::{bad, vec3};
@@ -98,8 +98,8 @@ fn world_pick(
     p: &Value,
     pk: &str,
     fk: &str,
-    plane: &Option<solidcraft_doc::PlaneRef>,
-    vals: &std::collections::BTreeMap<String, solidcraft_doc::expr::Value>,
+    plane: &Option<orbe_doc::PlaneRef>,
+    vals: &std::collections::BTreeMap<String, orbe_doc::expr::Value>,
     cmd: &str,
 ) -> Result<(Vec3, Option<Vec3>)> {
     if let Some(pl_ref) = plane {
@@ -170,7 +170,7 @@ pub(super) fn align(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
 
-    let plane = |key: &str| -> Result<Option<solidcraft_doc::PlaneRef>> {
+    let plane = |key: &str| -> Result<Option<orbe_doc::PlaneRef>> {
         p.get(key).map(|v| super::super::features::plane_param(s, Some(v), cmd)).transpose()
     };
     let (from_plane, to_plane) = (plane("from_plane")?, plane("to_plane")?);
@@ -230,7 +230,7 @@ pub(super) fn align(s: &mut Session, p: &Value) -> Result<Value> {
             let doc_transform = s.doc.occurrences.iter().find(|o| o.id == id).map(|o| o.transform).unwrap_or(IDENTITY);
             let prior_uncaptured = s.uncaptured_moves().get(&id).copied();
             s.pending_moves.insert(id, next);
-            let step = crate::occurrences::captured_move_from_delta(id, solidcraft_doc::MoveSpace::Local, &local_delta, None);
+            let step = crate::occurrences::captured_move_from_delta(id, orbe_doc::MoveSpace::Local, &local_delta, None);
             s.record_pending_move(id, doc_transform, prior_uncaptured, None, next, step);
         }
         s.revision += 1;

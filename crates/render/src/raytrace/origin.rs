@@ -6,8 +6,8 @@ use super::{
     glass_mesh,
 };
 use crate::job::{self, CancelToken, DielectricBoundary, DielectricOptions};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 fn invalid(message: &str) -> job::JobError {
     job::JobError::new(job::ErrorCode::InvalidScene, message)
 }

@@ -60,7 +60,7 @@ fn joint_styles_draw_badges_or_the_old_ring_and_axis() {
 /// Every joint type draws something, and no two types share a pictogram.
 #[test]
 fn every_joint_type_has_its_own_symbol() {
-    use solidcraft_engine::doc::joints::JointKind;
+    use orbe_engine::doc::joints::JointKind;
     let types = crate::dialogs_assembly::TYPES;
     let symbols: Vec<_> = types.iter().map(|t| crate::joint_symbols::symbol(JointKind::parse(t).unwrap())).collect();
     for (i, (name, symbol)) in types.iter().zip(&symbols).enumerate() {
@@ -73,7 +73,7 @@ fn every_joint_type_has_its_own_symbol() {
 /// freedom, only the joints with the limits.
 #[test]
 fn bright_joints_are_the_ones_that_let_their_parts_move() {
-    use solidcraft_engine::doc::joints::{Joint, JointKind};
+    use orbe_engine::doc::joints::{Joint, JointKind};
     use std::collections::BTreeMap;
     let h = harness();
     let template = h.app.session.doc.assembly.joints[0].clone();
@@ -127,7 +127,7 @@ fn parts_locked_together_on_a_moving_axis_go_quiet() {
 
     h.app.run("joint.as_built", json!({"type": "rigid", "name": "Lock", "a": "B:1", "b": "C:1", "at": {"point": [60, 10, 2]}})).unwrap();
     h.frames(2);
-    let solved = solidcraft_engine::doc::joints::solve(&h.app.session.doc, &h.app.session.model.state());
+    let solved = orbe_engine::doc::joints::solve(&h.app.session.doc, &h.app.session.model.state());
     let c = occurrence(&h, "C:1");
     assert_eq!(solved.dof.get(&c), Some(&1), "C still rides on the first axis");
     assert_eq!(bright(&h), [axis], "and it is locked to B, so their slider has nothing left to do");
@@ -286,7 +286,7 @@ fn hovering_a_joint_row_lights_its_glyph_until_the_pointer_leaves() {
     assert_eq!(h.app.viewport.hover_joint, Some(hinge));
     assert!(h.app.tree.picked_joints.is_empty(), "hovering doesn't pick");
     // Lit as a hovered body's edges are: the dark core over the light halo.
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let strokes = |h: &Harness, picked| crate::dialogs_assembly::glyph_strokes(&h.app, hinge, picked, false);
     let (core, rim) = strokes(&h, false);
     assert_eq!((core.color, rim.map(|r| r.color)), (t.hover_edge, Some(t.hover_edge_halo)));
@@ -446,7 +446,7 @@ mod delete {
             let feature = h.app.session.doc.features.last().unwrap();
             let (id, name) = (feature.id, feature.name.clone());
             click(&mut h, &format!("timeline:{name}"));
-            assert!(h.app.session.selection.iter().any(|s| matches!(s, solidcraft_engine::Sel::Feature { id: f } if *f == id)));
+            assert!(h.app.session.selection.iter().any(|s| matches!(s, orbe_engine::Sel::Feature { id: f } if *f == id)));
             click(&mut h, "timeline-joint:Hinge");
             assert_eq!(h.app.tree.picked_joints, [hinge], "the clicked joint is the selection; left={left}");
             assert!(h.app.session.selection.is_empty(), "the old feature must not remain a Delete target");
@@ -668,16 +668,16 @@ fn with_mate() -> Harness {
 /// tooltip; a plain joint keeps the joint icon and names its kind.
 #[test]
 fn a_constraint_row_shows_its_rule() {
-    use solidcraft_engine::doc::joints::{Constraint, JointKind};
+    use orbe_engine::doc::joints::{Constraint, JointKind};
     let (icon, tip) = crate::dialogs_assembly::joint_look(JointKind::Planar, Some(Constraint::Mate));
     assert_eq!(icon, "constraint_mate");
-    assert_eq!(tip, solidcraft_ui_text::format("constrain.row_tip", &[("rule", crate::dialogs_constrain::label(Constraint::Mate))]));
+    assert_eq!(tip, orbe_ui_text::format("constrain.row_tip", &[("rule", crate::dialogs_constrain::label(Constraint::Mate))]));
     assert!(!tip.to_lowercase().contains("planar"), "{tip}");
     assert_eq!(crate::dialogs_assembly::joint_look(JointKind::Planar, None), ("joint", "Planar joint".to_string()));
     let mut icons = std::collections::BTreeSet::new();
     for c in Constraint::ALL {
         let (icon, _) = crate::dialogs_assembly::joint_look(JointKind::Rigid, Some(c));
-        assert!(!solidcraft_look::icons::SET.resolve(icon).placeholder, "{c:?}: no icon {icon}");
+        assert!(!orbe_look::icons::SET.resolve(icon).placeholder, "{c:?}: no icon {icon}");
         icons.insert(icon);
     }
     assert_eq!(icons.len(), Constraint::ALL.len(), "each rule has its own icon");

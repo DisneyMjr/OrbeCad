@@ -18,7 +18,7 @@ pub enum PointerButton {
     /// The second extra mouse button on some mice. In web typically corresponds to the Browser forward button.
     Extra2 = 4,
 
-    // SolidCraft: the further buttons of mice with many buttons (button 6 to 16, see
+    // OrbeCad: the further buttons of mice with many buttons (button 6 to 16, see
     // [`PointerButton::number`]). The platform reports them as `winit::event::MouseButton::Other`.
     /// Mouse button 6.
     Extra3 = 5,
@@ -45,10 +45,10 @@ pub enum PointerButton {
 }
 
 /// Number of pointer buttons supported by egui, i.e. the number of possible states of [`PointerButton`].
-// SolidCraft: 16 (was 5), for the further buttons.
+// OrbeCad: 16 (was 5), for the further buttons.
 pub const NUM_POINTER_BUTTONS: usize = 16;
 
-// SolidCraft: every button in order, and buttons by the number people count them by.
+// OrbeCad: every button in order, and buttons by the number people count them by.
 impl PointerButton {
     /// Every button, in the order of their numbers.
     pub const ALL: [Self; NUM_POINTER_BUTTONS] = [

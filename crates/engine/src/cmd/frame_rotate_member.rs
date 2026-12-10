@@ -6,10 +6,10 @@ use crate::schema::rotate_member::RotateMemberParams;
 use crate::schema::{Contract, TypedContract, output_schema_for};
 use crate::{Result, Session};
 use serde_json::{Value, json};
-use solidcraft_doc::expr::Expr;
-use solidcraft_doc::{FeatureKind, PlaneRef, end_cap};
-use solidcraft_geom::PlaneGeom;
-use solidcraft_kernel::{ParallelTurnError, turn_to_parallel};
+use orbe_doc::expr::Expr;
+use orbe_doc::{FeatureKind, PlaneRef, end_cap};
+use orbe_geom::PlaneGeom;
+use orbe_kernel::{ParallelTurnError, turn_to_parallel};
 
 const CONTRACT: TypedContract<RotateMemberParams> = TypedContract::new();
 
@@ -42,7 +42,7 @@ fn rotate_member_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     {
         let source = s.doc_mut().feature_mut(anchor.target.origin_feature).ok_or_else(|| bad(cmd, "the member's feature disappeared"))?;
         if let FeatureKind::FrameMember { names, .. } = &mut source.kind {
-            if names.len().saturating_add(pins.keys().filter(|id| !names.contains_key(*id)).count()) > solidcraft_doc::frame::MAX_MEMBERS {
+            if names.len().saturating_add(pins.keys().filter(|id| !names.contains_key(*id)).count()) > orbe_doc::frame::MAX_MEMBERS {
                 return Err(bad(cmd, "too many member names to pin"));
             }
             names.extend(pins);
@@ -75,18 +75,18 @@ fn parallel_angle(s: &Session, plane: &PlaneRef, member: &end_cap::Member, targe
     let geo = super::construct::geo(s, Some(target), cmd, "parallel_to").map_err(|_| line_err())?;
     let vals = s.doc.evaluation_values();
     let state = s.world_state()?;
-    let line = solidcraft_doc::construct::straight_direction(&s.doc, &vals, &state, &geo).map_err(|_| line_err())?;
+    let line = orbe_doc::construct::straight_direction(&s.doc, &vals, &state, &geo).map_err(|_| line_err())?;
     let axis = end_cap::member_axis(&s.doc, &s.model.state(), member).map_err(|_| bad(cmd, "Select a face of a frame member"))?;
     let PlaneRef::Face { plane: picked, .. } = plane else { return Err(bad(cmd, "Select a face of a frame member")) };
     let normal = picked.normal();
-    let v = |v: solidcore_record::Vec3| [v.x, v.y, v.z];
+    let v = |v: orbecore_record::Vec3| [v.x, v.y, v.z];
     let delta = turn_to_parallel(v(axis), v(normal), v(line)).map_err(|e| match e {
         ParallelTurnError::NotASide => bad(cmd, "The member's face must be a flat side"),
         ParallelTurnError::NotALine => line_err(),
         ParallelTurnError::AlongAxis => bad(cmd, "That line runs along the member: its sides are already parallel to it"),
     })?;
     let current =
-        solidcraft_doc::frame::member_turns(&s.doc, &vals, member.feature).get(&member.line).map_or(0.0, |(_, radians)| half_turns(*radians));
+        orbe_doc::frame::member_turns(&s.doc, &vals, member.feature).get(&member.line).map_or(0.0, |(_, radians)| half_turns(*radians));
     let degrees = (current + delta).to_degrees();
     if !degrees.is_finite() {
         return Err(bad(cmd, "the turn is out of range"));

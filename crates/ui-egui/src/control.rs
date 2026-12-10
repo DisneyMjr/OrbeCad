@@ -49,23 +49,23 @@
 //! - `ui.resize {width, height}`, `app.quit`
 //!
 //! `control.pending` and `control.cancel` belong to the connection: its host answers them
-//! (`solidcraft_control::server`) through each request's [`ControlRequest::ticket`].
+//! (`orbe_control::server`) through each request's [`ControlRequest::ticket`].
 
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use solidcraft_engine::io::vfs;
-use solidcraft_engine::schema::ParamCheck;
-use solidcraft_engine::{batch_params, timing};
-use solidcraft_viewport::{Camera, StandardView};
+use orbe_engine::io::vfs;
+use orbe_engine::schema::ParamCheck;
+use orbe_engine::{batch_params, timing};
+use orbe_viewport::{Camera, StandardView};
 
 use crate::SolveApp;
 use crate::control_params as params;
 
 // The request, its reply and the design watch are the shared control channel's
-// (`solidcraft_control`); OrbeCad's handlers below answer them.
-pub(crate) use solidcraft_control::{ControlRequest, ControlResponse, DOCUMENT_WATCH, DocumentWatch, cancelled_chat_response, chat_turn_cancelled};
+// (`orbe_control`); OrbeCad's handlers below answer them.
+pub(crate) use orbe_control::{ControlRequest, ControlResponse, DOCUMENT_WATCH, DocumentWatch, cancelled_chat_response, chat_turn_cancelled};
 
 /// Publish the active design for subscribed connections ([`DocumentWatch`]). Called at the end of
 /// each frame's logic (which runs while the window is hidden too) and of its drawing, so a
@@ -146,10 +146,10 @@ fn ok(v: Value) -> Outcome {
 fn err(e: impl std::fmt::Display) -> Outcome {
     let text = e.to_string();
     let mut reply = json!({"ok": false, "error": text});
-    if let Some(reason) = solidcraft_engine::panels::commands::structured_error(&text) {
+    if let Some(reason) = orbe_engine::panels::commands::structured_error(&text) {
         reply["panel_error"] = reason;
     }
-    if let Some(reason) = solidcraft_engine::plugin::structured_tool_error(&text) {
+    if let Some(reason) = orbe_engine::plugin::structured_tool_error(&text) {
         reply["plugin_error"] = reason;
     }
     Outcome::Done(reply)
@@ -232,7 +232,7 @@ fn ui_state(app: &SolveApp) -> Value {
 /// Run one command as `engine.execute` does: through `app.run`, then the first-body fit and the
 /// camera the command asked for.
 fn execute(app: &mut SolveApp, id: &str, params: Value) -> Result<Value, String> {
-    if solidcraft_engine::panels::commands::is_command(id) {
+    if orbe_engine::panels::commands::is_command(id) {
         // No first-body meshing, camera-follow or fit tail for application layout.
         return app.run(id, params);
     }
@@ -245,7 +245,7 @@ fn execute(app: &mut SolveApp, id: &str, params: Value) -> Result<Value, String>
                 let key = row.get("id").and_then(Value::as_str).and_then(|id| crate::keymap::effective(app, id));
                 row.insert("shortcut".into(), json!(key));
                 if let Some(action) =
-                    row.get("id").and_then(Value::as_str).and_then(solidcraft_engine::panels::ContextualPanelAction::from_command_id)
+                    row.get("id").and_then(Value::as_str).and_then(orbe_engine::panels::ContextualPanelAction::from_command_id)
                 {
                     let reason = app.panel_contextual_disabled_reason(action);
                     row.insert("enabled".into(), json!(reason.is_none()));
@@ -263,7 +263,7 @@ fn execute(app: &mut SolveApp, id: &str, params: Value) -> Result<Value, String>
         return crate::view_pick::pick_command(app, &params);
     }
     // Eligibility follows the same case-insensitive IDs as the engine.
-    let fit_id = solidcraft_engine::find_command(id).map_or(id, |spec| spec.id);
+    let fit_id = orbe_engine::find_command(id).map_or(id, |spec| spec.id);
     let fit_command = !matches!(
         fit_id,
         "view.fit"
@@ -331,7 +331,7 @@ fn command(step: &Value) -> Option<&str> {
 }
 
 fn save_command(step: &Value) -> Option<&'static str> {
-    let id = solidcraft_engine::find_command(command(step)?)?.id;
+    let id = orbe_engine::find_command(command(step)?)?.id;
     matches!(id, "file.save" | "file.save_as").then_some(id)
 }
 
@@ -357,7 +357,7 @@ const OPENS_A_TAB: [&str; 2] = ["file.new", "doc.open"];
 
 /// `command` names the command `id`, in any of the spellings the engine takes.
 fn is_command(command: Option<&str>, id: &str) -> bool {
-    command.and_then(solidcraft_engine::find_command).is_some_and(|spec| spec.id == id)
+    command.and_then(orbe_engine::find_command).is_some_and(|spec| spec.id == id)
 }
 
 /// The command of `step` when it goes to another design's tab.
@@ -377,10 +377,10 @@ fn has_plugin_management_steps(steps: &[Value]) -> bool {
 /// to another design (send such steps one by one).
 pub(crate) fn batch_refusal(steps: &[Value]) -> Option<String> {
     if steps.iter().any(|step| batch_step_command(step).is_some_and(|id| id.eq_ignore_ascii_case("plugin.run"))) {
-        return Some(solidcraft_ui_text::tr("ui.plugin_standalone").into());
+        return Some(orbe_ui_text::tr("ui.plugin_standalone").into());
     }
     if has_plugin_management_steps(steps) {
-        return Some(solidcraft_ui_text::tr("ui.plugin_management_standalone").into());
+        return Some(orbe_ui_text::tr("ui.plugin_management_standalone").into());
     }
     if let Some((i, c)) = steps.iter().enumerate().find_map(|(i, step)| switches_design(step).map(|c| (i, c))) {
         return Some(format!("engine.batch unavailable: step {i} ({c}) switches to another design"));
@@ -396,7 +396,7 @@ pub(crate) fn batch_step_command(step: &Value) -> Option<&str> {
 
 /// `engine.batch {commands, rollback?, timings?, profile?}`: the steps in one request, so in one
 /// frame (#743). With `timings` the reply adds each step's time and `total_ms`, with `profile`
-/// each step's kernel share too (`solidcraft_engine::timing`, #1833). Each
+/// each step's kernel share too (`orbe_engine::timing`, #1833). Each
 /// step runs as `engine.execute` runs it; the first failure stops the batch and, with
 /// `rollback` (the default), the design goes back to its checkpoint. Step failures are part of
 /// the reply; refusals (`engine.batch unavailable: …`) come before anything runs, so the client
@@ -409,23 +409,23 @@ fn batch(app: &mut SolveApp, q: params::Batch) -> Outcome {
     if app.services.persist_design.is_some() && steps.iter().any(|step| save_command(step).is_some()) {
         return err("send file.save or file.save_as as a standalone command to wait for browser storage");
     }
-    let panels = steps.iter().filter(|step| command(step).is_some_and(solidcraft_engine::panels::commands::is_command)).count();
+    let panels = steps.iter().filter(|step| command(step).is_some_and(orbe_engine::panels::commands::is_command)).count();
     if panels > 0 {
         if let Some(why) = batch_refusal(steps) {
             return err(why);
         }
         let rollback = q.rollback;
-        if let Some(refusal) = solidcraft_engine::batch_preflight::check(steps, app.session.param_check, &["view.pick"]) {
+        if let Some(refusal) = orbe_engine::batch_preflight::check(steps, app.session.param_check, &["view.pick"]) {
             return ok(refusal.reply(steps.len(), rollback));
         }
         if rollback {
             if panels != steps.len() {
-                return err(solidcraft_engine::panels::commands::error_text(solidcraft_engine::panels::error(
-                    solidcraft_engine::panels::Rule::Capability,
+                return err(orbe_engine::panels::commands::error_text(orbe_engine::panels::error(
+                    orbe_engine::panels::Rule::Capability,
                     "atomic mixed document/layout batches are unavailable; use rollback:false or separate transactions",
                 )));
             }
-            return wrap(app.run_panel_batch(steps).map_err(solidcraft_engine::panels::commands::error_text));
+            return wrap(app.run_panel_batch(steps).map_err(orbe_engine::panels::commands::error_text));
         }
         // Explicit sequential mode has per-command atomicity and no document
         // checkpoint; previous application changes are truthfully retained.
@@ -434,7 +434,7 @@ fn batch(app: &mut SolveApp, q: params::Batch) -> Outcome {
             let result = command(step).ok_or_else(|| "missing command".to_string()).and_then(|id| execute(app, id, step_params(step)));
             match result {
                 Ok(result) => results.push(result),
-                Err(error) => return ok(solidcraft_engine::panels::commands::sequential_failure(i, command(step), error, results)),
+                Err(error) => return ok(orbe_engine::panels::commands::sequential_failure(i, command(step), error, results)),
             }
         }
         return ok(json!({"completed":results.len(),"results":results,"undone":0}));
@@ -446,7 +446,7 @@ fn batch(app: &mut SolveApp, q: params::Batch) -> Outcome {
     }
     let rollback = q.rollback;
     // A step the batch would refuse at its turn refuses it now, before anything runs (#5853).
-    if let Some(refusal) = solidcraft_engine::batch_preflight::check(steps, app.session.param_check, &["view.pick"]) {
+    if let Some(refusal) = orbe_engine::batch_preflight::check(steps, app.session.param_check, &["view.pick"]) {
         return ok(refusal.reply(steps.len(), rollback));
     }
     let profile = q.profile;
@@ -509,12 +509,12 @@ fn batch(app: &mut SolveApp, q: params::Batch) -> Outcome {
 fn script(app: &mut SolveApp, p: &Value) -> Outcome {
     let steps = p.as_array().or_else(|| p.get("commands").and_then(Value::as_array));
     if steps.is_some_and(|steps| steps.iter().any(|step| batch_step_command(step).is_some_and(|id| id.eq_ignore_ascii_case("plugin.run")))) {
-        return err(solidcraft_ui_text::tr("ui.plugin_standalone"));
+        return err(orbe_ui_text::tr("ui.plugin_standalone"));
     }
     if steps.is_some_and(|steps| has_plugin_management_steps(steps)) {
-        return err(solidcraft_ui_text::tr("ui.plugin_management_standalone"));
+        return err(orbe_ui_text::tr("ui.plugin_management_standalone"));
     }
-    let steps = match solidcraft_engine::script_steps(p) {
+    let steps = match orbe_engine::script_steps(p) {
         Ok(steps) => steps,
         Err(e) => return err(e),
     };
@@ -524,7 +524,7 @@ fn script(app: &mut SolveApp, p: &Value) -> Outcome {
     if let Some(c) = steps.iter().find_map(switches_design) {
         return err(format!("engine.script unavailable: {c} switches to another design (send it on its own)"));
     }
-    let panels = steps.iter().any(|step| command(step).is_some_and(solidcraft_engine::panels::commands::is_command));
+    let panels = steps.iter().any(|step| command(step).is_some_and(orbe_engine::panels::commands::is_command));
     let mut results = Vec::with_capacity(steps.len());
     for (i, step) in steps.iter().enumerate() {
         let Some(id) = command(step) else {
@@ -538,7 +538,7 @@ fn script(app: &mut SolveApp, p: &Value) -> Outcome {
             Ok(result) => results.push(result),
             Err(error) if panels => {
                 let mut reply = json!({"ok": false, "error": error, "step": i + 1});
-                if let Some(reason) = solidcraft_engine::panels::commands::structured_error(&error) {
+                if let Some(reason) = orbe_engine::panels::commands::structured_error(&error) {
                     reply["panel_error"] = reason;
                 }
                 return Outcome::Done(reply);
@@ -574,7 +574,7 @@ pub fn request_scope(app: &SolveApp, params: &Value) -> Result<Option<vfs::PathS
             .ok_or_else(|| format!("`design_folders` must be a list of at most {} folders", vfs::MAX_DESIGN_FOLDERS))?,
     };
     // Plus the app's own recovery folder and, when it is a safe one, the open design's folder.
-    let roots = roots.into_iter().chain(solidcraft_engine::recovery::default_dir());
+    let roots = roots.into_iter().chain(orbe_engine::recovery::default_dir());
     let scope = designs.iter().fold(vfs::PathScope::new(roots), |s, d| s.with_design_folder(d));
     Ok(Some(scope.with_design(app.session.path.as_deref())))
 }
@@ -582,18 +582,18 @@ pub fn request_scope(app: &SolveApp, params: &Value) -> Result<Option<vfs::PathS
 /// What a picture of the view shows: the model as the window shows it (theme and colour vision
 /// mode, the section the viewport shows: an open Section Analysis dialog's preview, a sketch's
 /// Slice), with the grid and the origin's axes as `guides` says.
-pub(crate) fn view_scene(app: &SolveApp, guides: solidcraft_engine::view::Guides) -> Result<solidcraft_viewport::Scene, String> {
+pub(crate) fn view_scene(app: &SolveApp, guides: orbe_engine::view::Guides) -> Result<orbe_viewport::Scene, String> {
     let mut palette = crate::viewport::scene_palette(app.viewport_dark(), app.preferences.color_vision);
     // The view's own background, one colour (#7688) or a gradient (#9230).
-    if let Some(solidcraft_theme::ViewBackground { top: [r, g, b], middle, bottom: [r2, g2, b2] }) = app.preferences.viewport_background_colours() {
-        palette.background = (solidcraft_viewport::Rgb(r, g, b), solidcraft_viewport::Rgb(r2, g2, b2));
-        palette.background_middle = middle.map(|[r, g, b]| solidcraft_viewport::Rgb(r, g, b));
+    if let Some(orbe_theme::ViewBackground { top: [r, g, b], middle, bottom: [r2, g2, b2] }) = app.preferences.viewport_background_colours() {
+        palette.background = (orbe_viewport::Rgb(r, g, b), orbe_viewport::Rgb(r2, g2, b2));
+        palette.background_middle = middle.map(|[r, g, b]| orbe_viewport::Rgb(r, g, b));
     }
-    let mut scene = solidcraft_engine::view::scene_with_thread_markings(
+    let mut scene = orbe_engine::view::scene_with_thread_markings(
         &app.session,
         &app.cam,
         &crate::viewport::section_planes(app),
-        solidcraft_engine::view::world_curve_parts,
+        orbe_engine::view::world_curve_parts,
         &palette,
         guides,
         app.preferences.cosmetic_threads,
@@ -607,8 +607,8 @@ pub(crate) fn view_scene(app: &SolveApp, guides: solidcraft_engine::view::Guides
 }
 
 /// The grid and the origin's axes as the window shows them (the Grid and Origin switches).
-pub(crate) fn window_guides(app: &SolveApp) -> solidcraft_engine::view::Guides {
-    solidcraft_engine::view::Guides {
+pub(crate) fn window_guides(app: &SolveApp) -> orbe_engine::view::Guides {
+    orbe_engine::view::Guides {
         grid: (app.session.active_sketch.is_some() || app.ui.show_grid) && !crate::viewport::active_view(app).hide_grid,
         axes: app.origin_visible(),
     }
@@ -617,19 +617,19 @@ pub(crate) fn window_guides(app: &SolveApp) -> solidcraft_engine::view::Guides {
 /// A picture of the view as the window shows it, RGBA, drawn on the GPU with the viewport's
 /// pipelines (the renderer the app installs).
 pub(crate) fn view_rgba(app: &SolveApp, w: u32, h: u32) -> Result<Vec<u8>, String> {
-    solidcraft_engine::capture::rgba(&view_scene(app, window_guides(app))?, &app.cam, w, h).map(|p| p.rgba)
+    orbe_engine::capture::rgba(&view_scene(app, window_guides(app))?, &app.cam, w, h).map(|p| p.rgba)
 }
 
 /// [`view_rgba`] as PNG.
 pub fn view_png(app: &SolveApp, w: u32, h: u32) -> Result<Vec<u8>, String> {
     let rgba = view_rgba(app, w, h)?;
-    solidcraft_viewport::png(w as usize, h as usize, rgba).ok_or_else(|| "PNG encoding failed".to_string())
+    orbe_viewport::png(w as usize, h as usize, rgba).ok_or_else(|| "PNG encoding failed".to_string())
 }
 
 pub fn handle(app: &mut SolveApp, ctx: &egui::Context, req: &ControlRequest) -> Outcome {
     // What a request does is an agent's action in usage statistics (`usage_stats`).
     #[cfg(feature = "usage-stats")]
-    let _source = solidcraft_engine::usage::from(solidcraft_engine::usage::Source::Agent);
+    let _source = orbe_engine::usage::from(orbe_engine::usage::Source::Agent);
     // An agent's request reads and answers with every feature checked, as a script's does: the
     // checks the window left running end first, and its own evaluations wait for theirs.
     let background = app.session.background_checks();
@@ -738,9 +738,9 @@ fn switch_checked(app: &mut SolveApp, ctx: &egui::Context, method: &str, p: &Val
 /// session at `level` (one that switches design, one the file loader runs): `Err` refuses the
 /// call, `Ok` holds the warnings for its result.
 pub(crate) fn contract_check_before_run(id: &str, params: &Value, level: ParamCheck) -> Result<Vec<String>, String> {
-    let issues: Vec<String> = solidcraft_engine::schema::issues(id, params).into_iter().map(|i| i.message).collect();
+    let issues: Vec<String> = orbe_engine::schema::issues(id, params).into_iter().map(|i| i.message).collect();
     match (level, issues.first()) {
-        (ParamCheck::Strict, Some(first)) => Err(solidcraft_engine::params::bad(id, first.as_str()).to_string()),
+        (ParamCheck::Strict, Some(first)) => Err(orbe_engine::params::bad(id, first.as_str()).to_string()),
         (ParamCheck::Warn, _) => Ok(issues),
         _ => Ok(Vec::new()),
     }
@@ -791,7 +791,7 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, method: &str, p: &Value) ->
         "document.inspect" => wrap(app.session.execute("document.inspect", p).map_err(|e| e.to_string())),
         "document.revision" => wrap(app.session.execute("document.revision", p).map_err(|e| e.to_string())),
         // What is selected, described for an agent (the MCP server adds it to every reply).
-        "document.selection" => ok(json!({"selection": solidcraft_engine::selection_context::selection_reply(&mut app.session)})),
+        "document.selection" => ok(json!({"selection": orbe_engine::selection_context::selection_reply(&mut app.session)})),
         // A host that keeps the files itself (an editing embed, #8517).
         "document.export" => wrap(crate::documents::export(app)),
         "document.import" => wrap(crate::documents::import(app, p)),
@@ -907,7 +907,7 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, method: &str, p: &Value) ->
             Ok(()) => ok(json!({"custom_titlebar": app.custom_titlebar, "maximized": ctx.input(|i| i.viewport().maximized)})),
             Err(e) => err(e),
         }),
-        "ui.resize" => wrap(solidcraft_control_egui::window::resize(ctx, p)),
+        "ui.resize" => wrap(orbe_control_egui::window::resize(ctx, p)),
         "ui.screenshot" => with(p, |q: params::Screenshot| match q.path.as_deref().map(vfs::check) {
             Some(Err(e)) => err(e),
             _ => Outcome::Screenshot { path: q.path },
@@ -1216,7 +1216,7 @@ fn ui_home(app: &mut SolveApp, q: params::Home) -> Outcome {
     // no sample and says nothing, so the request would look like it had worked (#9087).
     let sample = match q.sample {
         Some(sample) => {
-            let count = solidcraft_engine::sample::samples().len();
+            let count = orbe_engine::sample::samples().len();
             let Some(index) = sample.as_i64() else {
                 return err(format!("`sample` must be an index from 0 to {}", count - 1));
             };
@@ -1243,7 +1243,7 @@ fn ui_home(app: &mut SolveApp, q: params::Home) -> Outcome {
 }
 
 /// Visibility lists name sets of items; order and repeated items do not change the view.
-fn same_visibility(a: &solidcraft_engine::Visibility, b: &solidcraft_engine::Visibility) -> bool {
+fn same_visibility(a: &orbe_engine::Visibility, b: &orbe_engine::Visibility) -> bool {
     fn same_items<T: Ord>(a: &[T], b: &[T]) -> bool {
         a.iter().collect::<std::collections::BTreeSet<_>>() == b.iter().collect()
     }
@@ -1324,7 +1324,7 @@ fn ui_set(app: &mut SolveApp, p: &Value) -> Outcome {
         Ok(s) => s,
         Err(e) => return err(e),
     };
-    match (serde_json::from_value::<crate::UiState>(cur), serde_json::from_value::<solidcraft_engine::Visibility>(vis)) {
+    match (serde_json::from_value::<crate::UiState>(cur), serde_json::from_value::<orbe_engine::Visibility>(vis)) {
         (Ok(mut u), Ok(mut v)) => {
             if let Some(shown) = sketches {
                 v.hidden_folders.retain(|k| k != SKETCHES_FOLDER);
@@ -1384,7 +1384,7 @@ fn ui_view(app: &mut SolveApp, ctx: &egui::Context, q: params::View) -> Outcome 
     match v {
         "fit" => app.fit_view(),
         // The design's own Home view as it was set (#19972), else the iso view fitted.
-        "home" => match solidcraft_engine::view::home_view(&app.session) {
+        "home" => match orbe_engine::view::home_view(&app.session) {
             Some(home) => app.cam = home,
             None => {
                 app.cam.set_view(StandardView::Iso);
@@ -1405,7 +1405,7 @@ fn ui_view(app: &mut SolveApp, ctx: &egui::Context, q: params::View) -> Outcome 
 fn ui_start(app: &mut SolveApp, q: params::Start) -> Outcome {
     let id = q.command.as_str();
     if id == "plugin.edit" {
-        let p: solidcraft_engine::schema::plugin::EditParams = match serde_json::from_value(q.params) {
+        let p: orbe_engine::schema::plugin::EditParams = match serde_json::from_value(q.params) {
             Ok(p) => p,
             Err(e) => return err(e.to_string()),
         };
@@ -1560,7 +1560,7 @@ fn ui_world_to_screen(app: &mut SolveApp, q: params::Points<[f64; 3]>) -> Outcom
     let Some(rect) = app.viewport.rect else { return err("no viewport") };
     let proj = crate::viewport::projection(app, rect);
     let pts: Vec<Value> =
-        q.points.iter().map(|&[x, y, z]| proj.to_screen(solidcore_record::Vec3::new(x, y, z)).map_or(Value::Null, |q| json!([q.x, q.y]))).collect();
+        q.points.iter().map(|&[x, y, z]| proj.to_screen(orbecore_record::Vec3::new(x, y, z)).map_or(Value::Null, |q| json!([q.x, q.y]))).collect();
     ok(json!(pts))
 }
 
@@ -1575,7 +1575,7 @@ fn ui_sketch_to_screen(app: &mut SolveApp, q: params::Points<[f64; 2]>) -> Outco
     let pts: Vec<Value> = q
         .points
         .iter()
-        .map(|&[x, y]| proj.to_screen(ss.plane.to_world(solidcore_record::Vec2::new(x, y))).map_or(Value::Null, |p| json!([p.x, p.y])))
+        .map(|&[x, y]| proj.to_screen(ss.plane.to_world(orbecore_record::Vec2::new(x, y))).map_or(Value::Null, |p| json!([p.x, p.y])))
         .collect();
     ok(json!(pts))
 }
@@ -1664,7 +1664,7 @@ fn ui_render(app: &mut SolveApp, q: params::Render) -> Outcome {
     // As the window shows it (`view_scene`). The grid and the axes as the window shows
     // them, unless the request says: `grid` and `axes` leave them out or put them in.
     let shown = window_guides(app);
-    let guides = solidcraft_engine::view::Guides { grid: q.grid.unwrap_or(shown.grid), axes: q.axes.unwrap_or(shown.axes) };
+    let guides = orbe_engine::view::Guides { grid: q.grid.unwrap_or(shown.grid), axes: q.axes.unwrap_or(shown.axes) };
     // A path outside the request's folders is refused before anything is drawn.
     if let Some(Err(e)) = q.path.as_deref().map(vfs::check) {
         return err(e);
@@ -1673,12 +1673,12 @@ fn ui_render(app: &mut SolveApp, q: params::Render) -> Outcome {
         Ok(scene) => scene,
         Err(e) => return err(e),
     };
-    let png = match solidcraft_engine::capture::png(&scene, &app.cam, w, h) {
+    let png = match orbe_engine::capture::png(&scene, &app.cam, w, h) {
         Ok(png) => png,
         Err(e) => return err(format!("render failed: {e}")),
     };
     // What drew it (gpu, gpu-software or cpu), and the warning a CPU render carries.
-    let (renderer, warning) = (png.renderer, solidcraft_engine::capture::warning(png.renderer));
+    let (renderer, warning) = (png.renderer, orbe_engine::capture::warning(png.renderer));
     match q.path {
         Some(path) => match vfs::check(&path).and_then(|()| std::fs::write(&path, &png.bytes)) {
             Ok(()) => ok(json!({"path": path, "bytes": png.bytes.len(), "renderer": renderer, "warning": warning})),
@@ -1796,7 +1796,7 @@ fn drawn(app: &SolveApp) -> Camera {
 }
 
 /// An occurrence by id or name (or a component's name: its first occurrence); 0 is the root.
-fn occurrence(s: &solidcraft_engine::Session, v: &Value) -> Result<u64, String> {
+fn occurrence(s: &orbe_engine::Session, v: &Value) -> Result<u64, String> {
     let key = match v {
         Value::Number(n) => n.to_string(),
         Value::String(x) => x.clone(),
@@ -1818,7 +1818,7 @@ fn occurrence(s: &solidcraft_engine::Session, v: &Value) -> Result<u64, String> 
 /// the browser keeps it in memory: std's would panic there).
 pub fn save_screenshot(image: &egui::ColorImage, path: Option<&str>) -> Value {
     let [w, h] = image.size;
-    let path = path.map(str::to_string).unwrap_or_else(|| vfs::temp_dir().join("solidcraft-shot.png").to_string_lossy().to_string());
+    let path = path.map(str::to_string).unwrap_or_else(|| vfs::temp_dir().join("orbe-shot.png").to_string_lossy().to_string());
     match write_screenshot(image, &path) {
         Ok(()) => json!({"ok": true, "result": {"path": path, "width": w, "height": h}}),
         Err(e) => json!({"ok": false, "error": e}),
@@ -1829,7 +1829,7 @@ pub fn save_screenshot(image: &egui::ColorImage, path: Option<&str>) -> Value {
 /// [`vfs`] like every other save: the disk natively, a download or browser storage in the web
 /// app (#7192).
 pub(crate) fn write_screenshot(image: &egui::ColorImage, path: &str) -> Result<(), String> {
-    let bytes = solidcraft_control_egui::screenshot::encode(image, path)?;
+    let bytes = orbe_control_egui::screenshot::encode(image, path)?;
     vfs::write(path, &bytes).map_err(|e| e.to_string())
 }
 
@@ -2186,7 +2186,7 @@ pub(crate) mod tests {
         let finish = json!({"action": "finish", "movement": movement});
         let r = joint_drive(&mut h, &other, json!({"action": "update", "movement": movement, "value": 15}));
         assert_eq!(r["ok"], true, "{r}");
-        crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+        crate::documents::open_tab(&mut h.app, orbe_engine::Session::default()).unwrap();
         crate::documents::switch(&mut h.app, 0);
         assert_eq!(h.app.session.document_id, document_id);
         assert_eq!(joint_drive(&mut h, &other, finish)["ok"], false);
@@ -2309,8 +2309,8 @@ pub(crate) mod tests {
     fn panel_command_app() -> crate::SolveApp {
         use crate::panel_runtime::*;
         let h = PanelMountHarness::new(false).unwrap();
-        let catalogue = solidcraft_engine::panels::fixture_command_catalogue(h.runtime.layout().registry()).unwrap();
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let catalogue = orbe_engine::panels::fixture_command_catalogue(h.runtime.layout().registry()).unwrap();
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.enable_panel_runtime(h.runtime, Box::<FakeAppPanelServices>::default()).unwrap();
         app.panel_runtime_mut().unwrap().set_command_adapters(Box::new(catalogue), Box::new(FakeNativeAdapter::new(false))).unwrap();
         app.enable_universal_panel_host(HostOptions::default()).unwrap();
@@ -2318,7 +2318,7 @@ pub(crate) mod tests {
         app
     }
     fn prepare_panel_commands(app: &mut crate::SolveApp) {
-        use solidcraft_engine::panels::{LogicalRect, Point, Size};
+        use orbe_engine::panels::{LogicalRect, Point, Size};
         let capacity = LogicalRect { origin: Point { x: 0.0, y: 0.0 }, size: Size { width: 1400.0, height: 1000.0 } };
         app.panel_runtime.as_mut().unwrap().prepare_host(&app.session, capacity).unwrap();
     }
@@ -2338,7 +2338,7 @@ pub(crate) mod tests {
     }
     #[test]
     fn panel_control_single_atomic_batch_and_script_share_live_runtime_without_geometry_or_camera_work() {
-        use solidcraft_engine::panels::ActionSink;
+        use orbe_engine::panels::ActionSink;
         let mut single = panel_command_app();
         let mut batch = panel_command_app();
         let mut script = panel_command_app();
@@ -2378,8 +2378,8 @@ pub(crate) mod tests {
     }
     #[test]
     fn panel_control_reports_structured_missing_capability_unknown_fields_and_lifecycle_batch_errors() {
-        use solidcraft_engine::panels::ActionSink;
-        let mut disabled = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        use orbe_engine::panels::ActionSink;
+        let mut disabled = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
         let reply = panel_control(&mut disabled, "engine.execute", json!({"command":"layout.get"}));
         assert_eq!(reply["ok"], false);
         assert_eq!(reply["panel_error"]["rule"], "capability");
@@ -2540,8 +2540,8 @@ pub(crate) mod tests {
     }
 
     use serde_json::json;
-    use solidcraft_engine::panels::ActionSink;
-    use solidcraft_engine::{Sel, Session};
+    use orbe_engine::panels::ActionSink;
+    use orbe_engine::{Sel, Session};
 
     use super::*;
     use crate::Services;
@@ -2556,7 +2556,7 @@ pub(crate) mod tests {
             let evaluations = app.session.evaluation_count();
             let undo = app.session.undo.len();
             let before = crate::panel_runtime::inspect_host_specimen(app).unwrap();
-            let command = solidcraft_engine::find_command("panel.focus.next").unwrap();
+            let command = orbe_engine::find_command("panel.focus.next").unwrap();
             let interactive = crate::render_workspace::interactive_command_info(app, command);
             let commands = execute(app, "engine.commands", json!({})).unwrap();
             let row = commands.as_array().unwrap().iter().find(|row| row["id"] == "panel.focus.next").unwrap();
@@ -2605,9 +2605,9 @@ pub(crate) mod tests {
         let section = h.app.universal_panel_frame().unwrap().layout.sections[0].section.clone();
         let stale_revision = h.app.universal_panel_frame().unwrap().layout.revision;
         h.app
-            .dispatch_panel_layout(solidcraft_engine::panels::LayoutAction::Apply {
+            .dispatch_panel_layout(orbe_engine::panels::LayoutAction::Apply {
                 expected_revision: Some(stale_revision),
-                mutations: vec![solidcraft_engine::panels::Mutation::Collapse { section, collapsed: true }],
+                mutations: vec![orbe_engine::panels::Mutation::Collapse { section, collapsed: true }],
             })
             .unwrap();
         assert_ne!(h.app.panel_runtime().unwrap().layout().inspect().revision, stale_revision);
@@ -2888,7 +2888,7 @@ pub(crate) mod tests {
         click_visible_guard(&mut h, &guard);
         h.step(&json!({"panel_fixture":{"enabled":false}})).unwrap();
         let layout = h.app.panel_runtime().unwrap().layout().layout();
-        let browser = solidcraft_engine::panels::InstanceId::new("browser").unwrap();
+        let browser = orbe_engine::panels::InstanceId::new("browser").unwrap();
         assert!(layout.instance(&browser).is_ok(), "the workspace restores production panels after teardown");
     }
 
@@ -2902,7 +2902,7 @@ pub(crate) mod tests {
             local: crate::panel_runtime::FakeLocalServices,
         }
         impl crate::panel_runtime::AppPanelServices for Provider {
-            fn refresh_read_only(&mut self, _: &Session) -> solidcraft_engine::panels::PanelResult<()> {
+            fn refresh_read_only(&mut self, _: &Session) -> orbe_engine::panels::PanelResult<()> {
                 Ok(())
             }
             fn services(&mut self) -> crate::panel_runtime::ContentServices<'_> {
@@ -3124,7 +3124,7 @@ pub(crate) mod tests {
         assert!(h.app.docs.closing.is_none(), "no interactive prompt blocks an agent");
         assert_eq!(h.app.session.doc.to_json(), old);
 
-        let path = h.dir.join("close-safe.solidcraft");
+        let path = h.dir.join("close-safe.orbe");
         h.app.run("file.save_as", json!({"path": path.to_string_lossy()})).unwrap();
         assert!(!h.app.session.is_dirty());
         let reply = h.call("document.close", json!({"document_id":first}));
@@ -3137,7 +3137,7 @@ pub(crate) mod tests {
         assert!(path.exists(), "closing never deletes the saved file");
 
         h.app.run("solid.box", json!({"length":3,"width":4,"height":5,"body_name":"Keep"})).unwrap();
-        h.app.run("file.save_as", json!({"path": h.dir.join("keep.solidcraft").to_string_lossy()})).unwrap();
+        h.app.run("file.save_as", json!({"path": h.dir.join("keep.orbe").to_string_lossy()})).unwrap();
         let kept = h.app.session.document_id.clone();
         let unchanged = h.app.session.doc.to_json();
         let new = h.call("ui.documents", json!({"action":"new"}));
@@ -3273,9 +3273,9 @@ pub(crate) mod tests {
     #[test]
     fn a_tab_opening_and_closing_is_reported_with_its_path() {
         static WATCH: DocumentWatch = DocumentWatch::new();
-        let dir = std::env::temp_dir().join(format!("solidcraft-design-events-tabs-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-design-events-tabs-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let second = dir.join("second.solidcraft");
+        let second = dir.join("second.orbe");
         let mut other = Session::default();
         other.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         other.execute("file.save_as", &json!({"path": second.to_string_lossy()})).unwrap();
@@ -3357,14 +3357,14 @@ pub(crate) mod tests {
     #[test]
     fn a_design_is_reported_opened_before_its_save() {
         static WATCH: DocumentWatch = DocumentWatch::new();
-        let dir = std::env::temp_dir().join(format!("solidcraft-design-events-order-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-design-events-order-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut h = crate::scenario::Harness::new();
         h.app.design_watch = &WATCH;
         let sub = WATCH.join();
         let mut cursor = sub.from();
         h.frames(1);
-        let path = dir.join("order.solidcraft");
+        let path = dir.join("order.orbe");
         let steps = json!([{"command": "file.new", "params": {}}, {"command": "file.save_as", "params": {"path": path.to_string_lossy()}}]);
         let v = h.call("engine.script", json!({"commands": steps}));
         assert_eq!(v["ok"], true, "{v}");
@@ -3380,9 +3380,9 @@ pub(crate) mod tests {
     #[test]
     fn save_as_reports_the_file_it_left_and_a_first_save_has_none() {
         static WATCH: DocumentWatch = DocumentWatch::new();
-        let dir = std::env::temp_dir().join(format!("solidcraft-design-events-saves-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-design-events-saves-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let (first, second) = (dir.join("first.solidcraft"), dir.join("second.solidcraft"));
+        let (first, second) = (dir.join("first.orbe"), dir.join("second.orbe"));
         let mut h = crate::scenario::Harness::new();
         h.app.design_watch = &WATCH;
         h.call("engine.execute", json!({"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10}}));
@@ -3409,9 +3409,9 @@ pub(crate) mod tests {
     #[test]
     fn file_save_to_another_path_names_the_file_it_left() {
         static WATCH: DocumentWatch = DocumentWatch::new();
-        let dir = std::env::temp_dir().join(format!("solidcraft-design-events-file-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-design-events-file-save-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let (first, second) = (dir.join("first.solidcraft"), dir.join("second.solidcraft"));
+        let (first, second) = (dir.join("first.orbe"), dir.join("second.orbe"));
         let mut h = crate::scenario::Harness::new();
         h.app.design_watch = &WATCH;
         h.call("engine.execute", json!({"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10}}));
@@ -3455,12 +3455,12 @@ pub(crate) mod tests {
     #[test]
     fn nothing_is_kept_while_nobody_is_subscribed() {
         static WATCH: DocumentWatch = DocumentWatch::new();
-        let dir = std::env::temp_dir().join(format!("solidcraft-design-events-idle-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-design-events-idle-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut h = crate::scenario::Harness::new();
         h.app.design_watch = &WATCH;
         h.call("engine.execute", json!({"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10}}));
-        let saved = h.call("engine.execute", json!({"command": "file.save_as", "params": {"path": dir.join("idle.solidcraft").to_string_lossy()}}));
+        let saved = h.call("engine.execute", json!({"command": "file.save_as", "params": {"path": dir.join("idle.orbe").to_string_lossy()}}));
         assert_eq!(saved["ok"], true, "{saved}");
         h.frames(2);
         assert!(h.app.open_designs_seen.is_none());
@@ -3474,8 +3474,8 @@ pub(crate) mod tests {
     /// answers it without clicking: Discard deletes the autosave and closes the prompt.
     #[test]
     fn inspect_reports_the_recovery_prompt_and_ui_recover_discards() {
-        use solidcraft_engine::recovery::{Autosaver, orphans};
-        let dir = std::env::temp_dir().join(format!("solidcraft-recover-prompt-{}", std::process::id()));
+        use orbe_engine::recovery::{Autosaver, orphans};
+        let dir = std::env::temp_dir().join(format!("orbe-recover-prompt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // An app that crashed with an unsaved box: its autosave is left unlocked.
         let mut crashed = Session::default();
@@ -3503,8 +3503,8 @@ pub(crate) mod tests {
     /// limit refuses keeps its entry offered.
     #[test]
     fn ui_recover_refuses_a_non_string_id_and_keeps_an_entry_the_limit_refuses() {
-        use solidcraft_engine::recovery::{Autosaver, orphans};
-        let dir = std::env::temp_dir().join(format!("solidcraft-recover-refuse-{}", std::process::id()));
+        use orbe_engine::recovery::{Autosaver, orphans};
+        let dir = std::env::temp_dir().join(format!("orbe-recover-refuse-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut crashed = Session::default();
         crashed.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
@@ -3553,7 +3553,7 @@ pub(crate) mod tests {
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
         let mut app = SolveApp::new(s, Services::default());
-        let dir = std::env::temp_dir().join(format!("solidcraft-render-theme-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-render-theme-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         use crate::theme::ViewportTheme;
         for (window, view) in
@@ -3571,7 +3571,7 @@ pub(crate) mod tests {
                 *counts.entry(img.get_pixel(x, 0).0).or_insert(0) += 1;
             }
             let top = counts.into_iter().max_by_key(|(_, n)| *n).map(|(c, _)| c).unwrap();
-            let want = if dark { solidcraft_theme::Tokens::dark() } else { solidcraft_theme::Tokens::light() }.viewport_top;
+            let want = if dark { orbe_theme::Tokens::dark() } else { orbe_theme::Tokens::light() }.viewport_top;
             let near = top.iter().zip([want.r(), want.g(), want.b()]).all(|(a, b)| a.abs_diff(b) <= 2);
             assert!(near, "{theme}: the render's top row is {top:?}, the view's background {want:?}");
         }
@@ -3588,7 +3588,7 @@ pub(crate) mod tests {
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
         let mut app = SolveApp::new(s, Services::default());
-        let dir = std::env::temp_dir().join(format!("solidcraft-render-section-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-render-section-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let whole = render(&mut app, &dir.join("whole.png"));
         app.session.selection = vec![Sel::Plane { name: "XZ".into() }];
@@ -3658,8 +3658,8 @@ pub(crate) mod tests {
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20, "corner": [10, -15, -10]})).unwrap();
         let mut app = SolveApp::new(s, Services::default());
-        app.cam.set_view(solidcraft_viewport::StandardView::Front);
-        let dir = std::env::temp_dir().join(format!("solidcraft-render-guides-{}", std::process::id()));
+        app.cam.set_view(orbe_viewport::StandardView::Front);
+        let dir = std::env::temp_dir().join(format!("orbe-render-guides-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("shot.png");
         // Every picture is compared byte for byte, so each must come from the same renderer.
@@ -3685,7 +3685,7 @@ pub(crate) mod tests {
             if got == *want {
                 return;
             }
-            let kept = std::env::temp_dir().join(format!("solidcraft-render-guides-failed-{}", std::process::id()));
+            let kept = std::env::temp_dir().join(format!("orbe-render-guides-failed-{}", std::process::id()));
             let _ = std::fs::create_dir_all(&kept);
             let _ = std::fs::write(kept.join(format!("{step}-got.png")), &got);
             let _ = std::fs::write(kept.join(format!("{step}-want.png")), want);
@@ -4017,7 +4017,7 @@ pub(crate) mod tests {
         assert_eq!((after["bodies"].clone(), after["undo"].clone()), (before["bodies"].clone(), before["undo"].clone()), "nothing ran: {after}");
         // Strict checking refuses a broken contract up front too; off, the step runs (and the
         // box command reads what it knows).
-        h.app.session.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+        h.app.session.param_check = orbe_engine::schema::ParamCheck::Strict;
         let steps = json!([
             {"command": "solid.sphere", "params": {"radius": 3}},
             {"command": "solid.box", "params": {"lenght": 10, "width": 10, "height": 10}},
@@ -4027,7 +4027,7 @@ pub(crate) mod tests {
         assert!(v["result"]["failed"]["error"].as_str().is_some_and(|e| e.contains("lenght")), "{v}");
         assert_eq!(inspect(&mut h)["bodies"], before["bodies"], "nothing ran");
         // `view.pick` is answered by the app, outside the command registry: not refused.
-        h.app.session.param_check = solidcraft_engine::schema::ParamCheck::Off;
+        h.app.session.param_check = orbe_engine::schema::ParamCheck::Off;
         let v = batch(&mut h, json!({"commands": [{"command": "view.pick", "params": {"x": 1, "y": 1}}]}));
         assert!(!v["result"]["failed"]["error"].as_str().is_some_and(|e| e.starts_with("unknown command")), "{v}");
     }
@@ -4037,7 +4037,7 @@ pub(crate) mod tests {
     /// afterwards. A command that switches designs keeps the app's level.
     #[test]
     fn a_request_carries_its_own_param_check_level() {
-        use solidcraft_engine::schema::ParamCheck;
+        use orbe_engine::schema::ParamCheck;
         let mut h = crate::scenario::Harness::new();
         let before = inspect(&mut h);
         let warning = "unknown key `operaton`; did you mean `operation`?";
@@ -4093,7 +4093,7 @@ pub(crate) mod tests {
             &mut h,
             json!({"commands": [
                 {"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10}},
-                {"command": "doc.open", "params": {"path": "elsewhere.solidcraft"}},
+                {"command": "doc.open", "params": {"path": "elsewhere.orbe"}},
             ]}),
         );
         assert_eq!(v["ok"], false, "{v}");
@@ -4143,7 +4143,7 @@ pub(crate) mod tests {
     #[test]
     fn engine_batch_stays_inside_allow_paths() {
         let mut h = crate::scenario::Harness::new();
-        let base = vfs::temp_dir().join(format!("solidcraft-batch-scope-{}", std::process::id()));
+        let base = vfs::temp_dir().join(format!("orbe-batch-scope-{}", std::process::id()));
         let (root, out) = (base.join("root"), base.join("out"));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::create_dir_all(&out).unwrap();
@@ -4168,22 +4168,22 @@ pub(crate) mod tests {
     #[test]
     fn file_loads_stay_inside_allow_paths() {
         let mut h = crate::scenario::Harness::new();
-        let base = vfs::temp_dir().join(format!("solidcraft-load-scope-{}", std::process::id()));
+        let base = vfs::temp_dir().join(format!("orbe-load-scope-{}", std::process::id()));
         let (root, out) = (base.join("root"), base.join("out"));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::create_dir_all(&out).unwrap();
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         for d in [&root, &out] {
-            std::fs::write(d.join("part.solidcraft"), solidcraft_engine::io::write_design(&s.doc).unwrap()).unwrap();
+            std::fs::write(d.join("part.orbe"), orbe_engine::io::write_design(&s.doc).unwrap()).unwrap();
         }
         s.execute("file.export", &json!({"path": out.join("part.step").to_string_lossy()})).unwrap();
         let load = |command: &str, d: &std::path::Path, file: &str| json!({"command": command, "params": {"path": d.join(file).to_string_lossy()}, "allow_paths": [root.to_string_lossy()]});
-        for (command, file) in [("doc.open", "part.solidcraft"), ("file.insert_step", "part.step")] {
+        for (command, file) in [("doc.open", "part.orbe"), ("file.insert_step", "part.step")] {
             let (v, _) = h.call_queued("engine.execute", load(command, &out, file));
             assert!(v["ok"] == false && v.to_string().contains("outside the folders this agent may use"), "{command}: {v}");
         }
-        let (v, _) = h.call_queued("engine.execute", load("doc.open", &root, "part.solidcraft"));
+        let (v, _) = h.call_queued("engine.execute", load("doc.open", &root, "part.orbe"));
         assert_eq!(v["ok"], true, "{v}");
         let (v, _) = h.call_queued("engine.execute", json!({"command": "doc.open", "params": {"path": "x"}, "allow_paths": "/"}));
         assert!(v["error"].as_str().is_some_and(|e| e.contains("allow_paths")), "{v}");
@@ -4365,7 +4365,7 @@ pub(crate) mod tests {
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         let mut app = SolveApp::new(s, Services::default());
-        let base = vfs::temp_dir().join(format!("solidcraft-control-scope-{}", std::process::id()));
+        let base = vfs::temp_dir().join(format!("orbe-control-scope-{}", std::process::id()));
         let (root, out) = (base.join("root"), base.join("out"));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::create_dir_all(&out).unwrap();
@@ -4388,7 +4388,7 @@ pub(crate) mod tests {
         assert_eq!(call("ui.screenshot", json!({"path": at(&root, "b.png")}), true)["ok"], true);
         // Settings profiles are read and written by the app, not the engine, and stay inside too (#11362).
         let profile = |id: &str, params: Value| json!({"command": id, "params": params});
-        let poc = json!({"format": "solidcraft-profile/1", "name": "scope-poc"});
+        let poc = json!({"format": "orbe-profile/1", "name": "scope-poc"});
         assert_eq!(call("engine.execute", profile("settings.profile.import", json!({"profile": poc})), true)["ok"], true);
         let inside = json!({"name": "scope-poc", "path": at(&root, "p.json")});
         assert_eq!(call("engine.execute", profile("settings.profile.export", inside), true)["ok"], true);
@@ -4421,7 +4421,7 @@ pub(crate) mod tests {
     /// in a later frame, outside the request's scope, as before.)
     #[test]
     fn screenshots_are_written_through_vfs_with_the_same_reply() {
-        let base = vfs::temp_dir().join(format!("solidcraft-shot-scope-{}", std::process::id()));
+        let base = vfs::temp_dir().join(format!("orbe-shot-scope-{}", std::process::id()));
         let (root, out) = (base.join("root"), base.join("out"));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::create_dir_all(&out).unwrap();
@@ -4442,7 +4442,7 @@ pub(crate) mod tests {
     #[test]
     fn a_screenshot_without_a_path_goes_to_the_vfs_temporary_folder() {
         let image = egui::ColorImage::new([4, 3], vec![egui::Color32::GREEN; 12]);
-        let path = vfs::temp_dir().join("solidcraft-shot.png");
+        let path = vfs::temp_dir().join("orbe-shot.png");
         let reply = save_screenshot(&image, None);
         assert_eq!(reply, json!({"ok": true, "result": {"path": path.to_string_lossy(), "width": 4, "height": 3}}));
         assert!(path.is_file());
@@ -4457,7 +4457,7 @@ pub(crate) mod tests {
         let mut s = Session::default();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         let mut app = SolveApp::new(s, Services::default());
-        let base = vfs::temp_dir().join(format!("solidcraft-control-design-folders-{}", std::process::id()));
+        let base = vfs::temp_dir().join(format!("orbe-control-design-folders-{}", std::process::id()));
         let (root, proj, out) = (base.join("root"), base.join("proj"), base.join("out"));
         for d in [&root, &proj.join(".git"), &out] {
             std::fs::create_dir_all(d).unwrap();
@@ -4675,7 +4675,7 @@ pub(crate) mod tests {
         );
 
         // What is under the pointer is a selection-like item, not the viewport's Debug text.
-        h.app.viewport.hover = Some(crate::viewport::Hit::Face { body: "Body1".into(), index: 2, point: solidcore_record::Vec3::new(1.0, 2.0, 3.0) });
+        h.app.viewport.hover = Some(crate::viewport::Hit::Face { body: "Body1".into(), index: 2, point: orbecore_record::Vec3::new(1.0, 2.0, 3.0) });
         let hover = json!({"type": "face", "body": "Body1", "index": 2, "point": [1.0, 2.0, 3.0]});
         assert_eq!(h.call("ui.selection", json!({}))["result"]["hover"], hover);
     }
@@ -4686,7 +4686,7 @@ pub(crate) mod tests {
     #[test]
     fn ui_home_refuses_a_sample_index_that_names_no_sample() {
         let mut h = crate::scenario::Harness::new();
-        let count = solidcraft_engine::sample::samples().len();
+        let count = orbe_engine::sample::samples().len();
         for bad in [json!({"sample": count}), json!({"sample": 99}), json!({"sample": -1})] {
             let r = h.call("ui.home", bad.clone());
             assert_eq!(r["ok"], false, "{bad}: {r}");

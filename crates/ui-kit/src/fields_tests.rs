@@ -2,13 +2,13 @@ use crate::test_support::*;
 use crate::*;
 
 use egui::Ui;
-use solidcraft_ui_registry as registry;
+use orbe_ui_registry as registry;
 
 #[test]
 fn table_cell_borders_are_single_inside_rings_for_hover_focus_and_errors() {
     for dark in [false, true] {
-        let t = solidcraft_theme::Tokens::themed(dark, solidcraft_theme::ColorVision::default());
-        let _tokens = solidcraft_theme::scoped_tokens(t);
+        let t = orbe_theme::Tokens::themed(dark, orbe_theme::ColorVision::default());
+        let _tokens = orbe_theme::scoped_tokens(t);
         for (focused, invalid) in [(false, false), (true, false), (true, true)] {
             let ctx = context();
             let id = egui::Id::unique("single_cell_ring");
@@ -57,7 +57,7 @@ fn table_cell_borders_are_single_inside_rings_for_hover_focus_and_errors() {
 
 #[test]
 fn wide_cell_editor_has_one_inside_ring_around_the_editor_and_note() {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     for invalid in [false, true] {
         let ctx = context();
         let id = egui::Id::unique("wide_ring");
@@ -161,16 +161,16 @@ fn every_text_input_centres_its_galley_for_mono_and_proportional_fonts() {
         let center = galley.pos.y + galley.galley.rect.center().y;
         assert!((center - rect.center().y).abs() < 0.01, "{case}: galley centre {center} differs from field {rect:?}");
         if case == "search" {
-            assert!(galley.pos.x >= rect.left() + solidcraft_theme::Tokens::get().space_24, "search text leaves room for its icon");
+            assert!(galley.pos.x >= rect.left() + orbe_theme::Tokens::get().space_24, "search text leaves room for its icon");
         }
         if case == "placement" {
-            let font = egui::FontId::proportional(solidcraft_theme::Tokens::get().font_body);
+            let font = egui::FontId::proportional(orbe_theme::Tokens::get().font_body);
             let native = ctx.fonts_mut(|fonts| fonts.row_height(&font))
                 + ctx.style_of(egui::Theme::Light).spacing.extra_text_line_spacing
-                + solidcraft_theme::Tokens::get().space_4;
+                + orbe_theme::Tokens::get().space_4;
             assert_eq!(rect.height(), native, "canvas editor retains its native hit target");
         } else if !matches!(case, "multiline" | "area" | "message") {
-            assert_eq!(rect.height(), solidcraft_theme::Tokens::get().control_height, "{case}");
+            assert_eq!(rect.height(), orbe_theme::Tokens::get().control_height, "{case}");
         }
     }
 }
@@ -372,7 +372,7 @@ fn multiline_text_retains_focus_id_and_three_line_geometry() {
     };
     frame(&ctx, vec![], &mut draw);
     let row = registry::rect_of("dialog:row:Text").unwrap();
-    assert_eq!(row.height(), 3.0 * solidcraft_theme::Tokens::get().control_height);
+    assert_eq!(row.height(), 3.0 * orbe_theme::Tokens::get().control_height);
     let at = registry::handle_at("dialog:Text").unwrap();
     frame(&ctx, pointer(at, true), &mut draw);
     frame(&ctx, pointer(at, false), &mut draw);
@@ -529,7 +529,7 @@ fn searchable_dropdown_fits_rows_and_keeps_loading_status_inside_popup() {
     assert!(loaded < one - 5.0, "loaded list drops the status row");
     let many = measure(40, true);
     assert!(many > three + 20.0, "more rows grow the popup again");
-    assert!(many < solidcraft_theme::Tokens::get().space_24 * 15.0, "long lists stay bounded and scroll: {many}");
+    assert!(many < orbe_theme::Tokens::get().space_24 * 15.0, "long lists stay bounded and scroll: {many}");
 }
 
 #[test]
@@ -1696,7 +1696,7 @@ fn bounded_dropdown_focus_announces_full_selected_source_with_a_nonempty_accessi
             let info = event.widget_info();
             assert_eq!(info.role, egui::Role::ComboBox);
             assert!(info.enabled);
-            let expected = if labelled { solidcraft_ui_text::tr_label("Retained source") } else { current };
+            let expected = if labelled { orbe_ui_text::tr_label("Retained source") } else { current };
             assert_eq!(info.label.as_deref(), Some(expected));
             assert!(!info.label.as_deref().unwrap().trim().is_empty());
             assert_eq!(

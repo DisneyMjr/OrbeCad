@@ -1,21 +1,21 @@
-//! The router's cell grids ([`solidcraft_kernel_api::CellGrid`]).
+//! The router's cell grids ([`orbe_kernel_api::CellGrid`]).
 
-use solidcore_record::cell_grid::{CellGridPlan, CellGridSpec, GridCell};
-use solidcore_record::{Loop2, Region2};
-use solidcraft_kernel_api::{CellGrid, CellGridLimits, OpKind};
+use orbecore_record::cell_grid::{CellGridPlan, CellGridSpec, GridCell};
+use orbecore_record::{Loop2, Region2};
+use orbe_kernel_api::{CellGrid, CellGridLimits, OpKind};
 
 use super::{Which, which};
 use crate::Result;
-use crate::backend::Solidcore;
+use crate::backend::Orbecore;
 
-/// The ranges a cell grid's spec is taken in: the kernel's. This build holds solidcore only, so
-/// they are solidcore's, known when it is compiled.
-pub const CELL_GRID_LIMITS: CellGridLimits = <Solidcore as CellGrid>::LIMITS;
+/// The ranges a cell grid's spec is taken in: the kernel's. This build holds orbecore only, so
+/// they are orbecore's, known when it is compiled.
+pub const CELL_GRID_LIMITS: CellGridLimits = <Orbecore as CellGrid>::LIMITS;
 
 /// The grid a new cell grid starts from.
 pub fn default_cell_grid() -> CellGridSpec {
     match which(OpKind::CellGrid) {
-        Which::Solidcore => Solidcore.default_cell_grid(),
+        Which::Orbecore => Orbecore.default_cell_grid(),
     }
 }
 
@@ -23,7 +23,7 @@ pub fn default_cell_grid() -> CellGridSpec {
 /// and so on). A refusal is [`crate::KernelError::Invalid`] with the kernel's words.
 pub fn plan_cell_grid(field: &[Loop2], spec: &CellGridSpec) -> Result<CellGridPlan> {
     match which(OpKind::CellGrid) {
-        Which::Solidcore => Solidcore.plan_cell_grid(field, spec),
+        Which::Orbecore => Orbecore.plan_cell_grid(field, spec),
     }
 }
 
@@ -31,14 +31,14 @@ pub fn plan_cell_grid(field: &[Loop2], spec: &CellGridSpec) -> Result<CellGridPl
 /// kernel's words.
 pub fn cell_regions(cell: &GridCell) -> Result<Vec<Region2>> {
     match which(OpKind::CellGrid) {
-        Which::Solidcore => Solidcore.cell_regions(cell),
+        Which::Orbecore => Orbecore.cell_regions(cell),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
 
     fn square(side: f64) -> Loop2 {
         let p = |x, y| Vec2::new(x, y);
@@ -46,8 +46,8 @@ mod tests {
     }
 
     #[test]
-    fn the_routed_grid_is_solidcores() {
-        use solidcore_ops::cell_grid as ops;
+    fn the_routed_grid_is_orbecores() {
+        use orbecore_ops::cell_grid as ops;
         assert_eq!(CELL_GRID_LIMITS, CellGridLimits { min_size: ops::MIN_SIZE, max_sides: ops::MAX_SIDES, max_snap_inset: ops::MAX_SNAP_INSET });
         let spec = default_cell_grid();
         assert_eq!(spec, ops::default_spec());
@@ -56,7 +56,7 @@ mod tests {
         assert_eq!(plan, ops::plan_cell_grid(&field, &spec).unwrap());
         let cell = plan.cells.first().unwrap();
         assert_eq!(cell_regions(cell).unwrap(), ops::cell_regions(cell).unwrap());
-        // a refusal carries solidcore's words whole
+        // a refusal carries orbecore's words whole
         let bad = CellGridSpec { size: f64::NAN, ..spec };
         let words = ops::plan_cell_grid(&field, &bad).unwrap_err().to_string();
         assert_eq!(plan_cell_grid(&field, &bad).unwrap_err(), crate::KernelError::Invalid(words));

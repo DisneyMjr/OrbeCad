@@ -27,7 +27,7 @@
 
 use super::*;
 use crate::prefs::{DIMENSION_STEP_DEG, DIMENSION_STEP_MM, DimensionInput};
-use solidcraft_engine::doc::expr::{Kind, unit_info};
+use orbe_engine::doc::expr::{Kind, unit_info};
 
 /// The window's area.
 const AREA: &str = "sc_dim_window";
@@ -45,7 +45,7 @@ fn steps(app: &SolveApp) -> (f64, f64) {
 }
 
 /// Whether a dimension's value is a length or an angle, from its parameter's unit.
-fn kind(doc: &solidcraft_engine::doc::Document, param: &str) -> Kind {
+fn kind(doc: &orbe_engine::doc::Document, param: &str) -> Kind {
     doc.param(param).and_then(|p| unit_info(&p.unit)).map_or(Kind::Length, |(kind, _)| kind)
 }
 
@@ -88,12 +88,12 @@ fn places(amount: f64) -> usize {
 /// sketch it gives, or the refusal OK would show. It runs OK's own command on a scratch copy of
 /// the session, so nothing reaches the design.
 struct Existing {
-    doc: Arc<solidcraft_engine::doc::Document>,
+    doc: Arc<orbe_engine::doc::Document>,
     param: String,
     expr: String,
     /// The parameter rows' changes it was worked out with (see [`parameter_changes`]).
     changes: Changes,
-    sketch: Option<Arc<solidcraft_engine::doc::SolvedSketch>>,
+    sketch: Option<Arc<orbe_engine::doc::SolvedSketch>>,
     error: Option<String>,
     /// Why `parameters.change` refuses the rows' changes.
     row_error: Option<String>,
@@ -105,13 +105,13 @@ pub(crate) type Changes = serde_json::Map<String, serde_json::Value>;
 /// The user parameters a dimension's value `expr` names, each once in the order they first appear
 /// (#16319): what the window offers rows for. Not the dimension's own parameter `own`, the name a
 /// definition (`w = 20`) gives, nor a dimension's or feature's parameter (`d1`).
-pub(super) fn parameter_rows(doc: &solidcraft_engine::doc::Document, own: &str, expr: &str) -> Vec<String> {
+pub(super) fn parameter_rows(doc: &orbe_engine::doc::Document, own: &str, expr: &str) -> Vec<String> {
     let text = expr.trim();
-    let (defined, value) = match solidcraft_engine::doc::expr::definition(text) {
+    let (defined, value) = match orbe_engine::doc::expr::definition(text) {
         Some((name, value)) => (Some(name), value),
         None => (None, text),
     };
-    solidcraft_engine::doc::expr::references(value)
+    orbe_engine::doc::expr::references(value)
         .into_iter()
         .filter(|name| name != own && Some(name.as_str()) != defined && doc.param(name).is_some_and(|p| !p.model))
         .collect()
@@ -122,7 +122,7 @@ pub(super) fn parameter_rows(doc: &solidcraft_engine::doc::Document, own: &str, 
 /// a unitless parameter's number, an explicit unit and an expression as typed.
 fn in_unit(text: &str, unit: &str) -> String {
     let unit = unit.trim();
-    if solidcraft_engine::doc::expr::is_bare_number(text) && unit_info(unit).is_some_and(|(kind, _)| kind != Kind::Unitless) {
+    if orbe_engine::doc::expr::is_bare_number(text) && unit_info(unit).is_some_and(|(kind, _)| kind != Kind::Unitless) {
         format!("{text} {unit}")
     } else {
         text.to_string()
@@ -132,7 +132,7 @@ fn in_unit(text: &str, unit: &str) -> String {
 /// The rows' typed values (`typed`) that differ from their parameter's expression, for the rows
 /// `expr` still shows, each as its parameter keeps it ([`in_unit`]). None: nothing to change.
 pub(crate) fn parameter_changes(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &orbe_engine::doc::Document,
     own: &str,
     expr: &str,
     typed: &std::collections::BTreeMap<String, String>,
@@ -174,7 +174,7 @@ fn existing(
     param: &str,
     expr: &str,
     changes: &Changes,
-) -> (Option<Arc<solidcraft_engine::doc::SolvedSketch>>, Option<String>, Option<String>) {
+) -> (Option<Arc<orbe_engine::doc::SolvedSketch>>, Option<String>, Option<String>) {
     EXISTING.with(|cell| {
         let mut cell = cell.borrow_mut();
         let current =
@@ -238,7 +238,7 @@ pub(super) fn paint(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
     };
     let state = app.session.world_state().ok();
     let changes = after.and_then(|after| crate::preview::sketch_changes(state.as_ref().and_then(|state| state.sketch(sketch)), &after));
-    let mut budget = solidcraft_engine::render::SamplingBudget::new(32_768, 65_536);
+    let mut budget = orbe_engine::render::SamplingBudget::new(32_768, 65_536);
     let curves = changes.map_or(0, |changes| crate::preview::paint_sketch(&changes, painter, proj, &mut budget, None));
     crate::scenario::publish_count("dimwin:preview_curves", curves as f64);
 }
@@ -327,18 +327,18 @@ pub(super) fn show(app: &mut SolveApp, ctx: &egui::Context, e: &mut Edit, at: Po
                 ui.set_width(width);
                 // The parameter's name, then the check and the cross.
                 let (title, _) = ui.allocate_exact_size(egui::vec2(width, t.control_height), egui::Sense::hover());
-                let name = solidcraft_ui_text::format("dialog.dimension_name", &[("name", &e.param)]);
+                let name = orbe_ui_text::format("dialog.dimension_name", &[("name", &e.param)]);
                 ui.scope_builder(egui::UiBuilder::new().max_rect(title).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
                     crate::ui_kit::text(ui, &name, crate::ui_kit::Text::Inline)
-                        .backing_on_hover_text(solidcraft_ui_text::tr("dialog.dimension_insert_hint"));
+                        .backing_on_hover_text(orbe_ui_text::tr("dialog.dimension_insert_hint"));
                 });
                 let side = t.control_height;
                 let cancel = Rect::from_min_size(egui::pos2(title.right() - side, title.top()), egui::vec2(side, side));
                 let ok = cancel.translate(egui::vec2(-(side + t.space_2), 0.0));
-                if button(ui, ok, "dimwin:ok", solidcraft_ui_text::tr("ui.heading_ok"), "finish") {
+                if button(ui, ok, "dimwin:ok", orbe_ui_text::tr("ui.heading_ok"), "finish") {
                     answer = Some(true);
                 }
-                if button(ui, cancel, "dimwin:cancel", solidcraft_ui_text::tr("ui.cancel"), "close") {
+                if button(ui, cancel, "dimwin:cancel", orbe_ui_text::tr("ui.cancel"), "close") {
                     answer = Some(false);
                     escaped = true;
                 }
@@ -363,9 +363,9 @@ pub(super) fn show(app: &mut SolveApp, ctx: &egui::Context, e: &mut Edit, at: Po
                         let can_step = step(&e.expr, 1.0).is_some();
                         let tip = |id: &str| {
                             if can_step {
-                                solidcraft_ui_text::format(id, &[("step", &step_text)])
+                                orbe_ui_text::format(id, &[("step", &step_text)])
                             } else {
-                                solidcraft_ui_text::tr("dialog.dimension_step_expression").to_string()
+                                orbe_ui_text::tr("dialog.dimension_step_expression").to_string()
                             }
                         };
                         let up = crate::ui_kit::compact_button(ui, crate::ui_kit::MOVE_UP, &tip("dialog.dimension_step_up"), can_step, false);
@@ -401,7 +401,7 @@ pub(super) fn show(app: &mut SolveApp, ctx: &egui::Context, e: &mut Edit, at: Po
                 if !rows.is_empty() {
                     crate::ui_kit::text(
                         ui,
-                        solidcraft_ui_text::tr("dialog.dimension_parameters_note"),
+                        orbe_ui_text::tr("dialog.dimension_parameters_note"),
                         crate::ui_kit::Text::Note("dimension_parameters_note"),
                     );
                 }
@@ -516,7 +516,7 @@ fn parameter_fields(app: &SolveApp, ui: &mut egui::Ui, id: egui::Id, width: f32,
         let r = ui
             .scope_builder(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
                 ui.spacing_mut().item_spacing.x = t.space_4;
-                crate::ui_kit::text(ui, &solidcraft_ui_text::format("dialog.dimension_parameter", &[("name", name)]), crate::ui_kit::Text::Inline);
+                crate::ui_kit::text(ui, &orbe_ui_text::format("dialog.dimension_parameter", &[("name", name)]), crate::ui_kit::Text::Inline);
                 let field = egui::vec2(ui.available_width().max(t.space_24), t.control_height);
                 let r = ui.allocate_ui(field, |ui| crate::ui_kit::cell_editor(ui, field_id, &mut text, "", invalid && changed)).inner;
                 crate::expression_complete::complete(ui, &r, &mut text);

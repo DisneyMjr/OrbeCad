@@ -33,7 +33,7 @@ prerequisites in this current receiver.
 ## Stored meaning
 
 `Drawing.sketches` contains `Arc<SheetSketch>` records. A record has `id`, `sheet`,
-`name` and the existing `solidcraft_sketch::Sketch` payload. Its id belongs to the
+`name` and the existing `orbe_sketch::Sketch` payload. Its id belongs to the
 same drawing-wide namespace as drawing, source, sheet, view, dimension, balloon
 and revision ids. Its `sheet`
 reference must resolve inside that drawing. Local ids such as `origin`, `p1`
@@ -246,8 +246,8 @@ The record-only container checks above do not qualify all those editing paths. W
 saved-fill integration must retain outer-plus-holes identity after edits. W38b/c/e
 and source-edge projection remain with their existing owners.
 
-[issue]: https://github.com/tangency-labs/solidcraft/issues/7082
-[storage]: https://github.com/tangency-labs/solidcraft/pull/3891
+[issue]: https://github.com/tangency-labs/orbe/issues/7082
+[storage]: https://github.com/tangency-labs/orbe/pull/3891
 
 ## Shared command-store receiver (R3)
 

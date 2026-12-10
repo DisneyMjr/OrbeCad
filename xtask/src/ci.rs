@@ -22,7 +22,7 @@ pub struct Gate {
 
 /// Path-selected checks. This mirrors CI's path filters: keep it in step with them.
 /// - `i18n --check`: ci.yml's `repo-checks` job runs the catalog check, and its `tests` job the
-///   command-label check when solidcraft-cli, solidcraft-ui-egui or xtask changes.
+///   command-label check when orbe-cli, orbe-ui-egui or xtask changes.
 /// - `kernel-cases --coverage`: kernel-rig.yml's build job, when `COVERAGE` in
 ///   scripts/ci/kernel_rig_plan.py matches (the command registry or the cases).
 /// - `plugin-examples`: ci.yml's `wasm` job, for the plugin guide and its examples.
@@ -30,7 +30,7 @@ pub struct Gate {
 pub const PATH_GATES: &[Gate] = &[
     Gate {
         check: "i18n --check",
-        globs: &["assets/locales/**", "crates/ui-egui/**", "crates/engine/src/cmd/**", "apps/solidcraft-cli/**", "xtask/src/i18n.rs"],
+        globs: &["assets/locales/**", "crates/ui-egui/**", "crates/engine/src/cmd/**", "apps/orbe-cli/**", "xtask/src/i18n.rs"],
         what: "locale files or UI strings",
     },
     Gate {
@@ -123,10 +123,10 @@ fn plan(paths: Option<&[String]>, all: bool) -> Vec<(&'static Gate, bool, String
         .collect()
 }
 
-/// A built solidcraft-cli in the target directory: `profile`'s, when there is one.
+/// A built orbe-cli in the target directory: `profile`'s, when there is one.
 fn built_cli(profile: &str) -> Option<PathBuf> {
     let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| crate::root().join("target"));
-    let p = target.join(profile).join(format!("solidcraft-cli{}", std::env::consts::EXE_SUFFIX));
+    let p = target.join(profile).join(format!("orbe-cli{}", std::env::consts::EXE_SUFFIX));
     p.is_file().then_some(p)
 }
 

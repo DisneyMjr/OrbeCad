@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build and package SolidCraft for macOS:
+# Build and package OrbeCad for macOS:
 #
-#   $DIST/solidcraft-<version>-macos-<arch>.dmg        SolidCraft.app (with solidcraft-cli and the
+#   $DIST/orbe-<version>-macos-<arch>.dmg        OrbeCad.app (with orbe-cli and the
 #                                                      Quick Look extensions inside) on a
 #                                                      drag-to-Applications DMG with a drawn window
 #                                                      (assets/platforms/macos/dmg)
-#   $DIST/solidcraft-cli-<version>-macos-<arch>.zip    the headless CLI with the licence files
+#   $DIST/orbe-cli-<version>-macos-<arch>.zip    the headless CLI with the licence files
 #
 # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build] [--sign]
 #        packaging/macos/package.sh --build-only <rust-target>
@@ -26,7 +26,7 @@ set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 # The same reverse-DNS id as the Linux APP_ID.
-MACOS_BUNDLE_ID=io.tangencylabs.solidcraft
+MACOS_BUNDLE_ID=io.tangencylabs.orbe
 
 # sign_code <path> [identifier] [entitlements] [always]: Developer ID with the hardened runtime and
 # a secure timestamp, or the ad-hoc signature (Apple silicon refuses unsigned code) without an
@@ -139,49 +139,49 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export MACOSX_DEPLOYMENT_TARGET=11.0
 SHORT_VERSION="${VERSION%%-*}"
 WORK="$CARGO_TARGET_DIR/macos-package"
-APP="$WORK/SolidCraft.app"
-DMG="$DIST/solidcraft-$VERSION-macos-$ARCH.dmg"
-CLI_ZIP="$DIST/solidcraft-cli-$VERSION-macos-$ARCH.zip"
+APP="$WORK/OrbeCad.app"
+DMG="$DIST/orbe-$VERSION-macos-$ARCH.dmg"
+CLI_ZIP="$DIST/orbe-cli-$VERSION-macos-$ARCH.zip"
 
 if [ -n "$BUILD_ONLY" ]; then
   case "$BUILD_ONLY" in
     aarch64-apple-darwin | x86_64-apple-darwin) ;;
     *) echo "unknown --build-only target $BUILD_ONLY" >&2; exit 2 ;;
   esac
-  echo "==> SolidCraft $VERSION for macOS ($BUILD_ONLY, build only)"
-  (cd "$ROOT" && cargo build --release --locked -p solidcraft -p solidcraft-cli -p solidcraft-quicklook --target "$BUILD_ONLY")
+  echo "==> OrbeCad $VERSION for macOS ($BUILD_ONLY, build only)"
+  (cd "$ROOT" && cargo build --release --locked -p orbe -p orbe-cli -p orbe-quicklook --target "$BUILD_ONLY")
   exit 0
 fi
 
-echo "==> SolidCraft $VERSION for macOS ($ARCH)"
+echo "==> OrbeCad $VERSION for macOS ($ARCH)"
 if [ "$SKIP_BUILD" = 0 ]; then
   args=()
   for t in "${TARGETS[@]}"; do args+=(--target "$t"); done
-  (cd "$ROOT" && cargo build --release --locked -p solidcraft -p solidcraft-cli -p solidcraft-quicklook "${args[@]}")
+  (cd "$ROOT" && cargo build --release --locked -p orbe -p orbe-cli -p orbe-quicklook "${args[@]}")
 fi
 
 rm -rf "$WORK"
 mkdir -p "$WORK/bin"
-# The Quick Look extensions (apps/solidcraft-quicklook): Finder icons and Space previews of designs.
+# The Quick Look extensions (apps/orbe-quicklook): Finder icons and Space previews of designs.
 EXTENSIONS=(thumbnail preview)
-for bin in solidcraft solidcraft-cli solidcraft-thumbnail-extension solidcraft-preview-extension; do
+for bin in orbe orbe-cli orbe-thumbnail-extension orbe-preview-extension; do
   inputs=()
   for t in "${TARGETS[@]}"; do inputs+=("$CARGO_TARGET_DIR/$t/release/$bin"); done
   lipo -create -output "$WORK/bin/$bin" "${inputs[@]}"
   lipo -info "$WORK/bin/$bin"
 done
 
-# ---- SolidCraft.app ----------------------------------------------------------------------------
+# ---- OrbeCad.app ----------------------------------------------------------------------------
 echo "==> assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$WORK/bin/solidcraft" "$APP/Contents/MacOS/SolidCraft"
-# solidcraft-cli next to the app, as every other package has it: the agent chat starts it as the
-# agent's MCP server (`solidcraft-cli mcp --connect`) and looks for it beside the running program.
-cp "$WORK/bin/solidcraft-cli" "$APP/Contents/MacOS/solidcraft-cli"
+cp "$WORK/bin/orbe" "$APP/Contents/MacOS/OrbeCad"
+# orbe-cli next to the app, as every other package has it: the agent chat starts it as the
+# agent's MCP server (`orbe-cli mcp --connect`) and looks for it beside the running program.
+cp "$WORK/bin/orbe-cli" "$APP/Contents/MacOS/orbe-cli"
 # Apple-compiled layered icon and older-macOS fallback (regeneration: assets/README.md).
 # Keep compiled resources so packaging also works on runners with older Xcode versions.
 cp "$ROOT/assets/icons/app/macos/exports/Assets.car" "$APP/Contents/Resources/Assets.car"
-cp "$ROOT/assets/icons/app/macos/exports/icon.icns" "$APP/Contents/Resources/SolidCraft.icns"
+cp "$ROOT/assets/icons/app/macos/exports/icon.icns" "$APP/Contents/Resources/OrbeCad.icns"
 mkdir -p "$APP/Contents/Resources/Licenses"
 copy_docs "$APP/Contents/Resources/Licenses"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" "$ROOT/assets/platforms/macos/Info.plist.in" >"$APP/Contents/Info.plist"
@@ -191,9 +191,9 @@ printf 'APPL????' >"$APP/Contents/PkgInfo"
 # Each is a bundle of its own (CFBundlePackageType XPC!) with a sandboxed signature.
 for ext in "${EXTENSIONS[@]}"; do
   name="$(tr '[:lower:]' '[:upper:]' <<<"${ext:0:1}")${ext:1}"
-  appex="$APP/Contents/PlugIns/SolidCraft$name.appex"
+  appex="$APP/Contents/PlugIns/OrbeCad$name.appex"
   mkdir -p "$appex/Contents/MacOS"
-  cp "$WORK/bin/solidcraft-$ext-extension" "$appex/Contents/MacOS/solidcraft-$ext-extension"
+  cp "$WORK/bin/orbe-$ext-extension" "$appex/Contents/MacOS/orbe-$ext-extension"
   sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" \
     "$ROOT/assets/platforms/macos/${name}Extension.Info.plist.in" >"$appex/Contents/Info.plist"
   plutil -lint "$appex/Contents/Info.plist"
@@ -202,7 +202,7 @@ done
 # unsigned helper in Contents/MacOS. The entitlements go on the bundle (they apply to the main
 # executable): the 3D mouse driver is loaded by the app, not by the CLI. The extensions get their
 # sandbox entitlements even when ad-hoc signed.
-sign_code "$APP/Contents/MacOS/solidcraft-cli" "$MACOS_BUNDLE_ID.cli" "$SCRIPT_DIR/cli-entitlements.plist"
+sign_code "$APP/Contents/MacOS/orbe-cli" "$MACOS_BUNDLE_ID.cli" "$SCRIPT_DIR/cli-entitlements.plist"
 for appex in "$APP"/Contents/PlugIns/*.appex; do
   sign_code "$appex" "" "$SCRIPT_DIR/quicklook-entitlements.plist" always
 done
@@ -216,8 +216,8 @@ if [ -n "$SIGN_IDENTITY" ]; then
   info="$(codesign --display --entitlements - --xml "$APP" 2>/dev/null)"
   grep -q 'com.apple.security.cs.disable-library-validation' <<<"$info"
 fi
-test -x "$APP/Contents/MacOS/solidcraft-cli" || { echo "solidcraft-cli is missing from $APP" >&2; exit 1; }
-for appex in "$APP"/Contents/PlugIns/SolidCraft{Thumbnail,Preview}.appex; do
+test -x "$APP/Contents/MacOS/orbe-cli" || { echo "orbe-cli is missing from $APP" >&2; exit 1; }
+for appex in "$APP"/Contents/PlugIns/OrbeCad{Thumbnail,Preview}.appex; do
   # macOS loads an extension only when it is sandboxed.
   info="$(codesign --display --entitlements - --xml "$appex" 2>/dev/null)"
   grep -q 'com.apple.security.app-sandbox' <<<"$info" || { echo "$appex is not sandboxed" >&2; exit 1; }
@@ -225,8 +225,8 @@ done
 if [ "$NOTARIZE" = 1 ]; then
   # Staple the app itself, so a copy dragged out of the DMG opens offline too.
   echo "==> notarizing $APP"
-  ditto -c -k --keepParent "$APP" "$WORK/SolidCraft-app.zip"
-  notarize "$WORK/SolidCraft-app.zip"
+  ditto -c -k --keepParent "$APP" "$WORK/OrbeCad-app.zip"
+  notarize "$WORK/OrbeCad-app.zip"
   staple "$APP"
   validate "$APP"
 fi
@@ -243,34 +243,34 @@ rm -f "$DMG"
 "$VENV/bin/dmgbuild" -s "$DMG_ART/settings.py" \
   -D "here=$DMG_ART" -D "app=$APP" -D "readme=$ROOT/assets/platforms/macos/README.txt" \
   -D "icns=$ROOT/assets/icons/app/macos/exports/icon.icns" \
-  SolidCraft "$DMG"
+  OrbeCad "$DMG"
 
 # Check the image as a user gets it: mount it and look inside.
 MNT="$(mktemp -d)"
 hdiutil attach -readonly -nobrowse -mountpoint "$MNT" "$DMG"
-ls -la "$MNT" "$MNT/SolidCraft.app/Contents" "$MNT/SolidCraft.app/Contents/MacOS" "$MNT/SolidCraft.app/Contents/Resources"
+ls -la "$MNT" "$MNT/OrbeCad.app/Contents" "$MNT/OrbeCad.app/Contents/MacOS" "$MNT/OrbeCad.app/Contents/Resources"
 test -L "$MNT/Applications" && test "$(readlink "$MNT/Applications")" = /Applications
 # The window's look: Finder layout, background art and the volume icon.
 test -s "$MNT/.DS_Store" && test -s "$MNT/.VolumeIcon.icns"
 test -s "$MNT/.background.tiff"
-plutil -lint "$MNT/SolidCraft.app/Contents/Info.plist"
+plutil -lint "$MNT/OrbeCad.app/Contents/Info.plist"
 # Check the names Finder/LaunchServices actually use, and the bundle identity.
 for key in CFBundleName CFBundleDisplayName CFBundleExecutable CFBundleIconFile CFBundleIconName; do
-  test "$(/usr/libexec/PlistBuddy -c "Print :$key" "$MNT/SolidCraft.app/Contents/Info.plist")" = SolidCraft
+  test "$(/usr/libexec/PlistBuddy -c "Print :$key" "$MNT/OrbeCad.app/Contents/Info.plist")" = OrbeCad
 done
-test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$MNT/SolidCraft.app/Contents/Info.plist")" = "$MACOS_BUNDLE_ID"
-test -s "$MNT/SolidCraft.app/Contents/Resources/SolidCraft.icns"
-cmp "$ROOT/assets/icons/app/macos/exports/icon.icns" "$MNT/SolidCraft.app/Contents/Resources/SolidCraft.icns"
-cmp "$ROOT/assets/icons/app/macos/exports/Assets.car" "$MNT/SolidCraft.app/Contents/Resources/Assets.car"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$MNT/OrbeCad.app/Contents/Info.plist")" = "$MACOS_BUNDLE_ID"
+test -s "$MNT/OrbeCad.app/Contents/Resources/OrbeCad.icns"
+cmp "$ROOT/assets/icons/app/macos/exports/icon.icns" "$MNT/OrbeCad.app/Contents/Resources/OrbeCad.icns"
+cmp "$ROOT/assets/icons/app/macos/exports/Assets.car" "$MNT/OrbeCad.app/Contents/Resources/Assets.car"
 cmp "$ROOT/assets/platforms/macos/README.txt" "$MNT/README.txt"
 case "$ARCH" in universal) WANT=(arm64 x86_64) ;; aarch64) WANT=(arm64) ;; *) WANT=(x86_64) ;; esac
 for arch in "${WANT[@]}"; do
-  lipo "$MNT/SolidCraft.app/Contents/MacOS/SolidCraft" -verify_arch "$arch"
+  lipo "$MNT/OrbeCad.app/Contents/MacOS/OrbeCad" -verify_arch "$arch"
 done
-test -s "$MNT/SolidCraft.app/Contents/Resources/Licenses/THIRD-PARTY-LICENSES.txt"
+test -s "$MNT/OrbeCad.app/Contents/Resources/Licenses/THIRD-PARTY-LICENSES.txt"
 # Not --strict: the mounted HFS volume adds Finder info, which strict verification rejects.
-codesign --verify --deep --verbose=2 "$MNT/SolidCraft.app"
-"$MNT/SolidCraft.app/Contents/MacOS/SolidCraft" --version
+codesign --verify --deep --verbose=2 "$MNT/OrbeCad.app"
+"$MNT/OrbeCad.app/Contents/MacOS/OrbeCad" --version
 hdiutil detach "$MNT"
 
 if [ -n "$SIGN_IDENTITY" ]; then
@@ -286,16 +286,16 @@ if [ "$NOTARIZE" = 1 ]; then
   spctl -a -t open --context context:primary-signature -vv "$DMG"
   MNT="$(mktemp -d)"
   hdiutil attach -readonly -nobrowse -mountpoint "$MNT" "$DMG"
-  spctl --assess --type execute --verbose=4 "$MNT/SolidCraft.app"
+  spctl --assess --type execute --verbose=4 "$MNT/OrbeCad.app"
   hdiutil detach "$MNT"
 fi
 
 # ---- CLI ---------------------------------------------------------------------------------------
 echo "==> building $CLI_ZIP"
-CLI_DIR="$WORK/solidcraft-cli-$VERSION-macos-$ARCH"
+CLI_DIR="$WORK/orbe-cli-$VERSION-macos-$ARCH"
 mkdir -p "$CLI_DIR"
-cp "$WORK/bin/solidcraft-cli" "$CLI_DIR/"
-sign_code "$CLI_DIR/solidcraft-cli" "$MACOS_BUNDLE_ID.cli" "$SCRIPT_DIR/cli-entitlements.plist"
+cp "$WORK/bin/orbe-cli" "$CLI_DIR/"
+sign_code "$CLI_DIR/orbe-cli" "$MACOS_BUNDLE_ID.cli" "$SCRIPT_DIR/cli-entitlements.plist"
 copy_docs "$CLI_DIR"
 rm -f "$CLI_ZIP"
 ditto -c -k --keepParent "$CLI_DIR" "$CLI_ZIP"
@@ -305,6 +305,6 @@ if [ "$NOTARIZE" = 1 ]; then
   notarize "$CLI_ZIP"
 fi
 
-"$WORK/bin/solidcraft-cli" --version
+"$WORK/bin/orbe-cli" --version
 echo "==> done"
 ls -lh "$DMG" "$CLI_ZIP"

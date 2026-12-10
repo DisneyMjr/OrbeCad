@@ -104,7 +104,7 @@ pub const ORGANIZATION_NAME: &str = "OrganizationName";
 pub const MAX_NAME: usize = 64;
 
 /// The macOS preference domain of the managed values: the app's bundle identifier.
-pub const MACOS_DOMAIN: &str = "io.tangencylabs.solidcraft";
+pub const MACOS_DOMAIN: &str = "io.tangencylabs.orbe";
 
 /// Where macOS keeps the managed preferences a profile installs: the computer's in this folder,
 /// a user's in its subfolder named after the user.
@@ -112,12 +112,12 @@ pub const MACOS_MANAGED: &str = "/Library/Managed Preferences";
 
 /// The policy file of Linux and FreeBSD: a JSON object like [`FILE_ENV`]'s. A file that anyone
 /// may write is not the administrator's and counts as no policy.
-pub const SYSTEM_FILE: &str = "/etc/solidcraft/policy.json";
+pub const SYSTEM_FILE: &str = "/etc/orbe/policy.json";
 
 /// A policy file for tests and screenshots: a JSON object of the same value names, with the
 /// recommended ones in a `Recommended` object. A value the registry sets wins, so the variable
 /// cannot loosen an administrator's policy.
-pub const FILE_ENV: &str = "SOLIDCRAFT_POLICY_FILE";
+pub const FILE_ENV: &str = "ORBE_POLICY_FILE";
 
 /// A policy file is a few lines.
 #[cfg(not(target_arch = "wasm32"))]
@@ -234,8 +234,8 @@ fn parse(kind: Kind, value: &Value) -> Option<Setting> {
         }
         (Kind::Language, Value::Text(text)) if text.len() <= MAX_CHOICE => {
             let text = text.trim();
-            if text.eq_ignore_ascii_case(solidcraft_ui_text::SYSTEM) {
-                return Some(Setting::Text(solidcraft_ui_text::SYSTEM.into()));
+            if text.eq_ignore_ascii_case(orbe_ui_text::SYSTEM) {
+                return Some(Setting::Text(orbe_ui_text::SYSTEM.into()));
             }
             crate::i18n::LOCALES.iter().find(|locale| locale.id.eq_ignore_ascii_case(text)).map(|locale| Setting::Text(locale.id.into()))
         }
@@ -338,8 +338,8 @@ impl Policy {
     /// "Managed by {name}", or "Managed by your organization" without a name; None when unmanaged.
     pub fn managed_by(&self) -> Option<String> {
         self.managed().then(|| match self.organization() {
-            Some(name) => solidcraft_ui_text::format("policy.managed_by", &[("name", name)]),
-            None => solidcraft_ui_text::tr("policy.managed").to_string(),
+            Some(name) => orbe_ui_text::format("policy.managed_by", &[("name", name)]),
+            None => orbe_ui_text::tr("policy.managed").to_string(),
         })
     }
 
@@ -470,7 +470,7 @@ pub fn row<R>(ui: &mut egui::Ui, locked: bool, add: impl FnOnce(&mut egui::Ui) -
     }
     ui.horizontal_wrapped(|ui| {
         let inner = ui.add_enabled_ui(false, add).inner;
-        crate::ui_kit::settings_inline_note(ui, solidcraft_ui_text::tr("policy.set_by_organization"));
+        crate::ui_kit::settings_inline_note(ui, orbe_ui_text::tr("policy.set_by_organization"));
         inner
     })
     .inner
@@ -487,9 +487,9 @@ const TAB_ROOM: f32 = 140.0;
 pub fn badge(app: &mut SolveApp, ui: &mut egui::Ui, span: egui::Rect, labeled: bool) -> Option<egui::Rect> {
     use crate::ui_kit::BackingTooltipExt as _;
     let full = app.policy.managed_by()?;
-    let labels = [full.as_str(), solidcraft_ui_text::tr("policy.managed_short")];
+    let labels = [full.as_str(), orbe_ui_text::tr("policy.managed_short")];
     let (rect, response) = crate::toolbar::offer_pill(ui, span, labeled, &labels, TAB_ROOM, "briefcase", "titlebar:managed", true)?;
-    let tip = format!("{full}\n{}", solidcraft_ui_text::tr("policy.managed_tip"));
+    let tip = format!("{full}\n{}", orbe_ui_text::tr("policy.managed_tip"));
     if response.backing_on_hover_text(tip).clicked() {
         crate::prefs::open_at(app, 0);
     }
@@ -500,7 +500,7 @@ pub fn badge(app: &mut SolveApp, ui: &mut egui::Ui, span: egui::Rect, labeled: b
 /// (Preferences and About). `handle` names it for scenarios.
 pub fn note(app: &SolveApp, ui: &mut egui::Ui, handle: &str) {
     let Some(text) = app.policy.managed_by() else { return };
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let line = ui.horizontal(|ui| {
         let (icon, _) = ui.allocate_exact_size(egui::vec2(t.space_16, t.space_16), egui::Sense::hover());
         crate::icons::paint_ink(ui.painter(), icon, "briefcase", t.text_dim);
@@ -512,7 +512,7 @@ pub fn note(app: &SolveApp, ui: &mut egui::Ui, handle: &str) {
 /// Anonymous usage statistics are allowed: the organization did not turn them off. The person's
 /// choice still decides.
 pub fn usage_statistics_allowed(app: &SolveApp) -> bool {
-    (cfg!(test) || crate::links::allowed("https://metrics.solidcraft.io"))
+    (cfg!(test) || crate::links::allowed("https://metrics.orbe.io"))
         && app.policy.mandatory.usage_statistics != Some(false)
 }
 
@@ -696,7 +696,7 @@ mod tests {
 
     #[test]
     fn language_takes_system_or_a_language_the_app_has_and_anything_else_is_not_set() {
-        assert_eq!(one("Language", Value::Text("System".into())), text(solidcraft_ui_text::SYSTEM));
+        assert_eq!(one("Language", Value::Text("System".into())), text(orbe_ui_text::SYSTEM));
         for locale in crate::i18n::LOCALES {
             assert_eq!(one("Language", Value::Text(locale.id.to_ascii_uppercase())), text(locale.id), "{}", locale.id);
         }
@@ -821,7 +821,7 @@ mod tests {
     #[test]
     fn the_theme_file_is_one_line_path_and_anything_else_is_not_set() {
         assert_eq!(one(THEME_FILE, Value::Text(r"  C:\ProgramData\ACME\theme.json ".into())), text(r"C:\ProgramData\ACME\theme.json"));
-        assert_eq!(one(THEME_FILE, Value::Text("/etc/solidcraft/acme-theme.json".into())), text("/etc/solidcraft/acme-theme.json"));
+        assert_eq!(one(THEME_FILE, Value::Text("/etc/orbe/acme-theme.json".into())), text("/etc/orbe/acme-theme.json"));
         for hostile in [
             Value::Text(String::new()),
             Value::Text("  ".into()),
@@ -837,7 +837,7 @@ mod tests {
     #[test]
     fn any_mandatory_value_makes_the_computer_managed_and_a_recommended_one_does_not() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = orbe_ui_text::scope("en");
         assert!(!Policy::default().managed());
         assert_eq!(Policy::default().managed_by(), None);
         let named = Policy::from_json(r#"{"OrganizationName": "ACME"}"#);
@@ -955,7 +955,7 @@ mod tests {
         h.frame();
         assert!(h.app.preferences.show_discord_button);
         // Preferences shows each row greyed out with who set it.
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = orbe_ui_text::scope("en");
         crate::prefs::reveal_preference(&mut h, "prefs:show_donate_button");
         let tree = h.output.accesskit_update.as_ref().expect("an accessibility tree");
         for (label, on) in [("Show Donate button", false), ("Show Discord button", true)] {
@@ -971,14 +971,14 @@ mod tests {
     fn a_theme_file_policy_is_followed_and_cannot_be_stopped_or_changed() {
         use egui::Color32;
         use serde_json::json;
-        use solidcraft_theme::Tokens;
+        use orbe_theme::Tokens;
         crate::i18n::install();
-        let dir = std::env::temp_dir().join(format!("solidcraft-policy-theme-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-policy-theme-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("acme-theme.json");
         let path = file.to_string_lossy().to_string();
         let write = |panel: &str| {
-            let text = format!(r##"{{"format":"solidcraft-theme/1","name":"ACME","base":"light","colors":{{"panel":"{panel}"}}}}"##);
+            let text = format!(r##"{{"format":"orbe-theme/1","name":"ACME","base":"light","colors":{{"panel":"{panel}"}}}}"##);
             std::fs::write(&file, text).unwrap();
         };
         write("#203040");
@@ -986,7 +986,7 @@ mod tests {
         h.app.home.open = false;
         // A file followed with --theme-file gives way to the organization's.
         let other = dir.join("own.json").to_string_lossy().to_string();
-        std::fs::write(&other, r##"{"format":"solidcraft-theme/1","name":"Own","base":"dark","colors":{"panel":"#010203"}}"##).unwrap();
+        std::fs::write(&other, r##"{"format":"orbe-theme/1","name":"Own","base":"dark","colors":{"panel":"#010203"}}"##).unwrap();
         crate::prefs::follow_theme_file_for_run(&mut h.app, &other).unwrap();
         h.app.policy = Policy::from_json(&json!({ "ThemeFile": path }).to_string());
         h.frames(2);
@@ -1024,7 +1024,7 @@ mod tests {
         assert!(out["result"]["policy"]["locked"].as_array().is_some_and(|l| l.contains(&json!("theme_follow"))), "{out}");
 
         // Preferences shows the row greyed out with who set it.
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = orbe_ui_text::scope("en");
         h.call("ui.prefs", json!({"open": "Appearance"}));
         h.frames(4);
         crate::prefs::reveal_preference(&mut h, "prefs:theme_follow_toggle");
@@ -1051,12 +1051,12 @@ mod tests {
 
     #[test]
     fn the_templates_offer_every_policy_the_app_reads() {
-        let admx = include_str!("../../../packaging/windows/policies/solidcraft.admx");
-        let adml = include_str!("../../../packaging/windows/policies/en-US/solidcraft.adml");
+        let admx = include_str!("../../../packaging/windows/policies/orbe.admx");
+        let adml = include_str!("../../../packaging/windows/policies/en-US/orbe.adml");
         for name in LOCKS.iter().map(|lock| lock.policy).chain(ALLOWS.iter().map(|(policy, _)| *policy)).chain([ORGANIZATION_NAME, USAGE_STATISTICS])
         {
-            assert!(admx.contains(&format!(r#"valueName="{name}""#)), "{name} is missing from solidcraft.admx");
-            assert!(adml.contains(&format!(r#"<string id="{name}">"#)), "{name} is missing from solidcraft.adml");
+            assert!(admx.contains(&format!(r#"valueName="{name}""#)), "{name} is missing from orbe.admx");
+            assert!(adml.contains(&format!(r#"<string id="{name}">"#)), "{name} is missing from orbe.adml");
         }
         for unit in crate::prefs::UNITS {
             assert!(admx.contains(&format!("<string>{unit}</string>")), "DefaultUnits offers no {unit}");
@@ -1086,7 +1086,7 @@ mod tests {
         #[cfg(all(unix, not(target_os = "macos")))]
         {
             use std::os::unix::fs::PermissionsExt as _;
-            let dir = std::env::temp_dir().join(format!("solidcraft-policy-file-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("orbe-policy-file-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             let path = dir.join("policy.json");
             std::fs::write(&path, r#"{"UsageStatistics": 0}"#).unwrap();
@@ -1104,8 +1104,8 @@ mod tests {
         let linux = Policy::from_json(include_str!("../../../packaging/linux/policies/policy.json"));
         assert_eq!(linux.locked(), ["check_updates", "usage_statistics"]);
         assert_eq!(linux.organization(), Some("Example Corp"));
-        let admx = include_str!("../../../packaging/windows/policies/solidcraft.admx");
-        let mobileconfig = include_str!("../../../packaging/macos/policies/solidcraft.mobileconfig");
+        let admx = include_str!("../../../packaging/windows/policies/orbe.admx");
+        let mobileconfig = include_str!("../../../packaging/macos/policies/orbe.mobileconfig");
         for name in [CHECK_FOR_UPDATES, USAGE_STATISTICS, ORGANIZATION_NAME] {
             assert!(admx.contains(&format!("valueName=\"{name}\"")), "{name} in the ADMX");
             assert!(mobileconfig.contains(&format!("<key>{name}</key>")), "{name} in the profile");

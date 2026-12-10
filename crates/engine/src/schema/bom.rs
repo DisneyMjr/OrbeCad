@@ -14,9 +14,9 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
-use solidcraft_doc::bom::View;
-use solidcraft_doc::metadata::MAX_KEYS;
-use solidcraft_doc::{BomType, ComponentNameSplit};
+use orbe_doc::bom::View;
+use orbe_doc::metadata::MAX_KEYS;
+use orbe_doc::{BomType, ComponentNameSplit};
 
 use super::check::whole;
 use super::motion::require;
@@ -60,7 +60,7 @@ impl JsonSchema for OccurrencePath {
             "type": "array",
             "items": {"type": "integer", "minimum": 0},
             "minItems": 1,
-            "maxItems": solidcraft_doc::MAX_PLACEMENT_DEPTH
+            "maxItems": orbe_doc::MAX_PLACEMENT_DEPTH
         })
     }
 }
@@ -197,7 +197,7 @@ fn free_properties<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Entries>, D
 
 fn values_schema(_: &mut SchemaGenerator) -> Schema {
     json_schema!({
-        "description": "Several properties at once, {key: value, …}, at most 256 keys: SolidCraft's keys (the ones `document.metadata`'s `properties` lists) and `bom_type`, which take text, or a reverse-DNS key such as `com.example.tool`, which takes an object. Each key reads its value as the parameter of the same name does (`part_number`, `bom_type`, …): for a text key, empty text or null removes it; for `bom_type` it means `normal`.",
+        "description": "Several properties at once, {key: value, …}, at most 256 keys: OrbeCad's keys (the ones `document.metadata`'s `properties` lists) and `bom_type`, which take text, or a reverse-DNS key such as `com.example.tool`, which takes an object. Each key reads its value as the parameter of the same name does (`part_number`, `bom_type`, …): for a text key, empty text or null removes it; for `bom_type` it means `normal`.",
         "type": "object",
         "maxProperties": MAX_KEYS
     })

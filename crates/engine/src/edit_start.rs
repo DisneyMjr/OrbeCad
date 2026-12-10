@@ -263,7 +263,7 @@ impl Session {
         if spec.id == "drawing.sketch.edit"
             && let Some(entry) = &self.active_sheet_sketch
             && params.get("sketch").is_some_and(|value| {
-                value.as_u64() == Some(entry.sketch) || value.as_str().is_some_and(|id| solidcraft_doc::ids::decode(id) == Some(entry.sketch))
+                value.as_u64() == Some(entry.sketch) || value.as_str().is_some_and(|id| orbe_doc::ids::decode(id) == Some(entry.sketch))
             })
             && params.get("view").is_none_or(|value| value.is_null() || value.as_u64().is_some_and(|view| Some(view) == entry.view))
         {
@@ -363,14 +363,14 @@ impl Session {
     }
 }
 
-pub(crate) fn empty_geometry(sketch: &solidcraft_sketch::Sketch) -> bool {
+pub(crate) fn empty_geometry(sketch: &orbe_sketch::Sketch) -> bool {
     sketch.curves.is_empty() && sketch.wires.is_empty() && sketch.points.iter().all(|point| point.id == "origin")
 }
 
 /// Model-only catch-up prepared away from the window thread. No authoring state is adopted.
 pub struct RefreshedSketchModel {
     source: Session,
-    model: solidcraft_doc::Model,
+    model: orbe_doc::Model,
     world_cache: Option<crate::WorldCache>,
     evaluated: bool,
 }
@@ -378,16 +378,16 @@ pub struct RefreshedSketchModel {
 impl crate::Ahead {
     /// Evaluate the restored Model document without a workspace command or host authorization.
     /// Selection, history, camera, drawing focus and event queues are not part of the handoff.
-    pub fn refresh_sketch_model(mut self, quality: solidcraft_doc::display_quality::DisplayQuality) -> Result<RefreshedSketchModel> {
+    pub fn refresh_sketch_model(mut self, quality: orbe_doc::display_quality::DisplayQuality) -> Result<RefreshedSketchModel> {
         let source = self.0.scratch();
         let stop = self.0.stop.clone();
         stop.within(|| {
             let evaluated = self.0.model.evaluate_shared(&self.0.doc);
-            if solidcraft_doc::progress::cancelled() {
+            if orbe_doc::progress::cancelled() {
                 return Err(EngineError::Other("model refresh cancelled".into()));
             }
-            self.0.world_state()?.warm_display_at(quality, || !solidcraft_doc::progress::cancelled());
-            if solidcraft_doc::progress::cancelled() {
+            self.0.world_state()?.warm_display_at(quality, || !orbe_doc::progress::cancelled());
+            if orbe_doc::progress::cancelled() {
                 return Err(EngineError::Other("model refresh cancelled".into()));
             }
             let world_cache = self.0.world_cache.lock().ok().and_then(|cache| cache.clone());

@@ -1,12 +1,12 @@
 use crate::drawing::measure::{LinearDirection, Reading};
 use serde_json::json;
-use solidcraft_geom::drawing_sheet::{Margins, Orientation, PaperSize, SheetSize};
-use solidcraft_geom::drawing_view::{NamedView, ProjectedSide};
-use solidcraft_geom::paper::line::LineGroup;
-use solidcraft_geom::title_block::{Cell, CellKind, TextCell};
-use solidcraft_geom::{Region2Geom, Vec2Geom};
+use orbe_geom::drawing_sheet::{Margins, Orientation, PaperSize, SheetSize};
+use orbe_geom::drawing_view::{NamedView, ProjectedSide};
+use orbe_geom::paper::line::LineGroup;
+use orbe_geom::title_block::{Cell, CellKind, TextCell};
+use orbe_geom::{Region2Geom, Vec2Geom};
 
-use solidcraft_render::VisualStyle;
+use orbe_render::VisualStyle;
 
 use crate::drawing_view::{TangentEdges, ViewDirection, ViewOverrides};
 use balloon::Balloon;
@@ -190,7 +190,7 @@ fn a_file_may_leave_out_what_has_a_default() {
     assert_eq!((sheet.border, sheet.dpi, sheet.documents, sheet.excluded), (None, DEFAULT_DPI, None, Excluded::default()));
     // The format as this build writes it, however the file spelt it.
     let mut spelt = minimal.clone();
-    spelt["format"] = json!("solidcraft-drawing/+1");
+    spelt["format"] = json!("orbe-drawing/+1");
     assert_eq!(read(&spelt).unwrap().format, DRAWING.format_string(DRAWING.current()));
     for key in ["id", "name", "sources", "language", "sheets"] {
         let mut v = minimal.clone();
@@ -413,7 +413,7 @@ fn a_sheets_drawing_space_is_inside_its_border_or_the_whole_paper() {
 
 /// The most cells a block may have: 8 by 8 unlabelled cells of 20 x 6.75 mm, 160 x 54 mm in all.
 fn full_block() -> TitleBlock {
-    use solidcraft_geom::cell::{Content, Fit, HAlign, Part};
+    use orbe_geom::cell::{Content, Fit, HAlign, Part};
     let cell = |i: usize| {
         let (x, y) = ((i % 8) as f64 * 20.0 - 160.0, (i / 8) as f64 * 6.75);
         let value = TextCell { content: Content(vec![Part::Text("-".into())]), cap_mm: 2.5, align: HAlign::Left, fit: Fit::default(), image: None };
@@ -460,7 +460,7 @@ fn a_sheets_title_block_outline() {
     )
     .unwrap();
     assert_eq!(d.sheets[0].title_block_outline().unwrap(), None);
-    Arc::make_mut(&mut d.sheets[0]).title_block = Some(solidcraft_geom::title_block::default_block());
+    Arc::make_mut(&mut d.sheets[0]).title_block = Some(orbe_geom::title_block::default_block());
     let outline = d.sheets[0].title_block_outline().unwrap().unwrap();
     assert_eq!((outline.min, outline.max), (Vec2::new(230.0, 10.0), Vec2::new(410.0, 71.0)));
 }
@@ -543,7 +543,7 @@ fn damaged_files_are_refused_and_never_patched() {
     let why = custom(json!([1e10, 100.0]));
     assert!(why.starts_with("damaged drawing: the number ") && why.ends_with(" is out of range"), "checked before the record: {why}");
     let nan = d.to_json().unwrap().replacen("600.0", "NaN", 1);
-    assert!(Drawing::from_json(&nan).unwrap_err().to_string().starts_with("not a SolidCraft drawing: "), "NaN isn't JSON");
+    assert!(Drawing::from_json(&nan).unwrap_err().to_string().starts_with("not a OrbeCad drawing: "), "NaN isn't JSON");
     assert_eq!(
         refused(&d, |v| v["sheets"][1]["border"]["margins"]["top_mm"] = json!(-1.0)),
         format!("damaged drawing: sheet {bolt_sheet_id}: drawing sheet: a margin is finite and 0 to 5000 mm")
@@ -592,7 +592,7 @@ fn damaged_files_are_refused_and_never_patched() {
     });
     assert!(
         why.starts_with(&format!(
-            "this drawing was saved by a newer SolidCraft (format {newer}, this version reads up to {current}) and this version can't read it: "
+            "this drawing was saved by a newer OrbeCad (format {newer}, this version reads up to {current}) and this version can't read it: "
         )),
         "{why}"
     );
@@ -603,19 +603,19 @@ fn damaged_files_are_refused_and_never_patched() {
     // A design is never read as a drawing, nor a drawing as a design.
     let design = crate::Document::new("Plate").to_json();
     let design_format = crate::format::format_string(crate::format::FORMAT);
-    assert_eq!(Drawing::from_json(&design).unwrap_err().to_string(), format!("not a SolidCraft drawing (format `{design_format}`)"));
+    assert_eq!(Drawing::from_json(&design).unwrap_err().to_string(), format!("not a OrbeCad drawing (format `{design_format}`)"));
     let drawing_format = DRAWING.format_string(current);
     assert_eq!(
         crate::Document::from_json(&d.to_json().unwrap()).unwrap_err().to_string(),
-        format!("not a SolidCraft design (format `{drawing_format}`)")
+        format!("not a OrbeCad design (format `{drawing_format}`)")
     );
     // Not an object, not JSON, nested too deeply, too large.
-    assert_eq!(Drawing::from_json("[]").unwrap_err().to_string(), "not a SolidCraft drawing (expected a JSON object)");
-    assert!(Drawing::from_json("").unwrap_err().to_string().starts_with("not a SolidCraft drawing: "));
+    assert_eq!(Drawing::from_json("[]").unwrap_err().to_string(), "not a OrbeCad drawing (expected a JSON object)");
+    assert!(Drawing::from_json("").unwrap_err().to_string().starts_with("not a OrbeCad drawing: "));
     let deep: Value = serde_json::from_str(&format!("{}1{}", "[".repeat(100), "]".repeat(100))).unwrap();
     assert_eq!(refused(&d, |v| v["annotations"] = deep), "damaged drawing: nested too deeply");
     let deeper = format!("{{\"format\": \"{drawing_format}\", \"annotations\": {}1{}}}", "[".repeat(200), "]".repeat(200));
-    assert!(Drawing::from_json(&deeper).unwrap_err().to_string().starts_with("not a SolidCraft drawing: "));
+    assert!(Drawing::from_json(&deeper).unwrap_err().to_string().starts_with("not a OrbeCad drawing: "));
     let text = d.to_json().unwrap();
     let at_cap = text.clone() + &" ".repeat(MAX_DRAWING_BYTES - text.len());
     assert_eq!(Drawing::from_json(&at_cap).unwrap(), d);
@@ -979,7 +979,7 @@ fn a_newer_builds_drawing_opens_and_keeps_what_it_cant_read() {
     // With nothing it can't read: the same drawing.
     let opened = Drawing::from_json(&file.to_string()).unwrap();
     assert_eq!(opened.sheets, d.sheets);
-    assert!(opened.newer_file.as_ref().unwrap().notice().starts_with("Saved by a newer SolidCraft"));
+    assert!(opened.newer_file.as_ref().unwrap().notice().starts_with("Saved by a newer OrbeCad"));
     assert_eq!(serde_json::from_str::<Value>(&opened.to_json().unwrap()).unwrap()["format"], json!(newer));
     // A field and a second sheet it can't read stay out, named, and go back.
     file["future_views"] = json!([{"id": "a"}]);
@@ -1082,7 +1082,7 @@ fn a_newer_drawing_counts_retained_sources_towards_the_edit_limit() {
 
 #[test]
 fn a_newer_drawing_refuses_a_sketch_edit_over_the_combined_entity_budget() {
-    use solidcraft_sketch::{MAX_CONSTRAINTS, MAX_CURVES, MAX_POINTS, Sketch};
+    use orbe_sketch::{MAX_CONSTRAINTS, MAX_CURVES, MAX_POINTS, Sketch};
 
     let mut d = bare();
     d.sketches.push(Arc::new(SheetSketch { id: 1000, owner: Owner::Sheet(d.sheets[0].id), name: "Editable sketch".into(), sketch: Sketch::new() }));
@@ -1246,22 +1246,22 @@ fn a_newer_drawing_keeps_unknown_references_valid_when_edited() {
     opened.sheets.retain(|s| s.id != sheet);
     opened.views.retain(|v| v.id != view);
     let why = opened.to_json().unwrap_err().to_string();
-    assert!(why.contains(&ids::encode(view)) && why.contains("newer SolidCraft"), "{why}");
+    assert!(why.contains(&ids::encode(view)) && why.contains("newer OrbeCad"), "{why}");
 }
 
 // W38a: original paper-mm payload, independent of any Drawing UI or model solver.
 fn paper_sketch_file() -> Value {
     let mut d = file(&plate());
-    let mut sketch = solidcraft_sketch::Sketch::new();
+    let mut sketch = orbe_sketch::Sketch::new();
     let pts = [(15.0, 10.0), (55.0, 10.0), (55.0, 30.0), (15.0, 30.0)];
     for (i, (x, y)) in pts.into_iter().enumerate() {
-        sketch.add_point(solidcore_record::Vec2::new(x, y), Some(&format!("p{i}"))).unwrap();
+        sketch.add_point(orbecore_record::Vec2::new(x, y), Some(&format!("p{i}"))).unwrap();
     }
     for i in 0..4 {
         sketch.add_line_pts(i + 1, (i + 1) % 4 + 1, Some(&format!("l{i}"))).unwrap();
     }
-    sketch.add_constraint(solidcraft_sketch::ConstraintKind::Length { l: 0, value: 40.0 }, Some("Width".into())).unwrap();
-    sketch.points[1].exprs = Some(Box::new(solidcraft_sketch::PointExprs { x: Some("Inset + 5 mm".into()), y: None }));
+    sketch.add_constraint(orbe_sketch::ConstraintKind::Length { l: 0, value: 40.0 }, Some("Width".into())).unwrap();
+    sketch.points[1].exprs = Some(Box::new(orbe_sketch::PointExprs { x: Some("Inset + 5 mm".into()), y: None }));
     d["sketches"] = json!([{"id": ids::encode(41), "owner": {"sheet": d["sheets"][0]["id"]}, "name":"Detail outline", "sketch": sketch}]);
     d
 }
@@ -1497,7 +1497,7 @@ fn drawings_without_sketches_keep_their_old_shape_and_gain_only_the_pending_form
 fn sheet_sketch_record_caps_run_before_typed_payload_decoding() {
     let base = paper_sketch_file();
     for (field, cap) in
-        [("points", solidcraft_sketch::MAX_POINTS), ("curves", solidcraft_sketch::MAX_CURVES), ("constraints", solidcraft_sketch::MAX_CONSTRAINTS)]
+        [("points", orbe_sketch::MAX_POINTS), ("curves", orbe_sketch::MAX_CURVES), ("constraints", orbe_sketch::MAX_CONSTRAINTS)]
     {
         let mut v = base.clone();
         // Null would fail typed SPoint/Curve/Constraint decoding; the size guard must run first.
@@ -1514,7 +1514,7 @@ fn sheet_sketch_record_caps_run_before_typed_payload_decoding() {
         assert!(read(&v).is_err());
     }
     let mut spline = base;
-    spline["sketches"][0]["sketch"]["curves"][0] = json!({"type":"spline", "id":"s1", "pts":vec![0; solidcraft_sketch::MAX_SPLINE_POINTS + 1]});
+    spline["sketches"][0]["sketch"]["curves"][0] = json!({"type":"spline", "id":"s1", "pts":vec![0; orbe_sketch::MAX_SPLINE_POINTS + 1]});
     assert!(refusal(&spline).contains("spline point limit exceeded"));
 }
 
@@ -1526,14 +1526,14 @@ fn sheet_sketch_count_limit_is_inclusive_and_entity_budget_is_shared() {
         .map(|i| {
             let mut record = template.clone();
             record["id"] = json!(ids::encode(100 + i as u64));
-            record["sketch"] = serde_json::to_value(solidcraft_sketch::Sketch::new()).unwrap();
+            record["sketch"] = serde_json::to_value(orbe_sketch::Sketch::new()).unwrap();
             record
         })
         .collect();
     v["sketches"] = json!(records);
     assert_eq!(read(&v).unwrap().sketches.len(), MAX_SHEET_SKETCHES);
     // Individually allowed arrays must not multiply the drawing-wide budget.
-    let payload = json!({"points":vec![Value::Null; solidcraft_sketch::MAX_POINTS]});
+    let payload = json!({"points":vec![Value::Null; orbe_sketch::MAX_POINTS]});
     let many: Vec<_> = (0..5).map(|i| json!({"id":ids::encode(100+i),"sketch":payload})).collect();
     v["sketches"] = json!(many);
     assert!(refusal(&v).contains("drawing sketch entity limit exceeded"));
@@ -1580,7 +1580,7 @@ fn sheet_sketch_records_refuse_unconnected_auxiliary_and_model_only_state_explic
         assert!(refusal(&v).contains("model-only"));
     }
     let mut unknown = original;
-    unknown["sketches"][0]["source_path"] = json!("another-design.solidcraft");
+    unknown["sketches"][0]["source_path"] = json!("another-design.orbe");
     assert!(refusal(&unknown).contains("unknown field"));
 }
 
@@ -1617,7 +1617,7 @@ fn sheet_sketch_json_mutations_are_errors_or_complete_reopenable_records() {
 
 // W38a R2: the edit boundary uses the existing evaluator/solver, not a second sketcher.
 fn sheet_edit_design() -> (crate::Document, u64) {
-    use solidcraft_sketch::ConstraintKind;
+    use orbe_sketch::ConstraintKind;
     let mut drawing = read(&paper_sketch_file()).unwrap();
     let sketch = &mut Arc::make_mut(&mut drawing.sketches[0]).sketch;
     for l in [0, 2] {
@@ -1642,7 +1642,7 @@ fn edit_sheet_fixture<T>(
     doc: &mut crate::Document,
     drawing: u64,
     sketch: u64,
-    change: impl FnOnce(&mut solidcraft_sketch::Sketch) -> Result<T>,
+    change: impl FnOnce(&mut orbe_sketch::Sketch) -> Result<T>,
 ) -> Result<(T, SolvedSheetSketch)> {
     let mut owners = doc.drawings.iter().filter(|owner| owner.id == drawing);
     let owner = owners.next().ok_or_else(|| DocError::Invalid("missing drawing".into()))?;
@@ -1658,7 +1658,7 @@ fn edit_sheet_fixture<T>(
     Ok(out)
 }
 
-fn sheet_rectangle_size(sketch: &solidcraft_sketch::Sketch) -> (f64, f64) {
+fn sheet_rectangle_size(sketch: &orbe_sketch::Sketch) -> (f64, f64) {
     (sketch.points[2].pos.dist(sketch.points[1].pos), sketch.points[3].pos.dist(sketch.points[2].pos))
 }
 
@@ -1673,7 +1673,7 @@ fn sheet_sketch_resolution_reads_source_values_without_changing_the_record_or_mo
     assert_eq!(solved.report.dof, 0);
     let (width, height) = sheet_rectangle_size(&solved.sketch);
     assert!((width - 40.0).abs() < 1e-6 && (height - 20.0).abs() < 1e-6);
-    assert_eq!(solved.sketch.points[1].pos, solidcore_record::Vec2::new(15.0, 10.0));
+    assert_eq!(solved.sketch.points[1].pos, orbecore_record::Vec2::new(15.0, 10.0));
     assert_eq!(solved.sketch.points[1].exprs, owner.sketches[0].sketch.points[1].exprs);
     assert_eq!(solved.sketch.constraints[0].param.as_deref(), Some("Width"));
     assert_eq!(doc.to_json(), before);
@@ -1743,10 +1743,10 @@ fn sheet_sketch_edit_refuses_bad_inputs_and_conflicts_atomically() {
                     return Err(DocError::Invalid("deliberately refused edit".into()));
                 }
                 1 => sketch.points[2].pos.x = f64::NAN,
-                2 => sketch.curves[0].kind = solidcraft_sketch::CurveKind::Line { a: 99_999, b: 1 },
+                2 => sketch.curves[0].kind = orbe_sketch::CurveKind::Line { a: 99_999, b: 1 },
                 3 => sketch.constraints[0].param = Some("Absent".into()),
                 _ => {
-                    sketch.add_constraint(solidcraft_sketch::ConstraintKind::Length { l: 0, value: 99.0 }, None)?;
+                    sketch.add_constraint(orbe_sketch::ConstraintKind::Length { l: 0, value: 99.0 }, None)?;
                 }
             }
             Ok(())
@@ -1765,7 +1765,7 @@ fn sheet_sketch_edit_does_not_publish_partial_expression_evaluation() {
     for expression in ["Absent + 1 mm", "90 deg", "1 / 0", "100000000000 mm", "("] {
         let result = edit_sheet_fixture(&mut doc, id, 41, |sketch| {
             sketch.points[1].exprs.as_mut().unwrap().x = Some("Inset + 15 mm".into());
-            sketch.points[2].exprs = Some(Box::new(solidcraft_sketch::PointExprs { x: Some(expression.into()), y: None }));
+            sketch.points[2].exprs = Some(Box::new(orbe_sketch::PointExprs { x: Some(expression.into()), y: None }));
             Ok(())
         });
         assert!(result.is_err(), "accepted {expression}");
@@ -1903,17 +1903,17 @@ fn staged_sheet_sketch_edit_changes_only_the_given_drawing_not_the_source_design
     assert!((sheet_rectangle_size(&staged.sheet_sketch(41).unwrap().sketch).0 - 60.0).abs() < 1e-6);
     assert_eq!(doc.to_json(), source, "a staged Drawing operation never publishes to the source design");
     assert!(Arc::ptr_eq(doc.drawing(id).unwrap().sheet_sketch(41).unwrap(), &old_record));
-    assert_eq!(staged.sheet_sketch(41).unwrap().sketch.points[0].pos, solidcore_record::Vec2::ZERO);
+    assert_eq!(staged.sheet_sketch(41).unwrap().sketch.points[0].pos, orbecore_record::Vec2::ZERO);
     assert_eq!(staged.sheet_sketch(41).unwrap().owner, Owner::Sheet(staged.sheets[0].id));
 }
 
 #[test]
 fn staged_sheet_sketch_edit_checks_the_cumulative_entity_cap_before_solving() {
-    use solidcraft_sketch::{MAX_CONSTRAINTS, MAX_CURVES, MAX_POINTS, Sketch};
+    use orbe_sketch::{MAX_CONSTRAINTS, MAX_CURVES, MAX_POINTS, Sketch};
     let mut d = bare();
     let mut payload = Sketch::new();
     for i in 1..80 {
-        payload.add_point(solidcore_record::Vec2::new(i as f64, 10.0), Some(&format!("p{i}"))).unwrap();
+        payload.add_point(orbecore_record::Vec2::new(i as f64, 10.0), Some(&format!("p{i}"))).unwrap();
     }
     for i in 0..1000 {
         d.sketches.push(Arc::new(SheetSketch {
@@ -1930,7 +1930,7 @@ fn staged_sheet_sketch_edit_checks_the_cumulative_entity_cap_before_solving() {
     let record = d.sheet_sketch(1000).unwrap().clone();
     let e = d
         .edit_sheet_sketch(&crate::Document::default(), 1000, |sketch| {
-            sketch.add_point(solidcore_record::Vec2::new(3.0, 4.0), Some("over_cap"))?;
+            sketch.add_point(orbecore_record::Vec2::new(3.0, 4.0), Some("over_cap"))?;
             Ok(())
         })
         .unwrap_err()
@@ -1942,8 +1942,8 @@ fn staged_sheet_sketch_edit_checks_the_cumulative_entity_cap_before_solving() {
 
 #[test]
 fn sheet_sketch_validation_preserves_the_slot_work_allowance() {
-    use solidcore_record::Vec2;
-    use solidcraft_sketch::{Constraint, ConstraintKind as K, Sketch};
+    use orbecore_record::Vec2;
+    use orbe_sketch::{Constraint, ConstraintKind as K, Sketch};
     let mut sk = Sketch::new();
     let line = sk.add_line(Vec2::new(20.0, 15.0), Vec2::new(60.0, 15.0), None, None, None).unwrap();
     let a = sk.add_arc(Vec2::new(20.0, 20.0), Vec2::new(20.0, 25.0), Vec2::new(20.0, 15.0), [None; 3], None).unwrap();
@@ -1982,7 +1982,7 @@ fn sheet_sketch_validation_preserves_the_slot_work_allowance() {
 fn staged_sheet_sketch_edit_refuses_an_invalid_original_before_running_the_callback() {
     let (doc, id) = sheet_edit_design();
     let mut d = (**doc.drawing(id).unwrap()).clone();
-    Arc::make_mut(&mut d.sketches[0]).sketch.curves[0].kind = solidcraft_sketch::CurveKind::Line { a: 99_999, b: 1 };
+    Arc::make_mut(&mut d.sketches[0]).sketch.curves[0].kind = orbe_sketch::CurveKind::Line { a: 99_999, b: 1 };
     let before = d.clone();
     let mut called = false;
     assert!(
@@ -2207,7 +2207,7 @@ fn sheet_fill_typed_caps_cover_zero_piece_holes_and_cumulative_identity_storage(
     let (doc, id, _) = w38d_record_fixture(false);
     let original = doc.drawing(id).unwrap();
     let mut holes = (**original).clone();
-    Arc::make_mut(&mut holes.fills[0]).last_region.holes = vec![solidcore_record::Loop2 { segs: vec![] }; 129];
+    Arc::make_mut(&mut holes.fills[0]).last_region.holes = vec![orbecore_record::Loop2 { segs: vec![] }; 129];
     assert!(holes.validate().unwrap_err().to_string().contains("128 holes"));
     let mut families = (**original).clone();
     let family = families.patterns[0].pattern.families[0].clone();
@@ -2240,7 +2240,7 @@ fn sheet_fill_typed_caps_cover_zero_piece_holes_and_cumulative_identity_storage(
 
 #[test]
 fn sheet_fill_profile_search_refuses_shared_conic_clamping_and_tiny_arc_widening() {
-    use solidcraft_sketch::{CurveKind, Sketch};
+    use orbe_sketch::{CurveKind, Sketch};
     let (doc, id, _) = w38d_record_fixture(false);
     let original = doc.drawing(id).unwrap();
     for conic in [false, true] {
@@ -2270,7 +2270,7 @@ fn sheet_fill_profile_search_refuses_shared_conic_clamping_and_tiny_arc_widening
             let CurveKind::Conic { rho, .. } = source.curves[0].kind else { panic!("missing authored conic") };
             assert!(rho > 0.0 && rho < 1.0 && 1.0 - rho < 1e-9);
             let pieces = source.exact_segs(0).unwrap();
-            let solidcore_record::Seg2::Conic { w, .. } = pieces[0] else { panic!("missing shared conic") };
+            let orbecore_record::Seg2::Conic { w, .. } = pieces[0] else { panic!("missing shared conic") };
             assert!(w < rho / (1.0 - rho), "precondition: shared conversion clamps the actual authored weight");
         } else {
             let CurveKind::Arc { c, a, b } = source.curves[0].kind else { panic!("missing authored arc") };
@@ -2279,7 +2279,7 @@ fn sheet_fill_profile_search_refuses_shared_conic_clamping_and_tiny_arc_widening
             let authored = ((end - center).angle() - (start - center).angle()).rem_euclid(std::f64::consts::TAU);
             assert!(authored > 0.0 && authored <= 1e-12);
             let pieces = source.segs(0);
-            let solidcore_record::Seg2::Arc { sweep, .. } = pieces[0] else { panic!("missing shared arc") };
+            let orbecore_record::Seg2::Arc { sweep, .. } = pieces[0] else { panic!("missing shared arc") };
             assert!(sweep >= std::f64::consts::TAU, "precondition: shared conversion widens the actual noncoincident tiny arc");
         }
         let why = reopened.sheet_fill_profiles(&doc, 41).unwrap_err().to_string();
@@ -2297,14 +2297,14 @@ fn sheet_sketch_unsupported_equations_and_centerlines_are_refused_before_solving
             record.sketch.curves[0].centerline = true;
             "centerline"
         } else {
-            record.sketch.equations.push(solidcraft_sketch::EquationCurve {
+            record.sketch.equations.push(orbe_sketch::EquationCurve {
                 curve: record.sketch.curves[0].id.clone(),
                 x: None,
                 y: "x".into(),
                 start: "0".into(),
                 end: "1".into(),
                 tolerance: 0.01,
-                variable_unit: solidcraft_sketch::VariableUnit::Number,
+                variable_unit: orbe_sketch::VariableUnit::Number,
                 radians_trig: false,
             });
             "equations"
@@ -2331,10 +2331,10 @@ fn a_drawing_saved_with_the_old_smallest_symbol_cell_opens() {
         &mut IdSource::seeded(SEED),
     )
     .unwrap();
-    let mut block = solidcraft_geom::title_block::default_block();
+    let mut block = orbe_geom::title_block::default_block();
     let cell = &mut block.cells[11];
     assert_eq!(cell.name, "projection");
-    cell.label = Some(solidcraft_geom::title_block::Label { text: "Projection".into(), cap_mm: 4.125 });
+    cell.label = Some(orbe_geom::title_block::Label { text: "Projection".into(), cap_mm: 4.125 });
     cell.rect_mm[0] = -17.925;
     Arc::make_mut(&mut d.sheets[0]).title_block = Some(block);
     let read = Drawing::from_json(&d.to_json().unwrap()).unwrap();

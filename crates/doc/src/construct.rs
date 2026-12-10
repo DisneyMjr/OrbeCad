@@ -6,12 +6,12 @@
 //! vertex the names of the edges that meet there, so they follow the model when earlier features
 //! change; the picked point is the fallback.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::{Plane, Vec3};
-use solidcraft_kernel::{self as kernel, FaceSurface};
+use orbecore_record::{Plane, Vec3};
+use orbe_kernel::{self as kernel, FaceSurface};
 
 use crate::eval::{ModelBody, ModelState};
 use crate::expr::{Kind, Value};
@@ -419,7 +419,7 @@ pub fn placed_edge_pick(doc: &Document, st: &ModelState, geo: &GeoRef) -> Option
     let GeoRef::PlacedEdge { body, path, at, name, .. } = geo else { return None };
     let (body, frame, hit) = placed_edge(doc, st, body.as_ref(), path, *at, name).ok()?;
     let world_name = doc.world_body_name(st, &body.name, doc.model_body_component(body), path);
-    let point = solidcraft_kernel::affine::apply_point(&frame, hit.point.into());
+    let point = orbe_kernel::affine::apply_point(&frame, hit.point.into());
     Some((world_name, hit.edge, point.into()))
 }
 
@@ -679,7 +679,7 @@ fn face_edge_middles(st: &ModelState, of: &GeoRef) -> Option<Vec<Vec3>> {
         }
         let mid = kernel::edge_path(&b.body, e).ok().and_then(|segs| kernel::along_path(&segs, 0.5).ok().map(|(p, _)| p)).or_else(|| {
             let ed = edge?;
-            let c = solidcraft_geom::brep::eval::CurveEval::new(ed.parameters()).ok()?;
+            let c = orbe_geom::brep::eval::CurveEval::new(ed.parameters()).ok()?;
             let [t0, t1] = ed.interval;
             c.point((t0 + t1) * 0.5)
         });
@@ -777,7 +777,7 @@ pub(crate) fn scale_point(ctx: &Ctx, g: &GeoRef) -> Result<Vec3> {
         GeoRef::Face { at, name } => {
             let (b, fi, p) = face_of(ctx.st, *at, name)?;
             if let Some(c) = kernel::cylinder_face_at(&b.body, p) {
-                let s = solidcraft_kernel::affine::distance_along(c.axis_point.into(), c.axis.vec().into(), p.into());
+                let s = orbe_kernel::affine::distance_along(c.axis_point.into(), c.axis.vec().into(), p.into());
                 let end = if (s - c.start).abs() <= (c.end - s).abs() { c.start } else { c.end };
                 return Ok(c.axis_point + c.axis * end);
             }
@@ -837,7 +837,7 @@ pub fn coil_model_axis(st: &ModelState, geo: &GeoRef) -> Result<(Vec3, Vec3)> {
 }
 
 fn oriented_axis((origin, direction): (Vec3, Vec3)) -> Result<(Vec3, Vec3)> {
-    let direction = solidcraft_kernel::affine::unit_axis_direction(direction.into(), solidcraft_geom::EPS)
+    let direction = orbe_kernel::affine::unit_axis_direction(direction.into(), orbe_geom::EPS)
         .filter(|_| origin.is_finite())
         .ok_or_else(|| bad("the axis has no direction"))?;
     Ok((origin, direction.into()))
@@ -866,8 +866,8 @@ pub fn model_axis_in(doc: Option<&Document>, st: &ModelState, g: &GeoRef, compon
             } else {
                 doc.path_transform(component, author_path).ok_or_else(|| DocError::reselect(name.as_str()))?
             };
-            let inverse = solidcraft_kernel::affine::inverse(&author).map_err(|_| bad("the feature's component frame is invalid"))?;
-            let (origin, direction) = solidcraft_kernel::affine::placed_axis(&frame, &inverse, origin.into(), direction.into())
+            let inverse = orbe_kernel::affine::inverse(&author).map_err(|_| bad("the feature's component frame is invalid"))?;
+            let (origin, direction) = orbe_kernel::affine::placed_axis(&frame, &inverse, origin.into(), direction.into())
                 .map_err(|_| bad("the axis has no direction"))?;
             Ok((origin.into(), direction.into()))
         }
@@ -880,7 +880,7 @@ pub fn model_axis_in(doc: Option<&Document>, st: &ModelState, g: &GeoRef, compon
 /// `d` or `-d`, whichever has its largest component (the first of equal ones) positive: how
 /// [`model_axis`] orients an axis, for a preview of one to point the same way.
 pub fn canonical_dir(d: Vec3) -> Vec3 {
-    solidcraft_kernel::affine::canonical_axis_direction(d.into()).into()
+    orbe_kernel::affine::canonical_axis_direction(d.into()).into()
 }
 
 /// The direction of a straight line a feature is turned parallel to: a straight model edge, a
@@ -990,7 +990,7 @@ fn path_segs(ctx: &Ctx, g: &GeoRef) -> Result<Vec<kernel::PathSeg>> {
         GeoRef::Edge { at, name } => {
             let (b, i, pts) = edge_pick(ctx.st, *at, name)?;
             let procedural =
-                b.body.record().edges.get(i).is_some_and(|e| matches!(e.parameters(), solidcore_record::brep::Curve::SurfaceIntersection { .. }));
+                b.body.record().edges.get(i).is_some_and(|e| matches!(e.parameters(), orbecore_record::brep::Curve::SurfaceIntersection { .. }));
             if procedural {
                 return Ok(lines(&pts));
             }
@@ -1006,7 +1006,7 @@ fn path_segs(ctx: &Ctx, g: &GeoRef) -> Result<Vec<kernel::PathSeg>> {
             // are independent of the sketch plane.
             if let Some(wire) = ss.sketch.wires.iter().find(|wire| wire.id == *curve) {
                 if let Some(arc) = &wire.arc {
-                    let angle = solidcraft_sketch::arc_sweep(arc);
+                    let angle = orbe_sketch::arc_sweep(arc);
                     return Ok(vec![kernel::PathSeg::Arc { a: arc.start, center: arc.center, axis: arc.normal, angle }]);
                 }
                 if let Some(c) = wire.control_curve() {
@@ -1478,7 +1478,7 @@ impl GeoRef {
                 for b in bodies(st) {
                     let tol = (b.body.size() * 1e-3).max(1e-3);
                     let rec = b.body.record();
-                    let ends_here = |e: &solidcore_record::brep::Edge| {
+                    let ends_here = |e: &orbecore_record::brep::Edge| {
                         [e.vertices[0], e.vertices[1]]
                             .into_iter()
                             .filter_map(|v| rec.vertices.get(v as usize).map(|pt| Vec3::new(pt.point[0], pt.point[1], pt.point[2])))

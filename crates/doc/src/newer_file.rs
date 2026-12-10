@@ -1,4 +1,4 @@
-//! A design a newer SolidCraft saved: it opens, with a warning, and saving it loses nothing.
+//! A design a newer OrbeCad saved: it opens, with a warning, and saving it loses nothing.
 //!
 //! A newer format number, or a change the file names that this build doesn't have, says a newer
 //! build saved the file. It may use nothing this build lacks, so it is read as usual. When part of
@@ -11,7 +11,7 @@
 //!   with what was read.
 //!
 //! All of these are named in [`NewerFile::not_understood`] and go back into the file when it is
-//! saved ([`restore`]), as they came. What keeps them is the shared `solidcraft_format::newer`; what
+//! saved ([`restore`]), as they came. What keeps them is the shared `orbe_format::newer`; what
 //! is a design's (its features kept as placeholders, its parameters left out, the sections a design
 //! can't open without) is here. Saving keeps the file's own format number and change list:
 //! the file still holds what the newer build wrote, and a lower number would make that build
@@ -23,15 +23,15 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use solidcraft_format::newer::{leave_out_unreadable, looks_default, read_around, short};
+use orbe_format::newer::{leave_out_unreadable, looks_default, read_around, short};
 
 use crate::format::{self, DESIGN, Newer};
 use crate::{DocError, Document, Result};
 
-pub use solidcraft_format::newer::NewerFile;
+pub use orbe_format::newer::NewerFile;
 
 /// The app, as a newer file's notice names it.
-const APP: &str = "SolidCraft";
+const APP: &str = "OrbeCad";
 /// How a [`RawFeature`] is written while it is inside this build; [`restore`] unwraps it.
 const FOREIGN_TAG: &str = "newer_file_feature";
 /// Sections a design can't open without: filled in when the file's can't be read.
@@ -52,7 +52,7 @@ impl RawFeature {
 
     /// Why it doesn't build here.
     pub fn why(&self) -> String {
-        format!("saved by a newer SolidCraft: this version can't read a `{}` feature. Update SolidCraft to build it; saving keeps it", self.kind())
+        format!("saved by a newer OrbeCad: this version can't read a `{}` feature. Update OrbeCad to build it; saving keeps it", self.kind())
     }
 }
 
@@ -78,7 +78,7 @@ pub(crate) fn read(
             let mut foreign = BTreeMap::new();
             let mut doc = salvage(&mut raw, version, applied_names, &mut file, &mut foreign, drawing_text).map_err(|why| {
                 DocError::Invalid(format!(
-                    "this design was saved by a newer SolidCraft (format {}, this version reads up to {}) and this version can't read it: {why}. Update SolidCraft to open it",
+                    "this design was saved by a newer OrbeCad (format {}, this version reads up to {}) and this version can't read it: {why}. Update OrbeCad to open it",
                     newer.format, newer.reads_up_to
                 ))
             })?;

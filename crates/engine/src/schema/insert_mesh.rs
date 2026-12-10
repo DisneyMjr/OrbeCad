@@ -70,12 +70,12 @@ fn up_key<'de, D: Deserializer<'de>>(d: D) -> Result<Option<UpAxis>, D::Error> {
 
 fn names_key<'de, D: Deserializer<'de>>(d: D) -> Result<Option<StepNamesParam>, D::Error> {
     read_key(d, NAMES_MESSAGE, |v| {
-        let word = v.as_str().and_then(solidcraft_io::StepNames::parse)?;
+        let word = v.as_str().and_then(orbe_io::StepNames::parse)?;
         Some(match word {
-            solidcraft_io::StepNames::Auto => StepNamesParam::Auto,
-            solidcraft_io::StepNames::Solid => StepNamesParam::Solid,
-            solidcraft_io::StepNames::Product => StepNamesParam::Product,
-            solidcraft_io::StepNames::Instance => StepNamesParam::Instance,
+            orbe_io::StepNames::Auto => StepNamesParam::Auto,
+            orbe_io::StepNames::Solid => StepNamesParam::Solid,
+            orbe_io::StepNames::Product => StepNamesParam::Product,
+            orbe_io::StepNames::Instance => StepNamesParam::Instance,
         })
     })
 }
@@ -84,7 +84,7 @@ fn units_key<'de, D: Deserializer<'de>>(d: D) -> Result<Option<MeshUnits>, D::Er
     let value = Value::deserialize(d)?;
     match &value {
         Value::Null => Ok(None),
-        Value::String(u) => match solidcraft_doc::point_cloud::UNITS.iter().find(|(name, _)| name.eq_ignore_ascii_case(u)) {
+        Value::String(u) => match orbe_doc::point_cloud::UNITS.iter().find(|(name, _)| name.eq_ignore_ascii_case(u)) {
             Some((name, _)) => Ok(Some(MeshUnits((*name).to_string()))),
             None => Err(D::Error::custom(whole(format!("`units` must be one of {} (not `{u}`)", unit_names())))),
         },
@@ -111,7 +111,7 @@ fn crease_angle_key<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f64>, D::E
 
 /// The unit names, as the handler lists them in its messages.
 fn unit_names() -> String {
-    solidcraft_doc::point_cloud::UNITS.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", ")
+    orbe_doc::point_cloud::UNITS.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", ")
 }
 
 /// The keys `file.insert_mesh` reads. See [`InsertMeshParams`], which leaves out the keys the
@@ -179,13 +179,13 @@ pub struct InsertMeshKeys {
 /// `geometry` of `file.insert_mesh` and `doc.open` for an OpenUSD file: `meshes` or `exact`, read
 /// as the handler reads it.
 #[derive(Clone, Copy, Debug)]
-pub struct GeometryParam(pub solidcraft_io::UsdGeometry);
+pub struct GeometryParam(pub orbe_io::UsdGeometry);
 
 impl<'de> Deserialize<'de> for GeometryParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         Value::deserialize(d)?
             .as_str()
-            .and_then(solidcraft_io::UsdGeometry::parse)
+            .and_then(orbe_io::UsdGeometry::parse)
             .map(GeometryParam)
             .ok_or_else(|| D::Error::custom(whole(crate::cmd::GEOMETRY_MESSAGE)))
     }
@@ -210,7 +210,7 @@ fn leave_unread(value: &mut Value) {
     let Some(path) = keys.get("path").and_then(Value::as_str).filter(|p| !p.trim().is_empty() && p.len() < 4096).map(str::to_string) else {
         return;
     };
-    if !solidcraft_io::is_mesh_path(&path) && !solidcraft_io::is_ply_path(&path) {
+    if !orbe_io::is_mesh_path(&path) && !orbe_io::is_ply_path(&path) {
         // Refused for its kind before anything else is read.
         for key in ["name", "up", "names", "folder", "units", "origin", "crease_angle_degrees", "geometry"] {
             keys.remove(key);
@@ -218,7 +218,7 @@ fn leave_unread(value: &mut Value) {
         return;
     }
     let up_given = keys.get("up").is_some_and(|u| !u.is_null());
-    let gltf_or_usd = solidcraft_io::is_gltf_path(&path) || solidcraft_io::is_usd_path(&path);
+    let gltf_or_usd = orbe_io::is_gltf_path(&path) || orbe_io::is_usd_path(&path);
     if !(up_given && gltf_or_usd) {
         keys.remove("names");
         keys.remove("folder");
@@ -227,7 +227,7 @@ fn leave_unread(value: &mut Value) {
         keys.remove("up");
     }
     // Any other file is refused `geometry` with the handler's own message.
-    if !solidcraft_io::is_usd_path(&path) {
+    if !orbe_io::is_usd_path(&path) {
         keys.remove("geometry");
     }
 }
@@ -351,7 +351,7 @@ impl JsonSchema for StepNamesParam {
     }
 }
 
-/// A length unit of an STL, OBJ or PLY file: one of `solidcraft_doc::point_cloud::UNITS`, in the
+/// A length unit of an STL, OBJ or PLY file: one of `orbe_doc::point_cloud::UNITS`, in the
 /// case the table spells it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MeshUnits(pub String);
@@ -361,7 +361,7 @@ impl JsonSchema for MeshUnits {
         "MeshUnits".into()
     }
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
-        let names: Vec<&str> = solidcraft_doc::point_cloud::UNITS.iter().map(|(n, _)| *n).collect();
+        let names: Vec<&str> = orbe_doc::point_cloud::UNITS.iter().map(|(n, _)| *n).collect();
         json_schema!({
             "description": "`mm`, `cm`, `m`, `in` or `ft`, in any case.",
             "type": "string",

@@ -1,4 +1,4 @@
-//! Mesh conversions replay through the one SolidCore converter, using analytic faces where
+//! Mesh conversions replay through the one OrbeCore converter, using analytic faces where
 //! certified and the original closed mesh's planar facets otherwise. Every conversion uses
 //! source-bound v6 face names. Earlier designs and unreleased reconstruction/source_bound_names
 //! fields also replay this path; obsolete fields are ignored. References that no longer resolve

@@ -9,17 +9,17 @@
     "readable_specification": "UI_INTEGRATION.md",
     "runtime_ready": false
   },
-  "id": "SOLIDCRAFT-RENDER-UI-001",
+  "id": "ORBE-RENDER-UI-001",
   "source_snapshots": {
     "integration_base": {
-      "repository": "0xlillith/solidcraft",
+      "repository": "0xlillith/orbe",
       "branch": "lab/render-materials",
       "commit": "93a2922c5ee272fb605703ae84c05825b4a74607",
       "version": "0.18.2",
       "policy": "Fixed integration base; this audit does not merge or rebase upstream."
     },
     "design_reference": {
-      "repository": "tangency-labs/solidcraft",
+      "repository": "tangency-labs/orbe",
       "ref": "main",
       "commit": "728f753b8094e1a54c5cc8b7e453982afa028023",
       "version": "0.18.4",
@@ -34,7 +34,7 @@
       "baseline_git_blob": "eab60311b991a9360bf5e1f3bfa7c323b7af5883",
       "reference_git_blob": "eab60311b991a9360bf5e1f3bfa7c323b7af5883",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/workspace.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/workspace.rs"
     },
     {
       "id": "UI-SOURCE-002",
@@ -43,7 +43,7 @@
       "baseline_git_blob": "f619169ddb732bc62c1c832b393d120b27102ca3",
       "reference_git_blob": "013d0a5f5fdc2f2434f55b7c018924f6d457a4c1",
       "identical_between_revisions": false,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/toolbar.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/toolbar.rs"
     },
     {
       "id": "UI-SOURCE-003",
@@ -52,7 +52,7 @@
       "baseline_git_blob": "42a8771ec750cf26715a4c804e2fe03091451cbd",
       "reference_git_blob": "42a8771ec750cf26715a4c804e2fe03091451cbd",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/shell.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/shell.rs"
     },
     {
       "id": "UI-SOURCE-004",
@@ -61,7 +61,7 @@
       "baseline_git_blob": "f654379d6a7f20341ad824c5f9a825d4ca42aa1e",
       "reference_git_blob": "f654379d6a7f20341ad824c5f9a825d4ca42aa1e",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/render_workspace.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/render_workspace.rs"
     },
     {
       "id": "UI-SOURCE-005",
@@ -70,7 +70,7 @@
       "baseline_git_blob": "eae1eb4f851bf61d368937f9b9e1936e780373d4",
       "reference_git_blob": "eae1eb4f851bf61d368937f9b9e1936e780373d4",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/theme.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/theme.rs"
     },
     {
       "id": "UI-SOURCE-006",
@@ -79,7 +79,7 @@
       "baseline_git_blob": "6cd46af07a853d145a2c23cb7f86e097c4c0a9b9",
       "reference_git_blob": "6cd46af07a853d145a2c23cb7f86e097c4c0a9b9",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/assets/styles/ui/palettes.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/assets/styles/ui/palettes.rs"
     },
     {
       "id": "UI-SOURCE-007",
@@ -88,7 +88,7 @@
       "baseline_git_blob": "a90f6fb132a406191de4e20277c2a06411ae6149",
       "reference_git_blob": "a90f6fb132a406191de4e20277c2a06411ae6149",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/docs/ui-kit.md"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/docs/ui-kit.md"
     },
     {
       "id": "UI-SOURCE-008",
@@ -97,7 +97,7 @@
       "baseline_git_blob": "16efb312697ba05abb474133ae414cbc55fb9813",
       "reference_git_blob": "16efb312697ba05abb474133ae414cbc55fb9813",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/ui_kit/mod.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/ui_kit/mod.rs"
     },
     {
       "id": "UI-SOURCE-009",
@@ -106,7 +106,7 @@
       "baseline_git_blob": "33c91585afb898e1722f79b4bbf48af6ec079f81",
       "reference_git_blob": "33c91585afb898e1722f79b4bbf48af6ec079f81",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/assets/icons/ui/STYLE_GUIDE.md"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/assets/icons/ui/STYLE_GUIDE.md"
     },
     {
       "id": "UI-SOURCE-010",
@@ -115,7 +115,7 @@
       "baseline_git_blob": "aaed95b24893f13007c22b7fce9ce6e5b8cf26d5",
       "reference_git_blob": "aaed95b24893f13007c22b7fce9ce6e5b8cf26d5",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/assets/icons/ui/design/palette.toml"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/assets/icons/ui/design/palette.toml"
     },
     {
       "id": "UI-SOURCE-011",
@@ -124,7 +124,7 @@
       "baseline_git_blob": "73bf1044033924bb8512f4105ce9588fc4fdf08a",
       "reference_git_blob": "73bf1044033924bb8512f4105ce9588fc4fdf08a",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/assets/icons/ui/design/references.toml"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/assets/icons/ui/design/references.toml"
     },
     {
       "id": "UI-SOURCE-012",
@@ -133,7 +133,7 @@
       "baseline_git_blob": "eb886ca08b33527db7dc5415a25d281064628756",
       "reference_git_blob": "eb886ca08b33527db7dc5415a25d281064628756",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/assets/icons/ui/design/review.json"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/assets/icons/ui/design/review.json"
     },
     {
       "id": "UI-SOURCE-013",
@@ -142,7 +142,7 @@
       "baseline_git_blob": "e516b985f3f36f06106057d066709d4d300aca27",
       "reference_git_blob": "e516b985f3f36f06106057d066709d4d300aca27",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/engine/src/cmd/render.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/engine/src/cmd/render.rs"
     },
     {
       "id": "UI-SOURCE-014",
@@ -151,7 +151,7 @@
       "baseline_git_blob": "76394f113490d38d812e52a5342b4bd028ae5ff4",
       "reference_git_blob": "76394f113490d38d812e52a5342b4bd028ae5ff4",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/engine/src/cmd/inspect.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/engine/src/cmd/inspect.rs"
     },
     {
       "id": "UI-SOURCE-015",
@@ -160,7 +160,7 @@
       "baseline_git_blob": "5560a9d8d5dfcb5bd6953ea13a3f9211cff2f71d",
       "reference_git_blob": "5560a9d8d5dfcb5bd6953ea13a3f9211cff2f71d",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/dialogs_appearance.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/dialogs_appearance.rs"
     },
     {
       "id": "UI-SOURCE-016",
@@ -169,7 +169,7 @@
       "baseline_git_blob": "6633560ddb7129d2d79d679f097bf2632f8e5b57",
       "reference_git_blob": "6633560ddb7129d2d79d679f097bf2632f8e5b57",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/dialogs_library.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/dialogs_library.rs"
     },
     {
       "id": "UI-SOURCE-017",
@@ -178,7 +178,7 @@
       "baseline_git_blob": "7cf35660d44d758b52a37a9280cd519e2453cc35",
       "reference_git_blob": "7cf35660d44d758b52a37a9280cd519e2453cc35",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/selection.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/selection.rs"
     },
     {
       "id": "UI-SOURCE-018",
@@ -187,7 +187,7 @@
       "baseline_git_blob": "f56117213161acb901e29ef4e34e6998c076c9a4",
       "reference_git_blob": "08ce207cace475032eddca1c8d55698be251747e",
       "identical_between_revisions": false,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/navigation.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/navigation.rs"
     },
     {
       "id": "UI-SOURCE-019",
@@ -196,7 +196,7 @@
       "baseline_git_blob": "a32a7aa288eea82acfd6c812238c650333368dcc",
       "reference_git_blob": "a32a7aa288eea82acfd6c812238c650333368dcc",
       "identical_between_revisions": true,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/docs/design/ux-redesign/README.md"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/docs/design/ux-redesign/README.md"
     },
     {
       "id": "UI-SOURCE-020",
@@ -205,7 +205,7 @@
       "baseline_git_blob": "5e80472c4155fbee489cd74b13971f94d53f0060",
       "reference_git_blob": "06f1ca299190eb67f875041fbaf70449f2db6a07",
       "identical_between_revisions": false,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/documents.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/documents.rs"
     },
     {
       "id": "UI-SOURCE-021",
@@ -214,7 +214,7 @@
       "baseline_git_blob": "b8c657e56d49c47c2d0279f5bce81a094a9209d5",
       "reference_git_blob": "d2085b7dc10f61d1681a5ec56091a756061a0cdf",
       "identical_between_revisions": false,
-      "reference_url": "https://github.com/tangency-labs/solidcraft/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/lib.rs"
+      "reference_url": "https://github.com/tangency-labs/orbe/blob/728f753b8094e1a54c5cc8b7e453982afa028023/crates/ui-egui/src/lib.rs"
     }
   ],
   "design_authority": [
@@ -762,7 +762,7 @@
     "source_status_at_review": "pinned_native",
     "source_reviewed_on": "2026-10-22",
     "native_package": "../../assets/render/selene/README.md",
-    "native_source": "../../assets/render/selene/source/SELENE-showcase.solidcraft",
+    "native_source": "../../assets/render/selene/source/SELENE-showcase.orbe",
     "native_work": "../../assets/render/selene/MECHANISMS.md",
     "source_status_scope": "The owner-supplied improved native source is pinned and reconstruction commands are available. Final derivative validation is separate; this does not make the catalog or UI specification runtime-ready.",
     "physical_scene_default": "lunar_physical",

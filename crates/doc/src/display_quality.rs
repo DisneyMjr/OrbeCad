@@ -150,7 +150,7 @@ mod tests {
         let n = DisplayQuality::Normal;
         assert_eq!(n.chord(200.0), 0.2);
         assert_eq!(n.chord(0.5), 1e-3);
-        assert!((n.angle() - solidcraft_kernel::DISPLAY_ANGLE).abs() < 1e-12);
+        assert!((n.angle() - orbe_kernel::DISPLAY_ANGLE).abs() < 1e-12);
         for w in DisplayQuality::ALL.windows(2) {
             assert!(w[1].chord(100.0) < w[0].chord(100.0) && w[1].angle() < w[0].angle());
         }
@@ -162,27 +162,27 @@ mod tests {
 
     /// Normal quality, and the reference mesh, plan at exactly the kernel's display tolerance: an
     /// imported part's check plans it there and keeps the plan, which both then take
-    /// ([`solidcraft_kernel::Body::keeping_plans`]). A tolerance a bit off would plan it again.
+    /// ([`orbe_kernel::Body::keeping_plans`]). A tolerance a bit off would plan it again.
     #[test]
     fn normal_and_the_reference_mesh_take_the_kernels_display_tolerance() {
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
         for size in [0.2, 1.0, 37.5, 1200.0] {
             let n = DisplayQuality::Normal;
-            let normal = solidcraft_kernel::MeshTolerance { chord: n.chord(size), angle: Some(n.angle()) };
-            assert_eq!(normal.key(), solidcraft_kernel::display_tolerance(size).key(), "size {size}");
+            let normal = orbe_kernel::MeshTolerance { chord: n.chord(size), angle: Some(n.angle()) };
+            assert_eq!(normal.key(), orbe_kernel::display_tolerance(size).key(), "size {size}");
         }
-        let body = solidcraft_kernel::cylinder(Vec3::ZERO, Vec3::Z, 20.0, 50.0).unwrap();
+        let body = orbe_kernel::cylinder(Vec3::ZERO, Vec3::Z, 20.0, 50.0).unwrap();
         let mb = crate::ModelBody::new("Body1".into(), body.clone(), 1);
-        let reference = solidcraft_kernel::MeshTolerance { chord: mb.display_tol(), angle: Some(solidcraft_kernel::DISPLAY_ANGLE) };
-        assert_eq!(reference.key(), solidcraft_kernel::display_tolerance(body.size()).key());
+        let reference = orbe_kernel::MeshTolerance { chord: mb.display_tol(), angle: Some(orbe_kernel::DISPLAY_ANGLE) };
+        assert_eq!(reference.key(), orbe_kernel::display_tolerance(body.size()).key());
     }
 
     /// Each level keeps its own plan: finer levels draw a round body with more triangles and
     /// closer to the surface, and the reference mesh the model reads never changes.
     #[test]
     fn each_level_has_its_own_plan_and_the_reference_mesh_stays() {
-        use solidcore_record::Vec3;
-        let body = solidcraft_kernel::cylinder(Vec3::ZERO, Vec3::Z, 20.0, 50.0).unwrap();
+        use orbecore_record::Vec3;
+        let body = orbe_kernel::cylinder(Vec3::ZERO, Vec3::Z, 20.0, 50.0).unwrap();
         let mb = crate::ModelBody::new("Body1".into(), body, 1);
         let reference = mb.mesh();
         let mut last = 0;
@@ -196,7 +196,7 @@ mod tests {
                 .zip(&mesh.tri_face)
                 // The side wall's own triangles: the flat caps have corners on the rim too.
                 .filter(|(_, f)| {
-                    matches!(solidcraft_kernel::face_surface(&mb.body, **f as usize), Some(solidcraft_kernel::FaceSurface::Cylinder { .. }))
+                    matches!(orbe_kernel::face_surface(&mb.body, **f as usize), Some(orbe_kernel::FaceSurface::Cylinder { .. }))
                 })
                 .map(|(t, _)| t.map(|i| mesh.positions[i as usize]))
                 .filter(|t| t.iter().all(|p| (r(*p) - 20.0).abs() < 1e-9))
@@ -211,9 +211,9 @@ mod tests {
         assert_eq!(mb.display_plan_at(DisplayQuality::Normal).unwrap().vertex_count(), {
             let plan = mb
                 .body
-                .mesh_plan(&solidcraft_kernel::MeshTolerance {
+                .mesh_plan(&orbe_kernel::MeshTolerance {
                     chord: (mb.body.size() * 1e-3).max(1e-3),
-                    angle: Some(solidcraft_kernel::DISPLAY_ANGLE),
+                    angle: Some(orbe_kernel::DISPLAY_ANGLE),
                 })
                 .unwrap();
             plan.vertex_count()

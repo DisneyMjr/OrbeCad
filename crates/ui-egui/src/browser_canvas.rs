@@ -6,13 +6,13 @@
 
 use egui::{Pos2, Stroke, vec2};
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::Vec2;
+use orbe_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::ui_kit;
 use crate::viewport::Proj;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(mut m) = app.tree.canvas_panel.clone() else { return };
@@ -34,17 +34,17 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
     } else {
         "browser.edit_canvas_title"
     };
-    let title = solidcraft_ui_text::format(title_id, &[("name", &c.name)]);
+    let title = orbe_ui_text::format(title_id, &[("name", &c.name)]);
     let (pivot, at) = crate::shell::floating_editor_anchor(app, ctx);
     let (picks, straighten, name) = (m.picks_points(), m.straighten, c.id);
     let (ok, cancel) = if m.trace {
-        (solidcraft_ui_text::tr("ui.trace"), solidcraft_ui_text::tr("ui.cancel"))
+        (orbe_ui_text::tr("ui.trace"), orbe_ui_text::tr("ui.cancel"))
     } else if straighten {
-        (solidcraft_ui_text::tr("ui.straighten"), solidcraft_ui_text::tr("ui.cancel"))
+        (orbe_ui_text::tr("ui.straighten"), orbe_ui_text::tr("ui.cancel"))
     } else if picks {
-        (solidcraft_ui_text::tr_label("Calibrate"), solidcraft_ui_text::tr("ui.cancel"))
+        (orbe_ui_text::tr_label("Calibrate"), orbe_ui_text::tr("ui.cancel"))
     } else {
-        ("", solidcraft_ui_text::tr("ui.close"))
+        ("", orbe_ui_text::tr("ui.close"))
     };
     let (closed, action) = ui_kit::Window::new(egui::Id::unique("sc_canvas_panel"), "canvas", &title)
         .placed(pivot, at)
@@ -53,7 +53,7 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
         .show(ctx, true, |ui| {
             if m.trace {
                 ui_kit::text(ui, &hint_text(&m), ui_kit::Text::Note("trace_hint"));
-                ui_kit::row(ui, solidcraft_ui_text::tr("browser.trace_tolerance"), |ui| {
+                ui_kit::row(ui, orbe_ui_text::tr("browser.trace_tolerance"), |ui| {
                     ui_kit::slider(ui, &mut m.tolerance, 0.0..=100.0, Default::default())
                 });
                 if !m.tolerance.is_finite() {
@@ -61,9 +61,9 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
                 }
                 m.tolerance = m.tolerance.clamp(0.0, 100.0);
             } else if picks {
-                ui_kit::text(ui, solidcraft_ui_text::tr(hint(&m)), ui_kit::Text::Note("calibrate_hint"));
+                ui_kit::text(ui, orbe_ui_text::tr(hint(&m)), ui_kit::Text::Note("calibrate_hint"));
                 for (label, p) in [("Point A", &mut m.a), ("Point B", &mut m.b)] {
-                    ui_kit::row(ui, solidcraft_ui_text::tr_label(label), |ui| {
+                    ui_kit::row(ui, orbe_ui_text::tr_label(label), |ui| {
                         let [x, y] = p;
                         ui.horizontal(|ui| {
                             ui_kit::length_field(ui, x, &units, decimals);
@@ -73,36 +73,36 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
                 }
                 if straighten {
                     let options = [
-                        solidcraft_ui_text::tr("browser.straighten_horizontal"),
-                        solidcraft_ui_text::tr("browser.straighten_vertical"),
-                        solidcraft_ui_text::tr("ui.angle"),
+                        orbe_ui_text::tr("browser.straighten_horizontal"),
+                        orbe_ui_text::tr("browser.straighten_vertical"),
+                        orbe_ui_text::tr("ui.angle"),
                     ];
                     let targets = ["straighten:horizontal", "straighten:vertical", "straighten:angle"];
-                    ui_kit::row(ui, solidcraft_ui_text::tr("browser.straighten_angle"), |ui| {
+                    ui_kit::row(ui, orbe_ui_text::tr("browser.straighten_angle"), |ui| {
                         ui_kit::segmented(ui, &mut m.direction, &options, ui_kit::Segments { targets: &targets, ..Default::default() })
                     });
                     if m.direction == 2 {
-                        ui_kit::row(ui, solidcraft_ui_text::tr("ui.angle"), |ui| ui_kit::angle_field(ui, &mut m.angle));
+                        ui_kit::row(ui, orbe_ui_text::tr("ui.angle"), |ui| ui_kit::angle_field(ui, &mut m.angle));
                         if !m.angle.is_finite() {
                             m.angle = 0.0;
                         }
                         m.angle = m.angle.clamp(-360.0, 360.0);
                     }
                 } else {
-                    ui_kit::row(ui, solidcraft_ui_text::tr_label("Distance"), |ui| ui_kit::length_field(ui, &mut m.distance, &units, decimals));
+                    ui_kit::row(ui, orbe_ui_text::tr_label("Distance"), |ui| ui_kit::length_field(ui, &mut m.distance, &units, decimals));
                     m.distance = m.distance.clamp(0.001, 1e6);
                 }
             } else if c.anchor.is_some() {
-                if ui_kit::checkbox_row(ui, "canvas_follow_frame", solidcraft_ui_text::tr("browser.canvas_follow_frame"), true) {
+                if ui_kit::checkbox_row(ui, "canvas_follow_frame", orbe_ui_text::tr("browser.canvas_follow_frame"), true) {
                     follow = Some(false);
                 }
                 // Its sketch's points place, turn and size it: only its look is edited here.
-                ui_kit::text(ui, solidcraft_ui_text::tr("browser.canvas_anchored"), ui_kit::Text::Note("canvas_anchored"));
+                ui_kit::text(ui, orbe_ui_text::tr("browser.canvas_anchored"), ui_kit::Text::Note("canvas_anchored"));
                 let (mut op, mut flip) = (c.opacity, c.flip);
                 let mut changed =
-                    ui_kit::row(ui, solidcraft_ui_text::tr_label("Opacity"), |ui| ui_kit::slider(ui, &mut op, 0.0..=1.0, Default::default()))
+                    ui_kit::row(ui, orbe_ui_text::tr_label("Opacity"), |ui| ui_kit::slider(ui, &mut op, 0.0..=1.0, Default::default()))
                         .changed();
-                if ui_kit::checkbox_row(ui, "flip", solidcraft_ui_text::tr_label("Flip"), flip) {
+                if ui_kit::checkbox_row(ui, "flip", orbe_ui_text::tr_label("Flip"), flip) {
                     flip = !flip;
                     changed = true;
                 }
@@ -110,20 +110,20 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
                     edit = Some(json!({ "canvas": name, "opacity": op, "flip": flip }));
                 }
             } else {
-                if ui_kit::checkbox_row(ui, "canvas_follow_frame", solidcraft_ui_text::tr("browser.canvas_follow_frame"), false) {
+                if ui_kit::checkbox_row(ui, "canvas_follow_frame", orbe_ui_text::tr("browser.canvas_follow_frame"), false) {
                     follow = Some(true);
                 }
                 let (mut x, mut y, mut w, mut ang, mut op, mut flip) = (c.center.x, c.center.y, c.width, c.angle.to_degrees(), c.opacity, c.flip);
                 let mut changed = false;
                 changed |=
-                    ui_kit::row(ui, solidcraft_ui_text::tr_label("Center X"), |ui| ui_kit::length_field(ui, &mut x, &units, decimals)).changed();
+                    ui_kit::row(ui, orbe_ui_text::tr_label("Center X"), |ui| ui_kit::length_field(ui, &mut x, &units, decimals)).changed();
                 changed |=
-                    ui_kit::row(ui, solidcraft_ui_text::tr_label("Center Y"), |ui| ui_kit::length_field(ui, &mut y, &units, decimals)).changed();
-                changed |= ui_kit::row(ui, solidcraft_ui_text::tr_label("Width"), |ui| ui_kit::length_field(ui, &mut w, &units, decimals)).changed();
-                changed |= ui_kit::row(ui, solidcraft_ui_text::tr_label("Angle"), |ui| ui_kit::angle_field(ui, &mut ang)).changed();
-                changed |= ui_kit::row(ui, solidcraft_ui_text::tr_label("Opacity"), |ui| ui_kit::slider(ui, &mut op, 0.0..=1.0, Default::default()))
+                    ui_kit::row(ui, orbe_ui_text::tr_label("Center Y"), |ui| ui_kit::length_field(ui, &mut y, &units, decimals)).changed();
+                changed |= ui_kit::row(ui, orbe_ui_text::tr_label("Width"), |ui| ui_kit::length_field(ui, &mut w, &units, decimals)).changed();
+                changed |= ui_kit::row(ui, orbe_ui_text::tr_label("Angle"), |ui| ui_kit::angle_field(ui, &mut ang)).changed();
+                changed |= ui_kit::row(ui, orbe_ui_text::tr_label("Opacity"), |ui| ui_kit::slider(ui, &mut op, 0.0..=1.0, Default::default()))
                     .changed();
-                if ui_kit::checkbox_row(ui, "flip", solidcraft_ui_text::tr_label("Flip"), flip) {
+                if ui_kit::checkbox_row(ui, "flip", orbe_ui_text::tr_label("Flip"), flip) {
                     flip = !flip;
                     changed = true;
                 }
@@ -157,7 +157,7 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
     }
     if action == ui_kit::Action::Ok && m.trace {
         if !m.picked_both {
-            app.set_status(solidcraft_ui_text::tr("browser.trace_click"), false);
+            app.set_status(orbe_ui_text::tr("browser.trace_click"), false);
             app.tree.canvas_panel = Some(m);
             return;
         }
@@ -190,9 +190,9 @@ const MAX_TRACE_POINTS: usize = 64;
 /// The card's hint as shown: the message of `hint`, with the number of shapes picked in Trace Region.
 pub(crate) fn hint_text(panel: &crate::browser::CanvasPanel) -> String {
     if panel.trace && panel.picked_both {
-        return solidcraft_ui_text::format(hint(panel), &[("count", &panel.points.len().to_string())]);
+        return orbe_ui_text::format(hint(panel), &[("count", &panel.points.len().to_string())]);
     }
-    solidcraft_ui_text::tr(hint(panel)).to_string()
+    orbe_ui_text::tr(hint(panel)).to_string()
 }
 
 /// The message id of the card's hint (and the status line) for what the user does next.
@@ -251,7 +251,7 @@ pub(crate) fn click(app: &mut SolveApp, proj: &Proj, screen: Pos2, add: bool) ->
         // Ctrl+click adds one more region (up to what `canvas.to_sketch` takes); a plain click picks
         // that one alone.
         if add && panel.picked_both && panel.points.len() >= MAX_TRACE_POINTS {
-            app.set_status(solidcraft_ui_text::format("browser.trace_limit", &[("max", &MAX_TRACE_POINTS.to_string())]), true);
+            app.set_status(orbe_ui_text::format("browser.trace_limit", &[("max", &MAX_TRACE_POINTS.to_string())]), true);
             return true;
         }
         if !add || !panel.picked_both {
@@ -347,7 +347,7 @@ fn on_image([bl, br, _, tl]: [Vec2; 4], p: Vec2) -> bool {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use solidcraft_engine::geom::prelude::*;
+    use orbe_engine::geom::prelude::*;
 
     fn canvas(h: &mut crate::scenario::Harness) -> u64 {
         let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
@@ -388,7 +388,7 @@ mod tests {
         let c = h.app.session.doc.canvases[0].clone();
         let (vals, _) = h.app.session.doc.param_values();
         let plane = h.app.session.doc.canvas_plane(&vals, &c, &h.app.session.model.state()).unwrap();
-        let screen = |x: f64, y: f64| proj.to_screen(plane.to_world(solidcore_record::Vec2::new(x, y))).expect("on screen");
+        let screen = |x: f64, y: f64| proj.to_screen(plane.to_world(orbecore_record::Vec2::new(x, y))).expect("on screen");
         let points = |h: &crate::scenario::Harness| h.app.tree.canvas_panel.as_ref().unwrap().points.clone();
         let (a, b, d) = ((c.center.x - 20.0, c.center.y), (c.center.x + 20.0, c.center.y), (c.center.x, c.center.y + 10.0));
         assert!(super::click(&mut h.app, &proj, screen(a.0, a.1), false));
@@ -476,15 +476,15 @@ mod tests {
         let c = h.app.session.doc.canvases[0].clone();
         let (vals, _) = h.app.session.doc.param_values();
         let plane = h.app.session.doc.canvas_plane(&vals, &c, &h.app.session.model.state()).unwrap();
-        let screen = |x: f64, y: f64| proj.to_screen(plane.to_world(solidcore_record::Vec2::new(x, y))).expect("on screen");
+        let screen = |x: f64, y: f64| proj.to_screen(plane.to_world(orbecore_record::Vec2::new(x, y))).expect("on screen");
         let status = |h: &crate::scenario::Harness| h.app.status.as_ref().map(|s| s.0.clone()).unwrap_or_default();
         assert!(super::click(&mut h.app, &proj, screen(c.center.x - 15.0, c.center.y - 5.0), false));
         assert_eq!(super::hint(h.app.tree.canvas_panel.as_ref().unwrap()), "browser.straighten_click_b");
-        assert_eq!(status(&h), crate::i18n::tr_diagnostic(solidcraft_ui_text::tr("browser.straighten_click_b")));
+        assert_eq!(status(&h), crate::i18n::tr_diagnostic(orbe_ui_text::tr("browser.straighten_click_b")));
         assert!(super::click(&mut h.app, &proj, screen(c.center.x + 15.0, c.center.y + 5.0), false));
         // With both points picked, the card and the status line ask for the direction, not Point A.
         assert_eq!(super::hint(h.app.tree.canvas_panel.as_ref().unwrap()), "browser.straighten_choose");
-        assert_eq!(status(&h), crate::i18n::tr_diagnostic(solidcraft_ui_text::tr("browser.straighten_choose")));
+        assert_eq!(status(&h), crate::i18n::tr_diagnostic(orbe_ui_text::tr("browser.straighten_choose")));
         let picked = h.app.tree.canvas_panel.clone().unwrap();
         let rise = (picked.b[1] - picked.a[1]).atan2(picked.b[0] - picked.a[0]).to_degrees();
         assert!((rise - 18.43).abs() < 1.0, "{picked:?}");
@@ -527,8 +527,8 @@ mod tests {
         let plane = h.app.session.doc.canvas_plane(&vals, &c, &h.app.session.model.state()).unwrap();
         let ax = c.center.x - 20.0;
         let bx = c.center.x + 20.0;
-        let sa = proj.to_screen(plane.to_world(solidcore_record::Vec2::new(ax, c.center.y))).expect("point A on screen");
-        let sb = proj.to_screen(plane.to_world(solidcore_record::Vec2::new(bx, c.center.y))).expect("point B on screen");
+        let sa = proj.to_screen(plane.to_world(orbecore_record::Vec2::new(ax, c.center.y))).expect("point A on screen");
+        let sb = proj.to_screen(plane.to_world(orbecore_record::Vec2::new(bx, c.center.y))).expect("point B on screen");
         assert!(super::click(&mut h.app, &proj, sa, false), "first click sets A");
         let panel = h.app.tree.canvas_panel.as_ref().unwrap();
         assert_eq!(panel.next, 1);
@@ -538,7 +538,7 @@ mod tests {
         assert_eq!(panel.next, 0);
         assert!((panel.b[0] - bx).abs() < 0.5, "{:?}", panel.b);
         let before = panel.a;
-        let miss = plane.to_world(solidcore_record::Vec2::new(c.center.x + 500.0, c.center.y));
+        let miss = plane.to_world(orbecore_record::Vec2::new(c.center.x + 500.0, c.center.y));
         if let Some(sm) = proj.to_screen(miss) {
             assert!(!super::click(&mut h.app, &proj, sm, false));
             assert_eq!(h.app.tree.canvas_panel.as_ref().unwrap().a, before);

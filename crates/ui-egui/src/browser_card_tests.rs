@@ -518,9 +518,9 @@ fn compact_browser_holding_the_history_fills_the_window_height() {
 
 #[test]
 fn selected_row_paints_tab_soft_fill_and_accent_text_in_both_layouts() {
-    let previous = solidcraft_theme::is_dark();
+    let previous = orbe_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        orbe_theme::set_dark(dark);
         for mode in [LayoutMode::Floating, LayoutMode::Docked] {
             for tab in ["MODEL", "SKETCH", "SURFACE", "MESH", "FORM", "SHEET METAL", "RENDER"] {
                 let ctx = crate::fonts::test_context();
@@ -544,7 +544,7 @@ fn selected_row_paints_tab_soft_fill_and_accent_text_in_both_layouts() {
             }
         }
     }
-    solidcraft_theme::set_dark(previous);
+    orbe_theme::set_dark(previous);
 }
 
 #[test]
@@ -641,7 +641,7 @@ fn a_second_click_on_a_document_settings_entry_closes_its_window() {
 }
 
 fn set_browser_collapsed(h: &mut Harness, collapsed: bool) {
-    use solidcraft_engine::panels::{InstanceId, LayoutAction, Mutation};
+    use orbe_engine::panels::{InstanceId, LayoutAction, Mutation};
     let layout = h.app.panel_runtime().unwrap().layout().layout();
     let section = layout.containing(&InstanceId::new("browser").unwrap()).unwrap().id.clone();
     h.app.dispatch_panel_layout(LayoutAction::Apply { expected_revision: None, mutations: vec![Mutation::Collapse { section, collapsed }] }).unwrap();
@@ -702,10 +702,10 @@ fn a_long_body_name_stays_inside_the_card_and_ends_in_an_ellipsis() {
 /// #6907: a mesh body's row has its own icon and tooltip, so it can be told from a solid one.
 #[test]
 fn mesh_and_solid_body_rows_have_different_icons_and_tooltips() {
-    use solidcore_record::Vec3;
-    use solidcraft_engine::doc::{Document, FeatureKind, MeshData};
-    let solid = solidcraft_engine::kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.)).unwrap();
-    let mesh = solid.mesh(&solidcraft_engine::kernel::MeshTolerance::chord(0.01)).unwrap();
+    use orbecore_record::Vec3;
+    use orbe_engine::doc::{Document, FeatureKind, MeshData};
+    let solid = orbe_engine::kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.)).unwrap();
+    let mesh = solid.mesh(&orbe_engine::kernel::MeshTolerance::chord(0.01)).unwrap();
     let mut doc = Document::default();
     doc.add_feature(
         FeatureKind::MeshImport {
@@ -722,15 +722,15 @@ fn mesh_and_solid_body_rows_have_different_icons_and_tooltips() {
     )
     .unwrap();
     let mut h = Harness::new();
-    h.app.session = solidcraft_engine::Session::new(doc);
+    h.app.session = orbe_engine::Session::new(doc);
     h.app.run("solid.box", json!({"length":10,"width":10,"height":10,"corner":[20,0,0],"operation":"new_body","body_name":"Solid"})).unwrap();
     h.settle();
     let rows = entries(&h.app, 0, "bodies");
     let row = |name: &str| rows.iter().find(|e| e.key == name).unwrap_or_else(|| panic!("no {name} row in {:?}", body_rows(&h.app)));
     assert_eq!((row("Mesh").icon, row("Mesh").tip), ("mesh_body", Some("ui.body_kind_mesh")));
     assert_eq!((row("Solid").icon, row("Solid").tip), ("body", Some("ui.body_kind_solid")));
-    assert_eq!(solidcraft_ui_text::tr("ui.body_kind_mesh"), "Mesh body");
-    assert_eq!(solidcraft_ui_text::tr("ui.body_kind_solid"), "Solid body");
+    assert_eq!(orbe_ui_text::tr("ui.body_kind_mesh"), "Mesh body");
+    assert_eq!(orbe_ui_text::tr("ui.body_kind_solid"), "Solid body");
     // Its own drawing in the mesh colours, not the solid body's grey cube.
     let icon = crate::icon_svg::resolve("mesh_body");
     assert!(!icon.placeholder);
@@ -1042,7 +1042,7 @@ fn the_top_row_follows_the_file_name_like_the_tab() {
     h.settle();
     assert!(handle_at("row:Plate").is_some(), "an unsaved design shows its own name");
     // The file was saved as one name and renamed on disk: the document itself is unchanged.
-    h.app.session.path = Some("parts/Plate rev C.solidcraft".into());
+    h.app.session.path = Some("parts/Plate rev C.orbe".into());
     h.settle();
     assert!(handle_at("row:Plate rev C").is_some(), "the top row shows the file's name");
     assert!(handle_at("row:Plate").is_none(), "not the name stored in the design");
@@ -1053,7 +1053,7 @@ fn the_top_row_follows_the_file_name_like_the_tab() {
     assert_eq!(crate::documents::tabs_info(&h.app)[0].0, "Lid");
     // With the preference off, a saved design's tab and top row show its own name, as before.
     h.app.session.mark_saved();
-    h.app.session.path = Some("parts/Plate rev D.solidcraft".into());
+    h.app.session.path = Some("parts/Plate rev D.orbe".into());
     h.app.preferences.names_from_file = false;
     h.settle();
     assert!(handle_at("row:Lid").is_some(), "the design's own name, not the file's");
@@ -1598,7 +1598,7 @@ fn body_reveal_waits_through_rollback_until_its_creator_is_presented_again() {
 /// tests can switch during an input frame without rebuilding or rendering B first.
 fn matching_semantic_tab(h: &mut Harness) -> (usize, String, usize) {
     let original = h.app.docs.active;
-    let incoming = solidcraft_engine::Session::new((*h.app.session.doc).clone());
+    let incoming = orbe_engine::Session::new((*h.app.session.doc).clone());
     let original_session = h.app.session.uid;
     crate::documents::open_tab(&mut h.app, incoming).unwrap();
     assert_ne!(h.app.session.uid, original_session);
@@ -1933,7 +1933,7 @@ fn semantic_entrypoints_reject_replaced_sessions_even_without_a_documents_hook()
     let mut h = Harness::new();
     three_bodies(&mut h);
     h.app.run("browser.group", json!({"component":0,"folder":"bodies","name":"Destination"})).unwrap();
-    let incoming = solidcraft_engine::Session::new((*h.app.session.doc).clone());
+    let incoming = orbe_engine::Session::new((*h.app.session.doc).clone());
     let document = incoming.doc.to_json();
     let undo = incoming.undo.len();
     let owners = [ContentOwner::BROWSER];
@@ -2132,7 +2132,7 @@ fn closing_a_document_destroys_its_parked_reveals_and_clears_stale_view_pick() {
         crate::documents::close(&mut h.app, original, true);
         assert_eq!(h.app.docs.count(), 1);
         assert_no_pending_reveals(&h);
-        let replacement = solidcraft_engine::Session::new((*h.app.session.doc).clone());
+        let replacement = orbe_engine::Session::new((*h.app.session.doc).clone());
         crate::documents::open_tab(&mut h.app, replacement).unwrap();
         assert_no_pending_reveals(&h);
         for _ in 0..3 {
@@ -2147,7 +2147,7 @@ fn last_close_blank_adoption_and_direct_replacement_discard_outgoing_reveal_requ
     for replacement in ["last-close", "blank-adopt", "direct"] {
         let mut h = Harness::new();
         three_bodies(&mut h);
-        let incoming = solidcraft_engine::Session::new((*h.app.session.doc).clone());
+        let incoming = orbe_engine::Session::new((*h.app.session.doc).clone());
         queue_all_document_reveals(&mut h);
         match replacement {
             "last-close" => {
@@ -2158,7 +2158,7 @@ fn last_close_blank_adoption_and_direct_replacement_discard_outgoing_reveal_requ
                 assert_no_pending_reveals(&h);
             }
             "blank-adopt" => {
-                h.app.session.replace_design(solidcraft_engine::Session::default());
+                h.app.session.replace_design(orbe_engine::Session::default());
                 crate::documents::adopt(&mut h.app, incoming);
                 assert_no_pending_reveals(&h);
             }
@@ -2177,12 +2177,12 @@ fn unpresented_app_requests_have_provenance_before_a_direct_session_replacement(
     let mut h = Harness::new();
     three_bodies(&mut h);
     let document = (*h.app.session.doc).clone();
-    *h.app = crate::SolveApp::new(solidcraft_engine::Session::new(document.clone()), crate::Services::default());
+    *h.app = crate::SolveApp::new(orbe_engine::Session::new(document.clone()), crate::Services::default());
     // Existing callers can set the public request fields before the first UI frame.
     h.app.tree.reveal = Some("Three".into());
     h.app.tree.timeline_reveal = Some(document.features[2].id);
     h.app.tree.view_pick = Some(document.features[2].id);
-    h.app.session.replace_design(solidcraft_engine::Session::new(document));
+    h.app.session.replace_design(orbe_engine::Session::new(document));
     semantic_frame(&mut h, &[ContentOwner::HISTORY], Vec::new(), egui::Modifiers::NONE);
     assert_no_pending_reveals(&h);
 }
@@ -2273,8 +2273,8 @@ fn a_linked_components_row_shows_the_state_of_its_file() {
     let mut h = Harness::new();
     h.frames(2);
     assert!(!h.app.tree.links.busy(), "nothing is asked without a link");
-    let part = h.dir.join("part.solidcraft");
-    let mut source = solidcraft_engine::Session::default();
+    let part = h.dir.join("part.orbe");
+    let mut source = orbe_engine::Session::default();
     source.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
     source.execute("file.save", &json!({"path": part})).unwrap();
     let component = h.app.run("component.insert_design", json!({"path": part})).unwrap()["component"].as_u64().unwrap();
@@ -2286,7 +2286,7 @@ fn a_linked_components_row_shows_the_state_of_its_file() {
 
     let link = h.app.tree.links.get(component).expect("the link's badge").clone();
     assert_eq!((link.state, link.note), (LinkState::Linked, None));
-    assert!(link.tooltip().contains("part.solidcraft"), "{}", link.tooltip());
+    assert!(link.tooltip().contains("part.orbe"), "{}", link.tooltip());
     assert_eq!(link.icon_badge().glyph, "link");
     h.frames(5);
     assert!(!h.app.tree.links.busy(), "the files are not read again every frame");
@@ -2306,7 +2306,7 @@ fn a_linked_components_row_shows_the_state_of_its_file() {
     assert_eq!(missing.icon_badge().glyph, "link_broken", "a file that is not there breaks the chain");
 
     // A file that was not looked at may be fine: an outlined badge, and the note says why.
-    let not_allowed = json!({"component": 7, "file": "//server/share/a.solidcraft", "found": null, "host": "server", "reason": "not allowed"});
+    let not_allowed = json!({"component": 7, "file": "//server/share/a.orbe", "found": null, "host": "server", "reason": "not allowed"});
     let (id, network) = crate::browser_links::badge_of(&not_allowed).unwrap();
     assert_eq!((id, network.state, network.note), (7, LinkState::Unchecked, Some("ui.link_not_checked_network")));
     let device = json!({"component": 8, "file": "CON", "found": null, "reason": "names a device, not a file"});
@@ -2351,15 +2351,15 @@ fn a_changed_kicad_boards_link_gets_the_changed_badge() {
 #[test]
 fn a_saved_designs_linked_component_shows_its_badge() {
     let mut h = Harness::new();
-    let part = h.dir.join("part.solidcraft");
-    let mut source = solidcraft_engine::Session::default();
+    let part = h.dir.join("part.orbe");
+    let mut source = orbe_engine::Session::default();
     source.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
     source.execute("file.save", &json!({"path": part})).unwrap();
     let component = h.app.run("component.insert_design", json!({"path": part})).unwrap()["component"].as_u64().unwrap();
-    let host = h.dir.join("host.solidcraft");
+    let host = h.dir.join("host.orbe");
     h.app.run("file.save", json!({"path": host})).unwrap();
     h.app.run("doc.open", json!({"path": host})).unwrap();
-    assert_eq!(h.app.session.design().links[&component].path, "part.solidcraft", "the file keeps the link relative");
+    assert_eq!(h.app.session.design().links[&component].path, "part.orbe", "the file keeps the link relative");
 
     link_answer(&mut h);
     let link = h.app.tree.links.get(component).expect("the link's badge");

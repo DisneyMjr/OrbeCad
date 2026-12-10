@@ -8,23 +8,23 @@
 //! face's surface; a sketch curve is one patch per segment swept along the direction (a line a
 //! plane strip, an arc swept square to its sketch a cylinder strip, any other segment its exact
 //! rational Bézier extruded), an open curve's ends continued by lines past the body. SMLib cuts
-//! the faces where the patches meet them ([`solidcraft_smlib::Brep::split_faces`]), its own
+//! the faces where the patches meet them ([`orbe_smlib::Brep::split_faces`]), its own
 //! intersection curves trimmed to each face, and slices a body with one patch
-//! ([`solidcraft_smlib::Brep::split_body`]); the history is SMLib's own.
+//! ([`orbe_smlib::Brep::split_body`]); the history is SMLib's own.
 //!
 //! Which side of a tool a point is on is its offset along the normal of the nearest patch
 //! ([`ToolSide`]): each patch's surface is prepared once (its projection grid kept), never per
 //! point. Every patch's normal points to the tool's positive side: a plane's normal, a face's
 //! outward side, the left of a sketch curve (inside a closed one, counter-clockwise).
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::TAU;
 
-use solidcore_record::brep::{self, Frame, Surface};
-use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::Aabb3;
-use solidcraft_geom::brep::eval::{CurveEval, SurfaceEval};
-use solidcraft_geom::tess::uv::Starts;
+use orbecore_record::brep::{self, Frame, Surface};
+use orbecore_record::{Plane, Seg2, Vec2, Vec3};
+use orbe_geom::Aabb3;
+use orbe_geom::brep::eval::{CurveEval, SurfaceEval};
+use orbe_geom::tess::uv::Starts;
 
 use crate::body::Body;
 use crate::history::{EdgeOrigin, FaceOrigin, History};
@@ -411,7 +411,7 @@ pub fn split_piece_sides(split: &Body, faces: &[usize], tool: &SplitTool) -> Res
         SplitTool::Face { .. } => vec![(FieldKind::Face, true)],
         SplitTool::Curves { curves, .. } => curves
             .iter()
-            .map(|c| if chain_closed(c) { (FieldKind::Loop, solidcore_record::Loop2 { segs: c.clone() }.is_ccw()) } else { (FieldKind::Curve, true) })
+            .map(|c| if chain_closed(c) { (FieldKind::Loop, orbecore_record::Loop2 { segs: c.clone() }.is_ccw()) } else { (FieldKind::Curve, true) })
             .collect(),
     };
     if kinds.len() != fields.len() {
@@ -508,21 +508,21 @@ pub(crate) fn regions(split: &Body, tool: &SplitTool) -> Result<(Vec<usize>, usi
 }
 
 /// SMLib's surfaces of the tool's patches, in the tool's order, each reaching past `reach`.
-fn smlib_tools(groups: &[Vec<Patch>], reach: &Aabb3) -> Result<Vec<solidcraft_smlib::ssi::Surface>> {
+fn smlib_tools(groups: &[Vec<Patch>], reach: &Aabb3) -> Result<Vec<orbe_smlib::ssi::Surface>> {
     let mut out = Vec::new();
     for p in groups.iter().flatten() {
         let b = p.bounded(reach)?;
         if b.domain.iter().any(|r| !(r[0] < r[1])) {
             continue;
         }
-        out.push(solidcraft_smlib::ssi::Surface::from_record(&b.surface, b.domain).map_err(|e| failed("split tool", e))?);
+        out.push(orbe_smlib::ssi::Surface::from_record(&b.surface, b.domain).map_err(|e| failed("split tool", e))?);
     }
     Ok(out)
 }
 
 /// A result checked by SMLib and brought back with its history over `[body]`.
-pub(crate) fn brought_back(name: &str, body: &Body, ob: &solidcraft_smlib::history::Order, r: &solidcraft_smlib::Brep) -> Result<(Body, History)> {
-    let check = r.check(solidcraft_smlib::CheckLevel::All).map_err(|e| failed(name, e))?;
+pub(crate) fn brought_back(name: &str, body: &Body, ob: &orbe_smlib::history::Order, r: &orbe_smlib::Brep) -> Result<(Body, History)> {
+    let check = r.check(orbe_smlib::CheckLevel::All).map_err(|e| failed(name, e))?;
     if !check.is_valid() {
         return Err(failed(name, format!("SMLib's check refuses the result: {check}")));
     }
@@ -534,7 +534,7 @@ pub(crate) fn brought_back(name: &str, body: &Body, ob: &solidcraft_smlib::histo
 }
 
 /// `body` in SMLib, tagged as operand 0, with its record's order.
-pub(crate) fn tagged(name: &str, body: &Body) -> Result<(solidcraft_smlib::Brep, solidcraft_smlib::history::Order)> {
+pub(crate) fn tagged(name: &str, body: &Body) -> Result<(orbe_smlib::Brep, orbe_smlib::history::Order)> {
     let (sb, ob) = crate::native::smlib_body_ordered(body)?;
     let ob = ob.ok_or_else(|| failed(name, "SMLib numbers the body's faces unlike its record"))?;
     Ok((sb.tagged(0).map_err(|e| failed(name, e))?, ob))
@@ -550,7 +550,7 @@ pub fn split_faces(body: &Body, faces: &[usize], tool: &SplitTool) -> Result<Bod
 
 /// Like [`split_faces`], with the body face each face of the result came from (in face order).
 pub fn split_faces_with_map(body: &Body, faces: &[usize], tool: &SplitTool) -> Result<(Body, Vec<usize>)> {
-    let _span = solidcraft_profile::span("kernel", "split_faces_with_map");
+    let _span = orbe_profile::span("kernel", "split_faces_with_map");
     let (b, map, made) = split(body, faces, tool)?;
     if let Some((missed, _)) = faces.iter().zip(&made).find(|(_, m)| **m == 0) {
         return Err(invalid(format!("the tool does not cross face {missed}")));
@@ -590,10 +590,10 @@ fn split(body: &Body, faces: &[usize], tool: &SplitTool) -> Result<(Body, Vec<us
             .map(|f| if ob.faces.is_empty() { Some(*f) } else { ob.faces.iter().position(|c| c == f) })
             .collect::<Option<_>>()
             .ok_or_else(|| failed(NAME, "a listed face is not in SMLib's body"))?;
-        let refs: Vec<&solidcraft_smlib::ssi::Surface> = tools.iter().collect();
+        let refs: Vec<&orbe_smlib::ssi::Surface> = tools.iter().collect();
         let (r, made) = sb
             .split_faces(&at, &refs)
-            .map_err(|e| if matches!(e, solidcraft_smlib::Error::ToolStopsShort) { stops_short(tool) } else { failed(NAME, e) })?
+            .map_err(|e| if matches!(e, orbe_smlib::Error::ToolStopsShort) { stops_short(tool) } else { failed(NAME, e) })?
             .ok_or_else(missed)?;
         let (out, h) = brought_back(NAME, body, &ob, &r)?;
         let map = h
@@ -652,7 +652,7 @@ fn new_lines(split: &Body, h: &History) -> Result<Vec<Vec<Vec3>>> {
 /// that ends inside the body leaves no part that is a closed solid. Each part's history is over
 /// `[body]`: its faces the body's (or pieces of them), the section new.
 pub fn split_body(body: &Body, tool: &SplitTool) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "split_body");
+    let _span = orbe_profile::span("kernel", "split_body");
     body.require_brep(SPLIT_BODY)?;
     let SplitTool::Face { body: sheet, face } = tool else { return split_by(body, tool) };
     let smooth = smooth_sheet(sheet, *face)?;
@@ -690,7 +690,7 @@ pub fn split_body(body: &Body, tool: &SplitTool) -> Result<Vec<Body>> {
 /// picks in separate pieces are refused. Faces that do not cut the body into closed solids (they
 /// end inside it, or miss it) are refused, so the body never comes back with a slit. Each part's history is over `[body]`.
 pub fn split_body_by_faces(body: &Body, sheet: &Body, face: usize, faces: &[usize]) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "split_body_by_faces");
+    let _span = orbe_profile::span("kernel", "split_body_by_faces");
     body.require_brep(SPLIT_BODY)?;
     sheet.require_brep("a split tool")?;
     let mut picked: Vec<usize> = faces.iter().copied().chain([face]).collect();
@@ -712,7 +712,7 @@ pub fn split_body_by_faces(body: &Body, sheet: &Body, face: usize, faces: &[usiz
 /// it): one of several surface bodies may cross only some of the pieces the others leave, and
 /// the body never comes back with a slit. Each part's history is over `[body]`.
 pub fn split_body_by_sheet_where_it_cuts(body: &Body, sheet: &Body, face: usize) -> Result<Option<Vec<Body>>> {
-    let _span = solidcraft_profile::span("kernel", "split_body_by_sheet_where_it_cuts");
+    let _span = orbe_profile::span("kernel", "split_body_by_sheet_where_it_cuts");
     body.require_brep(SPLIT_BODY)?;
     sheet.require_brep("a split tool")?;
     if !sheet.is_surface() {
@@ -763,7 +763,7 @@ fn split_by(body: &Body, tool: &SplitTool) -> Result<Vec<Body>> {
 /// The decision is the exact on-face test, made on the split itself: `Some(pieces)` when the
 /// profile's section lies wholly on the face (no kept piece has its own end cap at `far`, the
 /// section is not empty, and every edge of it lies on the face's surface and inside its trim,
-/// [`solidcore_ops::cap::edges_lie_on_face`]); those pieces are the result (empty: no piece
+/// [`orbecore_ops::cap::edges_lie_on_face`]); those pieces are the result (empty: no piece
 /// starts at `start`). `None` when it does not, and the caller builds the body trim instead. It
 /// is not a failed attempt: one split is built, once, and answers both.
 ///
@@ -777,7 +777,7 @@ pub fn face_split_if_on_face(tool: &Body, target: &Body, face: usize, near: Vec3
     let travel = if far > start { n } else { n * -1.0 };
     for part in split_at_facing_side(tool, target, face, near, travel)? {
         let own = part.record().tolerance;
-        let cut = solidcore_ops::cap::PrismCut {
+        let cut = orbecore_ops::cap::PrismCut {
             origin: a3(plane.origin),
             normal: a3(n),
             start,
@@ -787,16 +787,16 @@ pub fn face_split_if_on_face(tool: &Body, target: &Body, face: usize, near: Vec3
         };
         let planar: Vec<_> = (0..part.face_count())
             .filter_map(|i| part.planar_face(i))
-            .map(|p| solidcore_ops::cap::PlanarFace { origin: a3(p.origin), normal: a3(p.normal()) })
+            .map(|p| orbecore_ops::cap::PlanarFace { origin: a3(p.origin), normal: a3(p.normal()) })
             .collect();
         let part_form = part.ops_body().ok_or_else(|| invalid("a piece of the prism is not a solid body"))?;
         let (ops_part, part_order) = &*part_form;
-        match solidcore_ops::cap::prism_part(ops_target, order, face, ops_part, part_order, &planar, &section_edges(&part), &cut)
+        match orbecore_ops::cap::prism_part(ops_target, order, face, ops_part, part_order, &planar, &section_edges(&part), &cut)
             .map_err(|e| KernelError::Failed(format!("split prism: {e}")))?
         {
-            solidcore_ops::cap::PrismPart::Dropped => {}
-            solidcore_ops::cap::PrismPart::ReachesPast => return Ok(None),
-            solidcore_ops::cap::PrismPart::Kept => out.push(part),
+            orbecore_ops::cap::PrismPart::Dropped => {}
+            orbecore_ops::cap::PrismPart::ReachesPast => return Ok(None),
+            orbecore_ops::cap::PrismPart::Kept => out.push(part),
         }
     }
     Ok(Some(out))
@@ -818,7 +818,7 @@ pub fn split_at_facing_side(tool: &Body, sheet: &Body, face: usize, near: Vec3, 
         return split_body(tool, &whole);
     };
     let b = tool.exact_bounds()?;
-    let Some(t) = solidcore_ops::facing_trough::facing_trough(a3(origin), a3(axis.vec()), radius, a3(near), a3(travel), a3(b.min), a3(b.max)) else {
+    let Some(t) = orbecore_ops::facing_trough::facing_trough(a3(origin), a3(axis.vec()), radius, a3(near), a3(travel), a3(b.min), a3(b.max)) else {
         return split_body(tool, &whole);
     };
     let v3 = |[x, y, z]: [f64; 3]| Vec3::new(x, y, z);
@@ -841,13 +841,13 @@ pub fn split_at_facing_side(tool: &Body, sheet: &Body, face: usize, near: Vec3, 
 
 /// Whether `body` has a planar face square to `plane`'s normal at `height` along it (a prism's
 /// cap there), by the body's own tolerance never over a quarter of `span`
-/// ([`solidcore_ops::cap::is_square_plane_at_height`]).
+/// ([`orbecore_ops::cap::is_square_plane_at_height`]).
 pub fn has_cap_at(body: &Body, plane: &Plane, height: f64, span: f64) -> bool {
     let tol = body.record().tolerance.min(0.25 * span.abs());
     let n = a3(plane.normal());
     (0..body.face_count())
         .filter_map(|i| body.planar_face(i))
-        .any(|p| solidcore_ops::cap::is_square_plane_at_height(a3(p.origin), a3(p.normal()), a3(plane.origin), n, height, tol))
+        .any(|p| orbecore_ops::cap::is_square_plane_at_height(a3(p.origin), a3(p.normal()), a3(plane.origin), n, height, tol))
 }
 
 /// The record edges of the section a split made (the faces with no origin in the body it
@@ -878,7 +878,7 @@ const SPLIT_BODY: &str = "split body";
 fn sliced(
     body: &Body,
     flip: bool,
-    cut: impl FnOnce(&solidcraft_smlib::Brep) -> solidcraft_smlib::Result<Option<(solidcraft_smlib::Brep, solidcraft_smlib::Brep)>>,
+    cut: impl FnOnce(&orbe_smlib::Brep) -> orbe_smlib::Result<Option<(orbe_smlib::Brep, orbe_smlib::Brep)>>,
 ) -> Result<Vec<Body>> {
     let counts = record::counts(&[body]);
     let whole = || crate::boolean_record::operand(body, 0, &counts);
@@ -978,7 +978,7 @@ fn whole_sheet(sheet: &Body, face: usize) -> Result<Vec<usize>> {
 
 /// `body` cut in two by the faces `faces` of the surface body `sheet` as they are (a smooth sheet
 /// of several faces, or a whole one, bounded where they end), its sides those of `sheet`'s face
-/// `face`: SMLib's slice by the sheet ([`solidcraft_smlib::Brep::split_body_by_sheet`]). A sheet that does not
+/// `face`: SMLib's slice by the sheet ([`orbe_smlib::Brep::split_body_by_sheet`]). A sheet that does not
 /// cross the body cuts nothing.
 fn split_by_sheet(body: &Body, sheet: &Body, face: usize, faces: &[usize]) -> Result<Vec<Body>> {
     let picked: Vec<(usize, bool)> = faces.iter().map(|f| (*f, false)).collect();
@@ -1484,7 +1484,7 @@ mod tests {
     /// (both forward and reversed outlines must cut the same 4 mm recess instead of filling it).
     #[test]
     fn offset_face_keeps_split_pocket_regardless_of_spline_outline_direction() {
-        use solidcore_record::{Loop2, Region2};
+        use orbecore_record::{Loop2, Region2};
         use std::f64::consts::TAU;
 
         // Unit checks for `on_split_line` across joined/merged recorded split lines.

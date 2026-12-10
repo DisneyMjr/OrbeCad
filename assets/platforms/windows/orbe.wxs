@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  OrbeCad MSI (WiX Toolset v5, plus the UI and Util extensions). Built by package.ps1:
+
+    wix build orbe.wxs -arch x64 -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext
+      -culture en-US -loc orbe.en-us.wxl -d Version=1.2.3 -d DisplayVersion=1.2.3-rc.1
+      -d BinDir=... -d IconPath=... -o out.msi
+
+  Per-machine install with a setup wizard: Welcome, install folder (Program Files\OrbeCad by
+  default; an update keeps the installed folder and skips this page), Ready, progress, and a Finish page with a ticked "Launch
+  OrbeCad" box. Installs a Start Menu shortcut, orbe-cli (and adds its folder to the system PATH), the licence files (including
+  THIRD-PARTY-LICENSES.txt), makes OrbeCad the owner of `.sc` (and of the older `.orbe`), and offers it under
+  "Open with" for STEP, IGES, 3MF and STL. `msiexec /qn` installs silently.
+  Adapted from PhotoCraft's (storytold/photocraft, Apache-2.0; see ATTRIBUTION.md).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!-- Never change the UpgradeCode: it is what lets a new MSI replace every earlier install,
+       including those from before the product was renamed (docs/compatibility.md). -->
+  <Package
+      Name="OrbeCad"
+      Manufacturer="OrbeCad contributors"
+      Version="$(var.Version)"
+      UpgradeCode="6A145FD6-D285-428D-AE84-A69570CDF4DB"
+      Scope="perMachine"
+      Compressed="yes"
+      Language="1033">
+    <SummaryInformation Description="OrbeCad parametric 3D CAD" Manufacturer="OrbeCad contributors" />
+    <!-- Same-version upgrades let successive pre-releases of one X.Y.Z replace each other.
+         The new version is installed first and the old one removed afterwards
+         (afterInstallExecute), so orbe.exe and the Start menu shortcut stay at their path
+         through an update: removing them first made Windows drop a Start menu or taskbar pin on
+         every update (#9366). This relies on the component rules: a component keeps its GUID and
+         its files keep their names and folder; a file that moves or is renamed gets a new
+         component. The Start menu shortcut is part of the OrbecadApp component and is not
+         advertised, so removing the old product leaves it in place (see StartMenuShortcut for the
+         one upgrade path that still loses it). -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallExecute"
+        DowngradeErrorMessage="A newer version of OrbeCad is already installed." />
+    <!-- With the old files still in place during the install, the default rules ("o": replace
+         only an older file version) would keep the old orbe.exe of a pre-release or nightly
+         of the same X.Y.Z, whose file version is the same. "a" replaces every file; all of them
+         are OrbeCad's own. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+    <!-- Never restart the computer at the end of an install or update, whoever starts it: the
+         in-app updater of an older OrbeCad runs `msiexec /passive` without REBOOT, and Windows
+         then restarted the PC by itself when a file was in use (#18774). A file that is in use is
+         replaced at the next restart instead. -->
+    <Property Id="REBOOT" Value="ReallySuppress" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- This MSI icon is only for Programs and Features. A shortcut must use the installed
+         executable's embedded icon instead: Windows caches an MSI Icon-table image under the
+         ProductCode, then removes that old path on upgrade (#9366). -->
+    <Icon Id="OrbecadIcon.exe" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="OrbecadIcon.exe" />
+    <Property Id="ARPURLINFOABOUT" Value="https://docs.orbe.io/" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/bherbruck/orbe/releases" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/bherbruck/orbe/issues" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="OrbeCad" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <!-- An upgrade installs where the user put the previous version (written by OrbecadApp). -->
+    <!-- A pre-rename install recorded a different key, which isn't read: its upgrade (same
+         UpgradeCode) removes the old folder and installs into Program Files\OrbeCad
+         (docs/compatibility.md). -->
+    <Property Id="INSTALLFOLDER">
+      <RegistrySearch Id="PreviousInstallFolder" Root="HKLM" Key="Software\OrbeCad" Name="InstallDir" Type="raw" />
+    </Property>
+
+    <Feature Id="Main" Title="OrbeCad" Level="1">
+      <ComponentGroupRef Id="OrbecadFiles" />
+    </Feature>
+
+    <!-- WixUI_InstallDir without its licence page (MIT OR Apache-2.0: nothing to accept). -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2" Condition="NOT Installed" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" />
+      <!-- An update keeps the folder of the installed version: the components keep their GUIDs
+           (see MajorUpgrade), so they must not move to another folder. -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="3" Condition="NOT Installed AND WIX_UPGRADE_DETECTED" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="3" Condition="NOT Installed AND WIX_UPGRADE_DETECTED" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchOrbecad"
+          Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+
+    <Property Id="OrbecadVersion" Value="$(var.DisplayVersion)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="OrbeCad $(var.DisplayVersion) is installed. You can start it any time from the Start menu." />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch OrbeCad" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#OrbecadExe]" />
+    <!-- Runs in the wizard's own (unelevated) process, so the app starts as the user. -->
+    <CustomAction Id="LaunchOrbecad" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="OrbecadFiles" Directory="INSTALLFOLDER">
+      <!-- A new GUID with the rename: the key file changed name. The UpgradeCode above is
+           unchanged, so this MSI major-upgrades a pre-rename install. -->
+      <Component Id="OrbecadApp" Guid="A379D509-D776-4B34-A3A4-71FBF5724971">
+        <File Id="OrbecadExe" Source="$(var.BinDir)\orbe.exe" KeyPath="yes">
+          <!-- The shortcut is "OrbeCad.lnk" again. Releases 0.30.1 and earlier advertised their
+               shortcut, and an advertised shortcut is removed with its feature, by file name: when
+               the old product is removed after this one is installed (afterInstallExecute), its
+               ShortcutRemove deletes "OrbeCad.lnk" and nothing recreates it. So upgrading
+               straight from 0.30.1 or older can leave no Start menu entry until the user reinstalls
+               or repairs. We accept that: those releases are many versions old. Later releases
+               write a non-advertised shortcut of this name, which the old removal does not touch,
+               and an update keeps it in place. 0.42 shipped it as "OrbeCad CAD"; the RemoveFile
+               below deletes that leftover so an install or upgrade does not leave two entries. -->
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="OrbeCad"
+              Description="OrbeCad parametric 3D CAD" WorkingDirectory="INSTALLFOLDER" Advertise="no" />
+        </File>
+        <RemoveFile Id="RemoveStartMenuShortcutCad" Directory="ProgramMenuFolder" Name="OrbeCad CAD.lnk" On="both" />
+
+        <!-- .sc: OrbeCad's own format; OrbeCad is its default app. -->
+        <ProgId Id="Orbecad.Design" Description="OrbeCad Design" Icon="OrbecadExe" IconIndex="0">
+          <Extension Id="sc" ContentType="application/x-orbe">
+            <Verb Id="open" Command="Open" TargetFile="OrbecadExe" Argument="&quot;%1&quot;" />
+          </Extension>
+        </ProgId>
+        <!-- Compatibility shim (docs/compatibility.md): designs saved as .orbe (before .sc)
+             open as the same ProgId. Registered by hand: a
+             second Extension under one ProgId would write its open verb twice (WIX0091). -->
+        <RegistryValue Root="HKLM" Key="Software\Classes\.orbe" Value="Orbecad.Design" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.orbe" Name="Content Type" Value="application/x-orbe" Type="string" />
+        <!-- STEP, IGES and meshes: offered under "Open with", never forced as the default. -->
+        <ProgId Id="Orbecad.Model" Description="3D model" Icon="OrbecadExe" IconIndex="0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Orbecad.Model\shell\open\command" Value="&quot;[#OrbecadExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.step\OpenWithProgids" Name="Orbecad.Model" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.stp\OpenWithProgids" Name="Orbecad.Model" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.igs\OpenWithProgids" Name="Orbecad.Model" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.iges\OpenWithProgids" Name="Orbecad.Model" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.3mf\OpenWithProgids" Name="Orbecad.Model" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.stl\OpenWithProgids" Name="Orbecad.Model" Value="" Type="string" />
+
+        <!-- "Open with" app list and the Run dialog (Win+R "orbe"). -->
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\orbe.exe" Name="FriendlyAppName" Value="OrbeCad" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\orbe.exe\shell\open\command" Value="&quot;[#OrbecadExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\orbe.exe\SupportedTypes" Name=".sc" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\orbe.exe\SupportedTypes" Name=".orbe" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\orbe.exe\SupportedTypes" Name=".step" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\orbe.exe\SupportedTypes" Name=".stp" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\orbe.exe\SupportedTypes" Name=".igs" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\orbe.exe\SupportedTypes" Name=".iges" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\orbe.exe\SupportedTypes" Name=".3mf" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\orbe.exe\SupportedTypes" Name=".stl" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\orbe.exe" Value="[#OrbecadExe]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\OrbeCad" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" />
+      </Component>
+
+      <Component Id="OrbecadCli">
+        <File Id="OrbecadCliExe" Source="$(var.BinDir)\orbe-cli.exe" KeyPath="yes" />
+        <!-- The install folder on the system PATH, so MCP clients and shells find `orbe-cli` by name;
+             removed again on uninstall. -->
+        <Environment Id="OrbecadPath" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="yes" Permanent="no" />
+      </Component>
+      <!-- Several unversioned files: an explicit GUID (WIX0367). -->
+      <Component Id="OrbecadLicences" Guid="CDEDEE8D-4BE9-4872-A2EA-EE623A6C7E91">
+        <File Id="LicenseMit" Source="$(var.BinDir)\LICENSE-MIT" KeyPath="yes" />
+        <File Id="LicenseApache" Source="$(var.BinDir)\LICENSE-APACHE" />
+        <File Id="Notice" Source="$(var.BinDir)\NOTICE" />
+        <File Id="ThirdParty" Source="$(var.BinDir)\THIRD-PARTY-LICENSES.txt" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

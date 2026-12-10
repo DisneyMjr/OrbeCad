@@ -9,8 +9,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::Value;
-use solidcraft_doc::Document;
-use solidcraft_doc::joints::{Joint, JointKind};
+use orbe_doc::Document;
+use orbe_doc::joints::{Joint, JointKind};
 
 use super::occurrence_id;
 use crate::params::{bad, bool_};
@@ -36,7 +36,7 @@ pub(super) struct Row<'a> {
 
 /// A joint's ends as a [`Row`] gives them: its two occurrences and, for an origin on a later copy
 /// of a sub-assembly, the occurrences below the copy down to the part it was picked on
-/// ([`JointOrigin::inside`](solidcraft_doc::joints::JointOrigin::inside)), so naming that part finds it.
+/// ([`JointOrigin::inside`](orbe_doc::joints::JointOrigin::inside)), so naming that part finds it.
 pub(super) fn ends(j: &Joint) -> Vec<u64> {
     let mut ends = vec![j.a.occurrence, j.b.occurrence];
     ends.extend(j.a.inside.iter().chain(&j.b.inside).copied());

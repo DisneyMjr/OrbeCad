@@ -2,8 +2,8 @@
 //! built-in font, and the sketch says which font stood in.
 
 use crate::{Document, ModelState};
-use solidcore_record::Plane;
-use solidcraft_sketch::{LinkSource, Sketch, find_profiles};
+use orbecore_record::Plane;
+use orbe_sketch::{LinkSource, Sketch, find_profiles};
 use std::collections::BTreeMap;
 
 /// A sketch as a design saves it: one text link and no curves yet (they are rebuilt on open).

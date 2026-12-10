@@ -66,7 +66,7 @@ fn what_a_file_says_wins_over_its_name() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_boards_files_among_many_others_are_found() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-gerber-set-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-gerber-set-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     for i in 0..MAX_SET_FILES + 20 {
         std::fs::write(dir.join(format!("photo{i:03}.jpg")), "jpeg").unwrap();
@@ -83,7 +83,7 @@ fn a_boards_files_among_many_others_are_found() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn other_files_sorting_first_do_not_hide_the_board() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-gerber-set-first-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-gerber-set-first-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     for i in 0..MAX_SET_FILES + 20 {
         std::fs::write(dir.join(format!("a{i:03}.zip")), "PK").unwrap();

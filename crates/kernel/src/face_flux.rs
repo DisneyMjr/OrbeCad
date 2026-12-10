@@ -1,11 +1,11 @@
 //! The flux of a field through a face of a B-rep record, by Green's theorem over the face's
 //! pcurves: a quadrature for the sign of a shell's volume or a winding number. Moved here from
-//! SolidCraft's record evaluator (`solidcraft_geom::brep::eval`), as it was: its pieces and
-//! pcurve points are solidcore's (`solidcore_ops::pcurve`), so it belongs to the kernel adapter.
-use solidcore_record::Vec3;
-use solidcore_record::brep::Curve2;
-use solidcraft_geom::brep::eval::SurfaceEval;
-use solidcraft_geom::prelude::*;
+//! OrbeCad's record evaluator (`orbe_geom::brep::eval`), as it was: its pieces and
+//! pcurve points are orbecore's (`orbecore_ops::pcurve`), so it belongs to the kernel adapter.
+use orbecore_record::Vec3;
+use orbecore_record::brep::Curve2;
+use orbe_geom::brep::eval::SurfaceEval;
+use orbe_geom::prelude::*;
 
 /// Four-point Gauss–Legendre nodes and weights on `[−1, 1]`.
 const GAUSS4: [(f64, f64); 4] = [
@@ -42,10 +42,10 @@ pub(crate) fn face_flux(s: &SurfaceEval, v0: f64, loops: &[Vec<(&Curve2, bool)>]
         // `∫ −G u′ dt` over the pcurve, Gauss–Legendre on each piece; a use against the pcurve's
         // direction runs it backwards.
         let sign = if *forward { 1.0 } else { -1.0 };
-        for [a, b] in solidcore_ops::pcurve::flux_pieces(c)? {
+        for [a, b] in orbecore_ops::pcurve::flux_pieces(c)? {
             let (mid, half) = (0.5 * (a + b), 0.5 * (b - a));
             for (x, w) in GAUSS4 {
-                let (p, d) = solidcore_ops::pcurve::eval_d1(c, mid + half * x)?;
+                let (p, d) = orbecore_ops::pcurve::eval_d1(c, mid + half * x)?;
                 total -= sign * w * half * g(p[0], p[1])? * d[0];
             }
         }

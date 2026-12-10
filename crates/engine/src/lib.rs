@@ -1,4 +1,4 @@
-//! The SolidCraft engine.
+//! The OrbeCad engine.
 //!
 //! Every user-visible action is a command with a stable, dotted, lower-case id
 //! (`solid.extrude`, `sketch.create`, `solid.fillet`, `timeline.rollback`). Commands take JSON
@@ -67,14 +67,14 @@ pub mod usage;
 pub mod view;
 mod view_context;
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_doc::drawing::Owner;
-use solidcraft_doc::{Document, Model, ModelState};
+use orbecore_record::Vec3;
+use orbe_doc::drawing::Owner;
+use orbe_doc::{Document, Model, ModelState};
 
 pub use cmd::Addition;
 pub use cmd::CommandInfo;
@@ -103,15 +103,15 @@ pub use edit_start::EditStart;
 pub use edit_start::RefreshedSketchModel;
 pub use edit_start::SketchDomain;
 pub use edit_start::SketchFinishEvent;
-pub use solidcraft_doc as doc;
-pub use solidcraft_doc::Visibility;
-pub use solidcraft_geom as geom;
-pub use solidcraft_geom::note;
-pub use solidcraft_io as io;
-pub use solidcraft_kernel as kernel;
-pub use solidcraft_profile as profile;
-pub use solidcraft_render as render;
-pub use solidcraft_sketch as sketch;
+pub use orbe_doc as doc;
+pub use orbe_doc::Visibility;
+pub use orbe_geom as geom;
+pub use orbe_geom::note;
+pub use orbe_io as io;
+pub use orbe_kernel as kernel;
+pub use orbe_profile as profile;
+pub use orbe_render as render;
+pub use orbe_sketch as sketch;
 pub use view_context::ViewContext;
 pub use view_context::ViewDescriptor;
 
@@ -132,7 +132,7 @@ pub enum EngineError {
     #[error("{0}")]
     Other(String),
     /// A feature that failed with a kernel call's error: its error, as [`EngineError::Other`]
-    /// words it, and the call's stable code ([`solidcraft_kernel::failure`]).
+    /// words it, and the call's stable code ([`orbe_kernel::failure`]).
     #[error("{}", .0.error)]
     Feature(Box<FeatureFailure>),
     #[error("plugin: {0}")]
@@ -147,31 +147,31 @@ pub enum EngineError {
     /// A command panicked; the document was kept as it was (a bug: please report it).
     #[error("internal error in `{0}` (the design was kept as it was): {1}")]
     Internal(String, String),
-    /// The work running the command was cancelled ([`solidcraft_doc::progress::Progress::cancel`])
+    /// The work running the command was cancelled ([`orbe_doc::progress::Progress::cancel`])
     /// while it ran: nothing was applied, whatever was computed before the cancel came in.
     #[error("`{0}` was cancelled; nothing was applied")]
     Cancelled(String),
 }
 
-impl From<solidcraft_doc::DocError> for EngineError {
-    fn from(e: solidcraft_doc::DocError) -> Self {
+impl From<orbe_doc::DocError> for EngineError {
+    fn from(e: orbe_doc::DocError) -> Self {
         match e {
-            solidcraft_doc::DocError::Kernel(e) => e.into(),
+            orbe_doc::DocError::Kernel(e) => e.into(),
             e => EngineError::Other(e.to_string()),
         }
     }
 }
-impl From<solidcraft_sketch::SketchError> for EngineError {
-    fn from(e: solidcraft_sketch::SketchError) -> Self {
+impl From<orbe_sketch::SketchError> for EngineError {
+    fn from(e: orbe_sketch::SketchError) -> Self {
         EngineError::Other(e.to_string())
     }
 }
-impl From<solidcraft_kernel::KernelError> for EngineError {
-    fn from(e: solidcraft_kernel::KernelError) -> Self {
+impl From<orbe_kernel::KernelError> for EngineError {
+    fn from(e: orbe_kernel::KernelError) -> Self {
         match e {
             // A panic the kernel caught: internal, as one in the command would be. The command's id
             // is filled in where the command is run (`Session::execute`).
-            solidcraft_kernel::KernelError::Internal(m) => EngineError::Internal(String::new(), m),
+            orbe_kernel::KernelError::Internal(m) => EngineError::Internal(String::new(), m),
             e => EngineError::Other(e.to_string()),
         }
     }
@@ -188,7 +188,7 @@ impl EngineError {
     }
     /// The error a failed feature's result reports: internal when the kernel caught a panic,
     /// with the kernel call's code when the result has one.
-    pub(crate) fn of_feature(r: &solidcraft_doc::FeatureResult, error: String) -> EngineError {
+    pub(crate) fn of_feature(r: &orbe_doc::FeatureResult, error: String) -> EngineError {
         match &r.error_code {
             _ if r.internal => EngineError::Internal(String::new(), error),
             Some(code) => {
@@ -200,7 +200,7 @@ impl EngineError {
     }
     /// The stable code of the kernel call this error was made from, when it was made from one: a
     /// failed feature's ([`EngineError::Feature`]).
-    pub fn error_code(&self) -> Option<&solidcraft_kernel::ErrorCode> {
+    pub fn error_code(&self) -> Option<&orbe_kernel::ErrorCode> {
         match self {
             EngineError::Feature(f) => Some(&f.code),
             _ => None,
@@ -214,7 +214,7 @@ pub struct FeatureFailure {
     /// The feature's error, as its result words it.
     pub error: String,
     /// The kernel call's stable code.
-    pub code: solidcraft_kernel::ErrorCode,
+    pub code: orbe_kernel::ErrorCode,
 }
 impl From<serde_json::Error> for EngineError {
     fn from(e: serde_json::Error) -> Self {
@@ -222,8 +222,8 @@ impl From<serde_json::Error> for EngineError {
     }
 }
 
-impl From<solidcraft_io::IoError> for EngineError {
-    fn from(e: solidcraft_io::IoError) -> Self {
+impl From<orbe_io::IoError> for EngineError {
+    fn from(e: orbe_io::IoError) -> Self {
         EngineError::Other(e.to_string())
     }
 }
@@ -306,9 +306,9 @@ pub enum Sel {
     },
     /// A selectable object of the drawing open.
     Drawing {
-        #[serde(with = "solidcraft_doc::ids")]
+        #[serde(with = "orbe_doc::ids")]
         drawing: u64,
-        #[serde(with = "solidcraft_doc::ids")]
+        #[serde(with = "orbe_doc::ids")]
         object: u64,
     },
     /// A sketch curve or point (by id) of the active sketch. A curve picked into a dialog also
@@ -420,9 +420,9 @@ pub struct ForeignCopy {
     /// The design's name (it names what the paste adds).
     pub design: String,
     /// Timeline features, in their original order (`timeline.paste` with `from_design`).
-    pub features: Vec<solidcraft_doc::Feature>,
+    pub features: Vec<orbe_doc::Feature>,
     /// Its placed model: what its Browser and view showed.
-    pub world: Arc<solidcraft_doc::ModelState>,
+    pub world: Arc<orbe_doc::ModelState>,
     /// The bodies copied, as its Browser names them (a body seen in another placement under the
     /// name it has there).
     pub bodies: Vec<String>,
@@ -432,12 +432,12 @@ pub struct ForeignCopy {
     /// The component placements copied, by path.
     pub placements: Vec<Vec<u64>>,
     /// Each of `placements`: the component placed, the occurrence and where it is in the world.
-    pub placed: Vec<(u64, u64, solidcraft_doc::Mat)>,
+    pub placed: Vec<(u64, u64, orbe_doc::Mat)>,
     /// The design, its evaluated model and its placements moved but not yet applied: what a
     /// pasted component's history is copied from.
     pub doc: Arc<Document>,
     pub model: Model,
-    pub pending_moves: std::collections::BTreeMap<u64, solidcraft_doc::Mat>,
+    pub pending_moves: std::collections::BTreeMap<u64, orbe_doc::Mat>,
 }
 
 impl ForeignCopy {
@@ -487,7 +487,7 @@ pub struct SheetSketchEdit {
     /// Headless sessions have no tile identity.
     pub view: Option<u64>,
     pub sketch: u64,
-    pub(crate) original: Option<Arc<solidcraft_doc::drawing::SheetSketch>>,
+    pub(crate) original: Option<Arc<orbe_doc::drawing::SheetSketch>>,
 }
 
 impl SheetSketchEdit {
@@ -502,7 +502,7 @@ impl SheetSketchEdit {
 
     /// Whether the sketch being edited is among `gone`, taken out of drawing `drawing`: a delete
     /// that would take it waits until it is finished or cancelled.
-    pub(crate) fn goes_with(&self, drawing: u64, gone: &solidcraft_doc::drawing::OnSheet) -> bool {
+    pub(crate) fn goes_with(&self, drawing: u64, gone: &orbe_doc::drawing::OnSheet) -> bool {
         self.drawing == drawing && gone.sketches.binary_search(&self.sketch).is_ok()
     }
 }
@@ -512,8 +512,8 @@ impl SheetSketchEdit {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PendingMoveRecord {
     pub(crate) occurrence: u64,
-    pub(crate) step: solidcraft_doc::CapturedOccurrenceMove,
-    pub(crate) after: solidcraft_doc::Mat,
+    pub(crate) step: orbe_doc::CapturedOccurrenceMove,
+    pub(crate) after: orbe_doc::Mat,
 }
 
 pub(crate) const MAX_PENDING_MOVE_RECORDS: usize = 4096;
@@ -537,11 +537,11 @@ pub struct Snapshot {
     pub sketch_restore_marker: Option<Option<usize>>,
     /// Explicitly owned sheet edit, independent of the model sketch being edited.
     pub active_sheet_sketch: Option<Arc<SheetSketchEdit>>,
-    pub pending_moves: std::collections::BTreeMap<u64, solidcraft_doc::Mat>,
+    pub pending_moves: std::collections::BTreeMap<u64, orbe_doc::Mat>,
     pub(crate) pending_move_records: Vec<PendingMoveRecord>,
     pub(crate) pending_joint_bases: std::collections::BTreeMap<u64, (Vec<f64>, Vec<Option<String>>)>,
     pub(crate) last_capture_state:
-        Option<(std::collections::BTreeMap<u64, solidcraft_doc::Mat>, std::collections::BTreeMap<u64, solidcraft_doc::CapturedJoint>)>,
+        Option<(std::collections::BTreeMap<u64, orbe_doc::Mat>, std::collections::BTreeMap<u64, orbe_doc::CapturedJoint>)>,
     /// What was hidden or shown then (`browser.visibility`). It is saved with the design, so
     /// hiding a body is undone and redone like any other change.
     pub visibility: Visibility,
@@ -614,7 +614,7 @@ pub struct DragPreview {
     /// The design the frame was worked out for.
     pub design: Arc<Document>,
     /// The occurrences the frame moved, and where it moved them (in their parents).
-    pub moves: std::collections::BTreeMap<u64, solidcraft_doc::Mat>,
+    pub moves: std::collections::BTreeMap<u64, orbe_doc::Mat>,
 }
 
 /// Where the open sketch was entered (`sketch.create`, `sketch.edit`): the design before it and
@@ -627,11 +627,11 @@ pub(crate) struct SketchEntry {
     pub(crate) undo_top: Option<Arc<Document>>,
     /// A temporary editor rollback, restored by the engine even without a window.
     pub(crate) restore_marker: Option<Option<usize>>,
-    pub(crate) pending_moves: std::collections::BTreeMap<u64, solidcraft_doc::Mat>,
+    pub(crate) pending_moves: std::collections::BTreeMap<u64, orbe_doc::Mat>,
     pub(crate) pending_move_records: Vec<PendingMoveRecord>,
     pub(crate) pending_joint_bases: std::collections::BTreeMap<u64, (Vec<f64>, Vec<Option<String>>)>,
     pub(crate) last_capture_state:
-        Option<(std::collections::BTreeMap<u64, solidcraft_doc::Mat>, std::collections::BTreeMap<u64, solidcraft_doc::CapturedJoint>)>,
+        Option<(std::collections::BTreeMap<u64, orbe_doc::Mat>, std::collections::BTreeMap<u64, orbe_doc::CapturedJoint>)>,
     pub(crate) visibility: Visibility,
 }
 
@@ -640,8 +640,8 @@ pub struct Ahead(Session);
 
 impl Ahead {
     /// What the evaluation computes, kept for the run that follows here whatever the evaluation
-    /// cache drops meanwhile: hand it to [`solidcraft_doc::Model::keep`] for that run.
-    pub fn kept(&self) -> Arc<solidcraft_doc::KeptResults> {
+    /// cache drops meanwhile: hand it to [`orbe_doc::Model::keep`] for that run.
+    pub fn kept(&self) -> Arc<orbe_doc::KeptResults> {
         self.0.model.kept().unwrap_or_default()
     }
 
@@ -661,7 +661,7 @@ impl Ahead {
         stop.within(|| {
             let (after, _) = self.0.preview_in_place(commands, Some(step))?;
             // Stopped by its watcher: nothing it ends with will be shown.
-            if !solidcraft_doc::progress::cancelled() {
+            if !orbe_doc::progress::cancelled() {
                 after.world_state()?.warm_display();
             }
             Ok(Evaluated(after.model))
@@ -679,7 +679,7 @@ impl Ahead {
 
 /// The model a session copy evaluated ahead ([`Ahead::evaluate`]).
 #[derive(Clone, Debug)]
-pub struct Evaluated(solidcraft_doc::Model);
+pub struct Evaluated(orbe_doc::Model);
 
 /// What some commands would make, evaluated on a scratch copy of a session
 /// ([`Session::preview`]). The session itself is not changed.
@@ -730,26 +730,26 @@ impl Preview {
 #[derive(Clone)]
 struct WorldCache {
     doc: Arc<Document>,
-    model: Arc<solidcraft_doc::ModelState>,
-    pending_moves: std::collections::BTreeMap<u64, solidcraft_doc::Mat>,
-    drag_moves: std::collections::BTreeMap<u64, solidcraft_doc::Mat>,
+    model: Arc<orbe_doc::ModelState>,
+    pending_moves: std::collections::BTreeMap<u64, orbe_doc::Mat>,
+    drag_moves: std::collections::BTreeMap<u64, orbe_doc::Mat>,
     active_component: u64,
     active_occurrence_path: Option<Vec<u64>>,
     /// The placed model, or why it could not be placed (kept too, so a model that cannot be
     /// placed is not placed again on every read).
-    world: std::result::Result<Arc<solidcraft_doc::ModelState>, String>,
+    world: std::result::Result<Arc<orbe_doc::ModelState>, String>,
     /// The moved components' bodies as placed for `world`, reused by the next world state.
-    placed: Arc<std::sync::Mutex<solidcraft_doc::PlacedBodies>>,
+    placed: Arc<std::sync::Mutex<orbe_doc::PlacedBodies>>,
     /// Every placed body's world name, own name and frame for `world` ([`Session::body_frames`]),
     /// worked out when a command first maps a body name.
     frames: Arc<std::sync::OnceLock<BodyFrames>>,
 }
 
 /// Every placed body's world name, its component's own name for it, and its frame.
-pub(crate) type BodyFrames = Arc<Vec<(String, String, solidcraft_doc::Mat)>>;
+pub(crate) type BodyFrames = Arc<Vec<(String, String, orbe_doc::Mat)>>;
 
 impl WorldCache {
-    fn matches(&self, session: &Session, model: &Arc<solidcraft_doc::ModelState>) -> bool {
+    fn matches(&self, session: &Session, model: &Arc<orbe_doc::ModelState>) -> bool {
         Arc::ptr_eq(&self.doc, &session.doc)
             && Arc::ptr_eq(&self.model, model)
             && self.pending_moves == session.pending_moves
@@ -841,12 +841,12 @@ impl ComputedCommands {
     /// Prepare display tessellation before returning the transaction to the window; a model that
     /// cannot be placed is the error.
     pub fn warm_meshes(&self, keep_going: impl Fn() -> bool + Sync) -> Result<()> {
-        self.warm_display(solidcraft_doc::display_quality::DisplayQuality::Normal, keep_going)
+        self.warm_display(orbe_doc::display_quality::DisplayQuality::Normal, keep_going)
     }
 
     /// Prepare both the reference picking mesh and the GPU plan/highlight mesh at the
     /// selected quality. Warming only the reference mesh leaves cold planning on the UI.
-    pub fn warm_display(&self, quality: solidcraft_doc::display_quality::DisplayQuality, keep_going: impl Fn() -> bool + Sync) -> Result<()> {
+    pub fn warm_display(&self, quality: orbe_doc::display_quality::DisplayQuality, keep_going: impl Fn() -> bool + Sync) -> Result<()> {
         self.computed.world_state()?.warm_display_at(quality, keep_going);
         Ok(())
     }
@@ -919,21 +919,21 @@ pub struct Session {
     /// Where the drawing commands' object ids come from: one source for the session, kept across
     /// a file change, so a session seeded alike and run alike gives the same ids
     /// ([`Session::seed_ids`]). A failed command draws none.
-    pub(crate) ids: solidcraft_doc::ids::IdSource,
+    pub(crate) ids: orbe_doc::ids::IdSource,
     /// Tells this document from every other one opened or started in this process: new for each
     /// `Session::new` (so for each New, Open and Recover), the same for the life of the document.
     /// Not saved.
     pub uid: u64,
     /// `path`'s size and modification time when it was opened or last saved: a Save to it
     /// finding them changed would replace another program's or computer's work (#5467).
-    pub disk: Option<solidcraft_io::design_lock::FileStamp>,
+    pub disk: Option<orbe_io::design_lock::FileStamp>,
     /// Opened read-only (`doc.open {read_only}`, the "open elsewhere" notice): saving to its own
     /// file is refused; Save As to another file is how its changes are kept.
     pub read_only: bool,
     /// The provenance records the open file carries; a signed save appends one to them.
-    pub provenance_chain: Option<solidcraft_io::ProvenanceChain>,
+    pub provenance_chain: Option<orbe_io::ProvenanceChain>,
     /// The last provenance verification of this design, when one was asked for.
-    pub provenance: Option<solidcraft_io::ProvenanceReport>,
+    pub provenance: Option<orbe_io::ProvenanceReport>,
     /// Set only by the app's own Save, after the user chose the key in Preferences: a script,
     /// agent or control-channel caller cannot make the engine sign with a keyring key on its own.
     /// Not saved and not copied by [`Session::scratch`].
@@ -945,7 +945,7 @@ pub struct Session {
     pub user_named: bool,
     /// One-shot display-only notification during doc.open, before authoritative evaluation.
     /// Interactive loaders may show it provisionally; it never becomes model state.
-    pub open_preview: Option<Box<dyn Fn(solidcraft_io::DesignPreview) + Send + Sync>>,
+    pub open_preview: Option<Box<dyn Fn(orbe_io::DesignPreview) + Send + Sync>>,
     saved: Arc<Document>,
     /// Messages for the command line / log.
     pub log: Vec<String>,
@@ -1009,19 +1009,19 @@ pub struct Session {
     /// The placement used when authoring shared component geometry.
     pub active_occurrence_path: Option<Vec<u64>>,
     /// Occurrence moves not captured yet (Capture Position keeps them, a recompute drops them).
-    pub pending_moves: std::collections::BTreeMap<u64, solidcraft_doc::Mat>,
+    pub pending_moves: std::collections::BTreeMap<u64, orbe_doc::Mat>,
     /// Chronological expression-preserving move records matching `pending_moves`.
     pub(crate) pending_move_records: Vec<PendingMoveRecord>,
     /// Pre-drive/reach baselines for non-rigid joints before any `CapturePosition` takes ownership.
     pub(crate) pending_joint_bases: std::collections::BTreeMap<u64, (Vec<f64>, Vec<Option<String>>)>,
     /// Last synced `CapturePosition` resolved state (`Model::resolved_occurrences/joints`), runtime only.
     pub(crate) last_capture_state:
-        Option<(std::collections::BTreeMap<u64, solidcraft_doc::Mat>, std::collections::BTreeMap<u64, solidcraft_doc::CapturedJoint>)>,
+        Option<(std::collections::BTreeMap<u64, orbe_doc::Mat>, std::collections::BTreeMap<u64, orbe_doc::CapturedJoint>)>,
     /// The placements the exploded view (`explode.show`) put in `pending_moves` to be shown:
     /// display only. An entry of `pending_moves` still equal to its one here is the exploded view's,
     /// not a move of the design's, so the placements the design reports and Capture Position
     /// keeps leave it out ([`Session::uncaptured_moves`]).
-    pub exploded: std::collections::BTreeMap<u64, solidcraft_doc::Mat>,
+    pub exploded: std::collections::BTreeMap<u64, orbe_doc::Mat>,
     /// The design as a configuration row last put it or took it in (`config.activate`,
     /// `config.update_from_design`), with the session's document id: what
     /// `config.update_from_design` compares the design with to name the changes the table has no
@@ -1029,13 +1029,13 @@ pub struct Session {
     pub(crate) config_baseline: Option<(String, Arc<Document>)>,
     /// The model each of the last two configuration rows left built, by row id
     /// (`config.activate`): going back to one offers its results to the evaluation
-    /// ([`solidcraft_doc::Model::prime`]), which takes each whose feature has the same inputs,
+    /// ([`orbe_doc::Model::prime`]), which takes each whose feature has the same inputs,
     /// instead of computing what the cache has dropped meanwhile. The session's only, never saved.
     pub(crate) row_models: Vec<(u64, Model)>,
     /// A joint drag's frame, drawn before the drag applies it (#6325): see [`DragPreview`].
     pub drag_preview: Option<DragPreview>,
     /// Stops the work computing off the window thread for this design, shared with its copies.
-    stop: solidcraft_kernel::Stop,
+    stop: orbe_kernel::Stop,
     /// A copy of a design ([`Session::scratch`]), sharing its token.
     is_copy: bool,
     /// A design's refresh shows its results without waiting for the SMLib checks of its last
@@ -1044,10 +1044,10 @@ pub struct Session {
     world_cache: std::sync::Mutex<Option<WorldCache>>,
     /// The design the joints were last solved for, as the solve left it, and the model it read
     /// (see [`Session::solve_joints`]).
-    joints_settled: Option<(Arc<Document>, std::sync::Weak<solidcraft_doc::ModelState>)>,
+    joints_settled: Option<(Arc<Document>, std::sync::Weak<orbe_doc::ModelState>)>,
     /// The design and model the last body-name pinning pass saw: a command that changes neither
     /// the features nor the model's results (a joint drag frame) has no new body to pin.
-    names_pinned: Option<(Arc<Document>, std::sync::Weak<solidcraft_doc::ModelState>)>,
+    names_pinned: Option<(Arc<Document>, std::sync::Weak<orbe_doc::ModelState>)>,
     occurrence_visibility_cache: std::sync::Mutex<Option<occurrences::VisibilityCache>>,
     /// The hidden joints, folders and bodies of the view, as sets: the browser asks about every
     /// joint of the design on every frame (#3892), the viewport about every body, and an answer
@@ -1076,11 +1076,11 @@ pub struct Session {
     /// that did not change.
     contact_meshes: std::sync::Arc<std::sync::Mutex<cmd::motion::contact_sweep::ContactMeshes>>,
     /// Features copied with `timeline.copy` (pasted by `timeline.paste`).
-    pub clipboard: Vec<solidcraft_doc::Feature>,
+    pub clipboard: Vec<orbe_doc::Feature>,
     /// Sketch geometry copied with `sketch.copy` (pasted by `sketch.paste`).
     pub sketch_clipboard: Option<cmd::sketch_clipboard::SketchClip>,
     /// Resolved appearance copied by appearance.copy; transient, outside design/history.
-    pub appearance_clipboard: Option<solidcraft_doc::appearance::Look>,
+    pub appearance_clipboard: Option<orbe_doc::appearance::Look>,
     /// What was copied in another design, to paste here (`component.paste_from_design`). The
     /// host puts it here; each design's own copies stay in its own clipboard.
     pub foreign_copy: Option<Arc<ForeignCopy>>,
@@ -1121,7 +1121,7 @@ pub struct Session {
     /// The camera `view.apply` asked the view to use (view state, not saved). The desktop app
     /// moves its viewport there and takes it; headless renders keep using it until a standard
     /// view is chosen.
-    pub camera: Option<solidcraft_viewport::Camera>,
+    pub camera: Option<orbe_viewport::Camera>,
     /// Host-owned viewport metadata, never saved or included in history.
     render_viewport: Option<Arc<render::ExecutorDescriptor>>,
     render_jobs: render_jobs::Jobs,
@@ -1174,7 +1174,7 @@ pub struct LiveEdit {
     /// What the frame's solve found: a full solve's report, or, when the sketch was solved
     /// without a rank analysis, its last report's degrees of freedom and determined flags (a
     /// drag does not change them; the evaluation at the gesture's end brings them up to date).
-    pub report: solidcraft_sketch::SolveReport,
+    pub report: orbe_sketch::SolveReport,
 }
 
 /// The design, active sketch, open drawing, pending positions, undo history and section at an `edit.checkpoint`.
@@ -1190,11 +1190,11 @@ pub(crate) struct Checkpoint {
     /// Explicitly owned sheet edit, independent of the model sketch being edited.
     pub active_sheet_sketch: Option<Arc<SheetSketchEdit>>,
     pub open_drawing: Option<u64>,
-    pub pending_moves: std::collections::BTreeMap<u64, solidcraft_doc::Mat>,
+    pub pending_moves: std::collections::BTreeMap<u64, orbe_doc::Mat>,
     pub(crate) pending_move_records: Vec<PendingMoveRecord>,
     pub(crate) pending_joint_bases: std::collections::BTreeMap<u64, (Vec<f64>, Vec<Option<String>>)>,
     pub(crate) last_capture_state:
-        Option<(std::collections::BTreeMap<u64, solidcraft_doc::Mat>, std::collections::BTreeMap<u64, solidcraft_doc::CapturedJoint>)>,
+        Option<(std::collections::BTreeMap<u64, orbe_doc::Mat>, std::collections::BTreeMap<u64, orbe_doc::CapturedJoint>)>,
     pub visibility: Visibility,
     pub undo: Vec<Snapshot>,
     pub redo: Vec<Snapshot>,
@@ -1236,9 +1236,9 @@ impl SectionPlane {
         (self.normal, self.normal.dot(self.origin))
     }
 
-    /// Its cut faces' hatch (an index into `solidcraft_viewport::SECTION_HATCH_ANGLES`), kept by its id.
+    /// Its cut faces' hatch (an index into `orbe_viewport::SECTION_HATCH_ANGLES`), kept by its id.
     pub fn hatch(&self) -> usize {
-        solidcraft_viewport::section_hatch_of(self.id)
+        orbe_viewport::section_hatch_of(self.id)
     }
 
     /// Whether the plane keeps `p` (within `eps`).
@@ -1378,8 +1378,8 @@ impl Session {
 
 impl SurfaceAnalysis {
     /// How a picture shades the faces for this analysis.
-    pub fn mode(self) -> solidcraft_viewport::AnalysisMode {
-        use solidcraft_viewport::AnalysisMode as M;
+    pub fn mode(self) -> orbe_viewport::AnalysisMode {
+        use orbe_viewport::AnalysisMode as M;
         match self {
             // Bars standing upright around the viewer, half white: the picture as it always was.
             SurfaceAnalysis::Zebra { stripes } => M::Zebra { stripes, direction: Vec3::new(0.0, 0.0, 1.0), width: 0.5 },
@@ -1412,15 +1412,15 @@ impl Session {
     /// A session on `doc` whose evaluation is the model its file kept (`saved`), when that is
     /// `doc`'s evaluation ([`Model::adopt`]); otherwise the timeline is evaluated.
     /// Use [`Self::opened_at`] when the document's file location is known.
-    /// `SOLIDCRAFT_NO_MODEL_CACHE` set always evaluates.
-    pub fn opened(doc: Document, saved: Option<&solidcraft_doc::SavedModel>) -> Self {
-        Self::opened_validating(doc, saved, solidcraft_kernel::Validation::default())
+    /// `ORBE_NO_MODEL_CACHE` set always evaluates.
+    pub fn opened(doc: Document, saved: Option<&orbe_doc::SavedModel>) -> Self {
+        Self::opened_validating(doc, saved, orbe_kernel::Validation::default())
     }
 
     /// [`Self::opened`], its features evaluated under `validation` ([`Session::set_validation`]).
-    pub fn opened_validating(mut doc: Document, saved: Option<&solidcraft_doc::SavedModel>, validation: solidcraft_kernel::Validation) -> Self {
+    pub fn opened_validating(mut doc: Document, saved: Option<&orbe_doc::SavedModel>, validation: orbe_kernel::Validation) -> Self {
         // A design's font files are checked like its other paths before it is evaluated.
-        solidcraft_io::vfs::install_checks();
+        orbe_io::vfs::install_checks();
         // The session keeps what is hidden (an undo step of its own); the design file carries it.
         let visibility = std::mem::take(&mut doc.visibility);
         // Likewise the choice to save without linked bodies: the session keeps it.
@@ -1444,14 +1444,14 @@ impl Session {
     }
 
     /// The model `doc`'s file kept, when it is `doc`'s evaluation and the cache is not turned off.
-    /// A model evaluated with the tolerance heal preference ([`solidcraft_kernel::heals_tolerance_defects`])
+    /// A model evaluated with the tolerance heal preference ([`orbe_kernel::heals_tolerance_defects`])
     /// set the other way holds other results (its imports healed or as read, Repair healing first
     /// or not): evaluated again.
-    pub(crate) fn saved_model(doc: &Arc<Document>, saved: Option<&solidcraft_doc::SavedModel>) -> Option<Model> {
+    pub(crate) fn saved_model(doc: &Arc<Document>, saved: Option<&orbe_doc::SavedModel>) -> Option<Model> {
         saved
-            .filter(|_| solidcraft_geom::env::var_os("NO_MODEL_CACHE").is_none())
+            .filter(|_| orbe_geom::env::var_os("NO_MODEL_CACHE").is_none())
             .and_then(|saved| Model::adopt(doc, saved).map_err(|e| log::info!("the saved model is not used: {e}")).ok())
-            .filter(|model| model.heals() == solidcraft_kernel::heals_tolerance_defects())
+            .filter(|model| model.heals() == orbe_kernel::heals_tolerance_defects())
     }
 
     /// `doc` with each fold that keeps no side of its line that stays (a design saved before
@@ -1472,7 +1472,7 @@ impl Session {
     /// folds kept which side stays has each fold's side settled first ([`Self::with_fold_sides`]).
     pub(crate) fn with_model(doc: Arc<Document>, visibility: Visibility, model: Model) -> Self {
         let (doc, model) = Self::with_fold_sides(doc, model);
-        let document_id = solidcraft_doc::ids::new_document_id();
+        let document_id = orbe_doc::ids::new_document_id();
         let design_state = Arc::downgrade(&doc);
         let mut session = Session {
             stop: Default::default(),
@@ -1505,7 +1505,7 @@ impl Session {
             selection_all_bodies: false,
             path: None,
             source_path: None,
-            ids: solidcraft_doc::ids::IdSource::from_entropy(),
+            ids: orbe_doc::ids::IdSource::from_entropy(),
             uid: NEXT_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             disk: None,
             read_only: false,
@@ -1519,7 +1519,7 @@ impl Session {
             visibility_revision: 0,
             browser_stamp: [0; 6],
             document_id,
-            design_revision: solidcraft_doc::ids::new_design_revision(),
+            design_revision: orbe_doc::ids::new_design_revision(),
             design_state,
             followed: None,
             auto_project: true,
@@ -1681,12 +1681,12 @@ impl Session {
     /// Object ids from `seed` from here on, as a replay of a session whose ids stood there
     /// (`replay.json`'s `ids`) gives.
     pub fn seed_ids(&mut self, seed: u64) {
-        self.ids = solidcraft_doc::ids::IdSource::seeded(seed);
+        self.ids = orbe_doc::ids::IdSource::seeded(seed);
     }
 
     /// The token over the work running off the window thread for this design, on any of its
-    /// copies: a job started from a copy runs [`solidcraft_kernel::Stop::within`] it.
-    pub fn stop_token(&self) -> solidcraft_kernel::Stop {
+    /// copies: a job started from a copy runs [`orbe_kernel::Stop::within`] it.
+    pub fn stop_token(&self) -> orbe_kernel::Stop {
         self.stop.clone()
     }
 
@@ -1753,14 +1753,14 @@ impl Session {
     /// Number of non-rigid joints whose current pose/expressions differ from their captured (or
     /// pre-drive baseline) pose and are not yet captured into the timeline.
     pub fn uncaptured_joint_count(&self) -> usize {
-        let has_non_rigid = self.doc.assembly.joints.iter().any(|j| j.kind != solidcraft_doc::joints::JointKind::Rigid);
+        let has_non_rigid = self.doc.assembly.joints.iter().any(|j| j.kind != orbe_doc::joints::JointKind::Rigid);
         if !has_non_rigid && self.pending_joint_bases.is_empty() {
             return 0;
         }
-        let current_joints = solidcraft_doc::joints::joint_values(&self.doc.assembly);
+        let current_joints = orbe_doc::joints::joint_values(&self.doc.assembly);
         let resolved_joints = self.doc.has_capture_position_timeline().then(|| self.model.resolved_joints());
         let mut count = 0usize;
-        for j in self.doc.assembly.joints.iter().filter(|j| j.kind != solidcraft_doc::joints::JointKind::Rigid) {
+        for j in self.doc.assembly.joints.iter().filter(|j| j.kind != orbe_doc::joints::JointKind::Rigid) {
             if self.pending_joint_bases.contains_key(&j.id) {
                 count += 1;
                 continue;
@@ -2001,7 +2001,7 @@ impl Session {
     }
 
     /// The drawing open, for `cmd`.
-    pub fn drawing(&self, cmd: &str) -> Result<&Arc<solidcraft_doc::drawing::Drawing>> {
+    pub fn drawing(&self, cmd: &str) -> Result<&Arc<orbe_doc::drawing::Drawing>> {
         self.open_drawing.and_then(|id| self.doc.drawing(id)).ok_or_else(|| params::bad(cmd, "open a drawing first (drawing.open)"))
     }
 
@@ -2009,7 +2009,7 @@ impl Session {
     /// drawing is in. The one answer to "which design does this source mean": every reader of a
     /// source's design (a view, a sheet's title block, a parts list) asks it here. Another design's
     /// file can't be read yet (#3890): refused, never answered with this design.
-    pub(crate) fn drawn(&self, d: &solidcraft_doc::drawing::Drawing, source: u64) -> std::result::Result<&Session, Undrawn> {
+    pub(crate) fn drawn(&self, d: &orbe_doc::drawing::Drawing, source: u64) -> std::result::Result<&Session, Undrawn> {
         match d.sources.iter().find(|named| named.id == source) {
             None => Err(Undrawn::NoSource),
             Some(named) if named.path.is_none() => Ok(self),
@@ -2019,7 +2019,7 @@ impl Session {
 
     /// [`Self::drawn`] as doc's readers of a source's design take it: that design and its model
     /// now, or why it can't be read, in words.
-    pub(crate) fn source_design(&self, d: &solidcraft_doc::drawing::Drawing, source: u64) -> solidcraft_doc::drawing::balloon::Design<'_> {
+    pub(crate) fn source_design(&self, d: &orbe_doc::drawing::Drawing, source: u64) -> orbe_doc::drawing::balloon::Design<'_> {
         self.drawn(d, source).map(|on| (&*on.doc, on.model.state())).map_err(|why| why.to_string())
     }
 
@@ -2040,7 +2040,7 @@ impl Session {
     /// Change the drawing open, for `cmd`: kept when it still keeps the record's rules, and only
     /// when it changed (one undo step of the drawing, through `execute`; the design's other
     /// drawings shared).
-    pub fn edit_drawing<T>(&mut self, cmd: &str, change: impl FnOnce(&mut solidcraft_doc::drawing::Drawing) -> Result<T>) -> Result<T> {
+    pub fn edit_drawing<T>(&mut self, cmd: &str, change: impl FnOnce(&mut orbe_doc::drawing::Drawing) -> Result<T>) -> Result<T> {
         let open = self.drawing(cmd)?;
         let mut d = (**open).clone();
         let out = change(&mut d)?;
@@ -2105,7 +2105,7 @@ impl Session {
             let Some(before) = previous.drawing(drawing.id) else { continue };
             sketches = sketches
                 .checked_add(drawing.fills.iter().map(|fill| fill.sketch).collect::<std::collections::BTreeSet<_>>().len())
-                .filter(|count| *count <= solidcraft_doc::drawing::MAX_FILLED_SKETCHES)
+                .filter(|count| *count <= orbe_doc::drawing::MAX_FILLED_SKETCHES)
                 .ok_or_else(|| params::bad(cmd, "source update exceeds the filled-sketch refresh budget"))?;
             let mut candidate = (**drawing).clone();
             candidate.refresh_fill_regions_after_source_change(before, previous, current).map_err(|error| params::bad(cmd, error.to_string()))?;
@@ -2164,21 +2164,21 @@ impl Session {
 
     fn commit_design_token(&mut self) {
         if !self.design_token_is_current() {
-            self.design_revision = solidcraft_doc::ids::new_design_revision();
+            self.design_revision = orbe_doc::ids::new_design_revision();
             self.follow_design_token();
         }
     }
 
     /// The open design's version, for an issued revision to name: nothing in the browser, for an
     /// unsaved design, and until version control gives versions (#2869), which fills this in.
-    pub(crate) fn design_version(&self) -> Option<solidcraft_geom::revision::ModelVersion> {
+    pub(crate) fn design_version(&self) -> Option<orbe_geom::revision::ModelVersion> {
         None
     }
 
     /// Prepared placements only: optional save caches must not compute a cold world, and a
     /// joint drag's frame drawn by moving its bodies checks it placed nothing. `None` when the design has
     /// components and nothing has placed them since it last changed.
-    pub fn cached_world_state(&self) -> Option<Arc<solidcraft_doc::ModelState>> {
+    pub fn cached_world_state(&self) -> Option<Arc<orbe_doc::ModelState>> {
         let state = self.model.state();
         if self.doc.occurrences.is_empty() {
             return Some(state);
@@ -2188,8 +2188,8 @@ impl Session {
 
     /// The moves of the joint drag's frame shown ([`DragPreview`]); none once the design is not
     /// the one it was worked out for.
-    pub fn drag_moves(&self) -> &std::collections::BTreeMap<u64, solidcraft_doc::Mat> {
-        static NONE: std::collections::BTreeMap<u64, solidcraft_doc::Mat> = std::collections::BTreeMap::new();
+    pub fn drag_moves(&self) -> &std::collections::BTreeMap<u64, orbe_doc::Mat> {
+        static NONE: std::collections::BTreeMap<u64, orbe_doc::Mat> = std::collections::BTreeMap::new();
         self.drag_preview.as_ref().filter(|p| Arc::ptr_eq(&p.design, &self.doc)).map_or(&NONE, |p| &p.moves)
     }
 
@@ -2237,8 +2237,8 @@ impl Session {
 
     /// The model placed in the world through component occurrences (and uncaptured moves): what
     /// to display, measure, pick and export. The same as `model.state()` without components.
-    /// An error when the model cannot be placed (see [`solidcraft_doc::world_state`]).
-    pub fn world_state(&self) -> Result<Arc<solidcraft_doc::ModelState>> {
+    /// An error when the model cannot be placed (see [`orbe_doc::world_state`]).
+    pub fn world_state(&self) -> Result<Arc<orbe_doc::ModelState>> {
         let st = self.model.state();
         if self.doc.occurrences.is_empty() {
             return Ok(st);
@@ -2263,7 +2263,7 @@ impl Session {
             dragged = self.pending_moves.iter().chain(drag).map(|(o, m)| (*o, *m)).collect();
             &dragged
         };
-        let w = solidcraft_doc::world_state_moved_reusing(&self.doc, &st, moves, &mut reuse);
+        let w = orbe_doc::world_state_moved_reusing(&self.doc, &st, moves, &mut reuse);
         if let Ok(mut p) = placed.lock() {
             *p = reuse;
         }
@@ -2285,39 +2285,39 @@ impl Session {
     }
 
     /// `sketches`, built for this design's model (failed sketches shown with their last geometry,
-    /// [`solidcraft_doc::Model::failed_sketch_shown`]), placed where [`Session::world_state`]
+    /// [`orbe_doc::Model::failed_sketch_shown`]), placed where [`Session::world_state`]
     /// places sketches. Display only: no state a command reads has them.
-    pub fn sketches_placed(&self, sketches: Vec<Arc<solidcraft_doc::SolvedSketch>>) -> Result<Vec<Arc<solidcraft_doc::SolvedSketch>>> {
+    pub fn sketches_placed(&self, sketches: Vec<Arc<orbe_doc::SolvedSketch>>) -> Result<Vec<Arc<orbe_doc::SolvedSketch>>> {
         if sketches.is_empty() || self.doc.occurrences.is_empty() {
             return Ok(sketches);
         }
-        let mut only = solidcraft_doc::ModelState::default();
+        let mut only = orbe_doc::ModelState::default();
         only.sketches = sketches;
-        let placed = solidcraft_doc::world_state_reusing(&self.placed_document(), &only, &mut Default::default())?;
+        let placed = orbe_doc::world_state_reusing(&self.placed_document(), &only, &mut Default::default())?;
         Ok(self.authored_sketches(placed)?.sketches)
     }
 
     /// `w` with the active component's sketches shown at the placement being authored.
-    fn authored_sketches(&self, mut w: solidcraft_doc::ModelState) -> Result<solidcraft_doc::ModelState> {
+    fn authored_sketches(&self, mut w: orbe_doc::ModelState) -> Result<orbe_doc::ModelState> {
         // Sketch definitions are displayed once, at the placement currently being authored.
         if self.active_occurrence_path.is_some() && self.active_component != 0 {
-            let first = self.occurrence_placement(&self.doc.first_path(self.active_component)).map(|p| p.world).unwrap_or(solidcraft_doc::IDENTITY);
-            let inverse = solidcraft_doc::mat_inverse(&first)
+            let first = self.occurrence_placement(&self.doc.first_path(self.active_component)).map(|p| p.world).unwrap_or(orbe_doc::IDENTITY);
+            let inverse = orbe_doc::mat_inverse(&first)
                 .ok_or_else(|| EngineError::Other(format!("the placement of component {} cannot be inverted", self.active_component)))?;
             {
-                let delta = solidcraft_doc::mat_mul(&self.active_component_frame(), &inverse);
+                let delta = orbe_doc::mat_mul(&self.active_component_frame(), &inverse);
                 for sketch in w.sketches.iter_mut().filter(|sk| self.doc.feature(sk.feature).is_some_and(|f| f.component == self.active_component)) {
                     let sketch = Arc::make_mut(sketch);
                     let plane = sketch.plane;
-                    sketch.plane = solidcore_record::Plane::new(
-                        solidcraft_doc::apply_point(&delta, plane.origin),
-                        solidcraft_doc::apply_vector(&delta, plane.x),
-                        solidcraft_doc::apply_vector(&delta, plane.y),
+                    sketch.plane = orbecore_record::Plane::new(
+                        orbe_doc::apply_point(&delta, plane.origin),
+                        orbe_doc::apply_vector(&delta, plane.x),
+                        orbe_doc::apply_vector(&delta, plane.y),
                     )
                     .ok_or_else(|| EngineError::Other("a sketch plane cannot be placed at the authored placement".into()))?;
                     for wire in &mut sketch.sketch.wires {
-                        if wire.space == solidcraft_doc::sketch::WireSpace::Component {
-                            solidcraft_doc::map_wire(wire, &delta);
+                        if wire.space == orbe_doc::sketch::WireSpace::Component {
+                            orbe_doc::map_wire(wire, &delta);
                         }
                     }
                 }
@@ -2326,14 +2326,14 @@ impl Session {
         Ok(w)
     }
 
-    /// `w` with the other placements of each component sketch ([`solidcraft_doc::SketchCopy`]):
+    /// `w` with the other placements of each component sketch ([`orbe_doc::SketchCopy`]):
     /// each placement of its component under `moves`, but the one it is drawn at
     /// ([`Session::feature_path`]), as a move from there.
     fn sketch_copies(
         &self,
-        mut w: solidcraft_doc::ModelState,
-        moves: &std::collections::BTreeMap<u64, solidcraft_doc::Mat>,
-    ) -> solidcraft_doc::ModelState {
+        mut w: orbe_doc::ModelState,
+        moves: &std::collections::BTreeMap<u64, orbe_doc::Mat>,
+    ) -> orbe_doc::ModelState {
         let mut owners: std::collections::BTreeMap<u64, Vec<u64>> = std::collections::BTreeMap::new();
         for sketch in &w.sketches {
             if let Some(f) = self.doc.feature(sketch.feature)
@@ -2345,7 +2345,7 @@ impl Session {
         if owners.is_empty() {
             return w;
         }
-        let mut of: std::collections::BTreeMap<u64, Vec<(Vec<u64>, solidcraft_doc::Mat)>> = std::collections::BTreeMap::new();
+        let mut of: std::collections::BTreeMap<u64, Vec<(Vec<u64>, orbe_doc::Mat)>> = std::collections::BTreeMap::new();
         for (component, path, m) in self.doc.placements_moved(moves) {
             if owners.contains_key(&component) {
                 of.entry(component).or_default().push((path, m));
@@ -2364,11 +2364,11 @@ impl Session {
             } else {
                 placements.iter().find(|(path, _)| *path == shown).map(|(_, m)| *m)
             };
-            let Some(inverse) = drawn.and_then(|m| solidcraft_doc::mat_inverse(&m)) else { continue };
-            let copies: Arc<[solidcraft_doc::SketchCopy]> = placements
+            let Some(inverse) = drawn.and_then(|m| orbe_doc::mat_inverse(&m)) else { continue };
+            let copies: Arc<[orbe_doc::SketchCopy]> = placements
                 .into_iter()
                 .filter(|(path, _)| *path != shown)
-                .map(|(path, m)| solidcraft_doc::SketchCopy { path, delta: solidcraft_doc::mat_mul(&m, &inverse) })
+                .map(|(path, m)| orbe_doc::SketchCopy { path, delta: orbe_doc::mat_mul(&m, &inverse) })
                 .collect();
             for sketch in sketches {
                 w.sketch_copies.insert(sketch, copies.clone());
@@ -2394,14 +2394,14 @@ impl Session {
     /// When SMLib's check runs on the features evaluated: after every sweep, boolean and blend,
     /// once on the bodies each feature keeps (the default), or not at all. A user's setting,
     /// kept when another design is opened (`diagnostics.validation`, the app's preference).
-    pub fn validation(&self) -> solidcraft_kernel::Validation {
+    pub fn validation(&self) -> orbe_kernel::Validation {
         self.model.validation()
     }
 
     /// Evaluate the features computed from now on under `validation` ([`Session::validation`]);
     /// the results already there stand until their features are computed again
     /// (`timeline.compute_all` computes every one).
-    pub fn set_validation(&mut self, validation: solidcraft_kernel::Validation) {
+    pub fn set_validation(&mut self, validation: orbe_kernel::Validation) {
         self.model.set_validation(validation);
     }
 
@@ -2417,7 +2417,7 @@ impl Session {
 
     /// A component by its id or name, or by the name of one of its placements (`K:2`); never the
     /// root.
-    pub(crate) fn component_or_placement(&self, key: &str) -> solidcraft_doc::Result<Option<u64>> {
+    pub(crate) fn component_or_placement(&self, key: &str) -> orbe_doc::Result<Option<u64>> {
         Ok(self
             .doc
             .resolve_component(key)?
@@ -2449,7 +2449,7 @@ impl Session {
     }
 
     /// Let this design's refreshes show their results without waiting for the SMLib checks of
-    /// the bodies their last features keep ([`solidcraft_doc::Model::set_background_checks`]):
+    /// the bodies their last features keep ([`orbe_doc::Model::set_background_checks`]):
     /// for a window, which settles them as they end ([`Session::settle_feature_checks`]). Off
     /// (the default: scripts, the CLI, agents' commands and tests), a refresh waits for them.
     pub fn set_background_checks(&mut self, on: bool) {
@@ -2474,7 +2474,7 @@ impl Session {
         false
     }
 
-    /// Settle what the imports' background checks found ([`solidcraft_doc::Model::settle_import_checks`]),
+    /// Settle what the imports' background checks found ([`orbe_doc::Model::settle_import_checks`]),
     /// and when they healed parts the design does not show yet, evaluate it again: except during
     /// a live edit, which a refresh would end (a later call does it). Returns whether it refreshed.
     pub fn settle_import_checks(&mut self) -> bool {
@@ -2486,7 +2486,7 @@ impl Session {
     }
 
     /// The bodies that left this session's model let go of their kernel forms
-    /// ([`solidcraft_doc::Model::release_left`], #19629): after a refresh, when an edit computed
+    /// ([`orbe_doc::Model::release_left`], #19629): after a refresh, when an edit computed
     /// on a copy is adopted, and at the end of every command, which is when a copy a command
     /// only read through (a trial of parameter values) is done with. A front end that runs a
     /// command on a copy of this session calls it when the copy's answer is back. A copy lets
@@ -2513,7 +2513,7 @@ impl Session {
         let need_occ_sync = self.doc.occurrences.iter().any(|o| resolved_occs.get(&o.id).is_some_and(|t| o.transform != *t));
         let prev_joints = self.last_capture_state.take().map(|(_, j)| j);
         let need_joint_sync = self.doc.assembly.joints.iter().any(|j| {
-            if j.kind == solidcraft_doc::joints::JointKind::Rigid {
+            if j.kind == orbe_doc::joints::JointKind::Rigid {
                 return false;
             }
             let prev = prev_joints.as_ref().and_then(|m| m.get(&j.id));
@@ -2528,7 +2528,7 @@ impl Session {
                     .features
                     .iter()
                     .filter_map(|f| match &f.kind {
-                        solidcraft_doc::FeatureKind::CapturePosition { moves, .. } => Some(moves.iter().map(|m| m.occurrence)),
+                        orbe_doc::FeatureKind::CapturePosition { moves, .. } => Some(moves.iter().map(|m| m.occurrence)),
                         _ => None,
                     })
                     .flatten()
@@ -2546,7 +2546,7 @@ impl Session {
             }
             if need_joint_sync {
                 for j in &mut doc.assembly.joints {
-                    if j.kind == solidcraft_doc::joints::JointKind::Rigid {
+                    if j.kind == orbe_doc::joints::JointKind::Rigid {
                         continue;
                     }
                     let prev_joint = prev_joints.as_ref().and_then(|m| m.get(&j.id));
@@ -2560,7 +2560,7 @@ impl Session {
                         Some(cj) => {
                             let mut q = cj.values.clone();
                             q.resize(dofs, 0.0);
-                            solidcraft_doc::joints::clamp(j, &mut q);
+                            orbe_doc::joints::clamp(j, &mut q);
                             let exprs_match = (0..dofs).all(|i| j.exprs.value(i) == cj.exprs.get(i).and_then(Option::as_deref));
                             if prev_joint.is_none() && j.captured.as_ref() == Some(&cj.values) && exprs_match && j.values == q {
                                 continue;
@@ -2590,7 +2590,7 @@ impl Session {
                                 if let Some(base) = &j.base_values {
                                     let mut q = base.clone();
                                     q.resize(dofs, 0.0);
-                                    solidcraft_doc::joints::clamp(j, &mut q);
+                                    orbe_doc::joints::clamp(j, &mut q);
                                     j.values = q;
                                     for i in 0..dofs {
                                         j.exprs.set_value(i, j.base_exprs.get(i).and_then(|e| e.clone()));
@@ -2607,7 +2607,7 @@ impl Session {
     }
 
     /// Refresh normally, retaining the last joint solve for commands that report its outcome.
-    fn refresh_with_joint_report(&mut self) -> Option<solidcraft_doc::joints::Solution> {
+    fn refresh_with_joint_report(&mut self) -> Option<orbe_doc::joints::Solution> {
         let mut solved = None;
         self.model.set_background_checks(self.background_checks && !self.is_copy);
         let evaluated = self.model.evaluate_shared(&self.doc);
@@ -2621,11 +2621,11 @@ impl Session {
         // Only a design with such a Pattern is touched, and only when the placements change: the
         // live document stays the same document otherwise (undo, checkpoints and Save rely on it).
         let patterns_components =
-            self.doc.features.iter().any(|f| matches!(&f.kind, solidcraft_doc::FeatureKind::Pattern { components, .. } if !components.is_empty()));
+            self.doc.features.iter().any(|f| matches!(&f.kind, orbe_doc::FeatureKind::Pattern { components, .. } if !components.is_empty()));
         if patterns_components {
             let state = self.model.state();
             let mut doc = (*self.doc).clone();
-            if solidcraft_doc::reconcile_component_patterns(&mut doc, &state).is_ok() && doc != *self.doc {
+            if orbe_doc::reconcile_component_patterns(&mut doc, &state).is_ok() && doc != *self.doc {
                 *self.doc_mut() = doc;
             }
         }
@@ -2683,7 +2683,7 @@ impl Session {
     /// which component patterns are active. A command that refreshes on
     /// its own (a parameter change) is refreshed again after it, and that second solve would
     /// find every occurrence where it is.
-    fn solve_joints(&mut self) -> Option<solidcraft_doc::joints::Solution> {
+    fn solve_joints(&mut self) -> Option<orbe_doc::joints::Solution> {
         let state = self.model.state();
         let settled = self.joints_settled.as_ref().is_some_and(|(doc, model)| {
             std::sync::Weak::as_ptr(model) == Arc::as_ptr(&state)
@@ -2804,7 +2804,7 @@ impl Session {
         let mut known = std::mem::take(&mut self.made_bodies);
         let mut made_bodies = MadeBodies::with_capacity(known.len());
         for (i, f) in self.doc.features.iter().enumerate() {
-            if matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. }) {
+            if matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. }) {
                 continue;
             }
             // Results are in timeline order: the feature's own index first, the search only when not.
@@ -2819,7 +2819,7 @@ impl Session {
             };
             let made: Vec<&str> = made.1.iter().map(String::as_str).collect();
             reserve.extend(
-                made.iter().filter(|n| solidcraft_doc::is_counted_body_name(n) && !self.doc.reserved_body_names.contains(**n)).map(|n| n.to_string()),
+                made.iter().filter(|n| orbe_doc::is_counted_body_name(n) && !self.doc.reserved_body_names.contains(**n)).map(|n| n.to_string()),
             );
             // A pattern of several bodies stores its names source by source, so after its count
             // changes they are stored again as the copies have them now (#12114). Filled in
@@ -2839,7 +2839,7 @@ impl Session {
             // Pin each built body's actual evaluated name in its slot (respecting skipped Import
             // indices), so disambiguated names like `VIS (3)` stay stable when an earlier
             // same-named body or component is deleted or suppressed.
-            let has_skip = matches!(&f.kind, solidcraft_doc::FeatureKind::Import { skip, .. } if !skip.is_empty());
+            let has_skip = matches!(&f.kind, orbe_doc::FeatureKind::Import { skip, .. } if !skip.is_empty());
             if !has_skip {
                 if made.len() <= f.body_names.len() && f.body_names.iter().zip(&made).all(|(slot, &name)| slot == name) {
                     continue;
@@ -2963,7 +2963,7 @@ impl Session {
         let before: std::collections::HashMap<u64, &str> = previous
             .features
             .iter()
-            .filter(|f| matches!(f.kind, solidcraft_doc::FeatureKind::ConstructionPlane { .. }))
+            .filter(|f| matches!(f.kind, orbe_doc::FeatureKind::ConstructionPlane { .. }))
             .map(|f| (f.id, f.name.as_str()))
             .collect();
         for f in &self.doc.features {
@@ -3092,7 +3092,7 @@ impl Session {
     pub(crate) fn settle_value_edit(&mut self, solved_before: &SketchValues) -> Result<()> {
         // The solved geometry each sketch had before the edit, for the shrink/fling checks
         // after the refresh below (the same checks `settle` runs on an edit's own solve).
-        let solved_geometry: std::collections::BTreeMap<u64, solidcraft_sketch::Sketch> =
+        let solved_geometry: std::collections::BTreeMap<u64, orbe_sketch::Sketch> =
             self.model.results.iter().filter_map(|r| r.state.sketch(r.id).map(|k| (r.id, k.sketch.clone()))).collect();
         // Whose 3D constraints held before the edit: only those can it break (#10608).
         let wires_held: std::collections::BTreeSet<u64> =
@@ -3104,7 +3104,7 @@ impl Session {
             .features
             .iter()
             .filter_map(|feature| match &feature.kind {
-                solidcraft_doc::FeatureKind::Sketch { sketch, .. }
+                orbe_doc::FeatureKind::Sketch { sketch, .. }
                     if sketch.patterns.iter().any(|p| p.count_expression.is_some() || !p.expressions.is_empty()) =>
                 {
                     Some((feature.id, sketch.clone()))
@@ -3154,7 +3154,7 @@ impl Session {
                                     &mut solved_trial,
                                     &sk.driving_values(),
                                     Some(sk),
-                                    solidcraft_sketch::Analysis::StatusOnly,
+                                    orbe_sketch::Analysis::StatusOnly,
                                 )
                                 .err()
                                 .map(|e| e.to_string())
@@ -3311,7 +3311,7 @@ impl Session {
             return Err(EngineError::Panel(panels::error(panels::Rule::Capability, "application layout backend was not injected")));
         }
         // The command, the evaluation it causes and the refresh after it: one profiler span.
-        let _span = solidcraft_profile::span("command", spec.id);
+        let _span = orbe_profile::span("command", spec.id);
         let host_viewport = self.render_viewport.clone();
         let model_focus = self.model_focus;
         let host_jobs = self.render_jobs.host.clone();
@@ -3415,10 +3415,10 @@ impl Session {
             r => r,
         };
         // Cancelled while it ran: no result, even one finished before the cancel came in, and
-        // the design goes back as it was (solidcore#3247). Opening, starting or recovering a
+        // the design goes back as it was (orbecore#3247). Opening, starting or recovering a
         // design (which replaces the session) keeps its own Cancel: the features not yet built
         // are skipped and what is built so far is shown (#10577).
-        let r = if solidcraft_doc::progress::cancelled() && self.replacements == replacements {
+        let r = if orbe_doc::progress::cancelled() && self.replacements == replacements {
             Err(EngineError::Cancelled(spec.id.to_string()))
         } else {
             r
@@ -3753,7 +3753,7 @@ impl Session {
         let before = Snapshot::of(self, "");
         self.doc = c.doc;
         self.document_id = c.document_id;
-        self.design_revision = solidcraft_doc::ids::new_design_revision();
+        self.design_revision = orbe_doc::ids::new_design_revision();
         // A row put on the design after the checkpoint is gone with it.
         self.config_baseline = None;
         self.row_models.clear();
@@ -4201,7 +4201,7 @@ impl Session {
         original.visibility.hidden_joints.clear();
         // The editor's original authored snapshot carries an old session token.
         // Cancelling restores its bytes, while remaining a fresh traversal.
-        original.design_revision = solidcraft_doc::ids::new_design_revision();
+        original.design_revision = orbe_doc::ids::new_design_revision();
         original.follow_design_token();
         self.accept_computed(original)?;
         self.undo = undo;
@@ -4292,7 +4292,7 @@ impl Session {
         if !newer && computed.design_revision != self.design_revision {
             // A retained original editor or another historical candidate must
             // not restore an issued token, even when it restores authored bytes.
-            computed.design_revision = if same_content { self.design_revision.clone() } else { solidcraft_doc::ids::new_design_revision() };
+            computed.design_revision = if same_content { self.design_revision.clone() } else { orbe_doc::ids::new_design_revision() };
             computed.follow_design_token();
         } else if computed.design_revision == self.design_revision && same_content {
             computed.follow_design_token();
@@ -4758,14 +4758,14 @@ pub(crate) fn as_saved<'a>(doc: &'a Document, visibility: &Visibility, dimension
 
 /// The values of a sketch's driving dimensions that come from parameters: what a value edit
 /// changes in it (as opposed to geometry it projects or links from upstream).
-fn own_values(sk: &solidcraft_sketch::Sketch) -> std::collections::BTreeMap<String, f64> {
+fn own_values(sk: &orbe_sketch::Sketch) -> std::collections::BTreeMap<String, f64> {
     let mut values: std::collections::BTreeMap<_, _> = sk
         .constraints
         .iter()
         .filter(|c| c.param.is_some() && !c.driven)
         .filter_map(|c| {
             let v = match c.kind {
-                solidcraft_sketch::ConstraintKind::OffsetDistance { value, reverse, .. } => {
+                orbe_sketch::ConstraintKind::OffsetDistance { value, reverse, .. } => {
                     if reverse {
                         -value
                     } else {
@@ -4780,7 +4780,7 @@ fn own_values(sk: &solidcraft_sketch::Sketch) -> std::collections::BTreeMap<Stri
     // 3D dimensions, and 3D points placed by expressions (#10608).
     for c in &sk.wire_constraints {
         match &c.kind {
-            solidcraft_sketch::WireConstraintKind::Fix { at, exprs: Some(_), .. } => {
+            orbe_sketch::WireConstraintKind::Fix { at, exprs: Some(_), .. } => {
                 values.extend([(format!("{}.x", c.id), at.x), (format!("{}.y", c.id), at.y), (format!("{}.z", c.id), at.z)]);
             }
             k if c.param.is_some() && !c.driven => values.extend(k.value().map(|v| (c.id.clone(), v))),
@@ -4788,7 +4788,7 @@ fn own_values(sk: &solidcraft_sketch::Sketch) -> std::collections::BTreeMap<Stri
         }
     }
     for p in &sk.patterns {
-        use solidcraft_sketch::SketchPatternKind;
+        use orbe_sketch::SketchPatternKind;
         let inputs = match p.kind {
             SketchPatternKind::Circular { count, angle, .. } => vec![("count", count as f64), ("angle", angle)],
             SketchPatternKind::Rectangular { count, spacing, count2, spacing2, .. } => {

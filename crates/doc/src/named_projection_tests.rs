@@ -1,14 +1,14 @@
 use crate::{Document, ModelBody, ModelState, PlaneRef};
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{LinkGeom, LinkKind, LinkSource, Sketch};
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_geom::prelude::*;
+use orbe_sketch::{LinkGeom, LinkKind, LinkSource, Sketch};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 #[test]
 fn tilted_spline_projection_keeps_one_exact_curve() {
-    use solidcore_record::{Seg2, Vec2};
-    use solidcraft_sketch::{CurveKind, LinkGeom, Nurbs};
+    use orbecore_record::{Seg2, Vec2};
+    use orbe_sketch::{CurveKind, LinkGeom, Nurbs};
 
     let from = Plane::XY.offset(9.);
     let to = Plane::new(Vec3::new(-2., 3., 1.), Vec3::new(0.8, 0., 0.6), Vec3::Y).unwrap();
@@ -20,7 +20,7 @@ fn tilted_spline_projection_keeps_one_exact_curve() {
         }
         let pts = points.iter().map(|p| sketch.add_point(*p, None).unwrap()).collect();
         let nurbs = rational.then(|| Nurbs { knots: vec![0., 0., 0., 0., 0.3, 1., 1., 1., 1.], weights: vec![1., 0.8, 1.4, 0.9, 1.] });
-        let fit_spans = (!control).then(|| solidcraft_sketch::fit_beziers_mode(&points, periodic).unwrap());
+        let fit_spans = (!control).then(|| orbe_sketch::fit_beziers_mode(&points, periodic).unwrap());
         let chords: Vec<_> = points.windows(2).map(|p| p[0].dist(p[1]).max(1e-9)).collect();
         let total: f64 = chords.iter().sum();
         let expected: Vec<Vec2> = (0..=128)
@@ -38,13 +38,13 @@ fn tilted_spline_projection_keeps_one_exact_curve() {
                     let [p0, p1, p2, p3] = spans[span];
                     Seg2::Cubic { p0, p1, p2, p3 }.point_at((u / chords[span]).clamp(0., 1.))
                 } else {
-                    solidcraft_sketch::spline_point_mode(&points, control, 3, false, nurbs.as_ref(), t)
+                    orbe_sketch::spline_point_mode(&points, control, 3, false, nurbs.as_ref(), t)
                 }
             })
             .map(|p| to.to_local(from.to_world(p)))
             .collect();
         sketch.add_curve(CurveKind::Spline { pts, control, degree: 3, periodic, nurbs, handles: Vec::new() }, Some("source")).unwrap();
-        let report = solidcraft_sketch::solve(&mut sketch);
+        let report = orbe_sketch::solve(&mut sketch);
         let mut state = ModelState::default();
         state.sketches.push(Arc::new(crate::eval::SolvedSketch {
             feature: 1,
@@ -81,7 +81,7 @@ fn tilted_spline_projection_keeps_one_exact_curve() {
             let points: Vec<Vec2> = pts.iter().map(|p| projected.point(*p).unwrap()).collect();
             for (i, expected) in expected.iter().enumerate() {
                 let t = i as f64 / 128.;
-                let actual = solidcraft_sketch::spline_point_mode(
+                let actual = orbe_sketch::spline_point_mode(
                     &points,
                     *projected_control,
                     *degree,
@@ -103,7 +103,7 @@ fn tilted_spline_projection_keeps_one_exact_curve() {
 
 #[test]
 fn projecting_a_fit_spline_keeps_edited_tangent_handles_on_parallel_and_tilted_planes() {
-    use solidcraft_sketch::{CurveKind, LinkGeom};
+    use orbe_sketch::{CurveKind, LinkGeom};
 
     let from = Plane::XY.offset(9.);
     let tilted = Plane::new(Vec3::new(-2., 3., 1.), Vec3::new(0.8, 0., 0.6), Vec3::Y).unwrap();
@@ -126,11 +126,11 @@ fn projecting_a_fit_spline_keeps_edited_tangent_handles_on_parallel_and_tilted_p
             if reversed {
                 source.reverse_spline(curve).unwrap();
             }
-            let report = solidcraft_sketch::solve(&mut source);
+            let report = orbe_sketch::solve(&mut source);
             let CurveKind::Spline { pts, handles, .. } = &source.curves[curve].kind else { panic!("not a spline") };
             let points: Vec<_> = pts.iter().map(|p| source.point(*p).unwrap()).collect();
             let handles: Vec<_> = handles.iter().map(|p| source.point(*p).unwrap()).collect();
-            let expected = solidcraft_sketch::fit_beziers_with_handles(&points, &handles, periodic).unwrap();
+            let expected = orbe_sketch::fit_beziers_with_handles(&points, &handles, periodic).unwrap();
             let mut state = ModelState::default();
             state.sketches.push(Arc::new(crate::eval::SolvedSketch {
                 feature: 1,
@@ -167,7 +167,7 @@ fn projecting_a_fit_spline_keeps_edited_tangent_handles_on_parallel_and_tilted_p
 }
 
 fn named_box(name: &str, width: f64, height: f64) -> ModelBody {
-    let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(width, width, height)).unwrap();
+    let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(width, width, height)).unwrap();
     let mut names = vec!["unrelated".to_string(); body.faces(0.01).unwrap().len()];
     let top = body.faces(0.01).unwrap().into_iter().find(|face| face.plane_normal.is_some_and(|normal| normal.z > 0.99)).unwrap().index;
     names[top] = "shared:top".into();
@@ -744,7 +744,7 @@ fn an_edge_saved_with_faces_named_by_index_in_its_qualifiers_is_found_at_its_pic
     assert!(hit.on_point, "the edge under the saved pick");
     assert_eq!(hit.point, pick);
     let reach = (before.body.size() * 2e-3).max(1e-3);
-    let through = solidcraft_kernel::edge_distance(&before.body, hit.edge, pick).unwrap();
+    let through = orbe_kernel::edge_distance(&before.body, hit.edge, pick).unwrap();
     assert!(through.is_some_and(|d| d <= reach), "the found edge runs through the pick: {through:?}");
     // The spheres' faces are named by index and not verified, so they tell no piece apart: the
     // piece between them is the wall's side and top without a qualifier.
@@ -937,7 +937,7 @@ fn a_mesh_outline_drops_a_rounded_corner_part_way_along_a_side() {
     assert!(off > 0.0 && off < 1e-7, "b is off the line only by rounding: {off}");
     // b first, so the outline's loop starts at it.
     let mesh =
-        solidcraft_geom::Mesh { positions: vec![b, c, d, a], triangles: vec![[0, 1, 2], [0, 2, 3]], tri_face: vec![0, 0], ..Default::default() };
+        orbe_geom::Mesh { positions: vec![b, c, d, a], triangles: vec![[0, 1, 2], [0, 2, 3]], tri_face: vec![0, 0], ..Default::default() };
     let loops = crate::project3d::flat_outline(&mesh, Vec3::new(0.3, 0.8, 0.0));
     assert_eq!(loops.len(), 1, "{loops:?}");
     let corners = loops.first().unwrap();
@@ -956,7 +956,7 @@ fn a_small_mesh_patch_far_from_the_origin_keeps_its_corners() {
     let x = 1_000_000.0;
     let corners = [Vec3::new(x, 0.0, 0.0), Vec3::new(x + 1.0, 0.0, 0.0), Vec3::new(x + 1.0, 1.0, 0.0), Vec3::new(x, 1.0, 0.0)];
     let mesh =
-        solidcraft_geom::Mesh { positions: corners.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]], tri_face: vec![0, 0], ..Default::default() };
+        orbe_geom::Mesh { positions: corners.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]], tri_face: vec![0, 0], ..Default::default() };
     let loops = crate::project3d::flat_outline(&mesh, Vec3::new(x + 0.5, 0.5, 0.0));
     assert_eq!(loops.len(), 1, "{loops:?}");
     assert_eq!(loops.first().map(Vec::len), Some(5), "four corners and the first again: {loops:?}");
@@ -1067,8 +1067,8 @@ fn a_drafted_face_projects_its_edge_as_one_ellipse() {
     let mut initial = ModelState::default();
     // A cylinder drafted three degrees: its top rim is a circle seen at a slant, an ellipse of
     // axis ratio 1/cos(3 deg).
-    let cylinder = solidcraft_kernel::cylinder(Vec3::ZERO, Vec3::Z, 20.0, 30.0).unwrap();
-    let drafted = solidcraft_kernel::draft(&cylinder, &[Vec3::new(0.0, 0.0, 30.0)], &Plane::XZ, Vec3::Y, 3f64.to_radians()).unwrap();
+    let cylinder = orbe_kernel::cylinder(Vec3::ZERO, Vec3::Z, 20.0, 30.0).unwrap();
+    let drafted = orbe_kernel::draft(&cylinder, &[Vec3::new(0.0, 0.0, 30.0)], &Plane::XZ, Vec3::Y, 3f64.to_radians()).unwrap();
     let faces = drafted.faces(0.01).unwrap();
     // The drafted face leans off the base plane; the sketch lies in the face's own plane, so
     // the edge comes to the sketch as the ellipse it is.
@@ -1170,7 +1170,7 @@ fn named_vertex_projection_moves_past_closer_neighbor_and_fails_when_removed() {
         // Right trapezoid whose bottom-right corner at x = 10 sits near x = 10, y = 0, z = h:
         // when z increases by 20, the other corner at x = 0, y = 0, z = h - 18 would be closer to
         // saved `at` if resolved by distance, while topological naming follows the picked corner.
-        let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 4.0, h)).unwrap();
+        let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 4.0, h)).unwrap();
         let mut names = vec![String::new(); body.faces(0.01).unwrap().len()];
         for f in body.faces(0.01).unwrap() {
             let n = f.plane_normal.unwrap();
@@ -1235,7 +1235,7 @@ fn named_vertex_projection_moves_past_closer_neighbor_and_fails_when_removed() {
 fn mesh_body_has_no_vertex_names() {
     let mb = ModelBody::new(
         "MeshPart".into(),
-        solidcraft_kernel::mesh_body(&[Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z], &[[0, 1, 2], [0, 1, 3], [1, 2, 3], [0, 2, 3]]).unwrap(),
+        orbe_kernel::mesh_body(&[Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z], &[[0, 1, 2], [0, 1, 3], [1, 2, 3], [0, 2, 3]]).unwrap(),
         1,
     );
     assert!(crate::naming::vertex_names(&mb).is_empty());
@@ -1247,7 +1247,7 @@ fn mesh_body_has_no_vertex_names() {
 #[test]
 fn a_projected_plane_of_another_component_lands_where_the_two_planes_meet() {
     // A body with two parallel faces: the midplane between them is the XZ plane at y = 10.
-    let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(20., 20., 20.)).unwrap();
+    let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(20., 20., 20.)).unwrap();
     let mut st = ModelState::default();
     st.bodies.push(ModelBody::new("Case".into(), body, 1));
     let faces = st.bodies[0].body.faces(0.01).unwrap();
@@ -1367,7 +1367,7 @@ fn a_pick_named_by_position_past_the_depth_limit_survives_deleting_unrelated_fea
     let edge = crate::naming::edge_names(cleat)
         .into_iter()
         .enumerate()
-        .find(|(i, _)| solidcraft_kernel::edge_distance(&cleat.body, *i, pick).ok().flatten().is_some_and(|d| d < 1e-6))
+        .find(|(i, _)| orbe_kernel::edge_distance(&cleat.body, *i, pick).ok().flatten().is_some_and(|d| d < 1e-6))
         .map(|(_, n)| n)
         .unwrap();
     assert!(edge.starts_with("Cleat:face:"), "past the limit the box is named by position: {edge}");
@@ -1430,7 +1430,7 @@ fn model_plane_resolution_places_both_cached_and_uncached_construction_planes() 
                 bodies: Vec::new(),
             });
         }
-        let mut target = solidcraft_sketch::ModelPlane {
+        let mut target = orbe_sketch::ModelPlane {
             source: LinkSource::Plane { name: "Shelf".into() },
             face_name: None,
             resolved: None,
@@ -1443,12 +1443,12 @@ fn model_plane_resolution_places_both_cached_and_uncached_construction_planes() 
 
 #[test]
 fn a_planar_pick_checks_face_trims_before_testing_plane_ambiguity() {
-    use solidcore_record::{Loop2, Region2, Seg2};
+    use orbecore_record::{Loop2, Region2, Seg2};
     // An L prism has an X=20 side only for Y>=10. Its supporting plane also
     // crosses the top's interior at (20,5,10), which belongs to the top alone.
     let points = [(0.0, 0.0), (40.0, 0.0), (40.0, 10.0), (20.0, 10.0), (20.0, 20.0), (0.0, 20.0), (0.0, 0.0)];
     let outer = Loop2 { segs: points.windows(2).map(|w| Seg2::Line { a: Vec2::new(w[0].0, w[0].1), b: Vec2::new(w[1].0, w[1].1) }).collect() };
-    let body = solidcraft_kernel::extrude_planar_regions(&Plane::XY, &[Region2 { outer, holes: Vec::new() }], 0.0, 10.0).unwrap();
+    let body = orbe_kernel::extrude_planar_regions(&Plane::XY, &[Region2 { outer, holes: Vec::new() }], 0.0, 10.0).unwrap();
     let mut state = ModelState::default();
     state.bodies.push(ModelBody::new("L".into(), body, 1));
     let pick = Vec3::new(20.0, 5.0, 10.0);
@@ -1456,6 +1456,6 @@ fn a_planar_pick_checks_face_trims_before_testing_plane_ambiguity() {
     assert_eq!(body, "L");
     assert!((plane.origin.z - 10.0).abs() < 1e-9 && plane.normal().z.abs() > 1.0 - 1e-9);
     let (index, _) = crate::naming::face_on_body(&state.bodies[0], &name, pick).unwrap();
-    assert!(solidcraft_kernel::query::Query::new(state.bodies[0].body.record()).face_contains(index, pick, 1e-6));
+    assert!(orbe_kernel::query::Query::new(state.bodies[0].body.record()).face_contains(index, pick, 1e-6));
     assert!(crate::project::pick_planar_face(&state, Some("L"), Vec3::new(20.0, 15.0, 10.0)).unwrap_err().contains("different planes meet"));
 }

@@ -5,8 +5,8 @@
 //! Either one is enough ([`Options::or`]).
 
 /// The environment variable that turns on compact output: `1`, `true`, `yes` or `on`
-/// (`0`, `false`, `no`, `off` or empty: off). `solidcraft-cli mcp --compact` does the same.
-pub const COMPACT_ENV: &str = "SOLIDCRAFT_MCP_COMPACT";
+/// (`0`, `false`, `no`, `off` or empty: off). `orbe-cli mcp --compact` does the same.
+pub const COMPACT_ENV: &str = "ORBE_MCP_COMPACT";
 
 /// The command-line flag that turns on compact output.
 pub const COMPACT_FLAG: &str = "--compact";

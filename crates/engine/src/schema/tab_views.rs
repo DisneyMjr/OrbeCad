@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Longest view name, in characters.
-pub const MAX_NAME: usize = solidcraft_views::MAX_NAME;
+pub const MAX_NAME: usize = orbe_views::MAX_NAME;
 
 /// What a view shows of its design.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -55,9 +55,9 @@ pub enum TabViewPlacement {
     Split { target: u64, edge: TabViewEdge },
 }
 
-impl From<TabViewPlacement> for solidcraft_views::Placement {
+impl From<TabViewPlacement> for orbe_views::Placement {
     fn from(placement: TabViewPlacement) -> Self {
-        use solidcraft_views::Edge;
+        use orbe_views::Edge;
         match placement {
             TabViewPlacement::Empty { index } => Self::Empty(index),
             TabViewPlacement::Replace { target } => Self::Replace(target),
@@ -74,9 +74,9 @@ impl From<TabViewPlacement> for solidcraft_views::Placement {
     }
 }
 
-impl From<solidcraft_views::Placement> for TabViewPlacement {
-    fn from(placement: solidcraft_views::Placement) -> Self {
-        use solidcraft_views::{Edge, Placement};
+impl From<orbe_views::Placement> for TabViewPlacement {
+    fn from(placement: orbe_views::Placement) -> Self {
+        use orbe_views::{Edge, Placement};
         match placement {
             Placement::Empty(index) => Self::Empty { index },
             Placement::Replace(target) => Self::Replace { target },
@@ -123,7 +123,7 @@ pub enum TabViewLinkMode {
     Both,
 }
 
-impl From<TabViewLinkMode> for solidcraft_views::CameraLinkMode {
+impl From<TabViewLinkMode> for orbe_views::CameraLinkMode {
     fn from(mode: TabViewLinkMode) -> Self {
         match mode {
             TabViewLinkMode::Off => Self::Off,

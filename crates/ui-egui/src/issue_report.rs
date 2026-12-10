@@ -22,7 +22,7 @@ const MAX_BODY: usize = 24_000;
 // context.
 const MAX_REPORT: usize = 3 * 4 * MAX_ANSWER + MAX_BODY + 1000;
 const MAX_IMAGE_PIXELS: usize = 16_000_000;
-const ISSUE_URL: &str = "https://github.com/tangency-labs/solidcraft/issues/new";
+const ISSUE_URL: &str = "https://github.com/tangency-labs/orbe/issues/new";
 /// GitHub turns away a request whose link and headers together pass about 7,000 bytes: someone
 /// who isn't signed in gets "Whoops, something went wrong!" instead of the form (#20510).
 const GITHUB_REQUEST: usize = 7000;
@@ -425,16 +425,16 @@ fn signature(app: &SolveApp, dialog: Option<&dialogs::Dialog>) -> u64 {
     h.0.finish()
 }
 
-fn reportable(feature: &solidcraft_engine::doc::Feature) -> bool {
+fn reportable(feature: &orbe_engine::doc::Feature) -> bool {
     !matches!(
         feature.kind,
-        solidcraft_engine::doc::FeatureKind::Sketch { .. }
-            | solidcraft_engine::doc::FeatureKind::Import { .. }
-            | solidcraft_engine::doc::FeatureKind::MeshImport { .. }
+        orbe_engine::doc::FeatureKind::Sketch { .. }
+            | orbe_engine::doc::FeatureKind::Import { .. }
+            | orbe_engine::doc::FeatureKind::MeshImport { .. }
     )
 }
 
-fn feature_context(feature: &solidcraft_engine::doc::Feature) -> String {
+fn feature_context(feature: &orbe_engine::doc::Feature) -> String {
     format!("Feature {}: {}\n{}", feature.id, debug(&feature.name, 160), block(&json_context(&feature.kind, 2000)))
 }
 
@@ -538,7 +538,7 @@ pub fn draft_for(app: &SolveApp, dialog: Option<&dialogs::Dialog>, error: Option
     context.push_str("\nSelected items (including occurrence paths):\n");
     context.push_str(&block(&debug(&app.session.selection.iter().take(32).collect::<Vec<_>>(), 3000)));
     for item in app.session.selection.iter().take(8) {
-        if let solidcraft_engine::Sel::Feature { id } = item
+        if let orbe_engine::Sel::Feature { id } = item
             && let Some(feature) = app.session.doc.feature(*id)
             && reportable(feature)
         {
@@ -584,7 +584,7 @@ pub fn draft_for(app: &SolveApp, dialog: Option<&dialogs::Dialog>, error: Option
     // More than the details show of it, so a rebuild shows the same.
     draft.origin = Origin::View { error: error.map(|e| limited(e, 8000)) };
     // The failed operation exactly as the command API takes it: the attached design plus this
-    // command replays the failure (`solidcraft-cli run replay.json --in design.sc`).
+    // command replays the failure (`orbe-cli run replay.json --in design.sc`).
     if error.is_some()
         && let Some(d) = dialog
     {
@@ -594,7 +594,7 @@ pub fn draft_for(app: &SolveApp, dialog: Option<&dialogs::Dialog>, error: Option
     draft
 }
 
-/// A draft from a crash report (`solidcraft_engine::crash`): what happened, where, the command
+/// A draft from a crash report (`orbe_engine::crash`): what happened, where, the command
 /// and how to replay it. The design stays on this computer; the draft says how to share it.
 pub fn crash_draft(report: &serde_json::Value) -> Draft {
     let s = |k: &str| report.get(k).and_then(serde_json::Value::as_str).unwrap_or("?").to_string();
@@ -627,7 +627,7 @@ pub fn crash_draft(report: &serde_json::Value) -> Draft {
     let field = |o: Option<&serde_json::Value>, k: &str| o.and_then(|o| o.get(k)).and_then(serde_json::Value::as_str).unwrap_or("?").to_string();
     let system = report.get("system");
     let mut body = format!(
-        "## What happened\n{what}{}.{detection}\n\nMessage: {}\nLocation: {}\nThread: {}\nRecorded {} time(s), first recorded {}\n\n## Backtrace\n{}\n## Command\n{}\n## Recent commands\n{}\n\n## Reproduction\nCrash report `{}` on the reporter's computer holds {}. Replay it with `solidcraft-cli crashes replay {}`.\nOnly attach the design if it can be shared publicly.\n\n## Environment\n{}\n",
+        "## What happened\n{what}{}.{detection}\n\nMessage: {}\nLocation: {}\nThread: {}\nRecorded {} time(s), first recorded {}\n\n## Backtrace\n{}\n## Command\n{}\n## Recent commands\n{}\n\n## Reproduction\nCrash report `{}` on the reporter's computer holds {}. Replay it with `orbe-cli crashes replay {}`.\nOnly attach the design if it can be shared publicly.\n\n## Environment\n{}\n",
         command.map(|c| format!(" while running `{c}`")).unwrap_or_default(),
         limited(&s("message"), 2000),
         s("location"),
@@ -747,7 +747,7 @@ pub(crate) fn refused(app: &mut SolveApp) -> bool {
     if app.policy.allows("problem_reports") {
         return false;
     }
-    app.set_status(solidcraft_ui_text::tr("policy.reports_off").to_string(), true);
+    app.set_status(orbe_ui_text::tr("policy.reports_off").to_string(), true);
     true
 }
 
@@ -761,7 +761,7 @@ fn keep_open_draft(app: &mut SolveApp, new_context: bool) -> bool {
     let state = &mut app.issue_report;
     let Some(draft) = state.draft.as_mut() else { return false };
     if new_context {
-        draft.note = solidcraft_ui_text::tr("ui.report_finish_current").to_string();
+        draft.note = orbe_ui_text::tr("ui.report_finish_current").to_string();
     }
     true
 }
@@ -1103,7 +1103,7 @@ fn whatsapp_url(title: &str, description: &str) -> String {
 }
 
 fn show_whatsapp(draft: &mut Draft, ctx: &egui::Context) -> bool {
-    use solidcraft_ui_text::tr;
+    use orbe_ui_text::tr;
     let (closed, action) = ui_kit::Window::new(egui::Id::unique("sc_issue_report"), "bug_report", tr("report.title"))
         .fields()
         .actions(tr("report.whatsapp_open"), tr("report.close"), None)
@@ -1136,7 +1136,7 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::panic)]
     use super::*;
     use serde_json::json;
-    use solidcraft_engine::{Sel, Session};
+    use orbe_engine::{Sel, Session};
 
     #[test]
     fn whatsapp_report_uses_support_number_and_encodes_the_message() {
@@ -1169,7 +1169,7 @@ mod tests {
     #[test]
     fn a_policy_that_turns_problem_reports_off_opens_no_report() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = orbe_ui_text::scope("en");
         let mut h = crate::scenario::Harness::new();
         h.app.policy = crate::policy::Policy::from_json(r#"{"AllowProblemReports": 0}"#);
         let ctx = h.ctx.clone();
@@ -1758,7 +1758,7 @@ mod tests {
     /// The sample with Fillet1 failing (the plate made narrower than its fillets).
     fn failing_sample() -> SolveApp {
         let mut s = Session::default();
-        s.run_script(&solidcraft_engine::sample::script()).unwrap();
+        s.run_script(&orbe_engine::sample::script()).unwrap();
         s.execute("parameters.change", &json!({"name": "width", "expression": "5 mm"})).unwrap();
         SolveApp::new(s, Default::default())
     }
@@ -2245,7 +2245,7 @@ mod tests {
         assert_eq!(h.app.session.undo.len(), start + 1, "placing and typing the text is one undo step");
         let sid = h.app.session.active_sketch.unwrap();
         let sk = h.app.session.doc.sketch(sid).unwrap();
-        assert!(sk.links.iter().any(|l| matches!(&l.source, solidcraft_engine::sketch::LinkSource::Text { text, .. } if text == "Pending CAD text")));
+        assert!(sk.links.iter().any(|l| matches!(&l.source, orbe_engine::sketch::LinkSource::Text { text, .. } if text == "Pending CAD text")));
     }
 
     #[test]
@@ -2335,7 +2335,7 @@ mod tests {
         h.app.run("sketch.line", json!({"points":[[0,0],[20,0]]})).unwrap();
         h.call("ui.view", json!({"view":"top"}));
         h.app.cam.distance = 80.0;
-        h.app.cam.target = solidcore_record::Vec3::new(10.0, 0.0, 0.0);
+        h.app.cam.target = orbecore_record::Vec3::new(10.0, 0.0, 0.0);
         h.settle();
         h.step(&json!({"start":"sketch.dimension"})).unwrap();
         for point in [[0, 0, 0], [20, 0, 0], [10, 5, 0]] {
@@ -2789,7 +2789,7 @@ mod tests {
         assert!(app.issue_report.draft.as_ref().unwrap().note.contains("dimensions"));
     }
 
-    // ---- the in-app report (tickets.solidcraft.io) ---------------------------------------------
+    // ---- the in-app report (tickets.orbe.io) ---------------------------------------------
 
     use crate::tickets::{self, payload};
     use std::sync::Mutex;
@@ -2829,7 +2829,7 @@ mod tests {
                     json!({"device_code":"dev-1","user_code":"WDJB-MJHT","verification_uri":format!("{}/device", tickets::api::server()),"interval":1,"expires_in":600})
                 }
                 ("POST", "/api/device/token") => json!({"access_token":"tkt_secret_token_123","token_type":"Bearer"}),
-                ("GET", "/api/apps") => json!({"apps":[{"slug":"solidcraft","name":"OrbeCad"},{"slug":"pcbcraft","name":"PCBCraft"}]}),
+                ("GET", "/api/apps") => json!({"apps":[{"slug":"orbe","name":"OrbeCad"},{"slug":"pcbcraft","name":"PCBCraft"}]}),
                 ("POST", "/api/tickets") => json!({"id": 42}),
                 ("POST", "/api/drafts") => {
                     json!({"draft_id":"d1","draft_secret":"sec","upload_token":"tdu_draft_token","url":format!("{}/draft/d1#sec", tickets::api::server()),"expires_at":"x","max_bytes":524288000,"max_files":20})
@@ -2902,7 +2902,7 @@ mod tests {
     }
 
     fn form() -> payload::Form {
-        payload::Form { app: "solidcraft".into(), title: "Fillet fails".into(), description: "It refused".into(), ..Default::default() }
+        payload::Form { app: "orbe".into(), title: "Fillet fails".into(), description: "It refused".into(), ..Default::default() }
     }
 
     fn temp_dir(tag: &str) -> std::path::PathBuf {
@@ -2913,17 +2913,17 @@ mod tests {
     fn ticket_report_payload_carries_only_the_ticked_boxes() {
         let evidence = evidence_with_design();
         let ticks = payload::Ticks { system: false, repro: false, log: true, screenshot: false, design: false, crash: false };
-        let out = payload::build(&form(), ticks, &evidence, "solidcraft test");
+        let out = payload::build(&form(), ticks, &evidence, "orbe test");
         let t = &out.ticket;
         assert!(t.get("system").is_none() && t.get("appVersion").is_none() && t.get("os").is_none(), "system info unticked: {t}");
         assert!(t.get("repro").is_none(), "the failed operation unticked: {t}");
         assert_eq!(out.files.iter().map(|f| f.kind.as_str()).collect::<Vec<_>>(), ["log"]);
         assert_eq!(t["consent"]["kinds"], json!(["log"]));
-        assert_eq!((t["consent"]["via"].as_str(), t["consent"]["client"].as_str()), (Some("dialog"), Some("solidcraft test")));
-        assert_eq!((t["app"].as_str(), t["type"].as_str(), t["title"].as_str()), (Some("solidcraft"), Some("bug"), Some("Fillet fails")));
+        assert_eq!((t["consent"]["via"].as_str(), t["consent"]["client"].as_str()), (Some("dialog"), Some("orbe test")));
+        assert_eq!((t["app"].as_str(), t["type"].as_str(), t["title"].as_str()), (Some("orbe"), Some("bug"), Some("Fillet fails")));
 
         let all = payload::Ticks { system: true, repro: true, log: true, screenshot: true, design: true, crash: true };
-        let out = payload::build(&form(), all, &evidence, "solidcraft test");
+        let out = payload::build(&form(), all, &evidence, "orbe test");
         assert_eq!(out.ticket["system"]["text"], json!(evidence.system), "the exact text the dialog shows");
         let failing = &out.ticket["repro"]["failing"];
         assert_eq!(
@@ -2940,7 +2940,7 @@ mod tests {
     fn ticket_report_never_includes_the_design_unless_its_box_is_ticked() {
         assert!(!payload::Ticks::default().design, "the design box is off by default");
         let evidence = evidence_with_design();
-        let out = payload::build(&form(), payload::Ticks::default(), &evidence, "solidcraft test");
+        let out = payload::build(&form(), payload::Ticks::default(), &evidence, "orbe test");
         let ticket = out.ticket.to_string();
         assert!(!ticket.contains("SecretBracket") && !out.ticket["consent"]["kinds"].as_array().unwrap().contains(&json!("design")));
         for f in &out.files {
@@ -2948,7 +2948,7 @@ mod tests {
             assert!(!f.bytes.windows(6).any(|w| w == b"SECRET"), "{} carries the design", f.name);
         }
         let ticked = payload::Ticks { design: true, ..Default::default() };
-        let out = payload::build(&form(), ticked, &evidence, "solidcraft test");
+        let out = payload::build(&form(), ticked, &evidence, "orbe test");
         let design = out.files.iter().find(|f| f.kind == "design").unwrap();
         assert_eq!((design.name.as_str(), design.bytes.as_slice()), ("SecretBracket.sc", &b"SECRET-DESIGN-BYTES"[..]));
 
@@ -3179,10 +3179,10 @@ mod tests {
         let body: serde_json::Value = serde_json::from_slice(drafts[0].body.as_deref().unwrap()).unwrap();
         assert_eq!(body["title"], "The sketch dimension box covers the value");
         // The dialog is now the Thanks box, with the link.
-        assert!(h.widget(solidcraft_ui_text::tr("report.thanks")).is_some(), "Thanks is shown");
-        assert!(h.widget(solidcraft_ui_text::tr("report.copy_link")).is_some() && h.widget(solidcraft_ui_text::tr("report.open_again")).is_some());
+        assert!(h.widget(orbe_ui_text::tr("report.thanks")).is_some(), "Thanks is shown");
+        assert!(h.widget(orbe_ui_text::tr("report.copy_link")).is_some() && h.widget(orbe_ui_text::tr("report.open_again")).is_some());
         assert!(crate::scenario::handle_at("dialog:ok").is_none(), "no Send any more");
-        assert_eq!(ticket::title_or_default("", ""), solidcraft_ui_text::tr("report.default_title"));
+        assert_eq!(ticket::title_or_default("", ""), orbe_ui_text::tr("report.default_title"));
     }
 
     #[test]
@@ -3194,8 +3194,8 @@ mod tests {
         click_commands_at(&mut h, [f64::from(ok.x), f64::from(ok.y)]);
         h.frames(10);
         assert!(matches!(h.app.tickets.outcome, Some(tickets::Outcome::Failed(_))));
-        assert!(h.widget(solidcraft_ui_text::tr("report.error_title")).is_some(), "the error is shown");
-        assert!(h.widget(solidcraft_ui_text::tr("report.retry")).is_some() && h.widget(solidcraft_ui_text::tr("report.copy_details")).is_some());
+        assert!(h.widget(orbe_ui_text::tr("report.error_title")).is_some(), "the error is shown");
+        assert!(h.widget(orbe_ui_text::tr("report.retry")).is_some() && h.widget(orbe_ui_text::tr("report.copy_details")).is_some());
         assert_eq!(requests.lock().unwrap().iter().filter(|r| r.url.ends_with("/api/drafts")).count(), 1);
     }
 
@@ -3218,7 +3218,7 @@ mod tests {
         cancel_capture(&mut app);
         let _ = ctx.run_ui(Default::default(), |ui| show(&mut app, ui.ctx()));
         let t = app.issue_report.draft.as_ref().unwrap().ticket.as_ref().unwrap();
-        assert!(t.ticks == payload::Ticks::default() && t.form.app == "solidcraft" && !t.from_failure && t.form.title.is_empty());
+        assert!(t.ticks == payload::Ticks::default() && t.form.app == "orbe" && !t.from_failure && t.form.title.is_empty());
         app.issue_report.draft = None;
 
         // From a failed operation: the title, the description template and the failed command.
@@ -3230,7 +3230,7 @@ mod tests {
         let t = ticket::new_ticket(&mut app, &draft, None);
         assert!(t.from_failure && t.form.kind == payload::Kind::Bug);
         assert!(t.form.title.contains(error.lines().next().unwrap()), "{}", t.form.title);
-        assert!(t.form.description.contains("**Error:**") && t.form.description.contains(solidcraft_ui_text::tr("report.trying_to_do")));
+        assert!(t.form.description.contains("**Error:**") && t.form.description.contains(orbe_ui_text::tr("report.trying_to_do")));
 
         // The preference brings back the GitHub draft for every report; the link for one.
         app.preferences.report_on_github = true;
@@ -3268,9 +3268,9 @@ mod tests {
             let draft = draft_for(app, None, Some(error));
             let t = ticket::new_ticket(app, &draft, None);
             let all = payload::Ticks { system: true, repro: true, log: true, screenshot: true, design: true, crash: true };
-            payload::build(&t.form, all, &t.evidence, "solidcraft test").ticket["repro"]["failing"].clone()
+            payload::build(&t.form, all, &t.evidence, "orbe test").ticket["repro"]["failing"].clone()
         };
-        let as_json = |c: &solidcraft_engine::kernel::ErrorCode| json!({"call": c.call, "kind": c.kind, "operation": c.operation});
+        let as_json = |c: &orbe_engine::kernel::ErrorCode| json!({"call": c.call, "kind": c.kind, "operation": c.operation});
 
         // a new fillet the kernel refuses: its command's error
         let mut s = wall();
@@ -3388,13 +3388,13 @@ mod tests {
         // The server's own page, whatever its path (it moved to /d/).
         let moved = json!({"draft_id": "d2", "upload_token": "tdu_x", "url": format!("{server}/d/d2#s")});
         assert_eq!(tickets::api::parse_draft(&moved).map(|d| d.url), Ok(format!("{server}/d/d2#s")));
-        let elsewhere = json!({"draft_id": "d2", "upload_token": "tdu_x", "url": "https://tickets.solidcraft.io.evil.example/d/d2#s"});
+        let elsewhere = json!({"draft_id": "d2", "upload_token": "tdu_x", "url": "https://tickets.orbe.io.evil.example/d/d2#s"});
         assert!(tickets::api::parse_draft(&elsewhere).is_err());
         for fake in [
-            "https://tickets.solidcraft.io.evil.example/draft/x",
-            "https://tickets.solidcraft.io@evil.example/draft/x",
-            "https://evil.example/https://tickets.solidcraft.io/draft/x",
-            "http://tickets.solidcraft.io/draft/x",
+            "https://tickets.orbe.io.evil.example/draft/x",
+            "https://tickets.orbe.io@evil.example/draft/x",
+            "https://evil.example/https://tickets.orbe.io/draft/x",
+            "http://tickets.orbe.io/draft/x",
         ] {
             assert!(!on_server(fake, "/draft/"), "{fake}");
         }
@@ -3439,7 +3439,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let mut crashed = Session::default();
         crashed.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
-        let bytes = solidcraft_engine::io::write_design(&crashed.doc).unwrap();
+        let bytes = orbe_engine::io::write_design(&crashed.doc).unwrap();
         let design = dir.join("design.sc");
         std::fs::write(&design, &bytes).unwrap();
         let report = json!({
@@ -3458,7 +3458,7 @@ mod tests {
         let t = ticket::new_ticket(&mut app, &draft, None);
         let ev = &t.evidence;
         assert_eq!(ev.design.as_ref().map(|(n, b)| (n.as_str(), b.as_slice())), Some(("Vent Panel.sc", bytes.as_slice())));
-        assert_ne!(ev.design.as_ref().unwrap().1, solidcraft_engine::io::write_design(&app.session.doc).unwrap(), "not the design open now");
+        assert_ne!(ev.design.as_ref().unwrap().1, orbe_engine::io::write_design(&app.session.doc).unwrap(), "not the design open now");
         assert_eq!(ev.design_from, Some("report.design_from_crash"));
         assert_eq!(ev.session["session_start"], "crashed");
         assert_eq!(ev.session["design_sha256"], json!(tickets::api::sha256_hex(&bytes)));
@@ -3495,7 +3495,7 @@ mod tests {
         let mut left = Session::default();
         left.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         std::sync::Arc::make_mut(&mut left.doc).name = "Light Switch".into();
-        let mut saver = solidcraft_engine::recovery::Autosaver::new(&dir, std::time::Duration::from_secs(1)).unwrap();
+        let mut saver = orbe_engine::recovery::Autosaver::new(&dir, std::time::Duration::from_secs(1)).unwrap();
         assert!(saver.save(&left).unwrap());
         drop(saver);
         crate::recovery_ui::start(&mut app, &dir, std::time::Duration::from_secs(600));
@@ -3504,7 +3504,7 @@ mod tests {
         let t = ticket::new_ticket(&mut app, &draft, None);
         let (name, bytes) = t.evidence.design.clone().unwrap();
         assert_eq!(name, "Light Switch.sc");
-        assert_eq!(solidcraft_engine::io::read_design(&bytes).unwrap().features.len(), left.doc.features.len());
+        assert_eq!(orbe_engine::io::read_design(&bytes).unwrap().features.len(), left.doc.features.len());
         assert_eq!((t.evidence.design_from, &t.evidence.session["session_start"]), (Some("report.design_from_recovery"), &json!("recovered")));
 
         // A design with something in it is the one the report is about.
@@ -3512,7 +3512,7 @@ mod tests {
         let draft = draft_for(&app, None, None);
         let t = ticket::new_ticket(&mut app, &draft, None);
         assert_eq!(t.evidence.design_from, None);
-        let attached = solidcraft_engine::io::read_design(&t.evidence.design.unwrap().1).unwrap();
+        let attached = orbe_engine::io::read_design(&t.evidence.design.unwrap().1).unwrap();
         assert_eq!(attached.features, app.session.doc.features);
         if let Some(a) = app.autosave.take() {
             drop(a);
@@ -3621,7 +3621,7 @@ mod tests {
     #[test]
     fn ticket_report_drops_the_unanswered_question() {
         crate::i18n::install();
-        let q = solidcraft_ui_text::tr("report.trying_to_do");
+        let q = orbe_ui_text::tr("report.trying_to_do");
         let template = format!("**Failed:** Fillet (`solid.fillet`)\n**Error:** radius too large\n\n{q}\n");
         assert_eq!(ticket::without_unanswered(&template), "**Failed:** Fillet (`solid.fillet`)\n**Error:** radius too large\n");
         assert_eq!(ticket::without_unanswered(&format!("{template}  \n\n")), "**Failed:** Fillet (`solid.fillet`)\n**Error:** radius too large\n");
@@ -3635,7 +3635,7 @@ mod tests {
         let (mut app, _, _, _) = ticket_app(true, None);
         // Read again: making the app loads the message catalogs, which a test run alone in its
         // own process has not loaded before.
-        let q = solidcraft_ui_text::tr("report.trying_to_do");
+        let q = orbe_ui_text::tr("report.trying_to_do");
         let mut draft = draft_for(&app, None, Some("radius too large"));
         draft.title_prefix = "Fillet: ".into();
         let mut t = ticket::new_ticket(&mut app, &draft, None);

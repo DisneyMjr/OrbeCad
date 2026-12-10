@@ -40,9 +40,9 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use solidcore_record::{Region2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::{self as kernel, PointClass};
+use orbecore_record::{Region2, Vec2, Vec3};
+use orbe_geom::prelude::*;
+use orbe_kernel::{self as kernel, PointClass};
 
 use super::super::{ModelState, mirror_matrix, pattern_transforms, point, val};
 use super::{
@@ -255,7 +255,7 @@ fn stretch(m: &Mat) -> f64 {
 }
 
 /// How far along the line `a`…`b` the box `piece` begins and ends, its corners placed by `to`.
-fn extent((a, b): (Vec3, Vec3), piece: &solidcraft_geom::Aabb3, to: &Mat) -> Option<(f64, f64)> {
+fn extent((a, b): (Vec3, Vec3), piece: &orbe_geom::Aabb3, to: &Mat) -> Option<(f64, f64)> {
     let d = (b - a).normalized()?;
     let (lo, hi) = (piece.min, piece.max);
     let corners = [lo.x, hi.x].into_iter().flat_map(|x| [lo.y, hi.y].into_iter().flat_map(move |y| [lo.z, hi.z].map(|z| Vec3::new(x, y, z))));
@@ -267,13 +267,13 @@ fn extent((a, b): (Vec3, Vec3), piece: &solidcraft_geom::Aabb3, to: &Mat) -> Opt
 /// `tool` (a member's, placed, its line `a`…`b`) cut square to that line where the box `piece` (in its body's
 /// component frame, which `to_f` places) begins and ends along it: the tool of a piece of a tube an overlap split
 /// (#4003). What it loses lies in the tube that cut the piece.
-fn span(tool: &Traced, (a, b): (Vec3, Vec3), piece: &solidcraft_geom::Aabb3, to_f: &Mat) -> Result<Traced> {
+fn span(tool: &Traced, (a, b): (Vec3, Vec3), piece: &orbe_geom::Aabb3, to_f: &Mat) -> Result<Traced> {
     let d = (b - a).normalized().ok_or_else(|| DocError::Invalid("an earlier tube's line has no length".into()))?;
     let (from, to) = extent((a, b), piece, to_f).ok_or_else(|| DocError::Invalid("an earlier piece has no span".into()))?;
     let mut body = tool.body.clone();
     for (at, normal) in [(from, d), (to, -d)] {
         let plane =
-            solidcore_record::Plane::from_normal(a + d * at, normal).ok_or_else(|| DocError::Invalid("an earlier piece has no span".into()))?;
+            orbecore_record::Plane::from_normal(a + d * at, normal).ok_or_else(|| DocError::Invalid("an earlier piece has no span".into()))?;
         body = kernel::half_space(&body, &plane, true)?.0.ok_or_else(|| DocError::Invalid("an earlier piece's tool is empty".into()))?;
     }
     Ok(crate::lineage::numbered_tool(body))

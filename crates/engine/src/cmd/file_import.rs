@@ -10,10 +10,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 
-use solidcore_record::Vec3;
-use solidcraft_doc::joints::{JointKind, RigidGroup};
-use solidcraft_doc::kernel::{StepImport, StepNode};
-use solidcraft_doc::{FeatureKind, IDENTITY, Mat};
+use orbecore_record::Vec3;
+use orbe_doc::joints::{JointKind, RigidGroup};
+use orbe_doc::kernel::{StepImport, StepNode};
+use orbe_doc::{FeatureKind, IDENTITY, Mat};
 
 use crate::{EngineError, Result, Session};
 
@@ -62,7 +62,7 @@ struct PlacementNames {
 }
 
 impl PlacementNames {
-    fn new(occurrences: &[solidcraft_doc::Occurrence]) -> Self {
+    fn new(occurrences: &[orbe_doc::Occurrence]) -> Self {
         Self { used: occurrences.iter().map(|o| o.name.clone()).collect(), next: HashMap::new() }
     }
 
@@ -96,7 +96,7 @@ impl PlacementNames {
 /// What an import's file says about its structure.
 pub(crate) enum Tree<'a> {
     /// Every body in the import's component, optionally already built by the reader.
-    Flat(Option<solidcraft_doc::PreparedMeshImport>),
+    Flat(Option<orbe_doc::PreparedMeshImport>),
     /// A STEP file's products and placements.
     Step(&'a StepImport),
     /// A STEP file brought in flat (`file.insert_step`'s `flatten`): every solid a body of the
@@ -105,13 +105,13 @@ pub(crate) enum Tree<'a> {
     StepFlat(&'a StepImport),
     /// A mesh file's components (glTF nodes), bodies already in their component's frame
     /// (checked with [`mesh_plan_fits`] first).
-    Mesh(&'a solidcraft_io::MeshPlan),
+    Mesh(&'a orbe_io::MeshPlan),
 }
 
 /// Add a STEP file's solids to an existing component: the exact part of an import whose other
 /// bodies are meshes (a KiCad board's substrate next to its copper).
 pub(crate) fn add_step_in_component(s: &mut Session, component: u64, file: &str, step: String, feature_name: &str) -> Result<u64> {
-    let imp = solidcraft_kernel::step_import_shared(&step).map_err(|e| EngineError::Other(format!("import: {e}")))?;
+    let imp = orbe_kernel::step_import_shared(&step).map_err(|e| EngineError::Other(format!("import: {e}")))?;
     let kind = FeatureKind::Import { file: file.to_string(), step: step.into(), components: imp.tree.clone(), skip: Vec::new(), records: None };
     let id = s.doc_mut().add_feature(kind, Some(feature_name))?;
     if let Some(f) = s.doc_mut().feature_mut(id) {
@@ -131,14 +131,14 @@ pub(crate) fn add_step_in_component(s: &mut Session, component: u64, file: &str,
 }
 
 /// Can the components of `plan` be made as it says? (Otherwise its bodies are built in place.)
-pub(crate) fn mesh_plan_fits(plan: &solidcraft_io::MeshPlan) -> bool {
+pub(crate) fn mesh_plan_fits(plan: &orbe_io::MeshPlan) -> bool {
     Plan::of_mesh(plan).is_some()
 }
 
 impl Plan {
     /// A glTF file's node plan, as it is; `None` when an occurrence can't hold it (a placement
     /// that isn't rigid, or components out of order), so the caller builds the bodies in place.
-    fn of_mesh(plan: &solidcraft_io::MeshPlan) -> Option<Plan> {
+    fn of_mesh(plan: &orbe_io::MeshPlan) -> Option<Plan> {
         let mut made = 0usize;
         let mut places = Vec::with_capacity(plan.places.len());
         for p in &plan.places {
@@ -181,8 +181,8 @@ impl Plan {
         if !has_bodies(node, 0) {
             return;
         }
-        let world = solidcraft_doc::mat_mul(parent_world, &node.transform);
-        let inverse = solidcraft_doc::mat_inverse(&world);
+        let world = orbe_doc::mat_mul(parent_world, &node.transform);
+        let inverse = orbe_doc::mat_inverse(&world);
         // Too deep, too many, or placed in a way an occurrence can't be: the bodies stay where
         // the parent is (they are built in place, so nothing moves).
         let (Some(inverse), true, true, true) = (inverse, depth < MAX_DEPTH, self.slots.len() < MAX_COMPONENTS, subtree_rigid(node, depth)) else {
@@ -212,7 +212,7 @@ impl Plan {
     /// Every body below `node` goes to `parent`.
     fn flatten(&mut self, node: &StepNode, parent: Option<usize>, parent_world: &Mat) {
         let Some(parent) = parent else { return };
-        let Some(inverse) = solidcraft_doc::mat_inverse(parent_world) else { return };
+        let Some(inverse) = orbe_doc::mat_inverse(parent_world) else { return };
         let mut all = Vec::new();
         collect_bodies(node, &mut all, 0);
         self.bodies.extend(all.into_iter().map(|b| (b as usize, parent, inverse)));
@@ -381,7 +381,7 @@ fn matched_bodies(stored: &[StepNode], imp: &StepImport, stored_names: &[String]
 /// name goes to no other body and comes back with the solid when a reader reads it again.
 /// Returns whether anything changed; the feature is left as it is when the trees can't be
 /// matched.
-pub(crate) fn realign_import(f: &mut solidcraft_doc::Feature, imp: &StepImport) -> bool {
+pub(crate) fn realign_import(f: &mut orbe_doc::Feature, imp: &StepImport) -> bool {
     let FeatureKind::Import { components, skip, .. } = &f.kind else { return false };
     if components.is_empty() || *components == imp.tree {
         return false;
@@ -464,7 +464,7 @@ fn by_new_index<T: Clone + Default>(matched: &[Option<usize>], stored: &[T]) -> 
 /// [`realign_import`] for every Import feature of `doc` that is not suppressed, read with the
 /// reader that will build it. The reads are returned so the caller can hold them while it
 /// evaluates `doc`: the evaluation then finds each file read already instead of reading it again.
-pub(crate) fn realign_imports(doc: &mut solidcraft_doc::Document) -> Vec<std::sync::Arc<StepImport>> {
+pub(crate) fn realign_imports(doc: &mut orbe_doc::Document) -> Vec<std::sync::Arc<StepImport>> {
     let mut reads = Vec::new();
     for f in doc.features.iter_mut().filter(|f| !f.suppressed) {
         let FeatureKind::Import { step, components, .. } = &f.kind else { continue };
@@ -472,7 +472,7 @@ pub(crate) fn realign_imports(doc: &mut solidcraft_doc::Document) -> Vec<std::sy
             continue;
         }
         // A file that doesn't read fails the feature when it is evaluated, which reports it.
-        let Ok(imp) = solidcraft_doc::kernel::step_import_shared(step) else { continue };
+        let Ok(imp) = orbe_doc::kernel::step_import_shared(step) else { continue };
         if realign_import(f, &imp) {
             log::info!("{}: the stored body names follow this version's numbering of the file's bodies", f.name);
         }
@@ -589,7 +589,7 @@ pub(crate) fn add_into_component(
     }
     // The bodies' names, as the feature will give them (checked once it is built).
     let names = match (&kind, imp) {
-        (FeatureKind::Import { skip, .. }, Some(imp)) => solidcraft_doc::import_body_names(&s.model.state(), &body_names, imp, skip),
+        (FeatureKind::Import { skip, .. }, Some(imp)) => orbe_doc::import_body_names(&s.model.state(), &body_names, imp, skip),
         // Mesh bodies keep their names unless taken (then they are put right once built).
         (FeatureKind::MeshImport { .. }, _) => body_names.iter().cloned().map(Some).collect(),
         _ => Vec::new(),
@@ -660,7 +660,7 @@ pub(crate) fn move_to_origin(s: &mut Session, placed: &Placed) -> Result<Option<
     // The frame the import was placed in: the origin it goes to.
     let parent = s.doc.path_transform(s.active_component, &active).unwrap_or(IDENTITY);
     let to_parent =
-        solidcraft_doc::mat_inverse(&parent).ok_or_else(|| EngineError::Other("the active component's placement can't be inverted".into()))?;
+        orbe_doc::mat_inverse(&parent).ok_or_else(|| EngineError::Other("the active component's placement can't be inverted".into()))?;
     // This placement of the import only: the bodies whose path runs through its occurrence
     // where it sits in the active component.
     let ours: Vec<String> = s
@@ -671,14 +671,14 @@ pub(crate) fn move_to_origin(s: &mut Session, placed: &Placed) -> Result<Option<
         .map(|(name, ..)| name)
         .collect();
     let world = s.world_state()?;
-    let mut bounds = solidcraft_geom::Aabb3::EMPTY;
+    let mut bounds = orbe_geom::Aabb3::EMPTY;
     for body in world.bodies.iter().filter(|b| ours.contains(&b.name)) {
         // Each body's own box in the active component's frame: a turned component's frame would
         // only take a larger box around the world box's corners, leaving the mesh off Z = 0.
-        let b = if solidcraft_doc::is_identity(&to_parent) {
+        let b = if orbe_doc::is_identity(&to_parent) {
             body.body.exact_bounds()?
         } else {
-            solidcraft_doc::kernel::place_matrix(&body.body, to_parent)?.exact_bounds()?
+            orbe_doc::kernel::place_matrix(&body.body, to_parent)?.exact_bounds()?
         };
         if b.is_empty() {
             continue;
@@ -695,8 +695,8 @@ pub(crate) fn move_to_origin(s: &mut Session, placed: &Placed) -> Result<Option<
     let mut by = IDENTITY;
     by[3] = [shift.x, shift.y, shift.z, 1.0];
     if let Some(o) = s.doc_mut().occurrences.iter_mut().find(|o| o.id == occ) {
-        let moved = solidcraft_doc::mat_mul(&by, &o.transform);
-        if !solidcraft_doc::is_placement(&moved) {
+        let moved = orbe_doc::mat_mul(&by, &o.transform);
+        if !orbe_doc::is_placement(&moved) {
             return Err(EngineError::Other("moving the import to the origin takes it out of a placement within 1e9 mm".into()));
         }
         o.transform = moved;
@@ -709,7 +709,7 @@ pub(crate) fn move_to_origin(s: &mut Session, placed: &Placed) -> Result<Option<
 /// features that use them) inside a new component named `name`. Each sketch dimension gets a
 /// parameter of its own, and a body named like one the design already has is numbered.
 /// Evaluates the design. Returns the features made and the component.
-pub(crate) fn add_design(s: &mut Session, design: &solidcraft_io::NativeDesign, name: &str) -> Result<(Vec<u64>, Placed)> {
+pub(crate) fn add_design(s: &mut Session, design: &orbe_io::NativeDesign, name: &str) -> Result<(Vec<u64>, Placed)> {
     let (top, top_occ) = new_component(s, name)?;
     let made = add_design_in(s, design, top)?;
     let name = s.doc.components.iter().find(|c| c.id == top).map(|c| c.name.clone()).unwrap_or_default();
@@ -718,7 +718,7 @@ pub(crate) fn add_design(s: &mut Session, design: &solidcraft_io::NativeDesign, 
 
 /// Add a design rebuilt from a file (as [`add_design`] does) inside component `top`, which
 /// already exists. Evaluates the design. Returns the features made.
-pub(crate) fn add_design_in(s: &mut Session, design: &solidcraft_io::NativeDesign, top: u64) -> Result<Vec<u64>> {
+pub(crate) fn add_design_in(s: &mut Session, design: &orbe_io::NativeDesign, top: u64) -> Result<Vec<u64>> {
     let source = &design.doc;
     let mut sketches: BTreeMap<u64, u64> = BTreeMap::new();
     let mut names: BTreeMap<String, String> = BTreeMap::new();
@@ -744,7 +744,7 @@ pub(crate) fn add_design_in(s: &mut Session, design: &solidcraft_io::NativeDesig
             .body_names
             .iter()
             .map(|b| {
-                let n = if used.contains(b) { solidcraft_doc::copy_name(b, |n| used.contains(n)) } else { b.clone() };
+                let n = if used.contains(b) { orbe_doc::copy_name(b, |n| used.contains(n)) } else { b.clone() };
                 used.insert(n.clone());
                 bodies.insert(b.clone(), n.clone());
                 n
@@ -757,8 +757,8 @@ pub(crate) fn add_design_in(s: &mut Session, design: &solidcraft_io::NativeDesig
                 s.refresh();
                 let st = s.model.state();
                 (
-                    solidcraft_doc::edge_refs(&st, body, &solidcraft_doc::plain(edges)),
-                    solidcraft_doc::edge_names_for(&st, body, &solidcraft_doc::plain(edges)),
+                    orbe_doc::edge_refs(&st, body, &orbe_doc::plain(edges)),
+                    orbe_doc::edge_names_for(&st, body, &orbe_doc::plain(edges)),
                 )
             }
             _ => (Vec::new(), Vec::new()),
@@ -766,7 +766,7 @@ pub(crate) fn add_design_in(s: &mut Session, design: &solidcraft_io::NativeDesig
         // A sketch or plane named like one the design has is numbered, as a paste numbers it.
         // The features after it reach it by id or through `names`, so they follow the new name.
         let feature_name =
-            if s.doc.name_clash(&kind, &f.name) { solidcraft_doc::copy_name(&f.name, |n| s.doc.name_clash(&kind, n)) } else { f.name.clone() };
+            if s.doc.name_clash(&kind, &f.name) { orbe_doc::copy_name(&f.name, |n| s.doc.name_clash(&kind, n)) } else { f.name.clone() };
         let id = s.doc_mut().add_feature(kind, Some(&feature_name))?;
         if let Some(nf) = s.doc_mut().feature_mut(id) {
             nf.component = top;
@@ -798,7 +798,7 @@ fn put_bodies(s: &mut Session, names: &[Option<String>], moves: &[(usize, u64, M
     for (b, comp, offset) in moves {
         let Some(Some(name)) = names.get(*b) else { continue };
         d.body_components.insert(name.clone(), *comp);
-        if !solidcraft_doc::is_identity(offset) {
+        if !orbe_doc::is_identity(offset) {
             d.body_offsets.insert(name.clone(), *offset);
         }
     }

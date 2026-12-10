@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::Vec3;
-use solidcraft_geom::paper::MAX_SIDE_MM;
+use orbecore_record::Vec3;
+use orbe_geom::paper::MAX_SIDE_MM;
 
 use super::by_id::Record;
 use super::dimension::{Lookup, ModelEdge, Status, check_edge};

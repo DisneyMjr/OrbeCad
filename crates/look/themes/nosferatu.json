@@ -1,6 +1,6 @@
 {
   "order": 190,
-  "provenance": "Original SolidCraft mapping of Dracula (MIT palette)",
+  "provenance": "Original OrbeCad mapping of Dracula (MIT palette)",
   "base": "dark",
   "accepts_accent": true,
   "colors": {
@@ -192,7 +192,7 @@
     "viewport_top": "#1d1e29",
     "warning": "#f1fa8c"
   },
-  "format": "solidcraft-theme/1",
+  "format": "orbe-theme/1",
   "name": "Nosferatu",
   "icon_palette": {
     "ink": "#21222c",

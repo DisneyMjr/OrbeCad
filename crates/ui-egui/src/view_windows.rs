@@ -2,7 +2,7 @@
 
 use egui::{Context, Ui, ViewportClass, ViewportCommand, ViewportId};
 use serde_json::{Value, json};
-use solidcraft_views::{DesignView, PopOut, TopBar, ViewKind, ViewSet, WindowId, WindowLevel, WindowOptions, WindowPlacement, WindowTarget};
+use orbe_views::{DesignView, PopOut, TopBar, ViewKind, ViewSet, WindowId, WindowLevel, WindowOptions, WindowPlacement, WindowTarget};
 
 use crate::ui_kit::{BackingTooltipExt as _, Container, Edge, Menu, Surface};
 use crate::{SolveApp, documents};
@@ -107,7 +107,7 @@ pub(crate) fn shows_tool(app: &SolveApp) -> bool {
 }
 
 fn viewport_id(tab: u64, id: WindowId) -> ViewportId {
-    ViewportId::from_hash_of(("solidcraft-view-window", tab, id))
+    ViewportId::from_hash_of(("orbe-view-window", tab, id))
 }
 
 impl Windows {
@@ -258,31 +258,31 @@ pub(crate) fn layout_views(app: &SolveApp) -> Vec<(WindowId, &DesignView)> {
     available_strip_views(app).collect()
 }
 
-pub(crate) fn sync_sketch_editing(app: &mut SolveApp, editing: Option<(u64, solidcraft_views::SketchSession)>) {
+pub(crate) fn sync_sketch_editing(app: &mut SolveApp, editing: Option<(u64, orbe_views::SketchSession)>) {
     for (_, view) in &mut app.view_windows.foreign_views {
         view.editing = editing.filter(|(id, _)| *id == view.id).map(|(_, editing)| editing);
     }
 }
 
-fn set_camera_in(views: &mut ViewSet, id: u64, camera: solidcraft_viewport::Camera) -> bool {
-    if views.set_spec(id, solidcraft_viewport::ViewSpec::new(camera)) {
+fn set_camera_in(views: &mut ViewSet, id: u64, camera: orbe_viewport::Camera) -> bool {
+    if views.set_spec(id, orbe_viewport::ViewSpec::new(camera)) {
         return true;
     }
     let windows: Vec<_> = views.windows().iter().map(|window| window.id).collect();
     windows.into_iter().any(|window| views.window_mut(window).is_some_and(|window| set_camera_in(&mut window.views, id, camera)))
 }
 
-pub(crate) fn set_sketch_camera(app: &mut SolveApp, id: u64, camera: solidcraft_viewport::Camera) {
+pub(crate) fn set_sketch_camera(app: &mut SolveApp, id: u64, camera: orbe_viewport::Camera) {
     set_view_camera(app, id, camera);
 }
 
 /// Update the real window or its borrowed strip snapshot without changing view focus.
-pub(crate) fn set_view_camera(app: &mut SolveApp, id: u64, camera: solidcraft_viewport::Camera) {
+pub(crate) fn set_view_camera(app: &mut SolveApp, id: u64, camera: orbe_viewport::Camera) {
     if set_camera_in(&mut app.docs.views, id, camera) {
         return;
     }
     if let Some((_, view)) = app.view_windows.foreign_views.iter_mut().find(|(_, view)| view.id == id) {
-        view.spec = Some(solidcraft_viewport::ViewSpec::new(camera));
+        view.spec = Some(orbe_viewport::ViewSpec::new(camera));
     }
 }
 
@@ -325,7 +325,7 @@ pub(crate) fn window_name(app: &SolveApp, id: WindowId) -> String {
     if let Some(name) = assigned_window_name(app, id) {
         format!("{label} {name}")
     } else if id == 0 {
-        let locale = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+        let locale = orbe_ui_text::Locale::for_language(&app.preferences.language);
         format!("{label} · {}", locale.text("view_tab.main_window"))
     } else {
         label
@@ -485,8 +485,8 @@ fn placement(app: &SolveApp, view: u64, request: &Value, pointer: Option<egui::P
 
 #[derive(Clone, Copy)]
 pub(crate) struct DragSource {
-    frame: solidcraft_views::Rect,
-    cell: Option<solidcraft_views::Rect>,
+    frame: orbe_views::Rect,
+    cell: Option<orbe_views::Rect>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -498,7 +498,7 @@ pub(crate) struct DragWindow {
 }
 
 pub(crate) fn drag_source(app: &SolveApp, view: u64, frame: egui::Rect) -> DragSource {
-    let convert = |rect: egui::Rect| solidcraft_views::Rect { x: rect.left(), y: rect.top(), w: rect.width(), h: rect.height() };
+    let convert = |rect: egui::Rect| orbe_views::Rect { x: rect.left(), y: rect.top(), w: rect.width(), h: rect.height() };
     let card = app.viewport.cards.iter().find(|(id, _)| *id == view).map(|(_, rect)| *rect);
     let tile = app.docs.views.tiles().is_some_and(|tiles| app.docs.views.is_tiled() && tiles.contains(view));
     let fitted = if app.docs.views.active().id == view { app.viewport.rect } else { card };
@@ -532,14 +532,14 @@ pub(crate) fn drag_window(
     let (bounds, scale) = target.map_or((fallback, 1.0), |display| (display.bounds, display.scale));
     let size = bounds.size() / scale;
     let point = pointer.map(|point| (point - bounds.min) / scale).map(|point| [point.x, point.y]);
-    let work = solidcraft_views::Rect { x: 0.0, y: 0.0, w: size.x, h: size.y };
-    let rect = solidcraft_views::window_rect_for(source.frame, source.cell, work, point, snap)?;
+    let work = orbe_views::Rect { x: 0.0, y: 0.0, w: size.x, h: size.y };
+    let rect = orbe_views::window_rect_for(source.frame, source.cell, work, point, snap)?;
     let origin = bounds.min + egui::vec2(rect.x, rect.y) * scale;
     let outline = egui::Rect::from_min_size(origin, egui::vec2(rect.w, rect.h) * scale);
     let number = target.and_then(|target| displays.iter().position(|display| std::ptr::eq(display, target)));
     let label = number.map_or_else(
         || app.tr("multi_window.drag_display").to_owned(),
-        |index| solidcraft_ui_text::format("multi_window.display_number", &[("n", &(index + 1).to_string())]),
+        |index| orbe_ui_text::format("multi_window.display_number", &[("n", &(index + 1).to_string())]),
     );
     let placement = WindowPlacement {
         display: target.map(|display| display.name.clone()),
@@ -572,7 +572,7 @@ fn collect_choices(app: &SolveApp) -> Vec<WindowChoice> {
         displays
             .iter()
             .position(|entry| display == Some(entry.name.as_str()))
-            .map(|index| solidcraft_ui_text::format("multi_window.display_number", &[("n", &(index + 1).to_string())]))
+            .map(|index| orbe_ui_text::format("multi_window.display_number", &[("n", &(index + 1).to_string())]))
     };
     let root_display = app.view_windows.root_rect.zip(app.view_windows.root_scale).and_then(|(rect, scale)| {
         let position = (rect.center().to_vec2() * scale).to_pos2();
@@ -605,7 +605,7 @@ pub(crate) fn window_choices(app: &SolveApp) -> std::borrow::Cow<'_, [WindowChoi
 }
 
 pub(crate) fn can_create(app: &SolveApp) -> bool {
-    window_choices(app).len().saturating_sub(1) < solidcraft_views::MAX_POPOUTS
+    window_choices(app).len().saturating_sub(1) < orbe_views::MAX_POPOUTS
 }
 
 pub(crate) fn bring_views(app: &mut SolveApp, source: WindowId) -> Result<(), String> {
@@ -686,7 +686,7 @@ pub(crate) fn detach(app: &mut SolveApp, view: u64, request: &Value) -> Result<V
     let target = match request.get("window").and_then(Value::as_u64).and_then(|id| WindowId::try_from(id).ok()) {
         Some(window) => {
             if let Some(placement) = request.get("placement") {
-                let placement = serde_json::from_value::<solidcraft_engine::schema::tab_views::TabViewPlacement>(placement.clone())
+                let placement = serde_json::from_value::<orbe_engine::schema::tab_views::TabViewPlacement>(placement.clone())
                     .map_err(|error| error.to_string())?;
                 WindowTarget::Dock { window, placement: placement.into() }
             } else {
@@ -837,8 +837,8 @@ fn close(app: &mut SolveApp, id: WindowId, toast: bool) -> Result<Vec<u64>, Stri
 fn window_row(id: WindowId, views: &ViewSet, placement: Option<&WindowPlacement>, clean: bool) -> Value {
     let layout = views
         .tiles()
-        .and_then(solidcraft_views::Tiles::preset_kind)
-        .map_or(if views.is_tiled() { "custom" } else { "single" }, solidcraft_views::Preset::key);
+        .and_then(orbe_views::Tiles::preset_kind)
+        .map_or(if views.is_tiled() { "custom" } else { "single" }, orbe_views::Preset::key);
     json!({"id":id,"level":if clean {"clean"} else if id==0 {"full"} else {"views_only"},"views":views.views().iter().map(|view|view.id).collect::<Vec<_>>(),
         "active":views.active().id,"layout":layout,"display":placement.and_then(|p|p.display.as_deref()),
         "placement":placement_json(placement),"tool_window":id==0})
@@ -873,7 +873,7 @@ pub(crate) fn child_options(app: &SolveApp) -> WindowOptions {
 }
 
 fn options_command(app: &mut SolveApp, command: &str, request: Value) -> Result<Value, String> {
-    use solidcraft_engine::schema::tab_windows::{TabWindowOptionsReply, TabWindowSetOptionsParams};
+    use orbe_engine::schema::tab_windows::{TabWindowOptionsReply, TabWindowSetOptionsParams};
     let change: TabWindowSetOptionsParams = serde_json::from_value(request).map_err(|error| error.to_string())?;
     let tab = app.docs.current_tab();
     let window = change
@@ -931,7 +931,7 @@ pub(crate) fn command(app: &mut SolveApp, command: &str, request: Value) -> Resu
         }
         "tab.window.clean" => {
             let params =
-                serde_json::from_value::<solidcraft_engine::schema::tab_windows::TabWindowCleanParams>(request).map_err(|error| error.to_string())?;
+                serde_json::from_value::<orbe_engine::schema::tab_windows::TabWindowCleanParams>(request).map_err(|error| error.to_string())?;
             with_strip(app, params.window, |app| {
                 let key = (app.docs.current_tab(), app.view_windows.current_window());
                 let on = params.on.unwrap_or_else(|| !app.view_windows.clean.contains(&key));
@@ -1108,7 +1108,7 @@ fn send_placement(windows: &Windows, ctx: &Context, p: &WindowPlacement) {
 pub fn prepare(app: &mut SolveApp, ctx: &Context) {
     app.view_windows.native = !ctx.embed_viewports();
     app.view_windows.embedded = ctx.embed_viewports();
-    let render_open = detached_views(app).any(|(_, view)| view.kind == solidcraft_views::ViewKind::Render);
+    let render_open = detached_views(app).any(|(_, view)| view.kind == orbe_views::ViewKind::Render);
     app.view_windows.render_open = render_open;
     if ctx.input(|input| input.viewport().focused == Some(true)) {
         app.view_windows.last_focus = Some((app.docs.current_tab(), 0));
@@ -1154,14 +1154,14 @@ pub fn refresh_displays(app: &mut SolveApp, monitors: impl FnOnce() -> Vec<crate
 }
 
 fn toast(app: &mut SolveApp, ctx: &Context) {
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = orbe_ui_text::scope(&app.preferences.language);
     let Some(returned) = app.view_windows.returned.as_ref() else { return };
     if app.now >= returned.expires || !app.docs.tab_open(returned.tab) {
         app.view_windows.returned = None;
         return;
     }
     let count = returned.window.views.len().to_string();
-    let label = solidcraft_ui_text::format(
+    let label = orbe_ui_text::format(
         if count == "1" { "multi_window.returned.one" } else { "multi_window.returned.other" },
         &[("n", &count), ("design", &returned.design)],
     );
@@ -1173,7 +1173,7 @@ fn toast(app: &mut SolveApp, ctx: &Context) {
             Menu::show(ui, 280.0, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(label);
-                    crate::ui_kit::button(ui, solidcraft_ui_text::tr_label("Undo"), crate::ui_kit::Button::Normal).clicked()
+                    crate::ui_kit::button(ui, orbe_ui_text::tr_label("Undo"), crate::ui_kit::Button::Normal).clicked()
                 })
                 .inner
             })
@@ -1200,9 +1200,9 @@ fn window_menu(app: &mut SolveApp, ui: &mut Ui, id: WindowId, anchor: egui::Resp
     use crate::ui_kit::window_options_menu::{self as kit, Action, CardHeaders, DisplayChoice, WindowMenu};
     let options = child_options(app);
     let card_headers = match options.card_headers {
-        solidcraft_views::CardHeaders::Always => CardHeaders::Always,
-        solidcraft_views::CardHeaders::Hover => CardHeaders::Hover,
-        solidcraft_views::CardHeaders::Hidden => CardHeaders::Hidden,
+        orbe_views::CardHeaders::Always => CardHeaders::Always,
+        orbe_views::CardHeaders::Hover => CardHeaders::Hover,
+        orbe_views::CardHeaders::Hidden => CardHeaders::Hidden,
     };
     let current = app.view_windows.choices.iter().find(|choice| choice.id == id).and_then(|choice| choice.display.as_deref());
     let labels: Vec<_> = app
@@ -1210,7 +1210,7 @@ fn window_menu(app: &mut SolveApp, ui: &mut Ui, id: WindowId, anchor: egui::Resp
         .displays
         .iter()
         .enumerate()
-        .map(|(index, _)| solidcraft_ui_text::format("window_menu.display_number", &[("n", &(index + 1).to_string())]))
+        .map(|(index, _)| orbe_ui_text::format("window_menu.display_number", &[("n", &(index + 1).to_string())]))
         .collect();
     let displays: Vec<_> = app
         .view_windows
@@ -1221,8 +1221,8 @@ fn window_menu(app: &mut SolveApp, ui: &mut Ui, id: WindowId, anchor: egui::Resp
         .map(|(id, (display, name))| DisplayChoice { id, name, current: current == Some(display.name.as_str()) })
         .collect();
     let title = window_name(app, id);
-    let interface_sizes = solidcraft_views::InterfaceSize::ALL.map(u16::from);
-    let tr = solidcraft_ui_text::tr;
+    let interface_sizes = orbe_views::InterfaceSize::ALL.map(u16::from);
+    let tr = orbe_ui_text::tr;
     let text = kit::WindowText {
         preview: tr("window_menu.preview").to_owned(),
         show_here: tr("window_menu.show_here").to_owned(),
@@ -1308,7 +1308,7 @@ fn show_window_rename(app: &mut SolveApp, ctx: &Context, id: WindowId) {
         ui.set_width(280.0);
         ui.heading(app.tr("window_menu.rename"));
         let (keys, field) = crate::ui_kit::text_field_reserving(ui, &mut name, app.tr("window_menu.name"), 0.0);
-        if let Some((cut, _)) = name.char_indices().nth(solidcraft_views::MAX_NAME) {
+        if let Some((cut, _)) = name.char_indices().nth(orbe_views::MAX_NAME) {
             name.truncate(cut);
         }
         if first {
@@ -1344,7 +1344,7 @@ fn show_window_rename(app: &mut SolveApp, ctx: &Context, id: WindowId) {
 }
 
 struct PanelContext<'a> {
-    workspace: Option<&'a solidcraft_engine::panels::WorkspaceId>,
+    workspace: Option<&'a orbe_engine::panels::WorkspaceId>,
     tab: &'a str,
     layout: &'a Option<Value>,
 }
@@ -1413,7 +1413,7 @@ fn bar_action(app: &mut SolveApp, ctx: &Context, action: Option<crate::window_ch
 }
 
 fn window_bar(app: &mut SolveApp, ui: &mut Ui, id: WindowId, rect: egui::Rect, chrome: &Chrome) {
-    let tokens = solidcraft_theme::Tokens::get();
+    let tokens = orbe_theme::Tokens::get();
     let titlebar = crate::window_chrome::TitleBar {
         traffic_lights: app.integrated_titlebar,
         caption_buttons: app.custom_titlebar,
@@ -1424,7 +1424,7 @@ fn window_bar(app: &mut SolveApp, ui: &mut Ui, id: WindowId, rect: egui::Rect, c
         crate::window_chrome::drag_area(ui, drag);
     }
     let content = layout.content;
-    let brand_end = crate::app_bar::paint_brand(ui.painter(), content, &solidcraft_look::glyphs::brand_mark, Some("OrbeCad"));
+    let brand_end = crate::app_bar::paint_brand(ui.painter(), content, &orbe_look::glyphs::brand_mark, Some("OrbeCad"));
     let menu = egui::Rect::from_center_size(egui::pos2(content.right() - 17.0, content.center().y), egui::Vec2::splat(26.0));
     let menu_tip = app.tr("multi_window.window_menu");
     let response = ui.interact(menu, bar_menu_id(ui.ctx()), egui::Sense::click());
@@ -1483,7 +1483,7 @@ fn window_bar(app: &mut SolveApp, ui: &mut Ui, id: WindowId, rect: egui::Rect, c
 
 fn overlay_bar(app: &mut SolveApp, ui: &mut Ui, id: WindowId, canvas: egui::Rect, chrome: &Chrome) {
     use egui::{Rect, pos2, vec2};
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let layer = bar_layer(ui.ctx());
     let slide = chrome.slide();
     let fixed = Rect::from_min_size(canvas.min, vec2(canvas.width(), crate::app_bar::HEIGHT));
@@ -1534,7 +1534,7 @@ fn overlay_bar(app: &mut SolveApp, ui: &mut Ui, id: WindowId, canvas: egui::Rect
 }
 
 fn window_content(app: &mut SolveApp, ui: &mut Ui, id: WindowId, chrome: Chrome, had_dialog: bool, panel_context: PanelContext<'_>) {
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = orbe_ui_text::scope(&app.preferences.language);
     if is_clean(app) {
         let tab = app.docs.current_tab();
         if app.view_windows.child_tool_owner(tab) == Some(id) {
@@ -1550,7 +1550,7 @@ fn window_content(app: &mut SolveApp, ui: &mut Ui, id: WindowId, chrome: Chrome,
         overlay_bar(app, ui, id, canvas, &chrome);
     } else {
         app.shell.top_bar_overlays = [None; 3];
-        let tokens = solidcraft_theme::Tokens::get();
+        let tokens = orbe_theme::Tokens::get();
         let container = Container::new(ui.ctx(), Surface::ApplicationBar);
         let edge = container.edge("sc_view_window_bar", Edge::Top);
         let frame = container.edge_frame(tokens.app_bar);
@@ -1576,7 +1576,7 @@ fn window_content(app: &mut SolveApp, ui: &mut Ui, id: WindowId, chrome: Chrome,
     app.viewport.palette_rect = None;
     let panels = if child_options(app).panels {
         let tab = std::mem::replace(&mut app.ui.tab, panel_context.tab.into());
-        let owner = format!("solidcraft.panels.{}.{}", app.docs.current_tab(), id);
+        let owner = format!("orbe.panels.{}.{}", app.docs.current_tab(), id);
         let prepared = crate::panel_runtime::prepare_pop_out_panels(app, ui, rect, panel_context.workspace, &owner, panel_context.layout);
         app.ui.tab = tab;
         prepared
@@ -1673,7 +1673,7 @@ impl Host {
         let stack_height = bar_height;
         let (pointer, window_focused, now) = ctx.input(|i| (i.pointer.hover_pos(), i.viewport().focused.unwrap_or(i.focused), i.time));
         let f10 = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F10));
-        let reduced_motion = solidcraft_theme::panel_motion_duration(ctx, false) == 0.0;
+        let reduced_motion = orbe_theme::panel_motion_duration(ctx, false) == 0.0;
         let own_popup = crate::ui_kit::window_options_menu::is_open(ctx, bar_menu_id(ctx))
             || crate::app_bar::tab_popup_open(ctx, documents::tab_strip_id(ctx.viewport_id()));
         let ribbon_popup = ctx.data(|data| data.get_temp::<egui::Id>(egui::Id::unique("sc_panel_open")).is_some());
@@ -1748,7 +1748,7 @@ impl Host {
             });
         }
         let held = focused && (popup_open || ctx.dragged_id().is_some());
-        let reduced_motion = keyboard_show || solidcraft_theme::panel_motion_duration(ctx, false) == 0.0;
+        let reduced_motion = keyboard_show || orbe_theme::panel_motion_duration(ctx, false) == 0.0;
         self.ribbon_reveal = reveal_step(
             self.ribbon_reveal,
             Input { hovered, focused, held, keyboard_show, escape: escape || !focused, reduced_motion, hide_delay: Some(0.12), ..Input::default() },
@@ -1830,7 +1830,7 @@ pub fn show(app: &mut SolveApp, ctx: &Context, render_state: Option<&egui_wgpu::
         let os_id = viewport_id(tab, id);
         let custom = !cfg!(target_os = "macos") || window.options.top_bar == TopBar::Edge;
         let level = if window.options.keep_on_top { egui::WindowLevel::AlwaysOnTop } else { egui::WindowLevel::Normal };
-        let chrome = crate::window_chrome::viewport("OrbeCad", solidcraft_engine::io::APP_ID, custom);
+        let chrome = crate::window_chrome::viewport("OrbeCad", orbe_engine::io::APP_ID, custom);
         let mut builder =
             crate::window_chrome::popout_viewport(chrome, ctx.viewport_id()).with_min_inner_size([640.0, 420.0]).with_window_level(level);
         if cfg!(target_os = "macos") {
@@ -1865,7 +1865,7 @@ pub fn show(app: &mut SolveApp, ctx: &Context, render_state: Option<&egui_wgpu::
                 documents::put_view_window(app, tab, window);
                 if app.now - start >= 2.0 {
                     let _ = close(app, id, false);
-                    app.set_status(solidcraft_ui_text::format("multi_window.open_failed", &[("design", &app.session.doc.name)]), true);
+                    app.set_status(orbe_ui_text::format("multi_window.open_failed", &[("design", &app.session.doc.name)]), true);
                     ctx.send_viewport_cmd_to(os_id, ViewportCommand::Close);
                 } else {
                     ctx.show_viewport_deferred(os_id, builder, |_, _| {});
@@ -2089,7 +2089,7 @@ pub fn show(app: &mut SolveApp, ctx: &Context, render_state: Option<&egui_wgpu::
                 let _ = close(app, id, !refused);
             }
             if refused {
-                app.set_status(solidcraft_ui_text::format("multi_window.open_failed", &[("design", &app.session.doc.name)]), true);
+                app.set_status(orbe_ui_text::format("multi_window.open_failed", &[("design", &app.session.doc.name)]), true);
             }
             ctx.send_viewport_cmd_to(os_id, ViewportCommand::Close);
             retired.extend(host.viewport.window_scene_slots());
@@ -2110,7 +2110,7 @@ pub fn show(app: &mut SolveApp, ctx: &Context, render_state: Option<&egui_wgpu::
     }
     if !retired.is_empty()
         && let Some(state) = render_state
-        && let Some(renderer) = state.renderer.write().callback_resources.get_mut::<solidcraft_viewport_gpu::view::Renderer>()
+        && let Some(renderer) = state.renderer.write().callback_resources.get_mut::<orbe_viewport_gpu::view::Renderer>()
     {
         renderer.discard_views(&retired);
     }

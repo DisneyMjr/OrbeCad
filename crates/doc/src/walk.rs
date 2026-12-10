@@ -1,11 +1,11 @@
 //! The walks over a feature: its expressions (`params`), its references to the rest of the design
 //! (`feature_refs`) and its geometry (`feature_geometry`). `#[derive(Walk)]`
-//! (`solidcraft-derive`) generates them from `#[walk(...)]` roles on the fields of `FeatureKind`
+//! (`orbe-derive`) generates them from `#[walk(...)]` roles on the fields of `FeatureKind`
 //! and the types inside it, so what a field is, is written once, where it is declared. The
 //! traits here carry the walks through the types the fields have: options, lists, arrays, planes
 //! and construction definitions.
 
-pub(crate) use solidcore_record::Vec3;
+pub(crate) use orbecore_record::Vec3;
 
 pub(crate) use crate::ProfileSel;
 use crate::construct::{AxisDef, GeoRef, PointDef};
@@ -51,21 +51,21 @@ impl Walk for crate::frame::CornerType {}
 impl Walk for crate::frame::Side {}
 impl Walk for crate::frame::TrimEnd {}
 impl Walk for crate::frame_cope::End {}
-impl Walk for solidcraft_sketch::Sketch {}
-impl Walk for solidcraft_sketch::PatternAlignment {}
-impl Walk for solidcraft_kernel::StepNode {}
+impl Walk for orbe_sketch::Sketch {}
+impl Walk for orbe_sketch::PatternAlignment {}
+impl Walk for orbe_kernel::StepNode {}
 // An import kept as records holds no expressions, references or names to walk.
-impl Walk for Option<std::sync::Arc<solidcraft_kernel::ImportRecords>> {}
+impl Walk for Option<std::sync::Arc<orbe_kernel::ImportRecords>> {}
 impl Walk for crate::document::Operation {}
 impl Walk for crate::hardware_catalog::HardwareKind {}
-impl Walk for solidcraft_kernel::Continuity {}
-impl Walk for solidcraft_kernel::DraftCorner {}
+impl Walk for orbe_kernel::Continuity {}
+impl Walk for orbe_kernel::DraftCorner {}
 impl Walk for crate::document::Direction {}
 impl Walk for crate::document::PatternDistance {}
 impl Walk for crate::document::CellGridMode {}
-impl Walk for solidcore_record::cell_grid::CellShape {}
-impl Walk for solidcore_record::cell_grid::DotGrid {}
-impl Walk for solidcore_record::cell_grid::Clip {}
+impl Walk for orbecore_record::cell_grid::CellShape {}
+impl Walk for orbecore_record::cell_grid::DotGrid {}
+impl Walk for orbecore_record::cell_grid::Clip {}
 impl Walk for crate::document::FilletFit {}
 impl Walk for crate::document::FilletCorner {}
 impl Walk for crate::document::FilletTurn {}

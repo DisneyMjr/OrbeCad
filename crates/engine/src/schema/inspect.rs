@@ -340,9 +340,9 @@ pub enum ThreadForm {
     Npt,
 }
 
-impl From<&solidcraft_doc::ThreadInfo> for ModelThread {
-    fn from(t: &solidcraft_doc::ThreadInfo) -> Self {
-        use solidcraft_doc::thread_forms::{ThreadForm as Form, ThreadHand as Hand};
+impl From<&orbe_doc::ThreadInfo> for ModelThread {
+    fn from(t: &orbe_doc::ThreadInfo) -> Self {
+        use orbe_doc::thread_forms::{ThreadForm as Form, ThreadHand as Hand};
         ModelThread {
             feature: t.feature,
             body: t.body.clone(),
@@ -371,7 +371,7 @@ impl From<&solidcraft_doc::ThreadInfo> for ModelThread {
             },
             starts: t.starts,
             axis_point: t.axis_point.into(),
-            axis: solidcore_record::Vec3::from(t.axis).into(),
+            axis: orbecore_record::Vec3::from(t.axis).into(),
             start: t.start,
             end: t.end,
         }
@@ -623,8 +623,8 @@ pub struct ErrorCodeReply {
     pub class: String,
 }
 
-impl From<&solidcraft_kernel::ErrorCode> for ErrorCodeReply {
-    fn from(c: &solidcraft_kernel::ErrorCode) -> Self {
+impl From<&orbe_kernel::ErrorCode> for ErrorCodeReply {
+    fn from(c: &orbe_kernel::ErrorCode) -> Self {
         ErrorCodeReply { call: c.call.clone(), kind: c.kind, operation: c.operation.clone(), class: c.class.clone() }
     }
 }
@@ -829,11 +829,11 @@ pub enum SketchStatus {
     Failed,
 }
 
-impl From<solidcraft_sketch::SolveStatus> for SketchStatus {
-    fn from(s: solidcraft_sketch::SolveStatus) -> Self {
+impl From<orbe_sketch::SolveStatus> for SketchStatus {
+    fn from(s: orbe_sketch::SolveStatus) -> Self {
         match s {
-            solidcraft_sketch::SolveStatus::Solved => SketchStatus::Solved,
-            solidcraft_sketch::SolveStatus::Failed => SketchStatus::Failed,
+            orbe_sketch::SolveStatus::Solved => SketchStatus::Solved,
+            orbe_sketch::SolveStatus::Failed => SketchStatus::Failed,
         }
     }
 }
@@ -1318,8 +1318,8 @@ pub struct SketchPlaneReply {
     pub y_dir: [f64; 3],
 }
 
-impl From<solidcore_record::Plane> for SketchPlaneReply {
-    fn from(plane: solidcore_record::Plane) -> Self {
+impl From<orbecore_record::Plane> for SketchPlaneReply {
+    fn from(plane: orbecore_record::Plane) -> Self {
         Self { origin: plane.origin.into(), x_dir: plane.x.into(), y_dir: plane.y.into() }
     }
 }

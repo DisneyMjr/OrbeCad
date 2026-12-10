@@ -1,6 +1,6 @@
 //! What the user does with a design's views from the tab strip: the menus' rows, the handler for
 //! the strip's view actions, and the notices a sheet view shows. The views themselves are
-//! [`solidcraft_views`]; this file only maps a chosen row to a `documents::view_*` call.
+//! [`orbe_views`]; this file only maps a chosen row to a `documents::view_*` call.
 //!
 //! Plug-in point for sheets: when a sheet view exists, call [`deleted_sheet_notice`] while its
 //! sheet is gone and [`stale_source_notice`] while its design has unsaved changes, draw the result
@@ -10,7 +10,7 @@ use std::path::Path;
 
 use crate::app_bar::{TabAction, TabMenuRow};
 use crate::{SolveApp, documents, new_window, ui_kit};
-use solidcraft_views::ViewKind;
+use orbe_views::ViewKind;
 
 /// Menu row ids of a view's right-click menu ([`VIEW_MENU`]).
 pub const VIEW_RENAME: &str = "view.rename";
@@ -28,7 +28,7 @@ pub const DESIGN_CLOSE: &str = "design.close";
 /// Menu row ids of the "+" menu ([`plus_menu`]); a row that opens a kind is `plus.` and its key.
 pub const PLUS_DUPLICATE: &str = "plus.duplicate";
 pub const PLUS_BESIDE: &str = "plus.beside";
-/// A layout row is `layout.` and the preset's key ([`solidcraft_views::Preset::key`]).
+/// A layout row is `layout.` and the preset's key ([`orbe_views::Preset::key`]).
 const LAYOUT_PREFIX: &str = "layout.";
 pub const PLUS_REOPEN: &str = "plus.reopen";
 
@@ -38,9 +38,9 @@ pub const SWITCHER_REOPEN: &str = "switcher.reopen";
 pub const SWITCHER_AS_TABS: &str = "switcher.as_tabs";
 
 pub const MOVE_TO_WINDOW_MENU: TabMenuRow<'static> = TabMenuRow::new(VIEW_MOVE_TO_WINDOW, "multi_window.move_to_window", "")
-    .with_icon(solidcraft_ui_kit::icons::window_icon(false), None)
+    .with_icon(orbe_ui_kit::icons::window_icon(false), None)
     .for_local_view()
-    .with_children(&[TabMenuRow::new(VIEW_NEW_WINDOW, "multi_window.new_window", "").with_icon(solidcraft_ui_kit::icons::window_icon(false), None)]);
+    .with_children(&[TabMenuRow::new(VIEW_NEW_WINDOW, "multi_window.new_window", "").with_icon(orbe_ui_kit::icons::window_icon(false), None)]);
 
 /// A view's right-click menu in three groups set apart by lines: rename, copy and move; close
 /// views; close the design.
@@ -51,7 +51,7 @@ pub const VIEW_MENU: &[TabMenuRow<'static>] = &[
     TabMenuRow::new(VIEW_BESIDE, "Show beside", "").with_icon("tiles", None).for_local_view(),
     TabMenuRow::new("view.place", "design_view.place", "").with_icon("tiles", None).needing_others().for_local_view(),
     MOVE_TO_WINDOW_MENU,
-    TabMenuRow::new(VIEW_RETURN, "view_menu.return", "").with_icon(solidcraft_ui_kit::icons::window_icon(true), None).needing_remote_view(),
+    TabMenuRow::new(VIEW_RETURN, "view_menu.return", "").with_icon(orbe_ui_kit::icons::window_icon(true), None).needing_remote_view(),
     TabMenuRow::new(VIEW_CLOSE, "Close view", "Ctrl+W").with_icon("close", None).separated(),
     TabMenuRow::new(VIEW_CLOSE_OTHERS, "Close other views", "").needing_others().for_local_view(),
     TabMenuRow::new(VIEW_CLOSE_RIGHT, "Close views to the right", "").needing_others().for_local_view(),
@@ -73,7 +73,7 @@ pub(crate) fn window_menu_rows<'a>(app: &SolveApp, entries: &'a [(String, String
         .chain(entries.iter().map(|(id, label)| {
             let here = window_menu_target(id) == Some(current);
             let label = if here { app.tr("view_layout.this_window") } else { label };
-            TabMenuRow { checked: here, ..TabMenuRow::new(id, label, "").with_icon(solidcraft_ui_kit::icons::window_icon(here), None) }
+            TabMenuRow { checked: here, ..TabMenuRow::new(id, label, "").with_icon(orbe_ui_kit::icons::window_icon(here), None) }
         }))
         .collect()
 }
@@ -193,7 +193,7 @@ fn view_menu(app: &mut SolveApp, index: usize, id: &str) -> bool {
         }
         VIEW_BESIDE => {
             let beside = (view != app.docs.views.active().id).then_some(view);
-            return documents::view_beside(app, beside, solidcraft_views::Edge::Right).is_some();
+            return documents::view_beside(app, beside, orbe_views::Edge::Right).is_some();
         }
         "view.place" => {
             app.docs.view_placement = Some((app.docs.active_tab(), view));
@@ -221,10 +221,10 @@ fn view_menu(app: &mut SolveApp, index: usize, id: &str) -> bool {
     true
 }
 
-pub(crate) fn window_layout(app: &SolveApp) -> solidcraft_ui_kit::view_layout_menu::LayoutMenu {
-    use solidcraft_ui_kit::view_layout_menu::{LayoutMenu, LayoutText, LayoutView, LayoutWindow};
-    use solidcraft_ui_text::tr;
-    use solidcraft_views::CameraLinkMode;
+pub(crate) fn window_layout(app: &SolveApp) -> orbe_ui_kit::view_layout_menu::LayoutMenu {
+    use orbe_ui_kit::view_layout_menu::{LayoutMenu, LayoutText, LayoutView, LayoutWindow};
+    use orbe_ui_text::tr;
+    use orbe_views::CameraLinkMode;
 
     let choices = crate::view_windows::window_choices(app);
     let views = crate::view_windows::layout_views(app);
@@ -241,7 +241,7 @@ pub(crate) fn window_layout(app: &SolveApp) -> solidcraft_ui_kit::view_layout_me
                     id: view.id,
                     name: crate::i18n::tr_name(&view.name),
                     kind: view.kind.key().to_owned(),
-                    accent: crate::workspace::view_icon_colour(documents::kind_word(view.kind), solidcraft_theme::is_dark()),
+                    accent: crate::workspace::view_icon_colour(documents::kind_word(view.kind), orbe_theme::is_dark()),
                 })
                 .collect(),
         })
@@ -336,7 +336,7 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
         app.docs.layout_fill = fill;
         return true;
     }
-    if let Some(preset) = id.strip_prefix(LAYOUT_PREFIX).and_then(solidcraft_views::Preset::from_key) {
+    if let Some(preset) = id.strip_prefix(LAYOUT_PREFIX).and_then(orbe_views::Preset::from_key) {
         let window = app.view_windows.current_window();
         if let Err(reason) = app.run("tab.view.layout", serde_json::json!({"layout": preset.key(), "window": window})) {
             show_move_error(app, reason);
@@ -345,7 +345,7 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
     }
     match id {
         PLUS_BESIDE => {
-            documents::view_beside(app, None, solidcraft_views::Edge::Right);
+            documents::view_beside(app, None, orbe_views::Edge::Right);
         }
         PLUS_DUPLICATE => {
             let active = app.docs.views.active().id;
@@ -399,21 +399,21 @@ pub(crate) fn show_move_error(app: &mut SolveApp, reason: String) {
 /// Move the shown design to a new window (on the view named `view`, a [`ViewKind::key`]). A design
 /// that is not saved says so and stays; one that starts the new window leaves this one.
 fn open_new_window(app: &mut SolveApp, view: Option<&str>) {
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = orbe_ui_text::scope(&app.preferences.language);
     let name = crate::i18n::tr_name(&documents::tab_name(app, &app.session));
     let path = app.session.path.clone().filter(|_| !new_window::needs_save_first(app.session.path.as_deref(), app.session.is_dirty()));
     let Some(path) = path else {
-        app.set_status(solidcraft_ui_text::format("ui.new_window.save_first", &[("name", &name)]), false);
+        app.set_status(orbe_ui_text::format("ui.new_window.save_first", &[("name", &name)]), false);
         return;
     };
     match new_window::open_in_new_window(Path::new(&path), view) {
         Ok(()) => {
             documents::close(app, app.docs.active, true);
-            app.set_status(solidcraft_ui_text::format("ui.new_window.opened", &[("name", &name)]), false);
+            app.set_status(orbe_ui_text::format("ui.new_window.opened", &[("name", &name)]), false);
         }
         Err(error) => {
-            let reason = if error == "ui.new_window.unsupported" { solidcraft_ui_text::tr(&error).to_string() } else { error };
-            app.set_status(solidcraft_ui_text::format("ui.new_window.failed", &[("error", &reason)]), true);
+            let reason = if error == "ui.new_window.unsupported" { orbe_ui_text::tr(&error).to_string() } else { error };
+            app.set_status(orbe_ui_text::format("ui.new_window.failed", &[("error", &reason)]), true);
         }
     }
 }
@@ -424,7 +424,7 @@ pub fn closing_detail(views: usize) -> String {
     if views < 2 {
         return String::new();
     }
-    solidcraft_ui_text::format("design_view.close_design_detail", &[("n", &views.to_string())])
+    orbe_ui_text::format("design_view.close_design_detail", &[("n", &views.to_string())])
 }
 
 /// A band over a view saying something the user may act on, in the words shown.
@@ -448,10 +448,10 @@ pub enum NoticeChoice {
 /// back, Close view (secondary) lets the view go.
 pub fn deleted_sheet_notice(sheet: &str) -> Notice {
     Notice {
-        title: solidcraft_ui_text::format("design_view.sheet_deleted", &[("name", sheet)]),
-        body: solidcraft_ui_text::tr("design_view.sheet_deleted_body").to_string(),
-        primary: solidcraft_ui_text::tr("design_view.undo_delete").to_string(),
-        secondary: solidcraft_ui_text::tr("design_view.close_view").to_string(),
+        title: orbe_ui_text::format("design_view.sheet_deleted", &[("name", sheet)]),
+        body: orbe_ui_text::tr("design_view.sheet_deleted_body").to_string(),
+        primary: orbe_ui_text::tr("design_view.undo_delete").to_string(),
+        secondary: orbe_ui_text::tr("design_view.close_view").to_string(),
     }
 }
 
@@ -459,16 +459,16 @@ pub fn deleted_sheet_notice(sheet: &str) -> Notice {
 /// Save (primary) writes them, Follow live (secondary) makes the sheet show them.
 pub fn stale_source_notice(design: &str) -> Notice {
     Notice {
-        title: solidcraft_ui_text::format("design_view.source_unsaved", &[("name", design)]),
+        title: orbe_ui_text::format("design_view.source_unsaved", &[("name", design)]),
         body: String::new(),
-        primary: solidcraft_ui_text::format("design_view.save_design", &[("name", design)]),
-        secondary: solidcraft_ui_text::tr("design_view.follow_live").to_string(),
+        primary: orbe_ui_text::format("design_view.save_design", &[("name", design)]),
+        secondary: orbe_ui_text::tr("design_view.follow_live").to_string(),
     }
 }
 
 /// Draw `notice` as a warning band with its two buttons; the button pressed this frame.
 pub fn show_notice(ui: &mut egui::Ui, notice: &Notice) -> Option<NoticeChoice> {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     ui_kit::banner(ui, ui_kit::AssistantTone::Warning, |ui| {
         ui.add(egui::Label::new(egui::RichText::new(&notice.title).color(t.form_ink)).wrap());
         if !notice.body.is_empty() {
@@ -496,7 +496,7 @@ mod tests {
     fn tearing_off_a_tab_stops_when_a_file_picker_refuses_the_switch() {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
-        documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+        documents::open_tab(&mut h.app, orbe_engine::Session::default()).unwrap();
         documents::switch(&mut h.app, 0);
         h.app.services.pick_open = Some(Box::new(|_| Box::pin(std::future::pending())));
         h.app.pick_open(|_, _| {});

@@ -1,7 +1,7 @@
 //! Shared theme browser vocabulary: toggle segments, slots, marked cards and scroll viewport.
 use super::*;
 use egui::{Align2, Color32, FontId, Painter, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum ThemeGlyph {
@@ -192,7 +192,7 @@ pub fn theme_segments(ui: &mut Ui, key: &str, options: &[ThemeSegment<'_>], sele
         super::settings_search::follow(ui, option.label, r);
         let visible = r.intersect(ui.clip_rect());
         if visible.is_positive() {
-            solidcraft_ui_registry::publish_target(&format!("prefs:theme_{key}:{index}"), visible);
+            orbe_ui_registry::publish_target(&format!("prefs:theme_{key}:{index}"), visible);
         }
         if response.clicked() {
             clicked = Some(index);
@@ -239,7 +239,7 @@ pub fn theme_toolbar<L, R>(
     let b = trailing(&mut right);
     let height = if stacked { left_height + gap + right.min_size().y } else { left_height.max(right.min_size().y) };
     let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
-    solidcraft_ui_registry::publish_rect(&format!("prefs:theme_toolbar:{key}"), rect);
+    orbe_ui_registry::publish_rect(&format!("prefs:theme_toolbar:{key}"), rect);
     (a, b)
 }
 
@@ -400,7 +400,7 @@ pub fn theme_empty(ui: &mut Ui, message: &str, clear: &str, reset: impl FnOnce()
                 reset();
             }
         });
-        solidcraft_ui_registry::publish_rect("prefs:theme_empty", ui.min_rect());
+        orbe_ui_registry::publish_rect("prefs:theme_empty", ui.min_rect());
     });
 }
 
@@ -547,7 +547,7 @@ pub fn theme_browser(
             }
             let label = if left { arrows.previous } else { arrows.next };
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
-            solidcraft_ui_registry::publish_target(if left { "prefs:theme_previous" } else { "prefs:theme_next" }, arrow);
+            orbe_ui_registry::publish_target(if left { "prefs:theme_previous" } else { "prefs:theme_next" }, arrow);
             if response.clicked() {
                 // A screenful: the cards that fit in view, at least one (#11434).
                 let page = (r.width() / stride).floor().max(1.0) * stride;
@@ -559,6 +559,6 @@ pub fn theme_browser(
             ui.ctx().request_repaint();
         }
         ui.data_mut(|d| d.insert_temp(key, offset));
-        solidcraft_ui_registry::publish_rect("prefs:theme_viewport", r);
+        orbe_ui_registry::publish_rect("prefs:theme_viewport", r);
     });
 }

@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_doc::frame::Anchor;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec2;
+use orbe_doc::frame::Anchor;
+use orbe_geom::prelude::*;
 use std::f64::consts::PI;
 
 use crate::Session;
@@ -281,7 +281,7 @@ fn members_are_made_of_a_standard_size_by_name() {
     // The design keeps the size's name and dimensions, and reopens to the same members.
     let saved = s.doc.to_json();
     assert!(saved.contains("RSC 203x89") && saved.contains("5 deg"), "{saved}");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     let after = bodies(&mut reopened);
     assert_eq!(after.iter().map(|b| b.0.as_str()).collect::<Vec<_>>(), names);
     assert!(rel(total_volume(&mut reopened), v) < 1e-9);
@@ -438,7 +438,7 @@ fn members_of_a_y_up_part_stand_on_y() {
     // Saved with the member, and read back the same.
     let saved = s.doc.to_json();
     assert!(saved.contains("\"up\": \"Y\""), "{saved}");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     assert_eq!(bodies(&mut reopened).remove(0), flat);
     // A line along Y is a post: its x is world X and its y d × x = −Z.
     let (_, post) = place("XY", [0.0, 500.0], Some("Y"));
@@ -517,7 +517,7 @@ fn the_section_view_shows_where_the_member_goes_and_its_anchors() {
     ] {
         assert!(super::member_section_view(&s, &bad).is_err(), "{bad}");
     }
-    assert!(s.doc.features.iter().all(|f| !matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })));
+    assert!(s.doc.features.iter().all(|f| !matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })));
 }
 
 #[test]
@@ -598,8 +598,8 @@ fn a_located_member_keeps_its_profile_point_on_the_line_when_the_section_changes
         }
     }
     far(&mut saved);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
-    let fid = reopened.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().id;
+    let reopened = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
+    let fid = reopened.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().id;
     let failing = reopened.model.result(fid).and_then(|r| r.error.clone()).unwrap_or_default();
     assert!(failing.contains("`locate`"), "{failing}");
 }
@@ -654,7 +654,7 @@ fn members_undo_and_survive_save_and_reopen() {
     let before = bodies(&mut s);
     assert_eq!(before.len(), 4);
     assert_eq!(before[0].0, "Rail");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let after = bodies(&mut reopened);
     assert_eq!(before.len(), after.len());
     for (b, a) in before.iter().zip(&after) {
@@ -675,7 +675,7 @@ fn two_lines(s: &Session) -> (String, String) {
 
 #[test]
 fn corner_settings_are_taken_and_saved() {
-    use solidcraft_doc::frame::{CornerOverride, CornerType, MemberRef};
+    use orbe_doc::frame::{CornerOverride, CornerType, MemberRef};
     let mut s = Session::default();
     rectangle_frame(&mut s);
     let (l1, l2) = two_lines(&s);
@@ -685,9 +685,9 @@ fn corner_settings_are_taken_and_saved() {
         json!({"sketch": "Frame", "profile": tube(), "corner": "butt", "flip": true,
                "corners": [{"members": [l1, l2], "corner": "mitre", "flip": false}]}),
     );
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
-    let kind = &reopened.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().kind;
-    let solidcraft_doc::FeatureKind::FrameMember { corner, flip, corners, .. } = kind else { panic!("not a frame member") };
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let kind = &reopened.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().kind;
+    let orbe_doc::FeatureKind::FrameMember { corner, flip, corners, .. } = kind else { panic!("not a frame member") };
     assert_eq!((*corner, *flip), (CornerType::Butt, true));
     // Saved in the order today's rules lay them (the longer l1 runs through), with no `flip`.
     let members = vec![MemberRef { feature: None, line: l1 }, MemberRef { feature: None, line: l2 }];
@@ -700,7 +700,7 @@ fn bad_corner_settings_are_refused() {
     rectangle_frame(&mut s);
     let (l1, l2) = two_lines(&s);
     let ok = json!({"members": [l1, l2], "corner": "mitre"});
-    let many: Vec<Value> = (0..=solidcraft_doc::frame::MAX_MEMBERS).map(|_| ok.clone()).collect();
+    let many: Vec<Value> = (0..=orbe_doc::frame::MAX_MEMBERS).map(|_| ok.clone()).collect();
     let cases = [
         ("corner", json!({"corner": "round"})),
         ("flip", json!({"flip": "yes"})),
@@ -719,7 +719,7 @@ fn bad_corner_settings_are_refused() {
         let e = s.execute("frame.member", &p).unwrap_err().to_string();
         assert!(e.contains(&format!("`{key}`")), "{extra:.80}: {e}");
     }
-    assert!(s.doc.features.iter().all(|f| !matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })));
+    assert!(s.doc.features.iter().all(|f| !matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })));
 }
 
 #[test]
@@ -749,7 +749,7 @@ fn three_at_a_point(s: &mut Session) -> [String; 3] {
 
 #[test]
 fn auto_and_fit_ends_are_taken_and_saved() {
-    use solidcraft_doc::frame::CornerType;
+    use orbe_doc::frame::CornerType;
     let mut s = Session::default();
     let ids = three_at_a_point(&mut s);
     run(
@@ -758,9 +758,9 @@ fn auto_and_fit_ends_are_taken_and_saved() {
         json!({"sketch": "Y", "profile": tube(), "corner": "auto", "fit_ends": true,
                "corners": [{"members": ids, "corner": "auto", "flip": true}]}),
     );
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
-    let kind = &reopened.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().kind;
-    let solidcraft_doc::FeatureKind::FrameMember { corner, fit_ends, corners, .. } = kind else { panic!("not a frame member") };
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let kind = &reopened.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().kind;
+    let orbe_doc::FeatureKind::FrameMember { corner, fit_ends, corners, .. } = kind else { panic!("not a frame member") };
     assert_eq!((*corner, *fit_ends), (CornerType::Auto, true));
     // Flip saved as the order: the corner's two laid first, the 600 and 424 long ones, swapped (the 424 one runs
     // through), the 400 one after them.
@@ -793,10 +793,10 @@ fn an_old_two_member_override_still_loads() {
     }
     let mut doc: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     assert!(put(&mut doc, &old), "no corners in {doc}");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&doc.to_string()).unwrap());
-    let kind = &reopened.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().kind;
-    let solidcraft_doc::FeatureKind::FrameMember { corners, .. } = kind else { panic!("not a frame member") };
-    assert_eq!((corners[0].lines().collect::<Vec<_>>(), corners[0].kind), (vec![&*l1, &*l2], solidcraft_doc::frame::CornerType::Mitre));
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&doc.to_string()).unwrap());
+    let kind = &reopened.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().kind;
+    let orbe_doc::FeatureKind::FrameMember { corners, .. } = kind else { panic!("not a frame member") };
+    assert_eq!((corners[0].lines().collect::<Vec<_>>(), corners[0].kind), (vec![&*l1, &*l2], orbe_doc::frame::CornerType::Mitre));
     assert_eq!(bodies(&mut reopened).len(), 4);
 }
 
@@ -804,7 +804,7 @@ fn an_old_two_member_override_still_loads() {
 fn bad_auto_settings_are_refused() {
     let mut s = Session::default();
     let ids = three_at_a_point(&mut s);
-    let many: Vec<String> = (0..=solidcraft_doc::frame::MAX_MEMBERS).map(|k| format!("l{k}")).collect();
+    let many: Vec<String> = (0..=orbe_doc::frame::MAX_MEMBERS).map(|k| format!("l{k}")).collect();
     let cases = [
         ("fit_ends", json!({"fit_ends": "yes"})),
         ("corners", json!({"corners": [{"members": [ids[0]], "corner": "auto"}]})),
@@ -820,7 +820,7 @@ fn bad_auto_settings_are_refused() {
         let e = s.execute("frame.member", &p).unwrap_err().to_string();
         assert!(e.contains(&format!("`{key}`")), "{extra:.80}: {e}");
     }
-    assert!(s.doc.features.iter().all(|f| !matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })));
+    assert!(s.doc.features.iter().all(|f| !matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })));
 }
 
 #[test]
@@ -848,12 +848,12 @@ fn a_hand_edited_three_tube_override_on_a_mitre_frame_fails() {
     let l = sketch_lines(&s, "Frame");
     let (a, b, c) = (&l[0].0, &l[1].0, &l[2].0);
     run(&mut s, "frame.member", json!({"sketch": "Frame", "profile": tube(), "corner": "mitre", "corners": [{"members": [a, b], "corner": "butt"}]}));
-    let member = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().id;
+    let member = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().id;
     let json = serde_json::from_str::<Value>(&s.doc.to_json()).unwrap().to_string();
     let from = format!(r#""members":[{{"line":"{a}"}},{{"line":"{b}"}}]"#);
     assert!(json.contains(&from), "{json}");
     let edited = json.replace(&from, &format!(r#""members":[{{"line":"{a}"}},{{"line":"{b}"}},{{"line":"{c}"}}]"#));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&edited).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&edited).unwrap());
     let e = reopened.model.result(member).and_then(|r| r.error.clone()).unwrap_or_default();
     assert!(e.contains("A corner override is not at a corner of the frame"), "{e}");
 }
@@ -1003,7 +1003,7 @@ fn a_butted_rectangle_runs_its_long_sides_through() {
     assert!(rel(left.1, tube_area() * 360.0) < MEASURED, "{left:?} vs {}", tube_area() * 360.0);
     // Each cut face is named for the end it finishes.
     let st = s.model.state();
-    let names = solidcraft_doc::naming::face_names(st.body(&bottom.0).unwrap());
+    let names = orbe_doc::naming::face_names(st.body(&bottom.0).unwrap());
     for role in ["corner_start", "corner_end"] {
         assert!(names.iter().any(|n| n.contains(role)), "{role} in {names:?}");
     }
@@ -1040,7 +1040,7 @@ fn which_member_runs_through_follows_drawing_order_not_pick_order() {
             .bodies
             .iter()
             .map(|b| {
-                let mut n = solidcraft_doc::naming::face_names(b).to_vec();
+                let mut n = orbe_doc::naming::face_names(b).to_vec();
                 n.sort();
                 (b.name.clone(), n)
             })
@@ -1272,7 +1272,7 @@ fn coped_leaves_mitres_alone() {
         let mut s = Session::default();
         rectangle_frame(&mut s);
         run(&mut s, "frame.member", json!({"sketch": "Frame", "profile": tube(), "corner": "mitre", "coped": coped}));
-        let faces: Vec<Vec<String>> = s.model.state().bodies.iter().map(|b| solidcraft_doc::naming::face_names(b).to_vec()).collect();
+        let faces: Vec<Vec<String>> = s.model.state().bodies.iter().map(|b| orbe_doc::naming::face_names(b).to_vec()).collect();
         (bodies(&mut s), faces)
     };
     let ((plain, plain_faces), (coped, coped_faces)) = (build(false), build(true));
@@ -1283,10 +1283,10 @@ fn coped_leaves_mitres_alone() {
 
 #[test]
 fn an_old_coped_butt_design_reads_as_butt_with_coped() {
-    use solidcraft_doc::FeatureKind;
-    use solidcraft_doc::frame::CornerType;
+    use orbe_doc::FeatureKind;
+    use orbe_doc::frame::CornerType;
     // What the frame says: its type, Coped, and its override's type.
-    fn read(doc: &solidcraft_doc::Document) -> (CornerType, bool, Vec<CornerType>) {
+    fn read(doc: &orbe_doc::Document) -> (CornerType, bool, Vec<CornerType>) {
         let f = doc.features.iter().find(|f| matches!(f.kind, FeatureKind::FrameMember { .. })).unwrap();
         let FeatureKind::FrameMember { corner, coped, corners, .. } = &f.kind else { panic!("not a frame member") };
         (*corner, *coped, corners.iter().map(|o| o.kind).collect())
@@ -1310,7 +1310,7 @@ fn an_old_coped_butt_design_reads_as_butt_with_coped() {
         [("\"butt\"", (CornerType::Mitre, true, vec![CornerType::Butt])), ("\"mitre\"", (CornerType::Butt, true, vec![CornerType::Butt]))]
     {
         assert!(json.contains(old), "{json}");
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&json.replace(old, "\"coped_butt\"")).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&json.replace(old, "\"coped_butt\"")).unwrap());
         assert_eq!(read(&reopened.doc), want, "{old}");
         assert_eq!(bodies(&mut reopened).len(), 4, "{old}");
     }
@@ -1331,7 +1331,7 @@ fn a_coped_that_is_not_true_or_false_is_refused() {
         let e = s.execute("frame.member", &json!({"sketch": "Frame", "profile": tube(), "corner": "butt", "coped": bad})).unwrap_err().to_string();
         assert!(e.contains("`coped` must be true or false"), "{bad}: {e}");
     }
-    assert!(s.doc.features.iter().all(|f| !matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })));
+    assert!(s.doc.features.iter().all(|f| !matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })));
 }
 
 #[test]
@@ -1424,9 +1424,9 @@ fn l_corner(s: &mut Session) {
 }
 
 /// The saved corner overrides of the session's Frame Member.
-fn saved_corners(s: &Session) -> Vec<solidcraft_doc::frame::CornerOverride> {
-    let f = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap();
-    let solidcraft_doc::FeatureKind::FrameMember { corners, .. } = &f.kind else { panic!("not a frame member") };
+fn saved_corners(s: &Session) -> Vec<orbe_doc::frame::CornerOverride> {
+    let f = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap();
+    let orbe_doc::FeatureKind::FrameMember { corners, .. } = &f.kind else { panic!("not a frame member") };
     corners.clone()
 }
 
@@ -1483,7 +1483,7 @@ fn an_override_whose_corner_has_gone_fails() {
     run(&mut s, "sketch.delete", json!({"entities": ["b"]}));
     run(&mut s, "sketch.line", json!({"points": [[0, 50], [0, 300]], "ids": ["b"]}));
     let finished = s.execute("sketch.finish", &json!({})).map_err(|e| e.to_string());
-    let member = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().id;
+    let member = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().id;
     let e = finished.err().or_else(|| s.model.result(member).and_then(|r| r.error.clone())).unwrap_or_default();
     assert!(e.contains("A corner override is not at a corner of the frame"), "{e} {:?}", sketch_lines(&s, "V"));
 }
@@ -1537,7 +1537,7 @@ fn a_hand_edited_override_list_is_refused_not_a_panic() {
         json!({"sketch": "Frame", "profile": tube(), "corner": "mitre",
                "corners": [{"members": [bottom_line, left_line], "corner": "butt"}]}),
     );
-    let member = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().id;
+    let member = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().id;
     /// The saved override list: the array under `corners` beside `corner`.
     fn overrides(v: &mut Value) -> Option<&mut Vec<Value>> {
         if v.get("corner").is_some() && v.get("corners").is_some_and(Value::is_array) {
@@ -1554,11 +1554,11 @@ fn a_hand_edited_override_list_is_refused_not_a_panic() {
     for (edit, why) in [
         (vec![json!({"members": [bottom_line, "nope"], "corner": "butt"})], "A corner override is not at a corner of the frame"),
         (vec![json!({"members": [bottom_line, bottom_line], "corner": "butt"})], "A corner override is not at a corner of the frame"),
-        (vec![one; solidcraft_doc::frame::MAX_MEMBERS + 1], "corner overrides"),
+        (vec![one; orbe_doc::frame::MAX_MEMBERS + 1], "corner overrides"),
     ] {
         let mut file = saved.clone();
         *overrides(&mut file).unwrap() = edit;
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&file.to_string()).unwrap());
+        let reopened = Session::new(orbe_doc::Document::from_json(&file.to_string()).unwrap());
         let e = reopened.model.result(member).and_then(|r| r.error.clone()).unwrap_or_default();
         assert!(e.contains(why), "{why}: {e}");
     }
@@ -1574,7 +1574,7 @@ fn sketch_lines(s: &Session, name: &str) -> Vec<(String, [f64; 2], [f64; 2])> {
     sk.curves
         .iter()
         .filter_map(|c| match c.kind {
-            solidcraft_sketch::CurveKind::Line { a, b } => {
+            orbe_sketch::CurveKind::Line { a, b } => {
                 let (p, q) = (sk.points[a].pos, sk.points[b].pos);
                 Some((c.id.clone(), [p.x, p.y], [q.x, q.y]))
             }
@@ -1636,7 +1636,7 @@ fn has_box(boxes: &std::collections::BTreeMap<String, ([f64; 3], [f64; 3])>, lo:
 }
 
 /// The kind of the feature `id` (as a command's reply gives it).
-fn member_kind(s: &Session, id: &Value) -> solidcraft_doc::FeatureKind {
+fn member_kind(s: &Session, id: &Value) -> orbe_doc::FeatureKind {
     s.doc.feature(id.as_u64().unwrap()).unwrap().kind.clone()
 }
 
@@ -1651,7 +1651,7 @@ fn members_between_point_pairs() {
     assert!(has_box(&members, [580.0, -20.0, 0.0], [620.0, 20.0, 400.0]), "{members:?}");
     // The rail along +X: the profile's x along +Y, its y up.
     assert!(has_box(&members, [0.0, -20.0, 380.0], [600.0, 20.0, 420.0]), "{members:?}");
-    let solidcraft_doc::FeatureKind::FrameMember { path_sketch, pairs, next_pair, .. } = member_kind(&s, &r["feature"]) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { path_sketch, pairs, next_pair, .. } = member_kind(&s, &r["feature"]) else { panic!() };
     assert_eq!(path_sketch, None);
     assert_eq!(pairs.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["pair1", "pair2"]);
     assert_eq!(next_pair, 3);
@@ -1667,7 +1667,7 @@ fn point_pairs_and_sketch_lines_in_one_frame_member() {
     assert_eq!(members.len(), 2, "{members:?}");
     assert!(has_box(&members, [0.0, -20.0, -20.0], [600.0, 20.0, 20.0]), "{members:?}");
     assert!(has_box(&members, [580.0, -20.0, 0.0], [620.0, 20.0, 400.0]), "{members:?}");
-    let ids = solidcraft_doc::frame::member_line_ids(&s.model.state(), &member_kind(&s, &r["feature"])).unwrap();
+    let ids = orbe_doc::frame::member_line_ids(&s.model.state(), &member_kind(&s, &r["feature"])).unwrap();
     assert_eq!(ids, [bottom, "pair1".to_string()]);
 }
 
@@ -1705,7 +1705,7 @@ fn a_pair_member_keeps_its_name_when_another_pair_goes() {
     let mut s = Session::default();
     box_frame(&mut s);
     let fid = run(&mut s, "frame.member", json!({"profile": tube(), "pairs": [upright(), top_rail()]}))["feature"].clone();
-    let solidcraft_doc::FeatureKind::FrameMember { names, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { names, .. } = member_kind(&s, &fid) else { panic!() };
     assert_eq!(names.keys().collect::<Vec<_>>(), ["pair1", "pair2"]);
     let rail = member_boxes(&mut s).into_iter().find(|(_, (lo, _))| (lo[2] - 380.0).abs() < 1e-6).unwrap();
     assert_eq!(names["pair2"], rail.0);
@@ -1716,7 +1716,7 @@ fn a_pair_member_keeps_its_name_when_another_pair_goes() {
     let after = member_boxes(&mut s);
     assert_eq!(after.len(), 1, "{after:?}");
     assert_eq!(after.get(&rail.0), Some(&rail.1), "the rail keeps its name and place: {after:?}");
-    let solidcraft_doc::FeatureKind::FrameMember { pairs, next_pair, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { pairs, next_pair, .. } = member_kind(&s, &fid) else { panic!() };
     assert_eq!(pairs.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["pair2"]);
     assert_eq!(next_pair, 3);
 }
@@ -1730,7 +1730,7 @@ fn an_end_cap_closes_a_pair_member() {
     let r = run(&mut s, "frame.end_cap", json!({"faces": [top], "thickness": 6}));
     let cap = measured(&mut s, "Post End Cap");
     assert!(near3(cap.2, [580.0, -20.0, 400.0]) && near3(cap.3, [620.0, 20.0, 406.0]), "{cap:?}");
-    let solidcraft_doc::FeatureKind::FrameEndCap { ends, .. } = member_kind(&s, &r["feature"]) else { panic!() };
+    let orbe_doc::FeatureKind::FrameEndCap { ends, .. } = member_kind(&s, &r["feature"]) else { panic!() };
     assert_eq!(ends[0].member.line, "pair1");
     assert_eq!(ends[0].member.feature.0, fid.as_u64().unwrap());
 }
@@ -1835,10 +1835,10 @@ fn editing_a_frame_member_keeps_pair_ids_and_never_reuses_one() {
     box_frame(&mut s);
     let fid = run(&mut s, "frame.member", json!({"profile": tube(), "pairs": [upright(), top_rail()]}))["feature"].clone();
     let before = stored_pairs(&s, &fid);
-    let solidcraft_doc::FeatureKind::FrameMember { names, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { names, .. } = member_kind(&s, &fid) else { panic!() };
     // timeline.edit: the feature is edited in place, so a removed pair's id stays spent.
     run(&mut s, "timeline.edit", json!({"feature": fid, "set": {"pairs": [before[1].clone()]}}));
-    let solidcraft_doc::FeatureKind::FrameMember { pairs, next_pair, names: after, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { pairs, next_pair, names: after, .. } = member_kind(&s, &fid) else { panic!() };
     assert_eq!(pairs.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["pair2"]);
     assert_eq!(serde_json::to_value(&pairs[0]).unwrap(), before[1]);
     assert_eq!(next_pair, 3);
@@ -1847,7 +1847,7 @@ fn editing_a_frame_member_keeps_pair_ids_and_never_reuses_one() {
     let kept = json!({"id": "pair2", "a": top_rail()["a"], "b": top_rail()["b"]});
     let params = json!({"profile": tube(), "pairs": [kept, upright()]});
     run(&mut s, "timeline.redefine", json!({"feature": fid, "command": "frame.member", "params": params}));
-    let solidcraft_doc::FeatureKind::FrameMember { pairs, next_pair, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { pairs, next_pair, .. } = member_kind(&s, &fid) else { panic!() };
     assert_eq!(pairs.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["pair2", "pair3"]);
     assert_eq!(next_pair, 4);
     // Dropping the newest pair and adding another still never reuses `pair3`.
@@ -1855,7 +1855,7 @@ fn editing_a_frame_member_keeps_pair_ids_and_never_reuses_one() {
     run(&mut s, "timeline.redefine", json!({"feature": fid, "command": "frame.member", "params": params}));
     let params = json!({"profile": tube(), "pairs": [{"id": "pair2", "a": top_rail()["a"], "b": top_rail()["b"]}, upright()]});
     run(&mut s, "timeline.redefine", json!({"feature": fid, "command": "frame.member", "params": params}));
-    let solidcraft_doc::FeatureKind::FrameMember { pairs, next_pair, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { pairs, next_pair, .. } = member_kind(&s, &fid) else { panic!() };
     assert_eq!(pairs.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["pair2", "pair4"]);
     assert_eq!(next_pair, 5);
 }
@@ -1887,12 +1887,12 @@ fn removing_a_pair_member_takes_out_its_pair() {
     box_frame(&mut s);
     // The upright and the top rail share the corner (600, 0, 400).
     let fid = run(&mut s, "frame.member", json!({"profile": tube(), "pairs": [upright(), top_rail()]}))["feature"].clone();
-    let solidcraft_doc::FeatureKind::FrameMember { names, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { names, .. } = member_kind(&s, &fid) else { panic!() };
     let rail = member_boxes(&mut s).into_iter().find(|(name, _)| *name == names["pair2"]).unwrap();
     let stored = stored_pairs(&s, &fid);
     let r = remove(&mut s, json!([{"feature": fid, "line": "pair1"}]));
     assert_eq!(r["feature"], fid, "{r}");
-    let solidcraft_doc::FeatureKind::FrameMember { pairs, names: after, next_pair, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { pairs, names: after, next_pair, .. } = member_kind(&s, &fid) else { panic!() };
     assert_eq!(pairs.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["pair2"]);
     assert_eq!(stored_pairs(&s, &fid), json!([stored[1]]), "pair2, the shared point with it, is as it was");
     assert_eq!(after.keys().collect::<Vec<_>>(), ["pair2"]);
@@ -1911,7 +1911,7 @@ fn removing_a_line_member_lists_the_other_lines() {
     let before = boxes(&mut s);
     let bottom = line_at_y(&s, "Frame", 0.0);
     remove(&mut s, json!([{"feature": fid, "line": bottom}]));
-    let solidcraft_doc::FeatureKind::FrameMember { lines, names, path_sketch, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { lines, names, path_sketch, .. } = member_kind(&s, &fid) else { panic!() };
     let others: Vec<String> = sketch_lines(&s, "Frame").into_iter().map(|l| l.0).filter(|id| *id != bottom).collect();
     assert_eq!(lines, others);
     assert!(path_sketch.is_some());
@@ -1949,7 +1949,7 @@ fn removing_every_line_of_a_mixed_frame_member_keeps_its_pairs() {
     let bottom = line_at_y(&s, "Base", 0.0);
     let fid = run(&mut s, "frame.member", json!({"sketch": "Base", "lines": [bottom], "profile": tube(), "pairs": [upright()]}))["feature"].clone();
     remove(&mut s, json!([{"feature": fid, "line": bottom}]));
-    let solidcraft_doc::FeatureKind::FrameMember { lines, path_sketch, pairs, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { lines, path_sketch, pairs, .. } = member_kind(&s, &fid) else { panic!() };
     assert!(lines.is_empty() && path_sketch.is_none(), "no lines left, not every line: {lines:?} {path_sketch:?}");
     assert_eq!(pairs.len(), 1);
     assert_eq!(member_boxes(&mut s).len(), 1);
@@ -1968,7 +1968,7 @@ fn undo_and_redo_of_remove_tube() {
     assert_eq!(member_kind(&s, &fid), before, "both members, pair1's name back");
     assert_eq!(member_boxes(&mut s).len(), 2);
     run(&mut s, "edit.redo", json!({}));
-    let solidcraft_doc::FeatureKind::FrameMember { pairs, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { pairs, .. } = member_kind(&s, &fid) else { panic!() };
     assert_eq!(pairs.len(), 1);
     assert_eq!(member_boxes(&mut s).len(), 1);
 }
@@ -2065,7 +2065,7 @@ fn a_removed_pair_id_cannot_be_brought_back() {
     let kept = json!({"id": "pair2", "a": top_rail()["a"], "b": top_rail()["b"]});
     let params = json!({"profile": tube(), "pairs": [kept, upright()], "next_pair": 1});
     run(&mut s, "timeline.redefine", json!({"feature": fid, "command": "frame.member", "params": params}));
-    let solidcraft_doc::FeatureKind::FrameMember { pairs, next_pair, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { pairs, next_pair, .. } = member_kind(&s, &fid) else { panic!() };
     assert_eq!(pairs.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["pair2", "pair3"]);
     assert_eq!(next_pair, 4);
     let mut given = upright();
@@ -2105,7 +2105,7 @@ fn a_pair_member_follows_a_vertex_in_a_moved_component() {
     run(&mut s, "occurrence.move", json!({"occurrence": o, "translate": [0, 0, 100]}));
     let members = member_boxes(&mut s);
     assert!(has_box(&members, [580.0, -20.0, 100.0], [620.0, 20.0, 500.0]), "the upright moved with B: {members:?}");
-    let mut cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(member_boxes(&mut cold), members, "as a model built from scratch");
 }
 
@@ -2224,7 +2224,7 @@ fn removing_a_tube_drops_the_corner_overrides_that_name_it() {
                    "corners": [{"members": [bottom, "pair1"], "corner": "butt"}, {"members": ["pair1", "pair2"], "corner": "butt"}]});
     let fid = run(&mut s, "frame.member", p)["feature"].clone();
     remove(&mut s, json!([{"feature": fid, "line": "pair1"}]));
-    let solidcraft_doc::FeatureKind::FrameMember { corners, .. } = member_kind(&s, &fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { corners, .. } = member_kind(&s, &fid) else { panic!() };
     assert!(corners.is_empty(), "{corners:?}");
     assert_eq!(member_boxes(&mut s).len(), 2, "the other tubes build: the overrides no longer point at a corner that has gone");
 }
@@ -2265,7 +2265,7 @@ fn auto_at_20_degrees_is_an_angled_butt() {
     // The 400 is drawn first, (400,0)→(0,0): the corner is its end and the 300's start.
     let st = s.model.state();
     for (b, role) in [(&long, "corner_end"), (&short, "corner_start")] {
-        let names = solidcraft_doc::naming::face_names(st.body(&b.0).unwrap());
+        let names = orbe_doc::naming::face_names(st.body(&b.0).unwrap());
         assert!(names.iter().any(|n| n.contains(role)), "{role} in {names:?}");
     }
 }
@@ -2322,13 +2322,13 @@ fn auto_rectangle_runs_its_long_sides_through() {
     assert!((left.2[1] - 20.0).abs() < 1e-6 && (left.3[1] - 380.0).abs() < 1e-6, "{left:?}");
     assert!(rel(left.1, tube_area() * 360.0) < MEASURED, "{left:?} vs {}", tube_area() * 360.0);
     let st = s.model.state();
-    let names = solidcraft_doc::naming::face_names(st.body(&bottom.0).unwrap());
+    let names = orbe_doc::naming::face_names(st.body(&bottom.0).unwrap());
     for role in ["corner_start", "corner_end"] {
         assert!(names.iter().any(|n| n.contains(role)), "{role} in {names:?}");
     }
     // The left's fitted faces are named for the end they finish and the line they fit: (0,400)→(0,0) starts
     // against the top and ends against the bottom.
-    let names = solidcraft_doc::naming::face_names(st.body(&left.0).unwrap());
+    let names = orbe_doc::naming::face_names(st.body(&left.0).unwrap());
     for (role, y) in [("corner_start", 400.0), ("corner_end", 0.0)] {
         let fits = format!("{role}:{}:face:", line_at_y(&s, "Frame", y));
         assert!(names.iter().any(|n| n.contains(&fits)), "{fits} in {names:?}");
@@ -3083,7 +3083,7 @@ fn a_line_id_with_a_greater_than_sign_is_a_line_of_its_own() {
         let names: Vec<String> = bodies(&mut s).into_iter().map(|b| b.0).collect();
         assert_eq!(names, ["Rect Tube 40x40x3", "Rect Tube 40x40x3 (2)", "Rect Tube 40x40x3 (3)"], "{corner}");
         remove(&mut s, json!([{"feature": fid, "line": "b"}]));
-        let solidcraft_doc::FeatureKind::FrameMember { lines, .. } = member_kind(&s, &fid) else { panic!() };
+        let orbe_doc::FeatureKind::FrameMember { lines, .. } = member_kind(&s, &fid) else { panic!() };
         assert_eq!(lines, ["a", "a>b"], "{corner}");
         let names: Vec<String> = bodies(&mut s).into_iter().map(|b| b.0).collect();
         assert_eq!(names, ["Rect Tube 40x40x3", "Rect Tube 40x40x3 (3)"], "{corner}");
@@ -3123,13 +3123,13 @@ fn x_brace_member(s: &mut Session) -> Value {
 
 /// The frame member `fid`'s pinned names.
 fn pinned_names(s: &Session, fid: &Value) -> std::collections::BTreeMap<String, String> {
-    let solidcraft_doc::FeatureKind::FrameMember { names, .. } = member_kind(s, fid) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { names, .. } = member_kind(s, fid) else { panic!() };
     names
 }
 
 /// Sets the pinned names of the frame member `fid` as `change` says, without building it again.
 fn change_pins(s: &mut Session, fid: &Value, change: impl FnOnce(&mut std::collections::BTreeMap<String, String>)) {
-    if let Some(solidcraft_doc::FeatureKind::FrameMember { names, .. }) = s.doc_mut().feature_mut(fid.as_u64().unwrap()).map(|f| &mut f.kind) {
+    if let Some(orbe_doc::FeatureKind::FrameMember { names, .. }) = s.doc_mut().feature_mut(fid.as_u64().unwrap()).map(|f| &mut f.kind) {
         change(names);
     }
 }
@@ -3246,7 +3246,7 @@ fn remove_tube_on_a_piece_removes_its_line() {
         let fid = x_brace_member(&mut s);
         let members: Vec<Value> = members.iter().map(|m| json!({"feature": fid, "line": m})).collect();
         remove(&mut s, json!(members));
-        let solidcraft_doc::FeatureKind::FrameMember { lines, names, .. } = member_kind(&s, &fid) else { panic!() };
+        let orbe_doc::FeatureKind::FrameMember { lines, names, .. } = member_kind(&s, &fid) else { panic!() };
         assert!(lines.len() == 5 && !lines.iter().any(|l| l == line), "{lines:?}");
         assert!(!names.contains_key(line) && !names.contains_key("d2>d1") && names.len() == 5, "{names:?}");
         let made: Vec<String> = bodies(&mut s).into_iter().map(|b| b.0).collect();
@@ -3333,7 +3333,7 @@ fn built(s: &mut Session) -> Built {
         .bodies
         .iter()
         .map(|b| {
-            let mut n = solidcraft_doc::naming::face_names(b).to_vec();
+            let mut n = orbe_doc::naming::face_names(b).to_vec();
             n.sort();
             (b.name.clone(), n)
         })
@@ -3451,12 +3451,12 @@ fn a_three_tube_override_on_a_mitre_frame_still_fails() {
     let l = sketch_lines(&s, "Frame");
     let (a, b, c) = (&l[0].0, &l[1].0, &l[2].0);
     run(&mut s, "frame.member", json!({"sketch": "Frame", "profile": tube(), "corner": "mitre", "corners": [{"members": [a, b], "corner": "auto"}]}));
-    let member = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().id;
+    let member = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().id;
     let json = serde_json::from_str::<Value>(&s.doc.to_json()).unwrap().to_string();
     let from = format!(r#""members":[{{"line":"{a}"}},{{"line":"{b}"}}]"#);
     assert!(json.contains(&from), "{json}");
     let edited = json.replace(&from, &format!(r#""members":[{{"line":"{a}"}},{{"line":"{b}"}},{{"line":"{c}"}}]"#));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&edited).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&edited).unwrap());
     let e = reopened.model.result(member).and_then(|r| r.error.clone()).unwrap_or_default();
     assert!(e.contains("A corner override is not at a corner of the frame"), "{e}");
 }
@@ -3623,7 +3623,7 @@ fn names_across_closing(setup: impl Fn(&mut Session), member: Value, open: &[Pic
     run(&mut s, "frame.member", p);
     let named = |s: &mut Session, picks: &[Pick]| {
         let right = bodies(s).into_iter().find(|b| b.3[1] - b.2[1] > 300.0 && b.2[0] > 500.0).unwrap();
-        let names = solidcraft_doc::naming::face_names(s.model.state().body(&right.0).unwrap()).to_vec();
+        let names = orbe_doc::naming::face_names(s.model.state().body(&right.0).unwrap()).to_vec();
         let picked = picks.iter().map(|(at, n)| names[face_pick(s, &right.0, *at, *n)["index"].as_u64().unwrap() as usize].clone()).collect();
         (right, picked)
     };
@@ -4415,7 +4415,7 @@ fn an_overlap_override_on_tubes_that_no_longer_overlap_fails() {
     let p = json!({"pairs": [pair("R0", "R1"), pair("B0", "B1")], "profile": tube(), "corner": "auto",
                    "corners": [{"members": ["pair1", "pair2"], "corner": "auto", "flip": true}]});
     let e = s.execute("frame.member", &p).map(|_| String::new()).unwrap_or_else(|e| e.to_string());
-    let member = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).map(|f| f.id);
+    let member = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).map(|f| f.id);
     let e = member.and_then(|m| s.model.result(m)).and_then(|r| r.error.clone()).unwrap_or(e);
     assert!(e.contains("A corner override is not at a corner of the frame"), "{e}");
 }
@@ -4604,12 +4604,12 @@ fn frames_without_overlaps_are_unchanged() {
 
 /// The id of the session's first Frame Member.
 fn first_frame(s: &Session) -> u64 {
-    s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().id
+    s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().id
 }
 
 /// The member of Frame Member `fid` whose body is `body`, as the context menu and End Cap find it.
 fn member_of(s: &Session, fid: u64, body: &str) -> Option<String> {
-    solidcraft_doc::frame::member_of_body(&s.doc, &s.model.state(), s.doc.feature(fid).unwrap(), body).unwrap()
+    orbe_doc::frame::member_of_body(&s.doc, &s.model.state(), s.doc.feature(fid).unwrap(), body).unwrap()
 }
 
 #[test]
@@ -4668,7 +4668,7 @@ fn an_overlap_piece_rename_is_kept() {
     assert_eq!(names.get("pair2>pair1").map(String::as_str), Some("Upper brace"), "{names:?}");
     assert!(s.doc.feature(fid).unwrap().body_names.is_empty());
     run(&mut s, "body.rename", json!({"body": "T", "name": "Rail"}));
-    let solidcraft_doc::FeatureKind::FrameMember { pairs, .. } = member_kind(&s, &json!(fid)) else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { pairs, .. } = member_kind(&s, &json!(fid)) else { panic!() };
     let bigger = json!({"kind": "rect_tube", "width": 50, "height": 50, "wall": 3});
     let params = json!({"pairs": pairs, "profile": bigger, "corner": "auto", "body_name": "T"});
     run(&mut s, "timeline.redefine", json!({"feature": fid, "command": "frame.member", "params": params}));
@@ -4687,7 +4687,7 @@ fn an_overlap_piece_cut_by_an_earlier_tube_keeps_its_pin_when_that_tube_is_renam
     earlier_frame(&mut s);
     later_frame(&mut s, 0.0, &[[[300.0, -100.0], [300.0, 100.0]]], 25.0, true);
     let a = first_frame(&s);
-    let b = s.doc.features.iter().rev().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().id;
+    let b = s.doc.features.iter().rev().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().id;
     let bottom = bodies(&mut s).into_iter().find(|x| x.0.starts_with('A') && x.3[1] < 21.0).unwrap().0;
     let piece = format!("B · {bottom}");
     let id = member_of(&s, b, &piece).unwrap();
@@ -4857,7 +4857,7 @@ fn a_tube_cut_in_three_by_one_other_keeps_its_pins() {
     let mut made: Vec<String> = named(&mut s, "B").into_iter().map(|b| b.0).collect();
     made.sort();
     assert_eq!(made, ["B", "B · Rail", "B · Rail (2)"]);
-    let b = s.doc.features.iter().rev().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().id;
+    let b = s.doc.features.iter().rev().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().id;
     let pins = crate::cmd::browser::member_pins(&s, b).expect("pinned");
     assert_eq!(pins.get("pair1").map(String::as_str), Some("B"), "{pins:?}");
     assert_eq!(pins.values().filter(|n| n.starts_with("B · Rail")).count(), 1, "{pins:?}");
@@ -4898,7 +4898,7 @@ fn member_pins_pair_by_name_when_a_piece_evens_the_count() {
     let mut made: Vec<String> = bodies(&mut s).into_iter().map(|b| b.0).collect();
     made.sort();
     assert_eq!(made, ["A", "P", "P · A", "S · A"]);
-    let lines = solidcraft_doc::frame::member_line_ids(&s.model.state(), &s.doc.feature(fid).unwrap().kind).unwrap();
+    let lines = orbe_doc::frame::member_line_ids(&s.model.state(), &s.doc.feature(fid).unwrap().kind).unwrap();
     assert_eq!(lines, ["a", "s", "s>a", "pair1"]);
     let pins = crate::cmd::browser::member_pins(&s, fid).expect("pinned");
     for (id, name) in [("a", "A"), ("s>a", "S · A"), ("pair1", "P"), ("pair1>a", "P · A")] {
@@ -4916,7 +4916,7 @@ fn a_join_after_a_frame_leaves_its_members_found() {
     run(&mut s, "frame.member", json!({"pairs": [pair("A0", "A1"), pair("A2", "A3")], "profile": tube(), "body_name": "T"}));
     points(&mut s, &[("B0", [0.0, 1000.0, 0.0]), ("B1", [600.0, 1000.0, 0.0]), ("B2", [0.0, 1200.0, 0.0]), ("B3", [600.0, 1200.0, 0.0])]);
     run(&mut s, "frame.member", json!({"pairs": [pair("B0", "B1"), pair("B2", "B3")], "profile": tube(), "body_name": "T"}));
-    let b = s.doc.features.iter().rev().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().id;
+    let b = s.doc.features.iter().rev().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().id;
     change_pins(&mut s, &json!(b), std::collections::BTreeMap::clear);
     s.refresh();
     run(&mut s, "solid.combine", json!({"target": "T", "tools": ["T (2)"], "operation": "join"}));
@@ -4985,7 +4985,7 @@ fn locost_sized_design_timing() {
     run(&mut s, "frame.member", json!({"pairs": pairs, "profile": profile, "corner": "auto", "fit_ends": true, "body_name": "Pair"}));
     let json_doc = s.doc.to_json();
     let start = std::time::Instant::now();
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&json_doc).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&json_doc).unwrap());
     let n = bodies(&mut reopened).len();
     println!("LOCOST tubes={n} full evaluation={:.2?}", start.elapsed());
     assert!(n >= 50, "{n}");
@@ -5187,10 +5187,10 @@ fn a_gap_out_of_range_is_refused() {
     assert!(bodies(&mut s).is_empty());
     // A design file is hostile: a saved gap out of range fails the feature with the reason.
     run(&mut s, "frame.member", json!({"sketch": "Frame", "profile": tube(), "corner": "mitre", "gap": "1 mm"}));
-    let member = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().id;
+    let member = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().id;
     let json_doc = s.doc.to_json();
     assert!(json_doc.contains(r#""gap": "1 mm""#), "{json_doc}");
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&json_doc.replace(r#""gap": "1 mm""#, r#""gap": "-1 mm""#)).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&json_doc.replace(r#""gap": "1 mm""#, r#""gap": "-1 mm""#)).unwrap());
     let e = reopened.model.result(member).and_then(|r| r.error.clone()).unwrap_or_default();
     assert!(e.contains("gap") && e.contains("0…1000 mm"), "{e}");
 }
@@ -5217,7 +5217,7 @@ fn a_bare_gap_is_in_the_design_units() {
     }
     let corners = json!([{"members": ["a", "b"], "kind": "mitre", "gap": 0.2}]);
     run(&mut s, "frame.member", json!({"sketch": "V", "profile": bar, "corner": "mitre", "gap": 0.1, "corners": corners}));
-    let solidcraft_doc::FeatureKind::FrameMember { gap, corners, .. } = &s.doc.features.last().unwrap().kind else { panic!() };
+    let orbe_doc::FeatureKind::FrameMember { gap, corners, .. } = &s.doc.features.last().unwrap().kind else { panic!() };
     assert_eq!((gap.as_deref(), corners[0].gap.as_deref()), (Some("0.1 in"), Some("0.2 in")));
     assert_eq!(bodies(&mut s).len(), 2);
 }
@@ -5320,7 +5320,7 @@ fn blrt(s: &mut Session) -> [f64; 4] {
 
 /// The timeline's Frame Member entries.
 fn frame_entries(s: &Session) -> usize {
-    s.doc.features.iter().filter(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).count()
+    s.doc.features.iter().filter(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).count()
 }
 
 #[test]
@@ -5341,7 +5341,7 @@ fn multi_trim_sets_a_corner() {
     let saved = saved_corners(&s);
     assert_eq!(saved.len(), 1, "{saved:?}");
     assert_eq!(saved[0].lines().collect::<Vec<_>>(), [bottom.as_str(), left.as_str()]);
-    assert_eq!((saved[0].kind, saved[0].gap.as_deref()), (solidcraft_doc::frame::CornerType::Mitre, Some("2 mm")));
+    assert_eq!((saved[0].kind, saved[0].gap.as_deref()), (orbe_doc::frame::CornerType::Mitre, Some("2 mm")));
     assert_eq!(frame_entries(&s), 1);
     let got = blrt(&mut s);
     let want = [a * (600.0 + 22.5 - r2), a * (400.0 - 22.5 - r2), plain[2], plain[3]];
@@ -5358,7 +5358,7 @@ fn multi_trim_replaces_and_removes() {
     let saved = saved_corners(&s);
     assert_eq!(saved.len(), 1, "{saved:?}");
     assert_eq!(saved[0].lines().collect::<Vec<_>>(), [left.as_str(), bottom.as_str()]);
-    assert_eq!((saved[0].kind, saved[0].gap.clone()), (solidcraft_doc::frame::CornerType::Butt, None));
+    assert_eq!((saved[0].kind, saved[0].gap.clone()), (orbe_doc::frame::CornerType::Butt, None));
     // `remove` with anything to set is refused, and changes nothing.
     for extra in [json!({"kind": "auto"}), json!({"flip": false}), json!({"gap": 1})] {
         let mut p = json!({"feature": "Rect", "members": [bottom, left], "remove": true});
@@ -5566,7 +5566,7 @@ fn a_corner_member_named_by_its_frame_is_its_own() {
     let json_doc = s.doc.to_json();
     let edited = json_doc.replacen(r#""line": "l2""#, r#""feature": "Other", "line": "l2""#, 1);
     assert_ne!(edited, json_doc);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&edited).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&edited).unwrap());
     let e = reopened.model.result(fid).and_then(|r| r.error.clone()).unwrap_or_default();
     assert!(e.contains("not supported yet: a corner with a member of another frame"), "{e}");
 }
@@ -5655,7 +5655,7 @@ fn a_renamed_member_keeps_its_name_through_line_edits() {
         assert_eq!(before.get(name), Some(bb), "{name}: {before:?} → {after:?}");
     }
     // It survives saving and reopening.
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(boxes(&mut reopened), after);
 }
 
@@ -5733,7 +5733,7 @@ fn profile_dimensions_follow_parameters() {
     assert!(rel(total_volume(&mut s), square(2.0)) < 1e-9, "{}", total_volume(&mut s));
     // A parameter that makes the profile not fit fails the feature, naming the dimension.
     let err = s.execute("parameters.change", &json!({"name": "T", "expression": "25 mm"})).err().map(|e| e.to_string()).unwrap_or_default();
-    let fid = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap().id;
+    let fid = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMember { .. })).unwrap().id;
     let failing = s.model.result(fid).and_then(|r| r.error.clone()).unwrap_or_default();
     assert!(err.contains("wall") || failing.contains("wall"), "{err} / {failing}");
 }
@@ -5817,8 +5817,8 @@ fn capped_post(profile: Value) -> Session {
 fn face_pick(s: &Session, body: &str, point: [f64; 3], normal: [f64; 3]) -> Value {
     let st = s.model.state();
     let b = st.body(body).unwrap();
-    let at = solidcore_record::Vec3::new(point[0], point[1], point[2]);
-    let n = solidcore_record::Vec3::new(normal[0], normal[1], normal[2]);
+    let at = orbecore_record::Vec3::new(point[0], point[1], point[2]);
+    let n = orbecore_record::Vec3::new(normal[0], normal[1], normal[2]);
     let i = (0..b.body.face_count())
         .find(|i| b.body.planar_face(*i).is_some_and(|pl| pl.normal().dot(n) > 0.999 && (pl.origin - at).dot(n).abs() < 1e-6))
         .unwrap();
@@ -6041,7 +6041,7 @@ fn moving_a_capped_members_occurrence_rebuilds_the_cap_as_from_scratch() {
     run(&mut s, "frame.end_cap", json!({"faces": [top], "thickness": 4, "direction": "inward"}));
     run(&mut s, "occurrence.move", json!({"occurrence": "Holder:1", "translate": [30, 0, 0]}));
     let warm = bodies(&mut s);
-    let mut cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let cold = bodies(&mut cold);
     assert_eq!(warm.len(), cold.len(), "{warm:?} vs {cold:?}");
     for (w, c) in warm.iter().zip(&cold) {
@@ -6104,7 +6104,7 @@ fn end_caps_follow_member_edits_renames_undo_and_reopen() {
     assert!(rel(cap.1, 54.0 * 34.0 * 6.0) < 1e-9, "{cap:?}");
     assert!(near3(cap.2, [-27.0, -17.0, 300.0]), "{cap:?}");
     assert!(measured(&mut s, "Post End Cap (2)").2[2] < -5.9);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(rel(reopened.model.state().body("Post End Cap").unwrap().mesh().measure().volume, 54.0 * 34.0 * 6.0) < 1e-7);
     run(&mut s, "edit.undo", json!({}));
     run(&mut s, "edit.undo", json!({}));
@@ -6221,8 +6221,8 @@ fn post_side(s: &Session) -> Value {
     face_pick(s, "Post", [20.0, 0.0, 150.0], [1.0, 0.0, 0.0])
 }
 
-fn turn_step(s: &Session) -> &solidcraft_doc::Feature {
-    s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMemberTurn { .. })).unwrap()
+fn turn_step(s: &Session) -> &orbe_doc::Feature {
+    s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMemberTurn { .. })).unwrap()
 }
 
 #[test]
@@ -6251,11 +6251,11 @@ fn rotate_step_saves_and_reopens() {
     let mut s = capped_post(square_tube());
     let face = post_side(&s);
     run(&mut s, "frame.rotate_member", json!({"face": face, "angle": "30 deg"}));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let (a, b) = (turn_step(&s), turn_step(&reopened));
     let (
-        solidcraft_doc::FeatureKind::FrameMemberTurn { member: ma, angle: aa },
-        solidcraft_doc::FeatureKind::FrameMemberTurn { member: mb, angle: ab },
+        orbe_doc::FeatureKind::FrameMemberTurn { member: ma, angle: aa },
+        orbe_doc::FeatureKind::FrameMemberTurn { member: mb, angle: ab },
     ) = (&a.kind, &b.kind)
     else {
         panic!("not a turn");
@@ -6277,7 +6277,7 @@ fn a_rotate_step_reports_a_lost_member() {
     run(&mut s, "timeline.suppress", json!({"feature": "Post member", "suppressed": false}));
     assert!(s.model.result(step).is_some_and(|r| r.error.is_none()));
     if let Some(f) = s.doc_mut().feature_mut(step)
-        && let solidcraft_doc::FeatureKind::FrameMemberTurn { member, .. } = &mut f.kind
+        && let orbe_doc::FeatureKind::FrameMemberTurn { member, .. } = &mut f.kind
     {
         member.line = "nope".into();
     }
@@ -6454,13 +6454,13 @@ fn a_bad_later_rotate_step_leaves_the_earlier_one_standing() {
     run(&mut s, "frame.rotate_member", json!({"face": face, "angle": "45 deg"}));
     let later = s.doc.features.iter().find(|f| f.name == "Rotate2").unwrap().id;
     if let Some(f) = s.doc_mut().feature_mut(later)
-        && let solidcraft_doc::FeatureKind::FrameMemberTurn { angle, .. } = &mut f.kind
+        && let orbe_doc::FeatureKind::FrameMemberTurn { angle, .. } = &mut f.kind
     {
         *angle = "nope".into();
     }
     s.refresh();
     let frame = s.doc.features.iter().find(|f| f.name == "Brace member").unwrap().id;
-    let turns = solidcraft_doc::frame::member_turns(&s.doc, &s.doc.evaluation_values(), solidcraft_doc::FeatureId(frame));
+    let turns = orbe_doc::frame::member_turns(&s.doc, &s.doc.evaluation_values(), orbe_doc::FeatureId(frame));
     let angles: Vec<&str> = turns.values().map(|(e, _)| e.as_str()).collect();
     assert_eq!(angles, ["20 deg"]);
     let got = brace_box(&mut s);
@@ -6534,11 +6534,11 @@ fn a_turned_member_keeps_its_face_names() {
     let mut s = capped_post(square_tube());
     let face = post_side(&s);
     let index = face["index"].as_u64().unwrap() as usize;
-    let name = solidcraft_doc::naming::face_names(s.model.state().body("Post").unwrap())[index].clone();
+    let name = orbe_doc::naming::face_names(s.model.state().body("Post").unwrap())[index].clone();
     run(&mut s, "frame.rotate_member", json!({"face": face, "angle": "30 deg"}));
     let st = s.model.state();
     let post = st.body("Post").unwrap();
-    let now = solidcraft_doc::naming::face_names(post).iter().position(|n| *n == name).unwrap_or_else(|| panic!("no face {name}"));
+    let now = orbe_doc::naming::face_names(post).iter().position(|n| *n == name).unwrap_or_else(|| panic!("no face {name}"));
     // The same side, turned 30° about Z with the member.
     let t = 30f64.to_radians();
     let n = post.body.planar_face(now).unwrap().normal();
@@ -6559,7 +6559,7 @@ fn a_rotate_step_with_a_bad_angle_errors_alone() {
     // Not a number, not an angle, and a parameter the design hasn't got.
     for (bad, says) in [("1 / 0 * 1 deg", ""), ("45 mm", ""), ("nope", "unknown parameter `nope`")] {
         if let Some(f) = s.doc_mut().feature_mut(step)
-            && let solidcraft_doc::FeatureKind::FrameMemberTurn { angle, .. } = &mut f.kind
+            && let orbe_doc::FeatureKind::FrameMemberTurn { angle, .. } = &mut f.kind
         {
             *angle = bad.into();
         }
@@ -6590,8 +6590,8 @@ fn parallel_to_after(before: Option<&str>) {
     }
     let face = brace_side(&s, start);
     run(&mut s, "frame.rotate_member", json!({"face": face, "parallel_to": {"sketch": "Ref", "curve": "ref"}}));
-    let step = s.doc.features.iter().rev().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMemberTurn { .. })).unwrap();
-    let solidcraft_doc::FeatureKind::FrameMemberTurn { angle, .. } = &step.kind else { panic!("not a turn") };
+    let step = s.doc.features.iter().rev().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMemberTurn { .. })).unwrap();
+    let orbe_doc::FeatureKind::FrameMemberTurn { angle, .. } = &step.kind else { panic!("not a turn") };
     let deg: f64 = angle.as_ref().trim_end_matches(" deg").parse().unwrap();
     // The nearest turn: within a quarter turn of the previous one.
     assert!(deg - start > -90.0 - 1e-9 && deg - start <= 90.0 + 1e-9, "{angle}");
@@ -6619,8 +6619,8 @@ fn parallel_to_works_from_the_remainder_of_a_full_turn() {
     run(&mut s, "frame.rotate_member", json!({"face": face, "angle": "390 deg"}));
     let face = brace_side(&s, 30.0);
     run(&mut s, "frame.rotate_member", json!({"face": face, "parallel_to": {"sketch": "Ref", "curve": "ref"}}));
-    let step = s.doc.features.iter().rev().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMemberTurn { .. })).unwrap();
-    let solidcraft_doc::FeatureKind::FrameMemberTurn { angle, .. } = &step.kind else { panic!("not a turn") };
+    let step = s.doc.features.iter().rev().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameMemberTurn { .. })).unwrap();
+    let orbe_doc::FeatureKind::FrameMemberTurn { angle, .. } = &step.kind else { panic!("not a turn") };
     let deg: f64 = angle.as_ref().trim_end_matches(" deg").parse().unwrap();
     assert!(deg - 30.0 > -90.0 - 1e-9 && deg - 30.0 <= 90.0 + 1e-9, "{angle}");
 }
@@ -6630,7 +6630,7 @@ fn parallel_to_null_falls_back_to_the_angle() {
     let mut s = brace();
     let face = brace_side(&s, 0.0);
     run(&mut s, "frame.rotate_member", json!({"face": face, "angle": "30 deg", "parallel_to": null}));
-    let solidcraft_doc::FeatureKind::FrameMemberTurn { angle, .. } = &turn_step(&s).kind else { panic!("not a turn") };
+    let orbe_doc::FeatureKind::FrameMemberTurn { angle, .. } = &turn_step(&s).kind else { panic!("not a turn") };
     assert_eq!(angle.as_ref() as &str, "30 deg");
 }
 
@@ -6815,8 +6815,8 @@ fn rotate_member_uses_its_groups_placement_and_preserves_other_members() {
         // The group's corner anchor puts its centre at (80, 30). The extra quarter
         // turn exchanges its 40 x 60 bounds for 60 x 40 about that same centre.
         assert!(same_box(after["Turned"], ([50.0, 10.0, 0.0], [110.0, 50.0, 300.0])), "{after:?}");
-        let solidcraft_doc::FeatureKind::FrameMemberTurn { member, .. } = &turn_step(s).kind else { panic!("not a turn") };
-        let pivot = solidcraft_doc::end_cap::member_pivot(&s.doc, &s.model.state(), member).unwrap();
+        let orbe_doc::FeatureKind::FrameMemberTurn { member, .. } = &turn_step(s).kind else { panic!("not a turn") };
+        let pivot = orbe_doc::end_cap::member_pivot(&s.doc, &s.model.state(), member).unwrap();
         assert!(near3([pivot.x, pivot.y, pivot.z], [80.0, 30.0, 150.0]), "{pivot:?}");
     };
     check(&mut s);
@@ -6829,7 +6829,7 @@ fn rotate_member_uses_its_groups_placement_and_preserves_other_members() {
         assert!(same_box((cap.2, cap.3), ([50.0, 10.0, 300.0], [110.0, 50.0, 304.0])), "{cap:?}");
     };
     check_cap(&mut s);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&mut reopened);
     check_cap(&mut reopened);
 }
@@ -6870,7 +6870,7 @@ fn end_caps_use_each_member_groups_section_placement() {
         }
     };
     check(&mut s);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&mut reopened);
 }
 
@@ -6897,7 +6897,7 @@ fn each_group_locates_its_members_by_its_own_profile_point() {
         assert!(near3(bs["Offset"].0, [0.0, 490.0, -5.0]) && near3(bs["Offset"].1, [1000.0, 550.0, 35.0]), "{bs:?}");
     };
     check(&mut s);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&mut reopened);
 }
 
@@ -7010,7 +7010,7 @@ fn copied_grouped_members_keep_global_names_and_the_surviving_groups_names() {
     s.refresh();
     let before = boxes(&mut s);
     assert_eq!(before.keys().map(String::as_str).collect::<Vec<_>>(), ["Copy Post A", "Copy Post B", "Copy Rail A", "Copy Rail B"]);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(boxes(&mut reopened), before);
     let mut p = grouped(&rails, &posts);
     p["groups"] = json!([p["groups"][1].clone()]);
@@ -7053,7 +7053,7 @@ fn group_rotations_keep_their_parameter_names_after_reordering_or_removing_an_ea
         }
         run(&mut s, "parameters.add", json!({"name": "FollowPost", "expression": "PostRotation", "unit": "deg"}));
         // Reopen before the edit, too: the identity is derived from saved groups and line ids.
-        s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        s = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         let groups = p["groups"].as_array_mut().unwrap();
         if remove_earlier {
             groups.remove(0);
@@ -7075,7 +7075,7 @@ fn group_rotations_keep_their_parameter_names_after_reordering_or_removing_an_ea
             if !remove_earlier {
                 assert_eq!(value(&mut s, "RailRotation"), 15.0);
             }
-            s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+            s = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         }
         run(&mut s, "parameters.change", json!({"name": "PostRotation", "expression": "75 deg"}));
         assert_eq!(rotations(&s, id)[0], ("PostRotation".to_string(), "75 deg".to_string()));
@@ -7137,7 +7137,7 @@ fn a_flat_member_keeps_its_named_rotation_and_references_when_switching_path_ske
     run(&mut s, "parameters.rename", json!({"name": name, "new_name": "MemberRotation"}));
     run(&mut s, "parameters.add", json!({"name": "FollowRotation", "expression": "MemberRotation", "unit": "deg"}));
     check(&mut s, id, "15 deg", 15.0);
-    s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    s = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&mut s, id, "15 deg", 15.0);
     run(
         &mut s,
@@ -7147,14 +7147,14 @@ fn a_flat_member_keeps_its_named_rotation_and_references_when_switching_path_ske
         }}),
     );
     assert!(matches!(&s.doc.feature(id).unwrap().kind,
-        solidcraft_doc::FeatureKind::FrameMember { path_sketch, groups, .. }
+        orbe_doc::FeatureKind::FrameMember { path_sketch, groups, .. }
             if path_sketch.as_ref().is_some_and(|sketch| sketch.0 == other_path) && groups.is_empty()));
     check(&mut s, id, "30 deg", 30.0);
-    s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    s = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&mut s, id, "30 deg", 30.0);
     run(&mut s, "parameters.change", json!({"name": "MemberRotation", "expression": "75 deg"}));
     check(&mut s, id, "75 deg", 75.0);
-    s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    s = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&mut s, id, "75 deg", 75.0);
 }
 
@@ -7168,7 +7168,7 @@ fn groups_survive_reopening_and_edits_keep_their_names() {
     run(&mut s, "frame.member", grouped(&rails, &posts));
     let fid = s.doc.features.last().unwrap().id;
     let before = boxes(&mut s);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(boxes(&mut reopened), before);
     run(&mut s, "body.rename", json!({"body": "Post (2)", "name": "Right post"}));
     // Turn the posts back: same names, the rails untouched.
@@ -7202,7 +7202,7 @@ fn a_flat_feature_split_into_groups_keeps_its_names() {
     assert_eq!(after.keys().collect::<Vec<_>>(), before.keys().collect::<Vec<_>>());
     for line in &rails {
         let name = &s.doc.feature(fid).map(|f| f.kind.clone()).and_then(|k| match k {
-            solidcraft_doc::FeatureKind::FrameMember { names, .. } => names.get(line).cloned(),
+            orbe_doc::FeatureKind::FrameMember { names, .. } => names.get(line).cloned(),
             _ => None,
         });
         let name = name.as_ref().unwrap();
@@ -7326,19 +7326,19 @@ fn a_rotated_square_member_is_not_rebuilt_even_when_its_bounds_match() {
     run(&mut s, "solid.move", json!({"bodies": m, "axis": [1, 0, 0], "angle": 90}));
     let saved = s.model.saved(&s.doc).unwrap();
     let doc = s.doc.to_json();
-    assert!(solidcraft_doc::Model::adopt(&s.doc, &saved).is_ok(), "the new cache is adopted");
-    let mut legacy = solidcraft_doc::SavedModel { records: saved.records.clone(), bodies: saved.bodies.clone() };
+    assert!(orbe_doc::Model::adopt(&s.doc, &saved).is_ok(), "the new cache is adopted");
+    let mut legacy = orbe_doc::SavedModel { records: saved.records.clone(), bodies: saved.bodies.clone() };
     for state in legacy.records["states"].as_array_mut().unwrap() {
         for member in state["frame_members"].as_array_mut().unwrap() {
             member.as_object_mut().unwrap().remove("unmodified");
         }
     }
-    assert!(solidcraft_doc::Model::adopt(&s.doc, &legacy).is_err(), "old identity checks require reevaluation");
+    assert!(orbe_doc::Model::adopt(&s.doc, &legacy).is_err(), "old identity checks require reevaluation");
     for mut session in [
         s,
-        Session::new(solidcraft_doc::Document::from_json(&doc).unwrap()),
-        Session::opened(solidcraft_doc::Document::from_json(&doc).unwrap(), Some(&saved)),
-        Session::opened(solidcraft_doc::Document::from_json(&doc).unwrap(), Some(&legacy)),
+        Session::new(orbe_doc::Document::from_json(&doc).unwrap()),
+        Session::opened(orbe_doc::Document::from_json(&doc).unwrap(), Some(&saved)),
+        Session::opened(orbe_doc::Document::from_json(&doc).unwrap(), Some(&legacy)),
     ] {
         let body = session.model.state().body("Bar").unwrap().body.clone();
         let features = session.doc.features.len();
@@ -7367,8 +7367,8 @@ fn a_transferred_member_cannot_be_rebuilt_in_its_original_component_frame() {
     run(&mut s, "component.activate", json!({"component": "root"}));
     let saved = s.model.saved(&s.doc).unwrap();
     let json = s.doc.to_json();
-    assert!(solidcraft_doc::Model::adopt(&s.doc, &saved).is_ok());
-    for mut session in [s, Session::opened(solidcraft_doc::Document::from_json(&json).unwrap(), Some(&saved))] {
+    assert!(orbe_doc::Model::adopt(&s.doc, &saved).is_ok());
+    for mut session in [s, Session::opened(orbe_doc::Document::from_json(&json).unwrap(), Some(&saved))] {
         let body = session.model.state().body("Bar").unwrap().clone();
         assert!(body.transferred && body.component == component);
         let before = session.doc.to_json();
@@ -7398,9 +7398,9 @@ fn trims_undo_reopen_and_keep_their_members_through_the_saved_model() {
     // Reopened from its JSON (evaluated again) and from its saved model (adopted as saved).
     let json = s.doc.to_json();
     let saved = s.model.saved(&s.doc).expect("a saved model");
-    assert!(solidcraft_doc::Model::adopt(&s.doc, &saved).is_ok(), "the cache must actually be adopted");
+    assert!(orbe_doc::Model::adopt(&s.doc, &saved).is_ok(), "the cache must actually be adopted");
     for adopted in [None, Some(&saved)] {
-        let mut r = Session::opened(solidcraft_doc::Document::from_json(&json).unwrap(), adopted);
+        let mut r = Session::opened(orbe_doc::Document::from_json(&json).unwrap(), adopted);
         assert_eq!(r.doc.to_json(), before);
         // The members are still known to a trim after reopening: the upright's top end moves
         // down to z = 1499.
@@ -7408,11 +7408,11 @@ fn trims_undo_reopen_and_keep_their_members_through_the_saved_model() {
     }
     // A model saved before members were recorded knows none: it is not adopted, the design is
     // evaluated again, and a trim still finds its members.
-    let mut old = solidcraft_doc::SavedModel { records: saved.records.clone(), bodies: saved.bodies.clone() };
+    let mut old = orbe_doc::SavedModel { records: saved.records.clone(), bodies: saved.bodies.clone() };
     for st in old.records["states"].as_array_mut().unwrap() {
         st.as_object_mut().unwrap().remove("frame_members");
     }
-    let mut r = Session::opened(solidcraft_doc::Document::from_json(&json).unwrap(), Some(&old));
+    let mut r = Session::opened(orbe_doc::Document::from_json(&json).unwrap(), Some(&old));
     run(&mut r, "frame.trim", json!({"members": [uprights[0]], "to": [{"plane": {"origin": [0, 0, 1499], "normal": [0, 0, 1]}}]}));
     run(&mut s, "edit.undo", json!({}));
     run(&mut s, "edit.undo", json!({}));
@@ -7454,7 +7454,7 @@ fn a_trimmed_member_keeps_its_face_names() {
     // What later features picked on a member stays picked when a trim goes in before them.
     let mut s = Session::default();
     let m = members_3d(&mut s, "Bar", &[([0.0, 0.0, 0.0], [100.0, 0.0, 0.0])]);
-    let names = |s: &Session| solidcraft_doc::naming::face_names(s.model.state().body(&m[0]).unwrap()).to_vec();
+    let names = |s: &Session| orbe_doc::naming::face_names(s.model.state().body(&m[0]).unwrap()).to_vec();
     let before = names(&s);
     run(&mut s, "frame.trim", json!({"members": m, "to": {"plane": {"origin": [150, 0, 0], "normal": [1, 0, 0]}}}));
     assert_eq!(names(&s), before);
@@ -7467,7 +7467,7 @@ fn a_slanted_trim_keeps_each_side_face_attached_to_the_same_side() {
     let side_names = |s: &Session| {
         let st = s.model.state();
         let b = st.body("Bar").unwrap();
-        solidcraft_doc::naming::face_names(b)
+        orbe_doc::naming::face_names(b)
             .iter()
             .enumerate()
             .filter_map(|(k, n)| {
@@ -7911,7 +7911,7 @@ fn an_off_centre_rectangular_member_rotates_then_trims_and_caps_after_reopen() {
     run(&mut s, "frame.trim", json!({"members": ["Post"], "to": {"plane": {"origin": [0, 0, 180], "normal": [0, 0, 1]}}, "end": "end"}));
     let top = face_pick(&s, "Post", [20.0, 10.0, 180.0], [0.0, 0.0, 1.0]);
     run(&mut s, "frame.end_cap", json!({"faces": [top], "thickness": 6}));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     for mut session in [s, reopened] {
         let post = measured(&mut session, "Post");
         assert!(rel(post.1, 40.0 * 20.0 * 180.0) < 1e-9, "{post:?}");
@@ -7925,8 +7925,8 @@ fn an_off_centre_rectangular_member_rotates_then_trims_and_caps_after_reopen() {
         assert!(record.ends[0].is_none());
         let end = record.ends[1].as_ref().unwrap();
         assert!((end.origin.z - 180.0).abs() < 1e-6 && end.normal().z > 1.0 - 1e-9, "{end:?}");
-        let solidcraft_doc::FeatureKind::FrameMemberTurn { member, .. } = &turn_step(&session).kind else { panic!("not a turn") };
-        let pivot = solidcraft_doc::end_cap::member_pivot(&session.doc, &state, member).unwrap();
+        let orbe_doc::FeatureKind::FrameMemberTurn { member, .. } = &turn_step(&session).kind else { panic!("not a turn") };
+        let pivot = orbe_doc::end_cap::member_pivot(&session.doc, &state, member).unwrap();
         assert!(near3([pivot.x, pivot.y, pivot.z], [20.0, 10.0, 150.0]), "{pivot:?}");
     }
 }
@@ -7957,10 +7957,10 @@ fn general_trim_keeps_a_pair_only_members_section_after_reopen() {
         json!({"profile": {"kind": "bar", "width": 40, "height": 20},
         "pairs": [upright()], "anchor": "center", "body_name": "Pair"}),
     );
-    let solidcraft_doc::FeatureKind::FrameMember { path_sketch, .. } = member_kind(&s, &made["feature"]) else { panic!("not a frame member") };
+    let orbe_doc::FeatureKind::FrameMember { path_sketch, .. } = member_kind(&s, &made["feature"]) else { panic!("not a frame member") };
     assert!(path_sketch.is_none());
     run(&mut s, "frame.trim", json!({"members": ["Pair"], "to": {"plane": {"origin": [0, 0, 250], "normal": [0, 0, 1]}}, "end": "end"}));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     for mut session in [s, reopened] {
         let bar = measured(&mut session, "Pair");
         assert!(rel(bar.1, 40.0 * 20.0 * 250.0) < 1e-9, "{bar:?}");
@@ -7988,7 +7988,7 @@ fn moving_a_trim_targets_occurrence_trims_as_from_scratch() {
     assert!((trimmed.2[0] - 30.0).abs() < 1e-6, "{trimmed:?}");
     run(&mut s, "occurrence.move", json!({"occurrence": "Holder:1", "translate": [50, 0, 0]}));
     let warm = bodies(&mut s);
-    let mut cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let cold = bodies(&mut cold);
     assert_eq!(warm.len(), cold.len(), "{warm:?} vs {cold:?}");
     for (w, c) in warm.iter().zip(&cold) {
@@ -8040,7 +8040,7 @@ fn trimming_a_turned_group_keeps_its_own_section_and_the_other_group_after_reope
     );
     let other = measured(&mut s, "A");
     run(&mut s, "frame.trim", json!({"members": ["B"], "to": {"plane": {"origin": [0, 0, 180], "normal": [0, 0, 1]}}, "end": "end"}));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     for mut session in [s, reopened] {
         let b = measured(&mut session, "B");
         // A 90-degree turn of a bottom-left anchored 40x20 section at x=100
@@ -8067,14 +8067,14 @@ fn a_trimmed_member_keeps_its_gusset_identity_after_cached_reopen() {
     run(&mut s, "solid.box", json!({"corner":[20,-20,0],"length":300,"width":40,"height":40,"body_name":"Rail"}));
     run(&mut s, "frame.trim", json!({"members":["Post"],"to":{"plane":{"origin":[0,0,200],"normal":[0,0,1]}},"end":"end"}));
     let saved = s.model.saved(&s.doc).unwrap();
-    let mut cached = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
-    cached.model = solidcraft_doc::Model::adopt(&cached.doc, &saved).unwrap();
+    let mut cached = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    cached.model = orbe_doc::Model::adopt(&cached.doc, &saved).unwrap();
     for mut session in [s, cached] {
         let before = measured(&mut session, "Post");
         assert!(rel(before.1, 40.0 * 40.0 * 200.0) < 1e-9, "{before:?}");
         let params = gusset_args(&session);
         let id = run(&mut session, "frame.gusset", params)["feature"].as_u64().unwrap();
-        let solidcraft_doc::FeatureKind::FrameGusset { supports, .. } = &session.doc.feature(id).unwrap().kind else { panic!("not a gusset") };
+        let orbe_doc::FeatureKind::FrameGusset { supports, .. } = &session.doc.feature(id).unwrap().kind else { panic!("not a gusset") };
         let member = supports[0].member.as_ref().unwrap();
         assert_eq!(member.feature.0, feature);
         assert_eq!(member.line, line);
@@ -8118,7 +8118,7 @@ fn a_continuous_straight_member_rotates_about_its_profile_centre_and_keeps_its_c
     let c = flat.4;
     let face = face_pick(&s, "Post", [c[0] + 20.0, c[1], c[2]], [1.0, 0.0, 0.0]);
     run(&mut s, "frame.rotate_member", json!({"face": face, "angle": "45 deg"}));
-    let solidcraft_doc::FeatureKind::FrameMemberTurn { member, .. } = &turn_step(&s).kind else { panic!("missing turn") };
+    let orbe_doc::FeatureKind::FrameMemberTurn { member, .. } = &turn_step(&s).kind else { panic!("missing turn") };
     assert_eq!(member.line, "$path");
     let turned = measured(&mut s, "Post");
     assert!(near3(turned.4, c), "the off-axis profile centre must stay put: {turned:?} vs {flat:?}");
@@ -8130,7 +8130,7 @@ fn a_continuous_straight_member_rotates_about_its_profile_centre_and_keeps_its_c
     assert!(rel(cap.1, 40.0 * 40.0 * 6.0) < 1e-9, "{cap:?}");
     assert!(rel(cap.3[0] - cap.2[0], 40.0 * 2f64.sqrt()) < 1e-9, "the cap must use the turned section: {cap:?}");
     assert!(near3(cap.4, [c[0], c[1], 303.0]), "{cap:?}");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let again = measured(&mut reopened, "Post End Cap");
     assert!(same_box((again.2, again.3), (cap.2, cap.3)) && near3(again.4, cap.4), "{again:?} vs {cap:?}");
 }
@@ -8212,10 +8212,10 @@ fn continuous_member_keeps_one_identity_through_reversal_edit_reopen_and_undo() 
     let member = saved.records["model_bodies"].as_array().unwrap().iter().find(|b| b["name"] == "Main hoop").unwrap();
     assert_eq!(member["frame_member_line"].as_str(), Some("$path"));
     let kind = &s.doc.feature(fid.as_u64().unwrap()).unwrap().kind;
-    assert_eq!(solidcraft_doc::frame::member_line_ids(&s.model.state(), kind).unwrap(), ["$path"]);
-    let solidcraft_doc::FeatureKind::FrameMember { names, .. } = kind else { panic!("not a member") };
+    assert_eq!(orbe_doc::frame::member_line_ids(&s.model.state(), kind).unwrap(), ["$path"]);
+    let orbe_doc::FeatureKind::FrameMember { names, .. } = kind else { panic!("not a member") };
     assert_eq!(names.get("$path").map(String::as_str), Some("Main hoop"));
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(bodies(&mut reopened).into_iter().map(|b| b.0).collect::<Vec<_>>(), ["Main hoop"]);
     run(&mut s, "edit.undo", json!({}));
     // Reverse the traversal, including the bend, without changing the member identity.
@@ -8437,11 +8437,11 @@ fn separate_curves_and_point_pairs_keep_none_member_identity_and_analytic_volume
     );
     let feature = s.doc.feature(reply["feature"].as_u64().unwrap()).unwrap();
     let state = s.model.state();
-    let (ids, later) = solidcraft_doc::frame::member_parts(&state, &feature.kind).unwrap();
+    let (ids, later) = orbe_doc::frame::member_parts(&state, &feature.kind).unwrap();
     assert_eq!(ids, [curves[1].clone(), "pair1".to_string()]);
     assert_eq!(later, [None, None]);
     for (name, id) in [("Stock", &ids[0]), ("Stock (2)", &ids[1])] {
-        assert_eq!(solidcraft_doc::frame::member_of_body(&s.doc, &state, feature, name).unwrap().as_ref(), Some(id));
+        assert_eq!(orbe_doc::frame::member_of_body(&s.doc, &state, feature, name).unwrap().as_ref(), Some(id));
     }
     let measured = measured_frames(&mut s);
     // A = pi*(10^2 - 8^2) = 36*pi; the R100 quarter arc is 50*pi long, the pair 400.
@@ -8451,11 +8451,11 @@ fn separate_curves_and_point_pairs_keep_none_member_identity_and_analytic_volume
 
 #[test]
 fn frame_member_refusals_keep_their_geometry_data_and_session_failure_code() {
-    use solidcraft_kernel::services::{ErrorClass, FailureCode, session};
-    use solidcraft_kernel::{PathFailure, PathRefusal, orient_stock, stock_line};
+    use orbe_kernel::services::{ErrorClass, FailureCode, session};
+    use orbe_kernel::{PathFailure, PathRefusal, orient_stock, stock_line};
 
     let expected_code = FailureCode { call: "frame_member", kind: FailureCode::OPS, operation: "FrameMember", class: ErrorClass::Unclassed };
-    let origin = solidcore_record::Vec3::ZERO;
+    let origin = orbecore_record::Vec3::ZERO;
     let error = stock_line(origin, origin).unwrap_err();
     assert!(matches!(&error, PathFailure::Refused { why: PathRefusal::Line, .. }), "{error:?}");
     assert_eq!(error.to_string(), "the line has no length or has invalid coordinates");
@@ -8497,7 +8497,7 @@ fn removing_a_continuous_tube_uses_its_physical_member_identity_and_undo_restore
     assert_eq!(s.doc.to_json(), before);
     let frame = s.doc.feature(feature).unwrap();
     let state = s.model.state();
-    assert_eq!(solidcraft_doc::frame::member_of_body(&s.doc, &state, frame, "Hoop").unwrap().as_deref(), Some("$path"));
+    assert_eq!(orbe_doc::frame::member_of_body(&s.doc, &state, frame, "Hoop").unwrap().as_deref(), Some("$path"));
 }
 
 #[test]
@@ -8514,7 +8514,7 @@ fn continuous_members_refuse_placement_groups_without_losing_group_settings() {
     assert!(error.contains("continuous") && error.contains("groups"), "{error}");
     assert_eq!(s.doc.to_json(), before);
     // Saved documents must be refused too, even without command parameter validation.
-    let solidcraft_doc::FeatureKind::FrameMember { continuous, .. } = &mut s.doc_mut().feature_mut(feature).unwrap().kind else {
+    let orbe_doc::FeatureKind::FrameMember { continuous, .. } = &mut s.doc_mut().feature_mut(feature).unwrap().kind else {
         panic!("not a member")
     };
     *continuous = true;
@@ -8534,8 +8534,8 @@ fn gusset_joint() -> Session {
 fn gusset_pick(s: &Session, body: &str, point: [f64; 3], normal: [f64; 3]) -> Value {
     let st = s.model.state();
     let b = st.body(body).unwrap();
-    let at = solidcore_record::Vec3::new(point[0], point[1], point[2]);
-    let n = solidcore_record::Vec3::new(normal[0], normal[1], normal[2]);
+    let at = orbecore_record::Vec3::new(point[0], point[1], point[2]);
+    let n = orbecore_record::Vec3::new(normal[0], normal[1], normal[2]);
     let i = (0..b.body.face_count())
         .find(|i| b.body.planar_face(*i).is_some_and(|pl| pl.normal().dot(n) > 0.999 && (pl.origin - at).dot(n).abs() < 1e-6))
         .unwrap();
@@ -8606,7 +8606,7 @@ fn gusset_follows_support_edits_and_rename_then_undo_reopen() {
     );
     let b = bodies(&mut s).into_iter().find(|b| b.0 == "Gusset").unwrap();
     assert!(near3(b.2, [40., -3., 40.]));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(rel(gusset_volume(&reopened), 24000.) < 1e-7);
 }
 #[test]
@@ -8673,9 +8673,9 @@ fn gusset_tracks_frame_member_profile_edits() {
     assert!(near3(b.2, [30., -3., 40.]), "{b:?}");
     assert!(rel(gusset_volume(&s), 24000.) < 1e-7);
     // A saved support identity must not be silently replaced by another sketch line.
-    let mut broken = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
-    let gusset = broken.features.iter_mut().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameGusset { .. })).unwrap();
-    if let solidcraft_doc::FeatureKind::FrameGusset { supports, .. } = &mut gusset.kind {
+    let mut broken = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let gusset = broken.features.iter_mut().find(|f| matches!(f.kind, orbe_doc::FeatureKind::FrameGusset { .. })).unwrap();
+    if let orbe_doc::FeatureKind::FrameGusset { supports, .. } = &mut gusset.kind {
         supports[0].member.as_mut().unwrap().line = "a different line".into();
     }
     let broken = Session::new(broken);
@@ -8708,7 +8708,7 @@ fn gusset_component_motion_and_independent_copy_keep_attachments() {
     let b = world.bodies.iter().find(|b| b.feature == fid).unwrap().mesh().bounds();
     assert!(near3([b.min.x, b.min.y, b.min.z], [47., 40., 40.]), "{b:?}");
     let copied = run(&mut s, "component.paste_new", json!({"component":part,"translate":[500,0,0]}))["component"].as_u64().unwrap();
-    let f = s.doc.features.iter().find(|f| f.component == copied && matches!(f.kind, solidcraft_doc::FeatureKind::FrameGusset { .. })).unwrap();
+    let f = s.doc.features.iter().find(|f| f.component == copied && matches!(f.kind, orbe_doc::FeatureKind::FrameGusset { .. })).unwrap();
     let parameter = f.param_names[2].clone();
     run(&mut s, "parameters.change", json!({"name":parameter,"expression":"8 mm"}));
     let original = run(&mut s, "component.properties", json!({"component":part}))["total"]["volume_mm3"].as_f64().unwrap();
@@ -8796,7 +8796,7 @@ fn gusset_external_support_is_reported_and_refused_across_designs() {
 /// An attachment reads the copied member's line without converting its positional names.
 #[test]
 fn gusset_preserves_copied_member_names_and_refuses_a_reused_name() {
-    use solidcraft_doc::{FeatureKind, Model};
+    use orbe_doc::{FeatureKind, Model};
     let mut s = Session::default();
     let part = run(&mut s, "component.create", json!({"name":"Joint"}))["component"].as_u64().unwrap();
     run(&mut s, "sketch.create", json!({"plane":"XZ","name":"Posts"}));
@@ -8874,7 +8874,7 @@ fn cope_export_keeps_design_unchanged_and_labels_units_and_layers() {
     for marker in ["$INSUNITS", "CUT_PROFILE", "SCALE_CHECK", "100 mm", "keep +Y", "Tube", "start end"] {
         assert!(dxf.contains(marker), "missing {marker}");
     }
-    let geometry = solidcraft_io::read_dxf(dxf).unwrap();
+    let geometry = orbe_io::read_dxf(dxf).unwrap();
     assert!(!geometry.is_empty());
 }
 
@@ -8905,19 +8905,19 @@ fn cope_retains_rename_edit_undo_and_design_cache_reopen() {
     run(&mut s, "body.rename", json!({"body":"Tube", "name":"Main rail"}));
     let out = run(&mut s, "frame.export_cope_dxf", json!({"member":"Main rail", "end":"start", "tolerance":0.05}));
     assert_eq!(out["profile"], original["profile"]);
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let saved = s.model.saved(&s.doc).unwrap();
-    let model = solidcraft_doc::Model::adopt(&doc, &saved).unwrap();
+    let model = orbe_doc::Model::adopt(&doc, &saved).unwrap();
     let mut opened = Session::new(doc);
     opened.model = model;
     let out2 = run(&mut opened, "frame.export_cope_dxf", json!({"member":"Main rail", "end":"start", "tolerance":0.05}));
     assert_eq!(out2, out);
-    let mut without_cache = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut without_cache = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let reopened = run(&mut without_cache, "frame.export_cope_dxf", json!({"member":"Main rail", "end":"start", "tolerance":0.05}));
     assert_eq!(reopened["profile"], out["profile"]);
     let mut old_cache = s.model.saved(&s.doc).unwrap();
     old_cache.records.as_object_mut().unwrap().remove("round_member_records");
-    assert!(solidcraft_doc::Model::adopt(&s.doc, &old_cache).is_err());
+    assert!(orbe_doc::Model::adopt(&s.doc, &old_cache).is_err());
     run(
         &mut s,
         "timeline.redefine",
@@ -8935,7 +8935,7 @@ fn cope_retains_rename_edit_undo_and_design_cache_reopen() {
 
 #[test]
 fn cope_cache_keeps_round_records_and_disabled_healing_through_thinning() {
-    let _preference = solidcraft_doc::kernel::heal_preference_for_tests(false);
+    let _preference = orbe_doc::kernel::heal_preference_for_tests(false);
     let mut s = coped_joint(60., [0., 1., 0.]);
     let expected = cope_export(&mut s, json!(0));
     let saved = s.model.saved(&s.doc).unwrap();
@@ -8946,8 +8946,8 @@ fn cope_cache_keeps_round_records_and_disabled_healing_through_thinning() {
     for cache in [&saved, &thinned] {
         assert_eq!(cache.records["round_member_records"], json!(1));
         assert_eq!(cache.records["tolerance_heal"], json!(false));
-        let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
-        let model = solidcraft_doc::Model::adopt(&doc, cache).unwrap();
+        let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let model = orbe_doc::Model::adopt(&doc, cache).unwrap();
         assert!(!model.heals());
         let mut opened = Session::new(doc);
         opened.model = model;
@@ -9008,11 +9008,11 @@ fn cope_follows_stock_parameters_and_checks_real_container_roundtrip() {
     let edited = cope_export(&mut s, json!(0.5));
     assert_ne!(edited["profile"], out["profile"]);
     let saved = s.model.saved(&s.doc).unwrap();
-    let bytes = solidcraft_io::write_design_container_with_cache(&s.doc, solidcraft_io::DesignCompression::default(), None, Some(&saved)).unwrap();
-    let mut reader = solidcraft_io::DesignContainerReader::new(std::io::Cursor::new(bytes)).unwrap();
+    let bytes = orbe_io::write_design_container_with_cache(&s.doc, orbe_io::DesignCompression::default(), None, Some(&saved)).unwrap();
+    let mut reader = orbe_io::DesignContainerReader::new(std::io::Cursor::new(bytes)).unwrap();
     let saved = reader.geometry().unwrap();
     let doc = reader.read_document().unwrap();
-    let model = solidcraft_doc::Model::adopt(&doc, &saved).unwrap();
+    let model = orbe_doc::Model::adopt(&doc, &saved).unwrap();
     let mut opened = Session::new(doc);
     opened.model = model;
     let back = cope_export(&mut opened, json!(0.5));
@@ -9021,7 +9021,7 @@ fn cope_follows_stock_parameters_and_checks_real_container_roundtrip() {
 
 #[test]
 fn cope_dxf_scoped_output_is_atomic_and_errors_leave_old_file() {
-    use solidcraft_io::vfs::{PathScope, scoped};
+    use orbe_io::vfs::{PathScope, scoped};
     let mut s = coped_joint(60., [0., 1., 0.]);
     // Removed when the test ends, a failure included, and never shared with another run.
     let dir = tempfile::tempdir().unwrap();
@@ -9170,12 +9170,12 @@ fn check_cope(s: &Session, member: &str, out: &Value, stock: (f64, f64, f64), ma
         let at = radial(rho, TAU * f64::from(k) / 16.0);
         let t = cope_station(axis, at, mates);
         for (dt, want) in [
-            (-0.1, solidcraft_kernel::PointClass::Outside),
-            (0.0, solidcraft_kernel::PointClass::OnBoundary),
-            (0.1, solidcraft_kernel::PointClass::Inside),
+            (-0.1, orbe_kernel::PointClass::Outside),
+            (0.0, orbe_kernel::PointClass::OnBoundary),
+            (0.1, orbe_kernel::PointClass::Inside),
         ] {
             let p = combine(&[(1.0, origin), (t + dt, axis), (1.0, at)]);
-            let got = body.classify_point(solidcore_record::Vec3::new(p[0], p[1], p[2])).unwrap();
+            let got = body.classify_point(orbecore_record::Vec3::new(p[0], p[1], p[2])).unwrap();
             assert_eq!(got, want, "{member} at {p:?}, {dt:+} mm from the cut");
         }
     }
@@ -9356,7 +9356,7 @@ fn rotated_straight_member_copes_keep_their_pivot_seam_and_cached_terminals() {
             let before = measured(&mut s, "Tube");
             let end_face = face_pick(&s, "Tube", [0.0, offset + 19.0, offset], [-1.0, 0.0, 0.0]);
             run(&mut s, "frame.rotate_member", json!({"face": end_face, "angle": "45 deg"}));
-            let solidcraft_doc::FeatureKind::FrameMemberTurn { member, .. } = &turn_step(&s).kind else { panic!("missing turn") };
+            let orbe_doc::FeatureKind::FrameMemberTurn { member, .. } = &turn_step(&s).kind else { panic!("missing turn") };
             assert_eq!(member.line, if continuous { "$path" } else { "w1" });
             let after = measured(&mut s, "Tube");
             assert!(near3(after.4, [100.0, offset, offset]) && near3(after.4, before.4), "{after:?} vs {before:?}");
@@ -9375,8 +9375,8 @@ fn rotated_straight_member_copes_keep_their_pivot_seam_and_cached_terminals() {
             }
             let saved = s.model.saved(&s.doc).unwrap();
             for use_cache in [false, true] {
-                let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
-                let adopted = use_cache.then(|| solidcraft_doc::Model::adopt(&doc, &saved).unwrap());
+                let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
+                let adopted = use_cache.then(|| orbe_doc::Model::adopt(&doc, &saved).unwrap());
                 let mut opened = Session::new(doc);
                 if let Some(model) = adopted {
                     opened.model = model;
@@ -9411,8 +9411,8 @@ fn none_pair_and_mixed_members_keep_physical_cope_datums_and_default_behavior() 
             let feature = run(&mut s, "frame.member", params)["feature"].as_u64().unwrap();
             let f = s.doc.feature(feature).unwrap();
             let state = s.model.state();
-            assert_eq!(solidcraft_doc::frame::member_of_body(&s.doc, &state, f, "Tube").unwrap().as_deref(), Some("pair1"));
-            let solidcraft_doc::FeatureKind::FrameMember { path_sketch, pairs, .. } = &f.kind else { panic!("not a member") };
+            assert_eq!(orbe_doc::frame::member_of_body(&s.doc, &state, f, "Tube").unwrap().as_deref(), Some("pair1"));
+            let orbe_doc::FeatureKind::FrameMember { path_sketch, pairs, .. } = &f.kind else { panic!("not a member") };
             assert_eq!(path_sketch.is_some(), mixed);
             assert_eq!(pairs[0].id, "pair1");
             round_stock(&mut s, "Mate", [0.0, -150.0, 400.0], [0.0, 150.0, 400.0], json!(60));
@@ -9494,9 +9494,9 @@ fn saved_frame_caches_require_trim_records_only_for_rebuildable_ordinary_members
             round_stock(&mut s, "Tube", [0.0, 0.0, 0.0], [200.0, 0.0, 0.0], json!(40))
         };
         let feature = created["feature"].as_u64().unwrap();
-        if let solidcraft_doc::FeatureKind::FrameMember { corner, .. } = &mut s.doc_mut().feature_mut(feature).unwrap().kind {
+        if let orbe_doc::FeatureKind::FrameMember { corner, .. } = &mut s.doc_mut().feature_mut(feature).unwrap().kind {
             if route == "auto" {
-                *corner = solidcraft_doc::frame::CornerType::Auto;
+                *corner = orbe_doc::frame::CornerType::Auto;
             }
         } else {
             panic!("not a member");
@@ -9506,7 +9506,7 @@ fn saved_frame_caches_require_trim_records_only_for_rebuildable_ordinary_members
         let needs_records = route == "plain";
         assert_eq!(s.model.state().frame_members.iter().any(|m| m.feature == feature), needs_records, "{route}");
         let mut saved = s.model.saved(&s.doc).unwrap();
-        let adopted = solidcraft_doc::Model::adopt(&s.doc, &saved).unwrap();
+        let adopted = orbe_doc::Model::adopt(&s.doc, &saved).unwrap();
         assert_eq!(adopted.state().bodies.len(), s.model.state().bodies.len(), "{route}");
         assert!(adopted.state().body("Tube").is_some(), "{route}");
         // Old cache states lack this field. Rebuildable stock must still be evaluated again,
@@ -9514,7 +9514,7 @@ fn saved_frame_caches_require_trim_records_only_for_rebuildable_ordinary_members
         for state in saved.records["states"].as_array_mut().unwrap() {
             state.as_object_mut().unwrap().remove("frame_members");
         }
-        let restored = solidcraft_doc::Model::adopt(&s.doc, &saved);
+        let restored = orbe_doc::Model::adopt(&s.doc, &saved);
         if needs_records {
             let error = restored.err().unwrap().to_string();
             assert!(error.contains("saved model: frame members"), "{error}");
@@ -9529,8 +9529,8 @@ fn switching_none_to_auto_cannot_restore_stock_certificates_from_saved_or_thinne
     let mut s = Session::default();
     let feature = round_stock(&mut s, "Tube", [0.0, 0.0, 0.0], [200.0, 0.0, 0.0], json!(40))["feature"].as_u64().unwrap();
     let plain = s.model.state().body("Tube").unwrap().round_member().unwrap().clone();
-    if let solidcraft_doc::FeatureKind::FrameMember { corner, .. } = &mut s.doc_mut().feature_mut(feature).unwrap().kind {
-        *corner = solidcraft_doc::frame::CornerType::Auto;
+    if let orbe_doc::FeatureKind::FrameMember { corner, .. } = &mut s.doc_mut().feature_mut(feature).unwrap().kind {
+        *corner = orbe_doc::frame::CornerType::Auto;
     } else {
         panic!("not a member")
     }
@@ -9538,8 +9538,8 @@ fn switching_none_to_auto_cannot_restore_stock_certificates_from_saved_or_thinne
     assert!(s.model.result(feature).unwrap().error.is_none(), "ordinary Auto must still build");
     assert!(s.model.state().body("Tube").unwrap().round_member().is_err());
     let mut saved = s.model.saved(&s.doc).unwrap();
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
-    let adopted = solidcraft_doc::Model::adopt(&doc, &saved).unwrap();
+    let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let adopted = orbe_doc::Model::adopt(&doc, &saved).unwrap();
     assert!(adopted.state().body("Tube").unwrap().round_member().is_err());
     let reopened = Session::new(doc);
     assert!(reopened.model.state().body("Tube").unwrap().round_member().is_err());
@@ -9556,7 +9556,7 @@ fn switching_none_to_auto_cannot_restore_stock_certificates_from_saved_or_thinne
     let pieces: Vec<_> = saved.bodies.iter().enumerate().map(|(i, _)| vec![(i, 1)]).collect();
     let (thinned, _, _) = saved.thinned(&pieces, 0).unwrap();
     for cache in [&saved, &thinned] {
-        let error = solidcraft_doc::Model::adopt(&s.doc, cache).err().unwrap().to_string();
+        let error = orbe_doc::Model::adopt(&s.doc, cache).err().unwrap().to_string();
         assert!(error.contains("finished frame stock records need reevaluation"), "{error}");
     }
 }
@@ -9585,8 +9585,8 @@ fn cope_datums_follow_the_selected_groups_anchor_and_angle_after_cached_reopen()
     check_cope(&s, "Tube", &expected, (20.0, 2.0, 0.05), &[([0.0, 1.0, 0.0], 30.0)], ([0.0, 280.0, 20.0], [1.0, 0.0, 0.0]));
     let saved = s.model.saved(&s.doc).unwrap();
     for use_cache in [false, true] {
-        let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
-        let model = use_cache.then(|| solidcraft_doc::Model::adopt(&doc, &saved).unwrap());
+        let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let model = use_cache.then(|| orbe_doc::Model::adopt(&doc, &saved).unwrap());
         let mut opened = Session::new(doc);
         if let Some(model) = model {
             opened.model = model;
@@ -9675,7 +9675,7 @@ fn plates_follow_frame_edits_and_renames_and_survive_undo_and_reopen() {
     let plate = bodies(&mut s).into_iter().find(|b| b.0 == "EndPlate").unwrap();
     assert!(near3(plate.2, [150., -40., 450.]) && near3(plate.3, [250., 40., 458.]), "{plate:?}");
     let json = s.doc.to_json();
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&json).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&json).unwrap());
     let after = bodies(&mut reopened).into_iter().find(|b| b.0 == "EndPlate").unwrap();
     assert_eq!(after.0, plate.0);
     assert!(rel(after.1, plate.1) < 1e-9 && near3(after.2, plate.2) && near3(after.3, plate.3) && near3(after.4, plate.4));
@@ -9737,7 +9737,7 @@ fn losing_the_support_face_never_attaches_a_plate_to_a_nearby_body() {
     run(&mut s, "timeline.delete", json!({"features":["MemberFeature"]}));
     assert!(s.model.result(id).unwrap().error.is_some());
     assert!(s.model.state().body("EndPlate").is_none());
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.model.state().body("EndPlate").is_none());
 }
 
@@ -9760,12 +9760,12 @@ fn plates_in_a_moved_component_keep_their_attachment_and_copy_independently() {
     let original = state.body("Pad").unwrap();
     assert_ne!(copy.feature, original.feature);
     let feature = s.doc.feature(copy.feature).unwrap();
-    let solidcraft_doc::FeatureKind::FramePlate { plane, member, .. } = &feature.kind else { panic!("copied plate") };
-    let anchor = solidcraft_doc::face_anchor::plane_face_anchor(plane).unwrap();
+    let orbe_doc::FeatureKind::FramePlate { plane, member, .. } = &feature.kind else { panic!("copied plate") };
+    let anchor = orbe_doc::face_anchor::plane_face_anchor(plane).unwrap();
     assert_eq!(anchor.target.body, "Post (2)");
     assert_eq!(anchor.component, copied["component"].as_u64().unwrap());
     assert_eq!(member.as_ref().unwrap().feature.0, anchor.target.origin_feature);
-    assert!(matches!(s.doc.feature(anchor.target.origin_feature).unwrap().kind, solidcraft_doc::FeatureKind::FrameMember { .. }));
+    assert!(matches!(s.doc.feature(anchor.target.origin_feature).unwrap().kind, orbe_doc::FeatureKind::FrameMember { .. }));
     let width = s.doc.feature(original.feature).unwrap().param_names[0].clone();
     run(&mut s, "parameters.change", json!({"name":width,"expression":"140 mm"}));
     let state = s.model.state();
@@ -9773,7 +9773,7 @@ fn plates_in_a_moved_component_keep_their_attachment_and_copy_independently() {
     let copied_bounds = state.body("Pad (2)").unwrap().mesh().bounds();
     assert!((original.max.x - original.min.x - 140.).abs() < 1e-6);
     assert!((copied_bounds.max.x - copied_bounds.min.x - 100.).abs() < 1e-6);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.model.state().body("Pad (2)").is_some());
 }
 
@@ -9794,7 +9794,7 @@ fn a_root_plate_follows_later_rotation_and_translation_of_its_support_occurrence
     );
     let plate = bodies(&mut s).into_iter().find(|b| b.0 == "EndPlate").unwrap();
     assert!(near3(plate.2, [-230., 270., 630.]) && near3(plate.3, [-150., 370., 638.]), "{plate:?}");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let after = bodies(&mut reopened).into_iter().find(|b| b.0 == "EndPlate").unwrap();
     assert!(near3(after.2, plate.2) && near3(after.3, plate.3));
 }
@@ -9850,8 +9850,8 @@ fn a_plate_can_attach_to_a_member_from_a_line_added_after_the_member_feature() {
     let mut p = plate_pick(&s, "Post (2)", true);
     p.as_object_mut().unwrap().extend(json!({"width":100,"height":80,"thickness":8,"body_name":"New end plate"}).as_object().unwrap().clone());
     let id = run(&mut s, "frame.plate", p)["feature"].as_u64().unwrap();
-    let solidcraft_doc::FeatureKind::FramePlate { member: Some(member), .. } = &s.doc.feature(id).unwrap().kind else { panic!("plate member") };
-    let solidcraft_doc::FeatureKind::FrameMember { names, .. } = &s.doc.feature(member.feature.0).unwrap().kind else { panic!("member") };
+    let orbe_doc::FeatureKind::FramePlate { member: Some(member), .. } = &s.doc.feature(id).unwrap().kind else { panic!("plate member") };
+    let orbe_doc::FeatureKind::FrameMember { names, .. } = &s.doc.feature(member.feature.0).unwrap().kind else { panic!("member") };
     assert_eq!(names.get(&member.line).unwrap(), "Post (2)");
     let plate = bodies(&mut s).into_iter().find(|b| b.0 == "New end plate").unwrap();
     assert!(near3(plate.2, [350., -40., 300.]) && near3(plate.3, [450., 40., 308.]), "{plate:?}");
@@ -9866,7 +9866,7 @@ fn saved_plate_planes_cannot_silently_ignore_a_wrapped_offset() {
     let feature = saved["features"].as_array_mut().unwrap().iter_mut().find(|f| f["id"].as_u64() == Some(id)).unwrap();
     let plane = feature["plane"].take();
     feature["plane"] = json!({"type":"offset","base":plane,"distance":"10 mm"});
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
     assert!(reopened.model.result(id).unwrap().error.as_deref().unwrap().contains("direct persistent planar face"));
     assert!(reopened.model.state().body("EndPlate").is_none());
 }

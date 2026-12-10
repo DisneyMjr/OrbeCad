@@ -7,7 +7,7 @@ use crate::ui_kit::{self, NavigationEdge, NavigationKind};
 use crate::{SolveApp, viewport::NavMode};
 use egui::{Rect, vec2};
 use serde_json::json;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// What the current canvas lets the camera do: a flat sheet page or a finished render cannot
 /// orbit or pick, the Render workspace has its own caps, and the model has the full set.
@@ -33,7 +33,7 @@ fn isolating(app: &SolveApp) -> bool {
 /// Something is selected that Isolate keeps: a placement, or a body or one of its faces, edges
 /// or vertices.
 fn can_isolate(app: &SolveApp) -> bool {
-    use solidcraft_engine::Sel;
+    use orbe_engine::Sel;
     // Select All's whole-body scope counts too.
     app.session.all_bodies_selected()
         || app.session.selection.iter().any(|item| match item {
@@ -96,8 +96,8 @@ pub(crate) fn measured(app: &SolveApp, ctx: &egui::Context, content: Rect) -> Ba
     let preferred = bar.rect.center();
     let place = |bar: &BarLayout| {
         region.place_footprint(
-            solidcraft_engine::panels::Size { width: bar.rect.width(), height: bar.rect.height() },
-            solidcraft_engine::panels::Point { x: preferred.x, y: preferred.y },
+            orbe_engine::panels::Size { width: bar.rect.width(), height: bar.rect.height() },
+            orbe_engine::panels::Point { x: preferred.x, y: preferred.y },
             t.space_4,
         )
     };
@@ -189,7 +189,7 @@ fn isolate_show_rows(app: &SolveApp) -> Vec<(String, String, bool)> {
         .map(|(show, id, label)| ((*id).to_owned(), app.tr(label).to_owned(), app.preferences.isolate_others == *show))
         .collect();
     // Whether clicks select the parts drawn, only while they are drawn.
-    if app.preferences.isolate_others != solidcraft_engine::schema::view_navigation::IsolateShow::Hidden {
+    if app.preferences.isolate_others != orbe_engine::schema::view_navigation::IsolateShow::Hidden {
         let pick = app.preferences.isolate_others_pick;
         rows.push(("pick:select".into(), app.tr("ui.isolate_pick_select_row").to_owned(), pick));
         rows.push(("pick:through".into(), app.tr("ui.isolate_pick_through_row").to_owned(), !pick));
@@ -226,7 +226,7 @@ fn tip(app: &SolveApp, slot: &Slot, hidden: Option<&str>, key: bool) -> String {
     if let Some(hidden) = hidden {
         app.tr(hidden).to_owned()
     } else if let Some(value) = current_value(app, slot) {
-        solidcraft_ui_text::format("navbar.value_tip", &[("name", app.tr(slot.label)), ("value", value)])
+        orbe_ui_text::format("navbar.value_tip", &[("name", app.tr(slot.label)), ("value", value)])
     } else if slot.id == ISOLATE && isolating(app) {
         app.tr("navbar.unisolate").to_owned()
     } else if slot.id == "projection" && projection_locked(app) {
@@ -471,7 +471,7 @@ fn menu(app: &SolveApp, id: &str, zoom: f32) -> Menu {
 /// "What a click picks": the five modes that pick from the model, then sketch geometry. A pick
 /// runs `select.mode` and closes the menu.
 fn selection_menu(app: &SolveApp) -> Menu {
-    use solidcraft_engine::PickMode;
+    use orbe_engine::PickMode;
     let mut entries = vec![MenuEntry::Heading(app.tr("navbar.selection.heading").to_owned())];
     for (mode, icon) in crate::navigation_slots::selection_mode_icons() {
         if mode == PickMode::Sketch {
@@ -497,7 +497,7 @@ fn pick_filters_row(app: &SolveApp) -> MenuRow {
         MenuEntry::Row(row)
     };
     let mut entries = vec![MenuEntry::Heading(app.tr("navbar.filters_solid").to_owned())];
-    entries.extend(crate::selection_mode::SOLID_FILTERS.iter().map(|(id, label)| filter(id, solidcraft_ui_text::tr_label(label), false)));
+    entries.extend(crate::selection_mode::SOLID_FILTERS.iter().map(|(id, label)| filter(id, orbe_ui_text::tr_label(label), false)));
     entries.extend([MenuEntry::Separator, MenuEntry::Heading(app.tr("navbar.filters_sketch").to_owned())]);
     entries.extend(crate::selection_mode::SKETCH_FILTERS.iter().map(|(id, key, indent)| filter(id, app.tr(key), *indent)));
     entries.extend([
@@ -513,7 +513,7 @@ fn pick_filters_row(app: &SolveApp) -> MenuRow {
         MenuEntry::Row(MenuRow::new("filters_reset", app.tr("navbar.filters_reset"), "reset", "nav:filter:reset")),
     ]);
     let mut row = MenuRow::new("pick_filters", app.tr("navbar.pick_filters"), "filter", "nav:selection:pick_filters");
-    row.detail = (off > 0).then(|| solidcraft_ui_text::format("navbar.filters_off", &[("count", &off.to_string())]));
+    row.detail = (off > 0).then(|| orbe_ui_text::format("navbar.filters_off", &[("count", &off.to_string())]));
     row.submenu = entries;
     row.keep_open = true;
     row
@@ -617,7 +617,7 @@ fn display_menu(app: &SolveApp) -> Menu {
         ("auto_ortho_faces", "Perspective while orbiting, ortho on faces", app.ui.auto_ortho_faces),
         ("tool_cursor", "Show tool at cursor", app.ui.tool_cursor),
     ] {
-        entries.push(MenuEntry::Row(row(id, solidcraft_ui_text::tr_label(label), "select", &format!("view:{id}"), on)));
+        entries.push(MenuEntry::Row(row(id, orbe_ui_text::tr_label(label), "select", &format!("view:{id}"), on)));
     }
     // The View angles readout under the orientation gizmo (#6032).
     let mut angles = row("view_angles", app.tr("ui.view_angles"), "select", "view:view_angles", app.preferences.show_view_angles);
@@ -726,7 +726,7 @@ mod tests {
         app.run("sketch.create", json!({"plane":"XY"})).unwrap();
         let owner = app.session.sketching_view.unwrap();
         let sketch = app.session.active_sketch;
-        let other = app.docs.views.open(solidcraft_views::ViewKind::Model, None, false);
+        let other = app.docs.views.open(orbe_views::ViewKind::Model, None, false);
         app.docs.views.activate(owner);
         assert!(projection_locked(&app));
         app.viewport.compass_view = Some(other);
@@ -757,8 +757,8 @@ mod tests {
             if let (egui::Shape::Rect(live), egui::Shape::Rect(preview)) = (&live.shape, &preview.shape)
                 && live.fill != preview.fill
             {
-                assert_eq!(live.fill, solidcraft_theme::Tokens::get().dialog_body.gamma_multiply(0.97));
-                assert_eq!(preview.fill, solidcraft_theme::Tokens::get().dialog_body);
+                assert_eq!(live.fill, orbe_theme::Tokens::get().dialog_body.gamma_multiply(0.97));
+                assert_eq!(preview.fill, orbe_theme::Tokens::get().dialog_body);
                 let mut opaque = live.clone();
                 opaque.fill = preview.fill;
                 assert_eq!(&opaque, preview, "only the board's opaque editing surface differs");
@@ -788,7 +788,7 @@ mod tests {
         crate::toolbar_custom::import(&mut dest, &profile).unwrap();
         assert_eq!(source.preferences.navigation_bar, dest.preferences.navigation_bar);
         let before = dest.preferences.navigation_bar.clone();
-        crate::toolbar_custom::import(&mut dest, &json!({"format":"solidcraft-shortcuts/1"})).unwrap();
+        crate::toolbar_custom::import(&mut dest, &json!({"format":"orbe-shortcuts/1"})).unwrap();
         assert_eq!(before, dest.preferences.navigation_bar);
     }
 
@@ -834,8 +834,8 @@ mod tests {
         h.app.ui.show_timeline = false;
         h.call("ui.prefs", json!({"navigation_bar":{"slots":["display","fit","home"]}}));
         h.settle();
-        let on_bar = solidcraft_ui_registry::handle_at("nav:slot:display").expect("the View slot is on the bar");
-        assert_eq!(solidcraft_ui_registry::handle_at("nav:view"), Some(on_bar));
+        let on_bar = orbe_ui_registry::handle_at("nav:slot:display").expect("the View slot is on the bar");
+        assert_eq!(orbe_ui_registry::handle_at("nav:view"), Some(on_bar));
         // Many slots before it in a narrow view fold the View slot into More.
         h.call(
             "ui.prefs",
@@ -843,10 +843,10 @@ mod tests {
         );
         h.call("ui.resize", json!({"width":300,"height":600}));
         h.settle();
-        assert!(solidcraft_ui_registry::handle_at("nav:slot:display").is_none() && solidcraft_ui_registry::handle_at("nav:view").is_none(), "folded");
+        assert!(orbe_ui_registry::handle_at("nav:slot:display").is_none() && orbe_ui_registry::handle_at("nav:view").is_none(), "folded");
         h.step(&json!({"click":{"handle":"nav:more"}})).unwrap();
-        let in_more = solidcraft_ui_registry::handle_at("nav:slot:display").expect("More lists the View slot");
-        assert_eq!(solidcraft_ui_registry::handle_at("nav:view"), Some(in_more));
+        let in_more = orbe_ui_registry::handle_at("nav:slot:display").expect("More lists the View slot");
+        assert_eq!(orbe_ui_registry::handle_at("nav:view"), Some(in_more));
     }
 
     /// #8120: Isolate is a slot the user adds, never on a new bar and never added by itself. On
@@ -862,7 +862,7 @@ mod tests {
         h.app.run("browser.visibility", json!({"items": [kept.clone()], "visible": true, "isolate": true})).unwrap();
         h.settle();
         assert!(!h.app.preferences.navigation_bar.slots.iter().any(|id| id == ISOLATE), "not on a new bar");
-        assert!(solidcraft_ui_registry::handle_at("nav:slot:isolate").is_none(), "never added by itself");
+        assert!(orbe_ui_registry::handle_at("nav:slot:isolate").is_none(), "never added by itself");
         h.app.run("browser.unisolate", json!({})).unwrap();
         h.app.preferences.navigation_bar.slots.push(ISOLATE.into());
         h.app.run("select.set", json!({"items": []})).unwrap();
@@ -888,7 +888,7 @@ mod tests {
         let rows: Vec<(&str, bool)> = on.context.iter().map(|(id, _, selected)| (id.as_str(), *selected)).collect();
         assert_eq!(rows, [("hidden", true), ("transparent", false), ("wireframe", false)], "no click choice while hidden");
         run(&mut h.app, &h.ctx, NavAction::Item { menu: ISOLATE.into(), item: "wireframe".into() });
-        assert_eq!(h.app.preferences.isolate_others, solidcraft_engine::schema::view_navigation::IsolateShow::Wireframe);
+        assert_eq!(h.app.preferences.isolate_others, orbe_engine::schema::view_navigation::IsolateShow::Wireframe);
         let rows: Vec<(String, bool)> = view(&h).context.into_iter().map(|(id, _, selected)| (id, selected)).collect();
         let rows: Vec<(&str, bool)> = rows.iter().map(|(id, selected)| (id.as_str(), *selected)).collect();
         assert_eq!(rows, [("hidden", false), ("transparent", false), ("wireframe", true), ("pick:select", true), ("pick:through", false)]);
@@ -905,7 +905,7 @@ mod tests {
         crate::i18n::install();
         for slot in CATALOGUE {
             for language in ["en", "ja", "zh"] {
-                let description = solidcraft_ui_text::Locale::for_language(language).text(slot.description);
+                let description = orbe_ui_text::Locale::for_language(language).text(slot.description);
                 assert!(!description.trim().is_empty() && description != slot.description, "{language}: {} needs a description", slot.id);
                 assert!(description.ends_with(['.', '。']), "{language}: {} must be a sentence", slot.id);
                 let lower = description.to_lowercase();

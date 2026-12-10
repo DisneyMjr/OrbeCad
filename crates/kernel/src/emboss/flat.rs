@@ -4,10 +4,10 @@
 //! the plane past a seam at `x` is the strip from `x` on, laid flat: a point (s, z) on it is
 //! `foot + dir · side · (s - x) + axis · z`, a rigid placement, so profile curves stay exact there.
 use crate::offset::Surf;
-use solidcore_record::Vec3;
-use solidcore_record::brep::{Brep, Curve, Loop};
-use solidcraft_geom::brep::eval::CurveEval;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbecore_record::brep::{Brep, Curve, Loop};
+use orbe_geom::brep::eval::CurveEval;
+use orbe_geom::prelude::*;
 
 use super::angle;
 

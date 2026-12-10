@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 use super::CommandSpec;
 use crate::params::bad;
@@ -36,7 +36,7 @@ pub static COMMANDS: &[CommandSpec] = &[CommandSpec::new("view.pick", "Pick by R
 fn pick(s: &mut Session, p: &Value) -> Result<Value> {
     const ID: &str = "view.pick";
     if p.get("pixels").is_some() {
-        return Err(bad(ID, "`pixels` need the running SolidCraft app (its camera and window); give world `rays` [{origin, dir}] here"));
+        return Err(bad(ID, "`pixels` need the running OrbeCad app (its camera and window); give world `rays` [{origin, dir}] here"));
     }
     let rays = p.get("rays").and_then(Value::as_array).ok_or_else(|| bad(ID, "give `rays`: [{origin: [x, y, z], dir: [x, y, z]}]"))?;
     if rays.is_empty() || rays.len() > MAX_RAYS {
@@ -74,8 +74,8 @@ fn pick(s: &mut Session, p: &Value) -> Result<Value> {
     let names: BTreeMap<u64, &str> = s.doc.components.iter().map(|c| (c.id, c.name.as_str())).collect();
     let shown: Vec<_> = st.bodies.iter().filter(|b| s.body_visible(&b.name)).collect();
     let clouds: Vec<_> = if clouds_on && cloud_radius > 0.0 { crate::view::shown_point_clouds(s).collect() } else { Vec::new() };
-    let cloud_indexes: Vec<Option<solidcraft_geom::PointCloudIndex>> =
-        clouds.iter().map(|c| (inputs.len() > 1 && c.len() > 512).then(|| solidcraft_geom::PointCloudIndex::new(c.points.values()))).collect();
+    let cloud_indexes: Vec<Option<orbe_geom::PointCloudIndex>> =
+        clouds.iter().map(|c| (inputs.len() > 1 && c.len() > 512).then(|| orbe_geom::PointCloudIndex::new(c.points.values()))).collect();
     let mut warned: BTreeSet<&str> = BTreeSet::new();
     let mut warnings: Vec<String> = Vec::new();
     let mut hits = Vec::with_capacity(inputs.len());
@@ -197,13 +197,13 @@ const CROSSING_STEP: f64 = 1e-6;
 /// cut face), whichever is nearer. `None` where the section removes every bit of the body the ray
 /// passes through. `first` is the depth (distance) of the ray's first crossing of the body.
 fn kept_material_from(
-    body: &solidcraft_kernel::Body,
+    body: &orbe_kernel::Body,
     o: Vec3,
     d: Vec3,
     first: f64,
     section: &[crate::SectionPlane],
 ) -> std::result::Result<Option<f64>, String> {
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
     let Some(d) = d.normalized() else { return Ok(Some(first)) };
     // Clip the forward ray `t >= 0` against every section half-space `n · (p - origin) <= 0` to
     // obtain the retained interval `[t_lo, t_hi]`. Jumping straight to `t_lo` avoids stepping
@@ -242,7 +242,7 @@ fn kept_material_from(
             && p.y <= aabb.max.y + pad
             && p.z >= aabb.min.z - pad
             && p.z <= aabb.max.z + pad;
-        if in_box && keeps(p) && matches!(body.classify_point(p), Ok(solidcraft_kernel::PointClass::Inside)) {
+        if in_box && keeps(p) && matches!(body.classify_point(p), Ok(orbe_kernel::PointClass::Inside)) {
             return Ok(Some(t_lo));
         }
     }
@@ -372,7 +372,7 @@ mod tests {
     fn pixels_and_bad_rays_are_refused_by_name() {
         let mut s = Session::default();
         let refused = |s: &mut Session, p: Value| s.execute("view.pick", &p).err().map(|e| e.to_string()).unwrap_or_default();
-        assert!(refused(&mut s, json!({"pixels": [[1, 1]]})).contains("running SolidCraft app"));
+        assert!(refused(&mut s, json!({"pixels": [[1, 1]]})).contains("running OrbeCad app"));
         assert!(refused(&mut s, json!({})).contains("rays"));
         assert!(refused(&mut s, json!({"rays": [{"origin": [0, 0, 0], "dir": [0, 0, 0]}]})).contains("non-zero"));
         assert!(refused(&mut s, json!({"rays": [{"origin": [0, 0], "dir": [0, 0, 1]}]})).contains("origin"));
@@ -386,8 +386,8 @@ mod tests {
     /// occlusion, `cloud_radius`, and `all` (#8933).
     #[test]
     fn a_ray_picks_visible_point_cloud_points_and_respects_filters_sections_and_occlusion() {
-        use solidcore_record::Vec3;
-        use solidcraft_doc::point_cloud::{ColorBy, Colors, Column, Complex, Filter, Floats, Keep, On, PointCloud, Points};
+        use orbecore_record::Vec3;
+        use orbe_doc::point_cloud::{ColorBy, Colors, Column, Complex, Filter, Floats, Keep, On, PointCloud, Points};
         let mut s = Session::default();
         // Cloud with origin (100, 0, 0) and a +90° rotation about Z + translation (0, 10, 0):
         // local (0, 0, 20) -> origin+(0,0,20) = (100, 0, 20) -> world (0, 110, 20).
@@ -492,7 +492,7 @@ mod tests {
             embedded.id = 2;
             embedded.name = "Embedded".into();
             embedded.origin = Vec3::ZERO;
-            embedded.transform = solidcraft_doc::IDENTITY;
+            embedded.transform = orbe_doc::IDENTITY;
             embedded.points = Points::new(vec![0.0, 110.0, 28.0].into());
             embedded.filters.clear();
             embedded.complex = Complex::default();
@@ -537,8 +537,8 @@ mod tests {
     /// the near edge of the pick cylinder; integer label `Values` filters are respected too.
     #[test]
     fn slanted_front_surface_beats_back_wall_and_label_value_filters_hide_points() {
-        use solidcore_record::Vec3;
-        use solidcraft_doc::point_cloud::{ColorBy, Colors, Column, Complex, Filter, Floats, Keep, Names, On, PointCloud, Points};
+        use orbecore_record::Vec3;
+        use orbe_doc::point_cloud::{ColorBy, Colors, Column, Complex, Filter, Floats, Keep, Names, On, PointCloud, Points};
         let mut s = Session::default();
         // Slanted front surface z = 20 + x (45° slope):
         //   idx 0: (0.8, 0, 20.8)  — nearer to eye (depth 29.2), off-axis by 0.8 mm
@@ -555,7 +555,7 @@ mod tests {
             source_points: 3,
             units: "mm".into(),
             up: Default::default(),
-            transform: solidcraft_doc::IDENTITY,
+            transform: orbe_doc::IDENTITY,
             point_size: 2.0,
             color_by: ColorBy::File,
             color: None,
@@ -587,20 +587,20 @@ mod tests {
     }
 
     /// Build a body at `[0..10, 0..10, 15..25]` whose portable B-rep record is structurally valid
-    /// but refused by `solidcore-ops`, so `Body::fire_ray` fails with "no solidcore form".
-    fn body_without_solidcore_form() -> solidcraft_kernel::Body {
-        use solidcore_record::Vec3;
+    /// but refused by `orbecore-ops`, so `Body::fire_ray` fails with "no orbecore form".
+    fn body_without_orbecore_form() -> orbe_kernel::Body {
+        use orbecore_record::Vec3;
 
-        let base = solidcraft_kernel::box_solid(Vec3::new(0.0, 0.0, 15.0), Vec3::new(10.0, 10.0, 25.0)).unwrap();
-        let bytes = solidcraft_kernel::encode_native_body(&base).unwrap();
-        let mut saved = solidcore_record::native::decode(&bytes).unwrap();
-        // Edge tolerances up to 1000 mm pass portable record validation, while solidcore-ops
-        // caps edge tolerance at 1.0 mm, leaving this body without a solidcore form.
+        let base = orbe_kernel::box_solid(Vec3::new(0.0, 0.0, 15.0), Vec3::new(10.0, 10.0, 25.0)).unwrap();
+        let bytes = orbe_kernel::encode_native_body(&base).unwrap();
+        let mut saved = orbecore_record::native::decode(&bytes).unwrap();
+        // Edge tolerances up to 1000 mm pass portable record validation, while orbecore-ops
+        // caps edge tolerance at 1.0 mm, leaving this body without a orbecore form.
         saved.solid.edges[0].tolerance = 2.0;
-        let edited = solidcore_record::native::encode(&saved).unwrap();
-        let body = solidcraft_kernel::decode_native_body(&edited).unwrap();
+        let edited = orbecore_record::native::encode(&saved).unwrap();
+        let body = orbe_kernel::decode_native_body(&edited).unwrap();
         let err = body.fire_ray(Vec3::new(5.0, 5.0, 45.0), Vec3::new(0.0, 0.0, -1.0)).unwrap_err().to_string();
-        assert!(err.contains("no solidcore form"), "expected no solidcore form error, got: {err}");
+        assert!(err.contains("no orbecore form"), "expected no orbecore form error, got: {err}");
         body
     }
 
@@ -618,10 +618,10 @@ mod tests {
 
         // Place an unpickable body directly in front of GoodBox so rays aimed at GoodBox pass
         // through its bounding box and exercise `fire_ray` failure handling.
-        let broken = body_without_solidcore_form();
+        let broken = body_without_orbecore_form();
         let last = s.model.results.last_mut().expect("box feature result");
         let mut next = (*last.state).clone();
-        next.bodies.push(solidcraft_doc::ModelBody::new("BrokenBox".into(), broken, last.id));
+        next.bodies.push(orbe_doc::ModelBody::new("BrokenBox".into(), broken, last.id));
         last.state = Arc::new(next);
 
         // A single ray through BrokenBox into GoodBox hits GoodBox and warns once about BrokenBox.
@@ -633,7 +633,7 @@ mod tests {
         let parsed: ViewPickResult = serde_json::from_value(r.clone()).expect("result matches schema");
         assert_eq!(parsed.warnings.len(), 1, "{r}");
         assert!(parsed.warnings[0].contains("BrokenBox"), "{r}");
-        assert!(parsed.warnings[0].contains("no solidcore form"), "{r}");
+        assert!(parsed.warnings[0].contains("no orbecore form"), "{r}");
 
         // Multiple rays passing through BrokenBox do not duplicate its warning, and a ray
         // missing every body returns `null`.

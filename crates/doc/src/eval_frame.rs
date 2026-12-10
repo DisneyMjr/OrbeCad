@@ -2,15 +2,15 @@
 //! (#15705), its cross-section a profile laid square to the line (`section_axes`) and run
 //! from one end to the other.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
 
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::{Aabb2, Ring};
-use solidcraft_kernel::{self as kernel, BoolOp};
-use solidcraft_sketch::{CurveKind, Sketch};
+use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
+use orbe_geom::{Aabb2, Ring};
+use orbe_kernel::{self as kernel, BoolOp};
+use orbe_sketch::{CurveKind, Sketch};
 
 use super::{ModelBody, ModelState, SolvedSketch, new_name, path_in_frame, select_profiles, sketch_in_feature_frame, val};
 use crate::expr::{Expr, Kind, Value};
@@ -376,7 +376,7 @@ const MIN_OVERLAP: f64 = 1e-6;
 
 /// Whether two bodies overlap, `ba` and `bb` their boxes: boxes sharing a volume first, then exact (the kernel's
 /// intersection, of more than [`MIN_OVERLAP`]), never a mesh.
-fn overlapping(a: &kernel::Body, ba: &solidcraft_geom::Aabb3, b: &kernel::Body, bb: &solidcraft_geom::Aabb3) -> bool {
+fn overlapping(a: &kernel::Body, ba: &orbe_geom::Aabb3, b: &kernel::Body, bb: &orbe_geom::Aabb3) -> bool {
     let both = ba.intersection(bb);
     let size = both.max - both.min;
     // Written as `!(… > …)`, so a box that isn't finite shares nothing.
@@ -397,7 +397,7 @@ pub(super) type Reach = (Vec3, Vec3, f64);
 // ponytail: a capsule round each line, so crossing diagonals with wide boxes skip the exact test; a pair whose
 // capsules meet still pays for it.
 fn apart((a, b, r): Reach, (c, d, s): Reach) -> bool {
-    let (p, q) = solidcraft_geom::mesh_distance::closest_on_segments(a, b, c, d);
+    let (p, q) = orbe_geom::mesh_distance::closest_on_segments(a, b, c, d);
     p.dist(q) > r + s + 1.0
 }
 
@@ -453,8 +453,8 @@ fn resolve_overlaps(
     tool: &dyn Fn(usize) -> Result<Traced>,
 ) -> Result<Split> {
     let n = segments.len();
-    let bounds: Vec<Option<solidcraft_geom::Aabb3>> = made.iter().map(|t| t.as_ref().and_then(|t| t.body.exact_bounds().ok())).collect();
-    let earlier_bounds: Vec<Option<solidcraft_geom::Aabb3>> = earlier.tools.iter().map(|(_, t)| t.body.exact_bounds().ok()).collect();
+    let bounds: Vec<Option<orbe_geom::Aabb3>> = made.iter().map(|t| t.as_ref().and_then(|t| t.body.exact_bounds().ok())).collect();
+    let earlier_bounds: Vec<Option<orbe_geom::Aabb3>> = earlier.tools.iter().map(|(_, t)| t.body.exact_bounds().ok()).collect();
     let body = |m: usize| made.get(m).and_then(Option::as_ref).zip(bounds.get(m).copied().flatten());
     // Member m's line and reach; one not known reaches everywhere.
     let own =
@@ -997,7 +997,7 @@ fn overlap_override(segments: &[(String, Vec3, Vec3)], planes: &[MemberPlane], o
     let planar = planes.get(i).is_some_and(Option::is_some) && planes.get(j).is_some_and(Option::is_some);
     let cross = || match (segments.get(i), segments.get(j)) {
         (Some((_, a, b)), Some((_, c, d))) => {
-            let (p, q) = solidcraft_geom::mesh_distance::closest_on_segments(*a, *b, *c, *d);
+            let (p, q) = orbe_geom::mesh_distance::closest_on_segments(*a, *b, *c, *d);
             p.dist(q) <= frame_corners::CORNER_TOL
         }
         _ => false,
@@ -1471,13 +1471,13 @@ fn fit_reach(segments: &[(String, Vec3, Vec3)], regions: &[Region2], placed: &dy
         .iter()
         .filter_map(|&t| {
             let (_, c, d) = segments.get(t)?;
-            let at = solidcraft_geom::mesh_distance::closest_on_segments(end, end, *c, *d).1;
+            let at = orbe_geom::mesh_distance::closest_on_segments(end, end, *c, *d).1;
             let plane = placed(t, at);
             let exits = corners
                 .as_chunks::<4>()
                 .0
                 .iter()
-                .filter_map(|r| solidcraft_kernel::services::section_corners::exit_through_box(end, toward, r.map(|q| plane.to_world(q))));
+                .filter_map(|r| orbe_kernel::services::section_corners::exit_through_box(end, toward, r.map(|q| plane.to_world(q))));
             exits.reduce(f64::max)
         })
         .fold(0.0, f64::max);
@@ -2687,7 +2687,7 @@ pub fn is_crossing(st: &ModelState, sketch: u64, lines: &[String], point: &str) 
 pub fn members_cross(st: &ModelState, sketch: u64, members: &[String]) -> bool {
     let Some(lines) = st.sketch(sketch).and_then(|ss| member_lines(ss, members).ok()) else { return false };
     let [(_, a, b), (_, c, d), ..] = lines.as_slice() else { return false };
-    let (p, q) = solidcraft_geom::mesh_distance::closest_on_segments(*a, *b, *c, *d);
+    let (p, q) = orbe_geom::mesh_distance::closest_on_segments(*a, *b, *c, *d);
     p.dist(q) <= frame_corners::CORNER_TOL
         && matches!(ending_and_through(&lines, (p + q) * 0.5), (ending, through) if ending.is_empty() && through.len() == lines.len())
 }
@@ -2809,7 +2809,7 @@ fn planar_line(ss: &SolvedSketch, ci: usize) -> Option<(Vec3, Vec3)> {
 
 /// Exact straight stock only: defining line points or one retained analytic line.
 /// A display polyline never turns a spline into straight member stock.
-fn wire_line(w: &solidcraft_sketch::Wire) -> Result<Option<(Vec3, Vec3)>> {
+fn wire_line(w: &orbe_sketch::Wire) -> Result<Option<(Vec3, Vec3)>> {
     paths::wire_line(w).map(|line| line.map(|p| (p.a, p.b)))
 }
 
@@ -2828,7 +2828,7 @@ fn profile_regions(vals: &BTreeMap<String, Value>, st: &ModelState, profile: &Me
                 ProfileSel::All => material(ss)?,
                 sel => select_profiles(ss, sel)?,
             };
-            (solidcraft_sketch::merge_regions(&picked), ss.name.clone(), Vec2::ZERO)
+            (orbe_sketch::merge_regions(&picked), ss.name.clone(), Vec2::ZERO)
         }
     };
     match regions.len() {
@@ -2843,8 +2843,8 @@ fn profile_regions(vals: &BTreeMap<String, Value>, st: &ModelState, profile: &Me
 /// their counters filled in), each profile inside an even number of other profiles' outlines,
 /// so nested loops alternate between material and hole.
 fn material(ss: &SolvedSketch) -> Result<Vec<Region2>> {
-    let drawn = solidcraft_sketch::find_drawn_profiles(&ss.sketch);
-    let ps = solidcraft_sketch::without_text_counters(&ss.sketch, if drawn.is_empty() { ss.profiles.clone() } else { drawn });
+    let drawn = orbe_sketch::find_drawn_profiles(&ss.sketch);
+    let ps = orbe_sketch::without_text_counters(&ss.sketch, if drawn.is_empty() { ss.profiles.clone() } else { drawn });
     if ps.is_empty() {
         return Err(crate::eval::no_closed_profiles(ss));
     }
@@ -2944,12 +2944,12 @@ fn round_record(
     profile: &MemberProfile,
     at: Vec2,
     turn: f64,
-    path: &[solidcore_record::frame::PieceData],
+    path: &[orbecore_record::frame::PieceData],
     straight_frame: Option<(Plane, f64)>,
 ) -> Result<Option<crate::frame_cope::RoundMember>> {
     use crate::frame_cope::{Bounds, RoundMember, Terminal};
-    use solidcore_record::frame::Segment;
-    use solidcraft_kernel::services::tube_cope;
+    use orbecore_record::frame::Segment;
+    use orbe_kernel::services::tube_cope;
     let MemberProfile::Library { profile } = profile else { return Ok(None) };
     let frame::Profile::RoundTube { diameter, wall } = profile.resolve(|_, e, kind| val(vals, e, kind))? else { return Ok(None) };
     // An off-centre circular profile sweeps about a different centreline at a bend.

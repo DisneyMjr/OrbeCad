@@ -2,8 +2,8 @@
 //! must export, and read back as the same solid.
 
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_kernel::{measure, step_export, step_import};
+use orbe_engine::Session;
+use orbe_kernel::{measure, step_export, step_import};
 
 fn run(s: &mut Session, script: Value) {
     for c in script.as_array().into_iter().flatten() {
@@ -55,7 +55,7 @@ fn a_mirrored_cylinder_exports_its_circles_as_circles() {
         .edges
         .iter()
         .filter_map(|e| match e.curve {
-            solidcore_record::brep::Curve::Circle { radius, .. } => Some(radius),
+            orbecore_record::brep::Curve::Circle { radius, .. } => Some(radius),
             _ => None,
         })
         .collect();

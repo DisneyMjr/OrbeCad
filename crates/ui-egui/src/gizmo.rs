@@ -8,15 +8,15 @@
 //! applies it to the values it had when the drag started: [`ring_order`] says how a turn goes on
 //! top of the angles.
 
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::cell::RefCell;
 
 use egui::{Color32, Pos2, Rect, Sense, Shape, Stroke, vec2};
-use solidcore_record::Vec3;
-use solidcraft_engine::geom::Ring;
+use orbecore_record::Vec3;
+use orbe_engine::geom::Ring;
 
 use crate::viewport::{Proj, projected_polygon};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// A part of the triad.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -648,7 +648,7 @@ mod tests {
         let limit = (0.45 * 2f64.sqrt() * LEN_PX) as f32 + 3.0;
         let mut worst = 0.0f32;
         for dir in crate::viewport::orbit_directions() {
-            let cam = solidcraft_viewport::Camera::default().looking_from(dir);
+            let cam = orbe_viewport::Camera::default().looking_from(dir);
             let proj = Proj { cam, vp: cam.view_proj(4.0 / 3.0, 100.0), rect, bounds: None };
             let l = mm_per_px(&proj, t.center).unwrap() * LEN_PX;
             let sh = shapes(&proj, &t, l).unwrap();

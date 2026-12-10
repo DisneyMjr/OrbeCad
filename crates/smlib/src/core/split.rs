@@ -1,24 +1,24 @@
 //! Split Face and Split Body: the C API's `smlib_split_faces`, `smlib_split_body` and
-//! `smlib_split_body_by_sheet` (the fork's `capi/src/smlib_split.cpp`), each solidcore-ops' own
-//! ([`solidcore_ops::split`]) with its tool as the record surface its description makes
+//! `smlib_split_body_by_sheet` (the fork's `capi/src/smlib_split.cpp`), each orbecore-ops' own
+//! ([`orbecore_ops::split`]) with its tool as the record surface its description makes
 //! ([`ops_tool`]), and the tool surfaces of `capi/src/smlib_ssi.cpp` (`smlib_surface_plane`,
-//! `_cylinder`, `_cone`, `_sphere`, `_torus`, `_nurbs`) as solidcore holds them for the
+//! `_cylinder`, `_cone`, `_sphere`, `_torus`, `_nurbs`) as orbecore holds them for the
 //! surface/surface intersection ([`tool`]).
 
-use solidcore::Result as SolidResult;
-use solidcore::geom::axis2_placement::Axis2Placement;
-use solidcore::geom::extent2d::Extent2d;
-use solidcore::geom::vector2d::Vec2;
-use solidcore::geom::vector3d::{Point3, Vec3};
-use solidcore::kernel::Kernel;
-use solidcore::nurbs::b_spline_curve::p1::KnotType;
-use solidcore::nurbs::b_spline_surface::p1::{BSplineSurface, BSplineSurfaceForm, CanonicalSurfaceData};
-use solidcore::nurbs::math::CPoint;
-use solidcore::surface::cone::p1::Cone;
-use solidcore::surface::plane::p1::Plane;
-use solidcore::surface::sphere::{Sphere, SphereOptions};
-use solidcore::surface::surface::Surface;
-use solidcore::surface::torus::{Torus, TorusOptions};
+use orbecore::Result as SolidResult;
+use orbecore::geom::axis2_placement::Axis2Placement;
+use orbecore::geom::extent2d::Extent2d;
+use orbecore::geom::vector2d::Vec2;
+use orbecore::geom::vector3d::{Point3, Vec3};
+use orbecore::kernel::Kernel;
+use orbecore::nurbs::b_spline_curve::p1::KnotType;
+use orbecore::nurbs::b_spline_surface::p1::{BSplineSurface, BSplineSurfaceForm, CanonicalSurfaceData};
+use orbecore::nurbs::math::CPoint;
+use orbecore::surface::cone::p1::Cone;
+use orbecore::surface::plane::p1::Plane;
+use orbecore::surface::sphere::{Sphere, SphereOptions};
+use orbecore::surface::surface::Surface;
+use orbecore::surface::torus::{Torus, TorusOptions};
 
 use super::Body;
 use super::call::ops_as;
@@ -29,10 +29,10 @@ use crate::{Error, Result};
 pub(crate) const MAX_FACES: usize = 100_000;
 pub(crate) const MAX_TOOLS: usize = 4096;
 
-/// The capi's statuses as SolidCraft errors: an operation's own result.
+/// The capi's statuses as OrbeCad errors: an operation's own result.
 type Out<T> = std::result::Result<T, Error>;
 
-/// A tool surface as solidcore holds it, for the surface/surface intersection ([`super::ssi`]):
+/// A tool surface as orbecore holds it, for the surface/surface intersection ([`super::ssi`]):
 /// the surface over its natural UV domain (`smlib_surface`'s `s` and `domain`).
 pub(crate) struct Tool {
     pub(super) surface: Surface,
@@ -154,18 +154,18 @@ pub(super) fn tool(k: &Kernel, spec: &Spec) -> SolidResult<Out<Tool>> {
     Ok(Ok(Tool { surface, domain }))
 }
 
-/// `spec` as solidcore-ops' split tool: the record surface its numbers describe and the box of
+/// `spec` as orbecore-ops' split tool: the record surface its numbers describe and the box of
 /// its parameters (radians for angles), which the kernel's `from_parameters` makes into the
 /// surface `smlib_ssi.cpp`'s constructors make ([`tool`]); a revolution's frame made unit and
 /// square from the given axes. [`Error::Argument`] for axes that make no frame. A cone's box is its whole turn; a
 /// NURBS net's is its knot range, rows of `nv` points, weighted as homogeneous points.
-fn ops_tool(spec: &Spec) -> Result<solidcore_ops::split::Tool> {
-    use solidcore_record::brep::{Frame, Surface as R};
+fn ops_tool(spec: &Spec) -> Result<orbecore_ops::split::Tool> {
+    use orbecore_record::brep::{Frame, Surface as R};
     // a revolution's frame as the record holds it: unit, square axes, the x axis along the
     // given one and the y axis turned square to it in their plane, as the kernel's
     // constructors took the given axes
     let frame = |origin: [f64; 3], x: [f64; 3], y: [f64; 3]| -> Result<Frame> {
-        let [x_axis, y_axis] = solidcore_ops::affine::orthonormal_axes(x, y).map_err(|_| Error::Argument)?;
+        let [x_axis, y_axis] = orbecore_ops::affine::orthonormal_axes(x, y).map_err(|_| Error::Argument)?;
         Ok(Frame { origin, x_axis, y_axis })
     };
     let rad = |d: [f64; 2]| [d[0].to_radians(), d[1].to_radians()];
@@ -211,16 +211,16 @@ fn ops_tool(spec: &Spec) -> Result<solidcore_ops::split::Tool> {
             (surface, domain)
         }
     };
-    Ok(solidcore_ops::split::Tool { surface, domain })
+    Ok(orbecore_ops::split::Tool { surface, domain })
 }
 
-/// solidcore-ops' refusal of a split as the capi's: a tool that ends inside a face as
-/// [`Error::ToolStopsShort`], the rest as solidcore-ops' blends and stitches are worded
+/// orbecore-ops' refusal of a split as the capi's: a tool that ends inside a face as
+/// [`Error::ToolStopsShort`], the rest as orbecore-ops' blends and stitches are worded
 /// ([`super::blend::refused`]).
-fn split_error(call: &'static str, e: solidcore_ops::Error, detail: Option<String>) -> Error {
+fn split_error(call: &'static str, e: orbecore_ops::Error, detail: Option<String>) -> Error {
     match e {
-        solidcore_ops::Error::ToolStopsShort => Error::ToolStopsShort,
-        solidcore_ops::Error::NotSolid => Error::NotSolid,
+        orbecore_ops::Error::ToolStopsShort => Error::ToolStopsShort,
+        orbecore_ops::Error::NotSolid => Error::NotSolid,
         e => super::blend::refused(call, e, detail),
     }
 }
@@ -228,7 +228,7 @@ fn split_error(call: &'static str, e: solidcore_ops::Error, detail: Option<Strin
 /// `smlib_split_faces`: a copy of `body` with faces `faces` (indices in its face order, distinct)
 /// cut where each tool meets them, the tools in turn, each cutting the pieces the earlier ones
 /// left; and for each face how many faces it became besides itself
-/// ([`solidcore_ops::split::split_faces`]). `None` when no face is split (`SMLIB_ERR_NO_CUT`), and
+/// ([`orbecore_ops::split::split_faces`]). `None` when no face is split (`SMLIB_ERR_NO_CUT`), and
 /// [`Error::ToolStopsShort`] when none is but a tool ran into a face and ended inside it.
 pub(crate) fn split_faces(body: &Body, faces: &[usize], tools: &[&Spec]) -> Result<Option<(Body, Vec<usize>)>> {
     if faces.is_empty() || faces.len() > MAX_FACES || tools.is_empty() || tools.len() > MAX_TOOLS {
@@ -239,12 +239,12 @@ pub(crate) fn split_faces(body: &Body, faces: &[usize], tools: &[&Spec]) -> Resu
     }
     let order = body.own_order();
     let tools = tools.iter().map(|t| ops_tool(t)).collect::<Result<Vec<_>>>()?;
-    ops_as("smlib_split_faces", &[("brep", body)], split_error, || solidcore_ops::split::split_faces(body, &order, faces, &tools))
+    ops_as("smlib_split_faces", &[("brep", body)], split_error, || orbecore_ops::split::split_faces(body, &order, faces, &tools))
 }
 
 /// `smlib_split_body`: the manifold solid `body` cut in two by the tool: the part behind the
 /// surface (its normal points away) and the part in front; a tool that closes on itself cuts it
-/// into the part inside and the part outside ([`solidcore_ops::split::split_body`]). A side left
+/// into the part inside and the part outside ([`orbecore_ops::split::split_body`]). A side left
 /// empty is `None` (`SMLIB_ERR_NO_CUT`), and so is a tool that ends inside the body; a body that
 /// is no manifold solid is [`Error::NotSolid`].
 pub(crate) fn split_body(body: &Body, spec: &Spec) -> Result<Option<(Body, Body)>> {
@@ -252,12 +252,12 @@ pub(crate) fn split_body(body: &Body, spec: &Spec) -> Result<Option<(Body, Body)
         return Err(Error::Internal("smlib_split_body: the body was left unfinished by an earlier panic".to_owned()));
     }
     let tool = ops_tool(spec)?;
-    ops_as("smlib_split_body", &[("brep", body)], split_error, || solidcore_ops::split::split_body(body, &tool))
+    ops_as("smlib_split_body", &[("brep", body)], split_error, || orbecore_ops::split::split_body(body, &tool))
 }
 
 /// `smlib_split_body_by_sheet`: the manifold solid `body` cut in two by `sheet` as it is, its
 /// surfaces turned to agree with face `face`'s (its face order), for the back all turned over
-/// ([`solidcore_ops::split::split_body_by_sheet`]). A sheet that does not divide the body is
+/// ([`orbecore_ops::split::split_body_by_sheet`]). A sheet that does not divide the body is
 /// `None` (`SMLIB_ERR_NO_CUT`). A `sheet` that is no sheet, or a `face` out of range, is
 /// [`Error::Argument`].
 pub(crate) fn split_body_by_sheet(body: &Body, sheet: &Body, face: usize) -> Result<Option<(Body, Body)>> {
@@ -269,6 +269,6 @@ pub(crate) fn split_body_by_sheet(body: &Body, sheet: &Body, face: usize) -> Res
     }
     let order = sheet.own_order();
     ops_as("smlib_split_body_by_sheet", &[("brep", body), ("sheet", sheet)], split_error, || {
-        solidcore_ops::split::split_body_by_sheet(body, sheet, &order, face)
+        orbecore_ops::split::split_body_by_sheet(body, sheet, &order, face)
     })
 }

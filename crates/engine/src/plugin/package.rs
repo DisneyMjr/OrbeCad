@@ -9,7 +9,7 @@ fn io(e: impl std::fmt::Display) -> EngineError {
     invalid(e.to_string())
 }
 fn check(path: &Path) -> Result<()> {
-    solidcraft_io::vfs::check(&path.to_string_lossy()).map_err(|e| HostError::PermissionDenied { permission: e.to_string() }.into())
+    orbe_io::vfs::check(&path.to_string_lossy()).map_err(|e| HostError::PermissionDenied { permission: e.to_string() }.into())
 }
 fn requested(manifest: &Manifest) -> Grants {
     manifest.runtime.as_ref().map_or_else(Grants::default, |rt| Grants {
@@ -83,7 +83,7 @@ pub fn store_grants(s: &mut Session, package: &install::Unpacked, mut grants: Gr
 
 /// Deleting a whole folder must not bypass a caller's hidden-path restrictions.
 pub(super) fn check_remove_tree(root: &Path) -> Result<()> {
-    if solidcraft_io::vfs::current_scope().is_none() {
+    if orbe_io::vfs::current_scope().is_none() {
         return Ok(());
     }
     let mut pending = vec![root.to_path_buf()];
@@ -122,7 +122,7 @@ pub fn remove(s: &mut Session, id: &str, remove_user_data: bool) -> Result<Remov
     let settings = if remove_user_data {
         let settings = s.plugin_state.user_settings_dir().ok_or_else(|| invalid("no user settings folder is available"))?;
         let record = settings.join("plugin-user-data").join(format!("{id}.json"));
-        solidcraft_io::vfs::check_new(&record.to_string_lossy()).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
+        orbe_io::vfs::check_new(&record.to_string_lossy()).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
         Some(settings)
     } else {
         None

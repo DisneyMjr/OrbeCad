@@ -1,7 +1,7 @@
 //! Stateless camera commands shared by the view navigators and programmatic callers.
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
-use solidcraft_viewport::{Camera, StandardView};
+use orbe_geom::prelude::*;
+use orbe_viewport::{Camera, StandardView};
 
 use super::CommandSpec;
 use crate::params::{bad, num, req_vec2, req_vec3, vec3};
@@ -296,7 +296,7 @@ fn turn_to(s: &mut Session, p: &Value, cmd: &str) -> Result<Value> {
     camera_reply(cmd, cam)
 }
 
-fn normal_target(s: &Session) -> Option<(solidcore_record::Vec3, solidcore_record::Vec3)> {
+fn normal_target(s: &Session) -> Option<(orbecore_record::Vec3, orbecore_record::Vec3)> {
     let state = s.world_state().ok()?;
     s.selection.iter().find_map(|selection| match selection {
         Sel::Face { body, index, point } if point.is_finite() => {
@@ -312,7 +312,7 @@ fn normal_target(s: &Session) -> Option<(solidcore_record::Vec3, solidcore_recor
             let plane = if crate::origins::datum(name).is_some() {
                 feature().or_else(|| s.origin_plane(name))
             } else {
-                solidcore_record::Plane::named(name).or_else(feature)
+                orbecore_record::Plane::named(name).or_else(feature)
             };
             plane.map(|plane| (plane.origin, plane.normal()))
         }
@@ -680,7 +680,7 @@ fn navigate(_s: &mut Session, p: &Value) -> Result<Value> {
         // four clicks one way go all the way round, over the top too (#15633). The arrow keys'
         // steps stand the view upright about the world's up axis.
         let quarter = p.get("degrees").is_none();
-        let turn = |toward: solidcore_record::Vec3, about: solidcore_record::Vec3| {
+        let turn = |toward: orbecore_record::Vec3, about: orbecore_record::Vec3| {
             if quarter {
                 let mut to = cam;
                 to.rotate_in_view(about * FRAC_PI_2);
@@ -690,7 +690,7 @@ fn navigate(_s: &mut Session, p: &Value) -> Result<Value> {
             }
         };
         // Screen axes for `rotate_in_view`: a turn about up moves the view toward the right.
-        let (x, y) = (solidcore_record::Vec3::X, solidcore_record::Vec3::Y);
+        let (x, y) = (orbecore_record::Vec3::X, orbecore_record::Vec3::Y);
         match p.get("action").and_then(Value::as_str) {
             Some("left") => cam = turn(-r, -y),
             Some("right") => cam = turn(r, y),
@@ -698,7 +698,7 @@ fn navigate(_s: &mut Session, p: &Value) -> Result<Value> {
             Some("down") => cam = turn(-u, x),
             Some("clockwise") => cam.roll = (cam.roll + FRAC_PI_2).rem_euclid(std::f64::consts::TAU),
             Some("counterclockwise") => cam.roll = (cam.roll - FRAC_PI_2).rem_euclid(std::f64::consts::TAU),
-            Some("turn_around") => cam.rotate_in_view(solidcore_record::Vec3::new(0.0, std::f64::consts::PI, 0.0)),
+            Some("turn_around") => cam.rotate_in_view(orbecore_record::Vec3::new(0.0, std::f64::consts::PI, 0.0)),
             Some("home") => {
                 cam.set_view(StandardView::Iso);
                 fit = true;
@@ -732,7 +732,7 @@ fn continuous(mut cam: Camera, p: &Value) -> Result<Value> {
             }
             let orbit = |cam: &mut Camera| {
                 if free_orbit {
-                    cam.rotate_in_view(solidcore_record::Vec3::new(-delta.y * 0.008, -delta.x * 0.008, 0.0));
+                    cam.rotate_in_view(orbecore_record::Vec3::new(-delta.y * 0.008, -delta.x * 0.008, 0.0));
                 } else {
                     cam.orbit(delta.x, delta.y);
                 }
@@ -765,8 +765,8 @@ fn continuous(mut cam: Camera, p: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_record::Vec3;
-    use solidcraft_viewport::UpAxis;
+    use orbecore_record::Vec3;
+    use orbe_viewport::UpAxis;
 
     #[test]
     fn view_bar_commands_validate_json_without_editing_design_or_history() {

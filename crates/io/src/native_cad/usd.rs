@@ -2,16 +2,16 @@
 //!
 //! Export ([`super::export`]): the design is written straight into cadmpeg's neutral model
 //! ([`super::cadir_out::design_for`]: components, placements, bodies with their exact B-rep and the
-//! mesh SolidCraft draws them with, and their looks), and cadmpeg's USD writer writes the model:
+//! mesh OrbeCad draws them with, and their looks), and cadmpeg's USD writer writes the model:
 //! each component an `Xform` prim named after its occurrence, holding its bodies, each named after
-//! it, as the exact B-rep (a `BrepArray` prim) and SolidCraft's `Mesh` of it; a part placed more
+//! it, as the exact B-rep (a `BrepArray` prim) and OrbeCad's `Mesh` of it; a part placed more
 //! than once written once under the abstract `Prototypes` prim and referenced at each placement
 //! (a part of one body placed so has its body's prim named after the part, as cadmpeg 0.6.12
 //! names it). A mesh body, a body whose exact shape cadmpeg's model cannot hold yet, and every
 //! body of a meshes-only export (`exact_brep: false`) have their `Mesh` alone, no `BrepArray`;
 //! and looks as `UsdPreviewSurface` materials with their colour, opacity, metallic, roughness and
 //! index of refraction, a face with a look of its own bound through a `GeomSubset`. The layer is
-//! in metres with Z up and says so. SolidCraft's colours are sRGB, and USD's are linear, so the
+//! in metres with Z up and says so. OrbeCad's colours are sRGB, and USD's are linear, so the
 //! colours are converted on the way.
 //!
 //! Import: cadmpeg reads the layer (text, binary, or the root layer of a package) and composes it
@@ -33,9 +33,9 @@ use cadmpeg_ir::document::CadIr;
 use cadmpeg_ir::products::{Occurrence, OccurrenceParent, ProductDefinition, PrototypeReference};
 use cadmpeg_ir::tessellation::Tessellation;
 use cadmpeg_ir::topology::Color;
-use solidcore_record::Vec3;
-use solidcraft_doc::MeshData;
-use solidcraft_doc::appearance::Look;
+use orbecore_record::Vec3;
+use orbe_doc::MeshData;
+use orbe_doc::appearance::Look;
 
 use super::convert::decode_at;
 use crate::{GltfImport, MeshFeature, MeshPlan, PlanPlace};
@@ -75,10 +75,10 @@ pub(super) fn target(file: &str) -> Option<&'static str> {
     }
 }
 
-/// USD's colours are linear; SolidCraft's are sRGB. For a file read into records.
+/// USD's colours are linear; OrbeCad's are sRGB. For a file read into records.
 pub(super) fn colours_to_srgb(ir: &mut CadIr) {
     let srgb = |c: Color| {
-        let f = |v: f32| solidcraft_color::srgb::encode(f64::from(v).clamp(0.0, 1.0)).clamp(0.0, 1.0) as f32;
+        let f = |v: f32| orbe_color::srgb::encode(f64::from(v).clamp(0.0, 1.0)).clamp(0.0, 1.0) as f32;
         Color::new(f(c.r()), f(c.g()), f(c.b()), c.a()).unwrap_or(c)
     };
     for b in &mut ir.model.bodies {
@@ -132,7 +132,7 @@ pub(super) fn read(bytes: &[u8], file: &str) -> Result<(GltfImport, bool), Strin
         let why = warnings.first().map(|w| format!(" ({w})")).unwrap_or_default();
         return Err(format!("{name}: this OpenUSD file has no meshes that can be imported{why}"));
     }
-    let kind = solidcraft_doc::FeatureKind::MeshImport { file: name.clone(), meshes: r.meshes.clone() };
+    let kind = orbe_doc::FeatureKind::MeshImport { file: name.clone(), meshes: r.meshes.clone() };
     let feature_name = match r.meshes.as_slice() {
         [only] if !only.name.trim().is_empty() => only.name.clone(),
         _ => stem,
@@ -143,7 +143,7 @@ pub(super) fn read(bytes: &[u8], file: &str) -> Result<(GltfImport, bool), Strin
 
 type M4 = [[f64; 4]; 4];
 
-const IDENTITY: M4 = solidcraft_doc::IDENTITY;
+const IDENTITY: M4 = orbe_doc::IDENTITY;
 
 /// Occurrence `o`'s whole placement in its parent (scale included), column-major, when finite.
 fn placement(o: &Occurrence) -> Option<M4> {
@@ -156,7 +156,7 @@ fn placement(o: &Occurrence) -> Option<M4> {
         }
     }
     let s = o.scale.map(|v| v.get());
-    let m = solidcraft_doc::mat_mul(&m, &[[s[0], 0.0, 0.0, 0.0], [0.0, s[1], 0.0, 0.0], [0.0, 0.0, s[2], 0.0], [0.0, 0.0, 0.0, 1.0]]);
+    let m = orbe_doc::mat_mul(&m, &[[s[0], 0.0, 0.0, 0.0], [0.0, s[1], 0.0, 0.0], [0.0, 0.0, s[2], 0.0], [0.0, 0.0, 0.0, 1.0]]);
     m.iter().flatten().all(|v| v.is_finite()).then_some(m)
 }
 
@@ -184,7 +184,7 @@ fn hash_mat(m: &M4, h: &mut impl Hasher) {
 
 /// sRGB bytes of a linear USD colour.
 fn srgb(c: Color) -> [u8; 3] {
-    [c.r(), c.g(), c.b()].map(|v| solidcraft_color::srgb::encode8(f64::from(v)))
+    [c.r(), c.g(), c.b()].map(|v| orbe_color::srgb::encode8(f64::from(v)))
 }
 
 struct Reader<'a> {
@@ -288,7 +288,7 @@ impl<'a> Reader<'a> {
                 && let (Some(metallic), Some(roughness)) = (scalar("metallic").or(Some(0.0)), scalar("roughness").or(Some(0.5)))
                 && (scalar("metallic").is_some() || scalar("roughness").is_some())
             {
-                look.pbr = solidcraft_doc::pbr_appearance::PbrParameters::new(metallic, roughness, 1.5).ok();
+                look.pbr = orbe_doc::pbr_appearance::PbrParameters::new(metallic, roughness, 1.5).ok();
             }
             self.looks.insert(body, look);
         }
@@ -375,7 +375,7 @@ impl<'a> Reader<'a> {
         let kids = self.children.get(o.id.as_str()).cloned().unwrap_or_default();
         let component = bake.is_none() && is_rigid(&local) && depth < MAX_COMPONENT_DEPTH && self.plan.slots.len() < MAX_COMPONENTS;
         if !component {
-            let frame = solidcraft_doc::mat_mul(bake.unwrap_or(&IDENTITY), &local);
+            let frame = orbe_doc::mat_mul(bake.unwrap_or(&IDENTITY), &local);
             if let Some(d) = definition {
                 for b in &d.bodies {
                     self.body_meshes(b.as_str(), &label, parent, &frame);
@@ -473,11 +473,11 @@ impl<'a> Reader<'a> {
                 .iter()
                 .map(|p| {
                     let p = p.get();
-                    solidcraft_doc::apply_point(bake, Vec3::new(p.x, p.y, p.z))
+                    orbe_doc::apply_point(bake, Vec3::new(p.x, p.y, p.z))
                 })
                 .collect();
             let triangles: Vec<[u32; 3]> = triangles.into_iter().map(|t| if flip { [t[0], t[2], t[1]] } else { t }).collect();
-            if let Err(e) = solidcraft_kernel::mesh_body(&positions, &triangles) {
+            if let Err(e) = orbe_kernel::mesh_body(&positions, &triangles) {
                 self.warnings.push(format!("mesh `{name}`: not imported: {e}"));
                 continue;
             }
@@ -494,7 +494,7 @@ impl<'a> Reader<'a> {
                     .iter()
                     .flat_map(|n| {
                         let n = n.get();
-                        let v = solidcraft_doc::apply_vector(bake, Vec3::new(n.x, n.y, n.z));
+                        let v = orbe_doc::apply_vector(bake, Vec3::new(n.x, n.y, n.z));
                         [v.x, v.y, v.z]
                     })
                     .collect()

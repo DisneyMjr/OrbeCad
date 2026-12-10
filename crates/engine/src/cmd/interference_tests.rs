@@ -111,7 +111,7 @@ fn pairs_left_when_the_budget_runs_out_are_listed_not_checked() {
 
 /// Two STL copies of a cube inserted into a design. Returns the names of the two mesh bodies.
 pub(super) fn insert_two_mesh_cubes(s: &mut Session, tag: &str) -> Vec<String> {
-    let dir = std::env::temp_dir().join(format!("solidcraft-mesh-unchecked-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mesh-unchecked-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let stl = dir.join("cube.stl");
@@ -329,8 +329,8 @@ fn a_sliver_shared_by_two_large_envelopes_is_listed_not_cleared() {
 /// in it, whose intersection came back as the whole plate. A real overlap inside the pin passes.
 #[test]
 fn a_shared_part_bigger_than_the_smaller_body_is_not_an_overlap() {
-    use solidcore_record::Vec3;
-    use solidcraft_geom::Aabb3;
+    use orbecore_record::Vec3;
+    use orbe_geom::Aabb3;
     let bounds = |min: [f64; 3], max: [f64; 3]| Aabb3 { min: Vec3::new(min[0], min[1], min[2]), max: Vec3::new(max[0], max[1], max[2]) };
     let plate_box = bounds([0.0, 0.0, 0.0], [200.0, 100.0, 30.0]);
     let pin_box = bounds([96.0, 46.0, 10.0], [104.0, 54.0, 30.0]);
@@ -349,9 +349,9 @@ fn a_shared_part_bigger_than_the_smaller_body_is_not_an_overlap() {
 /// bounding box, and centroid inside their own bounding box).
 #[test]
 fn unchecked_overlap_sanity_accepts_bounded_overlap_and_rejects_corrupted_results() {
-    use solidcore_record::Vec3;
-    use solidcraft_geom::Aabb3;
-    use solidcraft_kernel::MassMeasure;
+    use orbecore_record::Vec3;
+    use orbe_geom::Aabb3;
+    use orbe_kernel::MassMeasure;
 
     let bounds = |min: [f64; 3], max: [f64; 3]| Aabb3 { min: Vec3::new(min[0], min[1], min[2]), max: Vec3::new(max[0], max[1], max[2]) };
     let meas = |volume: f64, area: f64, centroid: [f64; 3], bbox: Aabb3| MassMeasure {
@@ -424,9 +424,9 @@ fn unchecked_overlap_sanity_accepts_bounded_overlap_and_rejects_corrupted_result
 fn result_only_check_refusal_falls_back_when_sane_and_stays_unchecked_otherwise() {
     use std::cell::Cell;
 
-    use solidcore_record::Vec3;
-    use solidcraft_geom::Aabb3;
-    use solidcraft_kernel::{KernelError, MassMeasure};
+    use orbecore_record::Vec3;
+    use orbe_geom::Aabb3;
+    use orbe_kernel::{KernelError, MassMeasure};
 
     let result_only_err = || KernelError::Failed("SMLib boolean: SMLib's check refuses the result: 9 failed tests:\nSmFace::Test #33".into());
     let operand_bad_err =
@@ -623,10 +623,10 @@ fn result_only_check_refusal_falls_back_when_sane_and_stays_unchecked_otherwise(
 fn measure_overlap_stops_when_deadline_expires() {
     use std::cell::Cell;
 
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
 
-    let a = solidcraft_kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
-    let b = solidcraft_kernel::box_solid(Vec3::new(5.0, 0.0, 0.0), Vec3::new(15.0, 10.0, 10.0)).unwrap();
+    let a = orbe_kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
+    let b = orbe_kernel::box_solid(Vec3::new(5.0, 0.0, 0.0), Vec3::new(15.0, 10.0, 10.0)).unwrap();
     let expired = web_time::Instant::now();
     let measure_calls = Cell::new(0usize);
     let got = super::measure_overlap(
@@ -634,7 +634,7 @@ fn measure_overlap_stops_when_deadline_expires() {
         &b,
         |body| {
             measure_calls.set(measure_calls.get() + 1);
-            solidcraft_kernel::measure_mass(body)
+            orbe_kernel::measure_mass(body)
         },
         |_| None,
         |v| v > 0.0,

@@ -3,14 +3,14 @@
 //! round face), and, at sketch points, into the part unless Flip is on.
 
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::doc::FeatureKind;
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_engine::doc::FeatureKind;
+use orbe_engine::geom::prelude::*;
 
 use crate::scenario::Harness;
 
 fn solid_at(h: &Harness, p: Vec3) -> bool {
-    h.app.session.model.state().bodies.iter().any(|b| b.body.classify_point(p).unwrap() == solidcraft_engine::kernel::PointClass::Inside)
+    h.app.session.model.state().bodies.iter().any(|b| b.body.classify_point(p).unwrap() == orbe_engine::kernel::PointClass::Inside)
 }
 
 fn screen(h: &mut Harness, p: Vec3) -> [f64; 2] {
@@ -26,7 +26,7 @@ fn arrow(h: &Harness) -> (Vec3, Vec3) {
 
 fn last_hole_direction(h: &Harness) -> Vec3 {
     match &h.app.session.doc.features.last().unwrap().kind {
-        FeatureKind::Hole { direction, .. } => solidcraft_engine::doc::literal_dir(direction).unwrap(),
+        FeatureKind::Hole { direction, .. } => orbe_engine::doc::literal_dir(direction).unwrap(),
         other => panic!("the last feature is not a hole: {}", other.type_name()),
     }
 }
@@ -111,7 +111,7 @@ fn flip_drills_holes_at_sketch_points_the_other_way() {
             *depth = "5 mm".into();
         }
         d.inputs = vec![crate::selection::SelInput::new("Points", crate::selection::POINTS, true)];
-        d.inputs[0].items = vec![solidcraft_engine::Sel::SketchPoint { id: format!("{sketch}:q") }];
+        d.inputs[0].items = vec![orbe_engine::Sel::SketchPoint { id: format!("{sketch}:q") }];
     }
     h.frames(2);
     // The arrow shows the way the hole goes: down from the top, and up once Flip is on.
@@ -125,7 +125,7 @@ fn flip_drills_holes_at_sketch_points_the_other_way() {
     assert!(h.app.dialog.is_none(), "OK closed the dialog: {:?}", h.app.dialog.as_ref().map(|d| &d.error));
     assert!(!solid_at(&h, Vec3::new(10.0, 10.0, 2.5)), "flipped: the hole comes up from the bottom");
     assert!(solid_at(&h, Vec3::new(10.0, 10.0, 17.5)), "and not down from the top");
-    assert!(!solidcraft_engine::view::sketch_shown(&h.app.session, sketch), "the Hole used its points sketch");
+    assert!(!orbe_engine::view::sketch_shown(&h.app.session, sketch), "the Hole used its points sketch");
     // Edit Feature shows Flip on, and OK keeps it.
     let id = h.app.session.doc.features.last().unwrap().id;
     h.step(&json!({"call": "ui.editFeature", "params": {"feature": id}})).unwrap();
@@ -133,9 +133,9 @@ fn flip_drills_holes_at_sketch_points_the_other_way() {
     let d = h.app.dialog.as_ref().expect("the hole dialog");
     assert_eq!(d.extra.get("flip"), Some(&json!(true)));
     assert_eq!(h.app.session.feature_edit_sketch, Some(sketch), "editing shows its points to pick");
-    assert!(solidcraft_engine::view::sketch_shown(&h.app.session, sketch), "editing shows its points to pick");
+    assert!(orbe_engine::view::sketch_shown(&h.app.session, sketch), "editing shows its points to pick");
     h.step(&json!({"key": "Enter"})).unwrap();
     assert!(!solid_at(&h, Vec3::new(10.0, 10.0, 2.5)) && solid_at(&h, Vec3::new(10.0, 10.0, 17.5)));
     assert_eq!(h.app.session.feature_edit_sketch, None);
-    assert!(!solidcraft_engine::view::sketch_shown(&h.app.session, sketch));
+    assert!(!orbe_engine::view::sketch_shown(&h.app.session, sketch));
 }

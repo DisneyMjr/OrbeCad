@@ -5,9 +5,9 @@
 //! is refused before anything is built.
 
 use serde_json::Value;
-use solidcraft_doc::{BodyName, FeatureKind, NetworkCurve, Operation, Position, SketchId};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::{Construction, Continuity};
+use orbe_doc::{BodyName, FeatureKind, NetworkCurve, Operation, Position, SketchId};
+use orbe_geom::prelude::*;
+use orbe_kernel::{Construction, Continuity};
 
 use super::CommandSpec;
 use super::features::{add_feature, feature_sketch, sketch_id};
@@ -18,11 +18,11 @@ use crate::schema::{TypedContract, output_schema_for};
 use crate::{Result, Session};
 
 /// The stations a boundary carries by default (the patch's resolution along the loop).
-const DEFAULT_SAMPLES: usize = solidcraft_doc::BOUNDARY_SAMPLES;
+const DEFAULT_SAMPLES: usize = orbe_doc::BOUNDARY_SAMPLES;
 const CONTRACT: TypedContract<BoundaryParams> = TypedContract::new();
 /// The most sketch curves one network curve may chain, and points picking one chain of edges
 /// (the kernel's own caps).
-use solidcraft_kernel::{MAX_CHAIN_CURVES as MAX_CHAIN, MAX_EDGE_PICKS as MAX_PICKS};
+use orbe_kernel::{MAX_CHAIN_CURVES as MAX_CHAIN, MAX_EDGE_PICKS as MAX_PICKS};
 
 pub static COMMANDS: &[CommandSpec] = &[CommandSpec::new("surface.boundary", "Boundary Surface", crate::checked!("surface.boundary", boundary)).begins_edit()
     .at("SURFACE", "CREATE")
@@ -56,7 +56,7 @@ fn loop_patch(s: &mut Session, p: &Value) -> Result<Value> {
     // of each is the first of the next, and the last boundary's end is the first one's start.
     let state = s.model.state();
     let sk = state.sketch(sketch).ok_or_else(|| bad(cmd, "the sketch has not been solved"))?;
-    let mut ends: Vec<(solidcore_record::Vec2, solidcore_record::Vec2)> = Vec::with_capacity(curves.len());
+    let mut ends: Vec<(orbecore_record::Vec2, orbecore_record::Vec2)> = Vec::with_capacity(curves.len());
     for id in &curves {
         let ci = sk.sketch.curve_index(id).ok_or_else(|| bad(cmd, format!("no sketch curve `{id}`")))?;
         let pieces = sk.sketch.exact_pieces(ci);
@@ -141,7 +141,7 @@ fn loop_patch(s: &mut Session, p: &Value) -> Result<Value> {
         None | Some(Value::Null) => 0.0,
         Some(v) => v
             .as_f64()
-            .filter(|x| x.is_finite() && (solidcraft_geom::fill::MIN_CROWN..=solidcraft_geom::fill::MAX_CROWN).contains(x))
+            .filter(|x| x.is_finite() && (orbe_geom::fill::MIN_CROWN..=orbe_geom::fill::MAX_CROWN).contains(x))
             .ok_or_else(|| bad(cmd, "`crown` must be a number between -0.9 and 3"))?,
     };
     let samples = match p.get("samples") {

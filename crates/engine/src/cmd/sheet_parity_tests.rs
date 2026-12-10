@@ -39,7 +39,7 @@ fn contains(s: &Session, p: [f64; 3]) -> bool {
         .state()
         .bodies
         .first()
-        .is_some_and(|b| b.body.classify_point(solidcore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == solidcraft_kernel::PointClass::Inside)
+        .is_some_and(|b| b.body.classify_point(orbecore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == orbe_kernel::PointClass::Inside)
 }
 
 /// A w x h base flange on XY.
@@ -165,7 +165,7 @@ fn a_chamfers_edges_picked_as_bends_are_four_45_degree_bends() {
         assert!(at("min", i).abs() < 1e-6 && (at("max", i) - hi).abs() < 1e-6, "{b}");
     }
     // The design keeps the edges picked and reopens to the same sheet.
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(no_errors(&reopened), "{:?}", reopened.model.results);
     assert_eq!(bend_rows(&mut reopened).len(), 4);
     assert!(same_size(flat_size(&mut reopened), (across, 100.0), 1e-6), "{:?}", flat_size(&mut reopened));
@@ -351,7 +351,7 @@ fn a_saved_rule_with_a_bend_radius_of_0_is_refused_as_the_design_rebuilds() {
     let mut saved: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     assert_eq!(saved["sheet"]["rules"][0]["name"], "R");
     saved["sheet"]["rules"][0]["bend_radius"] = json!("0 mm");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
     let errors: Vec<String> = reopened.model.results.iter().filter_map(|r| r.error.clone()).collect();
     assert!(errors.len() == 1 && errors[0].contains(knife), "{errors:?}");
     assert!(reopened.model.state().surface_sheets.is_empty());
@@ -361,9 +361,9 @@ fn a_saved_rule_with_a_bend_radius_of_0_is_refused_as_the_design_rebuilds() {
 }
 
 /// The side the last feature, a fold, keeps put.
-fn fold_stays(s: &Session) -> Option<solidcraft_doc::FoldSide> {
+fn fold_stays(s: &Session) -> Option<orbe_doc::FoldSide> {
     match s.doc.features.last().map(|f| &f.kind) {
-        Some(solidcraft_doc::FeatureKind::SheetFold { stays, .. }) => *stays,
+        Some(orbe_doc::FeatureKind::SheetFold { stays, .. }) => *stays,
         _ => None,
     }
 }
@@ -381,7 +381,7 @@ fn fold_stays(s: &Session) -> Option<solidcraft_doc::FoldSide> {
 ///   42.172567.
 #[test]
 fn a_folds_stays_keeps_that_side_of_its_line_as_drawn_put() {
-    use solidcraft_doc::FoldSide::{Left, Right};
+    use orbe_doc::FoldSide::{Left, Right};
     let (t, r, k) = (2.5, 2.5, 0.44);
     let ba = FRAC_PI_2 * (r + k * t);
     assert!((ba - 5.654867).abs() < 1e-6);

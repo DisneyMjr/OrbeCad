@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use solidcore_record::Vec2;
-use solidcraft_sketch::Sketch;
+use orbecore_record::Vec2;
+use orbe_sketch::Sketch;
 
 use super::TOOL_BUILDS;
 use crate::{Document, FeatureKind, Model, PlaneRef};

@@ -16,7 +16,7 @@ CommandSpec::new("solid.fillet", "Fillet", fillet)
 
 `run` is `fn(&mut Session, &Value) -> Result<Value>`, and `enabled` is
 `fn(&Session) -> Result<(), String>`; the error string is the disabled-button tooltip. The
-`params` string is the one-line documentation shown by `solidcraft-cli commands`, MCP's
+`params` string is the one-line documentation shown by `orbe-cli commands`, MCP's
 `list_commands` and the [command reference](../reference/commands.md).
 
 A command that changes the design is undoable by default: the session snapshots the document
@@ -42,7 +42,7 @@ file pickers or permission dialogs. The commands expose input and output schemas
 | `plugin.grants` | `{}` | `{grants: [{id, status, package_hash, command_groups, folders, memory_mib?, input_folder?}]}` |
 | `plugin.revoke` | `{id}` | `{id, revoked}` |
 
-`plugin.install` reads one bounded zip through `solidcraft_io::safe_zip` and publishes it through
+`plugin.install` reads one bounded zip through `orbe_io::safe_zip` and publishes it through
 the existing hidden-folder-and-rename pipeline. `dry_run: true` checks and describes the package,
 including supplied approvals, without changing files or grants. `entry_points` contains the declared
 `craft_plugin::Entry` objects with names, effects, input schemas and slots; `entries` contains

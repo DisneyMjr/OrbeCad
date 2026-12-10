@@ -91,7 +91,7 @@ impl Field {
 
     fn with(text: &str, on: bool) -> Self {
         let ctx = egui::Context::default();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         crate::params_dialog::publish(&mut app, &ctx);
         let id = egui::Id::unique("value_step_test_field");
         let mut f = Self { on, ctx, app, text: text.into(), id, changed: false, rect: egui::Rect::NOTHING, scroll: egui::Id::NULL };
@@ -232,13 +232,13 @@ fn edge_flange(on: bool) -> Harness {
     h.app.run("sketch.rectangle.two_point", json!({"p0": [0, 0], "p1": [100, 60]})).unwrap();
     h.app.run("sketch.finish", json!({})).unwrap();
     let sk = h.app.session.doc.features[0].id;
-    h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch: sk, index: 0 }];
+    h.app.session.selection = vec![orbe_engine::Sel::Profile { sketch: sk, index: 0 }];
     h.app.start("sheet.flange");
     let d = h.app.dialog.take().unwrap();
     for (id, p) in crate::dialogs::apply_commands(&h.app, &d).unwrap() {
         h.app.run(&id, p).unwrap();
     }
-    let edge = crate::dialogs::edge_sel(&h.app.session, solidcore_record::Vec3::new(50.0, 0.0, 2.5)).unwrap();
+    let edge = crate::dialogs::edge_sel(&h.app.session, orbecore_record::Vec3::new(50.0, 0.0, 2.5)).unwrap();
     h.app.session.selection = vec![edge];
     h.step(&json!({"start": "sheet.flange"})).unwrap();
     h.frames(6);
@@ -299,7 +299,7 @@ fn flange_height_and_bend_radius_step_with_arrows_and_wheel() {
     h.step(&json!({"widget": "OK"})).unwrap();
     h.frames(2);
     let f = h.app.session.doc.features.last().unwrap();
-    let solidcraft_engine::doc::FeatureKind::SheetFlange { height, radius, .. } = &f.kind else { panic!("flange feature: {:?}", f.kind) };
+    let orbe_engine::doc::FeatureKind::SheetFlange { height, radius, .. } = &f.kind else { panic!("flange feature: {:?}", f.kind) };
     assert_eq!((height.as_str(), radius.as_deref()), ("17 mm", Some("3 mm")));
 }
 

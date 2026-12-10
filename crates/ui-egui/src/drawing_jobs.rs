@@ -4,7 +4,7 @@
 //! when nothing it was asked from has changed (`drawing_scene::finish`). The drawing page calls
 //! [`tick`] each frame.
 
-use solidcraft_engine::drawing_scene::{self, Done};
+use orbe_engine::drawing_scene::{self, Done};
 
 use crate::SolveApp;
 
@@ -24,7 +24,7 @@ fn log_view(view: u64, worked: std::time::Duration, total: std::time::Duration) 
     let waited = total.saturating_sub(worked);
     log::info!(
         "drawing view {}: worked out in {:.3} s, waited {:.3} s for the window, {:.3} s in all",
-        solidcraft_engine::doc::ids::encode(view),
+        orbe_engine::doc::ids::encode(view),
         worked.as_secs_f64(),
         waited.as_secs_f64(),
         total.as_secs_f64()
@@ -81,10 +81,10 @@ mod tests {
     use std::sync::Arc;
 
     use serde_json::json;
-    use solidcraft_engine::doc::drawing::view::{View, ViewKind, ViewPlace};
-    use solidcraft_engine::doc::drawing_view::{ViewDirection, ViewOverrides};
-    use solidcraft_engine::drawing_scene;
-    use solidcraft_engine::geom::drawing_view::NamedView;
+    use orbe_engine::doc::drawing::view::{View, ViewKind, ViewPlace};
+    use orbe_engine::doc::drawing_view::{ViewDirection, ViewOverrides};
+    use orbe_engine::drawing_scene;
+    use orbe_engine::geom::drawing_view::NamedView;
 
     /// Ticked until nothing is being drawn, the window ends at the sheet built at once, byte for
     /// byte, its dimension read too, with the design and its undo steps as they were.
@@ -94,7 +94,7 @@ mod tests {
         h.app.run("solid.box", json!({"length": 100, "width": 80, "height": 20, "body_name": "Plate"})).unwrap();
         h.app.run("drawing.create", json!({})).unwrap();
         let mut d = (**h.app.session.drawing("test").unwrap()).clone();
-        let mut ids = solidcraft_engine::doc::ids::IdSource::seeded(4892);
+        let mut ids = orbe_engine::doc::ids::IdSource::seeded(4892);
         let (sheet, source) = (d.sheets[0].id, d.sources[0].id);
         let mut front = 0;
         for (at, view) in [([120.0, 150.0], NamedView::Front), ([280.0, 150.0], NamedView::Right)] {
@@ -116,7 +116,7 @@ mod tests {
         }
         h.app.session.doc_mut().put_drawing(Arc::new(d));
         // The plate's top front edge, read once no view is waiting.
-        let view = solidcraft_engine::doc::ids::encode(front);
+        let view = orbe_engine::doc::ids::encode(front);
         h.app.run("drawing.dimension.add", json!({"view": view, "kind": {"length": {"edge": [50, 0, 20]}}})).unwrap();
         let (doc, undo) = (h.app.session.doc.to_json(), h.app.session.undo.len());
         drawing_scene::extract(&mut h.app.session, sheet).unwrap();

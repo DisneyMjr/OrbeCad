@@ -1,5 +1,5 @@
 use super::*;
-use solidcraft_geom::{Aabb3, Mesh, MeshGeom};
+use orbe_geom::{Aabb3, Mesh, MeshGeom};
 
 fn fixed_request_metadata_bytes() -> u64 {
     request().retained_resource_metadata_bytes()
@@ -811,7 +811,7 @@ fn unqualified_executors_refuse_glass_models_and_caustics_before_acquiring_a_lea
         opacity: 1.0,
         surface: None,
         transmission: Some(
-            crate::transmission::Transmission::new(solidcore_record::Vec3::ZERO, None)
+            crate::transmission::Transmission::new(orbecore_record::Vec3::ZERO, None)
                 .unwrap()
                 .with_model(crate::glass_model::GlassModel { roughness: 0.3, ..Default::default() })
                 .unwrap(),
@@ -1415,8 +1415,8 @@ impl ImageExecutor for FailingBeginExecutor {
 fn failed_begin_releases_captured_scene_and_reservation_before_signalling() {
     let host = ImageHost::cooperative_with(Arc::new(FailingBeginExecutor));
     let mesh = Arc::new(Mesh {
-        positions: vec![solidcore_record::Vec3::ZERO, solidcore_record::Vec3::X, solidcore_record::Vec3::Y],
-        normals: vec![solidcore_record::Vec3::Z; 3],
+        positions: vec![orbecore_record::Vec3::ZERO, orbecore_record::Vec3::X, orbecore_record::Vec3::Y],
+        normals: vec![orbecore_record::Vec3::Z; 3],
         triangles: vec![[0, 1, 2]],
         ..Default::default()
     });
@@ -1769,7 +1769,7 @@ fn celestial_cancelled_capture_retains_only_exact_boxes_and_fixed_header_until_l
 mod prepared_optical_submission {
     use super::*;
     use crate::job::{DielectricBoundary, DielectricOptions, RaytraceOptions};
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
 
     fn host(limit: u64) -> CpuHost {
         ImageHost(Arc::new(Owner {
@@ -1814,7 +1814,7 @@ mod prepared_optical_submission {
             }],
         };
         let mut request = ImageRequest { integrator: Integrator::Raytrace, width: 1, height: 1, ..request() };
-        request.camera.set_view(solidcraft_viewport::StandardView::Top);
+        request.camera.set_view(orbe_viewport::StandardView::Top);
         request.raytrace = Some(RaytraceOptions {
             lights: Some(Vec::new()),
             environment: Some(crate::job::RaytraceEnvironmentOptions { color: [1.0; 3], intensity: 1.0 }),
@@ -2257,7 +2257,7 @@ mod capture_credit {
             texture_input::MapRole,
         };
         use image::ImageEncoder;
-        use solidcraft_viewport::surface::OpaqueSurface;
+        use orbe_viewport::surface::OpaqueSurface;
         let mut bytes = Vec::new();
         image::codecs::png::PngEncoder::new(&mut bytes).write_image(&[128, 64, 32, 255], 1, 1, image::ExtendedColorType::Rgba8).unwrap();
         let map = TextureMap::new(bytes, MapRole::BaseColor).unwrap();
@@ -2277,12 +2277,12 @@ mod capture_credit {
         let maps = Arc::new(RuntimeTextures::new(vec![binding]).unwrap());
         let mesh = Mesh {
             positions: vec![
-                solidcore_record::Vec3::new(-10., -10., 0.),
-                solidcore_record::Vec3::new(10., -10., 0.),
-                solidcore_record::Vec3::new(10., 10., 0.),
-                solidcore_record::Vec3::new(-10., 10., 0.),
+                orbecore_record::Vec3::new(-10., -10., 0.),
+                orbecore_record::Vec3::new(10., -10., 0.),
+                orbecore_record::Vec3::new(10., 10., 0.),
+                orbecore_record::Vec3::new(-10., 10., 0.),
             ],
-            normals: vec![solidcore_record::Vec3::Z; 4],
+            normals: vec![orbecore_record::Vec3::Z; 4],
             triangles: vec![[0, 1, 2], [0, 2, 3]],
             tri_face: vec![0, 0],
             ..Default::default()
@@ -2294,7 +2294,7 @@ mod capture_credit {
                 mesh: Arc::new(mesh),
                 color: [255; 3],
                 opacity: 1.0,
-                surface: Some(OpaqueSurface::new(solidcore_record::Vec3::new(1., 1., 1.), 0., 0.5, 1.).unwrap()),
+                surface: Some(OpaqueSurface::new(orbecore_record::Vec3::new(1., 1., 1.), 0., 0.5, 1.).unwrap()),
                 transmission: None,
                 faces: Vec::new(),
             }],
@@ -2303,7 +2303,7 @@ mod capture_credit {
         image.width = 2;
         image.height = 2;
         image.camera.distance = 4.;
-        image.camera.set_view(solidcraft_viewport::StandardView::Top);
+        image.camera.set_view(orbe_viewport::StandardView::Top);
         image.integrator = Integrator::Raytrace;
         image.textures = Some(maps);
         image.raytrace = Some(RaytraceOptions {
@@ -2574,7 +2574,7 @@ fn actual_cpu_texture_worker_releases_sources_after_completion_or_cancel_while_s
         );
         let weak = Arc::downgrade(&resources);
         let mesh = Mesh {
-            positions: vec![solidcore_record::Vec3::ZERO, solidcore_record::Vec3::X, solidcore_record::Vec3::Y],
+            positions: vec![orbecore_record::Vec3::ZERO, orbecore_record::Vec3::X, orbecore_record::Vec3::Y],
             triangles: vec![[0, 1, 2]],
             ..Default::default()
         };

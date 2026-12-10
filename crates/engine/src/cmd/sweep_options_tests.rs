@@ -30,8 +30,8 @@ fn setup() -> Session {
     s
 }
 
-fn measure(s: &Session, body: &str) -> solidcraft_kernel::BodyMeasure {
-    solidcraft_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap()
+fn measure(s: &Session, body: &str) -> orbe_kernel::BodyMeasure {
+    orbe_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap()
 }
 
 fn sweep(s: &mut Session, sketch: &str, body: &str, extra: Value) -> Result<Value, String> {
@@ -70,7 +70,7 @@ fn scaled_sweep_is_a_frustum() {
     let a = measure(&s, "Cone").area;
     assert!((a - lateral).abs() < 2e-3 * lateral, "sheet {a} vs {lateral}");
     // The options are saved with the feature and evaluate the same when reopened.
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let reopened = Session::new(doc);
     let again = measure(&reopened, "Frustum");
     assert!((again.volume - m.volume).abs() < 1e-9 * volume);
@@ -91,7 +91,7 @@ fn sweep_path_across_sketches() {
     sweep(&mut s, "C", "Across", json!({"path": [{"sketch": "S2", "curve": "seg2"}, "up"]})).unwrap();
     let m = measure(&s, "Across");
     assert!((m.volume - volume).abs() < 2e-3 * volume, "volume {} vs {volume}", m.volume);
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let reopened = Session::new(doc);
     let again = measure(&reopened, "Across");
     assert!((again.volume - volume).abs() < 2e-3 * volume, "volume {} vs {volume}", again.volume);
@@ -113,7 +113,7 @@ fn twisted_sweep_faces_follow_the_profile_curves() {
     // The end cap turns with the twist: at 90 deg a square's corners are back where they were,
     // at 45 deg its top reaches out to the corner radius along the axes.
     let reach = |s: &Session| {
-        let mesh = s.world_state().unwrap().body("Twisted").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+        let mesh = s.world_state().unwrap().body("Twisted").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(0.01)).unwrap();
         mesh.positions.iter().filter(|p| (p.z - 40.0).abs() < 1e-6).map(|p| p.x).fold(f64::MIN, f64::max)
     };
     assert!((reach(&s) - 5.0).abs() < 1e-3, "{}", reach(&s));
@@ -207,9 +207,9 @@ fn a_sweep_from_a_body_face_sweeps_the_face() {
     assert!((m.bbox.min.x + 5.0).abs() < 1e-6 && (m.bbox.max.x - 5.0).abs() < 1e-6, "{:?}", m.bbox);
     // The face's sketch is in the timeline, and the sweep names it as its profile.
     let kind = s.doc.features.last().unwrap().kind.clone();
-    let solidcraft_doc::FeatureKind::Sweep { sketch, .. } = kind else { panic!("the last feature is not a sweep") };
+    let orbe_doc::FeatureKind::Sweep { sketch, .. } = kind else { panic!("the last feature is not a sweep") };
     assert!(
-        s.doc.feature(sketch.0).is_some_and(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })),
+        s.doc.feature(sketch.0).is_some_and(|f| matches!(f.kind, orbe_doc::FeatureKind::Sketch { .. })),
         "the face's sketch is in the timeline"
     );
 }
@@ -413,7 +413,7 @@ fn an_older_sweep_along_a_3d_spline_keeps_its_faces_for_what_refers_to_them() {
         .collect();
     let on_plane = json!({"feature": 1, "type": "construction"});
     let saved = json!({
-        "format": "solidcraft/57",
+        "format": "orbe/57",
         "name": "Old",
         "units": "mm",
         "params": [],
@@ -431,7 +431,7 @@ fn an_older_sweep_along_a_3d_spline_keeps_its_faces_for_what_refers_to_them() {
                 "faces": [[-9.29397203630335, -26.191947234484033, 8.372395833333334]], "param_names": ["d2"]}
         ]
     });
-    let mut s = Session::new(solidcraft_doc::format::read(&saved.to_string()).unwrap());
+    let mut s = Session::new(orbe_doc::format::read(&saved.to_string()).unwrap());
     let check = |s: &Session| {
         let errors: Vec<(&str, &str)> = s.model.results.iter().filter_map(|r| Some((r.name.as_str(), r.error.as_deref()?))).collect();
         assert!(errors.is_empty(), "{errors:?}");
@@ -442,7 +442,7 @@ fn an_older_sweep_along_a_3d_spline_keeps_its_faces_for_what_refers_to_them() {
         assert!(strip < measure(s, "Body1").area / 100.0, "offset {strip}");
     };
     check(&s);
-    check(&Session::new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap()));
+    check(&Session::new(orbe_doc::format::read(&s.doc.to_json()).unwrap()));
     // A new sweep along the spline follows it: one face.
     run(&mut s, "surface.sweep", json!({"sketch": "Sketch2", "curves": ["l1"], "path_sketch": "Sketch1", "path": ["w1"], "body_name": "New"}));
     assert_eq!(s.model.state().body("New").unwrap().body.face_count(), 1);

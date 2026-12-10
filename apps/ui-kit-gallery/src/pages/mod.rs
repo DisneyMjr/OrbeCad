@@ -1,5 +1,5 @@
 //! The gallery's pages, one per component (or per family of calls drawn the same way), grouped as
-//! the sidebar lists them. Every name in a page's `items` is a public item of `solidcraft-ui-kit`
+//! the sidebar lists them. Every name in a page's `items` is a public item of `orbe-ui-kit`
 //! (`gallery_tests` checks it against the kit's sources).
 
 mod buttons;

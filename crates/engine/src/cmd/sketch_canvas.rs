@@ -1,10 +1,10 @@
 //! Canvases (reference images on planes) and decals (images on planar faces).
 
 use serde_json::{Value, json};
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_doc::PlaneRef;
-use solidcraft_doc::canvas::{Canvas, CanvasAnchor, MAX_CANVAS_BYTES, image_info};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_doc::PlaneRef;
+use orbe_doc::canvas::{Canvas, CanvasAnchor, MAX_CANVAS_BYTES, image_info};
+use orbe_geom::prelude::*;
 
 use super::CommandSpec;
 use crate::params::{bad, bool_, num, str_, vec2};
@@ -76,9 +76,9 @@ fn image_bytes(p: &Value, cmd: &str) -> Result<Vec<u8>> {
         return Err(bad(cmd, "`data` is not taken: give the image file as `path`"));
     }
     let path = str_(p, "path").filter(|x| !x.trim().is_empty() && x.len() < 4096).ok_or_else(|| bad(cmd, "give the image file as `path`"))?;
-    let b = solidcraft_io::vfs::read(path, MAX_CANVAS_BYTES).map_err(|e| {
+    let b = orbe_io::vfs::read(path, MAX_CANVAS_BYTES).map_err(|e| {
         if e.kind() == std::io::ErrorKind::InvalidData && e.to_string() == "file too large" {
-            EngineError::Other(format!("{path}: {}", too_large(solidcraft_io::vfs::len(path).ok())))
+            EngineError::Other(format!("{path}: {}", too_large(orbe_io::vfs::len(path).ok())))
         } else {
             EngineError::Other(format!("{path}: {e}"))
         }
@@ -474,7 +474,7 @@ fn frame_canvas(s: &mut Session, i: usize, name: Option<&str>, cmd: &str) -> Res
     let corners = (|| {
         let sk = super::sketch_store::read(&s.doc, sketch).ok()?;
         let line = |id: &str| match sk.curves.iter().find(|c| c.id == id).map(|c| &c.kind) {
-            Some(solidcraft_sketch::CurveKind::Line { a, b }) => Some((*a, *b)),
+            Some(orbe_sketch::CurveKind::Line { a, b }) => Some((*a, *b)),
             _ => None,
         };
         let ((b0, b1), (t0, _)) = (line(&side(0)?)?, line(&side(3)?)?);
@@ -508,7 +508,7 @@ fn fill_outline(s: &Session, sketch: u64, [bl, br, tl]: [Vec2; 3]) -> Option<(St
     let mut corners: Vec<(Vec2, usize)> = Vec::new();
     let mut edges: Vec<(usize, usize)> = Vec::new();
     for curve in sk.curves.iter().take(MOST_LINES) {
-        let solidcraft_sketch::CurveKind::Line { a, b } = curve.kind else { continue };
+        let orbe_sketch::CurveKind::Line { a, b } = curve.kind else { continue };
         let (Some(pa), Some(pb)) = (sk.point(a), sk.point(b)) else { continue };
         let mut ends = [0usize; 2];
         for (slot, (point, at)) in ends.iter_mut().zip([(a, pa), (b, pb)]) {
@@ -579,7 +579,7 @@ fn frame_in_sketch(s: &Session, c: &Canvas, sketch: u64, cmd: &str) -> Result<[V
 
 /// [`frame_in_sketch`]'s corners, or `None` when the image does not lie on the sketch's plane.
 fn corners_in_sketch(s: &Session, c: &Canvas, sketch: u64, cmd: &str) -> Result<Option<[Vec2; 3]>> {
-    use solidcraft_kernel::affine;
+    use orbe_kernel::affine;
     let (vals, _) = s.doc.param_values();
     let state = s.model.state();
     let ss = state.sketch(sketch).ok_or_else(|| bad(cmd, "the sketch being edited has not been solved; finish or repair it first"))?;
@@ -587,7 +587,7 @@ fn corners_in_sketch(s: &Session, c: &Canvas, sketch: u64, cmd: &str) -> Result<
     let world = s.doc.canvas_corners(&vals, c, &state).map_err(|e| bad(cmd, e.to_string()))?;
     // …and back into the sketch's component's frame, which its plane is in.
     let m = s.doc.component_transform(s.doc.feature(sketch).map_or(c.component, |f| f.component));
-    let back = if solidcraft_doc::is_identity(&m) {
+    let back = if orbe_doc::is_identity(&m) {
         None
     } else {
         Some(affine::inverse(&m).map_err(|_| bad(cmd, "the sketch's component has no inverse placement"))?)
@@ -610,8 +610,8 @@ fn corners_in_sketch(s: &Session, c: &Canvas, sketch: u64, cmd: &str) -> Result<
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use solidcore_record::Vec3;
-    use solidcraft_geom::PlaneGeom as _;
+    use orbecore_record::Vec3;
+    use orbe_geom::PlaneGeom as _;
 
     use crate::Session;
     use crate::tests::image_file;
@@ -645,7 +645,7 @@ mod tests {
                 assert_eq!(plane.normal(), normal, "{name}: the image faces its named view");
             };
             check(&s);
-            check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+            check(&Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap()));
         }
     }
 
@@ -672,7 +672,7 @@ mod tests {
                     assert_eq!(tl - bl, Vec3::Z * 20.0, "horizontal mirroring never turns the image upside down");
                 };
                 check(&s);
-                let reopened = solidcraft_io::read_design(&solidcraft_io::write_design_container(&s.doc).unwrap()).unwrap();
+                let reopened = orbe_io::read_design(&orbe_io::write_design_container(&s.doc).unwrap()).unwrap();
                 check(&Session::new(reopened));
                 s.execute("edit.undo", &json!({})).unwrap();
                 assert!(s.doc.canvases.is_empty());
@@ -683,13 +683,13 @@ mod tests {
 
     #[test]
     fn saved_and_explicit_canvas_planes_keep_their_orientation() {
-        use solidcraft_doc::PlaneRef;
+        use orbe_doc::PlaneRef;
 
         let mut s = Session::default();
         s.execute("canvas.insert", &json!({"path": png(40, 20), "plane": "XZ", "width": 40})).unwrap();
         // A canvas saved before the fix stores the original XZ plane, with its top along -Z.
         s.doc_mut().canvases[0].plane = PlaneRef::Origin { name: "XZ".into() };
-        let reopened = solidcraft_io::read_design(&solidcraft_io::write_design_container(&s.doc).unwrap()).unwrap();
+        let reopened = orbe_io::read_design(&orbe_io::write_design_container(&s.doc).unwrap()).unwrap();
         let mut s = Session::new(reopened);
         s.execute(
             "canvas.insert",
@@ -768,7 +768,7 @@ mod tests {
         check(&s, 10.0);
         s.execute("edit.redo", &json!({})).unwrap();
         check(&s, 14.0);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()), 14.0);
+        check(&Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap()), 14.0);
         s.execute("timeline.suppress", &json!({"feature": "Block", "suppressed": true})).unwrap();
         let (vals, _) = s.doc.param_values();
         let state = s.model.state();
@@ -782,8 +782,8 @@ mod tests {
 
     #[test]
     fn canvases_on_model_planes_follow_rebuilds_and_reopen() {
-        use solidcore_record::Vec3;
-        use solidcraft_geom::PlaneGeom as _;
+        use orbecore_record::Vec3;
+        use orbe_geom::PlaneGeom as _;
 
         let mut s = Session::default();
         for (command, params) in [
@@ -849,7 +849,7 @@ mod tests {
         check(&s, 5.0);
         s.execute("parameters.change", &json!({"name": "station", "expression": "0.75"})).unwrap();
         check(&s, 15.0);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()), 15.0);
+        check(&Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap()), 15.0);
     }
 
     #[test]
@@ -858,7 +858,7 @@ mod tests {
         let params = json!({"path": png(10, 10)});
         let first = s.execute("canvas.insert", &params).unwrap()["canvas"].as_u64().unwrap();
         s.execute("canvas.delete", &json!({"canvas": first})).unwrap();
-        let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
         *s.doc_mut() = doc;
         let second = s.execute("canvas.insert", &params).unwrap()["canvas"].as_u64().unwrap();
         assert!(second > first, "deleted canvas {first} was reused as {second}");
@@ -893,7 +893,7 @@ mod tests {
         s.execute("canvas.edit", &json!({"canvas": id, "opacity": 0.9, "visible": false, "name": "Blueprint"})).unwrap();
         assert!(s.doc.canvases[0].locked && !s.doc.canvases[0].visible && s.doc.canvases[0].name == "Blueprint");
         // Saved locked; a design without the field opens unlocked.
-        let back = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let back = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
         assert!(back.canvases[0].locked && !back.canvases[1].locked);
         assert!(serde_json::to_value(&s.doc.canvases[1]).unwrap().get("locked").is_none(), "an unlocked canvas saves as before");
         // Delete of both deletes the unlocked one and names the locked one.
@@ -921,7 +921,7 @@ mod tests {
         assert!((s.doc.canvases[0].width - 200.0).abs() < 1e-9);
         s.execute("canvas.edit", &json!({"canvas": "Canvas1", "opacity": 0.8, "angle": 90})).unwrap();
         // Undo-able and saved with the design.
-        let back = solidcraft_io::read_design(&solidcraft_io::write_design_container(&s.doc).unwrap()).unwrap();
+        let back = orbe_io::read_design(&orbe_io::write_design_container(&s.doc).unwrap()).unwrap();
         assert_eq!(back.canvases, s.doc.canvases);
         s.execute("canvas.delete", &json!({"canvas": id})).unwrap();
         assert!(s.doc.canvases.is_empty());
@@ -954,19 +954,19 @@ mod tests {
 
     /// Where a point of the plane is on the image, as fractions (s, t) of its bottom and left
     /// edges, and back: straightening must keep every image point's place relative to the others.
-    fn on_image(c: &solidcraft_doc::canvas::Canvas, p: Vec2) -> (f64, f64) {
+    fn on_image(c: &orbe_doc::canvas::Canvas, p: Vec2) -> (f64, f64) {
         let [bl, br, _, tl] = c.corners();
         let (u, v, w) = (br - bl, tl - bl, p - bl);
         (w.dot(u) / u.dot(u), w.dot(v) / v.dot(v))
     }
 
-    fn at_image(c: &solidcraft_doc::canvas::Canvas, (s, t): (f64, f64)) -> Vec2 {
+    fn at_image(c: &orbe_doc::canvas::Canvas, (s, t): (f64, f64)) -> Vec2 {
         let [bl, br, _, tl] = c.corners();
         bl + (br - bl) * s + (tl - bl) * t
     }
 
-    use solidcore_record::Vec2;
-    use solidcraft_geom::Vec2Geom as _;
+    use orbecore_record::Vec2;
+    use orbe_geom::Vec2Geom as _;
 
     /// A line drawn on the image ends up at the asked direction, turned about its first point,
     /// the shorter way, with the image's size kept (#11989).
@@ -1061,7 +1061,7 @@ mod tests {
     }
 
     /// A canvas's world corners as the viewport and URDF export take them.
-    fn world_corners(s: &Session, id: u64) -> [solidcore_record::Vec3; 4] {
+    fn world_corners(s: &Session, id: u64) -> [orbecore_record::Vec3; 4] {
         let (vals, _) = s.doc.param_values();
         let c = s.doc.canvases.iter().find(|c| c.id == id).unwrap();
         s.doc.canvas_corners(&vals, c, &s.model.state()).unwrap()
@@ -1072,8 +1072,8 @@ mod tests {
     /// While anchored, its own placement is refused; clearing the anchor gives it back.
     #[test]
     fn an_anchored_canvas_follows_its_sketch_points_and_their_parameters() {
-        use solidcore_record::{Vec2, Vec3};
-        use solidcraft_geom::prelude::*;
+        use orbecore_record::{Vec2, Vec3};
+        use orbe_geom::prelude::*;
         let mut s = Session::default();
         s.execute("parameters.add", &json!({"name": "w", "expression": "40 mm"})).unwrap();
         let sketch = s.execute("sketch.create", &json!({"plane": "XY"})).unwrap()["sketch"].as_u64().unwrap();
@@ -1127,7 +1127,7 @@ mod tests {
     /// to it, so the image stays where it was, turned and mirrored or not.
     #[test]
     fn frame_sketch_anchors_an_image_where_it_lies() {
-        use solidcraft_geom::prelude::*;
+        use orbe_geom::prelude::*;
         for flip in [false, true] {
             let mut s = Session::default();
             s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 10, "corner": [0, 0, 0]})).unwrap();
@@ -1153,8 +1153,8 @@ mod tests {
     /// image already there. Off the sketch's plane, framing is refused and nothing is left behind.
     #[test]
     fn an_image_framed_in_the_open_sketch_follows_its_constraints_and_dimensions() {
-        use solidcore_record::Vec3;
-        use solidcraft_geom::prelude::*;
+        use orbecore_record::Vec3;
+        use orbe_geom::prelude::*;
         let mut s = Session::default();
         let sketch = s.execute("sketch.create", &json!({"plane": "XY"})).unwrap()["sketch"].as_u64().unwrap();
         s.execute("sketch.line", &json!({"points": [[-50, -50], [-40, -45]]})).unwrap();
@@ -1177,7 +1177,7 @@ mod tests {
         let bottom = sk
             .curves
             .iter()
-            .find(|c| matches!(c.kind, solidcraft_sketch::CurveKind::Line { a, b } if (a, b) == ends || (b, a) == ends))
+            .find(|c| matches!(c.kind, orbe_sketch::CurveKind::Line { a, b } if (a, b) == ends || (b, a) == ends))
             .map(|c| c.id.clone())
             .unwrap();
         s.execute("sketch.dimension", &json!({"entities": [bottom], "value": 30})).unwrap();
@@ -1222,8 +1222,8 @@ mod tests {
     /// its own is drawn.
     #[test]
     fn an_image_framed_inside_an_outline_fills_it() {
-        use solidcore_record::Vec3;
-        use solidcraft_geom::prelude::*;
+        use orbecore_record::Vec3;
+        use orbe_geom::prelude::*;
         let mut s = Session::default();
         let sketch = s.execute("sketch.create", &json!({"plane": "XY"})).unwrap()["sketch"].as_u64().unwrap();
         s.execute("sketch.rectangle.two_point", &json!({"p0": [0, 0], "p1": [50, 50]})).unwrap();

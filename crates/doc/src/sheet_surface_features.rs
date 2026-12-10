@@ -10,12 +10,12 @@
 //!
 //! Not built yet: flanges on a curved edge or a roll's edge.
 
-use solidcore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
-use solidcraft_develop::Cut;
-use solidcraft_develop::prelude::*;
-use solidcraft_develop::{Anchor, Bend, Datum, Joint, JointKind, Lap, Panel, Relief, Rigid3, Rip, Sheet, Surface, Tail, ZoneEnds, develop};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::BoolOp;
+use orbecore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
+use orbe_develop::Cut;
+use orbe_develop::prelude::*;
+use orbe_develop::{Anchor, Bend, Datum, Joint, JointKind, Lap, Panel, Relief, Rigid3, Rip, Sheet, Surface, Tail, ZoneEnds, develop};
+use orbe_geom::prelude::*;
+use orbe_kernel::BoolOp;
 
 use crate::sheet::{HeightFrom, WHOLE_EDGE};
 use crate::sheet_surface::entry;
@@ -1263,7 +1263,7 @@ impl SurfaceSheet {
                     if !taken_cut.get(j).copied().unwrap_or(false) {
                         continue;
                     }
-                    let meet = solidcraft_kernel::planar_regions_boolean(&[(*r).clone()], &[(*other).clone()], BoolOp::Intersect, 1e-9)?;
+                    let meet = orbe_kernel::planar_regions_boolean(&[(*r).clone()], &[(*other).clone()], BoolOp::Intersect, 1e-9)?;
                     if meet.iter().any(|g| g.area() > 0.0) {
                         if let Some(slot) = taken_cut.get_mut(k) {
                             *slot = true;
@@ -1281,7 +1281,7 @@ impl SurfaceSheet {
         let material = if own_cuts.is_empty() {
             vec![region.clone()]
         } else {
-            solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(region), &own_cuts, BoolOp::Cut, 1e-9)?
+            orbe_kernel::planar_regions_boolean(std::slice::from_ref(region), &own_cuts, BoolOp::Cut, 1e-9)?
                 .into_iter()
                 .filter(|g| width(g) > SLIVER)
                 .collect()
@@ -1301,7 +1301,7 @@ impl SurfaceSheet {
             .chain(own_cuts.iter().cloned())
             .collect();
         let chords: Vec<Region2> =
-            if cut_outs.is_empty() { outline_band } else { solidcraft_kernel::planar_regions_boolean(&outline_band, &cut_outs, BoolOp::Cut, 1e-9)? }
+            if cut_outs.is_empty() { outline_band } else { orbe_kernel::planar_regions_boolean(&outline_band, &cut_outs, BoolOp::Cut, 1e-9)? }
                 .into_iter()
                 .filter(|p| {
                     let (lo, hi) = extent(p, n);
@@ -1405,7 +1405,7 @@ impl SurfaceSheet {
             (0..pieces.len()).filter(|k| pieces.get(*k).is_some_and(|g| overlap(edges, &edges_on_any(g, (n, u), level, tol), tol))).collect()
         };
         let all_cut: Vec<Region2> =
-            solidcraft_kernel::planar_regions_boolean(&material, &chords, BoolOp::Cut, 1e-9)?.into_iter().filter(|g| width(g) > SLIVER).collect();
+            orbe_kernel::planar_regions_boolean(&material, &chords, BoolOp::Cut, 1e-9)?.into_iter().filter(|g| width(g) > SLIVER).collect();
         let all_sides: Vec<(Vec<usize>, Vec<usize>)> = (0..chords.len())
             .map(|c| match (near.get(c), far.get(c)) {
                 (Some(nc), Some(fc)) => (touching(&all_cut, nc, s0), touching(&all_cut, fc, s0 + ba)),
@@ -1532,7 +1532,7 @@ impl SurfaceSheet {
         let pieces: Vec<Region2> = if into_zone.iter().all(|t| *t) {
             all_cut.clone()
         } else {
-            solidcraft_kernel::planar_regions_boolean(&material, &cut, BoolOp::Cut, 1e-9)?.into_iter().filter(|g| width(g) > SLIVER).collect()
+            orbe_kernel::planar_regions_boolean(&material, &cut, BoolOp::Cut, 1e-9)?.into_iter().filter(|g| width(g) > SLIVER).collect()
         };
         let sides: Vec<(Vec<usize>, Vec<usize>)> = (0..chords.len())
             .map(|c| match (taken.get(c).copied().unwrap_or(false), near.get(c), far.get(c)) {
@@ -1717,7 +1717,7 @@ impl SurfaceSheet {
             let (lo, hi) = (m.start, m.start + m.bend.length);
             let reach = [n * s0 + u * lo, n * s0 + u * hi, n * (s0 + ba) + u * hi, n * (s0 + ba) + u * lo];
             let reach = Region2 { outer: Loop2::polygon(&reach).ccw(), holes: Vec::new() };
-            let lacks = solidcraft_kernel::planar_regions_boolean(&[reach], std::slice::from_ref(region), BoolOp::Cut, 1e-9)?;
+            let lacks = orbe_kernel::planar_regions_boolean(&[reach], std::slice::from_ref(region), BoolOp::Cut, 1e-9)?;
             for g in lacks.into_iter().filter(|g| width(g) > SLIVER) {
                 let (glo, ghi) = extent(&g, u);
                 if glo > lo + tol && ghi < hi - tol {
@@ -1740,7 +1740,7 @@ impl SurfaceSheet {
                     .chain(dev.zones.iter().map(|z| back.region(&z.region)))
                     .collect();
                 for (c, o) in gaps.iter().flat_map(|c| others.iter().map(move |o| (c, o))) {
-                    let hit = solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(c), std::slice::from_ref(o), BoolOp::Intersect, 1e-9)?;
+                    let hit = orbe_kernel::planar_regions_boolean(std::slice::from_ref(c), std::slice::from_ref(o), BoolOp::Intersect, 1e-9)?;
                     if hit.iter().any(|g| width(g) > SLIVER) {
                         return err(FOLD_ZONE_OVER_FLAT_PANEL);
                     }
@@ -1877,7 +1877,7 @@ impl SurfaceSheet {
             let reach = [n * s0 + u * lo, n * s0 + u * hi, n * (s0 + ba) + u * hi, n * (s0 + ba) + u * lo];
             let mut zone = vec![Region2 { outer: Loop2::polygon(&reach).ccw(), holes: Vec::new() }];
             for c in &cuts {
-                zone = solidcraft_kernel::planar_regions_boolean(&zone, std::slice::from_ref(c), BoolOp::Cut, 1e-9)?;
+                zone = orbe_kernel::planar_regions_boolean(&zone, std::slice::from_ref(c), BoolOp::Cut, 1e-9)?;
             }
             let joint = Joint {
                 a: Anchor { panel: i, origin: n * s0 + u * m.start, dir: u },
@@ -2228,7 +2228,7 @@ impl SurfaceSheet {
     /// its frame in the body; and a box round every piece of the sheet in the body (each flat
     /// panel's material, each bend's zone, each loose piece), the panel's index for a panel's.
     #[allow(clippy::type_complexity)]
-    pub(crate) fn pieces_in_space(&self) -> Option<(Vec<(usize, Rigid3, Region2)>, Vec<(Option<usize>, solidcraft_geom::Aabb3)>)> {
+    pub(crate) fn pieces_in_space(&self) -> Option<(Vec<(usize, Rigid3, Region2)>, Vec<(Option<usize>, orbe_geom::Aabb3)>)> {
         let (panels, boxes) = self.piece_boxes_in_space()?;
         let own = |piece: Option<crate::sheet_surface::Piece>| match piece {
             Some(crate::sheet_surface::Piece::Panel(i)) => Some(i),
@@ -2241,7 +2241,7 @@ impl SurfaceSheet {
     #[allow(clippy::type_complexity)]
     pub(crate) fn piece_boxes_in_space(
         &self,
-    ) -> Option<(Vec<(usize, Rigid3, Region2)>, Vec<(Option<crate::sheet_surface::Piece>, solidcraft_geom::Aabb3)>)> {
+    ) -> Option<(Vec<(usize, Rigid3, Region2)>, Vec<(Option<crate::sheet_surface::Piece>, orbe_geom::Aabb3)>)> {
         let dev = self.develop().ok()?;
         let frames = crate::sheet_surface_cuts::frames(self, &dev).ok()?;
         let fold = if self.unfolded { None } else { Some(crate::sheet_surface_convert::fold_onto(&self.sheet, &dev, &self.places).ok()?) };
@@ -2252,7 +2252,7 @@ impl SurfaceSheet {
         let slab = |frame: &Rigid3, r: &Region2| {
             // Each face of the slab is the outline placed by the frame, an affine map: its box
             // holds it (see [`crate::sheet_surface_cuts::loop_box_in`]).
-            let mut b = solidcraft_geom::Aabb3::EMPTY;
+            let mut b = orbe_geom::Aabb3::EMPTY;
             for z in [0.0, t] {
                 b = b.union(&crate::sheet_surface_cuts::loop_box_in(&r.outer, |p| frame.point(Vec3::new(p.x, p.y, z))));
             }
@@ -2516,7 +2516,7 @@ impl SurfaceSheet {
         let mut breaks = vec![0.0, len];
         for r in &cuts {
             for l in std::iter::once(&r.outer).chain(&r.holes) {
-                breaks.extend(solidcraft_develop::crossings(&line, &l.segs).iter().map(|c| (c.4 - a_in).dot(d)));
+                breaks.extend(orbe_develop::crossings(&line, &l.segs).iter().map(|c| (c.4 - a_in).dot(d)));
             }
         }
         breaks.retain(|s| (0.0..=len).contains(s));
@@ -3080,7 +3080,7 @@ fn band(region: &Region2, n: Vec2, from: f64, to: f64) -> Result<Vec<Region2>> {
     let corners = [n * from - d * big, n * from + d * big, n * to + d * big, n * to - d * big];
     let strip = Region2 { outer: Loop2::polygon(&corners).ccw(), holes: Vec::new() };
     let tol = (b.size().len() * 1e-9).max(1e-9);
-    Ok(solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(region), std::slice::from_ref(&strip), BoolOp::Intersect, tol)?)
+    Ok(orbe_kernel::planar_regions_boolean(std::slice::from_ref(region), std::slice::from_ref(&strip), BoolOp::Intersect, tol)?)
 }
 
 /// The least and the greatest of `x · w` over a region's outline, read off the points of its
@@ -3214,10 +3214,10 @@ fn part_rip(
 /// Where a fold's `joint` puts one of its panels in space with the other at `at` (the `a` panel
 /// held where `held_a`, else the `b` panel), and its bend there: as the sheet's fold carries one
 /// from the other. Both panels' charts are the flat's.
-fn folded_joint(t: f64, k_factor: f64, joint: &Joint, at: Rigid3, held_a: bool) -> Option<(Rigid3, solidcraft_develop::Bent)> {
+fn folded_joint(t: f64, k_factor: f64, joint: &Joint, at: Rigid3, held_a: bool) -> Option<(Rigid3, orbe_develop::Bent)> {
     let mut pair = joint.clone();
     (pair.a.panel, pair.b.panel) = (0, 1);
-    let sheet = solidcraft_develop::Sheet {
+    let sheet = orbe_develop::Sheet {
         thickness: t,
         k_factor,
         panels: vec![Panel::default(), Panel::default()],
@@ -3225,8 +3225,8 @@ fn folded_joint(t: f64, k_factor: f64, joint: &Joint, at: Rigid3, held_a: bool) 
         ..Default::default()
     };
     let (held, other) = if held_a { (0, 1) } else { (1, 0) };
-    let dev = develop(&sheet, &[(held, solidcraft_develop::Rigid2::IDENTITY)]).ok()?;
-    let fold = solidcraft_develop::fold(&sheet, &dev, &[at]).ok()?;
+    let dev = develop(&sheet, &[(held, orbe_develop::Rigid2::IDENTITY)]).ok()?;
+    let fold = orbe_develop::fold(&sheet, &dev, &[at]).ok()?;
     Some((fold.places.get(other).copied().flatten()?, fold.bends.first().copied().flatten()?))
 }
 
@@ -3242,7 +3242,7 @@ fn folded_joint(t: f64, k_factor: f64, joint: &Joint, at: Rigid3, held_a: bool) 
 fn keeps_clear(
     zone: &[Region2],
     piece: &Region2,
-    (bent, moved, here): (&solidcraft_develop::Bent, Rigid3, Rigid3),
+    (bent, moved, here): (&orbe_develop::Bent, Rigid3, Rigid3),
     toward: bool,
     other: &Region2,
     there: Rigid3,
@@ -3288,7 +3288,7 @@ fn keeps_clear(
 /// linear in the depth), so least and greatest at their ends; and round the turn least and
 /// greatest at its ends, or where the arc faces along the axis (φ = atan2(b, a)) or against it
 /// (half a turn on), where that lies within the turn.
-fn bent_box(bent: &solidcraft_develop::Bent, region: &Region2, t: f64) -> solidcraft_geom::Aabb3 {
+fn bent_box(bent: &orbe_develop::Bent, region: &Region2, t: f64) -> orbe_geom::Aabb3 {
     use std::f64::consts::{FRAC_PI_2, PI, TAU};
     let way = bent.flat_way();
     let (mut along, mut turn) = ((f64::INFINITY, f64::NEG_INFINITY), (f64::INFINITY, f64::NEG_INFINITY));
@@ -3297,7 +3297,7 @@ fn bent_box(bent: &solidcraft_develop::Bent, region: &Region2, t: f64) -> solidc
         along = (along.0.min(l), along.1.max(l));
         turn = (turn.0.min(phi), turn.1.max(phi));
     }
-    let mut out = solidcraft_geom::Aabb3::EMPTY;
+    let mut out = orbe_geom::Aabb3::EMPTY;
     if !(along.0 <= along.1 && turn.0 <= turn.1) {
         return out;
     }
@@ -3329,7 +3329,7 @@ fn bent_box(bent: &solidcraft_develop::Bent, region: &Region2, t: f64) -> solidc
 /// `depth` into the material, as `bent` folds it. Folded, `f` is `k + c·along + a·cos φ + b·sin φ`
 /// in the length `along` the bend and the turn `φ` round it, both linear along the edge: its
 /// greatest is at an end, or where its rate along the edge is nothing, found in closed form.
-fn bent_max(bent: &solidcraft_develop::Bent, f: &dyn Fn(Vec3) -> f64, (p, q): (Vec2, Vec2), depth: f64) -> f64 {
+fn bent_max(bent: &orbe_develop::Bent, f: &dyn Fn(Vec3) -> f64, (p, q): (Vec2, Vec2), depth: f64) -> f64 {
     use std::f64::consts::{FRAC_PI_2, PI, TAU};
     let at = |along: f64, phi: f64| f(bent.at(along, phi, depth));
     let (f0, f_half, f_pi) = (at(0.0, 0.0), at(0.0, FRAC_PI_2), at(0.0, PI));
@@ -3369,7 +3369,7 @@ fn half(region: &Region2, n: Vec2, from: f64) -> Result<Vec<Region2>> {
     let box_ = [o - d * big, o + d * big, o + d * big + n * big, o - d * big + n * big];
     let half = Region2 { outer: Loop2::polygon(&box_).ccw(), holes: Vec::new() };
     let tol = (b.size().len() * 1e-9).max(1e-9);
-    Ok(solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(region), std::slice::from_ref(&half), BoolOp::Intersect, tol)?)
+    Ok(orbe_kernel::planar_regions_boolean(std::slice::from_ref(region), std::slice::from_ref(&half), BoolOp::Intersect, tol)?)
 }
 
 fn area(r: &[Region2]) -> f64 {
@@ -3533,7 +3533,7 @@ pub(crate) fn reaches(region: &Region2, band: &LapBand) -> Vec<(f64, f64)> {
                 along.push((sa.min(sb), sa.max(sb), inside.dot(band.into) > 0.0));
                 breaks.extend([sa, sb]);
             } else {
-                breaks.extend(solidcraft_develop::crossings(&line, std::slice::from_ref(s)).iter().map(|c| band.at(c.4).0));
+                breaks.extend(orbe_develop::crossings(&line, std::slice::from_ref(s)).iter().map(|c| band.at(c.4).0));
             }
         }
     }
@@ -3809,10 +3809,10 @@ fn crossed(l: &Loop2) -> bool {
 mod tests {
     use std::f64::consts::PI;
 
-    use solidcore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
-    use solidcraft_develop::prelude::*;
-    use solidcraft_develop::{Anchor, Bend, Datum, Joint, JointKind, Panel, Relief, Rigid2, Rigid3, Sheet, Tail, ZoneEnds, develop, fold};
-    use solidcraft_geom::prelude::*;
+    use orbecore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
+    use orbe_develop::prelude::*;
+    use orbe_develop::{Anchor, Bend, Datum, Joint, JointKind, Panel, Relief, Rigid2, Rigid3, Sheet, Tail, ZoneEnds, develop, fold};
+    use orbe_geom::prelude::*;
 
     use super::bent_box;
 
@@ -3856,7 +3856,7 @@ mod tests {
                 ],
             };
             let (mut s, _) =
-                crate::SurfaceSheet::base("Body1", "R1", &rule, solidcore_record::Plane::XY, Region2 { outer: outline, holes: vec![] }, &[], 1)
+                crate::SurfaceSheet::base("Body1", "R1", &rule, orbecore_record::Plane::XY, Region2 { outer: outline, holes: vec![] }, &[], 1)
                     .unwrap_or_else(|e| panic!("{what}: {e}"));
             let t = rule.thickness;
             let (a, b, fixed) = (Vec3::new(0.0, 80.0, t), Vec3::new(200.0, 80.0, t), Vec3::new(100.0, 10.0, t));
@@ -3866,9 +3866,9 @@ mod tests {
             assert!(body.validity().is_empty(), "{what}: {:?}", body.validity());
             let area = 200.0 * 100.0 - (2.0 * r * (100.0 - c) + PI * r * r / 2.0);
             assert!(
-                (solidcraft_kernel::measure(&body).unwrap().volume - area * t).abs() < 1e-6 * area * t,
+                (orbe_kernel::measure(&body).unwrap().volume - area * t).abs() < 1e-6 * area * t,
                 "{what}: {} vs {}",
-                solidcraft_kernel::measure(&body).unwrap().volume,
+                orbe_kernel::measure(&body).unwrap().volume,
                 area * t
             );
             // Mid-thickness on the flange, halfway up it: in the notch is no material, beside it is.
@@ -3877,8 +3877,8 @@ mod tests {
             let panel = s.sheet.joints[j].b.panel;
             let place = folded.places[panel].unwrap();
             let on_flange = |x: f64| place.point(Vec3::new(x, -95.0, t / 2.0));
-            assert!(matches!(body.classify_point(on_flange(x0 + r)), Ok(solidcraft_kernel::PointClass::Outside)), "{what}");
-            assert!(matches!(body.classify_point(on_flange(x0 - 10.0)), Ok(solidcraft_kernel::PointClass::Inside)), "{what}");
+            assert!(matches!(body.classify_point(on_flange(x0 + r)), Ok(orbe_kernel::PointClass::Outside)), "{what}");
+            assert!(matches!(body.classify_point(on_flange(x0 - 10.0)), Ok(orbe_kernel::PointClass::Inside)), "{what}");
             let flat: f64 = s.regions.iter().map(|f| f.outer.signed_area().abs() - f.holes.iter().map(|h| h.signed_area().abs()).sum::<f64>()).sum();
             assert!((flat - area).abs() < 0.02, "{what}: flat {flat} vs {area}");
         }
@@ -3949,7 +3949,7 @@ mod tests {
         };
         let pts = [Vec2::new(0.0, 0.0), Vec2::new(100.0, 0.0), Vec2::new(100.0, 60.0), Vec2::new(0.0, 60.0)];
         let plate = Region2 { outer: Loop2::polygon(&pts).ccw(), holes: Vec::new() };
-        let made = crate::SurfaceSheet::base("Plate", "R", &rule, solidcore_record::Plane::XY, plate, &[], 1);
+        let made = crate::SurfaceSheet::base("Plate", "R", &rule, orbecore_record::Plane::XY, plate, &[], 1);
         let (mut sheet, _) = made.unwrap_or_else(|e| panic!("the plate: {e}"));
         let before = sheet.clone();
         let edge = super::FreeEdge { panel: 0, a: Vec2::new(0.0, 0.0), b: Vec2::new(100.0, 0.0), far_face: false };

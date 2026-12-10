@@ -1,4 +1,4 @@
-//! Read-only access to the skill documents shipped with SolidCraft.
+//! Read-only access to the skill documents shipped with OrbeCad.
 
 use serde_json::{Map, Value};
 
@@ -10,32 +10,32 @@ struct Skill {
 // Exact names only: these are embedded documents, never filesystem paths to open.
 const SKILLS: &[Skill] = &[
     Skill {
-        name: "solidcraft-checking",
+        name: "orbe-checking",
         files: &[
-            ("SKILL.md", include_str!("../../../skills/solidcraft-checking/SKILL.md")),
-            ("reference/porting.md", include_str!("../../../skills/solidcraft-checking/reference/porting.md")),
+            ("SKILL.md", include_str!("../../../skills/orbe-checking/SKILL.md")),
+            ("reference/porting.md", include_str!("../../../skills/orbe-checking/reference/porting.md")),
         ],
     },
-    Skill { name: "solidcraft-editing", files: &[("SKILL.md", include_str!("../../../skills/solidcraft-editing/SKILL.md"))] },
+    Skill { name: "orbe-editing", files: &[("SKILL.md", include_str!("../../../skills/orbe-editing/SKILL.md"))] },
     Skill {
-        name: "solidcraft-mechanisms",
+        name: "orbe-mechanisms",
         files: &[
-            ("SKILL.md", include_str!("../../../skills/solidcraft-mechanisms/SKILL.md")),
-            ("reference.md", include_str!("../../../skills/solidcraft-mechanisms/reference.md")),
-        ],
-    },
-    Skill {
-        name: "solidcraft-modeling",
-        files: &[
-            ("SKILL.md", include_str!("../../../skills/solidcraft-modeling/SKILL.md")),
-            ("reference.md", include_str!("../../../skills/solidcraft-modeling/reference.md")),
+            ("SKILL.md", include_str!("../../../skills/orbe-mechanisms/SKILL.md")),
+            ("reference.md", include_str!("../../../skills/orbe-mechanisms/reference.md")),
         ],
     },
     Skill {
-        name: "solidcraft-sheetmetal",
+        name: "orbe-modeling",
         files: &[
-            ("SKILL.md", include_str!("../../../skills/solidcraft-sheetmetal/SKILL.md")),
-            ("reference.md", include_str!("../../../skills/solidcraft-sheetmetal/reference.md")),
+            ("SKILL.md", include_str!("../../../skills/orbe-modeling/SKILL.md")),
+            ("reference.md", include_str!("../../../skills/orbe-modeling/reference.md")),
+        ],
+    },
+    Skill {
+        name: "orbe-sheetmetal",
+        files: &[
+            ("SKILL.md", include_str!("../../../skills/orbe-sheetmetal/SKILL.md")),
+            ("reference.md", include_str!("../../../skills/orbe-sheetmetal/reference.md")),
         ],
     },
 ];

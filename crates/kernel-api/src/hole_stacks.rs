@@ -1,9 +1,9 @@
 //! Hole stacks ([`HoleStacks`]): the places a rivet, bolt or pin can pass through two or more
 //! touching bodies, read from their records' exact faces. The options and the answer are the
-//! record's (`solidcore_record::hole_stacks`).
+//! record's (`orbecore_record::hole_stacks`).
 
-use solidcore_record::brep::Brep;
-use solidcore_record::hole_stacks::{Options, Stacks};
+use orbecore_record::brep::Brep;
+use orbecore_record::hole_stacks::{Options, Stacks};
 
 use crate::Backend;
 

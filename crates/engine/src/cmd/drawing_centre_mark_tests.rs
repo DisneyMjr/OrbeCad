@@ -1,9 +1,9 @@
 use super::*;
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_doc::drawing::view::{View, ViewKind, ViewPlace};
-use solidcraft_doc::drawing_view::{ViewDirection, ViewOverrides};
-use solidcraft_geom::{drawing_view::NamedView, prelude::*};
+use orbecore_record::Vec3;
+use orbe_doc::drawing::view::{View, ViewKind, ViewPlace};
+use orbe_doc::drawing_view::{ViewDirection, ViewOverrides};
+use orbe_geom::{drawing_view::NamedView, prelude::*};
 
 fn run(s: &mut Session, command: &str, params: Value) -> Value {
     s.execute(command, &params).unwrap_or_else(|e| panic!("{command}: {e}"))
@@ -188,7 +188,7 @@ fn centre_line_commands_reject_coincident_points_and_support_undo() {
     assert_eq!(added["status"], "ok");
     let line = added["line"].clone();
     let saved = s.drawing("test").unwrap().to_json().unwrap();
-    assert_eq!(solidcraft_doc::drawing::Drawing::from_json(&saved).unwrap().centre_lines.len(), 1);
+    assert_eq!(orbe_doc::drawing::Drawing::from_json(&saved).unwrap().centre_lines.len(), 1);
     assert_eq!(run(&mut s, "drawing.center_line.edit", json!({"line": line, "overshoot_mm": 3.0}))["changed"], json!(["overshoot_mm"]));
     run(&mut s, "drawing.center_line.remove", json!({"line": line}));
     assert!(s.execute("drawing.center_line.inspect", &json!({"line": line})).is_err());

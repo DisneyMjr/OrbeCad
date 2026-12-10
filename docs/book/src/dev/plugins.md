@@ -13,25 +13,25 @@ scope). The design behind them is [RFC 0002](../../../rfcs/0002-plugins.md).
 ## What a plugin is
 
 A plugin is a folder (shipped as a `.zip`) holding a manifest, `plugin.json`, and one WebAssembly
-component. SolidCraft runs the component in a sandbox:
+component. OrbeCad runs the component in a sandbox:
 
-- A **command plugin** runs SolidCraft's own commands (the ones in `solidcraft-cli commands`, which
+- A **command plugin** runs OrbeCad's own commands (the ones in `orbe-cli commands`, which
   MCP clients use too) on the open design. One run is one undo step, and a failure changes
   nothing.
-- An **importer** reads a file of a format SolidCraft doesn't read and writes a SolidCraft design.
+- An **importer** reads a file of a format OrbeCad doesn't read and writes a OrbeCad design.
   The design opens as a new, unsaved design, with a report of what could not be carried over.
-- An **exporter** writes the open design as a file of a format SolidCraft doesn't write. It reads
-  the design through read-only commands and returns the file's bytes; SolidCraft writes them where
+- An **exporter** writes the open design as a file of a format OrbeCad doesn't write. It reads
+  the design through read-only commands and returns the file's bytes; OrbeCad writes them where
   the user chose. See [Exporters](../../../plugins.md#exporters).
 
 A plugin has no network access, ever. It reads and writes files only in folders the user approved,
-and it runs within fuel, memory and time limits. It ships no UI code: SolidCraft draws its dialog
+and it runs within fuel, memory and time limits. It ships no UI code: OrbeCad draws its dialog
 from the input schema in the manifest.
 
 Plugins can be written in any language that compiles to a WebAssembly component. This guide uses
 Rust.
 
-Both examples are in SolidCraft's source, in `docs/book/plugin-examples`, and are built against
+Both examples are in OrbeCad's source, in `docs/book/plugin-examples`, and are built against
 the current WIT with every change to it (`cargo xtask plugin-examples`), so the code here
 compiles.
 
@@ -39,7 +39,7 @@ compiles.
 
 1. Rust, with the WebAssembly target: `rustup target add wasm32-unknown-unknown`.
 2. `wasm-tools`, which wraps a WebAssembly module as a component: `cargo install wasm-tools`.
-3. `solidcraft-cli`, which comes with SolidCraft. It checks and tests plugins.
+3. `orbe-cli`, which comes with OrbeCad. It checks and tests plugins.
 
 ## Lay out the folders
 
@@ -53,7 +53,7 @@ plate-maker/            the package: what the .zip holds
 plate-maker-src/        the Rust crate that builds the component
   Cargo.toml
   src/lib.rs
-  wit/plugin.wit        copied from SolidCraft
+  wit/plugin.wit        copied from OrbeCad
 ```
 
 The package folder is named after the plugin's `id`.
@@ -92,12 +92,12 @@ Create `plate-maker/plugin.json`:
 | `name`, `version`, `description` | What the user sees: at most 80, 32 and 240 characters. |
 | `capabilities` | The host interfaces the plugin uses: `commands@0.2` for a command plugin, `formats@0.2` for an importer or exporter, plus `evaluate@0.2` for an importer that checks its result. Plugins built for 0.1 still run. |
 | `runtime.module` | The component's file name, beside `plugin.json`. |
-| `runtime.commands` | Every SolidCraft command the plugin calls, by exact id. Anything else is refused. |
+| `runtime.commands` | Every OrbeCad command the plugin calls, by exact id. Anything else is refused. |
 | `runtime.entries` | What the plugin offers. Each entry has a `name`, an `effect` (`edit`, or `read` for one that only reads), an `input_schema` (a JSON schema of an object) and optional `slots`. |
 | `runtime.limits` | The fuel, memory, command host calls and guest compute time one run may use (see [Limits](#limits)). |
 | `runtime.permissions` | What else it needs (see [Permissions](#permissions)). Leave it out to ask for nothing. |
 
-The input schema is the entry's dialog: SolidCraft draws a field per property, with the `title`,
+The input schema is the entry's dialog: OrbeCad draws a field per property, with the `title`,
 `default`, limits and `unit`, and passes the values to the plugin as JSON. A field can also take
 geometry picked in the viewport, a dropdown, or a picture per option: see
 [Plugins](../../../plugins.md#integration-apis). `slots` place the entry in a ribbon tab or the
@@ -127,20 +127,20 @@ strip = true
 
 ## Step 3: the interface
 
-The WIT file is the contract between SolidCraft and the plugin: what the plugin may call, and what
-it must export. Copy it from SolidCraft's source, `crates/craft-plugin/wit/plugin.wit`, into the
+The WIT file is the contract between OrbeCad and the plugin: what the plugin may call, and what
+it must export. Copy it from OrbeCad's source, `crates/craft-plugin/wit/plugin.wit`, into the
 crate's `wit` folder:
 
 ```sh
 mkdir wit
-cp <SolidCraft source>/crates/craft-plugin/wit/plugin.wit wit/plugin.wit
+cp <OrbeCad source>/crates/craft-plugin/wit/plugin.wit wit/plugin.wit
 ```
 
 Its package is `craft:plugin@0.2.0`, and it has three worlds:
 
-- `command-plugin` imports `commands` (run a SolidCraft command), `log`, `control` (progress and
+- `command-plugin` imports `commands` (run a OrbeCad command), `log`, `control` (progress and
   cancel), `files` (granted folders) and `clock`, and exports `entry`, whose `execute(entry, params)`
-  SolidCraft calls with the entry's name and its parameters as JSON.
+  OrbeCad calls with the entry's name and its parameters as JSON.
 - `importer-plugin` imports `source` (the file being opened), `design` (where the new design
   goes), `evaluate`, `log`, `control` and `clock`, and exports `importer`.
 - `exporter-plugin` imports `commands` (only the read-only commands its manifest lists), `log`,
@@ -174,7 +174,7 @@ impl Guest for Plugin {
                 let size = params["size"].as_f64().unwrap_or(40.0);
                 let thickness = params["thickness"].as_f64().unwrap_or(3.0);
                 let args = json!({"length": size, "width": size, "height": thickness});
-                // The same command, parameters and reply as `solidcraft-cli exec solid.box`.
+                // The same command, parameters and reply as `orbe-cli exec solid.box`.
                 commands::run("solid.box", &args.to_string())?;
                 Ok(json!({"plate": [size, size, thickness]}).to_string())
             }
@@ -191,9 +191,9 @@ export!(Plugin);
 ```
 
 `commands::run` takes a command id and its parameters as JSON and returns its reply as JSON.
-`solidcraft-cli commands` lists every command with its parameters, and `solidcraft-cli exec <id>
+`orbe-cli commands` lists every command with its parameters, and `orbe-cli exec <id>
 '{...}'` tries one on an empty design. An error from a command (or `?` on it) ends the run, and
-SolidCraft undoes everything the run did.
+OrbeCad undoes everything the run did.
 
 ## Step 5: build it
 
@@ -205,14 +205,14 @@ wasm-tools component new target/wasm32-unknown-unknown/release/plate_maker_src.w
 cd ..
 ```
 
-Build for `wasm32-unknown-unknown`, not a WASI target: SolidCraft links no WASI, so a component
+Build for `wasm32-unknown-unknown`, not a WASI target: OrbeCad links no WASI, so a component
 that imports any is refused. `wasm-tools component new` turns the module into a component. The
 steps after this one run in the folder that holds `plate-maker` and `plate-maker-src`.
 
 ## Step 6: check it
 
 ```sh
-solidcraft-cli plugin check plate-maker
+orbe-cli plugin check plate-maker
 ```
 
 ```text
@@ -220,15 +220,15 @@ plate-maker 0.1.0 (command plugin): no problems
 entry   plate-maker.plate (command; fields: size, thickness)
 ```
 
-`plugin check` runs the checks SolidCraft runs when it installs and runs a plugin, without running
+`plugin check` runs the checks OrbeCad runs when it installs and runs a plugin, without running
 the plugin: the manifest and its size, the permissions, the limits against the app's ceilings, and
-that the component is one SolidCraft can link (its world, and the version of the WIT it was built
+that the component is one OrbeCad can link (its world, and the version of the WIT it was built
 from). Each problem comes with how to fix it, and the command exits with an error when there is one:
 
 ```text
 plate-maker 0.1.0 (command plugin): 1 error(s), 0 warning(s)
 error   runtime.permissions.net: asks for network access (net)
-        fix: Remove "net": SolidCraft gives plugins no network access. Read and write files through named folder grants instead.
+        fix: Remove "net": OrbeCad gives plugins no network access. Read and write files through named folder grants instead.
 ```
 
 It takes the package folder or the `.zip`, and `--json` prints the same as data, the reply of the
@@ -254,7 +254,7 @@ A plugin's tests are JSON files in its `tests` folder, one case per file. Create
 and run them:
 
 ```sh
-solidcraft-cli plugin test plate-maker
+orbe-cli plugin test plate-maker
 ```
 
 ```text
@@ -263,7 +263,7 @@ plate-maker 0.1.0: 1 passed, 0 failed, 0 skipped
 ```
 
 `plugin test` checks the package first, as `plugin check` does, and installs it into a scratch
-folder with SolidCraft's own installer. Each case then runs on a new session, through the same
+folder with OrbeCad's own installer. Each case then runs on a new session, through the same
 `plugin.run` (or, for an importer, `file.import`) the app uses, with its real limits. Nothing is
 installed for you, and your files are not touched. A case is:
 
@@ -277,7 +277,7 @@ installed for you, and your files are not touched. A case is:
 | `expect.error` | The run fails with this kind of error: `permission_denied`, `command_failed`, `limit_exceeded` (or, more exactly, `exhausted` when a budget ran out and `over_ceiling` when the app refused it before it ran), `invalid_input`, `unsupported`, `trap`, `cancelled`, or `any`. Default: it succeeds. |
 | `expect.message` | Text the error contains. |
 | `expect.reply` | Values the reply holds: `plugin.run`'s is `{"result": <what the entry returned>}`; `file.import`'s has `bodies`, `features`, `errors` and the `loss_report`. |
-| `expect.model` | Values `inspect.measure` gives for the resulting design, as `solidcraft-cli eval` prints them: `body_count`, `total.volume_mm3`, each body. |
+| `expect.model` | Values `inspect.measure` gives for the resulting design, as `orbe-cli eval` prints them: `body_count`, `total.volume_mm3`, each body. |
 | `expect.files` | Files the plugin wrote, as `<folder name>/<path>`. |
 | `expect.tolerance` | How far a number may be off: relative, or absolute below 1. Default 1e-6. |
 
@@ -297,7 +297,7 @@ Zip the package, without its tests:
 cd plate-maker && zip -r ../plate-maker.zip plugin.json plate-maker.wasm && cd ..
 ```
 
-In SolidCraft, open **Preferences › Plugins**, choose **Install plugin…** and pick the `.zip`.
+In OrbeCad, open **Preferences › Plugins**, choose **Install plugin…** and pick the `.zip`.
 The confirmation screen shows what the plugin asks for; **Install** approves it. The entry appears
 in the Plugins menu and the Model tab at once. A program installs it with `plugin.install`, which
 never opens a dialog: send `"dry_run": true` first to review what it asks for (see
@@ -329,7 +329,7 @@ it at install:
 - `clock`: the `clock` interface tells the time; without it, it says 0.
 - `input_folder` (importers only): read the other files in the folder of the file being opened,
   such as an assembly's parts.
-- `net` is refused. SolidCraft gives plugins no network access, and a component that imports a
+- `net` is refused. OrbeCad gives plugins no network access, and a component that imports a
   socket or HTTP interface is refused too.
 
 Test a refusal by narrowing a case's `grants`: with `"grants": {}`, a call that needs a group or
@@ -360,7 +360,7 @@ step; any refusal discards it, even when guest code catches the error.
 
 A plugin that runs 300 commands must request at least `"host_calls": 300` in `runtime.limits`.
 The user must raise **Max plugin host calls** in **Preferences › Plugins**, or set
-`"max_host_calls": 300` in the file passed to `solidcraft-cli --plugin-limits`.
+`"max_host_calls": 300` in the file passed to `orbe-cli --plugin-limits`.
 The deadline uses **Max plugin guest time (ms)** and `max_deadline_ms` in the same way.
 Changing either manifest budget requires a fresh inspected content hash and approval.
 Raising a host ceiling does not increase the package's request or run it automatically.
@@ -393,11 +393,11 @@ An importer's entries have `"kind": "importer"` and the extensions they open, lo
 the dot. It calls no commands; its `input_schema`, if any, is its options.
 
 The component implements the `importer-plugin` world. It reads the file through `source`, in
-chunks of at most 1 MiB, and writes a SolidCraft design through `design`. A design file is what
-SolidCraft saves: a `.sc` file, or the same design as plain JSON. To see the JSON for a design,
-build it with a script and save it as `.json`: `solidcraft-cli run box.json --save design.json`,
+chunks of at most 1 MiB, and writes a OrbeCad design through `design`. A design file is what
+OrbeCad saves: a `.sc` file, or the same design as plain JSON. To see the JSON for a design,
+build it with a script and save it as `.json`: `orbe-cli run box.json --save design.json`,
 where `box.json` is `{"commands": [{"command": "solid.box", "params": {"length": 20, "width": 10,
-"height": 3}}]}`. Copy its `format` from a design your SolidCraft saves.
+"height": 3}}]}`. Copy its `format` from a design your OrbeCad saves.
 
 ```rust
 wit_bindgen::generate!({ path: "wit", world: "importer-plugin" });
@@ -426,7 +426,7 @@ impl Guest for Importer {
             return Err(invalid("file", "a .box file holds three numbers: length, width and height"));
         };
         let made = json!({
-            "format": "solidcraft/57", "name": "", "units": "mm", "params": [],
+            "format": "orbe/57", "name": "", "units": "mm", "params": [],
             "features": [{"id": 1, "name": "Box1", "suppressed": false, "body_names": ["Body1"],
                 "param_names": ["d1", "d2", "d3"], "type": "box", "corner": [0.0, 0.0, 0.0],
                 "length": length.to_string(), "width": width.to_string(), "height": height.to_string(),
@@ -451,7 +451,7 @@ export!(Importer);
 A design with no name is named after the file. The loss report lists each thing the importer could
 not carry over as it was: `{"severity": "info|degraded|dropped", "title": "...", "subject": "...",
 "message": "...", "code": "..."}`, where `title` names the kind of loss in the user's words and
-`code` is your stable code for it. SolidCraft shows one line per title, worst first.
+`code` is your stable code for it. OrbeCad shows one line per title, worst first.
 
 Build and check it as before. Its test opens a file in `tests`: `box-importer/tests/small.box`
 holds `20 10 3`, and `box-importer/tests/small.json` is
@@ -468,7 +468,7 @@ holds `20 10 3`, and `box-importer/tests/small.json` is
 ```
 
 A broken file is a case too: a file holding `20 10` with `"expect": {"error": "invalid_input"}`. A
-valid file the importer does not convert answers `unsupported`, which SolidCraft shows as
+valid file the importer does not convert answers `unsupported`, which OrbeCad shows as
 "Box Importer does not support part.box: ...".
 
 Once installed, **File › Open** offers `.box` files, and `doc.open` and `file.import` open them.
@@ -480,7 +480,7 @@ an assembly's other files and checking the result with `evaluate`.
 ## A plugin with a panel
 
 A command plugin can also show a docked panel: a table, a list, a form, buttons and text that
-SolidCraft draws with its own controls and theme. The plugin sends data, never pixels or UI code.
+OrbeCad draws with its own controls and theme. The plugin sends data, never pixels or UI code.
 A click in the panel runs one of the plugin's entries as an ordinary command, so an agent can do
 over MCP everything a person does in the panel.
 
@@ -684,7 +684,7 @@ plugin, 512 widgets per layout) are in [Docked panels](../../../plugins.md#docke
 |---|---|
 | `plugin check`: "this is a core WebAssembly module, not a component" | The `wasm-tools component new` step is missing. |
 | `plugin check`: "component imports instance `wasi:...`" | The crate was built for a WASI target, or uses something in `std` that needs it. Build for `wasm32-unknown-unknown`. |
-| `plugin check`: "built against craft:plugin@..." | The WIT came from another SolidCraft version. Copy this version's `plugin.wit` and rebuild. |
+| `plugin check`: "built against craft:plugin@..." | The WIT came from another OrbeCad version. Copy this version's `plugin.wit` and rebuild. |
 | A run fails with `permission_denied: command ... is not granted` | The command is not in `runtime.commands`. |
 | A run fails with `exhausted`: "it used all ... fuel" or "ran longer than its time limit" | The run did more work than its `limits` allow: raise them, or do less per run. |
 | A run fails with `trap` | The plugin panicked or reached `unreachable`; the message says where. Nothing the run did is kept. |

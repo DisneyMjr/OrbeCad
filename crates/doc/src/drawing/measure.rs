@@ -8,11 +8,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_geom::EPS;
-use solidcraft_geom::drawing_view::{Invalid, PARALLEL};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::section::{MAX_NUMBER, validate_plane};
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_geom::EPS;
+use orbe_geom::drawing_view::{Invalid, PARALLEL};
+use orbe_geom::prelude::*;
+use orbe_geom::section::{MAX_NUMBER, validate_plane};
 
 type Result<T> = std::result::Result<T, Invalid>;
 

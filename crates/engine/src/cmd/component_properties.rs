@@ -1,12 +1,12 @@
 //! Physical properties of an assembly placement, with original body material assignments.
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::{BomType, CollisionShape, Document, Mat, PhysicalOverride};
-use solidcraft_geom::Aabb3;
-use solidcraft_geom::inertia::{self, Tensor3};
+use orbecore_record::Vec3;
+use orbe_doc::{BomType, CollisionShape, Document, Mat, PhysicalOverride};
+use orbe_geom::Aabb3;
+use orbe_geom::inertia::{self, Tensor3};
 
 use crate::params::bad;
 use crate::schema::component::{
@@ -47,7 +47,7 @@ fn placed_doc(s: &Session) -> Document {
 /// A property total must cover the entire assembly. The display traversal intentionally
 /// truncates hostile designs, so use an explicit error instead of accepting its prefix.
 pub(in crate::cmd) fn placements(doc: &Document, cmd: &str) -> Result<Vec<(u64, Vec<u64>, Mat)>> {
-    subtree(doc, (0, Vec::new(), solidcraft_doc::IDENTITY), true, cmd)
+    subtree(doc, (0, Vec::new(), orbe_doc::IDENTITY), true, cmd)
 }
 
 /// `root` and, with `descendants`, every placement under it, each with its world transform.
@@ -108,12 +108,12 @@ fn placement_frames(doc: &Document, path: &[u64]) -> Option<(Mat, Mat)> {
         return None;
     }
     let mut parent = 0u64;
-    let mut world = solidcraft_doc::IDENTITY;
-    let mut local = solidcraft_doc::IDENTITY;
+    let mut world = orbe_doc::IDENTITY;
+    let mut local = orbe_doc::IDENTITY;
     for id in path {
         let occurrence = doc.occurrences.iter().find(|o| o.id == *id && o.parent == parent)?;
         local = occurrence.transform;
-        world = solidcraft_doc::mat_mul(&world, &local);
+        world = orbe_doc::mat_mul(&world, &local);
         parent = occurrence.component;
     }
     Some((local, world))
@@ -156,7 +156,7 @@ fn placed_box(m: &Mat, b: &Aabb3) -> Aabb3 {
     }
     for i in 0..8 {
         let pick = |bit: usize, lo: f64, hi: f64| if i & bit == 0 { lo } else { hi };
-        out.add(solidcraft_doc::apply_point(m, Vec3::new(pick(1, b.min.x, b.max.x), pick(2, b.min.y, b.max.y), pick(4, b.min.z, b.max.z))));
+        out.add(orbe_doc::apply_point(m, Vec3::new(pick(1, b.min.x, b.max.x), pick(2, b.min.y, b.max.y), pick(4, b.min.z, b.max.z))));
     }
     out
 }
@@ -175,11 +175,11 @@ struct Placed {
 
 /// `body` measured where `transform` places it. A rigid placement moves nothing but the centre
 /// and the box: the body's own measurement (worked out once and shared by every placement of it,
-/// [`solidcraft_doc::ModelBody::measure`]) is reused, where measuring each placed copy again took
+/// [`orbe_doc::ModelBody::measure`]) is reused, where measuring each placed copy again took
 /// three fine tessellations per copy and made Properties of a large assembly take minutes
 /// (#8706). A placement that turns the body off the axes takes its box from the body's exact
 /// bounds placed there. Any other placement (scaled or mirrored) is measured as placed, as before.
-fn measure_placed(body: &solidcraft_doc::ModelBody, transform: Mat) -> Result<Placed> {
+fn measure_placed(body: &orbe_doc::ModelBody, transform: Mat) -> Result<Placed> {
     if !proper_rotation(&transform) {
         #[cfg(test)]
         work::count(|w| w.placed_measures += 1);
@@ -187,12 +187,12 @@ fn measure_placed(body: &solidcraft_doc::ModelBody, transform: Mat) -> Result<Pl
     Ok(measure_placed_body(body, transform)?)
 }
 
-fn measure_placed_body(body: &solidcraft_doc::ModelBody, transform: Mat) -> solidcraft_kernel::Result<Placed> {
+fn measure_placed_body(body: &orbe_doc::ModelBody, transform: Mat) -> orbe_kernel::Result<Placed> {
     if proper_rotation(&transform) {
         let m = body.measure()?;
         let bbox = if square_to_axes(&transform) {
             placed_box(&transform, &m.bbox)
-        } else if let Ok(placed) = solidcraft_kernel::transform_matrix(&body.body, transform)
+        } else if let Ok(placed) = orbe_kernel::transform_matrix(&body.body, transform)
             && let Ok(b) = placed.exact_bounds()
         {
             b
@@ -202,7 +202,7 @@ fn measure_placed_body(body: &solidcraft_doc::ModelBody, transform: Mat) -> soli
         return Ok(Placed {
             volume: m.volume,
             area: m.area,
-            centroid: solidcraft_doc::apply_point(&transform, m.centroid),
+            centroid: orbe_doc::apply_point(&transform, m.centroid),
             bbox,
             closed: body.is_closed(),
             faces: m.merged.faces,
@@ -210,8 +210,8 @@ fn measure_placed_body(body: &solidcraft_doc::ModelBody, transform: Mat) -> soli
             vertices: m.merged.vertices,
         });
     }
-    let placed = solidcraft_kernel::transform_matrix(&body.body, transform)?;
-    let m = solidcraft_kernel::measure(&placed)?;
+    let placed = orbe_kernel::transform_matrix(&body.body, transform)?;
+    let m = orbe_kernel::measure(&placed)?;
     Ok(Placed {
         volume: m.volume,
         area: m.area,
@@ -296,7 +296,7 @@ pub(super) fn physical_override(s: &mut Session, p: &Value) -> Result<Value> {
                     ),
                 ));
             }
-            if inertia.is_none() && !solidcraft_io::urdf::has_mass(&s.doc, &s.model.state(), id).map_err(|e| bad(cmd, e.to_string()))? {
+            if inertia.is_none() && !orbe_io::urdf::has_mass(&s.doc, &s.model.state(), id).map_err(|e| bad(cmd, e.to_string()))? {
                 return Err(bad(cmd, "this component has no closed body to work the inertia out from: give `inertia` too"));
             }
             Some(o)
@@ -319,7 +319,7 @@ fn measure(s: &Session, doc: &Document, selected: &[u64], descendants: bool, abo
     let mut placement_count = 0;
     let mut skipped = 0;
     let selected_placements = if selected.is_empty() {
-        subtree(doc, (0, Vec::new(), solidcraft_doc::IDENTITY), descendants, cmd)?
+        subtree(doc, (0, Vec::new(), orbe_doc::IDENTITY), descendants, cmd)?
     } else {
         let placement = s.occurrence_placement_with(selected, &s.uncaptured_moves()).map_err(|e| bad(cmd, e.to_string()))?;
         subtree(doc, (placement.component, selected.to_vec(), placement.world), descendants, cmd)?
@@ -330,12 +330,12 @@ fn measure(s: &Session, doc: &Document, selected: &[u64], descendants: bool, abo
         doc.occurrences.iter().zip(doc.occurrence_bom_types()).filter(|(_, t)| *t == BomType::Reference).map(|(o, _)| o.id).collect();
     // Each component's bodies (with their index in the model), the timeline looked up once rather
     // than for every body at every placement.
-    let mut by_component: std::collections::HashMap<u64, Vec<(usize, &solidcraft_doc::ModelBody)>> = std::collections::HashMap::new();
+    let mut by_component: std::collections::HashMap<u64, Vec<(usize, &orbe_doc::ModelBody)>> = std::collections::HashMap::new();
     for (index, (body, component)) in state.bodies.iter().zip(doc.model_body_components(&state)).enumerate() {
         by_component.entry(component).or_default().push((index, body));
     }
     // A window waiting for the result (the Properties window) sees how far it is and can stop it.
-    let watch = solidcraft_kernel::watch::current();
+    let watch = orbe_kernel::watch::current();
     if watch.as_ref().is_some_and(|w| w.cancelled()) {
         return Err(bad(cmd, "cancelled"));
     }
@@ -346,14 +346,14 @@ fn measure(s: &Session, doc: &Document, selected: &[u64], descendants: bool, abo
         components.iter().filter_map(|c| by_component.get(c)).flatten().filter(|(_, b)| b.is_closed()).map(|(i, _)| *i).collect();
     #[cfg(test)]
     work::count(|w| w.spreads += spread_bodies.len());
-    let spreads = solidcraft_kernel::map_on_threads(&spread_bodies, 16, |&i| {
+    let spreads = orbe_kernel::map_on_threads(&spread_bodies, 16, |&i| {
         if watch.as_ref().is_some_and(|w| w.cancelled()) {
             return None;
         }
         let body = state.bodies.get(i)?;
-        let mut measured = solidcraft_io::mass_properties(&body.body).ok().flatten()?;
+        let mut measured = orbe_io::mass_properties(&body.body).ok().flatten()?;
         if let Some(sheet) = state.surface_sheets.iter().find(|sheet| sheet.body == body.definition_name()) {
-            sheet.correct_perforation_mass_properties(&mut measured, &solidcraft_doc::IDENTITY).ok()?;
+            sheet.correct_perforation_mass_properties(&mut measured, &orbe_doc::IDENTITY).ok()?;
         }
         measured.gyration()
     });
@@ -366,7 +366,7 @@ fn measure(s: &Session, doc: &Document, selected: &[u64], descendants: bool, abo
         component: u64,
         path_index: usize,
         body_index: usize,
-        body: &'a solidcraft_doc::ModelBody,
+        body: &'a orbe_doc::ModelBody,
         transform: Mat,
     }
     let mut active_paths: Vec<Vec<u64>> = Vec::new();
@@ -379,7 +379,7 @@ fn measure(s: &Session, doc: &Document, selected: &[u64], descendants: bool, abo
         let path_index = active_paths.len();
         active_paths.push(path);
         for &(index, body) in by_component.get(&component).into_iter().flatten() {
-            let transform: Mat = doc.model_body_offset(body).map(|offset| solidcraft_doc::mat_mul(&transform, offset)).unwrap_or(transform);
+            let transform: Mat = doc.model_body_offset(body).map(|offset| orbe_doc::mat_mul(&transform, offset)).unwrap_or(transform);
             tasks.push(BodyTask { component, path_index, body_index: index, body, transform });
         }
     }
@@ -390,7 +390,7 @@ fn measure(s: &Session, doc: &Document, selected: &[u64], descendants: bool, abo
     // Phase 1: warm exact measurements of distinct uncached bodies used by rigid placements in
     // parallel, so every placement reuses one parallelized measurement.
     let mut seen_measure = HashSet::new();
-    let cold_bodies: Vec<&solidcraft_doc::ModelBody> = tasks
+    let cold_bodies: Vec<&orbe_doc::ModelBody> = tasks
         .iter()
         .filter(|t| proper_rotation(&t.transform) && !t.body.has_cached_measure() && seen_measure.insert(t.body_index))
         .map(|t| t.body)
@@ -398,7 +398,7 @@ fn measure(s: &Session, doc: &Document, selected: &[u64], descendants: bool, abo
     let parallel_done = std::sync::atomic::AtomicUsize::new(0);
     if cold_bodies.len() > 1 {
         let cold_total = cold_bodies.len();
-        solidcraft_kernel::for_each_on_threads(&cold_bodies, 16, |body| {
+        orbe_kernel::for_each_on_threads(&cold_bodies, 16, |body| {
             if !watch.as_ref().is_some_and(|w| w.cancelled()) {
                 let _ = body.measure();
                 let _ = body.is_closed();
@@ -416,16 +416,16 @@ fn measure(s: &Session, doc: &Document, selected: &[u64], descendants: bool, abo
     // non-rigid placements (needing full transformed measurement) in parallel.
     let expensive: Vec<usize> =
         tasks.iter().enumerate().filter(|(_, t)| !proper_rotation(&t.transform) || !square_to_axes(&t.transform)).map(|(i, _)| i).collect();
-    let mut precomputed: Vec<Option<solidcraft_kernel::Result<Placed>>> = std::iter::repeat_with(|| None).take(tasks.len()).collect();
+    let mut precomputed: Vec<Option<orbe_kernel::Result<Placed>>> = std::iter::repeat_with(|| None).take(tasks.len()).collect();
     if expensive.len() > 1 {
         let exp_total = expensive.len();
         parallel_done.store(0, std::sync::atomic::Ordering::Relaxed);
-        let computed = solidcraft_kernel::map_on_threads(&expensive, 16, |&ti| {
+        let computed = orbe_kernel::map_on_threads(&expensive, 16, |&ti| {
             if watch.as_ref().is_some_and(|w| w.cancelled()) {
-                return Err(solidcraft_kernel::KernelError::Failed("cancelled".into()));
+                return Err(orbe_kernel::KernelError::Failed("cancelled".into()));
             }
             let Some(task) = tasks.get(ti) else {
-                return Err(solidcraft_kernel::KernelError::Internal("missing body task".into()));
+                return Err(orbe_kernel::KernelError::Internal("missing body task".into()));
             };
             let res = measure_placed_body(task.body, task.transform);
             if let Some(w) = &watch {
@@ -436,7 +436,7 @@ fn measure(s: &Session, doc: &Document, selected: &[u64], descendants: bool, abo
         });
         for (ti, res) in expensive.into_iter().zip(computed) {
             if let Some(slot) = precomputed.get_mut(ti) {
-                *slot = Some(res.unwrap_or_else(|| Err(solidcraft_kernel::KernelError::Internal("measuring this body failed".into()))));
+                *slot = Some(res.unwrap_or_else(|| Err(orbe_kernel::KernelError::Internal("measuring this body failed".into()))));
             }
         }
     }
@@ -468,7 +468,7 @@ fn measure(s: &Session, doc: &Document, selected: &[u64], descendants: bool, abo
         };
         // The volume the bill of materials weighs too, measured once for the model; the area,
         // the centre, the box and the counts are the placed body's.
-        let mut body_volume = body.volume().map_or(measured.volume, |v| v * solidcraft_doc::mat_volume_scale(&transform));
+        let mut body_volume = body.volume().map_or(measured.volume, |v| v * orbe_doc::mat_volume_scale(&transform));
         // A sheet's perforation fields (#732): their holes, which the body does not have,
         // come off what it measures.
         if let Some(sheet) = state.surface_sheets.iter().find(|sheet| sheet.body == body.definition_name() && !sheet.perforations.is_empty()) {

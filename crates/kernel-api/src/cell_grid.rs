@@ -1,9 +1,9 @@
 //! Cell grids over a profile ([`CellGrid`]): the cells of one shape that fill a sketch area (an
 //! outer loop is the field, a loop inside it a keep-out), each cell's opening as regions to cut
-//! or raise. The spec, the plan and the cells are the record's (`solidcore_record::cell_grid`).
+//! or raise. The spec, the plan and the cells are the record's (`orbecore_record::cell_grid`).
 
-use solidcore_record::cell_grid::{CellGridPlan, CellGridSpec, GridCell};
-use solidcore_record::{Loop2, Region2};
+use orbecore_record::cell_grid::{CellGridPlan, CellGridSpec, GridCell};
+use orbecore_record::{Loop2, Region2};
 
 use crate::Backend;
 

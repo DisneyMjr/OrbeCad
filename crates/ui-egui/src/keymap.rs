@@ -7,7 +7,7 @@ use crate::ui_kit::BackingTooltipExt as _;
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
-use solidcraft_engine::{CommandSpec, command_specs};
+use orbe_engine::{CommandSpec, command_specs};
 
 use crate::SolveApp;
 use crate::ui_kit;
@@ -239,13 +239,13 @@ fn reserved_for(id: &str, key: &str) -> bool {
     // Undo and Redo own the undo keys: they are ordinary bindings that can be moved or removed.
     RESERVED.contains(&key)
         && !(matches!(id, "edit.undo" | "edit.redo") && matches!(key, "Ctrl+Z" | "Ctrl+Y" | "Ctrl+Shift+Z"))
-        && !(solidcraft_engine::panels::ContextualPanelAction::from_command_id(id).is_some()
+        && !(orbe_engine::panels::ContextualPanelAction::from_command_id(id).is_some()
             && key.rsplit('+').next().is_some_and(|name| matches!(name, "Left" | "Right" | "Up" | "Down")))
 }
 
 /// Effective registered chords for the host's deferred, focus-checked input path.
-pub(crate) fn panel_shortcuts(app: &SolveApp) -> Vec<(solidcraft_engine::panels::ContextualPanelAction, egui::KeyboardShortcut)> {
-    use solidcraft_engine::panels::ContextualPanelAction;
+pub(crate) fn panel_shortcuts(app: &SolveApp) -> Vec<(orbe_engine::panels::ContextualPanelAction, egui::KeyboardShortcut)> {
+    use orbe_engine::panels::ContextualPanelAction;
     ContextualPanelAction::ALL
         .into_iter()
         .flat_map(|action| {
@@ -383,7 +383,7 @@ pub fn effective(app: &SolveApp, id: &str) -> Option<String> {
 pub fn keys(app: &SolveApp, id: &str) -> Vec<String> {
     match app.keymap.custom.get(id) {
         Some(keys) => keys.clone(),
-        None => default_keys(id, solidcraft_engine::find_command(id).and_then(|c| c.shortcut)).into_iter().map(str::to_string).collect(),
+        None => default_keys(id, orbe_engine::find_command(id).and_then(|c| c.shortcut)).into_iter().map(str::to_string).collect(),
     }
 }
 
@@ -438,7 +438,7 @@ pub(crate) fn scope(id: &str) -> Scope {
     if id.starts_with("render.") || matches!(id, "appearance.paint" | "appearance.pick_up") {
         return Scope::Render;
     }
-    match solidcraft_engine::find_command(id).map(|c| c.tab) {
+    match orbe_engine::find_command(id).map(|c| c.tab) {
         Some("SKETCH") => Scope::Sketch,
         Some(tab) if tab.starts_with("RENDER") => Scope::Render,
         Some("") | None => Scope::Everywhere,
@@ -476,10 +476,10 @@ pub fn command_for(app: &SolveApp, key: &str) -> Option<&'static str> {
         .into_iter()
         .filter(|id| {
             // Shared panel bindings run only in the host's late input path.
-            solidcraft_engine::panels::ContextualPanelAction::from_command_id(id).is_none()
+            orbe_engine::panels::ContextualPanelAction::from_command_id(id).is_none()
                 && (scope(id) != Scope::Render || here == Scope::Render)
                 && (here != Scope::Render || scope(id) != Scope::Sketch)
-                && solidcraft_engine::find_command(id).is_some_and(|c| crate::render_workspace::interactive_command_info(app, c).enabled)
+                && orbe_engine::find_command(id).is_some_and(|c| crate::render_workspace::interactive_command_info(app, c).enabled)
         })
         .collect();
     // Saved custom keys must take precedence over a newly introduced default in the
@@ -575,7 +575,7 @@ fn sketch_tool_for(app: &SolveApp, key: &str) -> Option<&'static str> {
         return None;
     }
     commands_for(app, key).into_iter().find(|id| {
-        solidcraft_engine::find_command(id).is_some_and(|c| {
+        orbe_engine::find_command(id).is_some_and(|c| {
             c.tab == "SKETCH" && c.panel != "FINISH SKETCH" && (c.panel != "MODIFY" || c.id == "sketch.offset") && c.id != "sketch.construction"
         })
     })
@@ -591,7 +591,7 @@ pub fn bind(app: &mut SolveApp, id: &str, key: &str, replace: bool) -> Result<()
 /// other commands use the key unless `replace` (they lose that key and keep their others). A
 /// sketch tool and a model command may share a key: each runs in its own mode.
 pub fn bind_at(app: &mut SolveApp, id: &str, slot: Option<usize>, key: &str, replace: bool) -> Result<(), String> {
-    let spec = solidcraft_engine::find_command(id).ok_or_else(|| format!("no command `{id}`"))?;
+    let spec = orbe_engine::find_command(id).ok_or_else(|| format!("no command `{id}`"))?;
     let canonical = if key.is_empty() { String::new() } else { canonical_key(key).ok_or("unknown shortcut key")? };
     let key = canonical.as_str();
     if reserved_for(id, key) {
@@ -604,7 +604,7 @@ pub fn bind_at(app: &mut SolveApp, id: &str, slot: Option<usize>, key: &str, rep
     if !key.is_empty() {
         let others: Vec<&'static str> = commands_for(app, key).into_iter().filter(|o| *o != id && clash(o, id)).collect();
         if !others.is_empty() && !replace {
-            let names: Vec<&str> = others.iter().filter_map(|o| solidcraft_engine::find_command(o).map(|c| c.label)).collect();
+            let names: Vec<&str> = others.iter().filter_map(|o| orbe_engine::find_command(o).map(|c| c.label)).collect();
             return Err(format!("{key} is already used by {}", names.join(", ")));
         }
         for o in others {
@@ -633,7 +633,7 @@ pub fn bind_at(app: &mut SolveApp, id: &str, slot: Option<usize>, key: &str, rep
 
 /// Keep a command's keys, as a change only when they aren't its default.
 fn set_keys(app: &mut SolveApp, id: &str, keys: Vec<String>) {
-    let default = default_keys(id, solidcraft_engine::find_command(id).and_then(|c| c.shortcut));
+    let default = default_keys(id, orbe_engine::find_command(id).and_then(|c| c.shortcut));
     if keys.iter().map(String::as_str).eq(default) {
         app.keymap.custom.remove(id);
     } else {
@@ -752,7 +752,7 @@ pub fn page(app: &mut SolveApp, ui: &mut egui::Ui) {
     let mut action: Option<(String, &str)> = None;
     ui_kit::scope(ui, |ui| {
         if !filtering {
-            let t = solidcraft_theme::Tokens::get();
+            let t = orbe_theme::Tokens::get();
             let edit_label = if app.keymap.read_only { app.tr_label("Edit shortcuts") } else { app.tr("install.done") };
             let actions_width = ui_kit::ContentWidth::button(ui, edit_label)
                 + ui_kit::icon_label_width(ui, app.tr("prefs.profile_export"), Some("export_tray"), false)
@@ -771,7 +771,7 @@ pub fn page(app: &mut SolveApp, ui: &mut egui::Ui) {
                             ui,
                             egui::Id::unique("sc_keymap_filter"),
                             &mut app.keymap.filter,
-                            solidcraft_ui_text::tr_label("Filter commands or keys"),
+                            orbe_ui_text::tr_label("Filter commands or keys"),
                         )
                     })
                     .inner;
@@ -931,7 +931,7 @@ pub fn page(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.pick_save("OrbeCad shortcuts.json", &["json"], move |app, path| {
                 if let Some(path) = path {
                     // Through `vfs`, like every other save: the web app hands it out as a download.
-                    app.keymap.message = solidcraft_engine::io::vfs::write(&path, text.as_bytes()).err().map(|e| format!("export: {e}"));
+                    app.keymap.message = orbe_engine::io::vfs::write(&path, text.as_bytes()).err().map(|e| format!("export: {e}"));
                 }
             });
         }
@@ -939,7 +939,7 @@ pub fn page(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.pick_open(|app, path| {
                 let Some(path) = path else { return };
                 // Through `vfs`, like every other import: in the web app a picked file is there.
-                let r = solidcraft_engine::io::vfs::read_to_string(&path, crate::toolbar_custom::MAX_IMPORT_BYTES)
+                let r = orbe_engine::io::vfs::read_to_string(&path, crate::toolbar_custom::MAX_IMPORT_BYTES)
                     .map_err(|e| e.to_string())
                     .and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string()))
                     .and_then(|v| crate::toolbar_custom::import(app, &v));
@@ -985,7 +985,7 @@ fn shortcut_row(
     label: &str,
     filtering: bool,
 ) -> Option<(String, &'static str)> {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let editing = !app.keymap.read_only;
     let capturing = app.keymap.capturing.as_deref() == Some(command.id);
     let mut slots: Vec<(usize, String, bool)> = keys.iter().enumerate().map(|(slot, key)| (slot, crate::ui_kit::chord_label(key), true)).collect();
@@ -997,7 +997,7 @@ fn shortcut_row(
             *text = app.keymap.recorder.preview().unwrap_or_else(|| app.tr("prefs.shortcuts_press").to_owned());
         }
     }
-    let unassigned = solidcraft_ui_text::tr("prefs.shortcuts_not_assigned");
+    let unassigned = orbe_ui_text::tr("prefs.shortcuts_not_assigned");
     let widths: Vec<f32> = slots
         .iter()
         .map(|(slot, text, assigned)| {
@@ -1153,7 +1153,7 @@ fn outcome(app: &SolveApp, ui: &mut egui::Ui) -> Option<&'static str> {
         ui.horizontal_wrapped(|ui| {
             let replace = ui_kit::button(
                 ui,
-                solidcraft_ui_text::format("keymap.use_anyway", &[("key", &crate::ui_kit::chord_label(&key))]),
+                orbe_ui_text::format("keymap.use_anyway", &[("key", &crate::ui_kit::chord_label(&key))]),
                 ui_kit::Button::Normal,
             );
             crate::scenario::publish_target("keymap:replace", replace.rect);
@@ -1170,7 +1170,7 @@ fn outcome(app: &SolveApp, ui: &mut egui::Ui) -> Option<&'static str> {
 
 /// Opens Preferences › Keyboard Shortcuts on one command, already waiting for its new key.
 pub fn open_for(app: &mut SolveApp, id: &str) {
-    if solidcraft_engine::find_command(id).is_none() {
+    if orbe_engine::find_command(id).is_none() {
         return;
     }
     app.prefs_window.shell.clear_search();
@@ -1223,7 +1223,7 @@ mod tests {
 
     #[test]
     fn shortcut_recording_row_uses_selection_and_read_only_rows_have_no_hover() {
-        let t = solidcraft_theme::Tokens::get();
+        let t = orbe_theme::Tokens::get();
         for (recording, read_only) in [(false, false), (true, false), (false, true)] {
             let mut a = app();
             a.keymap.read_only = read_only;
@@ -1277,7 +1277,7 @@ mod tests {
 
     #[test]
     fn panel_bindings_preserve_contextual_arrows_and_rebind_clear_conflict_and_reset() {
-        use solidcraft_engine::panels::ContextualPanelAction;
+        use orbe_engine::panels::ContextualPanelAction;
         let mut a = app();
         let defaults = panel_shortcuts(&a);
         assert_eq!(defaults.len(), 4);
@@ -1415,7 +1415,7 @@ mod tests {
         h.call("ui.palette", json!({"open": false}));
         h.frames(2);
         h.step(&json!({"key": "A", "cmd": true})).unwrap();
-        assert_eq!(h.app.session.selection, [solidcraft_engine::Sel::Body { name: "Block".into() }]);
+        assert_eq!(h.app.session.selection, [orbe_engine::Sel::Body { name: "Block".into() }]);
     }
 
     /// #20639: Undo and Redo are ordinary bindings. The exact chord decides, so Ctrl+Shift+Z
@@ -1462,7 +1462,7 @@ mod tests {
     }
 
     fn app() -> SolveApp {
-        SolveApp::new(solidcraft_engine::Session::default(), Default::default())
+        SolveApp::new(orbe_engine::Session::default(), Default::default())
     }
 
     #[test]
@@ -1551,7 +1551,7 @@ mod tests {
         assert_eq!(keys(&a, "solid.extrude"), ["Shift"], "legacy modifier-only keys survive");
         assert!(keys(&a, "solid.sphere").is_empty());
         let mut imported = app();
-        crate::toolbar_custom::import(&mut imported, &json!({"format":"solidcraft-shortcuts/1", "shortcuts":saved})).unwrap();
+        crate::toolbar_custom::import(&mut imported, &json!({"format":"orbe-shortcuts/1", "shortcuts":saved})).unwrap();
         assert_eq!(imported.keymap.prefs(), a.keymap.prefs());
         let mut h = crate::scenario::Harness::new();
         let profile = json!({"format":crate::settings_profiles::FORMAT, "name":"Text keys", "shortcuts":saved});
@@ -2331,14 +2331,14 @@ mod tests {
         }
         let mut restored = app();
         restored.preferences.preview_reselect_modifier = PreviewModifier::Alt;
-        crate::toolbar_custom::import(&mut restored, &json!({"format":"solidcraft-shortcuts/1", "shortcuts":{}})).unwrap();
+        crate::toolbar_custom::import(&mut restored, &json!({"format":"orbe-shortcuts/1", "shortcuts":{}})).unwrap();
         assert_eq!(restored.preferences.preview_reselect_modifier, PreviewModifier::Alt);
         let before = crate::toolbar_custom::export(&restored);
         assert!(
             crate::toolbar_custom::import(
                 &mut restored,
                 &json!({
-                    "format":"solidcraft-shortcuts/1", "preview_reselect_modifier":"unknown", "shortcuts":{"solid.extrude":"Shift+E"},
+                    "format":"orbe-shortcuts/1", "preview_reselect_modifier":"unknown", "shortcuts":{"solid.extrude":"Shift+E"},
                     "navigation_bar": source.preferences.navigation_bar
                 })
             )
@@ -2348,7 +2348,7 @@ mod tests {
         assert!(
             crate::toolbar_custom::import(
                 &mut restored,
-                &json!({"format":"solidcraft-shortcuts/1", "preview_reselect_modifier":"shift", "navigation_bar":"invalid"})
+                &json!({"format":"orbe-shortcuts/1", "preview_reselect_modifier":"shift", "navigation_bar":"invalid"})
             )
             .is_err()
         );
@@ -2390,7 +2390,7 @@ mod card_tests {
                                 .job
                                 .sections
                                 .iter()
-                                .all(|section| section.format.font_id.size == solidcraft_theme::Tokens::get().font_page_heading);
+                                .all(|section| section.format.font_id.size == orbe_theme::Tokens::get().font_page_heading);
                     }
                 });
             }
@@ -2525,7 +2525,7 @@ mod card_tests {
     /// it is written refuses a path outside it, which shows the write goes through `vfs`.
     #[test]
     fn shortcut_export_writes_through_vfs() {
-        use solidcraft_engine::io::vfs;
+        use orbe_engine::io::vfs;
         let mut h = Harness::new();
         h.app.home.open = false;
         h.call("ui.prefs", json!({"open":"Keyboard Shortcuts"}));
@@ -2573,7 +2573,7 @@ mod card_tests {
     /// read goes through `vfs`.
     #[test]
     fn shortcut_import_reads_through_vfs() {
-        use solidcraft_engine::io::vfs;
+        use orbe_engine::io::vfs;
         let mut h = Harness::new();
         h.app.home.open = false;
         bind(&mut h.app, "solid.extrude", "Shift+E", true).unwrap();

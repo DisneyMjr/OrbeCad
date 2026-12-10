@@ -1,15 +1,15 @@
 use egui::{Stroke, vec2};
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_engine::doc::Document;
-use solidcraft_engine::doc::drawing::{Drawing, view::Beside};
-use solidcraft_engine::doc::ids::encode;
-use solidcraft_engine::geom::Vec3Geom;
-use solidcraft_engine::geom::drawing_view::ProjectedSide;
+use orbecore_record::Vec2;
+use orbe_engine::doc::Document;
+use orbe_engine::doc::drawing::{Drawing, view::Beside};
+use orbe_engine::doc::ids::encode;
+use orbe_engine::geom::Vec3Geom;
+use orbe_engine::geom::drawing_view::ProjectedSide;
 #[cfg(not(target_arch = "wasm32"))]
-use solidcraft_engine::geom::paper::Scene;
-use solidcraft_engine::render::VisualStyle;
-use solidcraft_theme::Tokens;
+use orbe_engine::geom::paper::Scene;
+use orbe_engine::render::VisualStyle;
+use orbe_theme::Tokens;
 
 use crate::{SolveApp, drawing_sheet_page::Marks, ui_kit};
 
@@ -129,7 +129,7 @@ impl Placement {
     }
 
     pub(super) fn fields(&mut self, ui: &mut egui::Ui, doc: &Document) {
-        let tr = solidcraft_ui_text::tr;
+        let tr = orbe_ui_text::tr;
         ui_kit::section_heading(ui, tr("ui.drawing_panel.orientation"));
         ui_kit::text(
             ui,
@@ -225,7 +225,7 @@ impl Placement {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn snapshot_marks(mut session: solidcraft_engine::Session, request: &Value) -> Option<Marks> {
+pub(super) fn snapshot_marks(mut session: orbe_engine::Session, request: &Value) -> Option<Marks> {
     // The transient snapshot reads the model. Only the scratch session leaves the drawing.
     session.open_drawing = None;
     let mut reply = session.execute("drawing.view.snapshot", request).ok()?;
@@ -276,7 +276,7 @@ pub(crate) fn on_sheet(
             };
             match app.run(command, params) {
                 Ok(reply) if placement.parent.is_none() => {
-                    placement.parent = reply["view"].as_str().and_then(solidcraft_engine::doc::ids::decode);
+                    placement.parent = reply["view"].as_str().and_then(orbe_engine::doc::ids::decode);
                     if placement.parent.is_none() {
                         super::close_panel(app);
                         return true;

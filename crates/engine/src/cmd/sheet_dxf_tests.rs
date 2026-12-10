@@ -2,12 +2,12 @@
 //! a laser-cutting shop can use it as it is: layers by role, bend notes, letters cut or etched,
 //! one file per sheet body.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::{PI, TAU};
 
 use serde_json::{Value, json};
-use solidcore_record::{Seg2, Vec2};
-use solidcraft_io::{DxfEntityWeight, DxfShape, DxfTextRecordKind};
+use orbecore_record::{Seg2, Vec2};
+use orbe_io::{DxfEntityWeight, DxfShape, DxfTextRecordKind};
 
 use crate::Session;
 
@@ -83,7 +83,7 @@ struct TestTextSource {
 struct Entity(String, DxfShape, String, Option<DxfEntityWeight>, Option<TestTextSource>);
 
 fn entities(dxf: &str) -> Vec<Entity> {
-    let file = solidcraft_io::read_dxf_file(dxf).unwrap();
+    let file = orbe_io::read_dxf_file(dxf).unwrap();
     file.entities()
         .iter()
         .map(|e| {
@@ -166,7 +166,7 @@ fn encoded_text(e: &Entity) -> String {
 }
 
 /// All loops of the flat pattern (outlines, cut-outs, islands).
-fn loops(s: &Session) -> Vec<solidcore_record::Loop2> {
+fn loops(s: &Session) -> Vec<orbecore_record::Loop2> {
     let regions = s.model.state().surface_sheets[0].shown().regions;
     regions.iter().flat_map(|r| std::iter::once(r.outer.clone()).chain(r.holes.clone())).collect()
 }
@@ -174,9 +174,9 @@ fn loops(s: &Session) -> Vec<solidcore_record::Loop2> {
 /// The cuts a sheet's flat makes along split edges' junctions (`SurfaceSheet::slits`), as the flat
 /// shows them: each as a loop out along the cut and back, as the flat model spliced them into its
 /// outline.
-fn junction_cuts(s: &Session) -> Vec<solidcore_record::Region2> {
+fn junction_cuts(s: &Session) -> Vec<orbecore_record::Region2> {
     let slits = s.model.state().surface_sheets.first().map(|sk| sk.shown().slits).unwrap_or_default();
-    slits.iter().map(|&[a, b]| solidcore_record::Region2 { outer: solidcore_record::Loop2::polygon(&[a, b]), holes: Vec::new() }).collect()
+    slits.iter().map(|&[a, b]| orbecore_record::Region2 { outer: orbecore_record::Loop2::polygon(&[a, b]), holes: Vec::new() }).collect()
 }
 
 /// The profiles of the DXF read into a new sketch: their areas, largest first.
@@ -204,8 +204,8 @@ fn an_elliptic_cut_out_is_one_ellipse() {
     let DxfShape::Ellipse { ratio, t0, t1, .. } = &e.1 else { panic!("{e:?}") };
     assert!((*ratio - 8.0 / 15.0).abs() < 1e-9 && *t0 == 0.0 && (*t1 - TAU).abs() < 1e-9);
     // Our reader gets the same ellipse back, and the same plate: 6000 mm² less π·15·8.
-    let read = solidcraft_io::read_dxf(&dxf).unwrap();
-    assert!(read.iter().any(|g| matches!(g, solidcraft_io::Geom2::Ellipse { c, major, minor }
+    let read = orbe_io::read_dxf(&dxf).unwrap();
+    assert!(read.iter().any(|g| matches!(g, orbe_io::Geom2::Ellipse { c, major, minor }
         if c.dist(Vec2::new(40.0, 30.0)) < 1e-9 && (major.dist(*c) - 15.0).abs() < 1e-9 && (minor - 8.0).abs() < 1e-9)));
     let areas = reimported_areas(&dxf);
     assert!(areas.len() == 2 && (areas[0] - (6000.0 - PI * 120.0)).abs() < 1e-6 && (areas[1] - PI * 120.0).abs() < 1e-6, "{areas:?}");
@@ -239,7 +239,7 @@ fn a_spline_cut_out_is_the_splines_it_was() {
 #[test]
 fn a_g4_blend_cut_out_is_one_spline_of_degree_nine_and_closes() {
     // Three sides of a 20 × 20 square, closed on the right by a G4 blend from (40, 20) to (40, 40):
-    // one Bézier of degree 9 over ten control points (solidcraft#5269).
+    // one Bézier of degree 9 over ten control points (orbe#5269).
     let mut s = plate_with(&[]);
     run(&mut s, "sketch.create", json!({"plane": "XY", "name": "Cut"}));
     let mut line =
@@ -375,14 +375,14 @@ fn on_layer(es: &[Entity], layer: &str) -> Vec<(DxfShape, Option<DxfEntityWeight
 
 /// The actual owned layer table: name → (colour, linetype).
 fn layer_table(dxf: &str) -> std::collections::BTreeMap<String, (i64, String)> {
-    let file = solidcraft_io::read_dxf_file(dxf).unwrap();
+    let file = orbe_io::read_dxf_file(dxf).unwrap();
     file.layers()
         .iter()
         .map(|layer| {
             let line = match layer.linetype() {
-                solidcraft_io::DxfLinetype::Continuous => "Continuous",
-                solidcraft_io::DxfLinetype::Dashed => "DASHED",
-                solidcraft_io::DxfLinetype::Hidden => "HIDDEN",
+                orbe_io::DxfLinetype::Continuous => "Continuous",
+                orbe_io::DxfLinetype::Dashed => "DASHED",
+                orbe_io::DxfLinetype::Hidden => "HIDDEN",
             };
             (layer.name().to_string(), (i64::from(layer.color()), line.to_string()))
         })
@@ -403,10 +403,10 @@ fn the_flat_pattern_is_on_layers_by_role_and_inner_contours_come_first() {
     // OUTLINE: the tray's outer contour alone, one entity for each of its segments (lines and arcs).
     let regions = s.model.state().surface_sheets[0].shown().regions;
     let plate =
-        regions.iter().max_by(|a, b| a.area().total_cmp(&b.area())).map(|r| r.outer.clone()).unwrap_or(solidcore_record::Loop2 { segs: Vec::new() });
+        regions.iter().max_by(|a, b| a.area().total_cmp(&b.area())).map(|r| r.outer.clone()).unwrap_or(orbecore_record::Loop2 { segs: Vec::new() });
     assert_eq!(
         on("OUTLINE").len(),
-        solidcraft_io::path_shapes(solidcraft_io::DxfPath::Closed(&plate), solidcraft_io::DxfPathStyle::Exact).unwrap().len(),
+        orbe_io::path_shapes(orbe_io::DxfPath::Closed(&plate), orbe_io::DxfPathStyle::Exact).unwrap().len(),
     );
     assert!(on("OUTLINE").iter().all(|e| e.0 == "LINE" || e.0 == "ARC"), "{:?}", on("OUTLINE").iter().map(|e| &e.0).collect::<Vec<_>>());
     // CUT: what is cut out inside it that is no text: the Ø5 hole as one CIRCLE, the slot's four lines.
@@ -600,7 +600,7 @@ fn each_sheet_body_can_have_a_file_of_its_own() {
     let bend_lines = |f: &Value| entities(f["dxf"].as_str().unwrap_or_default()).iter().filter(|e| layer_of(e) == "BEND_UP").count();
     assert_eq!((bend_lines(&files[0]), bend_lines(&files[1])), (0, 1));
     // With a path, each body is written to a file named after it, beside the path, and no text comes back.
-    let dir = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-dxf-per-body-{}", std::process::id()));
+    let dir = orbe_io::vfs::temp_dir().join(format!("orbe-dxf-per-body-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap_or_default();
     let path = dir.join("panel.dxf").to_string_lossy().to_string();
@@ -681,7 +681,7 @@ fn bend_lines_can_be_left_out_and_everything_put_on_layer_0() {
 /// out.
 fn shop_profile() -> Value {
     json!({
-        "format": "solidcraft-dxf-profile",
+        "format": "orbe-dxf-profile",
         "version": 1,
         "name": "Example laser",
         "roles": {
@@ -721,9 +721,9 @@ fn a_dxf_profile_gives_each_role_its_layer_colour_and_linetype() {
             ("BEND_NOTES", 8, "Continuous"),
         ],
     );
-    let neutral = solidcraft_io::DxfExportProfile::neutral().to_json();
+    let neutral = orbe_io::DxfExportProfile::neutral().to_json();
     assert_eq!(export(&mut s, json!({"bend_notes": true, "profile": neutral})), standard_dxf);
-    assert_eq!(export(&mut s, json!({"bend_notes": true, "profile": {"format": "solidcraft-dxf-profile"}})), standard_dxf);
+    assert_eq!(export(&mut s, json!({"bend_notes": true, "profile": {"format": "orbe-dxf-profile"}})), standard_dxf);
     for options in [json!({}), json!({"curves": "arcs", "text": "etch", "bend_lines": false})] {
         let mut with = options.clone();
         with["profile"] = neutral.clone();
@@ -757,7 +757,7 @@ fn a_dxf_profile_gives_each_role_its_layer_colour_and_linetype() {
     assert_eq!(on_layer(&etched, "MARK"), on_layer(&standard, "TEXT"));
 
     // A profile file is the same profile. Every sheet body's file is written with it.
-    let dir = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-dxf-profile-{}", std::process::id()));
+    let dir = orbe_io::vfs::temp_dir().join(format!("orbe-dxf-profile-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap_or_default();
     let file = dir.join("example-laser.json").to_string_lossy().to_string();
@@ -798,33 +798,33 @@ fn a_dxf_profile_keeps_a_pockets_depth_in_its_layer_name() {
 #[test]
 fn a_dxf_profile_that_cannot_be_used_is_refused_and_writes_nothing() {
     let mut s = tray_with(&[]);
-    let dir = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-dxf-profile-refused-{}", std::process::id()));
+    let dir = orbe_io::vfs::temp_dir().join(format!("orbe-dxf-profile-refused-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap_or_default();
     let out = dir.join("flat.dxf").to_string_lossy().to_string();
     let missing = dir.join("no-such-profile.json").to_string_lossy().to_string();
     let not_a_profile = dir.join("rules.json").to_string_lossy().to_string();
-    std::fs::write(&not_a_profile, r#"{"format": "solidcraft-sheet-rules", "rules": []}"#).unwrap_or_default();
-    let profile = |roles: Value| json!({"format": "solidcraft-dxf-profile", "roles": roles});
+    std::fs::write(&not_a_profile, r#"{"format": "orbe-sheet-rules", "rules": []}"#).unwrap_or_default();
+    let profile = |roles: Value| json!({"format": "orbe-dxf-profile", "roles": roles});
     for (given, why) in [
         (profile(json!({"bend_sideways": {"layer": "FOLD"}})), "role `bend_sideways` is not known; the roles are outline, cut,"),
         (profile(json!({"cut": {"color": 300}})), "role `cut`: `color` must be an AutoCAD colour index, a whole number from 1 to 255, not 300"),
         (profile(json!({"cut": {"color": "red"}})), "role `cut`: `color` must be"),
         (profile(json!({"bend_up": {"linetype": "center"}})), "role `bend_up`: `linetype` must be continuous, dashed or hidden"),
         (profile(json!({"outline": {"layer": "CUT"}})), "roles `outline` and `cut` share layer \"CUT\" but give it different colours or linetypes"),
-        (json!({"format": "solidcraft-dxf-profile", "version": 2}), "the profile is version 2"),
+        (json!({"format": "orbe-dxf-profile", "version": 2}), "the profile is version 2"),
         (json!({"roles": {}}), "format"),
         (json!(7), "`profile` must be a DXF profile file's path or a profile object"),
         (json!(""), "`profile` must be a DXF profile file's path or a profile object"),
         (json!(missing), "no-such-profile.json"),
-        (json!(not_a_profile), "`format` must be \"solidcraft-dxf-profile\""),
+        (json!(not_a_profile), "`format` must be \"orbe-dxf-profile\""),
     ] {
         let error = s.execute("sheet.export_dxf", &json!({"profile": given, "path": out})).err().map(|e| e.to_string()).unwrap_or_default();
         assert!(error.contains(why), "{given}: {error}");
         assert!(!std::path::Path::new(&out).exists(), "{given}");
     }
     // Everything on layer 0 and a layer for each role are two answers to one question.
-    let neutral = solidcraft_io::DxfExportProfile::neutral().to_json();
+    let neutral = orbe_io::DxfExportProfile::neutral().to_json();
     let error = s.execute("sheet.export_dxf", &json!({"layers": "single", "profile": neutral})).err().map(|e| e.to_string()).unwrap_or_default();
     assert!(error.contains("`layers: single`"), "{error}");
     assert!(s.execute("sheet.export_dxf", &json!({"layers": "roles", "profile": neutral})).is_ok());
@@ -903,7 +903,7 @@ fn segments_on_opposite_sides_cut_the_blank_at_the_junction() {
     let mut s = plate_in(sheet_of_2mm(), &[]);
     run(&mut s, "sheet.flange", flange([false, true], ["20 mm", "20 mm"]));
     let (from, to) = (Vec2::new(50.0, 3.0), Vec2::new(50.0, 3.0 - (PI + 17.0)));
-    let cut = |lp: &solidcore_record::Loop2, a: Vec2, b: Vec2| {
+    let cut = |lp: &orbecore_record::Loop2, a: Vec2, b: Vec2| {
         lp.segs.iter().any(|s| matches!(s, Seg2::Line { a: p, b: q } if p.dist(a) < 1e-6 && q.dist(b) < 1e-6))
     };
     let outline_of = |s: &mut Session| -> Vec<(Vec2, Vec2)> {
@@ -980,7 +980,7 @@ fn a_notch_through_a_junctions_far_edge_still_parts_the_blank() {
     // The bend line, and where the material left ends outward of it: the notch's edge.
     let bend = Vec2::new(50.0, 3.0);
     let left = Vec2::new(50.0, -10.0);
-    let cut = |lp: &solidcore_record::Loop2, a: Vec2, b: Vec2| {
+    let cut = |lp: &orbecore_record::Loop2, a: Vec2, b: Vec2| {
         lp.segs.iter().any(|s| matches!(s, Seg2::Line { a: p, b: q } if p.dist(a) < 1e-6 && q.dist(b) < 1e-6))
     };
     let regions = junction_cuts(&s);
@@ -1033,7 +1033,7 @@ fn a_round_notch_over_a_junctions_far_edge_ends_the_cut_on_the_arc() {
     run(&mut s, "solid.extrude", json!({"sketch":"Notch","through_all":true,"operation":"cut","direction":"symmetric"}));
     let bend = Vec2::new(50.0, 3.0);
     let on_arc = Vec2::new(50.0, far + 5.0);
-    let cut = |lp: &solidcore_record::Loop2, a: Vec2, b: Vec2| {
+    let cut = |lp: &orbecore_record::Loop2, a: Vec2, b: Vec2| {
         lp.segs.iter().any(|s| matches!(s, Seg2::Line { a: p, b: q } if p.dist(a) < 1e-6 && q.dist(b) < 1e-6))
     };
     let regions = junction_cuts(&s);
@@ -1107,7 +1107,7 @@ fn every_surviving_bridge_of_a_junction_is_cut() {
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.extrude", json!({"sketch":"Notch","through_all":true,"operation":"cut","direction":"symmetric"}));
     let bridges = [(Vec2::new(50.0, 3.0), Vec2::new(50.0, -8.0)), (Vec2::new(50.0, -10.0), Vec2::new(50.0, -15.0))];
-    let cut = |lp: &solidcore_record::Loop2, a: Vec2, b: Vec2| {
+    let cut = |lp: &orbecore_record::Loop2, a: Vec2, b: Vec2| {
         lp.segs.iter().any(|s| matches!(s, Seg2::Line { a: p, b: q } if p.dist(a) < 1e-6 && q.dist(b) < 1e-6))
     };
     let regions = junction_cuts(&s);
@@ -1168,7 +1168,7 @@ fn a_junction_cut_stops_at_its_own_tip_on_a_c_shaped_blank() {
     run(&mut s, "solid.extrude", json!({"sketch":"Notch","through_all":true,"operation":"cut","direction":"symmetric"}));
     let bend = Vec2::new(50.0, 3.0);
     let left = Vec2::new(50.0, -10.0);
-    let cut = |lp: &solidcore_record::Loop2, a: Vec2, b: Vec2| {
+    let cut = |lp: &orbecore_record::Loop2, a: Vec2, b: Vec2| {
         lp.segs.iter().any(|s| matches!(s, Seg2::Line { a: p, b: q } if p.dist(a) < 1e-6 && q.dist(b) < 1e-6))
     };
     let regions = junction_cuts(&s);
@@ -1178,7 +1178,7 @@ fn a_junction_cut_stops_at_its_own_tip_on_a_c_shaped_blank() {
         regions.iter().map(|r| r.outer.segs.len()).collect::<Vec<_>>()
     );
     // Nothing slits the foot: no cut crosses y −30…−40 at x = 50.
-    let foot_cut = |lp: &solidcore_record::Loop2| {
+    let foot_cut = |lp: &orbecore_record::Loop2| {
         lp.segs.iter().any(|s| match *s {
             Seg2::Line { a, b } => (a.x - 50.0).abs() < 1e-6 && (b.x - 50.0).abs() < 1e-6 && a.y > -30.5 && a.y < -29.5 && b.y > -40.5 && b.y < -39.5,
             _ => false,
@@ -1244,7 +1244,7 @@ fn opposite_side_stretches_of_different_angles_cut_from_the_inner_bend_line() {
     let nearer_far = Vec2::new(50.0, 3.0 - (PI + 17.0));
     let offset = inner.y - farther_out.y;
     assert!(offset > 1.0, "the test's bend lines are only {offset} mm apart, too close to show the strip: {farther_out:?}");
-    let cut = |lp: &solidcore_record::Loop2, a: Vec2, b: Vec2| {
+    let cut = |lp: &orbecore_record::Loop2, a: Vec2, b: Vec2| {
         lp.segs.iter().any(|s| matches!(s, Seg2::Line { a: p, b: q } if p.dist(a) < 1e-6 && q.dist(b) < 1e-6))
     };
     let regions = junction_cuts(&s);
@@ -1353,7 +1353,7 @@ mod byte_regressions {
     ];
 
     // The arc-fitted outputs whose last decimals differ on Ubuntu 24.04's glibc 2.39, the math
-    // library of CI's Native Linux tests: captured there in the ci profile (tangency-labs/solidcraft Actions run
+    // library of CI's Native Linux tests: captured there in the ci profile (tangency-labs/orbe Actions run
     // 44139450763, after #5321's nine-decimal numbers). The other 40 are the same
     // on both. Keep exact (length, SHA-256) pairs: no numeric normalization or loose tolerance.
     const UBUNTU_MATH_OUTPUTS: [ExpectedOutput; 13] = [
@@ -1568,8 +1568,8 @@ mod byte_regressions {
 
         // The writer is the reachable API for arbitrary TEXT. Sheet text is outlines and
         // bend notes are generated ASCII; no synthetic public command is added to inject text.
-        use solidcraft_io::test_support::{DxfEntity, DxfLayer, legacy_dxf_baseline};
-        use solidcraft_io::{DxfShape, IoError};
+        use orbe_io::test_support::{DxfEntity, DxfLayer, legacy_dxf_baseline};
+        use orbe_io::{DxfShape, IoError};
         let note = |text: String| DxfEntity {
             layer: "NOTES".into(),
             shape: DxfShape::Text { at: Vec2::new(30.0, 12.0), height: 3.0, angle_deg: 90.0, text },
@@ -1617,8 +1617,8 @@ mod byte_regressions {
 /// The generic recognizer and its tests are not relaxed by these flat-pattern rules.
 mod caller_circle_compatibility {
     use super::*;
-    use solidcore_record::Loop2;
-    use solidcraft_io::{DxfPathStyle, DxfShape};
+    use orbecore_record::Loop2;
+    use orbe_io::{DxfPathStyle, DxfShape};
 
     fn halves(center: Vec2, radius: f64, second_center: Vec2, second_radius: f64) -> Loop2 {
         Loop2 {
@@ -1644,7 +1644,7 @@ mod caller_circle_compatibility {
     }
     fn expect_arcs(lp: &Loop2) {
         assert!(super::super::loop_circle(lp).is_none());
-        assert!(solidcraft_kernel::affine::loop_circle(lp).is_none(), "generic recognition must remain strict");
+        assert!(orbe_kernel::affine::loop_circle(lp).is_none(), "generic recognition must remain strict");
         let json = serde_json::to_value(super::super::loop_shape(lp)).unwrap();
         assert!(json.get("circle").is_none());
         let segments = json["segments"].as_array().unwrap();
@@ -1666,7 +1666,7 @@ mod caller_circle_compatibility {
         assert!(center.dist(second) > 0.0 && center.dist(second) < 1e-9);
         assert!(other_radius > radius && other_radius - radius < 1e-9);
         let lp = halves(center, radius, second, other_radius);
-        assert!(solidcraft_kernel::affine::loop_circle(&lp).is_none(), "unequal stored supports remain unequal in generic geom");
+        assert!(orbe_kernel::affine::loop_circle(&lp).is_none(), "unequal stored supports remain unequal in generic geom");
         expect_circle(&lp, center, radius);
     }
     #[test]
@@ -1748,8 +1748,8 @@ mod caller_circle_compatibility {
 // support-identity and per-piece representation checks.
 #[test]
 fn legacy_caller_circle_keeps_an_admitted_sub_writer_precision_arc() {
-    use solidcore_record::Loop2;
-    use solidcraft_io::{DxfPath, DxfPathStyle, DxfShape, path_shapes};
+    use orbecore_record::Loop2;
+    use orbe_io::{DxfPath, DxfPathStyle, DxfShape, path_shapes};
 
     let center = Vec2::ZERO;
     let lp = Loop2 {
@@ -1760,7 +1760,7 @@ fn legacy_caller_circle_keeps_an_admitted_sub_writer_precision_arc() {
         ],
     };
     assert_eq!(super::loop_circle(&lp), Some((center, 8.0)));
-    assert!(solidcraft_kernel::affine::loop_circle(&lp).is_none(), "the generic recognizer must retain exact centre identity");
+    assert!(orbe_kernel::affine::loop_circle(&lp).is_none(), "the generic recognizer must retain exact centre identity");
     let error = path_shapes(DxfPath::Closed(&lp), DxfPathStyle::Exact).unwrap_err();
     assert!(error.to_string().contains("arc endpoints collapse"));
 
@@ -1855,7 +1855,7 @@ fn a_sheet_with_press_in_hardware_exports_only_the_sheet_and_its_holes() {
     // section (the header holds the time) is the same as the plain sheet's.
     let step = |s: &mut Session, name: &str| {
         // The same file name in a folder of its own: the STEP product is named after the file.
-        let dir = std::env::temp_dir().join(format!("solidcraft-pih-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-pih-{}-{name}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("sheet.step");
         run(s, "file.export_step", json!({"path": path.to_string_lossy()}));

@@ -209,7 +209,7 @@ impl Rig {
     }
 
     fn frame_with(&self, events: Vec<Input>, modifiers: Modifiers) -> Vec<Event> {
-        solidcraft_ui_registry::clear_handles();
+        orbe_ui_registry::clear_handles();
         self.time.set(self.time.get() + 1.0 / 60.0);
         let events = std::iter::once(Input::ModifiersChanged(modifiers)).chain(events).collect();
         let input = RawInput {
@@ -269,7 +269,7 @@ impl Rig {
     }
 
     fn at(&self, name: &str) -> Pos2 {
-        solidcraft_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} is drawn"))
+        orbe_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} is drawn"))
     }
 
     fn rect(&self, id: NodeId) -> Rect {
@@ -397,7 +397,7 @@ fn the_inline_editor_commits_on_enter_cancels_on_escape_and_reopens_when_refused
     rig.state.borrow_mut().start_rename(2, "A");
     rig.frame(Vec::new());
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::handle_at("rename:A").is_some(), "the editor is in A's row");
+    assert!(orbe_ui_registry::handle_at("rename:A").is_some(), "the editor is in A's row");
     rig.frame(vec![Input::Text("Z".into())]);
     let events = rig.key(egui::Key::Enter, Modifiers::NONE);
     assert!(matches!(events.as_slice(), [Event::Rename { id: 2, text }] if text.ends_with('Z')), "{events:?}");
@@ -522,7 +522,7 @@ fn keyboard_and_search_are_off_by_default() {
     let rig = Rig::new();
     rig.click(rig.at("row:A"));
     assert_eq!(rig.key(egui::Key::ArrowDown, Modifiers::NONE), Vec::new());
-    assert!(solidcraft_ui_registry::handle_at("browser:search").is_none(), "no header, no search");
+    assert!(orbe_ui_registry::handle_at("browser:search").is_none(), "no header, no search");
 }
 
 #[test]
@@ -543,7 +543,7 @@ fn with_search_on_the_rows_are_the_matches_and_the_rows_above_them() {
     let rig = Rig::new();
     rig.search.set(true);
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::handle_at("browser:search").is_some());
+    assert!(orbe_ui_registry::handle_at("browser:search").is_some());
     rig.state.borrow_mut().set_query("c");
     rig.frame(Vec::new());
     rig.frame(Vec::new());
@@ -748,7 +748,7 @@ fn the_gestures_of_a_presentation_not_drawn_end_from_the_context() {
 fn a_badge_after_a_cut_off_name_stays_clear_of_the_count() {
     let ctx = egui::Context::default();
     for (label, cut) in [("Power", false), ("Basic components and connectors", true)] {
-        solidcraft_ui_registry::clear_handles();
+        orbe_ui_registry::clear_handles();
         let input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 100.0))), ..Default::default() };
         let out = crate::test_support::raw_frame(&ctx, input, |ui| {
             ui.set_width(170.0);
@@ -770,7 +770,7 @@ fn a_badge_after_a_cut_off_name_stays_clear_of_the_count() {
                 _ => None,
             })
             .expect("the name is drawn");
-        let badge = solidcraft_ui_registry::rect_of(&format!("row_badge:lock:{label}")).expect("the badge is drawn");
+        let badge = orbe_ui_registry::rect_of(&format!("row_badge:lock:{label}")).expect("the badge is drawn");
         assert_eq!(name.0, cut, "{label}: the name is cut off only when it does not fit");
         assert!(badge.left() >= name.1.right(), "{label}: badge {badge:?} overlaps the name {:?}", name.1);
         assert!(badge.right() <= count.left(), "{label}: badge {badge:?} overlaps the count {count:?}");

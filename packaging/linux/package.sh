@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build and package SolidCraft for Linux (<arch> is x86_64 or aarch64):
+# Build and package OrbeCad for Linux (<arch> is x86_64 or aarch64):
 #
-#   $DIST/solidcraft-<version>-linux-<arch>.AppImage        any distro with glibc >= the build host's
-#   $DIST/solidcraft-<version>-linux-<arch>.AppImage.zsync  delta updates (needs zsyncmake)
-#   $DIST/solidcraft-<version>-linux-<arch>.deb             Debian, Ubuntu, Mint, Pop!_OS, ...
-#   $DIST/solidcraft-<version>-linux-<arch>.rpm             Fedora, openSUSE, RHEL, ...
-#   $DIST/solidcraft-<version>-linux-<arch>.tar.gz          plain FHS-style tree (bin/, share/)
+#   $DIST/orbe-<version>-linux-<arch>.AppImage        any distro with glibc >= the build host's
+#   $DIST/orbe-<version>-linux-<arch>.AppImage.zsync  delta updates (needs zsyncmake)
+#   $DIST/orbe-<version>-linux-<arch>.deb             Debian, Ubuntu, Mint, Pop!_OS, ...
+#   $DIST/orbe-<version>-linux-<arch>.rpm             Fedora, openSUSE, RHEL, ...
+#   $DIST/orbe-<version>-linux-<arch>.tar.gz          plain FHS-style tree (bin/, share/)
 #
 # Usage: packaging/linux/package.sh [--skip-build] [--formats "appimage deb rpm tar"]
 #
@@ -37,17 +37,17 @@ case "$ARCH" in
   aarch64 | arm64) ARCH=aarch64; DEB_ARCH=arm64 ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
-export SOLIDCRAFT_MAINTAINER="${SOLIDCRAFT_MAINTAINER:-SolidCraft contributors <https://github.com/bherbruck/solidcraft>}"
-BASENAME="solidcraft-$VERSION-linux-$ARCH"
+export ORBE_MAINTAINER="${ORBE_MAINTAINER:-OrbeCad contributors <https://github.com/bherbruck/orbe>}"
+BASENAME="orbe-$VERSION-linux-$ARCH"
 
-echo "==> SolidCraft $VERSION for Linux $ARCH ($FORMATS)"
+echo "==> OrbeCad $VERSION for Linux $ARCH ($FORMATS)"
 
 if [ "$SKIP_BUILD" = 0 ]; then
   if [ -n "${CROSS_TARGET:-}" ]; then
-    (cd "$ROOT" && cargo build --release --locked -p solidcraft -p solidcraft-cli --target "$CROSS_TARGET")
+    (cd "$ROOT" && cargo build --release --locked -p orbe -p orbe-cli --target "$CROSS_TARGET")
     BIN="$CARGO_TARGET_DIR/$CROSS_TARGET/release"
   else
-    (cd "$ROOT" && cargo build --release --locked -p solidcraft -p solidcraft-cli)
+    (cd "$ROOT" && cargo build --release --locked -p orbe -p orbe-cli)
     BIN="$CARGO_TARGET_DIR/release"
   fi
 else
@@ -62,19 +62,19 @@ STAGE="$WORK/root"
 rm -rf "$WORK"
 
 # ---- stage an FHS tree (shared by every format) -------------------------------------------------
-install -Dm755 "$BIN/solidcraft" "$STAGE/usr/bin/solidcraft"
-install -Dm755 "$BIN/solidcraft-cli" "$STAGE/usr/bin/solidcraft-cli"
-strip "$STAGE/usr/bin/solidcraft" "$STAGE/usr/bin/solidcraft-cli" 2>/dev/null || true
+install -Dm755 "$BIN/orbe" "$STAGE/usr/bin/orbe"
+install -Dm755 "$BIN/orbe-cli" "$STAGE/usr/bin/orbe-cli"
+strip "$STAGE/usr/bin/orbe" "$STAGE/usr/bin/orbe-cli" 2>/dev/null || true
 install -Dm644 "$ROOT/assets/platforms/linux/$APP_ID.desktop" "$STAGE/usr/share/applications/$APP_ID.desktop"
 install -Dm644 "$ROOT/assets/platforms/linux/$APP_ID.mime.xml" "$STAGE/usr/share/mime/packages/$APP_ID.xml"
 mkdir -p "$STAGE/usr/share/metainfo"
-sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$SOLIDCRAFT_BUILD_DATE/g" \
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$ORBE_BUILD_DATE/g" \
   "$ROOT/assets/platforms/linux/$APP_ID.metainfo.xml.in" >"$STAGE/usr/share/metainfo/$APP_ID.metainfo.xml"
-make_icons "$STAGE/usr/bin/solidcraft-cli" "$WORK/icons"
+make_icons "$STAGE/usr/bin/orbe-cli" "$WORK/icons"
 mkdir -p "$STAGE/usr/share/icons"
 cp -R "$WORK/icons/hicolor" "$STAGE/usr/share/icons/"
-mkdir -p "$STAGE/usr/share/doc/solidcraft"
-copy_docs "$STAGE/usr/share/doc/solidcraft"
+mkdir -p "$STAGE/usr/share/doc/orbe"
+copy_docs "$STAGE/usr/share/doc/orbe"
 
 if command -v desktop-file-validate >/dev/null; then
   desktop-file-validate "$STAGE/usr/share/applications/$APP_ID.desktop"
@@ -107,7 +107,7 @@ fi
 
 # ---- AppImage -----------------------------------------------------------------------------------
 if has appimage; then
-  APPDIR="$WORK/SolidCraft.AppDir"
+  APPDIR="$WORK/OrbeCad.AppDir"
   cp -R "$STAGE" "$APPDIR"
   mv "$APPDIR/usr/share/doc" "$WORK/doc-unused"
   # AppRun is a script, not a symlink: it installs the .desktop entry and icons into
@@ -133,8 +133,8 @@ if has appimage; then
   # Update information: AppImageUpdate and the like fetch only the changed blocks of a newer
   # release through the .zsync published next to each AppImage. `latest` is the newest published
   # release that is not a pre-release.
-  REPO="${GITHUB_REPOSITORY:-bherbruck/solidcraft}"
-  UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|solidcraft-*-linux-$ARCH.AppImage.zsync"
+  REPO="${GITHUB_REPOSITORY:-bherbruck/orbe}"
+  UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|orbe-*-linux-$ARCH.AppImage.zsync"
   # Extract-and-run: works without FUSE (containers, CI). With zsyncmake on the host appimagetool
   # also writes the .zsync, into its working directory, hence the cd.
   (cd "$DIST" && ARCH="$ARCH" APPIMAGE_EXTRACT_AND_RUN=1 "$TOOL" --no-appstream -u "$UPDATE_INFO" "$APPDIR" "$OUT")
@@ -146,6 +146,6 @@ if has appimage; then
   fi
 fi
 
-"$STAGE/usr/bin/solidcraft-cli" --version
+"$STAGE/usr/bin/orbe-cli" --version
 echo "==> done"
 ls -lh "$DIST"

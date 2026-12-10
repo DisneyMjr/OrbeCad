@@ -2,8 +2,8 @@
 //! commands (`select.set`, `selection.get`).
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_geom::MeshGeom;
+use orbecore_record::Vec3;
+use orbe_geom::MeshGeom;
 
 use crate::{EngineError, Sel, Session};
 
@@ -13,7 +13,7 @@ fn run(s: &mut Session, id: &str, params: Value) -> Value {
 
 #[test]
 fn select_geometry_resolves_points_and_indices_without_changing_history() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
 
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"body_name":"Block", "corner":[20,30,40], "length":10, "width":10, "height":10}));
@@ -50,7 +50,7 @@ fn select_geometry_curved_picks_round_trip_and_add_without_duplicates() {
         let index = serde_json::to_value(&s.selection[0]).unwrap()["index"].clone();
         run(&mut s, "select.set", json!({"items":[{"type":kind,"body":"Round","index":index}]}));
         let complete = serde_json::to_value(&s.selection[0]).unwrap();
-        let pick: solidcore_record::Vec3 = serde_json::from_value(complete["point"].clone()).unwrap();
+        let pick: orbecore_record::Vec3 = serde_json::from_value(complete["point"].clone()).unwrap();
         assert!((pick.x.hypot(pick.y) - 5.0).abs() < 1e-6, "the inferred point lies on the cylinder: {complete}");
         let mut partial = complete.clone();
         partial.as_object_mut().unwrap().remove("index");
@@ -76,7 +76,7 @@ fn select_geometry_uses_the_placed_body_in_world_coordinates() {
         assert_eq!(complete["body"], name);
         run(&mut s, "select.set", json!({"items":[{"type":kind,"body":name,"index":complete["index"]}]}));
         let inferred = serde_json::to_value(&s.selection[0]).unwrap();
-        let pick: solidcore_record::Vec3 = serde_json::from_value(inferred["point"].clone()).unwrap();
+        let pick: orbecore_record::Vec3 = serde_json::from_value(inferred["point"].clone()).unwrap();
         assert!((pick.z - 4.0).abs() < 1e-9 && (7.0..=10.0).contains(&pick.x) && (20.0..=22.0).contains(&pick.y), "{inferred}");
         assert!(s.execute("select.set", &json!({"items":[{"type":kind,"body":name,"point":[1,1,4]}]})).is_err());
         assert_eq!(serde_json::to_value(&s.selection[0]).unwrap(), inferred);
@@ -268,7 +268,7 @@ fn creating_after_deleting_future_features_keeps_the_new_feature_active() {
 
 #[test]
 fn g2_fillet_survives_edit_undo_and_reopen() {
-    use solidcraft_doc::{Document, FeatureKind, FilletStyle};
+    use orbe_doc::{Document, FeatureKind, FilletStyle};
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 20, "width": 20, "height": 20, "name": "Base"}));
     run(&mut s, "solid.fillet", json!({"edges": [[20, 0, 10]], "radius": 2, "type": "g2", "name": "Smooth"}));
@@ -290,7 +290,7 @@ fn g2_fillet_survives_edit_undo_and_reopen() {
 
 #[test]
 fn redefining_a_fillet_as_g2_on_sloped_ends_survives_undo_and_reopen() {
-    use solidcraft_doc::{Document, FeatureKind, FilletStyle};
+    use orbe_doc::{Document, FeatureKind, FilletStyle};
     let mut s = Session::default();
     run(&mut s, "sketch.create", json!({"plane": "XY"}));
     run(&mut s, "sketch.line", json!({"points": [[0, 0], [40, 0], [30, 20], [10, 20]], "closed": true}));
@@ -313,7 +313,7 @@ fn redefining_a_fillet_as_g2_on_sloped_ends_survives_undo_and_reopen() {
     let volume = |s: &Session| {
         let bodies = &s.model.state().bodies;
         assert_eq!(bodies.len(), 1);
-        bodies.first().unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.0001)).unwrap().measure().volume
+        bodies.first().unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(0.0001)).unwrap().measure().volume
     };
     // The curvature section at its equal-area thumbweight removes (1 - pi/4) r² at the square
     // corner, first moment 0.0474559669443 r³ (Green's theorem on the section).
@@ -383,7 +383,7 @@ fn redefining_computes_the_later_features_once() {
     for x in [30, 40, 50] {
         run(&mut s, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [x, 0, 0]}));
     }
-    *s.model.cache.lock().unwrap() = solidcraft_doc::EvalCache::with_budget(1);
+    *s.model.cache.lock().unwrap() = orbe_doc::EvalCache::with_budget(1);
     let reply =
         run(&mut s, "timeline.redefine", json!({"feature": "Base", "command": "solid.box", "params": {"length": 25, "width": 10, "height": 5}}));
     assert_eq!((reply["recomputed"].as_u64(), reply["restored"].as_u64()), (Some(4), Some(0)), "{reply}");
@@ -506,7 +506,7 @@ fn redefine_rejects_sheet_exports_before_they_touch_any_files() {
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "sheet.flange", json!({"name": "Plate"}));
     let doc = s.doc.clone();
-    let base = std::env::temp_dir().join(format!("solidcraft-redefine-export-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("orbe-redefine-export-{}", std::process::id()));
     std::fs::create_dir_all(&base).unwrap();
     for command in ["sheet.export_dxf", "sheet.export_bend_table"] {
         for existing in [false, true] {
@@ -553,9 +553,9 @@ fn redefine_keeps_allocator_above_component_and_occurrence_ids() {
     assert_eq!(s.doc.find_feature("Join").unwrap().id, original_feature);
     let combine_index = s.doc.feature_index(original_feature).unwrap();
     assert!(
-        matches!(&s.doc.features[combine_index + 1].kind, solidcraft_doc::FeatureKind::BodyTransfer { bodies, to, .. } if bodies == &["Base"] && *to == destination)
+        matches!(&s.doc.features[combine_index + 1].kind, orbe_doc::FeatureKind::BodyTransfer { bodies, to, .. } if bodies == &["Base"] && *to == destination)
     );
-    assert!((solidcraft_kernel::measure(&s.world_state().unwrap().body("Base").unwrap().body).unwrap().volume - 6000.0).abs() < 1e-6);
+    assert!((orbe_kernel::measure(&s.world_state().unwrap().body("Base").unwrap().body).unwrap().volume - 6000.0).abs() < 1e-6);
     assert_eq!(s.world_state().unwrap().bodies.len(), 1);
     run(&mut s, "timeline.rollback", json!({"position":combine_index + 1}));
     assert_eq!(s.world_state().unwrap().body("Base").unwrap().component, 0, "the result transfers only AFTER Combine");
@@ -563,9 +563,9 @@ fn redefine_keeps_allocator_above_component_and_occurrence_ids() {
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(*s.doc, *original);
     run(&mut s, "edit.redo", json!({}));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(reopened.world_state().unwrap().body("Base").unwrap().component, destination);
-    assert!((solidcraft_kernel::measure(&reopened.world_state().unwrap().body("Base").unwrap().body).unwrap().volume - 6000.0).abs() < 1e-6);
+    assert!((orbe_kernel::measure(&reopened.world_state().unwrap().body("Base").unwrap().body).unwrap().volume - 6000.0).abs() < 1e-6);
     let max_id =
         s.doc.components.iter().map(|c| c.id).chain(s.doc.occurrences.iter().map(|o| o.id)).chain(s.doc.features.iter().map(|f| f.id)).max().unwrap();
     assert!(s.doc.next_id > max_id);
@@ -586,7 +586,7 @@ fn redefine_cannot_publish_a_second_transfer_that_breaks_existing_ownership() {
     let full = s.doc.to_json();
     let join_index = s.doc.features.iter().position(|feature| feature.name == "Join").unwrap();
     for marker in [None, Some(join_index), Some(join_index + 1)] {
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&full).unwrap());
+        let mut s = Session::new(orbe_doc::Document::from_json(&full).unwrap());
         s.doc_mut().marker = marker;
         s.refresh();
         let before = s.doc.to_json();
@@ -596,7 +596,7 @@ fn redefine_cannot_publish_a_second_transfer_that_breaks_existing_ownership() {
         assert_eq!(s.doc.to_json(), before);
         assert_eq!(s.pending_moves, pending);
     }
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&full).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&full).unwrap());
     assert_eq!(reopened.world_state().unwrap().body("Base").unwrap().component, reopened.doc.find_component("Original").unwrap());
     assert!(reopened.doc.features.iter().all(|feature| reopened.model.result(feature.id).is_some_and(|result| result.error.is_none())));
 }
@@ -685,8 +685,8 @@ fn inserting_variable_fillet_control_preserves_parameters_at_existing_positions(
     let edited_names = s.doc.find_feature("Round").unwrap().param_names.clone();
     let edited_volume = volume(&mut s);
     assert!(edited_volume < original);
-    let bytes = solidcraft_io::write_design_container(&s.doc).unwrap();
-    let mut reopened = Session::new(solidcraft_io::read_design(&bytes).unwrap());
+    let bytes = orbe_io::write_design_container(&s.doc).unwrap();
+    let mut reopened = Session::new(orbe_io::read_design(&bytes).unwrap());
     assert_eq!(reopened.doc.find_feature("Round").unwrap().param_names, edited_names);
     assert!(reopened.model.result(dependent).unwrap().error.is_none());
     assert!((volume(&mut reopened) - edited_volume).abs() < 1e-6);
@@ -715,7 +715,7 @@ fn timeline_folders_are_command_backed_saved_undoable_and_follow_feature_ids() {
     run(&mut s, "timeline.move_to_group", json!({"features": [round], "group": null}));
     assert_eq!(s.doc.timeline_groups[0].features, vec![base]);
 
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.timeline_groups, s.doc.timeline_groups);
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(s.doc.timeline_groups[0].features, vec![base, round]);
@@ -794,7 +794,7 @@ fn editing_a_feature_inside_a_folder_leaves_the_folder_as_it_was() {
     let made =
         run(&mut s, "solid.box", json!({"length": 2, "width": 2, "height": 2, "operation": "new", "name": "Later"}))["feature"].as_u64().unwrap();
     assert!(!s.doc.timeline_groups[0].features.contains(&made), "a feature made after the folder is not in it");
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.timeline_groups, s.doc.timeline_groups);
 }
 
@@ -863,7 +863,7 @@ fn timeline_folders_refuse_unknown_non_contiguous_and_split_contents() {
     let first = s.doc.find_feature("First").unwrap().id;
     let third = s.doc.find_feature("Third").unwrap().id;
     damaged["timeline_groups"] = json!([{"id": 1, "name": "Broken", "features": [first, third]}]);
-    let error = solidcraft_doc::Document::from_json(&damaged.to_string()).unwrap_err().to_string();
+    let error = orbe_doc::Document::from_json(&damaged.to_string()).unwrap_err().to_string();
     assert!(error.contains("not contiguous"), "{error}");
 }
 
@@ -874,7 +874,7 @@ fn deleted_timeline_group_ids_are_not_reused_after_reopening() {
     let params = json!({"features": ["Block"]});
     let first = run(&mut s, "timeline.group", params.clone())["group"].as_u64().unwrap();
     run(&mut s, "timeline.ungroup", json!({"group": first}));
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     *s.doc_mut() = doc;
     let second = run(&mut s, "timeline.group", params)["group"].as_u64().unwrap();
     assert!(second > first, "deleted folder {first} was reused as {second}");
@@ -1090,7 +1090,7 @@ fn timeline_folders_can_nest_and_reject_cycles() {
     let error = s.execute("timeline.move_many", &json!({"groups": [root], "group": child, "position": 0})).unwrap_err().to_string();
     assert!(error.contains("itself") || error.contains("descendant"), "{error}");
     assert_eq!(s.doc, before);
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.timeline_groups, s.doc.timeline_groups);
     run(&mut s, "timeline.ungroup", json!({"group": root}));
     assert_eq!(s.doc.timeline_groups.iter().find(|group| group.id == child).unwrap().parent, None, "deleting a folder promotes its children");
@@ -1164,7 +1164,7 @@ fn timeline_delete_takes_a_folder_with_its_features_and_nested_folders() {
     assert_eq!(out["groups"], json!([outer, inner]), "{out}");
     assert_eq!(s.doc.timeline_groups.iter().map(|group| group.id).collect::<Vec<_>>(), [keep], "the nested folder goes too");
     assert_eq!(s.model.state().bodies.len(), 2);
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.timeline_groups, s.doc.timeline_groups);
 
     run(&mut s, "edit.undo", json!({}));
@@ -1204,7 +1204,7 @@ fn timeline_suppress_takes_a_folder_with_its_nested_folders() {
     assert_eq!(out["groups"], json!([outer]));
     assert_eq!(suppressed(&s), ["Second", "Third"]);
     assert_eq!(s.model.state().bodies.len(), 2);
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.features, s.doc.features);
     run(&mut s, "edit.undo", json!({}));
     assert!(suppressed(&s).is_empty(), "one undo step");
@@ -1389,7 +1389,7 @@ fn suppressing_a_feature_keeps_later_counted_body_names() {
     // Also once the design is opened again with the model its file keeps, which does not keep
     // the names passed by: D computed again from a kept state is still `Body4`.
     let saved = s.model.saved(&s.doc).unwrap();
-    let mut reopened = Session::opened(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap(), Some(&saved));
+    let mut reopened = Session::opened(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap(), Some(&saved));
     run(&mut reopened, "timeline.edit", json!({"feature": "D", "set": {"length": "12"}}));
     assert_eq!(bodies(&reopened), named(&[("Body2", "B"), ("Body3", "C"), ("Body4", "D")]));
     run(&mut s, "timeline.suppress", json!({"feature": "A", "suppressed": false}));
@@ -1452,7 +1452,7 @@ fn deleting_every_body_feature_starts_body_names_again_at_body1() {
     for (name, x) in [("A", 0), ("B", 20)] {
         run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 5, "corner": [x, 0, 0], "name": name}));
     }
-    let mut s = Session::opened_at(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap(), None, None);
+    let mut s = Session::opened_at(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap(), None, None);
     run(&mut s, "timeline.delete", json!({"features": ["A", "B"]}));
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 5, "name": "C"}));
     let names: Vec<String> = s.model.state().bodies.iter().map(|b| b.name.clone()).collect();
@@ -1477,7 +1477,7 @@ fn counted_body_names_after_the_marker_stay_in_a_design_saved_before_pinning() {
     }
     doc.reserved_body_names.clear();
     doc.marker = Some(1);
-    let mut s = Session::opened_at(solidcraft_doc::Document::from_json(&doc.to_json()).unwrap(), None, None);
+    let mut s = Session::opened_at(orbe_doc::Document::from_json(&doc.to_json()).unwrap(), None, None);
     assert_eq!(s.doc.find_feature("C").map(|f| f.body_names.clone()), Some(vec!["Body3".to_string()]));
     assert!(["Body1", "Body2", "Body3", "Body4"].iter().all(|n| s.doc.reserved_body_names.contains(*n)));
     // Opening changed nothing the user can see: the design is still rolled back, and not dirty.
@@ -1535,7 +1535,7 @@ fn pinning_with_the_bodies_it_read_before_pins_as_reading_them_again() {
         // The fingerprints match the design as fingerprinting the whole timeline again makes them
         // match it: evaluating it again reuses the same results (all, as a rule; the others are
         // computed or taken from the cache the copies share).
-        let again = |model: &solidcraft_doc::Model| {
+        let again = |model: &orbe_doc::Model| {
             let mut m = model.clone();
             m.evaluate(&kept.doc);
             m.last_recomputed + m.last_restored
@@ -1669,7 +1669,7 @@ fn renaming_a_feature_evaluates_nothing() {
     run(&mut s, "solid.pattern.rectangular", json!({"features": ["Base plate"], "dir1": [0, 0, 1], "count1": 2, "spacing1": 10, "name": "Copies"}));
     let copies = s.doc.find_feature("Copies").unwrap().id;
     let top = s.doc.find_feature("Top").unwrap().id;
-    if let Some(solidcraft_doc::FeatureKind::Pattern { features, .. }) = s.doc_mut().feature_mut(copies).map(|f| &mut f.kind) {
+    if let Some(orbe_doc::FeatureKind::Pattern { features, .. }) = s.doc_mut().feature_mut(copies).map(|f| &mut f.kind) {
         *features = vec![top.into()];
     }
     s.refresh();
@@ -1700,8 +1700,8 @@ fn renaming_a_plane_keeps_its_projections_canvases_and_hidden_state() {
     run(&mut s, "sketch.project", json!({"refs": [{"plane": "Shelf"}]}));
     run(&mut s, "sketch.finish", json!({}));
     let plane_link = |s: &Session| match &s.doc.find_feature("Profile").unwrap().kind {
-        solidcraft_doc::FeatureKind::Sketch { sketch, .. } => match &sketch.links[0].source {
-            solidcraft_sketch::LinkSource::Plane { name } => name.clone(),
+        orbe_doc::FeatureKind::Sketch { sketch, .. } => match &sketch.links[0].source {
+            orbe_sketch::LinkSource::Plane { name } => name.clone(),
             other => panic!("{other:?}"),
         },
         other => panic!("{other:?}"),
@@ -1718,7 +1718,7 @@ fn renaming_a_plane_keeps_its_projections_canvases_and_hidden_state() {
     run(&mut s, "timeline.rename", json!({"feature": "Shelf", "name": "Ledge"}));
     run(&mut s, "timeline.rename", json!({"feature": "Guide", "name": "Rail"}));
     assert_eq!(plane_link(&s), "Ledge");
-    assert_eq!(canvas_plane(&s), solidcraft_doc::PlaneRef::Construction { feature: shelf.into(), placement: None });
+    assert_eq!(canvas_plane(&s), orbe_doc::PlaneRef::Construction { feature: shelf.into(), placement: None });
     assert_eq!(s.visibility.hidden_origin, ["Rail"]);
     assert_eq!(s.selection, [Sel::Plane { name: "Ledge".into() }]);
     assert!(warnings(&s).is_empty(), "{:?}", warnings(&s));
@@ -1731,7 +1731,7 @@ fn renaming_a_plane_keeps_its_projections_canvases_and_hidden_state() {
         run(&mut s, "edit.undo", json!({}));
     }
     assert_eq!(plane_link(&s), "Shelf");
-    assert_eq!(canvas_plane(&s), solidcraft_doc::PlaneRef::Construction { feature: shelf.into(), placement: None });
+    assert_eq!(canvas_plane(&s), orbe_doc::PlaneRef::Construction { feature: shelf.into(), placement: None });
     assert_eq!(s.visibility.hidden_origin, ["Guide"], "the hidden plane stays hidden");
     assert!(warnings(&s).is_empty(), "{:?}", warnings(&s));
     assert!((projected_z(&mut s) - 20.0).abs() < 1e-9);
@@ -1760,7 +1760,7 @@ fn a_reorder_keeps_the_model_it_was_checked_on() {
     assert_eq!((s.model.last_recomputed, s.model.last_restored), (0, 0), "the checked model was kept");
     assert_eq!(s.doc.features.get(2).map(|f| f.name.as_str()), Some("Box4"));
     // The kept model is the design's: evaluating it from scratch gives the same bodies.
-    let mut fresh = solidcraft_doc::Model::new();
+    let mut fresh = orbe_doc::Model::new();
     fresh.evaluate(&s.doc);
     assert_eq!(fresh.state().bodies.len(), bodies(&s));
 }
@@ -1864,8 +1864,8 @@ fn select_same_look_uses_resolved_looks_without_document_history_edits_and_refus
     let history = (s.undo.len(), s.redo.len(), s.evaluations);
     run(&mut s, "select.same_look", json!({"body":"A"}));
     assert_eq!(s.selection.len(), 3);
-    let point = solidcore_record::Vec3::new(40.0, 5.0, 5.0);
-    let face = solidcraft_doc::appearance::face_index_at(s.world_state().unwrap().body("C").unwrap(), point).unwrap();
+    let point = orbecore_record::Vec3::new(40.0, 5.0, 5.0);
+    let face = orbe_doc::appearance::face_index_at(s.world_state().unwrap().body("C").unwrap(), point).unwrap();
     run(&mut s, "select.set", json!({"items":[Sel::Face {body:"C".into(),index:face,point}]}));
     run(&mut s, "select.same_look", json!({}));
     assert_eq!(s.selection.len(), 3);
@@ -2010,15 +2010,15 @@ fn timeline_joint_folders_are_mixed_saved_and_undoable() {
     assert_eq!(s.doc.timeline_groups[0].features.len(), 1);
     assert_eq!(run(&mut s, "timeline.inspect", json!({"group":folder}))["joints"], json!([joint]));
     let saved = s.doc.to_json();
-    let reopened = solidcraft_doc::Document::from_json(&saved).unwrap();
+    let reopened = orbe_doc::Document::from_json(&saved).unwrap();
     assert_eq!(reopened.to_json(), saved);
     // A folder naming a joint the design doesn't have, or one twice, opens without that entry
     // (#9373).
     let mut damaged: Value = serde_json::from_str(&saved).unwrap();
     damaged["timeline_groups"][0]["joints"] = json!([u64::MAX]);
-    assert!(solidcraft_doc::Document::from_json(&damaged.to_string()).unwrap().timeline_groups[0].joints.is_empty());
+    assert!(orbe_doc::Document::from_json(&damaged.to_string()).unwrap().timeline_groups[0].joints.is_empty());
     damaged["timeline_groups"][0]["joints"] = json!([joint, joint]);
-    assert_eq!(solidcraft_doc::Document::from_json(&damaged.to_string()).unwrap().timeline_groups[0].joints, [joint]);
+    assert_eq!(orbe_doc::Document::from_json(&damaged.to_string()).unwrap().timeline_groups[0].joints, [joint]);
     let destination = run(&mut s, "timeline.group", json!({"name":"Destination"}))["group"].as_u64().unwrap();
     run(&mut s, "timeline.move_to_group", json!({"joints":[joint], "group":destination}));
     assert!(s.doc.timeline_groups[0].joints.is_empty());
@@ -2059,7 +2059,7 @@ fn timeline_joint_folders_are_mixed_saved_and_undoable() {
     run(&mut s, "component.delete", json!({"component":"Part"}));
     assert!(s.doc.assembly.joints.is_empty());
     assert!(s.doc.timeline_groups[0].joints.is_empty());
-    assert!(solidcraft_doc::Document::from_json(&s.doc.to_json()).is_ok());
+    assert!(orbe_doc::Document::from_json(&s.doc.to_json()).is_ok());
 }
 
 #[test]
@@ -2631,12 +2631,12 @@ fn holed_box(s: &mut Session) -> String {
 }
 
 /// The face of the first body whose surface satisfies `want`, as a pick.
-fn face_pick(s: &Session, want: impl Fn(solidcraft_kernel::FaceSurface) -> bool) -> Value {
+fn face_pick(s: &Session, want: impl Fn(orbe_kernel::FaceSurface) -> bool) -> Value {
     let st = s.model.state();
     let b = st.bodies.first().unwrap();
     let m = b.mesh();
     let n = m.tri_face.iter().map(|f| *f as usize + 1).max().unwrap();
-    let f = (0..n).find(|&f| solidcraft_kernel::face_surface(&b.body, f).is_some_and(&want)).expect("face");
+    let f = (0..n).find(|&f| orbe_kernel::face_surface(&b.body, f).is_some_and(&want)).expect("face");
     let p = m.triangles.iter().zip(&m.tri_face).find(|(_, tf)| **tf as usize == f).and_then(|(t, _)| m.tri(t)).unwrap()[0];
     json!({"type": "face", "body": b.name, "index": f, "point": p})
 }
@@ -2663,8 +2663,8 @@ fn empty_selection_is_an_empty_list() {
 fn faces_edges_and_bodies_are_resolved() {
     let mut s = Session::default();
     let body = holed_box(&mut s);
-    let top = face_pick(&s, |f| matches!(f, solidcraft_kernel::FaceSurface::Plane { normal, .. } if normal.z > 0.99));
-    let hole = face_pick(&s, |f| matches!(f, solidcraft_kernel::FaceSurface::Cylinder { .. }));
+    let top = face_pick(&s, |f| matches!(f, orbe_kernel::FaceSurface::Plane { normal, .. } if normal.z > 0.99));
+    let hole = face_pick(&s, |f| matches!(f, orbe_kernel::FaceSurface::Cylinder { .. }));
     // The top front edge: y = 0, z = 20, along X.
     let line = edge_pick(&s, |p| p.y.abs() < 1e-9 && (p.z - 20.0).abs() < 1e-9);
     // The hole's rim on the top face.
@@ -3052,7 +3052,7 @@ fn feature_and_folder_names_count_characters_not_bytes() {
     let made = run(&mut s, "timeline.group", json!({"name": too_long.chars().skip(1).collect::<String>()}))["group"].as_u64().unwrap();
     assert_eq!(s.doc.timeline_groups.iter().find(|g| g.id == made).map(|g| g.name.chars().count()), Some(128));
     // A design with such names is saved and opens again.
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).map_err(|e| e.to_string());
+    let reopened = orbe_doc::Document::from_json(&s.doc.to_json()).map_err(|e| e.to_string());
     assert_eq!(reopened.map(|d| d.timeline_groups[0].name.clone()), Ok(long));
 }
 
@@ -3167,7 +3167,7 @@ fn select_edge_loop_takes_the_rim_of_a_pocket_from_one_edge() {
             .enumerate()
             .find_map(|(f, face)| {
                 face.loops.iter().skip(1).find_map(|l| match l {
-                    solidcore_record::brep::Loop::Edges { edges } if edges.iter().any(|u| u.edge as usize == picked) => {
+                    orbecore_record::brep::Loop::Edges { edges } if edges.iter().any(|u| u.edge as usize == picked) => {
                         Some((f, edges.iter().map(|u| u.edge as usize).collect::<Vec<usize>>()))
                     }
                     _ => None,
@@ -3197,7 +3197,7 @@ fn select_edge_loop_takes_the_rim_of_a_pocket_from_one_edge() {
                 && record.faces[f]
                     .loops
                     .iter()
-                    .any(|l| matches!(l, solidcore_record::brep::Loop::Edges { edges } if edges.iter().any(|u| u.edge as usize == picked)))
+                    .any(|l| matches!(l, orbecore_record::brep::Loop::Edges { edges } if edges.iter().any(|u| u.edge as usize == picked)))
         })
         .unwrap();
     drop(state);
@@ -3312,7 +3312,7 @@ fn select_mode_takes_each_mode_and_leaves_the_design_alone() {
 fn body_shape(s: &Session, body: &str) -> (usize, usize, usize, f64) {
     let state = s.model.state();
     let b = state.body(body).unwrap_or_else(|| panic!("no body {body}"));
-    let volume = solidcraft_kernel::measure(&b.body).unwrap().volume;
+    let volume = orbe_kernel::measure(&b.body).unwrap().volume;
     (b.body.face_count(), b.body.edge_count(), b.body.vertex_count(), volume)
 }
 
@@ -3341,7 +3341,7 @@ fn remove_history_freezes_a_body_built_by_several_features_and_undoes() {
     assert_eq!(out["broken"], json!([]), "{out}");
     assert!(out.get("remove").is_none(), "nothing kept builds the body: no Remove feature: {out}");
     assert_eq!(feature_names(&s), ["Block Base"]);
-    assert!(matches!(s.doc.features[0].kind, solidcraft_doc::FeatureKind::Import { .. }));
+    assert!(matches!(s.doc.features[0].kind, orbe_doc::FeatureKind::Import { .. }));
     same_body_shape(before, body_shape(&s, "Block"));
     assert_eq!(out["faces"], before.0);
     assert!(s.model.results.iter().all(|r| r.error.is_none()));
@@ -3416,11 +3416,11 @@ fn remove_history_saves_and_reopens_the_same_body() {
     run(&mut s, "solid.box", json!({"body_name": "Other", "corner": [30, 0, 0], "length": 4, "width": 4, "height": 4, "operation": "new_body"}));
     let before = body_shape(&s, "Block");
     run(&mut s, "body.remove_history", json!({"body": "Block"}));
-    let bytes = solidcraft_io::write_design_container(&s.doc).unwrap();
+    let bytes = orbe_io::write_design_container(&s.doc).unwrap();
     let archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
     let parts: Vec<String> = archive.file_names().map(|name| name.unwrap().to_string()).collect();
     assert!(parts.iter().any(|n| n.starts_with("blobs/") && n.ends_with(".step")), "{parts:?}");
-    let mut reopened = Session::new(solidcraft_io::read_design(&bytes).unwrap());
+    let mut reopened = Session::new(orbe_io::read_design(&bytes).unwrap());
     reopened.refresh();
     same_body_shape(before, body_shape(&reopened, "Block"));
     assert_eq!(feature_names(&reopened), feature_names(&s));
@@ -3434,8 +3434,8 @@ fn remove_history_on_an_older_format_design() {
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes[..])).unwrap();
     let mut saved = String::new();
     std::io::Read::read_to_string(&mut archive.by_name("document.json").unwrap(), &mut saved).unwrap();
-    assert!(saved.contains("\"format\":\"solidcraft/19\""), "the fixture is a format-19 design");
-    let doc = solidcraft_io::read_design(bytes).unwrap();
+    assert!(saved.contains("\"format\":\"orbe/19\""), "the fixture is a format-19 design");
+    let doc = orbe_io::read_design(bytes).unwrap();
     let mut s = Session::new(doc);
     s.refresh();
     let failing_before: Vec<String> = s.model.results.iter().filter(|r| r.error.is_some()).map(|r| r.name.clone()).collect();
@@ -3478,7 +3478,7 @@ fn remove_history_keeps_references_to_the_body_faces() {
     same_body_shape(block, body_shape(&s, "Block"));
     same_body_shape(peg, body_shape(&s, "Peg"));
     let state = s.model.state();
-    let names = solidcraft_doc::naming::face_names(state.body("Block").unwrap());
+    let names = orbe_doc::naming::face_names(state.body("Block").unwrap());
     let painted = s.doc.appearances.faces.iter().find(|f| f.body == "Block").and_then(|f| f.name.clone()).expect("the face keeps its appearance");
     assert!(names.contains(&painted), "{painted} is a face of the base: {names:?}");
 }
@@ -3516,8 +3516,8 @@ fn remove_history_keeps_what_a_sketch_on_the_body_needs() {
 #[test]
 fn timeline_folders_stop_at_what_a_design_file_holds() {
     let mut s = Session::default();
-    let cap = solidcraft_doc::MAX_FEATURES;
-    let folders = (0..cap as u64 - 1).map(|i| solidcraft_doc::TimelineGroup {
+    let cap = orbe_doc::MAX_FEATURES;
+    let folders = (0..cap as u64 - 1).map(|i| orbe_doc::TimelineGroup {
         id: 1_000 + i,
         name: format!("Folder{i}"),
         parent: None,
@@ -3532,7 +3532,7 @@ fn timeline_folders_stop_at_what_a_design_file_holds() {
     let error = s.execute("timeline.group", &json!({"name": "One too many"})).unwrap_err().to_string();
     assert!(error.contains("at most"), "{error}");
     assert_eq!(s.doc.timeline_groups.len(), cap);
-    solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
 }
 
 /// Reordering a later linked sub-assembly earlier than an existing same-named linked sub-assembly
@@ -3541,7 +3541,7 @@ fn timeline_folders_stop_at_what_a_design_file_holds() {
 /// in `inspect.measure` and `assembly.mass_properties` with zero timeline errors or warnings.
 #[test]
 fn reordering_a_later_linked_subassembly_earlier_keeps_body_names_and_pattern_copies() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-reorder-link-pattern-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-reorder-link-pattern-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let save_part = |name: &str| {
@@ -3572,7 +3572,7 @@ fn reordering_a_later_linked_subassembly_earlier_keeps_body_names_and_pattern_co
 
     let pat1 = s.doc.find_feature("Pat1").unwrap();
     assert!(
-        matches!(&pat1.kind, solidcraft_doc::FeatureKind::Pattern { bodies, placements, .. } if bodies.len() == 1 && bodies[0] == "Bolt" && placements == &[vec![occ_s1]]),
+        matches!(&pat1.kind, orbe_doc::FeatureKind::Pattern { bodies, placements, .. } if bodies.len() == 1 && bodies[0] == "Bolt" && placements == &[vec![occ_s1]]),
         "{:?}",
         pat1.kind
     );
@@ -3581,7 +3581,7 @@ fn reordering_a_later_linked_subassembly_earlier_keeps_body_names_and_pattern_co
     // Legacy-style copy where both linked Import features still carry unpinned `["Bolt"]`.
     let mut legacy_doc = (*s.doc).clone();
     for f in &mut legacy_doc.features {
-        if matches!(f.kind, solidcraft_doc::FeatureKind::Import { .. }) {
+        if matches!(f.kind, orbe_doc::FeatureKind::Import { .. }) {
             f.body_names = vec!["Bolt".into()];
         }
     }
@@ -3639,24 +3639,24 @@ fn reordering_a_later_linked_subassembly_earlier_keeps_body_names_and_pattern_co
     assert_intact(&mut s, "live redo");
 
     // 2. Unpinned legacy doc in memory: timeline.reorder to rank 0.
-    let mut raw_reorder = Session::new(solidcraft_doc::Document::from_json(&legacy_json).unwrap());
+    let mut raw_reorder = Session::new(orbe_doc::Document::from_json(&legacy_json).unwrap());
     run(&mut raw_reorder, "timeline.reorder", json!({"feature": f_s2, "position": 0}));
     assert_intact(&mut raw_reorder, "legacy timeline.reorder");
     run(&mut raw_reorder, "timeline.compute_all", json!({}));
     assert_intact(&mut raw_reorder, "legacy timeline.reorder compute_all");
 
     // 3. Unpinned legacy doc in memory: timeline.move_many to rank 0.
-    let mut raw_move = Session::new(solidcraft_doc::Document::from_json(&legacy_json).unwrap());
+    let mut raw_move = Session::new(orbe_doc::Document::from_json(&legacy_json).unwrap());
     run(&mut raw_move, "timeline.move_many", json!({"features": [f_s2], "position": 0}));
     assert_intact(&mut raw_move, "legacy timeline.move_many");
 
     // 4. Unpinned legacy doc in memory: timeline.reorder_many to rank 0.
-    let mut raw_many = Session::new(solidcraft_doc::Document::from_json(&legacy_json).unwrap());
+    let mut raw_many = Session::new(orbe_doc::Document::from_json(&legacy_json).unwrap());
     run(&mut raw_many, "timeline.reorder_many", json!({"features": [f_s2], "position": 0}));
     assert_intact(&mut raw_many, "legacy timeline.reorder_many");
 
     // 5. Rolled-back unpinned legacy doc: moving S2 past the marker to rank 0 keeps names intact.
-    let mut rolled_doc = solidcraft_doc::Document::from_json(&legacy_json).unwrap();
+    let mut rolled_doc = orbe_doc::Document::from_json(&legacy_json).unwrap();
     rolled_doc.marker = Some(3);
     let mut rolled = Session::new(rolled_doc);
     run(&mut rolled, "timeline.reorder", json!({"feature": f_s2, "position": 0, "active": true}));
@@ -3665,7 +3665,7 @@ fn reordering_a_later_linked_subassembly_earlier_keeps_body_names_and_pattern_co
     // 6. Rolled-back doc where active prefix is already pinned (`names_pinned` warm) while S2 past
     //    the marker has empty or blank `body_names`: pinning must still evaluate and pin S2 before
     //    reordering so S2 keeps `Bolt (2)` and S1 keeps `Bolt`.
-    let mut empty_rolled_doc = solidcraft_doc::Document::from_json(&legacy_json).unwrap();
+    let mut empty_rolled_doc = orbe_doc::Document::from_json(&legacy_json).unwrap();
     empty_rolled_doc.feature_mut(f_s2).unwrap().body_names.clear();
     empty_rolled_doc.marker = Some(3);
     let mut empty_rolled = Session::new(empty_rolled_doc);
@@ -3674,7 +3674,7 @@ fn reordering_a_later_linked_subassembly_earlier_keeps_body_names_and_pattern_co
     run(&mut empty_rolled, "timeline.reorder", json!({"feature": f_s2, "position": 0, "active": true}));
     assert_intact(&mut empty_rolled, "rolled-back unpinned-empty S2 timeline.reorder");
 
-    let mut blank_rolled_doc = solidcraft_doc::Document::from_json(&legacy_json).unwrap();
+    let mut blank_rolled_doc = orbe_doc::Document::from_json(&legacy_json).unwrap();
     blank_rolled_doc.feature_mut(f_s2).unwrap().body_names = vec!["".into()];
     blank_rolled_doc.marker = Some(3);
     let mut blank_rolled = Session::new(blank_rolled_doc);

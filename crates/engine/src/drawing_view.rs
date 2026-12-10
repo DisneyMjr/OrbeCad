@@ -13,19 +13,19 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
-use solidcore_record::{Plane, Vec2};
-use solidcraft_doc::config::RowKey;
-use solidcraft_doc::drawing::cutting_line::SectionKind;
-use solidcraft_doc::drawing::dimension::{Dimension, DimensionKind};
-use solidcraft_doc::drawing::view::{Cut, ResolvedView, SetBy, View, ViewKind};
-use solidcraft_doc::drawing::{Drawing, Sheet};
-use solidcraft_doc::drawing_view::{Exploded, Pose, StudyStep, ViewConfiguration};
-use solidcraft_doc::{MAX_PLACEMENT_DEPTH, MAX_PLACEMENTS, ModelBody, ModelState, ids};
-use solidcraft_geom::drawing_detail::{Boundary, Shape};
-use solidcraft_geom::drawing_view::{Scale, ViewFrame};
-use solidcraft_geom::paper::line::LineGroup;
-use solidcraft_geom::{Aabb2, EPS};
-use solidcraft_render::VisualStyle;
+use orbecore_record::{Plane, Vec2};
+use orbe_doc::config::RowKey;
+use orbe_doc::drawing::cutting_line::SectionKind;
+use orbe_doc::drawing::dimension::{Dimension, DimensionKind};
+use orbe_doc::drawing::view::{Cut, ResolvedView, SetBy, View, ViewKind};
+use orbe_doc::drawing::{Drawing, Sheet};
+use orbe_doc::drawing_view::{Exploded, Pose, StudyStep, ViewConfiguration};
+use orbe_doc::{MAX_PLACEMENT_DEPTH, MAX_PLACEMENTS, ModelBody, ModelState, ids};
+use orbe_geom::drawing_detail::{Boundary, Shape};
+use orbe_geom::drawing_view::{Scale, ViewFrame};
+use orbe_geom::paper::line::LineGroup;
+use orbe_geom::{Aabb2, EPS};
+use orbe_render::VisualStyle;
 
 use crate::params::bad;
 use crate::{Result, Session};
@@ -138,7 +138,7 @@ pub struct Shown {
     pub path: Vec<u64>,
     /// Its definition's body name.
     pub body: String,
-    /// It is placed through a reference occurrence ([`solidcraft_doc::Document::reference_occurrences`]).
+    /// It is placed through a reference occurrence ([`orbe_doc::Document::reference_occurrences`]).
     pub reference: bool,
 }
 
@@ -324,7 +324,7 @@ impl<'a> ViewSessions<'a> {
         Choice { configuration: choice.configuration.filter(|row| !own(row)), ..choice }
     }
 
-    /// Whether the design is still in its active row ([`solidcraft_doc::Document::configuration_matches`]):
+    /// Whether the design is still in its active row ([`orbe_doc::Document::configuration_matches`]):
     /// asked once, the first time a view needs it.
     pub fn matches(&self) -> bool {
         *self.matches.get_or_init(|| self.placed.doc.configuration_matches())
@@ -367,7 +367,7 @@ impl<'a> ViewSessions<'a> {
         }
     }
 
-    /// What `read` (a resolver: [`solidcraft_doc::Document::resolve_dimensions`], `resolve_notes`
+    /// What `read` (a resolver: [`orbe_doc::Document::resolve_dimensions`], `resolve_notes`
     /// or `resolve_balloons`) gives for `records` of `d`, each its id and its view's, each read on
     /// the session its view draws from ([`ViewSessions::of_view`]), in `records`' order. One call per
     /// state of the assembly, so each body's names are worked out once per state, not per record.
@@ -375,8 +375,8 @@ impl<'a> ViewSessions<'a> {
         &mut self,
         d: &Drawing,
         records: &[(u64, u64)],
-        read: impl Fn(&solidcraft_doc::Document, &solidcraft_doc::Model, &Drawing, &[u64]) -> solidcraft_doc::Result<Vec<T>>,
-    ) -> solidcraft_doc::Result<Vec<T>> {
+        read: impl Fn(&orbe_doc::Document, &orbe_doc::Model, &Drawing, &[u64]) -> orbe_doc::Result<Vec<T>>,
+    ) -> orbe_doc::Result<Vec<T>> {
         let mut states: BTreeMap<Choice, Vec<usize>> = BTreeMap::new();
         for (at, (_, view)) in records.iter().enumerate() {
             let choice = d.resolve_view(*view).map(|view| self.choice(&view)).unwrap_or_default();
@@ -440,7 +440,7 @@ pub fn copy_for(placed: &Session, choice: &Choice) -> std::result::Result<ViewCo
     if let Exploded::View(id) = choice.exploded {
         let view = copy.doc.assembly.exploded.iter().find(|v| v.id == id).ok_or(Unmeasured::NoExplodedView)?;
         let moves = exploded_at(&explode_moves(&copy, view), 1.0);
-        if !moves.values().all(solidcraft_doc::is_placement) {
+        if !moves.values().all(orbe_doc::is_placement) {
             return Err(Unmeasured::NotPlaced);
         }
         // What `world_state` would do with them as pending moves, once, in the copy's design.

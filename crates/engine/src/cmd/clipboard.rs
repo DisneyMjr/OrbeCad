@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use solidcraft_doc::construct::GeoRef;
-use solidcraft_doc::{AxisRef, FeatureKind, PlaneRef};
+use orbe_doc::construct::GeoRef;
+use orbe_doc::{AxisRef, FeatureKind, PlaneRef};
 
 use super::CommandSpec;
 use crate::params::{bad, name_or_id_values, vec3};
@@ -65,7 +65,7 @@ fn copy(s: &mut Session, p: &Value) -> Result<Value> {
     let keys = copy_keys(p)?;
     let ids = keys.iter().map(|key| super::edit::feature_id(s, Some(key), cmd)).collect::<Result<Vec<_>>>()?;
     // Keep timeline order so sketches come before the features that use them.
-    let copied: Vec<solidcraft_doc::Feature> = s.doc.features.iter().filter(|f| ids.contains(&f.id)).cloned().collect();
+    let copied: Vec<orbe_doc::Feature> = s.doc.features.iter().filter(|f| ids.contains(&f.id)).cloned().collect();
     let names: Vec<String> = copied.iter().map(|f| f.name.clone()).collect();
     s.clipboard = copied;
     s.foreign_copy = Some(std::sync::Arc::new(crate::ForeignCopy::of_features(s)));
@@ -75,9 +75,9 @@ fn copy(s: &mut Session, p: &Value) -> Result<Value> {
 /// What a pasted feature's exact face attachment follows: the paste's move and the bodies it copies.
 struct AnchorPaste<'a> {
     cmd: &'a str,
-    m: &'a solidcraft_doc::Mat,
-    shift: &'a solidcraft_doc::Mat,
-    frame_change: &'a BTreeMap<u64, solidcraft_doc::Mat>,
+    m: &'a orbe_doc::Mat,
+    shift: &'a orbe_doc::Mat,
+    frame_change: &'a BTreeMap<u64, orbe_doc::Mat>,
     sketches: &'a BTreeMap<u64, u64>,
     bodies: &'a BTreeMap<String, String>,
     comp: u64,
@@ -88,7 +88,7 @@ struct AnchorPaste<'a> {
 impl AnchorPaste<'_> {
     /// An attachment to a face the paste copies follows the copy into its placement; one to a face
     /// it leaves behind stays on that face, and is refused when the paste moves.
-    fn apply(&self, anchor: &mut solidcraft_doc::FaceAnchor, what: &str, notices: &mut Vec<String>) -> Result<()> {
+    fn apply(&self, anchor: &mut orbe_doc::FaceAnchor, what: &str, notices: &mut Vec<String>) -> Result<()> {
         let internal = self.bodies.contains_key(&anchor.target.body);
         if !internal && self.moved {
             return Err(bad(
@@ -98,7 +98,7 @@ impl AnchorPaste<'_> {
             ));
         }
         if internal {
-            let source = solidcraft_doc::mat_mul(self.shift, self.frame_change.get(&anchor.component).unwrap_or(&solidcraft_doc::IDENTITY));
+            let source = orbe_doc::mat_mul(self.shift, self.frame_change.get(&anchor.component).unwrap_or(&orbe_doc::IDENTITY));
             anchor.reframe_placement(self.m, &source)?;
         } else {
             notices.push(format!("pasted {what} retains external exact face attachment to {}", anchor.target.body));
@@ -117,7 +117,7 @@ impl AnchorPaste<'_> {
 pub(in crate::cmd) fn explicit_planes(p: &mut PlaneRef) {
     match p {
         PlaneRef::Origin { name } => {
-            if let Some(plane) = solidcore_record::Plane::named(name) {
+            if let Some(plane) = orbecore_record::Plane::named(name) {
                 *p = PlaneRef::Custom { plane };
             }
         }
@@ -175,39 +175,39 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         None if comp == s.active_component => s.active_occurrence_path.clone().unwrap_or_else(|| s.doc.first_path(comp)),
         None => super::component::placing::placement_of(s, &s.design_document(), comp, None, "component_path", cmd)?.0,
     };
-    solidcraft_doc::EmbossFace::component_frame(&s.design_document(), comp, &author_path)?;
+    orbe_doc::EmbossFace::component_frame(&s.design_document(), comp, &author_path)?;
     // A copy from another component goes where its original is in the world: its geometry moves
     // from its component's frame (its first placement, where its bodies have their own names)
     // into the target's. The design's placements: an exploded view shown is left out, or the copy
     // would keep its offset once the view is closed.
     let placed = s.design_document();
     let target_frame = placed.path_transform(comp, &author_path).ok_or_else(|| bad(cmd, "that path is not a placement of the target"))?;
-    let to_target = solidcraft_doc::mat_inverse(&target_frame).ok_or_else(|| bad(cmd, "the target's frame is not invertible"))?;
-    let frame_change: BTreeMap<u64, solidcraft_doc::Mat> = feats
+    let to_target = orbe_doc::mat_inverse(&target_frame).ok_or_else(|| bad(cmd, "the target's frame is not invertible"))?;
+    let frame_change: BTreeMap<u64, orbe_doc::Mat> = feats
         .iter()
         .map(|f| f.component)
         .filter(|from| *from != comp)
         .map(|from| {
-            let source = placed.path_transform(from, &placed.first_path(from)).unwrap_or(solidcraft_doc::IDENTITY);
-            (from, solidcraft_doc::mat_mul(&to_target, &source))
+            let source = placed.path_transform(from, &placed.first_path(from)).unwrap_or(orbe_doc::IDENTITY);
+            (from, orbe_doc::mat_mul(&to_target, &source))
         })
         .collect();
     drop(placed);
-    let mut shift = solidcraft_doc::IDENTITY;
+    let mut shift = orbe_doc::IDENTITY;
     if let Some(t) = translate {
         shift[3][0] = t.x;
         shift[3][1] = t.y;
         shift[3][2] = t.z;
     }
-    let world_shift = solidcraft_doc::mat_mul(&target_frame, &solidcraft_doc::mat_mul(&shift, &to_target));
-    let copied_frames: BTreeMap<u64, solidcraft_doc::Mat> =
-        feats.iter().map(|f| (f.id, solidcraft_doc::mat_mul(&shift, frame_change.get(&f.component).unwrap_or(&solidcraft_doc::IDENTITY)))).collect();
+    let world_shift = orbe_doc::mat_mul(&target_frame, &orbe_doc::mat_mul(&shift, &to_target));
+    let copied_frames: BTreeMap<u64, orbe_doc::Mat> =
+        feats.iter().map(|f| (f.id, orbe_doc::mat_mul(&shift, frame_change.get(&f.component).unwrap_or(&orbe_doc::IDENTITY)))).collect();
     let mut names: BTreeMap<String, String> = BTreeMap::new();
     let mut made = Vec::new();
     for f in feats {
         let mut kind = f.kind.clone();
         kind.remap_refs(&sketches, &names);
-        let m = solidcraft_doc::mat_mul(&shift, frame_change.get(&f.component).unwrap_or(&solidcraft_doc::IDENTITY));
+        let m = orbe_doc::mat_mul(&shift, frame_change.get(&f.component).unwrap_or(&orbe_doc::IDENTITY));
         let moved = m.iter().enumerate().any(|(i, row)| row.iter().enumerate().any(|(j, v)| (v - if i == j { 1.0 } else { 0.0 }).abs() > 1e-12));
         // A body made by an earlier copy is the one this copy acts on (#613).
         kind.remap_bodies(&bodies);
@@ -218,24 +218,24 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         {
             if bodies.contains_key(body.as_ref()) {
                 let source_frame = s.model.state().body(body.as_ref()).and_then(|source| copied_frames.get(&source.feature)).unwrap_or(&m);
-                *at = solidcraft_doc::apply_point(source_frame, *at);
-                *name = solidcraft_doc::remap_topology(name, &sketches, &bodies);
+                *at = orbe_doc::apply_point(source_frame, *at);
+                *name = orbe_doc::remap_topology(name, &sketches, &bodies);
                 path.clone_from(&author_path);
             }
             author.clone_from(&author_path);
         }
         if let FeatureKind::Sketch { plane, sketch } = &mut kind {
             // Same-design pasted sketch links keep referring to their original definitions.
-            solidcraft_doc::project::reframe_link_sketch_placements(sketch, &m, |_| solidcraft_doc::IDENTITY)?;
+            orbe_doc::project::reframe_link_sketch_placements(sketch, &m, |_| orbe_doc::IDENTITY)?;
             // Construction planes copied earlier in the selection have already been remapped.
             // Their definitions move too, unlike the external sources of sketch links.
-            solidcraft_doc::reframe_plane_placements(plane, &m, |id| {
+            orbe_doc::reframe_plane_placements(plane, &m, |id| {
                 sketches
                     .iter()
                     .find(|(_, mapped)| **mapped == id)
                     .and_then(|(old, _)| copied_frames.get(old))
                     .copied()
-                    .unwrap_or(solidcraft_doc::IDENTITY)
+                    .unwrap_or(orbe_doc::IDENTITY)
             })?;
         }
         let anchors = AnchorPaste {
@@ -252,7 +252,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         // A trim's face targets are pasted as a sketch's face is: onto the pasted face.
         if let FeatureKind::FrameTrim { to, .. } = &mut kind {
             for target in to {
-                if let solidcraft_doc::frame::TrimTarget::Plane { plane } = target
+                if let orbe_doc::frame::TrimTarget::Plane { plane } = target
                     && let Some(anchor) = super::sketch::face::anchor_mut(plane)
                 {
                     anchors.apply(anchor, "trim", &mut notices)?;
@@ -267,7 +267,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
             if let FeatureKind::Sketch { sketch, .. } = &mut kind {
                 for link in &mut sketch.links {
                     if link.auto_face {
-                        if let solidcraft_sketch::LinkSource::Face { body, .. } = &mut link.source
+                        if let orbe_sketch::LinkSource::Face { body, .. } = &mut link.source
                             && let Some(mapped) = bodies.get(body)
                         {
                             *body = mapped.clone();
@@ -292,7 +292,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         let copied_names: Vec<_> = shown
             .iter()
             .map(|shown| {
-                let name = solidcraft_doc::copy_name(shown, |n| used.contains(n));
+                let name = orbe_doc::copy_name(shown, |n| used.contains(n));
                 used.insert(name.clone());
                 bodies.insert(shown.clone(), name.clone());
                 name
@@ -318,12 +318,12 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         // A cylinder Emboss finds its face only by the persistent name recorded when it was made
         // (#1035): the copy keeps that name, pointed at the pasted features and bodies.
         let face_names: Vec<String> = if matches!(kind, FeatureKind::Emboss { face: Some(_), .. }) {
-            f.face_names.iter().map(|n| solidcraft_doc::remap_topology(n, &sketches, &bodies)).collect()
+            f.face_names.iter().map(|n| orbe_doc::remap_topology(n, &sketches, &bodies)).collect()
         } else {
             Vec::new()
         };
         // A copy keeps its original's name, numbered: `Sketch1` → `Sketch1 (2)`.
-        let name = solidcraft_doc::copy_name(&f.name, |n| doc.features.iter().any(|x| x.name == n));
+        let name = orbe_doc::copy_name(&f.name, |n| doc.features.iter().any(|x| x.name == n));
         let id = doc.add_feature(kind, Some(&name))?;
         if let Some(nf) = doc.feature_mut(id) {
             nf.component = comp;
@@ -337,13 +337,13 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
     }
     if s.pending_moves.is_empty() {
         for pasted in &made {
-            solidcraft_doc::project::capture_missing_sketch_references(s.doc_mut(), pasted.id, Some(target_frame))?;
+            orbe_doc::project::capture_missing_sketch_references(s.doc_mut(), pasted.id, Some(target_frame))?;
         }
     } else {
         // Capture from the same pending design placements used to position the pasted geometry.
         let mut placed = s.design_document().into_owned();
         for pasted in &made {
-            solidcraft_doc::project::capture_missing_sketch_references(&mut placed, pasted.id, Some(target_frame))?;
+            orbe_doc::project::capture_missing_sketch_references(&mut placed, pasted.id, Some(target_frame))?;
             if let (Some(captured), Some(stored)) = (placed.feature(pasted.id), s.doc_mut().feature_mut(pasted.id)) {
                 stored.kind = captured.kind.clone();
             }
@@ -367,7 +367,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
 
     use crate::Session;
 
@@ -455,16 +455,16 @@ mod tests {
         run(&mut target, "parameters.change", json!({"name": "base_2", "expression": "10 mm"}));
         assert!((sketch_area(&target, id) - 800.).abs() < 1e-6);
         assert!((sketch_area(&target, second) - 200.).abs() < 1e-6, "each paste owns its parameters");
-        assert!(solidcraft_doc::Document::from_json(&target.doc.to_json()).is_ok());
+        assert!(orbe_doc::Document::from_json(&target.doc.to_json()).is_ok());
     }
 
     #[test]
     fn foreign_sketch_paste_preserves_world_position_in_a_placed_component() {
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
 
         let mut source = dimensioned_sketch();
         let arc = [Vec3::new(1., 0., 0.), Vec3::new(0., 0., 1.), Vec3::new(-1., 0., 0.)];
-        for space in [solidcraft_sketch::WireSpace::World, solidcraft_sketch::WireSpace::Component] {
+        for space in [orbe_sketch::WireSpace::World, orbe_sketch::WireSpace::Component] {
             source.doc_mut().sketch_mut(1).unwrap().add_drawn_arc_in(&arc, space).unwrap();
         }
         source.refresh();
@@ -506,7 +506,7 @@ mod tests {
             .as_u64()
             .unwrap();
         let frame = target.placed_document().path_transform(component, &[occurrence]).unwrap();
-        let delta = solidcraft_doc::apply_vector(&frame, Vec3::new(2., 3., 4.));
+        let delta = orbe_doc::apply_vector(&frame, Vec3::new(2., 3., 4.));
         for (original, pasted) in source
             .world_state()
             .unwrap()
@@ -555,8 +555,8 @@ mod tests {
         let mut source = dimensioned_sketch();
         let mut target = dimensioned_sketch();
         // The same numeric ID in the target must never become the sketch's missing plane.
-        if let solidcraft_doc::FeatureKind::Sketch { plane, .. } = &mut source.doc_mut().feature_mut(1).unwrap().kind {
-            *plane = solidcraft_doc::PlaneRef::Construction { feature: 1.into(), placement: None };
+        if let orbe_doc::FeatureKind::Sketch { plane, .. } = &mut source.doc_mut().feature_mut(1).unwrap().kind {
+            *plane = orbe_doc::PlaneRef::Construction { feature: 1.into(), placement: None };
         }
         run(&mut source, "timeline.copy", json!({"features": ["S"]}));
         target.foreign_copy = source.foreign_copy.clone();
@@ -593,7 +593,7 @@ mod tests {
         let first = result["pasted"][0]["id"].as_u64().unwrap();
         let second = result["pasted"][1]["id"].as_u64().unwrap();
         let copied = target.doc.sketch(second).unwrap();
-        assert!(matches!(copied.links[0].source, solidcraft_sketch::LinkSource::SketchCurve { sketch, .. } if sketch == first));
+        assert!(matches!(copied.links[0].source, orbe_sketch::LinkSource::SketchCurve { sketch, .. } if sketch == first));
         assert!(target.model.result(second).unwrap().error.is_none());
     }
 
@@ -619,8 +619,8 @@ mod tests {
         assert!(target.doc.param("d1").is_none());
         let state = target.model.state();
         let text = &state.sketch(id).unwrap().sketch.links[0].source;
-        assert!(matches!(text, solidcraft_sketch::LinkSource::Text { text, .. } if text == "ABC-X"));
-        assert!(solidcraft_doc::Document::from_json(&target.doc.to_json()).is_ok());
+        assert!(matches!(text, orbe_sketch::LinkSource::Text { text, .. } if text == "ABC-X"));
+        assert!(orbe_doc::Document::from_json(&target.doc.to_json()).is_ok());
     }
 
     #[test]
@@ -766,13 +766,13 @@ mod tests {
         let first = s.doc.find_feature("First").unwrap().id;
         let second = s.doc.find_feature("Second").unwrap().id;
         assert_eq!(folder.features, vec![first, pasted, second]);
-        assert!(solidcraft_doc::Document::from_json(&s.doc.to_json()).is_ok(), "pasting inside a folder must leave a reopenable design");
+        assert!(orbe_doc::Document::from_json(&s.doc.to_json()).is_ok(), "pasting inside a folder must leave a reopenable design");
     }
 
     /// A STEP file of three boxes at x = 0, 30 and 60. With `shared` the three solids carry one
     /// label (`X`), as the parts of many assembly files do; otherwise each has its own.
     fn three_box_step(tag: &str, shared: bool) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("solidcraft-paste-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-paste-{tag}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut s = Session::default();
         for (i, label) in ["Aa", "Bb", "Cc"].iter().enumerate() {
@@ -794,7 +794,7 @@ mod tests {
 
     /// An OBJ file of three 10 mm cubes at x = 0, 30 and 60, every object called `X`.
     fn three_cube_obj(tag: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("solidcraft-paste-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-paste-{tag}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let corners = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]];
         let faces =
@@ -868,7 +868,7 @@ mod tests {
         let at: Vec<Vec<f64>> = LIFTED.iter().chain(&LIFTED).map(|c| c.to_vec()).collect();
         assert_eq!(corners(&mut s), at, "{names:?}");
         // The copies keep their names and their places when the design is saved and opened again.
-        let design = path.with_file_name("Three.solidcraft");
+        let design = path.with_file_name("Three.orbe");
         run(&mut s, "file.save_as", json!({"path": design.to_string_lossy()}));
         let mut r = Session::default();
         run(&mut r, "doc.open", json!({"path": design.to_string_lossy()}));
@@ -1050,7 +1050,7 @@ mod tests {
         let def = run(&mut s, "timeline.inspect", json!({"feature": spring}));
         assert_eq!(def["definition"]["targets"], json!(["Plate (2)"]), "{def}");
         let st = s.world_state().unwrap();
-        let v = |name: &str| solidcraft_kernel::measure(&st.body(name).unwrap().body).unwrap().volume;
+        let v = |name: &str| orbe_kernel::measure(&st.body(name).unwrap().body).unwrap().volume;
         // A spring on the wrong plate is hundreds of mm³ off. The two plates are measured apart
         // (one moved 50 mm), which the boolean and the measure each round in their own way:
         // a few 1e-6 mm³ on 5000.
@@ -1086,7 +1086,7 @@ mod tests {
         run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "name": "Base", "body_name": "Block"}));
         let a = run(&mut s, "component.create", json!({"name": "A", "activate": false}))["component"].as_u64().unwrap_or_default();
         run(&mut s, "component.move_bodies", json!({"bodies": ["Block"], "component": "A"}));
-        let transfer = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::BodyTransfer { .. })).map(|f| f.name.clone());
+        let transfer = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::BodyTransfer { .. })).map(|f| f.name.clone());
         let transfer = transfer.unwrap_or_default();
         run(&mut s, "timeline.copy", json!({"features": ["Base", transfer]}));
         let r = run(&mut s, "timeline.paste", json!({"translate": [20, 0, 0]}));
@@ -1095,7 +1095,7 @@ mod tests {
         let state = s.model.state();
         assert_eq!(state.body("Block").map(|b| s.doc.model_body_component(b)), Some(a));
         assert_eq!(state.body("Block (2)").map(|b| s.doc.model_body_component(b)), Some(0), "the copy is in the root, where it was pasted");
-        if let Err(e) = solidcraft_doc::Document::from_json(&s.doc.to_json()) {
+        if let Err(e) = orbe_doc::Document::from_json(&s.doc.to_json()) {
             panic!("the design loads back: {e}");
         }
         run(&mut s, "timeline.copy", json!({"features": [transfer]}));

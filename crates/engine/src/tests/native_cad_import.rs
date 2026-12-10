@@ -14,7 +14,7 @@ const SHELLED_FCSTD: &[u8] = include_bytes!("../../../io/src/native_cad/fixtures
 
 /// `bytes` saved as `name` in a fresh temp directory.
 fn file(tag: &str, name: &str, bytes: &[u8]) -> (std::path::PathBuf, String) {
-    let dir = std::env::temp_dir().join(format!("solidcraft-native-cad-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-native-cad-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(name);
     std::fs::write(&path, bytes).unwrap();
@@ -120,7 +120,7 @@ fn a_freecad_history_comes_in_as_editable_features() {
         .features
         .iter()
         .find_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Sketch { sketch, .. } if f.name == "Profile" => {
+            orbe_doc::FeatureKind::Sketch { sketch, .. } if f.name == "Profile" => {
                 sketch.constraints.iter().find(|c| c.kind.value().is_some_and(|v| (v - 40.0).abs() < 1e-9)).and_then(|c| c.param.clone())
             }
             _ => None,
@@ -137,7 +137,7 @@ fn a_freecad_history_comes_in_as_editable_features() {
     assert_eq!(body_names(&d), ["Bracket", "Bracket (2)"]);
     // Both files have sketches called Profile and HoleSketch: the second file's are numbered, not refused.
     let sketches: Vec<&str> =
-        d.doc.features.iter().filter(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })).map(|f| f.name.as_str()).collect();
+        d.doc.features.iter().filter(|f| matches!(f.kind, orbe_doc::FeatureKind::Sketch { .. })).map(|f| f.name.as_str()).collect();
     assert_eq!(sketches, ["Profile", "HoleSketch", "Profile (2)", "HoleSketch (2)"]);
     assert!((volume(&mut d) - 2.0 * expected).abs() < 0.1, "each copy's pocket and fillet act on its own body");
 
@@ -157,7 +157,7 @@ fn a_freecad_history_comes_in_as_editable_features() {
 /// with its dimensions as parameters. `history: solids` still brings the solids alone.
 #[test]
 fn an_unrebuilt_freecad_history_brings_its_sketches_beside_the_solids() {
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
     let (dir, path) = file("shelled", "shelled.FCStd", SHELLED_FCSTD);
     // The file's shelled body, as FreeCAD measures it.
     let expected = 2306.8722474294136;
@@ -175,13 +175,13 @@ fn an_unrebuilt_freecad_history_brings_its_sketches_beside_the_solids() {
     let mut d = Session::default();
     let inserted = run(&mut d, "file.insert_step", json!({"path": path}));
     assert_eq!((inserted["history"].as_str(), inserted["features_added"].as_array().map(Vec::len)), (Some("sketches"), Some(3)), "{inserted}");
-    let sketches: Vec<(&str, &solidcraft_doc::PlaneRef, &solidcraft_doc::sketch::Sketch)> = s
+    let sketches: Vec<(&str, &orbe_doc::PlaneRef, &orbe_doc::sketch::Sketch)> = s
         .doc
         .features
         .iter()
         .skip(1)
         .map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Sketch { plane, sketch } if f.component == component => (f.name.as_str(), plane, sketch),
+            orbe_doc::FeatureKind::Sketch { plane, sketch } if f.component == component => (f.name.as_str(), plane, sketch),
             other => panic!("{} is a {} outside the import's component", f.name, other.type_name()),
         })
         .collect();
@@ -189,10 +189,10 @@ fn an_unrebuilt_freecad_history_brings_its_sketches_beside_the_solids() {
 
     // The hole's sketch sits on the datum plane, 10 mm up, its circle centred at (20, 10).
     let (_, plane, hole) = sketches[1];
-    let solidcraft_doc::PlaneRef::Custom { plane } = plane else { panic!("{plane:?}") };
+    let orbe_doc::PlaneRef::Custom { plane } = plane else { panic!("{plane:?}") };
     assert!((plane.origin.z - 10.0).abs() < 1e-9 && plane.normal().z > 1.0 - 1e-9, "{plane:?}");
     let circle = hole.curves.iter().find_map(|c| match c.kind {
-        solidcraft_doc::sketch::CurveKind::Circle { c, .. } => Some(hole.points[c].pos),
+        orbe_doc::sketch::CurveKind::Circle { c, .. } => Some(hole.points[c].pos),
         _ => None,
     });
     let centre = plane.to_world(circle.expect("a circle"));
@@ -218,7 +218,7 @@ fn an_unrebuilt_freecad_history_brings_its_sketches_beside_the_solids() {
 fn a_rebuilt_history_that_cannot_be_inserted_falls_back_to_solids() {
     let (dir, path) = file("fallback", "bracket.FCStd", BRACKET_FCSTD);
     let mut s = Session::default();
-    let dummy = |id: u64| solidcraft_doc::Feature {
+    let dummy = |id: u64| orbe_doc::Feature {
         id,
         name: format!("Dummy{id}"),
         suppressed: true,
@@ -236,16 +236,16 @@ fn a_rebuilt_history_that_cannot_be_inserted_falls_back_to_solids() {
         inserted: false,
         link_faces: Vec::new(),
         link_threads: Vec::new(),
-        touching: solidcraft_doc::Touching::Separate,
+        touching: orbe_doc::Touching::Separate,
         profile_frame: None,
-        kind: solidcraft_doc::FeatureKind::Sketch {
-            plane: solidcraft_doc::PlaneRef::Origin { name: "XY".into() },
-            sketch: solidcraft_doc::sketch::Sketch::new(),
+        kind: orbe_doc::FeatureKind::Sketch {
+            plane: orbe_doc::PlaneRef::Origin { name: "XY".into() },
+            sketch: orbe_doc::sketch::Sketch::new(),
         },
     };
     // Room for the file's one Import feature, but not for the five features of its history, nor
     // for its two sketches, which come in beside the solids when there is room.
-    let made = solidcraft_doc::MAX_FEATURES - 1;
+    let made = orbe_doc::MAX_FEATURES - 1;
     {
         let doc = s.doc_mut();
         doc.features.extend((1..=made).map(|i| dummy(i as u64)));
@@ -265,7 +265,7 @@ fn a_rebuilt_history_that_cannot_be_inserted_falls_back_to_solids() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `reader` chooses how a FreeCAD or Rhino file's solids are read: by default (`solidcraft`)
+/// `reader` chooses how a FreeCAD or Rhino file's solids are read: by default (`orbe`)
 /// cadmpeg's STEP writer restates them and the Import feature keeps that STEP text, as before the
 /// records route; `cadmpeg` reads cadmpeg's model straight into records, with no STEP text. Both
 /// bring the same block, through `file.insert_step` and `doc.open`; another word is refused.
@@ -273,7 +273,7 @@ fn a_rebuilt_history_that_cannot_be_inserted_falls_back_to_solids() {
 fn the_reader_option_chooses_the_step_route_or_the_records() {
     for (tag, name, bytes) in [("rdfc", "block.FCStd", BLOCK_FCSTD), ("rdrh", "block.3dm", BLOCK_3DM)] {
         let (dir, path) = file(tag, name, bytes);
-        for (reader, records) in [(None, false), (Some("solidcraft"), false), (Some(" CADMPEG "), true)] {
+        for (reader, records) in [(None, false), (Some("orbe"), false), (Some(" CADMPEG "), true)] {
             for cmd in ["file.insert_step", "doc.open"] {
                 let mut s = Session::default();
                 let mut p = json!({"path": path, "history": "solids"});
@@ -297,10 +297,10 @@ fn the_reader_option_chooses_the_step_route_or_the_records() {
 }
 
 /// Two separate 10 × 20 × 30 mm boxes, the second 100 mm along x, as manifold solid B-reps
-/// (186) in an IGES file, as SolidCraft's IGES export writes them: two solids, 12000 mm³
+/// (186) in an IGES file, as OrbeCad's IGES export writes them: two solids, 12000 mm³
 /// together, spanning 0..110 × 0..20 × 0..30.
 fn two_boxes_iges() -> Vec<u8> {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let a = crate::kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap();
     let b = crate::kernel::box_solid(Vec3::new(100.0, 0.0, 0.0), Vec3::new(110.0, 20.0, 30.0)).unwrap();
     let bodies = [
@@ -310,14 +310,14 @@ fn two_boxes_iges() -> Vec<u8> {
     crate::kernel::iges_export_bodies(&bodies, &Default::default()).unwrap().into_bytes()
 }
 
-/// `reader` chooses how an IGES file is read, as for a STEP file: by default (`solidcraft`)
-/// SolidCraft's IGES reader restates it as STEP and the Import feature keeps that STEP text;
+/// `reader` chooses how an IGES file is read, as for a STEP file: by default (`orbe`)
+/// OrbeCad's IGES reader restates it as STEP and the Import feature keeps that STEP text;
 /// `cadmpeg` decodes it with cadmpeg's IGES decoder straight into records, with no STEP text.
 /// Both bring the two boxes, through `file.insert_step` and `doc.open`.
 #[test]
 fn the_reader_option_chooses_the_iges_reader() {
     let (dir, path) = file("rdig", "boxes.igs", &two_boxes_iges());
-    for (reader, records) in [(None, false), (Some("solidcraft"), false), (Some("cadmpeg"), true)] {
+    for (reader, records) in [(None, false), (Some("orbe"), false), (Some("cadmpeg"), true)] {
         for cmd in ["file.insert_step", "doc.open"] {
             let mut s = Session::default();
             let mut p = json!({"path": path});
@@ -341,26 +341,26 @@ fn the_reader_option_chooses_the_iges_reader() {
 
 /// The program a STEP or IGES file names is read the same with either reader, so the window makes
 /// the same stand-up offer: the reply's `system`, and `exporter` and `exporter_up`, which say a
-/// SolidWorks file has Y up and SolidCraft's own Z up (another program says nothing). STEP: the
+/// SolidWorks file has Y up and OrbeCad's own Z up (another program says nothing). STEP: the
 /// FILE_NAME preprocessor version and originating system, or FILE_DESCRIPTION, written here; IGES:
-/// the global section's native system ID (field 5), written over SolidCraft's at the same width.
+/// the global section's native system ID (field 5), written over OrbeCad's at the same width.
 #[test]
 fn either_reader_names_the_program_and_its_up_axis() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-native-cad-producer-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-native-cad-producer-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let step = dir.join("box.step");
     let mut source = Session::default();
     run(&mut source, "solid.box", json!({"length": 10, "width": 40, "height": 5}));
     run(&mut source, "file.export", json!({"path": step.to_string_lossy()}));
     let text = std::fs::read_to_string(&step).unwrap();
-    let (named, described) = ("'SolidCraft','SolidCraft'", "FILE_DESCRIPTION((");
+    let (named, described) = ("'OrbeCad','OrbeCad'", "FILE_DESCRIPTION((");
     assert!(text.contains(named) && text.contains(described), "{text}");
     let iges = String::from_utf8(two_boxes_iges()).unwrap();
-    let native = "10HSolidCraft,19H";
+    let native = "10HOrbeCad,19H";
     assert!(iges.contains(native), "{iges}");
     let mut files = Vec::new();
     for (preprocessor, system, description, want) in [
-        ("SolidCraft", "SolidCraft", "", ("SolidCraft", Some(("z", "SolidCraft")))),
+        ("OrbeCad", "OrbeCad", "", ("OrbeCad", Some(("z", "OrbeCad")))),
         ("SwSTEP 2.0", "SolidWorks 2021", "", ("SolidWorks 2021", Some(("y", "SolidWorks")))),
         ("Example CAD", "Example CAD", "SolidWorks export", ("Example CAD", Some(("y", "SolidWorks")))),
         ("Example CAD", "Example CAD", "", ("Example CAD", None)),
@@ -370,7 +370,7 @@ fn either_reader_names_the_program_and_its_up_axis() {
         files.push(("step", header, want));
     }
     for (system, want) in [
-        ("SolidCraft", ("SolidCraft", Some(("z", "SolidCraft")))),
+        ("OrbeCad", ("OrbeCad", Some(("z", "OrbeCad")))),
         ("SolidWorks", ("SolidWorks", Some(("y", "SolidWorks")))),
         ("ExampleCAD", ("ExampleCAD", None)),
     ] {
@@ -379,7 +379,7 @@ fn either_reader_names_the_program_and_its_up_axis() {
     for (k, (ext, contents, (system, up))) in files.into_iter().enumerate() {
         let path = dir.join(format!("part{k}.{ext}"));
         std::fs::write(&path, contents).unwrap();
-        for reader in ["solidcraft", "cadmpeg"] {
+        for reader in ["orbe", "cadmpeg"] {
             for cmd in ["file.insert_step", "doc.open"] {
                 let r = run(&mut Session::default(), cmd, json!({"path": path.to_string_lossy(), "reader": reader}));
                 let got = r["exporter_up"].as_str().zip(r["exporter"].as_str());
@@ -401,7 +401,7 @@ fn shown_boxes(s: &Session) -> Vec<[i64; 6]> {
         .bodies
         .iter()
         .map(|b| {
-            let bb = solidcraft_kernel::measure(&b.body).unwrap().bbox;
+            let bb = orbe_kernel::measure(&b.body).unwrap().bbox;
             [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z].map(|v| (v * 1e3).round() as i64)
         })
         .collect();
@@ -462,10 +462,10 @@ fn file_export_writes_rhino_and_it_reads_back() {
         let warnings = out["warnings"].to_string();
         assert!(warnings.contains(&format!("{cylinder}: written as its mesh only")), "{out}");
         assert!(warnings.contains("components and placements are not written"), "{out}");
-        for reader in ["solidcraft", "cadmpeg"] {
+        for reader in ["orbe", "cadmpeg"] {
             let mut back = Session::default();
             run(&mut back, "file.insert_step", json!({"path": path, "reader": reader}));
-            // SolidCraft's own Rhino reader leaves the cylinder's mesh out; cadmpeg's brings it in
+            // OrbeCad's own Rhino reader leaves the cylinder's mesh out; cadmpeg's brings it in
             // as a mesh body spanning the cylinder (radius 6 mm, 15 mm high, at x = 80 mm).
             let mut want = exact_boxes();
             let mut mesh_volume = 0.0;
@@ -473,7 +473,7 @@ fn file_export_writes_rhino_and_it_reads_back() {
                 let world = back.world_state().unwrap();
                 let meshes: Vec<_> = world.bodies.iter().filter(|b| b.body.is_mesh()).collect();
                 let [mesh] = meshes.as_slice() else { panic!("{name}: one mesh body, got {}", meshes.len()) };
-                let m = solidcraft_kernel::measure(&mesh.body).unwrap();
+                let m = orbe_kernel::measure(&mesh.body).unwrap();
                 let bb = [m.bbox.min.x, m.bbox.min.y, m.bbox.min.z, m.bbox.max.x, m.bbox.max.y, m.bbox.max.z];
                 for (got, want) in bb.iter().zip([74.0, -6.0, 0.0, 86.0, 6.0, 15.0]) {
                     assert!((got - want).abs() < 0.01, "{name}: {bb:?}");
@@ -522,7 +522,7 @@ fn rhino_and_freecad_export_check_their_format() {
     let e = s.execute("file.export", &json!({"path": step, "format": "3dm"})).unwrap_err().to_string();
     assert!(e.contains("disagrees with the path's extension"), "{e}");
     assert!(!std::path::Path::new(&step).exists());
-    // The other way round, a format SolidCraft writes itself, named, is written whatever the
+    // The other way round, a format OrbeCad writes itself, named, is written whatever the
     // extension, as an explicit format always was: STEP under a Rhino name.
     let rhino = dir.join("part.3dm").to_string_lossy().to_string();
     assert_eq!(run(&mut s, "file.export", json!({"path": rhino, "format": "step"}))["format"], "Step");
@@ -539,7 +539,7 @@ fn rhino_and_freecad_export_check_their_format() {
 }
 
 /// A body's colour: its own, else the one colour every face of it has.
-fn colour_of(b: &solidcraft_kernel::Body) -> Option<[f32; 3]> {
+fn colour_of(b: &orbe_kernel::Body) -> Option<[f32; 3]> {
     b.color().or_else(|| {
         let faces = &b.paint()?.faces;
         let first = faces.first()?.color;
@@ -555,11 +555,11 @@ fn all_boxes() -> Vec<[i64; 6]> {
     want
 }
 
-/// `file.export` writes STEP and IGES with SolidCraft's own writers unless `writer: cadmpeg`
-/// asks for cadmpeg's. Each file, by either writer, reads back through SolidCraft's reader (and a
+/// `file.export` writes STEP and IGES with OrbeCad's own writers unless `writer: cadmpeg`
+/// asks for cadmpeg's. Each file, by either writer, reads back through OrbeCad's reader (and a
 /// STEP file through cadmpeg's too) with every body where the design shows it, the volume the
 /// design's dimensions give and the cylinder in its colour. The default writes the same file as
-/// `writer: solidcraft`, which is not cadmpeg's.
+/// `writer: orbe`, which is not cadmpeg's.
 #[test]
 fn file_export_writes_step_and_iges_with_either_writer() {
     let (dir, _) = file("step-writer", "unused", b"");
@@ -568,7 +568,7 @@ fn file_export_writes_step_and_iges_with_either_writer() {
     let blue = [0.0, 64.0 / 255.0, 1.0];
     for ext in ["step", "igs"] {
         let mut texts = Vec::new();
-        for writer in [None, Some("solidcraft"), Some(" CadMpeg ")] {
+        for writer in [None, Some("orbe"), Some(" CadMpeg ")] {
             let path = dir.join(format!("parts-{}.{ext}", writer.map_or("default", str::trim))).to_string_lossy().to_string();
             let mut p = json!({"path": path});
             if let Some(w) = writer {
@@ -577,10 +577,10 @@ fn file_export_writes_step_and_iges_with_either_writer() {
             let out = run(&mut s, "file.export", p);
             assert_eq!(out["format"], if ext == "step" { "Step" } else { "Iges" }, "{out}");
             let text = std::fs::read_to_string(&path).unwrap();
-            // cadmpeg's writers name themselves in the file's header; SolidCraft's do not.
+            // cadmpeg's writers name themselves in the file's header; OrbeCad's do not.
             assert_eq!(text.contains("cadmpeg"), writer.is_some_and(|w| w.trim().eq_ignore_ascii_case("cadmpeg")), "{ext} {writer:?}");
             texts.push(text);
-            let readers: &[&str] = if ext == "step" { &["solidcraft", "cadmpeg"] } else { &["solidcraft"] };
+            let readers: &[&str] = if ext == "step" { &["orbe", "cadmpeg"] } else { &["orbe"] };
             for reader in readers {
                 let mut back = Session::default();
                 run(&mut back, "file.insert_step", json!({"path": path, "reader": reader}));
@@ -592,7 +592,7 @@ fn file_export_writes_step_and_iges_with_either_writer() {
                     .bodies
                     .iter()
                     .find(|b| {
-                        let bb = solidcraft_kernel::measure(&b.body).unwrap().bbox;
+                        let bb = orbe_kernel::measure(&b.body).unwrap().bbox;
                         [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z].map(|v| (v * 1e3).round() as i64)
                             == um([74.0, -6.0, 0.0, 86.0, 6.0, 15.0])
                     })
@@ -612,14 +612,14 @@ fn file_export_writes_step_and_iges_with_either_writer() {
                 );
             }
         }
-        // The default and `solidcraft` write the same file but for the header's time stamp.
+        // The default and `orbe` write the same file but for the header's time stamp.
         let body = |t: &str| t.split_once("DATA;").or_else(|| t.split_once("S      1")).map(|(_, b)| b.to_string()).unwrap_or_default();
         assert_eq!(body(&texts[0]).lines().count(), body(&texts[1]).lines().count(), "{ext}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `writer` is for STEP and IGES only, and takes solidcraft or cadmpeg; anything else is refused
+/// `writer` is for STEP and IGES only, and takes orbe or cadmpeg; anything else is refused
 /// before a file is written.
 #[test]
 fn the_writer_option_is_refused_where_it_does_not_apply() {
@@ -627,7 +627,7 @@ fn the_writer_option_is_refused_where_it_does_not_apply() {
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 10, "width": 20, "height": 30}));
     for (name, writer) in
-        [("a.stl", "cadmpeg"), ("a.3mf", "solidcraft"), ("a.usda", "cadmpeg"), ("a.3dm", "cadmpeg"), ("a.step", "other"), ("a.igs", "")]
+        [("a.stl", "cadmpeg"), ("a.3mf", "orbe"), ("a.usda", "cadmpeg"), ("a.3dm", "cadmpeg"), ("a.step", "other"), ("a.igs", "")]
     {
         let path = dir.join(name).to_string_lossy().to_string();
         let e = s.execute("file.export", &json!({"path": path, "writer": writer})).expect_err(name).to_string();

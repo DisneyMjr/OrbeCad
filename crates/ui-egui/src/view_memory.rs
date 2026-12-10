@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::{Value, json};
 
-use solidcraft_views::{ViewKind, ViewSet};
+use orbe_views::{ViewKind, ViewSet};
 
 /// The file in the data folder.
 const FILE: &str = "view-memory.json";
@@ -44,7 +44,7 @@ pub fn remember(dir: &Path, path: &str, views: Value) -> std::io::Result<()> {
     let skip = entries.len().saturating_sub(CAP);
     entries.drain(..skip);
     let list: Vec<Value> = entries.into_iter().map(|(path, views)| json!({"path": path, "views": views})).collect();
-    solidcraft_engine::io::safe_write::write_atomic(&dir.join(FILE), Value::Array(list).to_string().as_bytes(), false)
+    orbe_engine::io::safe_write::write_atomic(&dir.join(FILE), Value::Array(list).to_string().as_bytes(), false)
 }
 
 /// Keep the entire read-modify-write transaction exclusive across application processes.
@@ -204,7 +204,7 @@ mod tests {
     use super::*;
 
     fn folder(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("solidcraft-view-memory-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-view-memory-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
     }

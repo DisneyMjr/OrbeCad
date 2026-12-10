@@ -15,7 +15,7 @@ use serde::Deserialize;
 use crate::{open, part};
 
 /// The display cache's format tag (`PREVIEW_VERSION` in crates/io/src/design.rs).
-const FORMAT: &str = "solidcraft-preview/1";
+const FORMAT: &str = "orbe-preview/1";
 const MAX_MANIFEST: u64 = 64 << 10;
 /// The writer's bounds: bytes, bodies and triangles of the whole cache.
 const MAX_DATA: u64 = 8 << 20;

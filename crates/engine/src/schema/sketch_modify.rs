@@ -34,10 +34,10 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_doc::Expr;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::PatternAlignment;
+use orbecore_record::Vec2;
+use orbe_doc::Expr;
+use orbe_geom::prelude::*;
+use orbe_sketch::PatternAlignment;
 
 use super::check::whole;
 use super::motion::require;

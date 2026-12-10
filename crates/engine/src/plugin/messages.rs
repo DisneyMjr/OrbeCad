@@ -12,24 +12,24 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("plugin_error.failed_file", "{plugin} could not open {file}: {reason}"),
     (
         "plugin_error.fuel_ceiling",
-        "it asks for {requested} fuel, and plugins may use {allowed}. Install the plugin again and allow its fuel request, or raise Max plugin fuel in Preferences › Plugins (in solidcraft-cli, max_fuel in the --plugin-limits file).",
+        "it asks for {requested} fuel, and plugins may use {allowed}. Install the plugin again and allow its fuel request, or raise Max plugin fuel in Preferences › Plugins (in orbe-cli, max_fuel in the --plugin-limits file).",
     ),
     (
         "plugin_error.guest_time_exhausted",
-        "it used all {seconds} s of guest time it asks for and was stopped. Ask its author to raise runtime.limits.deadline_ms; if needed, raise Max plugin guest time (ms) in Preferences › Plugins (in solidcraft-cli, max_deadline_ms in the --plugin-limits file).",
+        "it used all {seconds} s of guest time it asks for and was stopped. Ask its author to raise runtime.limits.deadline_ms; if needed, raise Max plugin guest time (ms) in Preferences › Plugins (in orbe-cli, max_deadline_ms in the --plugin-limits file).",
     ),
     (
         "plugin_error.host_calls_ceiling",
-        "it asks for {requested} host calls, and plugins may use {allowed}. Raise Max plugin host calls in Preferences › Plugins (in solidcraft-cli, max_host_calls in the --plugin-limits file).",
+        "it asks for {requested} host calls, and plugins may use {allowed}. Raise Max plugin host calls in Preferences › Plugins (in orbe-cli, max_host_calls in the --plugin-limits file).",
     ),
     (
         "plugin_error.memory_ceiling",
-        "it asks for {requested} MiB of memory, and plugins may use {allowed} MiB. Install the plugin again and allow its memory request, or raise Max plugin memory (MiB) in Preferences › Plugins (in solidcraft-cli, max_memory_mib in the --plugin-limits file).",
+        "it asks for {requested} MiB of memory, and plugins may use {allowed} MiB. Install the plugin again and allow its memory request, or raise Max plugin memory (MiB) in Preferences › Plugins (in orbe-cli, max_memory_mib in the --plugin-limits file).",
     ),
     ("plugin_error.out_of_fuel", "it used all {allowed} fuel it asks for and was stopped. Ask its author to raise its fuel limit."),
     (
         "plugin_error.out_of_host_calls",
-        "it used all {allowed} host calls it asks for and was stopped. Ask its author to raise runtime.limits.host_calls; if needed, raise Max plugin host calls in Preferences › Plugins (in solidcraft-cli, max_host_calls in the --plugin-limits file).",
+        "it used all {allowed} host calls it asks for and was stopped. Ask its author to raise runtime.limits.host_calls; if needed, raise Max plugin host calls in Preferences › Plugins (in orbe-cli, max_host_calls in the --plugin-limits file).",
     ),
     (
         "plugin_error.out_of_memory",
@@ -43,7 +43,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "plugin_error.time_ceiling",
-        "it asks for {requested} ms of guest time, and plugins may use {allowed} ms. Raise Max plugin guest time (ms) in Preferences › Plugins (in solidcraft-cli, max_deadline_ms in the --plugin-limits file).",
+        "it asks for {requested} ms of guest time, and plugins may use {allowed} ms. Raise Max plugin guest time (ms) in Preferences › Plugins (in orbe-cli, max_deadline_ms in the --plugin-limits file).",
     ),
     ("plugin_error.trap", "it stopped on an error inside the plugin ({reason}). Report this to its author."),
     ("plugin_error.unsupported", "{plugin} does not support this: {reason}"),
@@ -68,7 +68,7 @@ pub struct PluginFailure {
 
 /// `id`'s text in this thread's language, or its English when no catalog has it.
 fn say(id: &str, args: &[(&str, &str)]) -> String {
-    let text = solidcraft_ui_text::format(id, args);
+    let text = orbe_ui_text::format(id, args);
     if text != id {
         return text;
     }

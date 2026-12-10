@@ -2,8 +2,8 @@
 //! world-space millimetres; radiance is linear RGB. Saved setups reuse these bounds.
 use super::{DirectionalLightOptions, ErrorCode, JobError, Result};
 use serde::{Deserialize, Serialize};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 
 pub const MAX_AREA_LIGHTS: usize = 4;
 

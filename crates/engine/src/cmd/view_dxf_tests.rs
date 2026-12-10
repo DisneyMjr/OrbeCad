@@ -1,8 +1,8 @@
 use super::*;
 use serde_json::json;
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_geom::prelude::*;
-use solidcraft_viewport::StandardView;
+use orbecore_record::{Vec2, Vec3};
+use orbe_geom::prelude::*;
+use orbe_viewport::StandardView;
 
 fn run(s: &mut Session, id: &str, p: Value) -> Value {
     s.execute(id, &p).unwrap()
@@ -24,10 +24,10 @@ fn export(s: &mut Session, c: Camera, hidden: &str) -> Value {
 }
 /// The LINE entities of an export's DXF.
 fn lines(v: &Value) -> Vec<(Vec2, Vec2)> {
-    solidcraft_io::read_dxf(v["dxf"].as_str().unwrap())
+    orbe_io::read_dxf(v["dxf"].as_str().unwrap())
         .unwrap()
         .into_iter()
-        .filter_map(|g| if let solidcraft_io::Geom2::Line(a, b) = g { Some((a, b)) } else { None })
+        .filter_map(|g| if let orbe_io::Geom2::Line(a, b) = g { Some((a, b)) } else { None })
         .collect()
 }
 
@@ -42,7 +42,7 @@ fn view_dxf_cancellation_at_each_stage_preserves_the_destination_and_document() 
         cancelled: AtomicBool,
         reached: AtomicBool,
     }
-    impl solidcraft_kernel::watch::Watch for CancelAt {
+    impl orbe_kernel::watch::Watch for CancelAt {
         fn cancelled(&self) -> bool {
             self.cancelled.load(Ordering::Relaxed)
         }
@@ -53,7 +53,7 @@ fn view_dxf_cancellation_at_each_stage_preserves_the_destination_and_document() 
             }
         }
     }
-    let dir = std::env::temp_dir().join(format!("solidcraft-dxf-cancel-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-dxf-cancel-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("drawing.dxf");
     let mut s = sample();
@@ -62,7 +62,7 @@ fn view_dxf_cancellation_at_each_stage_preserves_the_destination_and_document() 
     for stage in ["dxf_meshes", "dxf_index", "dxf_projection", "dxf_occlusion", "dxf_write"] {
         std::fs::write(&path, b"previous drawing").unwrap();
         let watch = Arc::new(CancelAt { stage, cancelled: AtomicBool::new(false), reached: AtomicBool::new(false) });
-        let result = solidcraft_kernel::watch::watching(watch.clone(), || {
+        let result = orbe_kernel::watch::watching(watch.clone(), || {
             s.execute(CMD, &json!({"camera":camera(StandardView::Top),"path":path.to_string_lossy()}))
         });
         assert!(result.unwrap_err().to_string().contains("cancelled"), "{stage}");
@@ -85,13 +85,13 @@ fn view_dxf_blind_back_hole_is_omitted_or_dashed_and_front_hole_is_visible() {
     assert_eq!(top["hidden"], 0);
     assert!(dashed["hidden"].as_u64().unwrap() > 12, "{dashed}");
     assert_eq!(top["visible"], dashed["visible"]);
-    let top_file = solidcraft_io::read_dxf_file(top["dxf"].as_str().unwrap()).unwrap();
-    let dashed_file = solidcraft_io::read_dxf_file(dashed["dxf"].as_str().unwrap()).unwrap();
+    let top_file = orbe_io::read_dxf_file(top["dxf"].as_str().unwrap()).unwrap();
+    let dashed_file = orbe_io::read_dxf_file(dashed["dxf"].as_str().unwrap()).unwrap();
     assert!(!top_file.layers().iter().any(|layer| layer.name() == "HIDDEN"));
     let hidden = dashed_file.entities().iter().filter(|entity| dashed_file.layer(entity.layer()).unwrap().name() == "HIDDEN").collect::<Vec<_>>();
     assert!(!hidden.is_empty());
-    assert!(hidden.iter().all(|entity| matches!(entity.geometry(), solidcraft_io::DxfShape::Polyline { points } if points.len() >= 2)));
-    assert!(hidden.iter().all(|entity| dashed_file.layer(entity.layer()).unwrap().linetype() == solidcraft_io::DxfLinetype::Hidden));
+    assert!(hidden.iter().all(|entity| matches!(entity.geometry(), orbe_io::DxfShape::Polyline { points } if points.len() >= 2)));
+    assert!(hidden.iter().all(|entity| dashed_file.layer(entity.layer()).unwrap().linetype() == orbe_io::DxfLinetype::Hidden));
     let bottom = export(&mut s, camera(StandardView::Bottom), "omit");
     assert!(bottom["visible"].as_u64().unwrap() > top["visible"].as_u64().unwrap());
     assert_eq!(s.undo.len(), undo);
@@ -108,8 +108,8 @@ fn view_dxf_respects_hidden_bodies_mm_and_camera_roll() {
     let drawing = export(&mut s, c, "omit");
     let size = |v: &Value| {
         let mut points = Vec::new();
-        for g in solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap() {
-            if let solidcraft_io::Geom2::Line(a, b) = g {
+        for g in orbe_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap() {
+            if let orbe_io::Geom2::Line(a, b) = g {
                 points.extend([a, b]);
             }
         }
@@ -133,8 +133,8 @@ fn view_dxf_cylinders_have_side_silhouettes_and_perspective_is_supported() {
     let mut c = camera(StandardView::Front);
     c.target = Vec3::new(0., 0., 10.);
     let v = export(&mut s, c, "omit");
-    let lines = solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
-    assert!(lines.iter().filter(|g| matches!(g,solidcraft_io::Geom2::Line(a,b) if (a.y-b.y).abs()>19.9)).count() >= 2);
+    let lines = orbe_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
+    assert!(lines.iter().filter(|g| matches!(g,orbe_io::Geom2::Line(a,b) if (a.y-b.y).abs()>19.9)).count() >= 2);
     c.fov = 0.6;
     let v = export(&mut s, c, "dashed");
     assert_eq!(v["projection"], "perspective");
@@ -190,10 +190,10 @@ fn view_dxf_keeps_every_occurrence_while_sharing_geometry() {
     assert_eq!(result["stats"]["shared_meshes"], 1);
     assert_eq!(result["stats"]["worker_limit"], mesh_lines::WORKERS);
     assert!(result["hidden"].as_u64().unwrap() > 0);
-    let lines = solidcraft_io::read_dxf(result["dxf"].as_str().unwrap()).unwrap();
+    let lines = orbe_io::read_dxf(result["dxf"].as_str().unwrap()).unwrap();
     let mut centers = std::collections::BTreeSet::new();
     for line in lines {
-        if let solidcraft_io::Geom2::Line(a, b) = line {
+        if let orbe_io::Geom2::Line(a, b) = line {
             // Each translated copy has a visible top perimeter, including the offscreen one.
             if (a.y - b.y).abs() > 5.9 {
                 centers.insert(((a.x + 20.) / 15.).floor() as i64);
@@ -296,10 +296,10 @@ fn view_dxf_exports_a_sketch_only_design_on_the_sketch_layer() {
         let v = export(&mut s, camera(StandardView::Top), "omit");
         // Four rectangle sides and one circle, each its own entity.
         assert_eq!(v["sketch"], 5, "{v}");
-        let geometry = solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
+        let geometry = orbe_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
         let (mut sides, mut circle) = (Vec::new(), 0);
         for g in geometry {
-            let solidcraft_io::Geom2::Line(a, b) = g else { panic!("{g:?}") };
+            let orbe_io::Geom2::Line(a, b) = g else { panic!("{g:?}") };
             // The drawing is centred on the camera target (20, 15).
             let on_circle = |p: Vec2| ((p - Vec2::new(10., 5.)).len() - 8.).abs() < 0.02;
             if on_circle(a) && on_circle(b) {
@@ -323,17 +323,17 @@ fn view_dxf_hides_finished_sketches_behind_bodies_but_draws_the_active_sketch_on
     // The box's edges run along y = 0 and y = 30; only the sketch line lies on y = 15 (0 in the
     // drawing, which is centred on the camera target; the top view is tilted a hair).
     let length = |v: &Value| {
-        let lines = solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
+        let lines = orbe_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
         lines
             .iter()
-            .filter_map(|g| if let solidcraft_io::Geom2::Line(a, b) = g { Some((*a, *b)) } else { None })
+            .filter_map(|g| if let orbe_io::Geom2::Line(a, b) = g { Some((*a, *b)) } else { None })
             .filter(|(a, b)| a.y.abs() < 1e-3 && b.y.abs() < 1e-3)
             .map(|(a, b)| a.dist(b))
             .sum::<f64>()
     };
     let active = export(&mut s, camera(StandardView::Top), "omit");
     assert_eq!(active["sketch"], 1, "{active}");
-    let active_file = solidcraft_io::read_dxf_file(active["dxf"].as_str().unwrap()).unwrap();
+    let active_file = orbe_io::read_dxf_file(active["dxf"].as_str().unwrap()).unwrap();
     assert!(
         (length(&active) - 80.).abs() < 1e-3
             && active_file.entities().iter().any(|entity| active_file.layer(entity.layer()).unwrap().name() == "SKETCH")
@@ -375,7 +375,7 @@ fn view_dxf_draws_a_shown_sketch_under_a_bodys_outline_once() {
         assert!(crate::view::sketch_shown(&s, sketch));
         let v = export(&mut s, camera(StandardView::Top), hidden);
         assert_eq!(v["sketch"], 0, "hidden={hidden}: {v}");
-        let file = solidcraft_io::read_dxf_file(v["dxf"].as_str().unwrap()).unwrap();
+        let file = orbe_io::read_dxf_file(v["dxf"].as_str().unwrap()).unwrap();
         assert!(file.entities().iter().all(|e| file.layer(e.layer()).unwrap().name() != "SKETCH"), "hidden={hidden}");
         // Showing the sketch adds no line: the drawing is the body's lines alone.
         assert_eq!(sides(&v), body, "hidden={hidden}");
@@ -393,8 +393,8 @@ fn view_dxf_zero_origin_puts_the_model_origin_at_the_drawing_zero() {
     let mut s = sample();
     let bounds = |v: &Value| {
         let (mut lo, mut hi) = (Vec2::new(f64::MAX, f64::MAX), Vec2::new(f64::MIN, f64::MIN));
-        for g in solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap() {
-            let solidcraft_io::Geom2::Line(a, b) = g else { panic!("{g:?}") };
+        for g in orbe_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap() {
+            let orbe_io::Geom2::Line(a, b) = g else { panic!("{g:?}") };
             for p in [a, b] {
                 (lo, hi) = (Vec2::new(lo.x.min(p.x), lo.y.min(p.y)), Vec2::new(hi.x.max(p.x), hi.y.max(p.y)));
             }
@@ -469,16 +469,16 @@ fn view_dxf_curves_arcs_write_a_round_hole_as_one_circle_and_the_default_still_w
     // The sample's blind hole is hidden from above; this one goes right through.
     run(&mut s, "solid.cylinder", json!({"radius":5,"height":10,"base":[20,15,0],"operation":"cut","targets":["Plate"]}));
     let top = camera(StandardView::Top);
-    let geometry = |v: &Value| solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
+    let geometry = |v: &Value| orbe_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
     let as_lines = geometry(&run(&mut s, CMD, json!({"camera": top})));
-    assert!(as_lines.iter().all(|g| matches!(g, solidcraft_io::Geom2::Line(..))), "the default is unchanged");
+    assert!(as_lines.iter().all(|g| matches!(g, orbe_io::Geom2::Line(..))), "the default is unchanged");
     let as_arcs = geometry(&run(&mut s, CMD, json!({"camera": top, "curves": "arcs"})));
-    let circles: Vec<_> = as_arcs.iter().filter_map(|g| if let solidcraft_io::Geom2::Circle(c, r) = g { Some((*c, *r)) } else { None }).collect();
+    let circles: Vec<_> = as_arcs.iter().filter_map(|g| if let orbe_io::Geom2::Circle(c, r) = g { Some((*c, *r)) } else { None }).collect();
     // The hole is centred on the camera target (20, 15), so it is the circle at 0,0.
     assert_eq!(circles.len(), 1, "{as_arcs:?}");
     assert!(circles[0].0.len() < 1e-3 && (circles[0].1 - 5.).abs() < 1e-4, "{circles:?}");
     // The plate's four sides stay four lines, and the hole's ring no longer adds dozens of lines.
-    let lines = as_arcs.iter().filter(|g| matches!(g, solidcraft_io::Geom2::Line(..))).count();
+    let lines = as_arcs.iter().filter(|g| matches!(g, orbe_io::Geom2::Line(..))).count();
     assert_eq!(lines, 4, "{as_arcs:?}");
     assert!(as_lines.len() > 40);
     let err = s.execute(CMD, &json!({"camera": top, "curves": "splines"})).unwrap_err().to_string();
@@ -493,8 +493,8 @@ fn view_dxf_curves_arcs_with_dashed_hidden_lines_keep_their_layers_and_order() {
     let mut s = sample();
     run(&mut s, "solid.cylinder", json!({"radius":5,"height":10,"base":[20,15,0],"operation":"cut","targets":["Plate"]}));
     let v = run(&mut s, CMD, json!({"camera": camera(StandardView::Top), "curves": "arcs", "hidden": "dashed"}));
-    let file = solidcraft_io::read_dxf_file(v["dxf"].as_str().unwrap()).unwrap();
-    let on = |entity: &solidcraft_io::DxfFileEntity<DxfShape>| file.layer(entity.layer()).unwrap().name().to_string();
+    let file = orbe_io::read_dxf_file(v["dxf"].as_str().unwrap()).unwrap();
+    let on = |entity: &orbe_io::DxfFileEntity<DxfShape>| file.layer(entity.layer()).unwrap().name().to_string();
     let layers: Vec<String> = file.entities().iter().map(on).collect();
     let first_visible = layers.iter().position(|name| name == "VISIBLE").unwrap();
     assert!(first_visible > 0 && layers[..first_visible].iter().all(|name| name == "HIDDEN"), "{layers:?}");
@@ -508,7 +508,7 @@ fn view_dxf_curves_arcs_with_dashed_hidden_lines_keep_their_layers_and_order() {
 // Frozen pre-X2 assembly recipe, with its real shared projection and legacy
 // byte-baseline seam. This is not another production writer or parser.
 fn legacy_view_projection_bytes(s: &Session, cam: &Camera, dashed: bool) -> String {
-    use solidcraft_io::test_support::{DxfEntity, DxfLayer, legacy_dxf_baseline};
+    use orbe_io::test_support::{DxfEntity, DxfLayer, legacy_dxf_baseline};
     let meshes =
         mesh_lines::prepare(s, &s.world_state().unwrap(), CMD, 0.01, mesh_lines::Ask::default(), |b| s.body_visible(&b.name), refused).unwrap();
     let parts = sketch::parts(s, 0.01).unwrap();
@@ -619,8 +619,8 @@ fn view_dxf_front_view_of_a_tray_with_round_corner_reliefs_is_exported_not_refus
     let v = run(&mut s, CMD, json!({"hidden":"dashed","camera":{"target":[0,0,0],"yaw":0,"pitch":0,"distance":2000,"fov":0.0}}));
     // The tray's outline: the 200 mm base, the 70 mm walls (from z = 0 to 70).
     let mut points = Vec::new();
-    for g in solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap() {
-        if let solidcraft_io::Geom2::Line(a, b) = g {
+    for g in orbe_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap() {
+        if let orbe_io::Geom2::Line(a, b) = g {
             points.extend([a, b]);
         }
     }

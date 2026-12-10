@@ -1,7 +1,7 @@
 //! Stopping the kernel calls of work nobody waits for any more: the jobs of a design that closed,
 //! a feature whose dialog was cancelled (#10577). Work runs [`Stop::within`] its token; once the
 //! token is stopped, each operation under it refuses to start, and one running stops when
-//! solidcore next checks ([`solidcore::kernel::Kernel::cancel`]).
+//! orbecore next checks ([`orbecore::kernel::Kernel::cancel`]).
 //!
 //! Tokens nest: work entered under one token while another is over it runs under a token of its
 //! own that stops when either does. A design's job a dialog started stops when the dialog is
@@ -9,13 +9,13 @@
 //!
 //! A stopped operation is an error like any other, and the caller's bodies are as they were: only
 //! operations that build on copies stop. Calls that answer from a body itself ([`crate::core::with_body`],
-//! measuring, say) always run to their end, since solidcore may leave what a stopped call borrows
+//! measuring, say) always run to their end, since orbecore may leave what a stopped call borrows
 //! half-changed.
 
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Weak};
 
-use solidcore::kernel::CancelToken;
+use orbecore::kernel::CancelToken;
 
 thread_local! {
     static CURRENT: RefCell<Option<Stop>> = const { RefCell::new(None) };
@@ -90,7 +90,7 @@ impl Stop {
 }
 
 /// Run `f` with a limit on its kernel work: the kernel counts the times it checks for a stop
-/// ([`solidcore::kernel::CancelToken::after_polls`]), a count of work, not of time, so the limit
+/// ([`orbecore::kernel::CancelToken::after_polls`]), a count of work, not of time, so the limit
 /// is the same on every machine, and `f` is stopped at the `polls`-th check. Under another token
 /// already, that one stops `f` too. Returns `f`'s answer and whether the limit, rather than that
 /// token, stopped it.
@@ -135,8 +135,8 @@ pub fn unstoppable<R>(f: impl FnOnce() -> R) -> R {
     scoped(None, f)
 }
 
-/// solidcore's token of the work on this thread: for work that runs solidcore through another
-/// door (solidcore-ops' calls, `solidcore_ops::cancel::within`), so it stops with this work too.
+/// orbecore's token of the work on this thread: for work that runs orbecore through another
+/// door (orbecore-ops' calls, `orbecore_ops::cancel::within`), so it stops with this work too.
 pub fn token() -> Option<CancelToken> {
     CURRENT.with(|c| c.borrow().as_ref().map(|s| s.0.cancel.clone()))
 }

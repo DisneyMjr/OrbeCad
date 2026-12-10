@@ -6,8 +6,8 @@ use egui::{
     epaint::{ClippedShape, Shape},
     layers::{PaintList, ShapeIdx},
 };
-use solidcraft_panel_layout::{Destination, Direction, InstanceId, Zone};
-use solidcraft_theme::Tokens;
+use orbe_panel_layout::{Destination, Direction, InstanceId, Zone};
+use orbe_theme::Tokens;
 
 use super::interaction::HostPreview;
 use super::layout::{HostLayout, HostSection};
@@ -45,7 +45,7 @@ impl Slide {
             return (self.to, false);
         }
         let time = ((now - self.started) as f32 / duration).clamp(0.0, 1.0);
-        let progress = solidcraft_theme::panel_motion_ease(time);
+        let progress = orbe_theme::panel_motion_ease(time);
         (Rect::from_min_max(self.from.min.lerp(self.to.min, progress), self.from.max.lerp(self.to.max, progress)), time < 1.0)
     }
 }
@@ -71,7 +71,7 @@ impl DragPaint {
         reduced_motion: bool,
     ) -> Option<Rect> {
         let now = ui.input(|input| input.time);
-        let duration = solidcraft_theme::panel_motion_duration(ui.ctx(), reduced_motion);
+        let duration = orbe_theme::panel_motion_duration(ui.ctx(), reduced_motion);
         let clip = ui.clip_rect().intersect(egui_rect(layout.capacity));
         let mut moving = false;
         let mut highlight_bounds = None;

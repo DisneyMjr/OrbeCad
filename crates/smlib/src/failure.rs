@@ -6,12 +6,12 @@
 //!
 //! Per thread: a call fails on the thread that made it, and calls on other threads at the same
 //! time leave theirs on their own. Every call this crate makes on the kernel, through
-//! solidcore-ops or on a kernel of its own, sets it when it fails (a cancelled call is no
+//! orbecore-ops or on a kernel of its own, sets it when it fails (a cancelled call is no
 //! failure and sets none); nothing clears it but [`clear`] and the next failure.
 
 use std::cell::RefCell;
 
-pub use solidcore_ops::FailureCode;
+pub use orbecore_ops::FailureCode;
 
 thread_local! {
     static LAST: RefCell<Option<(FailureCode, String)>> = const { RefCell::new(None) };

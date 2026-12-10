@@ -3,7 +3,7 @@
 use serde_json::Value;
 
 /// The schema keyword that names a package image.
-pub const KEY: &str = "x-solidcraft-icon";
+pub const KEY: &str = "x-orbe-icon";
 /// The largest package image file read.
 pub const MAX_BYTES: usize = 64 * 1024;
 /// The most distinct images one package may name.

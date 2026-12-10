@@ -9,8 +9,8 @@
 //! spacing.
 
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::Sel;
+use orbe_engine::geom::prelude::*;
 
 use crate::dialogs::{Kind, apply_commands};
 use crate::scenario::Harness;
@@ -306,7 +306,7 @@ fn mirror_uses_the_only_preselected_construction_line_among_multiple_lines() {
         let state = h.app.session.model.state();
         let sketch = &state.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
         assert_eq!(sketch.curves.len(), 4, "neither the reference nor the unselected construction line is copied");
-        let solidcraft_engine::sketch::CurveKind::Circle { c, r } = &sketch.curves.last().unwrap().kind else { panic!("expected mirrored circle") };
+        let orbe_engine::sketch::CurveKind::Circle { c, r } = &sketch.curves.last().unwrap().kind else { panic!("expected mirrored circle") };
         let at = sketch.point(*c).unwrap();
         let expected_x = if second_axis { 0.0 } else { -10.0 };
         assert!((at.x - expected_x).abs() < 1e-6 && at.y.abs() < 1e-6);
@@ -354,7 +354,7 @@ fn mirror_takes_a_circle_clicked_while_the_mirror_line_is_active_into_the_entiti
         .curves
         .iter()
         .filter_map(|c| match c.kind {
-            solidcraft_engine::sketch::CurveKind::Circle { c, .. } => sketch.point(c),
+            orbe_engine::sketch::CurveKind::Circle { c, .. } => sketch.point(c),
             _ => None,
         })
         .filter(|p| p.x < 0.0)
@@ -485,7 +485,7 @@ fn the_window_reflects_the_picked_circle_across_the_line() {
     assert_eq!(sk.curves.len(), 3, "{:?}", h.app.status);
     let made = sk.curves.last().unwrap();
     // `CurveKind` is not Copy: match the field behind its reference.
-    let solidcraft_engine::sketch::CurveKind::Circle { c, r } = &made.kind else { panic!("{:?}", made.kind) };
+    let orbe_engine::sketch::CurveKind::Circle { c, r } = &made.kind else { panic!("{:?}", made.kind) };
     let at = sk.point(*c).unwrap();
     assert!((at.x + 10.0).abs() < 1e-6 && at.y.abs() < 1e-6, "{at:?}");
     assert!((*r - 3.0).abs() < 1e-6, "{r}");
@@ -505,7 +505,7 @@ fn moved(x: &str, y: &str, angle: &str) -> Mod {
 
 #[test]
 fn the_command_now_has_a_toolbar_placement_and_opens_a_window() {
-    let spec = solidcraft_engine::find_command("sketch.move").expect("sketch.move is registered");
+    let spec = orbe_engine::find_command("sketch.move").expect("sketch.move is registered");
     assert_eq!((spec.tab, spec.panel), ("SKETCH", "MODIFY"));
     assert_eq!(spec.icon, "sketch_move");
     assert_eq!(crate::icon_svg::resolve(spec.icon).master, "move", "reuse the finished Move drawing");
@@ -616,7 +616,7 @@ fn the_move_window_moves_from_one_picked_point_to_another() {
     let corner = {
         let st = h.app.session.model.state();
         let sk = &st.sketch(sid).unwrap().sketch;
-        let p = sk.points.iter().position(|p| (p.pos - solidcore_record::Vec2::new(10.0, 10.0)).len2() < 1e-18).unwrap();
+        let p = sk.points.iter().position(|p| (p.pos - orbecore_record::Vec2::new(10.0, 10.0)).len2() < 1e-18).unwrap();
         sk.points[p].id.clone()
     };
     h.step(&json!({"start": "sketch.move"})).unwrap();
@@ -639,12 +639,12 @@ fn the_move_window_moves_from_one_picked_point_to_another() {
     assert!(h.app.dialog.is_none(), "Enter applies and closes the window: {:?}", h.app.status);
     let st = h.app.session.model.state();
     let sk = &st.sketch(sid).unwrap().sketch;
-    let at: Vec<solidcore_record::Vec2> = sk.points.iter().map(|p| p.pos).collect();
+    let at: Vec<orbecore_record::Vec2> = sk.points.iter().map(|p| p.pos).collect();
     assert!(
-        at.iter().filter(|p| (**p - solidcore_record::Vec2::new(50.0, 40.0)).len2() < 1e-12).count() >= 2,
+        at.iter().filter(|p| (**p - orbecore_record::Vec2::new(50.0, 40.0)).len2() < 1e-12).count() >= 2,
         "the corner lands on the To point: {at:?}"
     );
-    assert!(at.iter().any(|p| (*p - solidcore_record::Vec2::new(70.0, 50.0)).len2() < 1e-12), "the far corner moved with it: {at:?}");
+    assert!(at.iter().any(|p| (*p - orbecore_record::Vec2::new(70.0, 50.0)).len2() < 1e-12), "the far corner moved with it: {at:?}");
 }
 
 /// #19523: the Move/Copy window showed nothing until OK, so a user could not see where the
@@ -865,13 +865,13 @@ fn offset_takes_no_curve_on_a_corner_of_a_closed_shape_until_a_pick_opens_it() {
         .to_owned();
     h.settle();
     let sketch = h.app.session.active_sketch.unwrap();
-    let line = |h: &Harness, at: fn(solidcore_record::Vec2) -> bool| {
+    let line = |h: &Harness, at: fn(orbecore_record::Vec2) -> bool| {
         let st = h.app.session.model.state();
         let sk = &st.sketch(sketch).unwrap().sketch;
         let found = sk
             .curves
             .iter()
-            .find(|c| matches!(c.kind, solidcraft_engine::sketch::CurveKind::Line { a, b } if at(sk.points[a].pos) && at(sk.points[b].pos)));
+            .find(|c| matches!(c.kind, orbe_engine::sketch::CurveKind::Line { a, b } if at(sk.points[a].pos) && at(sk.points[b].pos)));
         found.unwrap().id.clone()
     };
     let top = line(&h, |p| p.y.abs() < 1e-6);
@@ -879,7 +879,7 @@ fn offset_takes_no_curve_on_a_corner_of_a_closed_shape_until_a_pick_opens_it() {
     let right = line(&h, |p| (p.x - 10.0).abs() < 1e-6);
     h.step(&json!({"start": "sketch.offset"})).unwrap();
     let offered = |h: &Harness, id: &str| {
-        let hit = Hit::SketchCurve { sketch, id: id.to_owned(), straight: true, point: solidcore_record::Vec3::ZERO };
+        let hit = Hit::SketchCurve { sketch, id: id.to_owned(), straight: true, point: orbecore_record::Vec3::ZERO };
         candidate(h.app.dialog.as_ref().unwrap(), &h.app.session, &hit).is_some()
     };
     let click =
@@ -949,7 +949,7 @@ fn offset_takes_other_curves_after_a_circle_or_with_chain_off() {
     h.step(&json!({"start": "sketch.offset"})).unwrap();
     let refused = |h: &Harness| -> Vec<String> {
         let d = h.app.dialog.as_ref().unwrap();
-        let hit = |id: &String| Hit::SketchCurve { sketch, id: id.clone(), straight: true, point: solidcore_record::Vec3::ZERO };
+        let hit = |id: &String| Hit::SketchCurve { sketch, id: id.clone(), straight: true, point: orbecore_record::Vec3::ZERO };
         all.iter().filter(|id| candidate(d, &h.app.session, &hit(id)).is_none()).cloned().collect()
     };
     let pick = |h: &mut Harness, ids: &[String]| {
@@ -978,7 +978,7 @@ fn rectangular_pattern_window_opens_instead_of_a_click_tool() {
 
 #[test]
 fn rectangular_sections_flip_and_center_independently_and_restore_even_counts_when_editing() {
-    use solidcraft_engine::sketch::PatternAlignment;
+    use orbe_engine::sketch::PatternAlignment;
     let (mut h, id) = open("sketch.pattern.rectangular");
     h.app.dialog.as_mut().unwrap().inputs[0].items = vec![Sel::SketchCurve { id, sketch: None }];
     rect(&mut h, "4", "20", "2", "10");
@@ -1138,11 +1138,11 @@ fn the_spacing_gets_a_canvas_arrow_along_the_pattern_direction() {
     h.app.dialog.as_mut().unwrap().inputs[0].items = vec![Sel::SketchCurve { id, sketch: None }];
     let d = h.app.dialog.clone().unwrap();
     let (_, dir) = crate::canvas::anchor(&h.app, &d).expect("an anchor on the picked curve");
-    assert_eq!(dir, Some(solidcore_record::Vec3::X));
+    assert_eq!(dir, Some(orbecore_record::Vec3::X));
     h.app.dialog.as_mut().unwrap().inputs[1].items = vec![Sel::Axis { name: "Y".into() }];
     let d = h.app.dialog.clone().unwrap();
     let (_, dir) = crate::canvas::anchor(&h.app, &d).expect("an anchor on the picked curve");
-    assert_eq!(dir, Some(solidcore_record::Vec3::Y));
+    assert_eq!(dir, Some(orbecore_record::Vec3::Y));
 }
 
 /// Dragging a spacing arrow past its start flips the direction, as typing a negative spacing does
@@ -1161,7 +1161,7 @@ fn dragging_a_spacing_arrow_past_zero_gives_a_negative_spacing() {
         let Some(Kind::SketchModify(Mod::PatternRect { spacing, spacing2, .. })) = h.app.dialog.as_ref().map(|d| &d.kind) else {
             panic!("the pattern window")
         };
-        h.app.session.doc.eval(if second { spacing2 } else { spacing }, solidcraft_engine::doc::expr::Kind::Length).unwrap()
+        h.app.session.doc.eval(if second { spacing2 } else { spacing }, orbe_engine::doc::expr::Kind::Length).unwrap()
     };
     let (at, dir) = crate::canvas::anchor(&h.app, h.app.dialog.as_ref().unwrap()).expect("an anchor");
     let dir = dir.expect("a direction");
@@ -1201,7 +1201,7 @@ fn dragging_an_offset_arrow_across_its_curve_offsets_the_other_way() {
             h.step(&json!({"drag": [{"handle": "arrow"}, {"world": [to.x, to.y, to.z]}], "ctrl": true})).unwrap();
         }
         let Some(Kind::SketchModify(Mod::Offset { distance, .. })) = h.app.dialog.as_ref().map(|d| &d.kind) else { panic!("the offset window") };
-        let value = h.app.session.doc.eval(distance, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+        let value = h.app.session.doc.eval(distance, orbe_engine::doc::expr::Kind::Length).unwrap();
         h.step(&json!({"widget": "OK"})).unwrap();
         assert!(h.app.dialog.is_none(), "{:?}", h.app.status);
         let st = h.app.session.model.state();
@@ -1209,7 +1209,7 @@ fn dragging_an_offset_arrow_across_its_curve_offsets_the_other_way() {
         let radii: Vec<f64> = sk
             .curves
             .iter()
-            .filter_map(|c| if let solidcraft_engine::sketch::CurveKind::Circle { r, .. } = c.kind { Some(r) } else { None })
+            .filter_map(|c| if let orbe_engine::sketch::CurveKind::Circle { r, .. } = c.kind { Some(r) } else { None })
             .collect();
         (value, radii)
     };
@@ -1289,7 +1289,7 @@ fn the_typed_count_and_total_angle_reach_the_command() {
 
 #[test]
 fn circular_flip_and_center_buttons_apply_and_reopen_the_saved_placement() {
-    use solidcraft_engine::sketch::{PatternAlignment, SketchPatternKind};
+    use orbe_engine::sketch::{PatternAlignment, SketchPatternKind};
     let (mut h, _) = open_circ();
     circ(&mut h, "6", "90 deg");
     h.frames(3);
@@ -1407,7 +1407,7 @@ fn mirror_origin_axis_picks_use_the_same_reference_as_symmetry() {
         let st = h.app.session.model.state();
         let sk = &st.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
         assert!(sk.sketch_axis_curve(expected).is_some());
-        assert_eq!(sk.constraints.iter().filter(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Symmetric { .. })).count(), 2);
+        assert_eq!(sk.constraints.iter().filter(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Symmetric { .. })).count(), 2);
     }
     let mut h = Harness::new();
     h.app.run("sketch.create", json!({"plane":{"origin":[0,5,0],"x_dir":[1,1,0],"y_dir":[-1,1,0]}})).unwrap();

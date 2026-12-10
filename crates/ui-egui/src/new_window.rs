@@ -93,7 +93,7 @@ fn process_command(exe: &Path, args: &[OsString]) -> std::process::Command {
     let mut command = std::process::Command::new(exe);
     command
         .args(args)
-        .env_remove("SOLIDCRAFT_CONTROL_PORT")
+        .env_remove("ORBE_CONTROL_PORT")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
@@ -107,12 +107,12 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn another_process_keeps_its_arguments_but_not_the_parents_control_port() {
-        let args = command_line(Path::new("solidcraft"), Path::new("a b.sc"), Some("Render"));
-        let command = process_command(Path::new("solidcraft"), &args[1..]);
+        let args = command_line(Path::new("orbe"), Path::new("a b.sc"), Some("Render"));
+        let command = process_command(Path::new("orbe"), &args[1..]);
         assert_eq!(command.get_args().collect::<Vec<_>>(), args[1..].iter().map(OsString::as_os_str).collect::<Vec<_>>());
         let changes: Vec<_> = command.get_envs().collect();
-        assert!(changes.iter().any(|(key, value)| *key == "SOLIDCRAFT_CONTROL_PORT" && value.is_none()));
-        assert!(!changes.iter().any(|(key, _)| *key == "SOLIDCRAFT_CONTROL_TOKEN"), "authentication configuration is preserved");
+        assert!(changes.iter().any(|(key, value)| *key == "ORBE_CONTROL_PORT" && value.is_none()));
+        assert!(!changes.iter().any(|(key, _)| *key == "ORBE_CONTROL_TOKEN"), "authentication configuration is preserved");
     }
 
     #[test]

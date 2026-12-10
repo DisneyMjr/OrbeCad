@@ -1,10 +1,10 @@
 //! The B-rep kernel boundary.
 //!
-//! Everything SolidCraft does with solids goes through this crate: building bodies from planar
+//! Everything OrbeCad does with solids goes through this crate: building bodies from planar
 //! regions (extrude, revolve) and primitives, booleans, fillets and chamfers, tessellation,
-//! measurement and STEP export and import. The implementation uses the vendored `solidcore`
-//! kernel (Apache-2.0, `solidcore`) plus our own local operations (edge fillets and
-//! chamfers in `blend.rs`), but no solidcore type appears in the public API, so the kernel can
+//! measurement and STEP export and import. The implementation uses the vendored `orbecore`
+//! kernel (Apache-2.0, `orbecore`) plus our own local operations (edge fillets and
+//! chamfers in `blend.rs`), but no orbecore type appears in the public API, so the kernel can
 //! be replaced without touching the rest of the workspace.
 //!
 //! Every call into the vendored kernel runs under [`guard`]: a panic inside it becomes a
@@ -180,7 +180,7 @@ mod validation;
 mod validity;
 pub mod watch;
 
-pub use backend::Solidcore;
+pub use backend::Orbecore;
 pub use blend::ChamferSide;
 pub use blend::FilletTurn;
 pub use blend::FitSearch;
@@ -498,23 +498,23 @@ pub use sew::SurfSpec;
 pub use sew::sew;
 pub use sew::sew_touching;
 pub use sew::sew_touching_traced;
-pub use solidcore_ops::MaterialSides;
-pub use solidcore_ops::dome::DomeRefusal;
-pub use solidcore_ops::dome::DomeShape;
-pub use solidcore_ops::measure::ParallelTurnError;
-pub use solidcore_ops::measure::turn_to_parallel;
-/// SolidCraft's kernel interface: the trait each kernel's adapter implements, its operations,
+pub use orbecore_ops::MaterialSides;
+pub use orbecore_ops::dome::DomeRefusal;
+pub use orbecore_ops::dome::DomeShape;
+pub use orbecore_ops::measure::ParallelTurnError;
+pub use orbecore_ops::measure::turn_to_parallel;
+/// OrbeCad's kernel interface: the trait each kernel's adapter implements, its operations,
 /// inputs and errors.
-pub use solidcraft_kernel_api as api;
-pub use solidcraft_kernel_api::{CadirBodies, CadirFailure, CadirRead, CadirRefused, CadirWritten};
-pub use solidcraft_kernel_api::{GussetFailure, MemberRefusal, PathFailure, PathRefusal, TrimRefusal, TrimTarget};
-pub use solidcraft_smlib::hold_a_kernel;
-pub use solidcraft_smlib::start;
-pub use solidcraft_smlib::stop::Stop;
+pub use orbe_kernel_api as api;
+pub use orbe_kernel_api::{CadirBodies, CadirFailure, CadirRead, CadirRefused, CadirWritten};
+pub use orbe_kernel_api::{GussetFailure, MemberRefusal, PathFailure, PathRefusal, TrimRefusal, TrimTarget};
+pub use orbe_smlib::hold_a_kernel;
+pub use orbe_smlib::start;
+pub use orbe_smlib::stop::Stop;
 /// The cancel token over this thread's work ([`Stop::within`]), for work outside the kernel that
 /// stops with it (a sketch solve).
-pub use solidcraft_smlib::stop::token as stop_token;
-pub use solidcraft_smlib::trace as smlib_trace;
+pub use orbe_smlib::stop::token as stop_token;
+pub use orbe_smlib::trace as smlib_trace;
 pub use splitface::SplitTool;
 pub use splitface::face_split_if_on_face;
 pub use splitface::has_cap_at;
@@ -545,7 +545,7 @@ pub use step_in::StepNode;
 pub use step_in::StepReading;
 /// The memory a STEP file may need, checked before it is opened to warn about it (#15588).
 pub use step_in::p21::check_memory as step_check_memory;
-/// The largest STEP text the importer parses; `solidcraft_io::limits` keeps it at the limit in force (#13329).
+/// The largest STEP text the importer parses; `orbe_io::limits` keeps it at the limit in force (#13329).
 pub use step_in::p21::max_bytes as step_max_bytes;
 pub use step_in::p21::memory_to_spare as step_memory_to_spare;
 pub use step_in::p21::set_max_bytes as set_step_max_bytes;
@@ -687,24 +687,24 @@ pub enum KernelError {
 
 pub type Result<T> = std::result::Result<T, KernelError>;
 
-/// Most guide rails a loft takes. solidcore states the same limit (`solidcore::sweep::loft_rails`);
-/// the kernel does not depend on solidcore, so the number is repeated here.
+/// Most guide rails a loft takes. orbecore states the same limit (`orbecore::sweep::loft_rails`);
+/// the kernel does not depend on orbecore, so the number is repeated here.
 pub const MAX_LOFT_RAILS: usize = 16;
 
 /// The mesher's error as the kernel's: the same words.
-impl From<solidcore_tess::TessError> for KernelError {
-    fn from(e: solidcore_tess::TessError) -> KernelError {
+impl From<orbecore_tess::TessError> for KernelError {
+    fn from(e: orbecore_tess::TessError) -> KernelError {
         match e {
-            solidcore_tess::TessError::Invalid(m) => KernelError::Invalid(m),
-            solidcore_tess::TessError::Failed(m) => KernelError::Failed(m),
-            solidcore_tess::TessError::Internal(m) => KernelError::Internal(m),
-            e @ solidcore_tess::TessError::TooManyVertices { .. } => KernelError::TooLarge(e.to_string()),
+            orbecore_tess::TessError::Invalid(m) => KernelError::Invalid(m),
+            orbecore_tess::TessError::Failed(m) => KernelError::Failed(m),
+            orbecore_tess::TessError::Internal(m) => KernelError::Internal(m),
+            e @ orbecore_tess::TessError::TooManyVertices { .. } => KernelError::TooLarge(e.to_string()),
         }
     }
 }
 
-/// Why a kernel step failed: a message, or an error of the solidcore wrapper, which may be a
-/// panic the wrapper caught ([`solidcraft_smlib::Error::Internal`]).
+/// Why a kernel step failed: a message, or an error of the orbecore wrapper, which may be a
+/// panic the wrapper caught ([`orbe_smlib::Error::Internal`]).
 pub(crate) trait Cause: std::fmt::Display {
     /// The panic's message, when the cause is one.
     fn panic(&self) -> Option<&str> {
@@ -712,10 +712,10 @@ pub(crate) trait Cause: std::fmt::Display {
     }
 }
 
-impl Cause for solidcraft_smlib::Error {
+impl Cause for orbe_smlib::Error {
     fn panic(&self) -> Option<&str> {
         match self {
-            solidcraft_smlib::Error::Internal(m) => Some(m),
+            orbe_smlib::Error::Internal(m) => Some(m),
             _ => None,
         }
     }
@@ -723,11 +723,11 @@ impl Cause for solidcraft_smlib::Error {
 
 impl Cause for str {}
 impl Cause for String {}
-impl Cause for solidcraft_smlib::CheckReport {}
-impl Cause for solidcraft_smlib::export::ExportError {}
-impl Cause for solidcore_record::brep::history::Failed {}
-impl Cause for solidcore_ops::pcurve::Error {}
-impl Cause for solidcraft_geom::brep::eval::Error {}
+impl Cause for orbe_smlib::CheckReport {}
+impl Cause for orbe_smlib::export::ExportError {}
+impl Cause for orbecore_record::brep::history::Failed {}
+impl Cause for orbecore_ops::pcurve::Error {}
+impl Cause for orbe_geom::brep::eval::Error {}
 impl<T: Cause + ?Sized> Cause for &T {
     fn panic(&self) -> Option<&str> {
         (**self).panic()
@@ -735,7 +735,7 @@ impl<T: Cause + ?Sized> Cause for &T {
 }
 
 impl KernelError {
-    /// A kernel step's failure, `context` before its cause: a panic the solidcore wrapper caught
+    /// A kernel step's failure, `context` before its cause: a panic the orbecore wrapper caught
     /// (its kernel replaced by a fresh one) stays an internal error ([`KernelError::Internal`]),
     /// so the engine reports it as one; any other cause is the operation's failure.
     pub(crate) fn smlib(context: impl std::fmt::Display, e: impl Cause) -> KernelError {
@@ -748,7 +748,7 @@ impl KernelError {
 
 /// The native kernel call running right now (SMLib), for crash reports.
 pub fn native_call_in_flight() -> Option<String> {
-    solidcraft_smlib::current_call()
+    orbe_smlib::current_call()
 }
 
 thread_local! {
@@ -758,13 +758,13 @@ thread_local! {
 /// Is this thread inside [`guard`], an SMLib call or the mesher's own guard? (A panic now will be
 /// caught and turned into an error; the engine's crash reports mark it recovered.)
 pub fn guarded() -> bool {
-    GUARDED.with(std::cell::Cell::get) > 0 || solidcraft_smlib::in_call() || solidcore_tess::guarded()
+    GUARDED.with(std::cell::Cell::get) > 0 || orbe_smlib::in_call() || orbecore_tess::guarded()
 }
 
-/// A panic inside a solidcore call, caught there and reported as the kernel's internal error
+/// A panic inside a orbecore call, caught there and reported as the kernel's internal error
 /// ([`KernelError::Internal`]): the crash-report check (`diagnostics.crash_test`'s kernel mode).
 pub fn crash_test() -> Result<()> {
-    solidcraft_smlib::crash_test().map_err(|e| KernelError::smlib("crash test", e))
+    orbe_smlib::crash_test().map_err(|e| KernelError::smlib("crash test", e))
 }
 
 /// Is this thread a Rayon pool thread?
@@ -823,7 +823,7 @@ fn catch_worker_panic(message: &str) -> Result<std::thread::Result<()>> {
         let message = message.to_string();
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(1)
-            .thread_name(|i| format!("solidcraft-kernel-{i}"))
+            .thread_name(|i| format!("orbe-kernel-{i}"))
             .build()
             .map_err(|e| KernelError::Failed(format!("cannot start worker: {e}")))?;
         let (tx, rx) = std::sync::mpsc::channel();

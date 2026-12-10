@@ -1,7 +1,7 @@
 {
  "sources": [
-  "tangency-labs/solidcraft#556",
-  "tangency-labs/solidcraft#646"
+  "tangency-labs/orbe#556",
+  "tangency-labs/orbe#646"
  ],
  "what": "an R0.5 round on a single straight bottom edge of a box whose end runs out against a cylindrical boss wall",
  "source": "analytic",

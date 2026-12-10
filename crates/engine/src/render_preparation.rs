@@ -5,7 +5,7 @@ pub(crate) mod batch_payload;
 
 use crate::{Result, Session, cmd::PreparedCapture};
 use serde_json::Value;
-use solidcraft_render::job::CancelToken;
+use orbe_render::job::CancelToken;
 use std::{collections::BTreeMap, sync::Arc};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,7 +49,7 @@ fn prepare_with_metadata(
     kind: Kind,
     params: Value,
     cancel: CancelToken,
-    retained: Option<&solidcraft_render::job::RetainedMetadata>,
+    retained: Option<&orbe_render::job::RetainedMetadata>,
 ) -> Result<Prepared> {
     cancel.check().map_err(crate::render_jobs::job_error)?;
     let params = if params.is_null() { Value::Object(Default::default()) } else { params };
@@ -80,15 +80,15 @@ fn validate_command_id(session: &Session, id: &str, params: &Value) -> Result<()
     session.check_command(spec, params)
 }
 
-fn submission(capture: &PreparedCapture) -> Result<&solidcraft_render::job::PreparedSubmission> {
+fn submission(capture: &PreparedCapture) -> Result<&orbe_render::job::PreparedSubmission> {
     capture.submission.as_ref().ok_or_else(|| crate::EngineError::Other("prepared render was already consumed".into()))
 }
 
-fn same_moves(a: &BTreeMap<u64, solidcraft_doc::Mat>, b: &BTreeMap<u64, solidcraft_doc::Mat>) -> bool {
+fn same_moves(a: &BTreeMap<u64, orbe_doc::Mat>, b: &BTreeMap<u64, orbe_doc::Mat>) -> bool {
     a.len() == b.len()
         && a.iter().zip(b).all(|((ka, a), (kb, b))| ka == kb && a.iter().flatten().zip(b.iter().flatten()).all(|(a, b)| a.to_bits() == b.to_bits()))
 }
-fn camera_bits(camera: Option<solidcraft_viewport::Camera>) -> Option<(solidcraft_viewport::UpAxis, [u64; 8])> {
+fn camera_bits(camera: Option<orbe_viewport::Camera>) -> Option<(orbe_viewport::UpAxis, [u64; 8])> {
     camera.map(|camera| {
         (
             camera.up,

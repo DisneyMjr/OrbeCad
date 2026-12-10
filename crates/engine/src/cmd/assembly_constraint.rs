@@ -6,7 +6,7 @@
 //! others: several constraints between one pair add up, and b keeps every motion they leave free.
 
 use serde_json::{Map, Value, json};
-use solidcraft_doc::joints::{Constraint, Fit, Joint, JointKind, JointOrigin, RefShape};
+use orbe_doc::joints::{Constraint, Fit, Joint, JointKind, JointOrigin, RefShape};
 
 use super::{CommandSpec, add_joint, joint_id, new_joint, origin_param, value};
 use crate::params::{bad, bool_, str_};

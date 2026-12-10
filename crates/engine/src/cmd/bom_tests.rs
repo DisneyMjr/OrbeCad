@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use solidcraft_doc::bom::{self, Bom, Group, Mass, Request, Tree, Unknown, View};
+use orbe_doc::bom::{self, Bom, Group, Mass, Request, Tree, Unknown, View};
 
 use crate::Session;
 
@@ -12,7 +12,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 
 /// A folder of its own for one test's files.
 fn scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("solidcraft-bom-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-bom-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -107,7 +107,7 @@ fn part_properties_survive_save_and_open_and_undo_in_one_step() {
     let r = run(&mut s, "component.metadata.set", json!({"component": "Pin", "revision": "C"}));
     assert_eq!(r["changed"], json!([]));
     assert_eq!(s.undo.len(), undo + 1);
-    for (file, format) in [("bom.json", "json"), ("bom.solidcraft", "container")] {
+    for (file, format) in [("bom.json", "json"), ("bom.orbe", "container")] {
         let path = dir.join(file);
         run(&mut s, "file.save_as", json!({"path": path, "format": format}));
         let mut back = Session::default();
@@ -126,7 +126,7 @@ fn part_properties_survive_save_and_open_and_undo_in_one_step() {
 #[test]
 fn inserted_design_carries_its_part_properties_into_the_bom() {
     let dir = scratch("insert-design");
-    let source = dir.join("plate.solidcraft");
+    let source = dir.join("plate.orbe");
     let metadata = json!({
         "part_number": "PL-6624", "description": "Mounting plate", "revision": "B",
         "material": "CRS, 16 ga", "finish": "Zinc plate, clear",
@@ -159,7 +159,7 @@ fn inserted_design_carries_its_part_properties_into_the_bom() {
         run(&mut s, "edit.redo", json!({}));
         assert_eq!(run(&mut s, "component.metadata", json!({"component": component}))["metadata"], metadata);
 
-        for (file, format) in [("assembly.json", "json"), ("assembly.solidcraft", "container")] {
+        for (file, format) in [("assembly.json", "json"), ("assembly.orbe", "container")] {
             let path = dir.join(file);
             run(&mut s, "file.save_as", json!({"path": path, "format": format}));
             let mut back = Session::default();
@@ -230,14 +230,14 @@ fn a_finish_is_a_part_property_every_list_and_file_shows() {
     let text = std::fs::read_to_string(&csv).unwrap();
     let column: Vec<&str> = text.lines().map(|l| l.rsplit("\",\"").next().unwrap_or("")).collect();
     assert_eq!(column, ["finish\"", "Powder coat, RAL 9005, matt\"", "zinc\""], "the last column: {text}");
-    let path = dir.join("part.solidcraft");
+    let path = dir.join("part.orbe");
     run(&mut s, "file.save_as", json!({"path": path, "format": "container"}));
     let mut back = Session::default();
     run(&mut back, "doc.open", json!({"path": path}));
     assert_eq!(finishes(&run(&mut back, "assembly.bom", json!({}))), finishes(&flat));
     run(&mut s, "component.metadata.set", json!({"component": "Plate", "finish": null}));
     assert_eq!(finishes(&run(&mut s, "assembly.bom", json!({})))[0], json!(""), "cleared");
-    for hostile in [json!("a\u{7}b"), json!("x".repeat(solidcraft_doc::metadata::MAX_TEXT_BYTES + 1)), json!(5), json!({"a": 1}), json!(["x"])] {
+    for hostile in [json!("a\u{7}b"), json!("x".repeat(orbe_doc::metadata::MAX_TEXT_BYTES + 1)), json!(5), json!({"a": 1}), json!(["x"])] {
         let before = s.doc.components.clone();
         assert!(s.execute("component.metadata.set", &json!({"component": "Plate", "finish": hostile})).is_err(), "{hostile}");
         assert_eq!(s.doc.components, before);
@@ -373,7 +373,7 @@ fn a_components_refusals_speak_of_part_properties() {
     let bogus = refusal(&mut s, json!({"component": "Pin", "values": {"bogus": "x"}}));
     assert!(
         bogus.ends_with(
-            "`bogus` is not a part property: SolidCraft's are project, part_number, revision, author, organization, description, \
+            "`bogus` is not a part property: OrbeCad's are project, part_number, revision, author, organization, description, \
              material, finish, license, bom_type, bom_quantity, virtual; another tool's data goes under a reverse-DNS key such as \
              `com.example.tool`"
         ),
@@ -426,7 +426,7 @@ fn every_key_a_component_took_before_is_still_taken() {
 fn a_component_refused_past_its_limits_says_part_properties() {
     let mut s = assembly();
     // The pin holds a part number and a description: room for this many more keys.
-    let room = solidcraft_doc::metadata::MAX_KEYS - 2;
+    let room = orbe_doc::metadata::MAX_KEYS - 2;
     let values: serde_json::Map<String, Value> = (0..room).map(|i| (format!("org.k{i}"), json!({}))).collect();
     run(&mut s, "component.metadata.set", json!({"component": "Pin", "values": values}));
     let over = s.execute("component.metadata.set", &json!({"component": "Pin", "values": {"org.one_more": {}}})).unwrap_err().to_string();
@@ -780,7 +780,7 @@ fn a_bom_type_is_one_undo_step_survives_save_and_open_and_evaluates_nothing() {
     assert_eq!(r["changed"], json!(["bom_type"]));
     assert_eq!(s.undo.len(), undo + 1);
     assert_eq!(s.evaluations, 0, "a part property changes no geometry");
-    for (file, format) in [("machine.json", "json"), ("machine.solidcraft", "container")] {
+    for (file, format) in [("machine.json", "json"), ("machine.orbe", "container")] {
         let path = dir.join(file);
         run(&mut s, "file.save_as", json!({"path": path, "format": format}));
         let mut back = Session::default();
@@ -844,7 +844,7 @@ fn set_occurrence(s: &mut Session, occurrence: &str, bom_type: Value) -> Value {
     run(s, "occurrence.bom_type", json!({"occurrence": occurrence, "bom_type": bom_type}))
 }
 
-fn occurrence_type(s: &Session, name: &str) -> Option<solidcraft_doc::BomType> {
+fn occurrence_type(s: &Session, name: &str) -> Option<orbe_doc::BomType> {
     s.doc.occurrences.iter().find(|o| o.name == name).and_then(|o| o.bom_type)
 }
 
@@ -911,12 +911,12 @@ fn an_occurrence_type_is_one_undo_step_is_saved_and_evaluates_nothing() {
     assert_eq!(s.evaluations, 0, "a bill of materials type changes no geometry");
     let list = run(&mut s, "component.list", json!({"compact": true}));
     assert!(list.to_string().contains(r#""bom_type":"purchased""#), "{list}");
-    for (file, format) in [("machine.json", "json"), ("machine.solidcraft", "container")] {
+    for (file, format) in [("machine.json", "json"), ("machine.orbe", "container")] {
         let path = dir.join(file);
         run(&mut s, "file.save_as", json!({"path": path, "format": format}));
         let mut back = Session::default();
         run(&mut back, "doc.open", json!({"path": path}));
-        assert_eq!(occurrence_type(&back, "Gearbox:1"), Some(solidcraft_doc::BomType::Purchased), "{format}");
+        assert_eq!(occurrence_type(&back, "Gearbox:1"), Some(orbe_doc::BomType::Purchased), "{format}");
         assert_eq!(typed(&run(&mut back, "assembly.bom", json!({}))), typed(&run(&mut s, "assembly.bom", json!({}))), "{format}");
     }
     // In the file: on that occurrence only. The change is part of design format 59 (folded for
@@ -925,7 +925,7 @@ fn an_occurrence_type_is_one_undo_step_is_saved_and_evaluates_nothing() {
     let occurrences = saved["occurrences"].as_array().unwrap();
     let with_type: Vec<&str> = occurrences.iter().filter(|o| o.get("bom_type").is_some()).map(|o| o["name"].as_str().unwrap()).collect();
     assert_eq!(with_type, ["Gearbox:1"]);
-    let format = saved["format"].as_str().and_then(solidcraft_doc::format::version_of);
+    let format = saved["format"].as_str().and_then(orbe_doc::format::version_of);
     assert!(format.is_some_and(|n| n >= 59), "{}", saved["format"]);
     assert!(!saved["format_pending"].as_array().is_some_and(|names| names.contains(&json!("occurrence-bom-type"))), "{}", saved["format_pending"]);
     // A damaged word is refused as the design opens, never read as another type.
@@ -940,7 +940,7 @@ fn an_occurrence_type_is_one_undo_step_is_saved_and_evaluates_nothing() {
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(occurrence_type(&s, "Gearbox:1"), None);
     run(&mut s, "edit.redo", json!({}));
-    assert_eq!(occurrence_type(&s, "Gearbox:1"), Some(solidcraft_doc::BomType::Purchased));
+    assert_eq!(occurrence_type(&s, "Gearbox:1"), Some(orbe_doc::BomType::Purchased));
     assert_eq!(s.evaluations, 0, "nor do undo and redo");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -978,9 +978,9 @@ fn paste_new_keeps_occurrence_types_and_paste_instance_counts_as_the_component()
     // An independent copy keeps its source occurrence's type, and the types inside it.
     let before: std::collections::HashSet<u64> = s.doc.occurrences.iter().map(|o| o.id).collect();
     run(&mut s, "component.paste_new", json!({"component": "Gearbox", "occurrence": "Gearbox:1", "translate": [0, -100, 0]}));
-    let mut added: Vec<Option<solidcraft_doc::BomType>> = s.doc.occurrences.iter().filter(|o| !before.contains(&o.id)).map(|o| o.bom_type).collect();
+    let mut added: Vec<Option<orbe_doc::BomType>> = s.doc.occurrences.iter().filter(|o| !before.contains(&o.id)).map(|o| o.bom_type).collect();
     added.sort();
-    use solidcraft_doc::BomType::{Purchased, Reference};
+    use orbe_doc::BomType::{Purchased, Reference};
     assert_eq!(added, [None, Some(Reference), Some(Purchased)], "the shaft, the bearing and the gearbox copied");
 }
 
@@ -1017,7 +1017,7 @@ fn hostile_occurrence_types_are_refused_without_a_change() {
     // The exact placement, when given, is accepted.
     let id = s.doc.occurrences.iter().find(|o| o.name == "Gearbox:1").unwrap().id;
     run(&mut s, "occurrence.bom_type", json!({"occurrence": id, "path": [id], "bom_type": "inseparable"}));
-    assert_eq!(occurrence_type(&s, "Gearbox:1"), Some(solidcraft_doc::BomType::Inseparable));
+    assert_eq!(occurrence_type(&s, "Gearbox:1"), Some(orbe_doc::BomType::Inseparable));
 }
 
 /// A frame (no bodies of its own) holding two steel blocks, 100 x 50 x 10 (50,000 mm³ at
@@ -1252,7 +1252,7 @@ fn a_static_material_is_what_every_list_says_until_it_is_cleared() {
     let column: Vec<&str> = csv.lines().skip(1).filter_map(|l| l.split("\",\"").nth(6)).collect();
     assert_eq!(column, ["Welded frame", "S355 flat bar", "Aluminum; Steel", "Aluminum; Steel", "", "Default"], "{csv}");
     // Saved with the component and read back.
-    let path = dir.join("frame.solidcraft");
+    let path = dir.join("frame.orbe");
     run(&mut s, "file.save_as", json!({"path": path, "format": "container"}));
     let mut back = Session::default();
     run(&mut back, "doc.open", json!({"path": path}));
@@ -1267,7 +1267,7 @@ fn a_static_material_is_what_every_list_says_until_it_is_cleared() {
     assert_eq!(bom(&mut s, json!({"levels": "top"}))[0], worked_out("Frame", "", None));
     assert_eq!(bom(&mut s, json!({}))[0], worked_out("Block", "Steel", None));
     // A static material of the longest text a property takes.
-    let longest = "m".repeat(solidcraft_doc::metadata::MAX_TEXT_BYTES);
+    let longest = "m".repeat(orbe_doc::metadata::MAX_TEXT_BYTES);
     run(&mut s, "component.metadata.set", json!({"component": "Spacer", "material": longest}));
     assert_eq!(bom(&mut s, json!({}))[3], typed_in("Spacer", &longest, None));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1357,7 +1357,7 @@ fn hostile_static_materials_are_refused_without_a_change() {
     let undo = s.undo.len();
     let control = format!("Steel{}", char::from(7));
     for p in [
-        json!({"component": "Block", "material": "x".repeat(solidcraft_doc::metadata::MAX_TEXT_BYTES + 1)}),
+        json!({"component": "Block", "material": "x".repeat(orbe_doc::metadata::MAX_TEXT_BYTES + 1)}),
         json!({"component": "Block", "material": 7.85}),
         json!({"component": "Block", "material": {"name": "Steel"}}),
         json!({"component": "Block", "material": ["Steel"]}),
@@ -1369,7 +1369,7 @@ fn hostile_static_materials_are_refused_without_a_change() {
         assert!(s.execute("component.metadata.set", &p).is_err(), "{p}");
     }
     // A design that is one part holds its own material (#20114), with the same checks.
-    for hostile in [json!("a\u{7}b"), json!(7.85), json!({"name": "Steel"}), json!("x".repeat(solidcraft_doc::metadata::MAX_TEXT_BYTES + 1))] {
+    for hostile in [json!("a\u{7}b"), json!(7.85), json!({"name": "Steel"}), json!("x".repeat(orbe_doc::metadata::MAX_TEXT_BYTES + 1))] {
         assert!(s.execute("document.metadata.set", &json!({"key": "material", "value": hostile})).is_err(), "{hostile}");
     }
     assert_eq!(s.undo.len(), undo, "nothing changed");
@@ -1532,7 +1532,7 @@ fn a_row_names_the_material_its_mass_is_worked_out_with() {
     assert_eq!(row(&mut s, "Spacer"), Some(weight("Spacer", "Walnut", Some(0.65))));
     s.doc_mut().materials.insert("Spacer".into(), "Unobtainium".into());
     assert_eq!(row(&mut s, "Spacer"), Some(weight("Spacer", "Default", Some(1.29))), "a material the design doesn't have");
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial { name: "Broken".into(), density: -3.0, appearance: None, physical_card: None });
+    s.doc_mut().user_materials.push(orbe_doc::UserMaterial { name: "Broken".into(), density: -3.0, appearance: None, physical_card: None });
     s.doc_mut().materials.insert("Spacer".into(), "Broken".into());
     assert_eq!(row(&mut s, "Spacer"), Some(weight("Spacer", "Default", Some(1.29))), "a design material with an unusable density");
     // The bracket's plate stored as "steel" beside its cube in "Steel": one material, and both
@@ -1761,11 +1761,11 @@ fn a_compact_assembly_of_more_bodies_than_a_count_holds_is_weighed() {
     let mut parent = doc.add_component(Some("Level 1"), 0).unwrap();
     for level in 2..=64 {
         let below = doc.add_component(Some(format!("Level {level}").as_str()), parent).unwrap();
-        doc.add_occurrence(below, parent, solidcraft_doc::IDENTITY).unwrap();
+        doc.add_occurrence(below, parent, orbe_doc::IDENTITY).unwrap();
         parent = below;
     }
     for _ in 0..2 {
-        doc.add_occurrence(block, parent, solidcraft_doc::IDENTITY).unwrap();
+        doc.add_occurrence(block, parent, orbe_doc::IDENTITY).unwrap();
     }
     doc.occurrences.retain(|o| !(o.component == block && o.parent == 0));
     let top = run(&mut s, "assembly.bom", json!({"levels": "top", "mass": true}));
@@ -1862,7 +1862,7 @@ fn all_levels_numbers_and_counts_three_levels_deep() {
     let all = run(&mut s, "assembly.bom", json!({"levels": "all"}));
     assert_eq!(deep(&all), [deep_row("1", "A-1", "normal", 2, 2), deep_row("1.1", "B-1", "normal", 3, 6), deep_row("1.1.1", "C-1", "normal", 2, 12)]);
     assert_eq!(all["total_occurrences"], 20);
-    let dir = std::env::temp_dir().join(format!("solidcraft-bom-all-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-bom-all-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("all.csv");
     run(&mut s, "assembly.bom", json!({"levels": "all", "path": path.to_str().unwrap()}));
@@ -1946,7 +1946,7 @@ fn all_levels_refuses_what_it_cant_list() {
     for _ in 0..17 {
         let parent = s.active_component;
         let component = s.doc_mut().add_component(None, parent).unwrap();
-        s.doc_mut().add_occurrence(component, parent, solidcraft_doc::IDENTITY).unwrap();
+        s.doc_mut().add_occurrence(component, parent, orbe_doc::IDENTITY).unwrap();
         s.active_component = component;
     }
     s.active_component = 0;
@@ -2040,7 +2040,7 @@ fn a_new_rows_item_number_is_saved_in_the_changes_undo_step() {
     run(&mut s, "edit.redo", json!({}));
     assert_eq!(numbers(&run(&mut s, "assembly.bom", json!({}))), numbers(&after));
     // Saved and opened again, in both formats; the CSV lists by item number.
-    for (file, format) in [("numbers.json", "json"), ("numbers.solidcraft", "container")] {
+    for (file, format) in [("numbers.json", "json"), ("numbers.orbe", "container")] {
         let path = dir.join(file);
         run(&mut s, "file.save_as", json!({"path": path, "format": format}));
         let mut back = Session::default();
@@ -2193,7 +2193,7 @@ fn a_virtual_component_survives_save_open_and_undo() {
     let mut s = cabled();
     let cable = run(&mut s, "component.metadata", json!({"component": "Cable"}));
     assert_eq!((&cable["virtual"], &cable["bom_quantity"]), (&json!(true), &json!("2 * span")));
-    for (file, format) in [("cable.json", "json"), ("cable.solidcraft", "container")] {
+    for (file, format) in [("cable.json", "json"), ("cable.orbe", "container")] {
         let path = dir.join(file);
         run(&mut s, "file.save_as", json!({"path": path, "format": format}));
         let mut back = Session::default();

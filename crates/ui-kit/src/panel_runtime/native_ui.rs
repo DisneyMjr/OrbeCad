@@ -1,11 +1,11 @@
-use solidcraft_panel_layout::*;
+use orbe_panel_layout::*;
 
 use super::drag_paint::WindowCard;
 use super::host::{ContentSlot, FramePanelContent, Motion, PanelContext, PanelHost, PanelPresentation};
 use super::runtime::{ContentServices, PanelController, PanelRuntime};
 use super::workspace::{EmptyPanelHost, egui_rect, logical_rect};
 use crate::{self as ui_kit, BackingTooltipExt as _, Container, HostChrome, Surface};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 pub enum WindowAction {
     Activate(InstanceId),
@@ -32,7 +32,7 @@ pub fn paint(
     }
     let outer = logical_rect(ui.max_rect());
     let panel = Container::new(ui.ctx(), Surface::Viewport).central();
-    let frame = Container::new(ui.ctx(), Surface::Panel).edge_frame(solidcraft_theme::Tokens::get().dialog_body);
+    let frame = Container::new(ui.ctx(), Surface::Panel).edge_frame(orbe_theme::Tokens::get().dialog_body);
     let mut action = None;
     Container::show_central(ui, panel, frame, |ui| {
         ui.add_enabled_ui(enabled, |ui| {
@@ -59,7 +59,7 @@ pub fn paint(
                     let size = egui::Vec2::splat(Tokens::get().form_close_size);
                     if section.collapsed {
                         let (id, bounds) = ui.allocate_space(size);
-                        let label = solidcraft_ui_text::tr("ui.panel_host.expand");
+                        let label = orbe_ui_text::tr("ui.panel_host.expand");
                         let response = ui_kit::panel_host_disclosure(ui, id, bounds, label, true, true, environment.motion == Motion::Reduced);
                         if response.clicked() {
                             action = Some(WindowAction::Expand(section.id.clone()));

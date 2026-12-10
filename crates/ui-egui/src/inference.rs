@@ -4,18 +4,18 @@
 //! the centre of a circle or arc). A dashed guide and a label show it; placing the point adds
 //! the matching constraint.
 
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::cell::RefCell;
 
 use egui::Stroke;
 use serde_json::json;
-use solidcore_record::Vec2;
-use solidcraft_engine::sketch::{CurveKind, Sketch};
-use solidcraft_kernel::services::sketch_arc as arcs;
+use orbecore_record::Vec2;
+use orbe_engine::sketch::{CurveKind, Sketch};
+use orbe_kernel::services::sketch_arc as arcs;
 
 use crate::SolveApp;
 use crate::viewport::Proj;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
@@ -89,12 +89,12 @@ pub(crate) fn add_pending(i: Inference) {
 /// rather than being locked to a single point (`Tangent` from off-circle or rim/center `Center`).
 pub(crate) fn direction_line(sk: &Sketch, prev: Vec2, i: &Inference) -> Option<(Vec2, Vec2)> {
     match i.kind {
-        Kind::Parallel | Kind::Perpendicular => solidcraft_engine::sketch::unit_direction(prev, i.at).map(|dir| (prev, dir)),
-        Kind::Extension => solidcraft_engine::sketch::unit_direction(i.guide.0, i.guide.1).map(|dir| (i.guide.0, dir)),
-        Kind::Center if i.arg.is_none() => solidcraft_engine::sketch::unit_direction(prev, i.at).map(|dir| (prev, dir)),
+        Kind::Parallel | Kind::Perpendicular => orbe_engine::sketch::unit_direction(prev, i.at).map(|dir| (prev, dir)),
+        Kind::Extension => orbe_engine::sketch::unit_direction(i.guide.0, i.guide.1).map(|dir| (i.guide.0, dir)),
+        Kind::Center if i.arg.is_none() => orbe_engine::sketch::unit_direction(prev, i.at).map(|dir| (prev, dir)),
         Kind::Tangent => {
-            if solidcraft_engine::sketch::is_on_circle_rim(sk, &i.curve, prev) {
-                solidcraft_engine::sketch::unit_direction(prev, i.at).map(|dir| (prev, dir))
+            if orbe_engine::sketch::is_on_circle_rim(sk, &i.curve, prev) {
+                orbe_engine::sketch::unit_direction(prev, i.at).map(|dir| (prev, dir))
             } else {
                 None
             }
@@ -228,7 +228,7 @@ fn bisector_centre(start: Vec2, end: Vec2, p: Vec2) -> Option<Vec2> {
 /// side of the chord picks which of its two arcs is drawn. `curve` holds the point's id (#20719).
 pub fn arc_centre(sk: &Sketch, start: Vec2, end: Vec2, lp: Vec2, tol: f64) -> Option<Inference> {
     let now = crate::tools::preview_circumcentre(start, lp, end)?;
-    let visible = solidcraft_engine::view::SketchPointVisibility::new(sk);
+    let visible = orbe_engine::view::SketchPointVisibility::new(sk);
     let origin = ("origin".to_string(), Vec2::new(0.0, 0.0));
     let mut best: Option<Inference> = None;
     for (id, p) in sk.points.iter().filter(|p| visible.takes(p)).map(|p| (p.id.clone(), p.pos)).chain(std::iter::once(origin)) {
@@ -347,23 +347,23 @@ pub fn through_center(sk: &Sketch, prev: Vec2, lp: Vec2, tol: f64) -> Option<Inf
     keep(best)
 }
 
-fn from_sketch_line_inference(i: solidcraft_engine::sketch::LineInference) -> Inference {
+fn from_sketch_line_inference(i: orbe_engine::sketch::LineInference) -> Inference {
     let kind = match i.kind {
-        solidcraft_engine::sketch::LineInferenceKind::Parallel => Kind::Parallel,
-        solidcraft_engine::sketch::LineInferenceKind::Perpendicular => Kind::Perpendicular,
-        solidcraft_engine::sketch::LineInferenceKind::Extension => Kind::Extension,
+        orbe_engine::sketch::LineInferenceKind::Parallel => Kind::Parallel,
+        orbe_engine::sketch::LineInferenceKind::Perpendicular => Kind::Perpendicular,
+        orbe_engine::sketch::LineInferenceKind::Extension => Kind::Extension,
     };
     Inference { kind, curve: i.curve, at: i.at, dist: i.dist, guide: i.guide, arg: None }
 }
 
 /// Line directions inferred from existing lines: parallel or perpendicular from `prev`.
 pub fn lines_directions(sk: &Sketch, prev: Vec2, lp: Vec2, tol: f64) -> Option<Inference> {
-    keep(solidcraft_engine::sketch::infer_line_direction(sk, prev, lp, tol).map(from_sketch_line_inference))
+    keep(orbe_engine::sketch::infer_line_direction(sk, prev, lp, tol).map(from_sketch_line_inference))
 }
 
 /// Point locus along the infinite extension of an existing line beyond its ends.
 pub fn extension(sk: &Sketch, prev: Vec2, lp: Vec2, tol: f64) -> Option<Inference> {
-    keep(solidcraft_engine::sketch::infer_line_extension(sk, prev, lp, tol).map(from_sketch_line_inference))
+    keep(orbe_engine::sketch::infer_line_extension(sk, prev, lp, tol).map(from_sketch_line_inference))
 }
 
 /// Directions and places from lines: parallel or perpendicular to a line (from `prev`), or on
@@ -421,7 +421,7 @@ pub fn show(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
     let Some(ss) = app.session.active_sketch.and_then(|s| st.sketch(s)) else { return };
     let to = |p: Vec2| proj.to_screen(ss.plane.to_world(p));
     let tk = Tokens::get();
-    let mut display_budget = solidcraft_engine::render::SamplingBudget::new(32_768, 65_536);
+    let mut display_budget = orbe_engine::render::SamplingBudget::new(32_768, 65_536);
     let mut drawn_curves: Vec<String> = Vec::new();
     for i in items {
         if !drawn_curves.contains(&i.curve)
@@ -463,7 +463,7 @@ pub(crate) struct Meeting {
 #[derive(Default)]
 pub(crate) struct Tracking {
     sketch: Option<u64>,
-    document: std::sync::Weak<solidcraft_engine::doc::Document>,
+    document: std::sync::Weak<orbe_engine::doc::Document>,
     anchor: Option<TrackRef>,
     previous: Option<TrackRef>,
     pub(crate) guide: Option<(Vec2, Vec2)>,
@@ -472,7 +472,7 @@ pub(crate) struct Tracking {
 
 impl Tracking {
     fn reference(sk: &Sketch, index: usize) -> Option<Vec2> {
-        if !solidcraft_engine::view::sketch_curve_visible(sk, index) {
+        if !orbe_engine::view::sketch_curve_visible(sk, index) {
             return None;
         }
         match sk.curves.get(index)?.kind {
@@ -485,11 +485,11 @@ impl Tracking {
     /// The sketch points a guide may start from: shown points other than the origin (the sketch
     /// axes already run through it) that are free or belong to at least one shown curve.
     fn point_references(sk: &Sketch) -> Vec<bool> {
-        let visible = solidcraft_engine::view::SketchPointVisibility::new(sk);
+        let visible = orbe_engine::view::SketchPointVisibility::new(sk);
         let mut used = vec![false; sk.points.len()];
         let mut shown = vec![false; sk.points.len()];
         for (index, curve) in sk.curves.iter().enumerate() {
-            let on = solidcraft_engine::view::sketch_curve_visible(sk, index);
+            let on = orbe_engine::view::sketch_curve_visible(sk, index);
             for p in curve.kind.point_ids() {
                 if let Some(u) = used.get_mut(p) {
                     *u = true;
@@ -546,13 +546,13 @@ impl Tracking {
 
     /// Where the horizontal through one reference meets the vertical through the other, when
     /// that point is within a few pixels of the cursor and is not either reference itself.
-    pub(crate) fn meeting(&self, sk: &Sketch, plane: &solidcore_record::Plane, proj: &Proj, cursor: egui::Pos2) -> Option<Vec2> {
+    pub(crate) fn meeting(&self, sk: &Sketch, plane: &orbecore_record::Plane, proj: &Proj, cursor: egui::Pos2) -> Option<Vec2> {
         self.meeting_of(sk, plane, proj, cursor).map(|m| m.at)
     }
 
     /// [`Self::meeting`] with the references it comes from: the one it is plumb with (same x)
     /// and the one it is level with (same y), each as the point a constraint can name (#20859).
-    pub(crate) fn meeting_of(&self, sk: &Sketch, plane: &solidcore_record::Plane, proj: &Proj, cursor: egui::Pos2) -> Option<Meeting> {
+    pub(crate) fn meeting_of(&self, sk: &Sketch, plane: &orbecore_record::Plane, proj: &Proj, cursor: egui::Pos2) -> Option<Meeting> {
         let ra = self.anchor.as_ref()?;
         let rb = self.previous.as_ref()?;
         let a = Self::point_of(sk, ra)?;
@@ -609,7 +609,7 @@ impl Tracking {
     /// Follow the cursor: remember the reference under it and lay out the guides. With
     /// `points`, sketch points are references too (a drawing tool waits for a point);
     /// without, remembered points are let go.
-    fn update(&mut self, sk: &Sketch, plane: &solidcore_record::Plane, proj: &Proj, cursor: egui::Pos2, points: bool) {
+    fn update(&mut self, sk: &Sketch, plane: &orbecore_record::Plane, proj: &Proj, cursor: egui::Pos2, points: bool) {
         self.guide = None;
         self.remembered_guide = None;
         if !points {
@@ -742,7 +742,7 @@ mod tests {
 
     #[test]
     fn tracking_has_pixel_tolerance_and_only_spans_reference_to_cursor() {
-        use solidcore_record::Plane;
+        use orbecore_record::Plane;
         let mut app = SolveApp::new(Default::default(), Default::default());
         app.cam.yaw = 0.0;
         app.cam.pitch = std::f64::consts::FRAC_PI_2;
@@ -780,7 +780,7 @@ mod tests {
 
     #[test]
     fn end_points_corners_and_free_points_start_guides_only_while_drawing() {
-        use solidcore_record::Plane;
+        use orbecore_record::Plane;
         let mut app = SolveApp::new(Default::default(), Default::default());
         app.cam.yaw = 0.0;
         app.cam.pitch = std::f64::consts::FRAC_PI_2;
@@ -836,7 +836,7 @@ mod tests {
 
     #[test]
     fn two_recent_references_meet_and_a_third_drops_the_oldest() {
-        use solidcore_record::Plane;
+        use orbecore_record::Plane;
         let mut app = SolveApp::new(Default::default(), Default::default());
         app.cam.yaw = 0.0;
         app.cam.pitch = std::f64::consts::FRAC_PI_2;
@@ -969,7 +969,7 @@ mod tests {
         assert!(a.dist(Vec2::new(k, k)) < 1e-6, "{a:?}");
         assert!(((b - a).x + (b - a).y).abs() < 1e-6 && b.x > a.x + 10.0, "along the tangent: {a:?} {b:?}");
         assert!(
-            sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Tangent { a: x, b: y } if (x, y) == (arc, line) || (x, y) == (line, arc))),
+            sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Tangent { a: x, b: y } if (x, y) == (arc, line) || (x, y) == (line, arc))),
             "{:?}",
             sk.constraints
         );
@@ -1081,7 +1081,7 @@ mod tests {
             show(&app, &painter, &proj);
         });
         clear();
-        let tk = solidcraft_theme::Tokens::view();
+        let tk = orbe_theme::Tokens::view();
         let expected_stroke = Stroke::new(3.5, tk.sel_edge);
         let mut has_target_curve = false;
         let mut has_center_fill = false;
@@ -1129,7 +1129,7 @@ mod tests {
         let sid = app.session.active_sketch.unwrap();
         let st = crate::open_meshing::session_world(&app.session);
         let sk = &st.sketch(sid).unwrap().sketch;
-        let has_coincident_to_center = sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Coincident { .. }));
+        let has_coincident_to_center = sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Coincident { .. }));
         assert!(has_coincident_to_center, "expected center coincident constraint when endpoint placed via mid:l1");
         drop(st);
 

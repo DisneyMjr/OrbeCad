@@ -1,28 +1,28 @@
-//! solidcore's placement maths ([`Affine`]): each the solidcore-ops call this crate's callers
+//! orbecore's placement maths ([`Affine`]): each the orbecore-ops call this crate's callers
 //! made before the interface existed, its refusal's words kept whole.
 
-use solidcore_ops::{affine as ops, prism};
-use solidcore_record::{Loop2, Seg2, Vec2};
-use solidcraft_kernel_api::{Affine, AffineRefused, AxisRefusal, Matrix, OffsetQuad};
+use orbecore_ops::{affine as ops, prism};
+use orbecore_record::{Loop2, Seg2, Vec2};
+use orbe_kernel_api::{Affine, AffineRefused, AxisRefusal, Matrix, OffsetQuad};
 
-use super::Solidcore;
+use super::Orbecore;
 
-/// solidcore's refusal, in its words.
-fn refused(e: solidcore_ops::Error) -> AffineRefused {
+/// orbecore's refusal, in its words.
+fn refused(e: orbecore_ops::Error) -> AffineRefused {
     AffineRefused(e.to_string())
 }
 
-/// solidcore's refusal of an axis query, by the reason it states. Those queries refuse only with
+/// orbecore's refusal of an axis query, by the reason it states. Those queries refuse only with
 /// these three reasons; any other refusal is the numbers' (not finite).
-fn axis_refused(e: solidcore_ops::Error) -> AxisRefusal {
+fn axis_refused(e: orbecore_ops::Error) -> AxisRefusal {
     match e {
-        solidcore_ops::Error::Refused { reason: ops::REFUSED_ZERO_AXIS, .. } => AxisRefusal::ZeroAxis,
-        solidcore_ops::Error::Refused { reason: ops::REFUSED_FLAT_MAP, .. } => AxisRefusal::FlatMap,
+        orbecore_ops::Error::Refused { reason: ops::REFUSED_ZERO_AXIS, .. } => AxisRefusal::ZeroAxis,
+        orbecore_ops::Error::Refused { reason: ops::REFUSED_FLAT_MAP, .. } => AxisRefusal::FlatMap,
         _ => AxisRefusal::NotFinite,
     }
 }
 
-impl Affine for Solidcore {
+impl Affine for Orbecore {
     fn rotation(&self, point: [f64; 3], axis: [f64; 3], angle: f64) -> Result<Matrix, AffineRefused> {
         ops::rotation(point, axis, angle).map_err(refused)
     }

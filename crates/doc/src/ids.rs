@@ -10,7 +10,7 @@
 //!   seed, for tests and replays, and still a new one in a file that seed made;
 //!   [`IdSource::from_entropy`] is what a session uses.
 //! - In a file an id is 13 characters of Crockford's base32, lowercase: [`encode`] writes it and
-//!   [`decode`] reads only that spelling ([`solidcraft_geom::ids`], where data the geometry crate
+//!   [`decode`] reads only that spelling ([`orbe_geom::ids`], where data the geometry crate
 //!   defines can use it too). A field holding an id says `#[serde(with = "crate::ids")]`.
 
 use std::collections::BTreeSet;
@@ -19,7 +19,7 @@ use std::hash::BuildHasher;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub use solidcraft_geom::ids::{ID_CHARS, decode, deserialize, encode, serialize};
+pub use orbe_geom::ids::{ID_CHARS, decode, deserialize, encode, serialize};
 
 use crate::{DocError, Result};
 

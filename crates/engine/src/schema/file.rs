@@ -11,8 +11,8 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
-use solidcraft_doc::point_cloud::{MAX_POINTS, UNITS};
-use solidcraft_io::Format;
+use orbe_doc::point_cloud::{MAX_POINTS, UNITS};
+use orbe_io::Format;
 
 use super::check::whole;
 use super::types::{StringList, not_blank_pattern};
@@ -44,8 +44,8 @@ pub enum ObjectsParam {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum ExportWriter {
-    /// SolidCraft's own STEP and IGES writers (the default).
-    Solidcraft,
+    /// OrbeCad's own STEP and IGES writers (the default).
+    Orbecad,
     /// cadmpeg's, from the design written into its neutral model.
     Cadmpeg,
 }
@@ -76,17 +76,17 @@ pub(crate) fn usd_purpose(value: Option<&Value>, format: Format) -> Result<Optio
     Ok(Some(purpose))
 }
 
-/// `writer` as `file.export` reads it for `format`: `None` when left out (SolidCraft's own writer);
+/// `writer` as `file.export` reads it for `format`: `None` when left out (OrbeCad's own writer);
 /// refused for a format other than STEP and IGES, and for any other word.
 pub(crate) fn export_writer(value: Option<&Value>, format: Format) -> Result<Option<ExportWriter>, String> {
     let writer = match value {
         None | Some(Value::Null) => return Ok(None),
         Some(Value::String(w)) => match w.trim().to_ascii_lowercase().as_str() {
-            "solidcraft" => ExportWriter::Solidcraft,
+            "orbe" => ExportWriter::Orbecad,
             "cadmpeg" => ExportWriter::Cadmpeg,
-            _ => return Err(format!("`writer` must be solidcraft or cadmpeg, not {w}")),
+            _ => return Err(format!("`writer` must be orbe or cadmpeg, not {w}")),
         },
-        Some(v) => return Err(format!("`writer` must be solidcraft or cadmpeg, not {v}")),
+        Some(v) => return Err(format!("`writer` must be orbe or cadmpeg, not {v}")),
     };
     if !matches!(format, Format::Step | Format::Iges) {
         return Err(format!("`writer` is for STEP and IGES only: {format:?} has one writer"));
@@ -298,10 +298,10 @@ pub struct ExportParams {
     /// The format: stl, stla, obj, step, 3mf, 3mf-tagged, glb, usd, 3dm, urdf, mjcf, sdf or json,
     /// or a file name whose extension names it (a `.xml` path alone is not MJCF), or an installed
     /// exporter plugin as `plugin_id.entry` (`plugin.list`'s `exporters`). Default: from the path's
-    /// extension; an extension SolidCraft does not write goes to the exporter plugin that claims it.
+    /// extension; an extension OrbeCad does not write goes to the exporter plugin that claims it.
     #[serde(default)]
     pub format: Option<String>,
-    /// An exporter plugin's options, as its slot declares them. Refused for SolidCraft's own
+    /// An exporter plugin's options, as its slot declares them. Refused for OrbeCad's own
     /// formats. Default: the slot's defaults.
     #[serde(default)]
     pub options: Option<serde_json::Map<String, Value>>,
@@ -349,7 +349,7 @@ pub struct ExportParams {
     /// GLB only: true writes each component occurrence as a node named after it, holding its
     /// part's bodies in the part's frame, so a viewer can move each part on its own; false writes
     /// every body directly under the root in world coordinates, named as the model names it (as
-    /// SolidCraft 0.40 did). Default: true. Not read for the other formats.
+    /// OrbeCad 0.40 did). Default: true. Not read for the other formats.
     #[serde(default)]
     pub hierarchy: Option<bool>,
     /// ASCII STL (`stla`) only: `face` writes one named solid for each B-rep face, as
@@ -374,7 +374,7 @@ pub struct ExportParams {
     /// Default: none, each body written with its look.
     #[serde(default)]
     pub render_setup: Option<String>,
-    /// STEP and IGES only: which program writes the file. Default: solidcraft, SolidCraft's own
+    /// STEP and IGES only: which program writes the file. Default: orbe, OrbeCad's own
     /// writers; cadmpeg writes it from the design through cadmpeg's neutral model (STEP AP242 with
     /// the components, IGES 5.3 with each body where the design shows it), with warnings for what
     /// it leaves out. Refused for the other formats.
@@ -423,12 +423,12 @@ fn flag<E: serde::de::Error>(m: &Map<String, Value>, key: &str) -> Result<Option
 fn quality<E: serde::de::Error>(m: &Map<String, Value>) -> Result<Option<MeshQualityParam>, E> {
     Ok(match m.get("quality") {
         None | Some(Value::Null) => None,
-        Some(v) => Some(match v.as_str().and_then(solidcraft_io::MeshQuality::from_name) {
-            Some(solidcraft_io::MeshQuality::Standard) => MeshQualityParam::Standard,
-            Some(solidcraft_io::MeshQuality::Fine) => MeshQualityParam::Fine,
-            Some(solidcraft_io::MeshQuality::Finest) => MeshQualityParam::Finest,
+        Some(v) => Some(match v.as_str().and_then(orbe_io::MeshQuality::from_name) {
+            Some(orbe_io::MeshQuality::Standard) => MeshQualityParam::Standard,
+            Some(orbe_io::MeshQuality::Fine) => MeshQualityParam::Fine,
+            Some(orbe_io::MeshQuality::Finest) => MeshQualityParam::Finest,
             // `from_name` gives no chord: that is `chord`'s.
-            Some(solidcraft_io::MeshQuality::Chord(_)) | None => {
+            Some(orbe_io::MeshQuality::Chord(_)) | None => {
                 return Err(refuse(format!("`quality` must be standard, fine or finest, not {v}")));
             }
         }),
@@ -439,9 +439,9 @@ fn quality<E: serde::de::Error>(m: &Map<String, Value>) -> Result<Option<MeshQua
 fn chord_value<E: serde::de::Error>(v: &Value) -> Result<Option<f64>, E> {
     match v {
         Value::Null => Ok(None),
-        _ => match v.as_f64().and_then(solidcraft_io::MeshQuality::from_chord) {
+        _ => match v.as_f64().and_then(orbe_io::MeshQuality::from_chord) {
             Some(_) => Ok(v.as_f64()),
-            None => Err(refuse(format!("`chord` must be a number of mm from {} to {}, not {v}", solidcraft_io::MIN_CHORD, solidcraft_io::MAX_CHORD))),
+            None => Err(refuse(format!("`chord` must be a number of mm from {} to {}, not {v}", orbe_io::MIN_CHORD, orbe_io::MAX_CHORD))),
         },
     }
 }
@@ -452,7 +452,7 @@ fn chord_mm<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
 }
 
 fn chord_schema(_: &mut SchemaGenerator) -> Schema {
-    json_schema!({"type": ["number", "null"], "minimum": solidcraft_io::MIN_CHORD, "maximum": solidcraft_io::MAX_CHORD})
+    json_schema!({"type": ["number", "null"], "minimum": orbe_io::MIN_CHORD, "maximum": orbe_io::MAX_CHORD})
 }
 
 /// `quality` and `chord` as the handler reads them (`mesh_quality`): one of them at most.
@@ -789,7 +789,7 @@ impl JsonSchema for UpParam {
 
 /// What the bodies of a STEP, IGES, FreeCAD or Rhino file are named after.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NamesParam(pub solidcraft_io::StepNames);
+pub struct NamesParam(pub orbe_io::StepNames);
 
 impl<'de> Deserialize<'de> for NamesParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
@@ -879,18 +879,18 @@ pub enum HistoryParam {
 }
 
 /// `reader` of `doc.open` and `file.insert_step`: which reader reads a STEP, IGES, FreeCAD or
-/// Rhino file, `solidcraft` (SolidCraft's own STEP or IGES reader, which keeps the STEP text; a
+/// Rhino file, `orbe` (OrbeCad's own STEP or IGES reader, which keeps the STEP text; a
 /// FreeCAD or Rhino file restated as STEP by cadmpeg's writer first) or `cadmpeg` (cadmpeg's
 /// model read straight into B-rep records: a STEP or IGES file decoded by cadmpeg's STEP or IGES
 /// decoder), read as the handler reads it.
 #[derive(Clone, Copy, Debug)]
-pub struct ReaderParam(pub solidcraft_io::StepReader);
+pub struct ReaderParam(pub orbe_io::StepReader);
 
 impl<'de> Deserialize<'de> for ReaderParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         Value::deserialize(d)?
             .as_str()
-            .and_then(solidcraft_io::StepReader::parse)
+            .and_then(orbe_io::StepReader::parse)
             .map(ReaderParam)
             .ok_or_else(|| D::Error::custom(whole(crate::cmd::READER_MESSAGE)))
     }
@@ -902,9 +902,9 @@ impl JsonSchema for ReaderParam {
     }
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
         json_schema!({
-            "description": "solidcraft (the default) is SolidCraft's own STEP or IGES reader, which keeps the STEP text (an IGES file is restated as STEP; a FreeCAD or Rhino file is restated as STEP by cadmpeg's STEP writer first); cadmpeg reads cadmpeg's model straight into B-rep records, with no STEP text in between (a STEP or IGES file decoded by cadmpeg's STEP or IGES decoder), to compare the two. Matching ignores case and surrounding spaces.",
+            "description": "orbe (the default) is OrbeCad's own STEP or IGES reader, which keeps the STEP text (an IGES file is restated as STEP; a FreeCAD or Rhino file is restated as STEP by cadmpeg's STEP writer first); cadmpeg reads cadmpeg's model straight into B-rep records, with no STEP text in between (a STEP or IGES file decoded by cadmpeg's STEP or IGES decoder), to compare the two. Matching ignores case and surrounding spaces.",
             "type": "string",
-            "enum": ["solidcraft", "cadmpeg"]
+            "enum": ["orbe", "cadmpeg"]
         })
     }
 }
@@ -965,7 +965,7 @@ fn kicad_representation_schema(_: &mut SchemaGenerator) -> Schema {
     kicad_option_schema("representation")
 }
 
-/// Open a file as the design: a SolidCraft design (`.sc`, or a `.solidcraft` design from an
+/// Open a file as the design: a OrbeCad design (`.sc`, or a `.orbe` design from an
 /// earlier release), a `.dxf` or `.svg` drawing (a new, unsaved design with an XY sketch, with
 /// the units and defaults of `sketch.insert_dxf` and `sketch.insert_svg`), a STEP, IGES,
 /// FreeCAD, Rhino, 3MF, STL, OBJ or glTF file (a new design holding the file as a component
@@ -1000,12 +1000,12 @@ pub struct OpenParams {
     #[serde(default)]
     pub folder: Option<bool>,
     /// For a FreeCAD file only (ignored for other files): its sketches and features rebuilt as
-    /// SolidCraft features, or only its solids as one Import feature. Default: features.
+    /// OrbeCad features, or only its solids as one Import feature. Default: features.
     #[serde(default)]
     pub history: Option<HistoryParam>,
     /// For a STEP (`.step`, `.stp`), IGES (`.igs`, `.iges`), FreeCAD or Rhino file (ignored for
     /// other files): which reader reads it.
-    /// Default: solidcraft.
+    /// Default: orbe.
     #[serde(default)]
     pub reader: Option<ReaderParam>,
     /// For an OpenUSD file only (refused for any other): what it brings in, `meshes` (its meshes
@@ -1038,7 +1038,7 @@ pub struct OpenParams {
     #[serde(default)]
     pub verify: Option<bool>,
     /// An installed importer plugin to open the file with, as `plugin_id.entry` (see `plugin.list`'s
-    /// `importers`). Default: SolidCraft's own reader when it reads the file, else the installed
+    /// `importers`). Default: OrbeCad's own reader when it reads the file, else the installed
     /// importer that claims its extension.
     #[serde(default)]
     pub format: Option<String>,
@@ -1086,14 +1086,14 @@ pub struct OpenParams {
     pub tab: Option<u64>,
 }
 
-/// Another SolidCraft that has the design open, from its lock file.
+/// Another OrbeCad that has the design open, from its lock file.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct OpenElsewhere {
     /// The computer's name.
     pub host: String,
     /// The user's name.
     pub user: String,
-    /// The SolidCraft version that holds the lock.
+    /// The OrbeCad version that holds the lock.
     pub app: String,
     /// When it opened the design (Unix seconds).
     pub opened: u64,
@@ -1113,10 +1113,10 @@ pub struct OpenedDesign {
     /// Only with `read_only`: true.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_only: Option<bool>,
-    /// Only when another SolidCraft has the design open (its lock file is fresh).
+    /// Only when another OrbeCad has the design open (its lock file is fresh).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open_elsewhere: Option<OpenElsewhere>,
-    /// Only when a newer SolidCraft saved the design: it opened all the same, and what this
+    /// Only when a newer OrbeCad saved the design: it opened all the same, and what this
     /// version can't read is named here and kept by saving.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub newer_file: Option<NewerFileReport>,
@@ -1212,7 +1212,7 @@ pub struct GpgKeyInfo {
     pub on_card: bool,
 }
 
-/// What `doc.open` says about a design a newer SolidCraft saved.
+/// What `doc.open` says about a design a newer OrbeCad saved.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct NewerFileReport {
     /// The design file format it was saved in.
@@ -1346,7 +1346,7 @@ pub struct OpenedFile {
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum OpenResult {
-    /// A SolidCraft design.
+    /// A OrbeCad design.
     Design(OpenedDesign),
     /// A `.dxf` or `.svg` drawing.
     Drawing(OpenedDrawing),

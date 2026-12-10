@@ -33,8 +33,8 @@ impl Validity {
 pub fn validity(body: &Body) -> Validity {
     let record = brep_record(body).map_err(|e| e.to_string());
     let checked = record.as_ref().map_err(Clone::clone).and_then(|r| {
-        solidcore_ops::record_check::validate_built(r).map_err(|e| format!("structure: {e}"))?;
-        solidcore_ops::record_check::agreement(r).map_err(|e| format!("geometry: {e}"))
+        orbecore_ops::record_check::validate_built(r).map_err(|e| format!("structure: {e}"))?;
+        orbecore_ops::record_check::agreement(r).map_err(|e| format!("geometry: {e}"))
     });
     Validity { record: checked, smlib: smlib_validity(body) }
 }
@@ -47,7 +47,7 @@ fn smlib_validity(body: &Body) -> Option<SmlibCheck> {
             return Some(if e.contains("not supported yet") { SmlibCheck::NotSupported(e) } else { SmlibCheck::Invalid(e) });
         }
     };
-    Some(match b.check(solidcraft_smlib::CheckLevel::All) {
+    Some(match b.check(orbe_smlib::CheckLevel::All) {
         Ok(r) if r.is_valid() => SmlibCheck::Valid,
         Ok(r) => SmlibCheck::Invalid(format!("SMLib check: {r}")),
         Err(e) => SmlibCheck::Invalid(format!("SMLib check: {e}")),
@@ -55,8 +55,8 @@ fn smlib_validity(body: &Body) -> Option<SmlibCheck> {
 }
 
 /// Where every kernel call that fails from now on leaves its inputs for replay
-/// (`solidcraft_smlib::set_dump_dir`: the call and its B-reps, which `Brep::read` reads back);
+/// (`orbe_smlib::set_dump_dir`: the call and its B-reps, which `Brep::read` reads back);
 /// `None` stops it.
 pub fn smlib_dump_dir(dir: Option<&std::path::Path>) {
-    solidcraft_smlib::set_dump_dir(dir);
+    orbe_smlib::set_dump_dir(dir);
 }

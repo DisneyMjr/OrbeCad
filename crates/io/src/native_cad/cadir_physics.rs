@@ -6,7 +6,7 @@
 //! each (the one the design's own joint solver moves). Its two frames are those the solver
 //! mates: A's frame with its lateral offset, and B's frame with the mate (turn, offset and flip)
 //! taken off, so at the joint's zero the two frames coincide and its values and limits mean what
-//! they mean in SolidCraft. A side on the design itself is the world. Rigid, revolute, slider,
+//! they mean in OrbeCad. A side on the design itself is the world. Rigid, revolute, slider,
 //! cylindrical, planar and ball joints have an OpenUSD form; the writer keeps the limits of
 //! revolute and slider joints only. A joint of another kind and a suppressed joint are left out,
 //! each with a warning. A grounded placement is fixed to the world, in every placement written.
@@ -30,8 +30,8 @@ use cadmpeg_ir::physics::{Articulation, MassProperties, PhysicsScene, PhysicsTar
 use cadmpeg_ir::products::{AssemblyJoint, JointConnector, JointId, JointLimits, JointOperand, PairedJointKind, PlaneSense};
 use cadmpeg_ir::scalar::{NonNegativeReal, PositiveReal};
 use cadmpeg_ir::transform::Transform;
-use solidcraft_doc::joints::{self, Coupling, Joint, JointKind, MotionLink};
-use solidcraft_doc::{Document, IDENTITY, Mat, ModelState, mat_inverse, mat_mul};
+use orbe_doc::joints::{self, Coupling, Joint, JointKind, MotionLink};
+use orbe_doc::{Document, IDENTITY, Mat, ModelState, mat_inverse, mat_mul};
 
 use crate::urdf::BodyMass;
 
@@ -48,7 +48,7 @@ pub(super) struct Physics {
 
 /// An id of this design's model, as [`super::cadir_out`] makes them.
 fn id<T: TryFrom<String>>(kind: &str, key: usize) -> Result<T, String> {
-    let s = format!("solidcraft:design:{kind}#{key:09}");
+    let s = format!("orbe:design:{kind}#{key:09}");
     T::try_from(s.clone()).map_err(|_| format!("{s} is not a CADIR identity"))
 }
 
@@ -107,7 +107,7 @@ pub(super) fn build(
             }
         };
         let mut joint = AssemblyJoint::paired(id::<JointId>("joint", out.joints.len())?, kind, connectors, None);
-        joint.native_ref = Some(format!("solidcraft:design:joint/{}", j.name.replace('/', "_")));
+        joint.native_ref = Some(format!("orbe:design:joint/{}", j.name.replace('/', "_")));
         written.insert(j.id, (joint.id.clone(), j.kind));
         out.joints.push(joint);
         if let (Some(a), Some(b)) = (end(j.a.occurrence), end(j.b.occurrence)) {
@@ -135,7 +135,7 @@ pub(super) fn build(
         };
         let connector = |operand| JointConnector { operand, frame: Transform::identity(), detached: false };
         let mut joint = AssemblyJoint::paired(id::<JointId>("joint", out.joints.len())?, kind, [connector(a), connector(b)], None);
-        joint.native_ref = Some(format!("solidcraft:design:link/{}_{}", name(link.a), name(link.b)));
+        joint.native_ref = Some(format!("orbe:design:link/{}_{}", name(link.a), name(link.b)));
         out.joints.push(joint);
     }
     // Every written placement of a grounded occurrence is fixed: a subassembly placed twice
@@ -150,7 +150,7 @@ pub(super) fn build(
         let operand = JointOperand::occurrence((*occurrence).clone(), "placement", Vec::new());
         let connector = JointConnector { operand, frame: Transform::identity(), detached: false };
         let mut joint = AssemblyJoint::grounded(id::<JointId>("joint", out.joints.len())?, connector, None);
-        joint.native_ref = Some(format!("solidcraft:design:joint/{} grounded", name.replace('/', "_")));
+        joint.native_ref = Some(format!("orbe:design:joint/{} grounded", name.replace('/', "_")));
         out.joints.push(joint);
     }
     // Every written placement of a component with mass moves as a rigid body, joined or not
@@ -392,10 +392,10 @@ const EQUAL_MOMENTS: f64 = 1e-9;
 
 /// The principal moments of the symmetric tensor `t` and the rotation whose columns are its
 /// principal axes (`t = R · diag(moments) · Rᵀ`), `None` when they are the tensor's own axes;
-/// [`solidcraft_geom::inertia::principal`] finds them. `None` for a tensor with non-finite entries.
+/// [`orbe_geom::inertia::principal`] finds them. `None` for a tensor with non-finite entries.
 pub(super) fn principal(t: [[f64; 3]; 3]) -> Option<([f64; 3], Option<Transform>)> {
-    let (moments, [a, b, c]) = solidcraft_geom::inertia::principal(&t, EQUAL_MOMENTS)?;
-    let own = [a, b, c] == [solidcore_record::Vec3::X, solidcore_record::Vec3::Y, solidcore_record::Vec3::Z];
+    let (moments, [a, b, c]) = orbe_geom::inertia::principal(&t, EQUAL_MOMENTS)?;
+    let own = [a, b, c] == [orbecore_record::Vec3::X, orbecore_record::Vec3::Y, orbecore_record::Vec3::Z];
     let axes = if own { None } else { Transform::affine([[a.x, b.x, c.x, 0.0], [a.y, b.y, c.y, 0.0], [a.z, b.z, c.z, 0.0]]) };
     Some((moments, axes))
 }
@@ -515,7 +515,7 @@ mod tests {
     mod couplings {
         use super::super::coupling;
         use cadmpeg_ir::products::{JointId, PairedJointKind};
-        use solidcraft_doc::joints::{Coupling, JointKind, MotionLink, Size};
+        use orbe_doc::joints::{Coupling, JointKind, MotionLink, Size};
         use std::collections::HashMap;
 
         fn joint(n: u64) -> JointId {

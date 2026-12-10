@@ -12,11 +12,11 @@
 //! general case: three or four sides, interior curves, 3D curves and edges.
 
 use crate::network::{self, CrossFace, FaceFrame, NetCurve, NetworkCurve, PointCurve, Tolerances};
-use solidcore_record::brep::Brep;
-use solidcore_record::{Plane, Seg2, Vec3};
-use solidcraft_geom::brep::eval::{CurveEval, SurfaceEval};
-use solidcraft_geom::bspline::{CurveN, NurbsSurface, SplineError};
-use solidcraft_geom::prelude::*;
+use orbecore_record::brep::Brep;
+use orbecore_record::{Plane, Seg2, Vec3};
+use orbe_geom::brep::eval::{CurveEval, SurfaceEval};
+use orbe_geom::bspline::{CurveN, NurbsSurface, SplineError};
+use orbe_geom::prelude::*;
 
 use crate::body::Body;
 use crate::continuity_order::{Construction, Continuity};
@@ -161,8 +161,8 @@ pub fn boundary_surface(u: &[BoundaryCurve], v: &[BoundaryCurve]) -> Result<Body
 /// spline whose knots span `interval`, its parameter as the line's: `start + t * (end - start)`,
 /// which an edge's interval need not keep inside `[0, 1]`); `None` for a curve with no spline form
 /// here.
-fn as_spline(c: solidcore_record::brep::Curve, [t0, t1]: [f64; 2]) -> Option<solidcore_record::brep::Curve> {
-    use solidcore_record::brep::Curve as C;
+fn as_spline(c: orbecore_record::brep::Curve, [t0, t1]: [f64; 2]) -> Option<orbecore_record::brep::Curve> {
+    use orbecore_record::brep::Curve as C;
     match c {
         C::Line { start, end } => {
             let at = |t: f64| std::array::from_fn(|i| start[i] + t * (end[i] - start[i]));
@@ -177,7 +177,7 @@ fn as_spline(c: solidcore_record::brep::Curve, [t0, t1]: [f64; 2]) -> Option<sol
 /// The exact curves `c` is made of, each a spline over its interval; `None` only for a point (it has
 /// no edge to bound). A side with a curve that has no spline form (its gap cannot be enclosed),
 /// or with no curve at all, is refused by name.
-fn input_curves(c: &BoundaryCurve) -> Result<Option<Vec<(solidcore_record::brep::Curve, [f64; 2])>>> {
+fn input_curves(c: &BoundaryCurve) -> Result<Option<Vec<(orbecore_record::brep::Curve, [f64; 2])>>> {
     let mut out = Vec::new();
     match &c.source {
         CurveSource::Sketch { plane, segs } => {
@@ -192,7 +192,7 @@ fn input_curves(c: &BoundaryCurve) -> Result<Option<Vec<(solidcore_record::brep:
         CurveSource::Points(pts) => {
             for w in pts.windows(2) {
                 if w[0].dist(w[1]) > 0.0 {
-                    let line = solidcore_record::brep::Curve::Line { start: [w[0].x, w[0].y, w[0].z], end: [w[1].x, w[1].y, w[1].z] };
+                    let line = orbecore_record::brep::Curve::Line { start: [w[0].x, w[0].y, w[0].z], end: [w[1].x, w[1].y, w[1].z] };
                     let Some(curve) = as_spline(line, [0.0, 1.0]) else {
                         return Err(unproved(&c.label, "a curve has no spline form"));
                     };
@@ -326,7 +326,7 @@ impl NetCurve for SketchChain {
         let mut sharpest: Option<(Vec3, f64)> = None;
         for w in self.segs.windows(2) {
             let (a, b) = (w[0].end_tangent(), w[1].start_tangent());
-            let Ok(angle) = solidcore_ops::joint_turn::joint_turn([a.x, a.y], [b.x, b.y]) else { continue };
+            let Ok(angle) = orbecore_ops::joint_turn::joint_turn([a.x, a.y], [b.x, b.y]) else { continue };
             if sharpest.is_none_or(|(_, most)| angle > most) {
                 sharpest = Some((self.plane.to_world(w[0].end()), angle));
             }
@@ -492,7 +492,7 @@ impl EdgeFaces {
             // How the face's loop (counter-clockwise about its surface's natural normal) runs the edge.
             let face = r.faces.get(u.face as usize).ok_or_else(|| KernelError::Failed("boundary surface: an edge's face".into()))?;
             let in_loop = match face.loops.get(u.r#loop as usize) {
-                Some(solidcore_record::brep::Loop::Edges { edges }) => edges.get(u.position as usize).map(|x| x.forward),
+                Some(orbecore_record::brep::Loop::Edges { edges }) => edges.get(u.position as usize).map(|x| x.forward),
                 _ => None,
             };
             let in_loop = in_loop.ok_or_else(|| KernelError::Failed("boundary surface: an edge's face".into()))?;
@@ -619,7 +619,7 @@ fn face_of(s: &NurbsSurface, corners: &[Vec3], inputs: &[([Vec3; 2], f64)]) -> R
     }
     let mut parts = Parts { tolerance: base, ..Parts::default() };
     parts.vertices =
-        c.iter().zip(corner_tolerance).map(|(p, tolerance)| solidcore_record::brep::Vertex { point: [p.x, p.y, p.z], tolerance }).collect();
+        c.iter().zip(corner_tolerance).map(|(p, tolerance)| orbecore_record::brep::Vertex { point: [p.x, p.y, p.z], tolerance }).collect();
     let mut uses = Vec::new();
     for (k, (ctrl, knots, [a, z], forward, fixed)) in sides.into_iter().enumerate() {
         if collapsed.get(k).copied().unwrap_or(false) {
@@ -635,7 +635,7 @@ fn face_of(s: &NurbsSurface, corners: &[Vec3], inputs: &[([Vec3; 2], f64)]) -> R
         let mut ends = vec![vertex_of[a]];
         for (_, p) in &cuts {
             ends.push(parts.vertices.len());
-            parts.vertices.push(solidcore_record::brep::Vertex { point: [p.x, p.y, p.z], tolerance });
+            parts.vertices.push(orbecore_record::brep::Vertex { point: [p.x, p.y, p.z], tolerance });
         }
         ends.push(vertex_of[z]);
         let uv = |t: f64| [fixed[0].unwrap_or(t), fixed[1].unwrap_or(t)];
@@ -644,19 +644,19 @@ fn face_of(s: &NurbsSurface, corners: &[Vec3], inputs: &[([Vec3; 2], f64)]) -> R
             let interval = [w[0], w[1]];
             let edge = index(parts.edges.len())?;
             let vertices = [index(e[0])?, index(e[1])?];
-            parts.edges.push(solidcore_record::brep::Edge { nurbs: None, curve: curve.clone(), interval, vertices, tolerance, uses: Vec::new() });
-            pieces.push(solidcore_record::brep::OrientedEdge { edge, forward, pcurve: uv_line(uv(w[0]), uv(w[1]), interval) });
+            parts.edges.push(orbecore_record::brep::Edge { nurbs: None, curve: curve.clone(), interval, vertices, tolerance, uses: Vec::new() });
+            pieces.push(orbecore_record::brep::OrientedEdge { edge, forward, pcurve: uv_line(uv(w[0]), uv(w[1]), interval) });
         }
         if !forward {
             pieces.reverse();
         }
         uses.extend(pieces);
     }
-    let face = solidcore_record::brep::Face {
+    let face = orbecore_record::brep::Face {
         nurbs: None,
         surface: spline_surface(s),
         domain: s.domain(),
-        loops: vec![solidcore_record::brep::Loop::Edges { edges: uses }],
+        loops: vec![orbecore_record::brep::Loop::Edges { edges: uses }],
     };
     parts.faces.push((face, true));
     let body = surface_body(&parts.canonical()?.brep)?;
@@ -702,7 +702,7 @@ fn index(i: usize) -> Result<u32> {
 mod tests {
     use super::*;
     use crate::patch_region;
-    use solidcore_record::{Loop2, Region2, Vec2};
+    use orbecore_record::{Loop2, Region2, Vec2};
 
     fn sketch(label: &str, plane: Plane, segs: Vec<Seg2>) -> BoundaryCurve<'static> {
         BoundaryCurve { label: label.into(), source: CurveSource::Sketch { plane, segs }, continuity: Continuity::G0 }
@@ -769,7 +769,7 @@ mod tests {
     /// lines. Each arc meets its lines at 180°, so the patch is singular at its corners, and a
     /// boundary walk can run from such a corner onto the surface's extrapolation past its domain
     /// (a planar spline passes through every point of its plane there): the face measured
-    /// 289 mm² for its 158.5. The mesher is SolidCraft's own (`crate::tess::plan`), which keeps
+    /// 289 mm² for its 158.5. The mesher is OrbeCad's own (`crate::tess::plan`), which keeps
     /// the walk on the domain. Its area is the stadium's, 80 + 25π, by the faces, the measuring
     /// mesh and the display mesh.
     #[test]
@@ -868,7 +868,7 @@ mod tests {
         ];
         let plane = |x: f64| Plane::new(Vec3::new(x, 0.0, 0.0), Vec3::Y, Vec3::Z).unwrap();
         let segs = |pts: &[Vec2]| -> Vec<Seg2> {
-            solidcore_ops::fit_projection::fit_beziers(pts, false)
+            orbecore_ops::fit_projection::fit_beziers(pts, false)
                 .unwrap()
                 .into_iter()
                 .map(|[p0, p1, p2, p3]| Seg2::Cubic { p0, p1, p2, p3 })

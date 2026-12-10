@@ -818,7 +818,7 @@ impl Window {
                     let mut position: (i32, i32) = monitor.position().into();
                     let mut size: (u32, u32) = monitor.size().into();
 
-                    // SolidCraft: a monitor that has gone away reports 0x0 (#20645). Fill the
+                    // OrbeCad: a monitor that has gone away reports 0x0 (#20645). Fill the
                     // monitor the window is on instead, and never apply a zero-area size.
                     if size.0 == 0 || size.1 == 0 {
                         let current = monitor::current_monitor(window);

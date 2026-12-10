@@ -6,10 +6,10 @@
 //! tolerances grown; it changes the kinds or
 //! parameters of the other geometry, and a reflection the orientation: those are a kernel
 //! operation, not this.
-use solidcore_record::brep::blend::{
+use orbecore_record::brep::blend::{
     BlendDefinition, BlendDefinitionRecord, NurbsCurveRecord, NurbsSurfaceRecord, ProceduralBlendRecord, RevolutionRecord, SupportRecord,
 };
-use solidcore_record::brep::{Brep, Curve, Frame, Surface};
+use orbecore_record::brep::{Brep, Curve, Frame, Surface};
 
 /// A rotation (rows of an orthonormal matrix with determinant +1) and a translation:
 /// `p ↦ rotation · p + translation`.
@@ -68,7 +68,7 @@ impl Rigid {
     }
 
     fn frame(&self, f: &Frame) -> Option<Frame> {
-        let [x_axis, y_axis] = solidcore_ops::affine::orthonormal_axes(self.direction(f.x_axis), self.direction(f.y_axis)).ok()?;
+        let [x_axis, y_axis] = orbecore_ops::affine::orthonormal_axes(self.direction(f.x_axis), self.direction(f.y_axis)).ok()?;
         Some(Frame { origin: self.point(f.origin), x_axis, y_axis })
     }
 
@@ -96,11 +96,11 @@ impl Rigid {
     fn surface(&self, s: &Surface) -> Option<Surface> {
         Some(match s {
             Surface::Plane { origin, u_axis, v_axis } => {
-                let [u_axis, v_axis] = solidcore_ops::affine::rigid_plane_axes(&self.matrix(), *u_axis, *v_axis).ok()?;
+                let [u_axis, v_axis] = orbecore_ops::affine::rigid_plane_axes(&self.matrix(), *u_axis, *v_axis).ok()?;
                 Surface::Plane { origin: self.point(*origin), u_axis, v_axis }
             }
             Surface::PlaneThrough { origin, u_point, v_point } => {
-                let (origin, [u_axis, v_axis]) = solidcore_ops::affine::rigid_plane_through(&self.matrix(), *origin, *u_point, *v_point).ok()?;
+                let (origin, [u_axis, v_axis]) = orbecore_ops::affine::rigid_plane_through(&self.matrix(), *origin, *u_point, *v_point).ok()?;
                 Surface::Plane { origin, u_axis, v_axis }
             }
             Surface::Cylinder { frame, radius } => Surface::Cylinder { frame: self.frame(frame)?, radius: *radius },
@@ -184,7 +184,7 @@ impl Rigid {
     /// The cone or cylinder moved. `None` when the moved axes are not a frame: the support
     /// then keeps no revolution and reopens from its label.
     fn revolution(&self, r: &RevolutionRecord) -> Option<RevolutionRecord> {
-        let [x_axis, y_axis] = solidcore_ops::affine::orthonormal_axes(self.direction(r.x_axis), self.direction(r.y_axis)).ok()?;
+        let [x_axis, y_axis] = orbecore_ops::affine::orthonormal_axes(self.direction(r.x_axis), self.direction(r.y_axis)).ok()?;
         Some(RevolutionRecord { origin: self.point(r.origin), x_axis, y_axis, radius: r.radius, semi_angle_deg: r.semi_angle_deg })
     }
 

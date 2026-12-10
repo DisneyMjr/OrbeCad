@@ -4,7 +4,7 @@ mod raster;
 
 use egui::{ColorImage, Event, Key, Modifiers, PointerButton, TextureId};
 use serde_json::json;
-use solidcraft_ui_egui::scenario::{self, Harness};
+use orbe_ui_egui::scenario::{self, Harness};
 use std::collections::HashMap;
 
 type Textures = HashMap<TextureId, ColorImage>;
@@ -27,8 +27,8 @@ fn replace(h: &mut Harness, textures: &mut Textures, target: &str, text: &str) {
 
 #[test]
 fn declared_plugin_panel_uses_the_shared_host_and_renders_in_both_themes() {
-    use solidcraft_engine::plugin::ui::*;
-    let previous = solidcraft_theme::is_dark();
+    use orbe_engine::plugin::ui::*;
+    let previous = orbe_theme::is_dark();
     for dark in [false, true] {
         for (width, height) in [(1280.0, 720.0), (800.0, 600.0)] {
             let mut h = Harness::new();
@@ -88,7 +88,7 @@ fn declared_plugin_panel_uses_the_shared_host_and_renders_in_both_themes() {
                 "module":"plugin.wasm","commands":["inspect.measure"],"entries":entries,
                 "limits":{"fuel":1000000,"memory_mib":2,"deadline_ms":5000},"ui":declarations
             }});
-            let (package, version) = solidcraft_engine::plugin::API.split_once('@').unwrap();
+            let (package, version) = orbe_engine::plugin::API.split_once('@').unwrap();
             // Render inert manifest declarations with seeded data; the worker regression runs the guest.
             let source = include_str!("../../craft-plugin-wasm/src/ui_fixture.wat")
                 .replace("__PACKAGE__", package)
@@ -100,11 +100,11 @@ fn declared_plugin_panel_uses_the_shared_host_and_renders_in_both_themes() {
             std::fs::write(folder.join("plugin.json"), manifest.to_string()).unwrap();
             std::fs::write(folder.join("plugin.wasm"), wat::parse_str(source).unwrap()).unwrap();
             h.app.session.plugin_state.plugins_dir = Some(h.dir.clone());
-            solidcraft_engine::plugin::sync_panels(&mut h.app.session);
+            orbe_engine::plugin::sync_panels(&mut h.app.session);
             h.app.session.plugin_state.panels.get_mut("machining").unwrap().data.insert("jobs".into(), data);
             h.ctx = egui::Context::default();
-            solidcraft_ui_egui::fonts::setup_fonts(&h.ctx);
-            solidcraft_theme::apply(&h.ctx);
+            orbe_ui_egui::fonts::setup_fonts(&h.ctx);
+            orbe_theme::apply(&h.ctx);
             let mut textures = Textures::new();
             for _ in 0..8 {
                 raster::paint_at(&mut h, &mut textures, Vec::new(), egui::vec2(width, height));
@@ -133,7 +133,7 @@ fn declared_plugin_panel_uses_the_shared_host_and_renders_in_both_themes() {
             );
         }
     }
-    solidcraft_theme::set_dark(previous);
+    orbe_theme::set_dark(previous);
 }
 
 #[test]
@@ -144,8 +144,8 @@ fn visible_resource_fields_confirm_exact_integers_and_refuse_invalid_ok() {
     h.app.home.open = false;
     // A fresh context lets this painter receive the entire font atlas and icon uploads.
     h.ctx = egui::Context::default();
-    solidcraft_ui_egui::fonts::setup_fonts(&h.ctx);
-    solidcraft_theme::apply(&h.ctx);
+    orbe_ui_egui::fonts::setup_fonts(&h.ctx);
+    orbe_theme::apply(&h.ctx);
     let mut textures = Textures::new();
     for _ in 0..8 {
         raster::paint(&mut h, &mut textures, vec![]);

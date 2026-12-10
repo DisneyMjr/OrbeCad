@@ -2,8 +2,8 @@
 //! which of overlapping sketch curves a click picks.
 
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::Sel;
+use orbe_engine::geom::prelude::*;
 
 use crate::scenario::Harness;
 
@@ -11,7 +11,7 @@ use crate::scenario::Harness;
 fn select_other_feedback_is_local_when_the_browser_hover_expires() {
     let mut h = Harness::new();
     h.app.run("solid.box", json!({"length":10,"width":10,"height":10,"body_name":"Body1"})).unwrap();
-    let view = crate::documents::view_beside(&mut h.app, None, solidcraft_views::Edge::Right).unwrap();
+    let view = crate::documents::view_beside(&mut h.app, None, orbe_views::Edge::Right).unwrap();
     h.frames(4);
     let body_row = crate::browser::drawn_rows().into_iter().find(|(label, ..)| label == "Body1").unwrap().1.center();
     h.step(&json!({"move":[body_row.x,body_row.y]})).unwrap();
@@ -21,7 +21,7 @@ fn select_other_feedback_is_local_when_the_browser_hover_expires() {
     h.app.viewport.select_other.popup = Some(super::Popup {
         at: egui::pos2(500.0, 300.0),
         rows: vec![super::Row {
-            hit: crate::viewport::Hit::Face { body: "Body1".into(), index: 0, point: solidcore_record::Vec3::ZERO },
+            hit: crate::viewport::Hit::Face { body: "Body1".into(), index: 0, point: orbecore_record::Vec3::ZERO },
             sel: Sel::Body { name: "Body1".into() },
             label: "Body1".into(),
             icon: "body",
@@ -581,7 +581,7 @@ fn an_edge_is_as_deep_as_its_point_under_the_pointer_not_its_middle() {
     h.call("ui.view", json!({"view":"fit"}));
     h.settle();
     // On the bottom plate's near top edge along Y (x = 15, y from -15 to 15), well off its middle.
-    let under = solidcore_record::Vec3::new(15.0, 9.0, 2.0);
+    let under = orbecore_record::Vec3::new(15.0, 9.0, 2.0);
     let at = h.call("ui.at", json!({"world": [under.x, under.y, under.z]}))["result"].clone();
     let pos = egui::pos2(at[0].as_f64().unwrap() as f32, at[1].as_f64().unwrap() as f32);
     let proj = crate::viewport::projection(&h.app, h.app.viewport.rect.unwrap());
@@ -592,7 +592,7 @@ fn an_edge_is_as_deep_as_its_point_under_the_pointer_not_its_middle() {
     let index = st.bodies.iter().enumerate().map(|(i, b)| (b.name.as_str(), i)).collect();
     let t = super::hit_depth(&st, &index, o, d, edge).expect("a depth");
     let want = (under - o).dot(d);
-    let mid = solidcore_record::Vec3::new(15.0, 0.0, 2.0);
+    let mid = orbecore_record::Vec3::new(15.0, 0.0, 2.0);
     assert!((t - want).abs() < 0.5, "depth {t}, the point under the pointer {want}, its middle {}", (mid - o).dot(d));
 }
 
@@ -752,7 +752,7 @@ fn a_small_body_on_a_large_one_is_not_picked_through() {
 
 #[test]
 fn a_curve_from_intersect_is_labelled_intersected_and_one_from_project_projected() {
-    use solidcraft_engine::sketch::LinkKind;
+    use orbe_engine::sketch::LinkKind;
     let mut h = Harness::new();
     h.app.run("solid.box", json!({"length":40,"width":10,"height":10,"body_name":"Block"})).unwrap();
     let label = |h: &Harness, kind: LinkKind| {
@@ -855,7 +855,7 @@ fn approximate_long_click_reaches_profiles_and_shows_all_eight_rows() {
     h.step(&json!({"hold":[pos.x,pos.y]})).unwrap();
     assert_eq!(h.app.viewport.select_other.popup.as_ref().unwrap().rows.len(), 8);
     h.frames(3);
-    if let Ok(dir) = std::env::var("SOLIDCRAFT_SELECT_OTHER_EVIDENCE") {
+    if let Ok(dir) = std::env::var("ORBE_SELECT_OTHER_EVIDENCE") {
         let ctx = crate::fonts::test_context();
         let mut textures = std::collections::HashMap::new();
         let mut last = None;
@@ -1019,7 +1019,7 @@ fn hidden_edge_mode_is_scoped_and_invalidates_hover_without_pointer_motion() {
     h.app.session.visibility.hidden_bodies.clear();
     // The section removes the target entirely: even hidden-edge mode must exclude it.
     h.app.session.section =
-        vec![solidcraft_engine::SectionPlane { id: 1, origin: solidcore_record::Vec3::new(0.0, 0.0, -5.0), normal: solidcore_record::Vec3::Z }];
+        vec![orbe_engine::SectionPlane { id: 1, origin: orbecore_record::Vec3::new(0.0, 0.0, -5.0), normal: orbecore_record::Vec3::Z }];
     assert!(!pick_all(&h.app, &proj, pos).iter().any(target));
     h.app.session.section = Vec::new();
     h.call("ui.prefs", json!({"select_hidden_edges":false}));
@@ -1053,12 +1053,12 @@ fn hidden_edge_mode_keeps_section_caps_as_occluders() {
     assert!(pick_all(&h.app, &proj, pos).iter().any(target), "an ordinary face permits hidden edges");
     // The target remains below the cut, but the section cap through the cover hides it.
     h.app.session.section =
-        vec![solidcraft_engine::SectionPlane { id: 1, origin: solidcore_record::Vec3::new(0.0, 0.0, 25.0), normal: solidcore_record::Vec3::Z }];
+        vec![orbe_engine::SectionPlane { id: 1, origin: orbecore_record::Vec3::new(0.0, 0.0, 25.0), normal: orbecore_record::Vec3::Z }];
     assert!(!pick(&h.app, &proj, pos).iter().any(target), "ordinary picking must respect the cap");
     assert!(!pick_all(&h.app, &proj, pos).iter().any(target), "Select Other must respect the cap");
     // A plane between the bodies removes the cover without making a cap over the target.
     h.app.session.section =
-        vec![solidcraft_engine::SectionPlane { id: 1, origin: solidcore_record::Vec3::new(0.0, 0.0, 15.0), normal: solidcore_record::Vec3::Z }];
+        vec![orbe_engine::SectionPlane { id: 1, origin: orbecore_record::Vec3::new(0.0, 0.0, 15.0), normal: orbecore_record::Vec3::Z }];
     assert!(pick_all(&h.app, &proj, pos).iter().any(target));
 }
 
@@ -1075,11 +1075,11 @@ fn hidden_edge_mode_keeps_caps_behind_a_nearer_kept_face() {
     h.app.preferences.select_hidden_edges = true;
     let proj = projection(&h.app, h.app.viewport.rect.unwrap());
     // The ray lies inside the faces, close enough to reach the Target's edge.
-    let pos = proj.to_screen(solidcore_record::Vec3::new(5.0, 0.02, 10.0)).unwrap();
+    let pos = proj.to_screen(orbecore_record::Vec3::new(5.0, 0.02, 10.0)).unwrap();
     let target = |hit: &Hit| matches!(hit, Hit::Edge { body, .. } if body == "Target");
     assert!(pick_all(&h.app, &proj, pos).iter().any(target), "ordinary faces permit hidden edges");
     h.app.session.section =
-        vec![solidcraft_engine::SectionPlane { id: 1, origin: solidcore_record::Vec3::new(0.0, 0.0, 25.0), normal: solidcore_record::Vec3::Z }];
+        vec![orbe_engine::SectionPlane { id: 1, origin: orbecore_record::Vec3::new(0.0, 0.0, 25.0), normal: orbecore_record::Vec3::Z }];
     for enabled in [false, true] {
         h.app.preferences.select_hidden_edges = enabled;
         for hits in [pick(&h.app, &proj, pos), pick_all(&h.app, &proj, pos)] {
@@ -1111,11 +1111,11 @@ fn hidden_edge_ties_prefer_visible_edges_without_overriding_distance() {
             assert_eq!(h.app.session.world_state().unwrap().bodies[0].name, if front_first { "Front" } else { "Rear" });
             if offset == 0.0 {
                 for x in [0.0, 40.0] {
-                    assert_eq!(proj.to_screen(solidcore_record::Vec3::new(x, 0.0, 10.0)), proj.to_screen(solidcore_record::Vec3::new(x, 0.0, 30.0)));
+                    assert_eq!(proj.to_screen(orbecore_record::Vec3::new(x, 0.0, 10.0)), proj.to_screen(orbecore_record::Vec3::new(x, 0.0, 30.0)));
                 }
             }
             // Keep the ray inside both faces so boundary rounding cannot hide the nearer face.
-            let pos = proj.to_screen(solidcore_record::Vec3::new(20.0, 0.02, 10.0)).unwrap();
+            let pos = proj.to_screen(orbecore_record::Vec3::new(20.0, 0.02, 10.0)).unwrap();
             for enabled in [false, true] {
                 h.app.preferences.select_hidden_edges = enabled;
                 let expected = if enabled && offset != 0.0 { "Rear" } else { "Front" };
@@ -1191,7 +1191,7 @@ fn hidden_edge_clicks_feed_fillet_before_and_after_opening_the_dialog() {
         assert_eq!(h.app.session.doc.features.len(), before + 1);
         assert!(h.app.session.model.results.iter().all(|r| r.error.is_none()));
         let state = h.app.session.world_state().unwrap();
-        let volume = |name| solidcraft_engine::kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
+        let volume = |name| orbe_engine::kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
         let expected = 1000.0 - 10.0 * (1.0 - std::f64::consts::FRAC_PI_4);
         assert!((volume("Target") - expected).abs() < 0.02, "radius-1 fillet on a length-10 edge: {}", volume("Target"));
         assert!((volume("Cover") - 9000.0).abs() < 1e-6, "the cover must stay intact");
@@ -1206,7 +1206,7 @@ fn hidden_edge_clicks_feed_fillet_before_and_after_opening_the_dialog() {
 /// Optional real viewport captures for local review, using the same GPU pipeline as the app.
 #[cfg(not(target_arch = "wasm32"))]
 fn save_hidden_edge_evidence(h: &Harness, name: &str) {
-    let Ok(dir) = std::env::var("SOLIDCRAFT_HIDDEN_EDGE_EVIDENCE") else { return };
+    let Ok(dir) = std::env::var("ORBE_HIDDEN_EDGE_EVIDENCE") else { return };
     let size = 768;
     let proj = crate::viewport::projection(&h.app, egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size as f32, size as f32)));
     let eye = proj.cam.eye().to_f32();
@@ -1219,7 +1219,7 @@ fn save_hidden_edge_evidence(h: &Harness, name: &str) {
         size,
         None,
         [0.0; 8],
-        crate::gpu::analysis_colors(&solidcraft_theme::Tokens::get().analysis),
+        crate::gpu::analysis_colors(&orbe_theme::Tokens::get().analysis),
     )
     .expect("a GPU is required when evidence capture is requested");
     std::fs::create_dir_all(&dir).unwrap();

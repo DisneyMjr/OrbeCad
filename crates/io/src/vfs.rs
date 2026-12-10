@@ -780,7 +780,7 @@ pub fn remote(path: &str) -> Option<Remote> {
 }
 
 /// Which network hosts the paths a design names may lead to. Empty by default: a design that
-/// names `\\host\share\part.solidcraft` reaches nothing on the network until the user allows that
+/// names `\\host\share\part.orbe` reaches nothing on the network until the user allows that
 /// host, since on Windows merely asking whether the file exists connects to the host and sends
 /// it the user's sign-in.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -908,7 +908,7 @@ pub fn design_path_stamp(path: &str, design: Option<&str>) -> Option<(std::time:
 /// The checks the layers below ask before reading a file a design names (sketch text's font
 /// files). Done once; every session and agent scope does it.
 pub fn install_checks() {
-    solidcraft_doc::sketch::set_font_file_check(|p| check_design_path(&p.to_string_lossy(), None).map_err(|e| e.to_string()));
+    orbe_doc::sketch::set_font_file_check(|p| check_design_path(&p.to_string_lossy(), None).map_err(|e| e.to_string()));
 }
 
 /// File system calls made on this thread through this module (tests: a refused path made none).
@@ -928,7 +928,7 @@ fn short_name(name: &str) -> bool {
     name.as_bytes().windows(2).any(|w| w[0] == b'~' && w[1].is_ascii_digit())
 }
 
-/// `path` spelled with long names, for the folders SolidCraft derives from the environment
+/// `path` spelled with long names, for the folders OrbeCad derives from the environment
 /// itself (the temporary folder, the recovery folder). On Windows those may hold a short (8.3)
 /// name: the temporary folder is often `…\NAME~1.XYZ\AppData\Local\Temp`, with the user folder's
 /// short name, when that folder's name is long, and [`windows_refusal`] refuses short names in
@@ -961,7 +961,7 @@ pub fn long_names(path: &std::path::Path) -> std::path::PathBuf {
 /// in memory, neither stored nor downloaded (#7192).
 pub const BROWSER_TEMP: &str = "/tmp";
 
-/// The temporary folder spelled with long names ([`long_names`]), for the folders SolidCraft
+/// The temporary folder spelled with long names ([`long_names`]), for the folders OrbeCad
 /// makes in it; [`BROWSER_TEMP`] in the browser.
 pub fn temp_dir() -> std::path::PathBuf {
     if cfg!(target_arch = "wasm32") {
@@ -1110,7 +1110,7 @@ pub fn read_to_string(path: &str, max: usize) -> Result<String> {
 mod tests {
     #[test]
     fn files_round_trip() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-vfs-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-vfs-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let p = dir.join("a.txt").to_string_lossy().to_string();
         assert!(!super::exists(&p));
@@ -1141,7 +1141,7 @@ mod tests {
         assert!(e.to_string().contains("not a regular file"), "{e}");
         assert!(super::read_to_string("/dev/zero", 1024).is_err());
 
-        let dir = std::env::temp_dir().join(format!("solidcraft-vfs-fifo-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-vfs-fifo-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let fifo = dir.join("p");
         let made = std::process::Command::new("mkfifo").arg(&fifo).status().map(|s| s.success()).unwrap_or(false);
@@ -1164,7 +1164,7 @@ mod tests {
     #[test]
     fn a_scope_confines_every_call_to_its_folders() {
         use super::{PathScope, scoped};
-        let base = std::env::temp_dir().join(format!("solidcraft-vfs-scope-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("orbe-vfs-scope-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let (root, out) = (base.join("root"), base.join("out"));
         std::fs::create_dir_all(root.join("sub")).unwrap();
@@ -1227,7 +1227,7 @@ mod tests {
     #[test]
     fn a_library_file_is_read_through_a_scope_that_does_not_hold_it() {
         use super::{PathScope, read_in_library, scoped};
-        let base = std::env::temp_dir().join(format!("solidcraft-vfs-library-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("orbe-vfs-library-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let (root, library, out) = (base.join("root"), base.join("library"), base.join("out"));
         for dir in [&root, &library, &out] {
@@ -1265,7 +1265,7 @@ mod tests {
     #[test]
     fn roots_are_folders_and_new_files_resolve_through_their_folder() {
         use super::PathScope;
-        let base = std::env::temp_dir().join(format!("solidcraft-vfs-prefix-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("orbe-vfs-prefix-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let (a, ab, out) = (base.join("a"), base.join("ab"), base.join("out"));
         for d in [&a, &ab, &out] {
@@ -1356,7 +1356,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_unc_verbatim_drive_relative_and_device_paths_are_refused() {
-        let root = super::temp_dir().join(format!("solidcraft-vfs-win-{}", std::process::id()));
+        let root = super::temp_dir().join(format!("orbe-vfs-win-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let scope = super::PathScope::new([root.clone()]);
         let inside = |f: &str| root.join(f).to_string_lossy().to_string();
@@ -1461,7 +1461,7 @@ mod tests {
         Some(String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|s| s.split('\\').any(super::short_name)).map(Into::into)
     }
 
-    /// The folders SolidCraft derives from the environment are spelled with long names: on Windows
+    /// The folders OrbeCad derives from the environment are spelled with long names: on Windows
     /// the temporary folder's path often has a short (8.3) name (the user folder's `NAME~1.XYZ`
     /// when its name is long), and the server's own folders in it were refused like an agent's
     /// short names. An agent's own short spelling of a folder it may use stays refused.
@@ -1470,7 +1470,7 @@ mod tests {
     fn derived_folders_are_spelled_with_long_names_and_short_names_from_agents_stay_refused() {
         use super::{PathScope, long_names, short_name, temp_dir};
         assert!(!temp_dir().iter().any(|n| short_name(&n.to_string_lossy())), "{}", temp_dir().display());
-        let long = temp_dir().join(format!("solidcraft-vfs-long-names-{}", std::process::id()));
+        let long = temp_dir().join(format!("orbe-vfs-long-names-{}", std::process::id()));
         std::fs::create_dir_all(&long).unwrap();
         let Some(short) = short_spelling(&long) else {
             eprintln!("skipped: {} has no short (8.3) name on this volume", long.display());
@@ -1498,7 +1498,7 @@ mod tests {
     #[test]
     fn the_designs_folder_counts_only_when_safe_and_never_reaches_hidden_files() {
         use super::{PathScope, design_folder_refusal_in as refusal};
-        let base = std::env::temp_dir().join(format!("solidcraft-vfs-design-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("orbe-vfs-design-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let home = base.join("home");
         let (proj, dotdir) = (home.join("work/proj"), home.join(".config/x"));
@@ -1543,15 +1543,15 @@ mod tests {
         // Named on purpose, a folder reaches its hidden files too.
         assert!(PathScope::new([proj.clone()]).check(&s(proj.join(".env"))).is_ok());
         // A design saved at `/` or in a missing folder adds nothing.
-        assert!(PathScope::new([]).with_design(Some("/part.solidcraft")).design_roots().is_empty());
-        assert!(PathScope::new([]).with_design(Some(&s(base.join("missing/p.solidcraft")))).design_roots().is_empty());
+        assert!(PathScope::new([]).with_design(Some("/part.orbe")).design_roots().is_empty());
+        assert!(PathScope::new([]).with_design(Some(&s(base.join("missing/p.orbe")))).design_roots().is_empty());
         let _ = std::fs::remove_dir_all(&base);
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn future_destinations_preserve_scope_and_do_not_create_directories() {
-        let root = super::temp_dir().join(format!("solidcraft-vfs-new-{}", std::process::id()));
+        let root = super::temp_dir().join(format!("orbe-vfs-new-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("plugins/sample/data/value.json");
@@ -1592,7 +1592,7 @@ mod tests {
     #[test]
     fn a_scope_keeps_the_latest_design_folders() {
         use super::{MAX_DESIGN_FOLDERS, PathScope};
-        let base = super::temp_dir().join(format!("solidcraft-vfs-design-folders-{}", std::process::id()));
+        let base = super::temp_dir().join(format!("orbe-vfs-design-folders-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let dirs: Vec<_> = (0..=MAX_DESIGN_FOLDERS).map(|i| base.join(format!("d{i}"))).collect();
         for d in dirs.iter().chain([&base.join(".hidden")]) {
@@ -1606,7 +1606,7 @@ mod tests {
         let canon = |d: &std::path::Path| std::fs::canonicalize(d).unwrap();
         assert_eq!(scope.design_roots().len(), MAX_DESIGN_FOLDERS, "{scope:?}");
         assert_eq!(scope.design_roots().last(), Some(&canon(&dirs[MAX_DESIGN_FOLDERS])), "{scope:?}");
-        let file = |d: &std::path::Path| d.join("part.solidcraft").to_string_lossy().to_string();
+        let file = |d: &std::path::Path| d.join("part.orbe").to_string_lossy().to_string();
         assert!(scope.check(&file(&dirs[1])).is_ok());
         assert!(scope.check(&file(&dirs[0])).is_err(), "the oldest gave way");
         assert!(scope.check(&file(&base.join(".hidden"))).is_err(), "a hidden folder never counts");
@@ -1620,29 +1620,29 @@ mod tests {
     #[test]
     fn a_link_is_judged_by_where_it_leads() {
         use super::PathScope;
-        let base = std::env::temp_dir().join(format!("solidcraft-vfs-link-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("orbe-vfs-link-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let (root, out) = (base.join("root"), base.join("out"));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::create_dir_all(&out).unwrap();
-        std::fs::write(out.join("part.solidcraft"), "outside").unwrap();
-        std::fs::write(root.join("real.solidcraft"), "inside").unwrap();
-        std::os::unix::fs::symlink(out.join("part.solidcraft"), root.join("part.solidcraft")).unwrap();
-        std::os::unix::fs::symlink("real.solidcraft", root.join("a.solidcraft")).unwrap();
-        std::os::unix::fs::symlink("a.solidcraft", root.join("b.solidcraft")).unwrap();
-        std::os::unix::fs::symlink("../out/new.solidcraft", root.join("dangling.solidcraft")).unwrap();
+        std::fs::write(out.join("part.orbe"), "outside").unwrap();
+        std::fs::write(root.join("real.orbe"), "inside").unwrap();
+        std::os::unix::fs::symlink(out.join("part.orbe"), root.join("part.orbe")).unwrap();
+        std::os::unix::fs::symlink("real.orbe", root.join("a.orbe")).unwrap();
+        std::os::unix::fs::symlink("a.orbe", root.join("b.orbe")).unwrap();
+        std::os::unix::fs::symlink("../out/new.orbe", root.join("dangling.orbe")).unwrap();
         let scope = PathScope::new([root.clone()]);
         let s = |p: std::path::PathBuf| p.to_string_lossy().to_string();
-        assert!(scope.check(&s(root.join("part.solidcraft"))).is_err());
-        assert!(scope.check(&s(root.join("dangling.solidcraft"))).is_err());
-        assert!(scope.check(&s(root.join("b.solidcraft"))).is_ok());
+        assert!(scope.check(&s(root.join("part.orbe"))).is_err());
+        assert!(scope.check(&s(root.join("dangling.orbe"))).is_err());
+        assert!(scope.check(&s(root.join("b.orbe"))).is_ok());
         super::scoped(Some(scope), || {
-            let path = s(root.join("part.solidcraft"));
+            let path = s(root.join("part.orbe"));
             let refused = super::check(&path).and_then(|()| crate::safe_write::write_atomic(std::path::Path::new(&path), b"agent", false));
             assert!(refused.is_err());
         });
-        assert_eq!(std::fs::read_to_string(out.join("part.solidcraft")).unwrap(), "outside");
-        assert!(!out.join("new.solidcraft").exists());
+        assert_eq!(std::fs::read_to_string(out.join("part.orbe")).unwrap(), "outside");
+        assert!(!out.join("new.orbe").exists());
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -1655,12 +1655,12 @@ mod tests {
         use super::{Remote, check_design_path, design_path_is_file, design_path_refusal, read_design_path, remote};
         let net = |h: &str| Some(Remote::Network(h.into()));
         for (path, want) in [
-            (r"\\server\share\part.solidcraft", net("server")),
-            ("//server/share/part.solidcraft", net("server")),
+            (r"\\server\share\part.orbe", net("server")),
+            ("//server/share/part.orbe", net("server")),
             (r"\\Server.corp.example\share", net("Server.corp.example")),
-            (r"\\10.0.0.5\c$\x.solidcraft", net("10.0.0.5")),
-            (r"\\?\UNC\server\share\part.solidcraft", net("server")),
-            (r"\\?\unc\server\share\part.solidcraft", net("server")),
+            (r"\\10.0.0.5\c$\x.orbe", net("10.0.0.5")),
+            (r"\\?\UNC\server\share\part.orbe", net("server")),
+            (r"\\?\unc\server\share\part.orbe", net("server")),
             (r"\??\UNC\server\share\x", net("server")),
             ("//?/UNC/server/share/x", net("server")),
             (r"\\.\pipe\x", Some(Remote::Device)),
@@ -1672,22 +1672,22 @@ mod tests {
             (r"\\.", Some(Remote::Device)),
             ("CON", Some(Remote::Device)),
             ("nul", Some(Remote::Device)),
-            ("NUL.solidcraft", Some(Remote::Device)),
+            ("NUL.orbe", Some(Remote::Device)),
             ("COM1", Some(Remote::Device)),
-            ("com1.txt.solidcraft", Some(Remote::Device)),
+            ("com1.txt.orbe", Some(Remote::Device)),
             ("LPT9.ttf", Some(Remote::Device)),
             (r"C:\work\aux.step", Some(Remote::Device)),
-            ("parts/Con .solidcraft", Some(Remote::Device)),
+            ("parts/Con .orbe", Some(Remote::Device)),
             (r"\\?\C:\work\prn", Some(Remote::Device)),
             // Local: unchanged.
-            (r"C:\work\part.solidcraft", None),
-            ("C:/work/part.solidcraft", None),
-            (r"\\?\C:\work\part.solidcraft", None),
-            ("/home/me/parts/plate.solidcraft", None),
-            ("parts/plate.solidcraft", None),
-            ("../parts/plate.solidcraft", None),
-            ("console.solidcraft", None),
-            (r"C:\com10\x.solidcraft", None),
+            (r"C:\work\part.orbe", None),
+            ("C:/work/part.orbe", None),
+            (r"\\?\C:\work\part.orbe", None),
+            ("/home/me/parts/plate.orbe", None),
+            ("parts/plate.orbe", None),
+            ("../parts/plate.orbe", None),
+            ("console.orbe", None),
+            (r"C:\com10\x.orbe", None),
         ] {
             assert_eq!(remote(path), want, "{path}");
             assert_eq!(design_path_refusal(path, None), want, "{path}");
@@ -1706,9 +1706,9 @@ mod tests {
             }
         }
         // A local file is read as before.
-        let dir = std::env::temp_dir().join(format!("solidcraft-vfs-design-path-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-vfs-design-path-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
-        let p = dir.join("part.solidcraft").to_string_lossy().to_string();
+        let p = dir.join("part.orbe").to_string_lossy().to_string();
         super::write(&p, b"x").unwrap();
         assert_eq!(read_design_path(&p, None, 16).unwrap(), b"x");
         assert_eq!(design_path_is_file(&p, None), Some(true));
@@ -1721,7 +1721,7 @@ mod tests {
     #[test]
     fn an_allowed_network_host_passes_and_only_that_one() {
         use super::{NetworkPolicy, Remote, allowing_hosts, design_path_refusal};
-        let unc = r"\\files.corp\cad\part.solidcraft";
+        let unc = r"\\files.corp\cad\part.orbe";
         assert!(design_path_refusal(unc, None).is_some());
         allowing_hosts(&["FILES.corp".into()], || {
             assert_eq!(design_path_refusal(unc, None), None);
@@ -1731,9 +1731,9 @@ mod tests {
         });
         assert!(design_path_refusal(unc, None).is_some(), "allowed for that action only");
         // The design was opened from that server: its links beside it are reached.
-        assert_eq!(design_path_refusal(unc, Some(r"\\Files.Corp\cad\asm.solidcraft")), None);
-        assert!(design_path_refusal(unc, Some(r"\\other\cad\asm.solidcraft")).is_some());
-        assert!(design_path_refusal(unc, Some("/home/me/asm.solidcraft")).is_some());
+        assert_eq!(design_path_refusal(unc, Some(r"\\Files.Corp\cad\asm.orbe")), None);
+        assert!(design_path_refusal(unc, Some(r"\\other\cad\asm.orbe")).is_some());
+        assert!(design_path_refusal(unc, Some("/home/me/asm.orbe")).is_some());
         let listed = NetworkPolicy { allow_all: false, hosts: vec![r"\\Files.corp".into()] };
         assert!(listed.allows("files.corp") && !listed.allows("evil") && !listed.allows(""));
         assert!(NetworkPolicy { allow_all: true, hosts: vec![] }.allows("anything"));
@@ -1745,7 +1745,7 @@ mod tests {
     fn a_design_font_file_on_a_network_location_is_refused() {
         super::install_checks();
         let calls = super::file_calls();
-        let e = solidcraft_doc::sketch::font_data(Some(r"\\evil.example\fonts\x.ttf")).err().map(|e| e.to_string()).unwrap_or_default();
+        let e = orbe_doc::sketch::font_data(Some(r"\\evil.example\fonts\x.ttf")).err().map(|e| e.to_string()).unwrap_or_default();
         assert!(e.contains(r"network location \\evil.example"), "{e}");
         assert_eq!(super::file_calls(), calls);
     }

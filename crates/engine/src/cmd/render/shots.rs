@@ -4,7 +4,7 @@ use crate::schema::TypedContract;
 use crate::schema::render_shots::{ShotChange, ShotOperation, ShotParams};
 use crate::{Result, Session, params::bad};
 use serde_json::Value;
-use solidcraft_doc::render_settings::RenderSettings;
+use orbe_doc::render_settings::RenderSettings;
 use std::sync::Arc;
 
 pub(super) const CONTRACT: TypedContract<ShotParams> = TypedContract::new();

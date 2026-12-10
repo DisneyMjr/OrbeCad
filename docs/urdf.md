@@ -3,7 +3,7 @@
 A design with components and joints exports as a robot description in URDF (Unified Robot
 Description Format), the format ROS, Gazebo, Isaac Sim, PyBullet and MuJoCo read. Each part
 becomes a link with its mesh, mass and inertia. Each joint becomes a URDF joint, or a short
-chain of them, that moves the parts the way SolidCraft does.
+chain of them, that moves the parts the way OrbeCad does.
 
 - **Desktop:** **File → Export URDF…** goes straight to the save picker and writes the URDF older
   versions wrote. **Export URDF with Options** (`file.export_urdf_options`, from command search) asks for the
@@ -11,7 +11,7 @@ chain of them, that moves the parts the way SolidCraft does.
   prefix points** for the next export; both are off by default.
 - **Commands:** `file.export {"path": "robot.urdf"}` (or `"format": "urdf"`)
 - **MCP:** the `export` tool with a `.urdf` path or `format: "urdf"`
-- **CLI:** `solidcraft-cli run script.json --out robot.urdf`
+- **CLI:** `orbe-cli run script.json --out robot.urdf`
 
 URDF always exports the whole assembly, so `bodies` is refused.
 
@@ -107,16 +107,16 @@ A decal is an image on a face of a part, such as a label, a logo or an ArUco mar
 shown image, placed with **Insert → Decal** or **Insert → Canvas**, becomes one more `<visual>` of
 every link its component gives, at the same origin as the link's own mesh. Its mesh is a COLLADA file (`.dae`) that names the image as its material's
 texture, so Gazebo (Classic and Sim), RViz and other COLLADA readers draw the image where
-SolidCraft shows it.
+OrbeCad shows it.
 
-- The image covers the decal's rectangle as SolidCraft shows it, mirrored when the decal is.
+- The image covers the decal's rectangle as OrbeCad shows it, mirrored when the decal is.
   A decal anchored to sketch points (`canvas.frame_sketch`) is written where its sketch puts it.
 - The quad is written on both sides, 0.2 mm off the face each way, so the face never hides it
   (also for a 24-bit depth buffer seen from 10 m) and one side faces out whichever way the face
   points.
 - The material is opaque: COLLADA readers disagree on what a `<transparency>` of 1 means, and one
   that takes it for a clear surface hid the whole image. A clear pixel of a PNG shows the colour
-  it holds. A decal made partly transparent in SolidCraft (`opacity` below 1) is written opaque,
+  it holds. A decal made partly transparent in OrbeCad (`opacity` below 1) is written opaque,
   with a warning.
 - The image file is written as it is: a PNG stays a PNG, a JPEG becomes `.jpg`. An SVG decal is
   already a PNG in the design.
@@ -134,7 +134,7 @@ placed several times, the frame appears on the first placement.
 
 ## Joints
 
-| SolidCraft joint | URDF |
+| OrbeCad joint | URDF |
 |---|---|
 | Rigid | `fixed` |
 | Revolute | `revolute` about z with limits, or `continuous` without |
@@ -149,7 +149,7 @@ placed several times, the frame appears on the first placement.
 - **Chains:** a joint with several values becomes one URDF joint per value. Between them sit
   links named `<joint>_link1`, `<joint>_link2`. The steps before the last are named
   `<joint>_dof1`, `<joint>_dof2`, and the last one keeps the joint's name.
-- **Values:** each URDF joint value equals the SolidCraft value it comes from: the same angle
+- **Values:** each URDF joint value equals the OrbeCad value it comes from: the same angle
   (in radians) or distance (in metres). This holds whichever side of the joint is nearer the
   base. When the tree reaches a joint from its B side, the chain runs backwards with its axes
   reversed, so the values still match.
@@ -164,7 +164,7 @@ placed several times, the frame appears on the first placement.
 The URDF is written at the design's current joint values, with every part where it is shown,
 including moves not captured yet. The exception is a part the joints place: it exports where its
 joints put it, since they put it back as soon as one moves, and a warning says so. Moving a joint in a simulator puts
-the parts the joint solver places where SolidCraft's **Drive Joints** would.
+the parts the joint solver places where OrbeCad's **Drive Joints** would.
 
 ## The tree
 
@@ -176,14 +176,14 @@ the assembly.
    A side of its first joint, as the solver does when nothing is grounded. A warning says the
    part is not grounded.
 3. A part no joint reaches is fixed where it is. A nested one hangs on its parent part, so it
-   moves with it, as in SolidCraft. A top-level one hangs on `base_link`, with a warning.
+   moves with it, as in OrbeCad. A top-level one hangs on `base_link`, with a warning.
 4. A joint that would close a loop is left out, with a warning, since a tree cannot hold it.
 5. A joint whose snap points no longer resolve (for example, the face it was on is gone) is
    left out, with a warning naming it.
 
 When a component is placed several times, what is nested in it appears in each placement. In
 the URDF the first placement is the one its joints move; the others are copies fixed in their
-parent at their current pose, with a warning when the copied part has a joint. (In SolidCraft
+parent at their current pose, with a warning when the copied part has a joint. (In OrbeCad
 the copies move together, which a URDF could only express with `<mimic>`.) The export stops copying past
 64 levels or 100 000 placements, with a warning.
 

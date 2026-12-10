@@ -6,7 +6,7 @@
 
 use std::sync::{Arc, PoisonError};
 
-use solidcraft_engine::plugin::shader::{Shader, ShaderKind};
+use orbe_engine::plugin::shader::{Shader, ShaderKind};
 
 use crate::SolveApp;
 use crate::plugin_shaders::Pending;
@@ -96,7 +96,7 @@ pub(crate) fn prepare(app: &mut SolveApp, ctx: &egui::Context) {
             Ok(active) => app.plugin_panels.active = Some(active),
             Err(error) => {
                 app.plugin_panels.failed = Some(key.clone());
-                let message = format!("{} {key}: {error}", solidcraft_ui_text::tr(UNREADABLE));
+                let message = format!("{} {key}: {error}", orbe_ui_text::tr(UNREADABLE));
                 log::warn!("{message}");
                 app.set_status(message, true);
                 return;
@@ -115,7 +115,7 @@ pub(crate) fn prepare(app: &mut SolveApp, ctx: &egui::Context) {
     let window = ctx.content_rect().size() * ppp;
     let size = [window.x.round().max(1.0) as u32, window.y.round().max(1.0) as u32];
     let settings = crate::plugin_shaders::settings(&app.preferences.shader_settings, &active.key, &active.shader);
-    let bytes = crate::plugin_shaders::host_uniforms(size, time, ppp, &app.cam, &solidcraft_theme::Tokens::get(), (0.0, [0.0, 0.0]), settings);
+    let bytes = crate::plugin_shaders::host_uniforms(size, time, ppp, &app.cam, &orbe_theme::Tokens::get(), (0.0, [0.0, 0.0]), settings);
     app.blur.set_panel_hook_globals(&bytes);
 }
 
@@ -164,7 +164,7 @@ pub(crate) fn forget(app: &mut SolveApp, plugin: &str) {
 
 fn missing(app: &mut SolveApp, key: &str) {
     app.plugin_panels.failed = Some(key.to_owned());
-    let message = format!("{} {key}: {}", solidcraft_ui_text::tr(UNREADABLE), solidcraft_ui_text::tr("prefs.background_shader_missing"));
+    let message = format!("{} {key}: {}", orbe_ui_text::tr(UNREADABLE), orbe_ui_text::tr("prefs.background_shader_missing"));
     log::warn!("{message}");
     app.set_status(message, true);
 }

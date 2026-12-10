@@ -1,8 +1,8 @@
 //! Stored parameters and stable entity ids for editing an existing sketch pattern.
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::Vec2;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec2;
+use orbe_geom::prelude::*;
 
 use crate::{ConstraintKind, Curve, CurveKind, Sketch, SketchError};
 

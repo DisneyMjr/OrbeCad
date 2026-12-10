@@ -1,1 +1,1 @@
-| `assets/locales/pending/openai-responses.json` | SolidCraft contributors | Original OpenAI Responses settings messages and translations | MIT OR Apache-2.0 |
+| `assets/locales/pending/openai-responses.json` | OrbeCad contributors | Original OpenAI Responses settings messages and translations | MIT OR Apache-2.0 |

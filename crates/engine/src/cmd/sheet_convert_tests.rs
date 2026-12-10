@@ -5,11 +5,11 @@
 //! and plates, plates read from STEP files whose walls come in pieces, plates with recesses, and
 //! sheet metal parts read back from STEP.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::{FRAC_PI_2, PI, SQRT_2};
 
 use serde_json::{Value, json};
-use solidcraft_io::DxfShape;
+use orbe_io::DxfShape;
 
 use crate::Session;
 
@@ -402,10 +402,10 @@ fn the_sheet_follows_the_solid_through_parameter_changes_undo_and_reopening() {
     // The design file keeps the bend edges, and reopens to the same sheet.
     let saved = s.doc.to_json();
     assert!(saved.contains("\"bends\""), "{saved}");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     assert!(same_size(flat_size(&mut reopened), thick, 1e-6));
     // Bend edges came with format 17: a build from before them asks for an update.
-    let version = serde_json::from_str::<Value>(&saved).unwrap()["format"].as_str().and_then(solidcraft_doc::format::version_of);
+    let version = serde_json::from_str::<Value>(&saved).unwrap()["format"].as_str().and_then(orbe_doc::format::version_of);
     assert!(version >= Some(17), "{version:?}");
 }
 
@@ -424,19 +424,19 @@ fn designs_from_before_bend_edges_open_as_recognize_of_the_plate() {
     run(&mut s, "sheet.convert", json!({"body": "Plate", "face": [50, 30, 2]}));
     let mut older: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     assert!(!older.to_string().contains("\"bends\""), "{older}");
-    older["format"] = json!("solidcraft/16");
-    let doc = solidcraft_doc::Document::from_json(&older.to_string()).unwrap();
+    older["format"] = json!("orbe/16");
+    let doc = orbe_doc::Document::from_json(&older.to_string()).unwrap();
     // An older design keeps the numbering of the pieces it was saved with (#3902), and the order
     // of the pieces it splits bodies into (#21552).
-    let mut same = solidcraft_doc::Document::clone(&s.doc);
+    let mut same = orbe_doc::Document::clone(&s.doc);
     same.features.iter_mut().for_each(|f| (f.kernel_piece_order, f.least_face_piece_order) = (true, true));
     // Its rules' hem gaps were inner radii: doubled, they are the same hems (format pending
     // sheet-hem-gap).
     same.sheet.rules.iter_mut().for_each(|r| r.hem_gap = format!("2 * ({})", r.hem_gap));
     // Its plate conversion is Recognize of the same body from the same face, under the same rule.
     for f in &mut same.features {
-        if let solidcraft_doc::FeatureKind::SheetConvert { body, face, rule, .. } = &f.kind {
-            let kind = solidcraft_doc::FeatureKind::SheetRecognize {
+        if let orbe_doc::FeatureKind::SheetConvert { body, face, rule, .. } = &f.kind {
+            let kind = orbe_doc::FeatureKind::SheetRecognize {
                 body: body.clone(),
                 face: Some(*face),
                 skip: Vec::new(),
@@ -995,7 +995,7 @@ fn plate_step(loops: &[Vec<Wall>], t: f64) -> String {
 /// The plate inserted from a STEP file and recognized as sheet metal (an import, #6748), its
 /// surface the side of its top face at `pick`.
 fn convert_step_plate(tag: &str, loops: &[Vec<Wall>], t: f64, pick: [f64; 2]) -> Session {
-    let path = std::env::temp_dir().join(format!("solidcraft-split-walls-{tag}-{}.step", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orbe-split-walls-{tag}-{}.step", std::process::id()));
     std::fs::write(&path, plate_step(loops, t)).unwrap();
     let mut s = Session::default();
     run(&mut s, "file.insert_step", json!({"path": path.to_string_lossy()}));
@@ -1015,7 +1015,7 @@ fn flat_circles(s: &mut Session) -> Vec<(f64, [f64; 2])> {
 /// How many entities of each kind the flat pattern's DXF has.
 fn dxf_entities(s: &mut Session) -> (usize, usize, usize) {
     let result = run(s, "sheet.export_dxf", json!({}));
-    let file = solidcraft_io::read_dxf_file(result["dxf"].as_str().unwrap()).unwrap();
+    let file = orbe_io::read_dxf_file(result["dxf"].as_str().unwrap()).unwrap();
     let mut counts = (0, 0, 0);
     for entity in file.entities() {
         match entity.geometry() {
@@ -1241,12 +1241,12 @@ fn contains(s: &Session, p: [f64; 3]) -> bool {
         .state()
         .bodies
         .first()
-        .is_some_and(|b| b.body.classify_point(solidcore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == solidcraft_kernel::PointClass::Inside)
+        .is_some_and(|b| b.body.classify_point(orbecore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == orbe_kernel::PointClass::Inside)
 }
 
 /// Count actual LINE geometry on an owned layer after the shared layered read.
 fn lines_on(dxf: &str, layer: &str) -> usize {
-    let file = solidcraft_io::read_dxf_file(dxf).unwrap();
+    let file = orbe_io::read_dxf_file(dxf).unwrap();
     file.entities()
         .iter()
         .filter(|entity| matches!(entity.geometry(), DxfShape::Line(..)) && file.layer(entity.layer()).unwrap().name() == layer)
@@ -1291,7 +1291,7 @@ fn a_plate_with_an_engraving_converts_with_the_engraving_as_a_pocket() {
         let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap().to_string();
         assert_eq!((lines_on(&dxf, "OUTLINE"), lines_on(&dxf, layer)), (4, 4), "{pick:?}: {dxf}");
         // Nothing is stored for it: reopened, the design builds the same sheet.
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((volume(&mut reopened) - 2380.0).abs() < 1e-6);
         assert_eq!(flat(&mut reopened), f);
     }
@@ -1309,7 +1309,7 @@ fn a_large_plate_keeps_an_engraving_shallower_than_its_tessellation_tolerance() 
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.extrude", json!({"sketch": "Label", "distance": 0.1, "direction": "negative", "operation": "cut"}));
     for pick in [[450.0, 300.0, 0.0], [450.0, 300.0, 1.0]] {
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut s = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         run(&mut s, "sheet.recognize", json!({"body": "Plate", "face": pick}));
         // 600·400·1 less the engraving's 20·10·0.1.
         assert!((volume(&mut s) - 239_980.0).abs() < 1e-3, "{pick:?}: {}", volume(&mut s));
@@ -1804,9 +1804,9 @@ fn a_converted_trays_corners_are_closed_and_relieved_as_a_flanged_trays_are() {
         // each, so each circle is counted once.
         if shape == "round" {
             let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap_or_default().to_string();
-            let mut arcs: Vec<(solidcore_record::Vec2, f64)> = Vec::new();
-            for g in solidcraft_io::read_dxf(&dxf).unwrap_or_default() {
-                if let solidcraft_io::Geom2::Arc { c, a, .. } = g {
+            let mut arcs: Vec<(orbecore_record::Vec2, f64)> = Vec::new();
+            for g in orbe_io::read_dxf(&dxf).unwrap_or_default() {
+                if let orbe_io::Geom2::Arc { c, a, .. } = g {
                     let rr = a.dist(c);
                     if !arcs.iter().any(|(o, q)| o.dist(c) < 1e-6 && (q - rr).abs() < 1e-6) {
                         arcs.push((c, rr));
@@ -1814,12 +1814,12 @@ fn a_converted_trays_corners_are_closed_and_relieved_as_a_flanged_trays_are() {
                 }
             }
             assert_eq!(arcs.len(), 4, "{arcs:?}");
-            let lo = solidcore_record::Vec2::new(
+            let lo = orbecore_record::Vec2::new(
                 arcs.iter().map(|(c, _)| c.x).fold(f64::MAX, f64::min),
                 arcs.iter().map(|(c, _)| c.y).fold(f64::MAX, f64::min),
             );
             for (x, y) in [(0.0, 0.0), (92.0 + ba, 0.0), (92.0 + ba, 52.0 + ba), (0.0, 52.0 + ba)] {
-                let at = lo + solidcore_record::Vec2::new(x, y);
+                let at = lo + orbecore_record::Vec2::new(x, y);
                 assert!(arcs.iter().any(|(c, r)| c.dist(at) < 1e-6 && (r - 4.0).abs() < 1e-6), "({x}, {y}): {arcs:?}");
             }
         }
@@ -2040,7 +2040,7 @@ fn slotted_tray_round_trip(shape: &str, two: bool, slots: &[[f64; 4]]) -> (Sessi
         }
         run(&mut a, "sheet.refold", json!({}));
     }
-    let path = std::env::temp_dir().join(format!("solidcraft-tray-round-trip-{shape}-{two}-{}-{}.step", slots.len(), std::process::id()));
+    let path = std::env::temp_dir().join(format!("orbe-tray-round-trip-{shape}-{two}-{}-{}.step", slots.len(), std::process::id()));
     run(&mut a, "file.export", json!({"path": path.to_string_lossy()}));
     let mut s = Session::default();
     run(&mut s, "file.insert_step", json!({"path": path.to_string_lossy()}));
@@ -2075,7 +2075,7 @@ fn trays_of_its_own_sheet_metal_convert_back() {
     // A round relief's edge on a bend is a circle of the flat folded round the bend: its angle
     // round the bend runs as the circle's sine does along it, which no spline holds exactly. The
     // kernel folds it as degree-7 pieces within FOLD_TOL times the edge's size of the fold
-    // (FOLD_TOL = 1e-7, solidcore's eval/folded.rs, as close as a folded edge's own chain keeps to
+    // (FOLD_TOL = 1e-7, orbecore's eval/folded.rs, as close as a folded edge's own chain keeps to
     // the fold), and the converted tray reads its reliefs back from those pieces. So the round
     // trip keeps a round relief to that tolerance, not to a rounding: each of its arcs on a bend
     // may lie up to off = 1e-7 x 120 mm from the circle (120 mm, the tray's largest coordinate,

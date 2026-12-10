@@ -1,12 +1,12 @@
 //! Drawing objects presented through the shared Browser.
 use egui::{Id, Rect};
-use solidcraft_engine::doc::drawing::{
+use orbe_engine::doc::drawing::{
     Drawing, Sheet, table,
     view::{View, ViewKind},
 };
-use solidcraft_engine::doc::ids::encode;
-use solidcraft_engine::geom::{PlaneGeom, drawing_view::NamedView};
-use solidcraft_theme::Tokens;
+use orbe_engine::doc::ids::encode;
+use orbe_engine::geom::{PlaneGeom, drawing_view::NamedView};
+use orbe_theme::Tokens;
 use std::collections::HashMap;
 
 use crate::SolveApp;
@@ -51,7 +51,7 @@ pub(crate) fn show(app: &mut SolveApp, rows: &mut Rows<'_>) {
 /// Whether `object` of `drawing` is part of the selection: its row is drawn selected, as a
 /// selected body's is in the design's browser.
 fn picked(app: &SolveApp, drawing: &Drawing, object: u64) -> bool {
-    app.session.selection.iter().any(|s| matches!(s, solidcraft_engine::Sel::Drawing { drawing: d, object: o } if *d == drawing.id && *o == object))
+    app.session.selection.iter().any(|s| matches!(s, orbe_engine::Sel::Drawing { drawing: d, object: o } if *d == drawing.id && *o == object))
 }
 
 /// The row of something on a sheet takes the clicks its place on the sheet takes: a click
@@ -61,7 +61,7 @@ fn object_clicks(app: &mut SolveApp, rows: &mut Rows<'_>, drawing: &Drawing, she
     if !drawing.has_object(object) {
         return;
     }
-    let sel = solidcraft_engine::Sel::Drawing { drawing: drawing.id, object };
+    let sel = orbe_engine::Sel::Drawing { drawing: drawing.id, object };
     let held = crate::tool_modifiers::Held::from_modifiers(rows.ui().input(|input| input.modifiers));
     if let Some(at) = hit.secondary {
         select_sheet(app, sheet);
@@ -172,7 +172,7 @@ fn show_objects(app: &mut SolveApp, rows: &mut Rows<'_>, drawing: &Drawing, shee
                 Some(table::Kind::Revision) => (app.tr("ui.drawing_browser_revision_table").to_string(), None),
                 None => {
                     let msg = format!("ui.drawing_browser_{kind}");
-                    let label = solidcraft_ui_text::format(&msg, &[("number", &(index + 1).to_string())]);
+                    let label = orbe_ui_text::format(&msg, &[("number", &(index + 1).to_string())]);
                     (label, matches!(kind, "dimension" | "note").then_some(kind))
                 }
             };
@@ -279,5 +279,5 @@ pub(crate) fn view_name(app: &SolveApp, drawing: &Drawing, view: &View, number: 
         };
         return app.tr(key).to_string();
     }
-    solidcraft_ui_text::format("ui.drawing_browser_view", &[("number", &number.to_string())])
+    orbe_ui_text::format("ui.drawing_browser_view", &[("number", &number.to_string())])
 }

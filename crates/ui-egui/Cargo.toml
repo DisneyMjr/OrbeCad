@@ -1,6 +1,6 @@
 [package]
-name = "solidcraft-ui-egui"
-description = "SolidCraft user interface (egui + wgpu): the swappable front end"
+name = "orbe-ui-egui"
+description = "OrbeCad user interface (egui + wgpu): the swappable front end"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,36 +12,36 @@ workspace = true
 default = ["usage-stats"]
 # Anonymous usage statistics (docs/privacy.md, src/usage_stats.rs). Without it none of the
 # counting, the notice, the network code or the endpoint is compiled in.
-usage-stats = ["dep:getrandom", "solidcraft-engine/usage-stats"]
+usage-stats = ["dep:getrandom", "orbe-engine/usage-stats"]
 
 [dependencies]
 craft-plugin = { workspace = true }
-solidcraft-viewport-egui = { workspace = true }
-solidcraft-viewport-gpu = { workspace = true }
-solidcraft-viewport = { workspace = true }
-solidcraft-views = { workspace = true }
-solidcore-record = { workspace = true }
-solidcraft-kernel = { workspace = true }
-solidcraft-engine = { workspace = true }
-solidcraft-control = { workspace = true }
-solidcraft-control-egui = { workspace = true }
+orbe-viewport-egui = { workspace = true }
+orbe-viewport-gpu = { workspace = true }
+orbe-viewport = { workspace = true }
+orbe-views = { workspace = true }
+orbecore-record = { workspace = true }
+orbe-kernel = { workspace = true }
+orbe-engine = { workspace = true }
+orbe-control = { workspace = true }
+orbe-control-egui = { workspace = true }
 # The UI kit and its components (ribbon, app bar, history bar, navigation bar, view compass,
-# preferences window, start page, window chrome, theme files), drawn from SolidCraft's data.
-solidcraft-ui-kit = { workspace = true }
+# preferences window, start page, window chrome, theme files), drawn from OrbeCad's data.
+orbe-ui-kit = { workspace = true }
 # App-neutral panel placement core.
-solidcraft-panel-layout = { workspace = true }
-# SolidCraft's look, installed into the kit: its icon set, glyphs, interface faces and built-in themes.
-solidcraft-look = { workspace = true }
+orbe-panel-layout = { workspace = true }
+# OrbeCad's look, installed into the kit: its icon set, glyphs, interface faces and built-in themes.
+orbe-look = { workspace = true }
 # The widget registry (handles, rects, counts) the UI kit publishes into.
-solidcraft-ui-registry = { workspace = true }
-solidcraft-color = { workspace = true }
-solidcraft-ui-text = { workspace = true }
+orbe-ui-registry = { workspace = true }
+orbe-color = { workspace = true }
+orbe-ui-text = { workspace = true }
 # The token contract every component draws with; the theme system here resolves and sets it.
-solidcraft-theme = { workspace = true }
+orbe-theme = { workspace = true }
 egui = { workspace = true }
 egui-wgpu = { workspace = true }
-solidcraft-gpu = { workspace = true }
-solidcraft-space-mouse = { workspace = true, features = ["serde"] }
+orbe-gpu = { workspace = true }
+orbe-space-mouse = { workspace = true, features = ["serde"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
@@ -78,9 +78,9 @@ winreg = "0.56"
 [dev-dependencies]
 # Tests report a context locked inside its own lock (#21091).
 egui = { workspace = true, features = ["lock_nesting_report"] }
-# The kit's test fixtures for SolidCraft's tests of the kit with its data.
-solidcraft-ui-kit = { workspace = true, features = ["test-support"] }
-solidcraft-engine = { workspace = true, features = ["bundled-render-library", "profile"] }
+# The kit's test fixtures for OrbeCad's tests of the kit with its data.
+orbe-ui-kit = { workspace = true, features = ["test-support"] }
+orbe-engine = { workspace = true, features = ["bundled-render-library", "profile"] }
 # Parse the source guard structurally, including code after inline test modules.
 syn = { workspace = true, features = ["visit"] }
 # The catalog guard reads every UI source file as Rust tokens; already in the tree through

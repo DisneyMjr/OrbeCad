@@ -2,7 +2,7 @@
 //! Rhino): nothing passes through STEP text on the way. What each writer can hold differs, and
 //! [`Writes`] says what the model is built with for it: the product structure or the bodies where
 //! the design shows them, a mesh beside each exact shape or only for mesh bodies, looks as
-//! appearances or as each body's colour, and colours linear or as SolidCraft keeps them (sRGB).
+//! appearances or as each body's colour, and colours linear or as OrbeCad keeps them (sRGB).
 //!
 //! Product structure: each component is a product definition named after it, holding its bodies
 //! in its own frame, and each placement of it an occurrence named after the occurrence, placed in
@@ -13,14 +13,14 @@
 //! placement that is not a rigid one (a mirror, or a number that is not finite), the bodies are
 //! written where the design shows them, all in that root definition.
 //!
-//! Each body: its exact B-rep ([`solidcraft_kernel::write_cadir`], from the body's record), and the
+//! Each body: its exact B-rep ([`orbe_kernel::write_cadir`], from the body's record), and the
 //! mesh the design is drawn with at the export's quality ([`crate::display_mesh_at`]) as a
-//! tessellation of it, so the writer writes SolidCraft's mesh rather than meshing again. A mesh
+//! tessellation of it, so the writer writes OrbeCad's mesh rather than meshing again. A mesh
 //! body has the mesh alone, as is every body of an export asked for meshes only
 //! ([`crate::CadmpegOptions::meshes_only`]). A B-rep CADIR cannot hold yet is written as its mesh,
 //! with a warning naming the body.
 //!
-//! Looks: one appearance per distinct look, named after it, its colour linear (SolidCraft's are
+//! Looks: one appearance per distinct look, named after it, its colour linear (OrbeCad's are
 //! sRGB, CADIR's as USD's linear) with the look's opacity as alpha, and the PBR parameters
 //! (`metallic`, `roughness`, `ior`, the names `UsdPreviewSurface` gives its inputs) when the look
 //! has them. A body's look is bound to the body; a face with a look of its own is bound to a
@@ -60,8 +60,8 @@ use cadmpeg_ir::scalar::{FiniteReal, PositiveLength};
 use cadmpeg_ir::tessellation::{Tessellation, TessellationMesh, TessellationTriangleGroup};
 use cadmpeg_ir::topology::{Body, BodyKind, Color};
 use cadmpeg_ir::transform::Transform;
-use solidcraft_doc::appearance::Look;
-use solidcraft_doc::{Document, Mat, ModelBody, ModelState};
+use orbe_doc::appearance::Look;
+use orbe_doc::{Document, Mat, ModelBody, ModelState};
 
 use super::CadmpegOptions;
 use crate::MeshQuality;
@@ -93,7 +93,7 @@ pub(crate) struct Writes {
     pub bound_meshes: bool,
     /// Looks as appearances bound to bodies and faces; else each body's colour alone.
     pub appearances: bool,
-    /// Colours linear (OpenUSD's); else as SolidCraft keeps them, sRGB.
+    /// Colours linear (OpenUSD's); else as OrbeCad keeps them, sRGB.
     pub linear: bool,
     /// Pcurves on planes kept; `false` leaves them out, for a writer that makes them from the
     /// edges itself and takes no other.
@@ -166,7 +166,7 @@ pub(crate) fn design_for(
     quality: MeshQuality,
     writes: Writes,
 ) -> Result<Built, String> {
-    let _span = solidcraft_profile::span("io", "cadir_out.design");
+    let _span = orbe_profile::span("io", "cadir_out.design");
     let root = clean(&doc.name).or_else(|| clean(name)).unwrap_or_else(|| "Design".into());
     let mut b = Builder::new(doc, quality, writes, &options.hidden);
     let assembly = bodies.is_empty() && !doc.occurrences.is_empty();
@@ -177,7 +177,7 @@ pub(crate) fn design_for(
         ));
     }
     let structured = assembly && writes.products;
-    let unplaced = doc.occurrences.iter().find(|o| !solidcraft_doc::is_placement(&o.transform));
+    let unplaced = doc.occurrences.iter().find(|o| !orbe_doc::is_placement(&o.transform));
     b.physics = options.physics && writes.products && CadmpegOptions::physics_fits(doc, bodies);
     b.surfaces = &options.surfaces;
     // A picture is not attached to a body, so a part of the design cannot say which pictures are
@@ -217,10 +217,10 @@ fn clean(s: &str) -> Option<String> {
     (!s.trim().is_empty()).then(|| s.trim().to_string())
 }
 
-/// An id of this design's model: `solidcraft:design:<kind>#<key>`, the key padded so the model's
+/// An id of this design's model: `orbe:design:<kind>#<key>`, the key padded so the model's
 /// arenas, sorted by id, keep the order they were made in.
 fn id<T: TryFrom<String>>(kind: &str, key: usize) -> Result<T, String> {
-    let s = format!("solidcraft:design:{kind}#{key:09}");
+    let s = format!("orbe:design:{kind}#{key:09}");
     T::try_from(s.clone()).map_err(|_| format!("{s} is not a CADIR identity"))
 }
 
@@ -230,10 +230,10 @@ fn transform(m: &Mat) -> Option<Transform> {
     Transform::affine([row(0), row(1), row(2)])
 }
 
-/// SolidCraft's sRGB colour (bytes) and an opacity as a CADIR colour: linear when `linear` (as
+/// OrbeCad's sRGB colour (bytes) and an opacity as a CADIR colour: linear when `linear` (as
 /// OpenUSD's are), else the sRGB values themselves.
 fn colour(rgb: [u8; 3], opacity: f64, linear: bool) -> Option<Color> {
-    let channel = |v: u8| if linear { solidcraft_color::srgb::decode8(v) } else { f64::from(v) / 255.0 };
+    let channel = |v: u8| if linear { orbe_color::srgb::decode8(v) } else { f64::from(v) / 255.0 };
     let [r, g, b] = rgb.map(|v| channel(v).clamp(0.0, 1.0) as f32);
     let a = if opacity.is_finite() { opacity.clamp(0.0, 1.0) as f32 } else { 1.0 };
     Color::new(r, g, b, a)
@@ -398,7 +398,7 @@ impl<'a> Builder<'a> {
     /// The mass of body `b` (its geometry `geometry` in its component's frame) for component
     /// `component`, from its material's density and its closed mesh; a body that does not close
     /// adds none, with a warning.
-    fn add_mass(&mut self, b: &ModelBody, geometry: &solidcraft_kernel::Body, component: u64) {
+    fn add_mass(&mut self, b: &ModelBody, geometry: &orbe_kernel::Body, component: u64) {
         match crate::mass_properties(geometry) {
             Ok(Some(mp)) => {
                 // g/cm³ to kg/mm³.
@@ -430,7 +430,7 @@ impl<'a> Builder<'a> {
             return None;
         }
         let to_mesh = match self.doc.model_body_offset(b) {
-            Some(offset) => solidcraft_doc::mat_mul(offset, &b.source_transform),
+            Some(offset) => orbe_doc::mat_mul(offset, &b.source_transform),
             None => b.source_transform,
         };
         Some((first, to_mesh))
@@ -458,7 +458,7 @@ impl<'a> Builder<'a> {
         }
         let n = self.decal_count;
         self.decal_count += 1;
-        let prefix = format!("solidcraft:decal-{n:09}");
+        let prefix = format!("orbe:decal-{n:09}");
         let body: BodyId = BodyId::try_from(format!("{prefix}:body#0")).map_err(|_| format!("{prefix}: not a CADIR identity"))?;
         let tessellation = cadmpeg_ir::tessellation::TessellationId::try_from(format!("{prefix}:tessellation#0"))
             .map_err(|_| format!("{prefix}: not a CADIR identity"))?;
@@ -716,11 +716,11 @@ impl<'a> Builder<'a> {
                 shown.entry(component).or_default().push(path);
             }
         }
-        let world_names = solidcraft_doc::WorldNames::new(doc, model);
+        let world_names = orbe_doc::WorldNames::new(doc, model);
         for (b, owner) in model.bodies.iter().zip(owners) {
             let Some(&key) = keys.get(&owner) else { continue };
             let framed = match doc.model_body_offset(b) {
-                Some(offset) if !solidcraft_doc::is_identity(offset) => match solidcraft_kernel::transform_matrix(&b.body, *offset) {
+                Some(offset) if !orbe_doc::is_identity(offset) => match orbe_kernel::transform_matrix(&b.body, *offset) {
                     Ok(f) => Some(f),
                     Err(e) => {
                         self.warnings.push(format!("{}: not written: it could not be taken into its component's frame: {e}", b.name));
@@ -768,7 +768,7 @@ impl<'a> Builder<'a> {
         // The placed instances, walked from the root, as the design's own walk caps them. Each
         // parent's children keep their ordinal among all its children; one whose component has
         // no definition is left out here, once, not on every instance of its parent.
-        let mut children: HashMap<u64, Vec<(u32, &solidcraft_doc::Occurrence, ProductDefinitionId)>> = HashMap::new();
+        let mut children: HashMap<u64, Vec<(u32, &orbe_doc::Occurrence, ProductDefinitionId)>> = HashMap::new();
         let mut counts: HashMap<u64, u32> = HashMap::new();
         for o in &doc.occurrences {
             let count = counts.entry(o.parent).or_default();
@@ -813,8 +813,8 @@ impl<'a> Builder<'a> {
         if cut {
             self.warnings.push(format!(
                 "the assembly is too large or too deep: placements past {} levels or {} in all were left out",
-                solidcraft_doc::MAX_PLACEMENT_DEPTH,
-                solidcraft_doc::MAX_PLACEMENTS
+                orbe_doc::MAX_PLACEMENT_DEPTH,
+                orbe_doc::MAX_PLACEMENTS
             ));
         }
         if self.physics {
@@ -885,7 +885,7 @@ impl<'a> Builder<'a> {
     fn body(
         &mut self,
         b: &ModelBody,
-        geometry: &solidcraft_kernel::Body,
+        geometry: &orbe_kernel::Body,
         name: &str,
         surface: Option<(&'a crate::SurfacePlan, Mat)>,
         optics: Option<&'a crate::OpticsPlan>,
@@ -893,7 +893,7 @@ impl<'a> Builder<'a> {
         let shown = clean(&b.name).unwrap_or_else(|| "a body".into());
         let n = self.bodies;
         self.bodies += 1;
-        let prefix = format!("solidcraft:body-{n:09}");
+        let prefix = format!("orbe:body-{n:09}");
         let name = clean(name).unwrap_or_else(|| shown.clone());
         let label = self.writes.label;
         // Each record face's CADIR face, when the exact shape is written.
@@ -1078,7 +1078,7 @@ impl<'a> Builder<'a> {
         let written = self.tessellation(&prefix, id.as_ref(), &mesh, &face_looks, coordinates);
         if written.is_err() {
             // Not written, so its size is not the file's.
-            let solidcraft_geom::Mesh { triangles, .. } = mesh;
+            let orbe_geom::Mesh { triangles, .. } = mesh;
             self.refund(mesh.positions.len(), triangles.len());
         }
         match written {
@@ -1119,12 +1119,12 @@ impl<'a> Builder<'a> {
 
     /// `geometry`'s exact shape written as body `name` under `prefix`, once the writer takes it
     /// ([`Writes::admit`]).
-    fn brep(&mut self, geometry: &solidcraft_kernel::Body, prefix: &str, name: &str) -> Result<solidcraft_kernel::CadirWritten, String> {
-        let record = solidcraft_kernel::brep_record(geometry).map_err(|e| e.to_string())?;
+    fn brep(&mut self, geometry: &orbe_kernel::Body, prefix: &str, name: &str) -> Result<orbe_kernel::CadirWritten, String> {
+        let record = orbe_kernel::brep_record(geometry).map_err(|e| e.to_string())?;
         let tolerance = record.tolerance;
         if let Some(admit) = self.writes.admit {
             let mut alone = CadIr::empty();
-            solidcraft_kernel::write_cadir(&mut alone.model, &record, prefix, Some(name)).map_err(|e| e.to_string())?;
+            orbe_kernel::write_cadir(&mut alone.model, &record, prefix, Some(name)).map_err(|e| e.to_string())?;
             if let Some(t) = PositiveLength::new(tolerance) {
                 alone.tolerances.linear = t;
             }
@@ -1134,7 +1134,7 @@ impl<'a> Builder<'a> {
             alone.finalize();
             admit(&alone).map_err(|e| format!("cadmpeg's {} writer cannot write it yet ({e})", self.writes.label))?;
         }
-        let w = solidcraft_kernel::write_cadir(&mut self.ir.model, &record, prefix, Some(name)).map_err(|e| e.to_string())?;
+        let w = orbe_kernel::write_cadir(&mut self.ir.model, &record, prefix, Some(name)).map_err(|e| e.to_string())?;
         if tolerance.is_finite() && tolerance > 0.0 {
             self.tolerance = Some(self.tolerance.map_or(tolerance, |t| t.max(tolerance)));
         }
@@ -1142,9 +1142,9 @@ impl<'a> Builder<'a> {
     }
 
     /// `geometry`'s mesh at the export's quality, within the file's size cap.
-    fn mesh(&mut self, geometry: &solidcraft_kernel::Body, shown: &str) -> Result<solidcraft_geom::Mesh, Unmeshed> {
+    fn mesh(&mut self, geometry: &orbe_kernel::Body, shown: &str) -> Result<orbe_geom::Mesh, Unmeshed> {
         let mesh = crate::display_mesh_at(geometry, self.quality).map_err(|e| Unmeshed::Failed(format!("could not be meshed: {e}")))?;
-        let solidcraft_geom::Mesh { triangles, .. } = &mesh;
+        let orbe_geom::Mesh { triangles, .. } = &mesh;
         if triangles.is_empty() {
             return Err(Unmeshed::Failed("could not be meshed: no face gave triangles".into()));
         }
@@ -1183,11 +1183,11 @@ impl<'a> Builder<'a> {
         &mut self,
         prefix: &str,
         body: Option<&BodyId>,
-        mesh: &solidcraft_geom::Mesh,
+        mesh: &orbe_geom::Mesh,
         face_looks: &BTreeMap<u32, AppearanceId>,
         coordinates: Option<cadmpeg_ir::tessellation::TextureCoordinates>,
     ) -> Result<(), String> {
-        let solidcraft_geom::Mesh { triangles, tri_face, .. } = mesh;
+        let orbe_geom::Mesh { triangles, tri_face, .. } = mesh;
         if triangles.is_empty() {
             return Err("its mesh has no triangles".into());
         }
@@ -1259,7 +1259,7 @@ pub(crate) enum Unmeshed {
 /// Whether a body of a meshes-only export (`meshes_only`) whose mesh failed (`made`) is written
 /// as its exact shape: only when it has one (it is not a mesh body, `is_mesh`), and only when the
 /// mesh failed, not when it passed the size cap.
-pub(crate) fn shape_instead(made: &Result<solidcraft_geom::Mesh, Unmeshed>, meshes_only: bool, is_mesh: bool) -> bool {
+pub(crate) fn shape_instead(made: &Result<orbe_geom::Mesh, Unmeshed>, meshes_only: bool, is_mesh: bool) -> bool {
     meshes_only && !is_mesh && matches!(made, Err(Unmeshed::Failed(_)))
 }
 
@@ -1268,11 +1268,11 @@ pub(crate) fn shape_instead(made: &Result<solidcraft_geom::Mesh, Unmeshed>, mesh
 /// take is (the file's writer meshes it). The size cap stays fatal, and so does a failed mesh of a
 /// body with no exact shape, which has nothing else to be written as.
 pub(crate) fn kept_without_mesh(
-    made: Result<solidcraft_geom::Mesh, Unmeshed>,
+    made: Result<orbe_geom::Mesh, Unmeshed>,
     has_brep: bool,
     shown: &str,
     warnings: &mut Vec<String>,
-) -> Result<Option<solidcraft_geom::Mesh>, String> {
+) -> Result<Option<orbe_geom::Mesh>, String> {
     match made {
         Ok(mesh) => Ok(Some(mesh)),
         Err(Unmeshed::Failed(e)) if has_brep => {
@@ -1344,10 +1344,10 @@ mod tests {
         let doc = Document::new("Unwritten");
         let hidden = crate::Hidden::default();
         let mut b = Builder::new(&doc, MeshQuality::Standard, Writes::USD, &hidden);
-        let mesh = solidcraft_geom::Mesh { positions: vec![solidcore_record::Vec3::new(0.0, 0.0, 0.0); 3], ..Default::default() };
+        let mesh = orbe_geom::Mesh { positions: vec![orbecore_record::Vec3::new(0.0, 0.0, 0.0); 3], ..Default::default() };
         assert!(b.charge(mesh.positions.len(), mesh.triangles.len()).is_some());
         assert_eq!(b.bytes, 3 * BYTES_PER_POINT);
-        assert!(b.tessellation("solidcraft:body-000000000", None, &mesh, &BTreeMap::new(), None).is_err());
+        assert!(b.tessellation("orbe:body-000000000", None, &mesh, &BTreeMap::new(), None).is_err());
         b.refund(mesh.positions.len(), mesh.triangles.len());
         assert_eq!(b.bytes, 0);
     }

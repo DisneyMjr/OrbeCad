@@ -985,7 +985,7 @@ mod checkbox_in_use {
     use crate::ui_kit::{self, checkbox, test_checkbox_shapes as checkbox_shapes, test_raster as raster, test_textures_update as textures_update};
     use egui::{Rect, Shape, Ui, vec2};
     use serde_json::json;
-    use solidcraft_theme::Tokens;
+    use orbe_theme::Tokens;
     use std::collections::HashMap;
 
     fn surface(
@@ -1016,10 +1016,10 @@ mod checkbox_in_use {
 
     #[test]
     fn actual_config_appearance_preferences_and_menu_boxes_and_ticks_match_at_1x_2x() {
-        let previous = solidcraft_theme::is_dark();
-        let evidence = std::env::var_os("SOLIDCRAFT_CHECKBOX_EVIDENCE").map(std::path::PathBuf::from);
+        let previous = orbe_theme::is_dark();
+        let evidence = std::env::var_os("ORBE_CHECKBOX_EVIDENCE").map(std::path::PathBuf::from);
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             for ppp in [1.0, 2.0] {
                 let reference_ctx = crate::fonts::test_context();
                 reference_ctx.set_pixels_per_point(ppp);
@@ -1056,7 +1056,7 @@ mod checkbox_in_use {
                     };
                     appearance.pbr = Some(Default::default());
                     appearance.local.overwrite = true;
-                    app.ui.pick_mode = solidcraft_engine::PickMode::Bodies;
+                    app.ui.pick_mode = orbe_engine::PickMode::Bodies;
                     if name == "preferences" {
                         // Find the redesigned Layout checkbox by its current visible label.
                         crate::prefs::open_at(&mut app, crate::prefs::PAGE_LAYOUT);
@@ -1120,7 +1120,7 @@ mod checkbox_in_use {
                 }
             }
         }
-        solidcraft_theme::set_dark(previous);
+        orbe_theme::set_dark(previous);
     }
 }
 
@@ -1128,7 +1128,7 @@ mod checkbox_in_use {
 mod disclosure_artwork {
     use crate::{icon_svg, scenario, ui_kit::*};
     use egui::{ColorImage, Pos2, Rect, vec2};
-    use solidcraft_theme::Tokens;
+    use orbe_theme::Tokens;
 
     fn assert_glyph(
         ctx: &egui::Context,
@@ -1147,7 +1147,7 @@ mod disclosure_artwork {
         let master = icon_svg::resolve(id).master;
         let image = icon_svg::render(
             icon_svg::doc_for(master, px).unwrap(),
-            icon_svg::Look { dark: true, accent: None, vision: solidcraft_theme::vision(), palette: None },
+            icon_svg::Look { dark: true, accent: None, vision: orbe_theme::vision(), palette: None },
             px,
         )
         .unwrap();
@@ -1175,9 +1175,9 @@ mod disclosure_artwork {
 
     #[test]
     fn section_card_and_floating_window_folds_render_down_when_open_right_when_closed() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = orbe_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             for open in [false, true] {
                 for surface in ["section", "card", "window"] {
                     let ctx = crate::fonts::test_context();
@@ -1228,7 +1228,7 @@ mod disclosure_artwork {
                 }
             }
         }
-        solidcraft_theme::set_dark(previous);
+        orbe_theme::set_dark(previous);
     }
 
     #[test]
@@ -1244,7 +1244,7 @@ mod disclosure_artwork {
             let size = icon.width().round() as u32;
             let expected = icon_svg::render(
                 icon_svg::doc_for(icon_svg::resolve("chevron").master, size).unwrap(),
-                icon_svg::Look { dark: true, accent: None, vision: solidcraft_theme::vision(), palette: None },
+                icon_svg::Look { dark: true, accent: None, vision: orbe_theme::vision(), palette: None },
                 size,
             )
             .unwrap();
@@ -1379,7 +1379,7 @@ fn host_names_in(source: &str, names: &std::collections::BTreeSet<String>) -> Ve
 /// (the theme) and the kit and its components must take from the host as data.
 fn host_names() -> std::collections::BTreeSet<String> {
     let mut names: std::collections::BTreeSet<String> = crate::workspace::TAB_ACCENTS.names().map(str::to_owned).collect();
-    names.extend(solidcraft_engine::command_specs().into_iter().map(|spec| spec.id.to_owned()));
+    names.extend(orbe_engine::command_specs().into_iter().map(|spec| spec.id.to_owned()));
     names
 }
 
@@ -1492,8 +1492,8 @@ fn message_id_guard_finds_host_ids_but_skips_kit_vocabulary_and_tests() {
     let names = host_message_ids();
     assert!(names.contains("prefs.blur_off") && !names.contains("ui.undo") && !names.contains("Invert"));
     let source = r#"
-        fn host() -> &'static str { solidcraft_ui_text::tr("prefs.blur_off") }
-        fn kit() -> &'static str { solidcraft_ui_text::tr("ui.undo") }
+        fn host() -> &'static str { orbe_ui_text::tr("prefs.blur_off") }
+        fn kit() -> &'static str { orbe_ui_text::tr("ui.undo") }
         fn handle() -> String { format!("prefs:blur_cost:{}", "ai.prefs.pointer_preview_hidden") }
         #[cfg(test)]
         mod tests { fn sample() -> &'static str { "sketch_text.bold" } }

@@ -1,6 +1,6 @@
 [package]
-name = "solidcraft-io"
-description = "SolidCraft file formats: designs (JSON), STL, OBJ, STEP, IGES, 3MF and glTF, and FreeCAD/Rhino import"
+name = "orbe-io"
+description = "OrbeCad file formats: designs (JSON), STL, OBJ, STEP, IGES, 3MF and glTF, and FreeCAD/Rhino import"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,20 +15,20 @@ dxf-legacy-baseline-tests = []
 trust-unknown-source = []
 
 [dependencies]
-solidcore-record = { workspace = true }
-solidcraft-color = { workspace = true }
-solidcraft-geom = { workspace = true }
-solidcraft-kernel = { workspace = true }
-solidcraft-doc = { workspace = true }
-solidcraft-format = { workspace = true }
+orbecore-record = { workspace = true }
+orbe-color = { workspace = true }
+orbe-geom = { workspace = true }
+orbe-kernel = { workspace = true }
+orbe-doc = { workspace = true }
+orbe-format = { workspace = true }
 # Signed provenance records in a design container (`src/design/provenance.rs`).
 ciborium = { workspace = true }
 serde_bytes = { workspace = true }
 coset = { workspace = true }
 ed25519-dalek = { workspace = true }
 pgp = { workspace = true }
-solidcraft-profile = { workspace = true }
-solidcraft-sketch = { workspace = true }
+orbe-profile = { workspace = true }
+orbe-sketch = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
 zip = { workspace = true }
@@ -85,7 +85,7 @@ sysinfo = { workspace = true }
 trash = "5.2.9"
 
 [dev-dependencies]
-solidcraft-sketch = { workspace = true }
-solidcraft-testkit = { workspace = true }
+orbe-sketch = { workspace = true }
+orbe-testkit = { workspace = true }
 # Provenance tests sign with a software OpenPGP key, so they need no GnuPG or smartcard.
 rand = "0.8"

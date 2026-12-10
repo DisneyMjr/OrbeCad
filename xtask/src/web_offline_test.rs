@@ -1,10 +1,10 @@
 //! `cargo xtask web-offline-test [--site DIR]`: prove that the web app works offline and updates.
 //!
 //! Serves six release builds, a site without the app and a development build at
-//! `/solidcraft/app/` (as on GitHub Pages, with its 10-minute HTTP caching) from a local server
+//! `/orbe/app/` (as on GitHub Pages, with its 10-minute HTTP caching) from a local server
 //! that can also act offline, flaky, hung or mid-deployment, or hold chosen responses until the
 //! test lets them go (nothing here depends on how fast the network or the machine is), plus another copy of the app at
-//! `/solidcraft/elsewhere/` on the same origin, and drives headless Chrome through the DevTools
+//! `/orbe/elsewhere/` on the same origin, and drives headless Chrome through the DevTools
 //! protocol through these steps (twenty-two page launches, which failures are numbered by):
 //!
 //! 1. online, build v1: the page loads, the service worker takes over and keeps every file;
@@ -66,9 +66,9 @@ use serde_json::{Value, json};
 
 use crate::web_offline;
 
-const PREFIX: &str = "/solidcraft/app/";
+const PREFIX: &str = "/orbe/app/";
 /// Another copy of the app on the same origin.
-const ELSEWHERE: &str = "/solidcraft/elsewhere/";
+const ELSEWHERE: &str = "/orbe/elsewhere/";
 /// How long one launch may take (a real build compiles ~30 MB of wasm). Generous: the CI
 /// runners that take fork pull requests run several jobs per machine under gVisor, where one
 /// launch has taken over 90 s.
@@ -83,9 +83,9 @@ const CONNECTIONS_PER_SERVER: usize = 6;
 
 /// Exercise the real browser build's command bridge, using the same Chrome harness as the offline test.
 pub fn run_api(site: &str, smoke: bool) -> Result<(), String> {
-    let site = std::fs::canonicalize(site).map_err(|e| format!("{site}: {e}; build apps/solidcraft-web with trunk first"))?;
+    let site = std::fs::canonicalize(site).map_err(|e| format!("{site}: {e}; build apps/orbe-web with trunk first"))?;
     if !site.join("index.html").is_file() {
-        return Err(format!("{}: index.html missing; build apps/solidcraft-web with trunk first", site.display()));
+        return Err(format!("{}: index.html missing; build apps/orbe-web with trunk first", site.display()));
     }
     let chrome = find_chrome().ok_or("web-api-test: Chrome not found (set CHROME to its executable)")?;
     let work = TempDir::new()?;
@@ -104,7 +104,7 @@ pub fn run_api(site: &str, smoke: bool) -> Result<(), String> {
     cdp.call("Emulation.setFocusEmulationEnabled", json!({"enabled": true}))?;
     // Use the app's normal backend selection, including WebGPU where available.
     cdp.call("Page.navigate", json!({"url": format!("http://127.0.0.1:{}{PREFIX}", server.port)}))?;
-    wait_for(&mut cdp, "!!window.solidcraft && !document.getElementById('solidcraft_loading')", "the browser API is ready", |v| v == true)?;
+    wait_for(&mut cdp, "!!window.orbe && !document.getElementById('orbe_loading')", "the browser API is ready", |v| v == true)?;
     println!("web-api-test: mouse buttons: {}", mouse_test(&mut cdp)?);
     let result = cdp.eval(API_TEST)?;
     let path = downloads.join("Untitled-view.dxf");
@@ -137,7 +137,7 @@ fn smoke_test(cdp: &mut Cdp, port: u16, downloads: &Path) -> Result<(), String> 
     cdp.call("Emulation.setDeviceMetricsOverride", json!({"width": 1280, "height": 720, "deviceScaleFactor": 1, "mobile": false}))?;
     cdp.call("Page.navigate", json!({"url": format!("http://127.0.0.1:{port}{PREFIX}")}))?;
     loop {
-        let state = match cdp.eval("({error: window.smokeError, ready: !!window.solidcraft && !document.getElementById('solidcraft_loading')})") {
+        let state = match cdp.eval("({error: window.smokeError, ready: !!window.orbe && !document.getElementById('orbe_loading')})") {
             Ok(state) => state,
             // Navigation can replace about:blank's execution context during the first poll.
             Err(e) if e.contains("Execution context was destroyed") || e.contains("Cannot find context") => Value::Null,
@@ -162,9 +162,9 @@ fn smoke_test(cdp: &mut Cdp, port: u16, downloads: &Path) -> Result<(), String> 
         // with that request's frame, after at least three paints and its GPU readback.
         let shot = cdp.eval(&format!(
             "window.smokeRun(async () => {{
-                await window.solidcraft.request('ui.camera', {{yaw: {yaw}, fit: true}});
-                const shot = await window.solidcraft.request('ui.screenshot', {{path: '/downloads/{name}'}});
-                const ui = await window.solidcraft.request('ui.inspect');
+                await window.orbe.request('ui.camera', {{yaw: {yaw}, fit: true}});
+                const shot = await window.orbe.request('ui.screenshot', {{path: '/downloads/{name}'}});
+                const ui = await window.orbe.request('ui.inspect');
                 if (!Number.isFinite(ui.camera.yaw) || Math.abs(ui.camera.yaw - {yaw}) > 1e-6) throw new Error('camera did not reach yaw {yaw}');
                 return shot;
             }})"
@@ -222,7 +222,7 @@ window.smokeRun = async run => {
 "#;
 
 const SMOKE_TEST: &str = r#"(async () => {
-    const app = window.solidcraft;
+    const app = window.orbe;
     const check = (ok, message) => { if (!ok) throw new Error(message); };
     await app.request('ui.home', {open: false});
     await app.execute('solid.box', {length: 30, width: 20, height: 10, body_name: 'Browser smoke box'});
@@ -259,7 +259,7 @@ fn drawing_test(browser: &Chrome, port: u16) -> Result<String, String> {
 /// The app started afresh at `?drawing={step}`, then [`DRAWING_TEST`] run in it with `kept`.
 fn start_and_run(tab: &mut Cdp, port: u16, step: &str, kept: &Value) -> Result<Value, String> {
     tab.call("Page.navigate", json!({"url": format!("http://127.0.0.1:{port}{PREFIX}?drawing={step}")}))?;
-    let ready = format!("location.search === '?drawing={step}' && !!window.solidcraft && !document.getElementById('solidcraft_loading')");
+    let ready = format!("location.search === '?drawing={step}' && !!window.orbe && !document.getElementById('orbe_loading')");
     wait_for(tab, &ready, &format!("the app starts ({step})"), |v| v == true)?;
     tab.eval(&format!("{DRAWING_TEST}({PLATE}, {kept})"))
 }
@@ -275,7 +275,7 @@ const PLATE: &str = include_str!("../../examples/acceptance/drawing_m2.json");
 /// nothing out of date. Last the host keeps the design and says it saved it, so the next start
 /// has nothing to recover. Wasm aborts reject at once instead of leaving the reply unsettled.
 const DRAWING_TEST: &str = r#"(async (plate, kept) => {
-    const app = window.solidcraft;
+    const app = window.orbe;
     const check = (condition, message) => { if (!condition) throw new Error(message); };
     const crashed = new Promise((_, reject) => {
         window.addEventListener('error', event => reject(event.error || new Error(event.message)), {once: true});
@@ -344,7 +344,7 @@ const DRAWING_TEST: &str = r#"(async (plate, kept) => {
 /// moving inside the page lets go of none (#16209).
 fn mouse_test(cdp: &mut Cdp) -> Result<String, String> {
     // The model viewport, not the start page, under the pointer.
-    let ui = cdp.eval("window.solidcraft.request('ui.home', {open: false}).then(() => window.solidcraft.request('ui.inspect'))")?;
+    let ui = cdp.eval("window.orbe.request('ui.home', {open: false}).then(() => window.orbe.request('ui.inspect'))")?;
     let at = |i: usize| ui["viewport"][i].as_f64().ok_or("web-api-test: no model viewport");
     let (x, y) = (at(0)? + at(2)? / 2.0, at(1)? + at(3)? / 2.0);
     let mouse = |cdp: &mut Cdp, kind: &str, (x, y): (f64, f64), button: &str, buttons: u32| {
@@ -354,7 +354,7 @@ fn mouse_test(cdp: &mut Cdp) -> Result<String, String> {
     };
     // The buttons egui holds once two frames have run.
     let held = |cdp: &mut Cdp| -> Result<u64, String> {
-        let v = cdp.eval("(async () => { await window.solidcraft.request('ui.inspect'); await window.solidcraft.request('ui.inspect'); return window.solidcraft.buttons(); })()")?;
+        let v = cdp.eval("(async () => { await window.orbe.request('ui.inspect'); await window.orbe.request('ui.inspect'); return window.orbe.buttons(); })()")?;
         v.as_u64().ok_or_else(|| format!("web-api-test: buttons() gave {v}"))
     };
     let expect = |cdp: &mut Cdp, want: u64, what: &str| -> Result<(), String> {
@@ -395,7 +395,7 @@ fn mouse_test(cdp: &mut Cdp) -> Result<String, String> {
     // canvas's next sibling, and back to the canvas, and the window hears each blur too.
     let focus = |cdp: &mut Cdp, to: &str| -> Result<(), String> {
         let js = format!(
-            "(() => {{ const c = document.getElementById('solidcraft_canvas'), t = c && c.nextElementSibling; if (!t || t.tagName !== 'INPUT') return 'no hidden text input after the canvas'; const e = {to}; e.focus(); return document.activeElement === e ? 'ok' : 'the focus did not move to ' + e.tagName; }})()"
+            "(() => {{ const c = document.getElementById('orbe_canvas'), t = c && c.nextElementSibling; if (!t || t.tagName !== 'INPUT') return 'no hidden text input after the canvas'; const e = {to}; e.focus(); return document.activeElement === e ? 'ok' : 'the focus did not move to ' + e.tagName; }})()"
         );
         match cdp.eval(&js)? {
             Value::String(s) if s == "ok" => Ok(()),
@@ -424,7 +424,7 @@ fn mouse_test(cdp: &mut Cdp) -> Result<String, String> {
 /// default action isn't cancelled, while Tab's is (the app moves between its fields with it).
 const KEYS_TEST: &str = r#"(async () => {
     const check = (condition, message) => { if (!condition) throw new Error(message); };
-    const canvas = document.getElementById('solidcraft_canvas');
+    const canvas = document.getElementById('orbe_canvas');
     canvas.focus();
     canvas.dispatchEvent(new FocusEvent('focus'));
     const cancelled = init => {
@@ -439,7 +439,7 @@ const KEYS_TEST: &str = r#"(async () => {
 })()"#;
 
 const API_TEST: &str = r#"(async () => {
-    const app = window.solidcraft;
+    const app = window.orbe;
     const check = (condition, message) => { if (!condition) throw new Error(message); };
     const waitForUi = async (ready, message) => {
         const deadline = performance.now() + 120_000;
@@ -631,7 +631,7 @@ pub fn run(root: &Path, site: Option<&str>, required: bool) -> Result<(), String
                 std::fs::write(&index, mark(&html, build)?).map_err(|e| format!("{}: {e}", index.display()))?;
             }
             // The wasm ran: the loading message is gone (started) or says why it couldn't start.
-            "(() => { const el = document.getElementById('solidcraft_loading'); return !el || !el.innerText.startsWith('Loading'); })()"
+            "(() => { const el = document.getElementById('orbe_loading'); return !el || !el.innerText.startsWith('Loading'); })()"
         }
         None => {
             let registration = registration_script(root)?;
@@ -772,7 +772,7 @@ pub fn run(root: &Path, site: Option<&str>, required: bool) -> Result<(), String
     // Every page was remembered long ago.
     let age = "caches.keys().then((ks) => Promise.all(ks.map(async (k) => {
       const c = await caches.open(k);
-      if (k.startsWith('solidcraft-app-pages ')) for (const r of await c.keys()) {
+      if (k.startsWith('orbe-app-pages ')) for (const r of await c.keys()) {
         const page = await (await c.match(r)).json();
         await c.put(r, new Response(JSON.stringify({ ...page, at: 0 })));
       }
@@ -833,7 +833,7 @@ pub fn run(root: &Path, site: Option<&str>, required: bool) -> Result<(), String
     if !shared.as_str().is_some_and(|text| text.contains("\"v3\"")) {
         let records = cdp
             .eval(
-                "caches.keys().then(async (ks) => { const out = {}; for (const k of ks) if (k.startsWith('solidcraft-app-pages ')) { const c = await caches.open(k); for (const r of await c.keys()) out[r.url] = await (await c.match(r)).text(); } return out; })",
+                "caches.keys().then(async (ks) => { const out = {}; for (const k of ks) if (k.startsWith('orbe-app-pages ')) { const c = await caches.open(k); for (const r of await c.keys()) out[r.url] = await (await c.match(r)).text(); } return out; })",
             )
             .unwrap_or_default();
         // Whether the request went through the worker at all (workerStart is 0 when it did not).
@@ -847,7 +847,7 @@ pub fn run(root: &Path, site: Option<&str>, required: bool) -> Result<(), String
     // A page whose record is lost never gets the worker's build instead: its request fails visibly.
     let lost = cdp.eval(
         "caches.keys().then(async (ks) => {
-          for (const k of ks) if (k.startsWith('solidcraft-app-pages ')) { const c = await caches.open(k); for (const r of await c.keys()) await c.delete(r); }
+          for (const k of ks) if (k.startsWith('orbe-app-pages ')) { const c = await caches.open(k); for (const r of await c.keys()) await c.delete(r); }
           return (await fetch('shared.js?lost', { cache: 'no-store' })).status;
         })",
     )?;
@@ -930,7 +930,7 @@ pub fn run(root: &Path, site: Option<&str>, required: bool) -> Result<(), String
 /// What a launch shows: the page, which build it is, whether it started, the worker's caches.
 const STATE_JS: &str = "(async () => {
   const scope = new URL('.', location.href).href;
-  const prefix = 'solidcraft-app ' + new URL(scope).pathname + ' ';
+  const prefix = 'orbe-app ' + new URL(scope).pathname + ' ';
   const caches_ = {}, kept = {}, retired = [], complete = [];
   // Each cache is read with `caches.match`, never opened: opening a cache that a worker has just
   // deleted makes it again (empty), and nothing would delete it after that.
@@ -967,7 +967,7 @@ fn file_count(build: &Path) -> Result<usize, String> {
 
 /// The worker's cache for a build of the copy at `path` (sw.js's CACHE_PREFIX + version).
 fn cache_name(path: &str, version: &str) -> String {
-    format!("solidcraft-app {path} {version}")
+    format!("orbe-app {path} {version}")
 }
 
 /// A real build must hold what the generator writes for its files: `build.json`, and a `sw.js`
@@ -1011,9 +1011,9 @@ fn mark(html: &str, build: &str) -> Result<String, String> {
 
 /// The service worker registration from the web app's index.html (so the stand-in uses it).
 fn registration_script(root: &Path) -> Result<String, String> {
-    let path = root.join("apps/solidcraft-web/index.html");
+    let path = root.join("apps/orbe-web/index.html");
     let html = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let at = html.find("serviceWorker").ok_or("apps/solidcraft-web/index.html doesn't register the service worker")?;
+    let at = html.find("serviceWorker").ok_or("apps/orbe-web/index.html doesn't register the service worker")?;
     let start = html.get(..at).and_then(|h| h.rfind("<script>")).ok_or("index.html: no <script> around the registration")?;
     let end = html.get(at..).and_then(|h| h.find("</script>")).map(|e| at + e + "</script>".len()).ok_or("index.html: unclosed <script>")?;
     html.get(start..end).map(str::to_string).ok_or_else(|| "index.html: bad registration script".into())
@@ -1057,7 +1057,7 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new() -> Result<TempDir, String> {
-        let dir = std::env::temp_dir().join(format!("solidcraft-web-offline-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-web-offline-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         Ok(TempDir(dir))

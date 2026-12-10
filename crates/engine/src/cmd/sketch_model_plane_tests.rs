@@ -4,8 +4,8 @@
 //! the links follow when a parameter moves the plane.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 
 use crate::Session;
 
@@ -77,7 +77,7 @@ fn project_onto_a_plane_built_from_a_sketch_line_follows_the_parameter() {
         assert!(world_point(s, "B", "c1.center").dist(end) < 1e-9);
     };
     check(&s);
-    check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+    check(&Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap()));
     // Editing the sketch again after the change refreshes its links on the moved plane.
     run(&mut s, "sketch.edit", json!({"sketch": "B"}));
     run(&mut s, "sketch.point", json!({"point": [10, 10]}));
@@ -165,7 +165,7 @@ fn a_sketch_on_a_plane_with_an_origin_given_as_expressions_follows_its_parameter
     assert!(origin(&s).dist(Vec3::new(5.0, 12.0, 0.0)) < 1e-9, "{:?}", origin(&s));
 
     // Saved and opened, it still follows.
-    let mut cold = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut cold = Session { doc: orbe_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     cold.refresh();
     run(&mut cold, "parameters.change", json!({"name": "station", "expression": "50 mm"}));
     assert!(cold.model.state().sketch(id).unwrap().plane.origin.dist(Vec3::new(5.0, 52.0, 0.0)) < 1e-9);
@@ -174,7 +174,7 @@ fn a_sketch_on_a_plane_with_an_origin_given_as_expressions_follows_its_parameter
     let mut n = Session::default();
     let id = run(&mut n, "sketch.create", json!({"plane": plane(json!(["5 mm", 12, 0]))}))["sketch"].as_u64().unwrap();
     assert!(n.model.state().sketch(id).unwrap().plane.origin.dist(Vec3::new(5.0, 12.0, 0.0)) < 1e-9);
-    assert!(matches!(n.doc.features[0].kind, solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Custom { .. }, .. }));
+    assert!(matches!(n.doc.features[0].kind, orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Custom { .. }, .. }));
 
     let before = s.doc.clone();
     for (origin, expected) in [(json!([0, "nope", 0]), "origin y"), (json!([0, "30 deg", 0]), "origin y"), (json!([0, true, "station"]), "origin")] {

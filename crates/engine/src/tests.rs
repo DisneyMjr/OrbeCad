@@ -1,4 +1,4 @@
-use solidcraft_geom::MeshGeom;
+use orbe_geom::MeshGeom;
 use std::f64::consts::PI;
 
 use serde_json::{Value, json};
@@ -10,7 +10,7 @@ pub(crate) struct Folder(pub std::path::PathBuf);
 
 impl Folder {
     pub(crate) fn new(name: &str) -> Folder {
-        let dir = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-{name}-{}", std::process::id()));
+        let dir = orbe_io::vfs::temp_dir().join(format!("orbe-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         Folder(dir)
     }
@@ -31,7 +31,7 @@ pub(crate) mod mesh_convert;
 /// to `canvas.insert` and `canvas.decal` as a file, never as text.
 pub(crate) fn image_file(bytes: &[u8]) -> String {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let dir = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-test-images-{}", std::process::id()));
+    let dir = orbe_io::vfs::temp_dir().join(format!("orbe-test-images-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(format!("{}.img", NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
     std::fs::write(&path, bytes).unwrap();
@@ -145,7 +145,7 @@ fn edge_picks_on_bodies_apart_keep_the_body_they_lie_on() {
         s
     };
     let kept = |s: &Session| match &s.doc.features.last().unwrap().kind {
-        solidcraft_doc::FeatureKind::Chamfer { body, .. } => body.as_ref().map(|b| b.0.clone()),
+        orbe_doc::FeatureKind::Chamfer { body, .. } => body.as_ref().map(|b| b.0.clone()),
         k => panic!("{k:?}"),
     };
     let each = |s: &Session| ["Low", "High"].map(|b| s.model.state().body(b).unwrap().measure().unwrap().volume);
@@ -184,7 +184,7 @@ fn an_edge_along_another_bodys_seam_is_picked() {
     let mut s = Session::default();
     run(&mut s, "solid.cylinder", json!({"radius": 10, "height": 10, "body_name": "Rod"}));
     let rod = s.model.state().body("Rod").unwrap().body.clone();
-    let mesh = rod.mesh(&solidcraft_kernel::MeshTolerance::chord(0.06)).unwrap();
+    let mesh = rod.mesh(&orbe_kernel::MeshTolerance::chord(0.06)).unwrap();
     let seam = mesh.edges.iter().zip(&mesh.seams).find(|(_, seam)| **seam).unwrap().0[0];
     // The box's quarter past the seam's line is outside the cylinder: they touch along it.
     run(
@@ -194,7 +194,7 @@ fn an_edge_along_another_bodys_seam_is_picked() {
     );
     run(&mut s, "solid.chamfer", json!({"edges": [[seam.x, seam.y, 5]], "distance": 1}));
     let kept = match &s.doc.features.last().unwrap().kind {
-        solidcraft_doc::FeatureKind::Chamfer { body, .. } => body.as_ref().map(|b| b.0.clone()),
+        orbe_doc::FeatureKind::Chamfer { body, .. } => body.as_ref().map(|b| b.0.clone()),
         k => panic!("{k:?}"),
     };
     assert_eq!(kept.as_deref(), Some("Block"));
@@ -216,7 +216,7 @@ fn fillet_as_wide_as_a_face_rounds_it_off() {
 /// The owner's ruling of 2026-10-30: two edges of a 20 mm box rounded r2 in one fillet (they
 /// meet in a mitre at the corner (20, 0, 20), the upright edge there sharp), then the upright edge
 /// r3 in a second fillet, whose tangent chain takes the mitre's seam with it. The corner is
-/// solidcore's setback corner for three rounds of different radii there (solidcore#2382): 15
+/// orbecore's setback corner for three rounds of different radii there (orbecore#2382): 15
 /// faces, 7927.724282512234 mm³. The r2 rounds keep their names, and the r3 round and the
 /// corner's six patches are the second fillet's.
 #[test]
@@ -226,10 +226,10 @@ fn a_later_round_at_a_mitred_corner_is_blended_with_the_rounds_there() {
     let first = run(&mut s, "solid.fillet", json!({"edges": [[20, 10, 20], [10, 0, 20]], "radius": 2}))["feature"].as_u64().unwrap();
     // A point halfway along each r2 round, at 45° between its faces.
     let k = 2.0 - 2.0_f64.sqrt();
-    let rounds = [solidcore_record::Vec3::new(20.0 - k, 10.0, 20.0 - k), solidcore_record::Vec3::new(10.0, k, 20.0 - k)];
-    let named = |s: &mut Session, at: solidcore_record::Vec3| {
+    let rounds = [orbecore_record::Vec3::new(20.0 - k, 10.0, 20.0 - k), orbecore_record::Vec3::new(10.0, k, 20.0 - k)];
+    let named = |s: &mut Session, at: orbecore_record::Vec3| {
         let st = s.model.state();
-        let (d, index) = solidcraft_doc::appearance::nearest_face(st.body("Box").unwrap(), at).unwrap();
+        let (d, index) = orbe_doc::appearance::nearest_face(st.body("Box").unwrap(), at).unwrap();
         // Found on the display mesh, whose facets lie within its chord of the faces.
         assert!(d < 0.05, "{at:?} is {d} off the nearest face");
         let faces = run(s, "model.faces", json!({"body": "Box"}))["faces"].as_array().cloned().unwrap_or_default();
@@ -247,7 +247,7 @@ fn a_later_round_at_a_mitred_corner_is_blended_with_the_rounds_there() {
     assert_eq!(after, before);
     // The r3 round (halfway up, at 45°) and the corner's patches: the faces the second fillet made.
     let k3 = 3.0 - 4.5_f64.sqrt();
-    assert!(named(&mut s, solidcore_record::Vec3::new(20.0 - k3, k3, 10.0)).starts_with(&format!("F{second}:blend(")));
+    assert!(named(&mut s, orbecore_record::Vec3::new(20.0 - k3, k3, 10.0)).starts_with(&format!("F{second}:blend(")));
     let made = faces.iter().filter(|f| f["name"].as_str().is_some_and(|n| n.starts_with(&format!("F{second}:")))).count();
     // the r3 round and the corner's six patches
     assert_eq!(made, 7, "{faces:?}");
@@ -264,13 +264,13 @@ fn join_extrude_from_a_chamfered_top_face() {
     run(&mut s, "solid.chamfer", json!({"edges": [[10, 0, 20]], "distance": "bevel"}));
     let base = volume(&mut s);
     let id = run(&mut s, "sketch.create", json!({"plane": {"face": [0, 0, 20]}}))["sketch"].as_u64().unwrap();
-    let solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { anchor: Some(anchor), .. }, sketch } =
+    let orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Face { anchor: Some(anchor), .. }, sketch } =
         &s.doc.feature(id).unwrap().kind
     else {
         panic!("the chamfered cap retains its exact original construction support");
     };
     assert_eq!(anchor.target.origin_feature, source);
-    assert!(matches!(anchor.target.certificate, Some(solidcraft_doc::config::FaceCertificate::ExtrudeCap { high: true, .. })));
+    assert!(matches!(anchor.target.certificate, Some(orbe_doc::config::FaceCertificate::ExtrudeCap { high: true, .. })));
     assert!(!sketch.links.is_empty());
     assert!(sketch.links.iter().all(|link| link.auto_face && !link.lost));
     // The default linked cap outline is radius8; no explicit fixed plane or
@@ -283,7 +283,7 @@ fn join_extrude_from_a_chamfered_top_face() {
         run(&mut s, "parameters.change", json!({"name":"height","expression":format!("{height} mm")}));
         run(&mut s, "parameters.change", json!({"name":"bevel","expression":format!("{bevel} mm")}));
         let expected = PI * (100. * height - (10. * bevel * bevel - bevel * bevel * bevel / 3.) + (10. - bevel) * (10. - bevel) * 5.);
-        let loaded = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let loaded = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
         let mut cold = Session::new(loaded);
         let warm_volume = volume(&mut s);
         let cold_volume = volume(&mut cold);
@@ -297,15 +297,15 @@ fn join_extrude_from_a_chamfered_top_face() {
             assert!((solved.plane.origin.z - height).abs() < 1e-8);
             assert!(solved.sketch.links.iter().all(|link| link.auto_face && !link.lost));
             let body = &state.bodies[0];
-            assert_eq!(body.body.classify_point(solidcore_record::Vec3::new(0., 0., height + 4.)).unwrap(), solidcraft_kernel::PointClass::Inside);
-            assert_eq!(body.body.classify_point(solidcore_record::Vec3::new(0., 0., height + 6.)).unwrap(), solidcraft_kernel::PointClass::Outside);
+            assert_eq!(body.body.classify_point(orbecore_record::Vec3::new(0., 0., height + 4.)).unwrap(), orbe_kernel::PointClass::Inside);
+            assert_eq!(body.body.classify_point(orbecore_record::Vec3::new(0., 0., height + 6.)).unwrap(), orbe_kernel::PointClass::Outside);
             assert_eq!(
-                body.body.classify_point(solidcore_record::Vec3::new(10. - bevel - 0.5, 0., height + 4.)).unwrap(),
-                solidcraft_kernel::PointClass::Inside
+                body.body.classify_point(orbecore_record::Vec3::new(10. - bevel - 0.5, 0., height + 4.)).unwrap(),
+                orbe_kernel::PointClass::Inside
             );
             assert_eq!(
-                body.body.classify_point(solidcore_record::Vec3::new(10. - bevel + 0.5, 0., height + 4.)).unwrap(),
-                solidcraft_kernel::PointClass::Outside
+                body.body.classify_point(orbecore_record::Vec3::new(10. - bevel + 0.5, 0., height + 4.)).unwrap(),
+                orbe_kernel::PointClass::Outside
             );
         }
     }
@@ -694,19 +694,19 @@ fn rounds_on_a_bar_running_tangent_into_a_cylinder() {
     // through (32, 8, 15) is a cylinder of radius 8.
     let state = s.model.state();
     let rec = state.bodies[0].body.record();
-    let p0 = solidcore_record::Vec3::new(32.0, 8.0, 15.0);
-    let on: Vec<&solidcore_record::brep::Surface> = rec
+    let p0 = orbecore_record::Vec3::new(32.0, 8.0, 15.0);
+    let on: Vec<&orbecore_record::brep::Surface> = rec
         .faces
         .iter()
         .map(|f| &f.surface)
         .filter(|s| {
-            let e = solidcraft_geom::brep::eval::SurfaceEval::new(s).ok();
+            let e = orbe_geom::brep::eval::SurfaceEval::new(s).ok();
             e.and_then(|e| e.project(p0, None, 1e-6).and_then(|uv| e.point(uv))).is_some_and(|q| q.dist(p0) < 1e-6)
         })
         .collect();
     let kinds: Vec<String> = on.iter().map(|s| format!("{s:?}").chars().take(48).collect()).collect();
     assert!(
-        !on.is_empty() && on.iter().all(|s| matches!(s, solidcore_record::brep::Surface::Cylinder { radius, .. } if (radius - 8.0).abs() < 1e-9)),
+        !on.is_empty() && on.iter().all(|s| matches!(s, orbecore_record::brep::Surface::Cylinder { radius, .. } if (radius - 8.0).abs() < 1e-9)),
         "{kinds:?}"
     );
 }
@@ -835,7 +835,7 @@ fn box_fillet_cut_part() {
     let l: Vec<String> = r["curves"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
     let corner = s.doc.sketch(s.active_sketch.unwrap()).unwrap().curves[0].clone();
     let start = match corner.kind {
-        solidcraft_sketch::CurveKind::Line { a, .. } => s.doc.sketch(s.active_sketch.unwrap()).unwrap().points[a].id.clone(),
+        orbe_sketch::CurveKind::Line { a, .. } => s.doc.sketch(s.active_sketch.unwrap()).unwrap().points[a].id.clone(),
         _ => panic!(),
     };
     run(&mut s, "sketch.constraint.coincident", json!({"a": start, "b": "origin"}));
@@ -872,7 +872,7 @@ fn box_fillet_cut_part() {
     assert!(rel(volume(&mut s), expect2) < 5e-4);
 
     // Export STL and STEP.
-    let dir = std::env::temp_dir().join(format!("solidcraft-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let stl = dir.join("part.stl");
     run(&mut s, "file.export", json!({"path": stl.to_string_lossy()}));
@@ -880,7 +880,7 @@ fn box_fillet_cut_part() {
     let step = dir.join("part.step");
     run(&mut s, "file.export", json!({"path": step.to_string_lossy()}));
     assert!(std::fs::read_to_string(&step).unwrap().contains("ISO-10303-21"));
-    let design = dir.join("part.solidcraft");
+    let design = dir.join("part.orbe");
     run(&mut s, "file.save_as", json!({"path": design.to_string_lossy()}));
     let mut s2 = Session::default();
     run(&mut s2, "doc.open", json!({"path": design.to_string_lossy()}));
@@ -943,7 +943,7 @@ fn revolved_planar_faces_come_out_whole() {
 /// Controls, which measured before the fix too: square (dx 0) the edge sweeps a plane, a rise
 /// of 1e-9 is not written as a cone, and at dx 1e-5 the cone is tall enough to read back. The
 /// 1e-6 relative bound is Measure's accuracy with room (the doc of
-/// `solidcraft_smlib::MEASURE_ACCURACY`: analytic primitives within 2e-7 of their
+/// `orbe_smlib::MEASURE_ACCURACY`: analytic primitives within 2e-7 of their
 /// closed forms): it shows the body measures at the right volume, not that it resolves the
 /// rise (1e-9 changes the volume by 1e-10 relative).
 #[test]
@@ -1397,8 +1397,8 @@ fn hostile_params_never_panic() {
                         // ran one after another on every thread (over half an hour in CI).
                         let mut start = Session::default();
                         // Hostile plugin ids must never name packages in the user's real install folder.
-                        start.plugin_state.plugins_dir = Some(solidcraft_io::vfs::temp_dir().join(format!(
-                            "solidcraft-hostile-plugins-{}-{}",
+                        start.plugin_state.plugins_dir = Some(orbe_io::vfs::temp_dir().join(format!(
+                            "orbe-hostile-plugins-{}-{}",
                             std::process::id(),
                             id.replace('.', "-")
                         )));
@@ -1513,7 +1513,7 @@ fn command_ids_resolve_one_way() {
     assert!(command_specs().iter().all(|c| normalize_command_id(c.id) == Some(c.id)), "a registered id that does not read as itself");
 }
 
-/// Only SolidCraft's own dotted ids name commands; other ids are unknown commands.
+/// Only OrbeCad's own dotted ids name commands; other ids are unknown commands.
 #[test]
 fn only_own_ids_name_commands() {
     for old in ["Extrude", "SketchCreate", "FusionFilletEdgesCommand"] {
@@ -1679,7 +1679,7 @@ fn sample_edges_chain_and_faces() {
     let chain = m.tangent_chain(e, 2f64.to_radians());
     // The plate's top outline: 4 lines and 4 corner arcs (a boolean may leave an edge twice,
     // once per face; count distinct ones).
-    let mut mids: Vec<solidcore_record::Vec3> = Vec::new();
+    let mut mids: Vec<orbecore_record::Vec3> = Vec::new();
     for i in &chain {
         let p = &m.edges[*i];
         let mid = p[p.len() / 2];
@@ -1777,7 +1777,7 @@ fn timeline_edits_reresolve_references() {
 
 /// A 40 × 30 × 20 box exported to a STEP file in a fresh temp directory.
 fn step_box_file(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("solidcraft-step-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-step-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 40, "width": 30, "height": 20}));
@@ -1863,7 +1863,7 @@ fn step_open_then_model_on_it() {
 
     // The design saves and reopens without the STEP file.
     let before = volume(&mut s);
-    let design = p.with_extension("solidcraft");
+    let design = p.with_extension("orbe");
     run(&mut s, "file.save_as", json!({"path": design.to_string_lossy()}));
     std::fs::remove_file(&p).unwrap();
     let mut s2 = Session::default();
@@ -1876,7 +1876,7 @@ fn step_open_then_model_on_it() {
 /// join was refused past the comparison budget.
 #[test]
 fn join_onto_a_finely_faceted_import() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-step-faceted-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-step-faceted-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let n = 4000;
     let mut pts: Vec<[f64; 2]> =
@@ -1998,8 +1998,8 @@ fn step_insert_shell_and_errors() {
     assert_eq!(*d.doc, *before);
 }
 
-fn body_volume(st: &solidcraft_doc::ModelState) -> f64 {
-    st.bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum()
+fn body_volume(st: &orbe_doc::ModelState) -> f64 {
+    st.bodies.iter().map(|b| orbe_kernel::measure(&b.body).unwrap().volume).sum()
 }
 
 /// What an import found wrong is told where it is (`document.inspect`'s `defects`, the Browser's
@@ -2007,7 +2007,7 @@ fn body_volume(st: &solidcraft_doc::ModelState) -> f64 {
 /// the component that would have held it. The bodies that read are all there.
 #[test]
 fn step_insert_tells_which_body_and_component_its_problems_are_in() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-step-defects-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-step-defects-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("parts.step");
     let mut source = Session::default();
@@ -2070,7 +2070,7 @@ fn step_insert_tells_which_body_and_component_its_problems_are_in() {
 /// ownership behind.
 #[test]
 fn step_insert_delete_removes_assembly_and_undo_restores_it() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-step-delete-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-step-delete-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("parts.step");
     let mut source = Session::default();
@@ -2085,7 +2085,7 @@ fn step_insert_delete_removes_assembly_and_undo_restores_it() {
     let kept = s.doc_mut().add_component(Some("Kept"), 0).unwrap();
     let kept_occurrence = s.doc.occurrence_of(kept).unwrap().clone();
     run(&mut s, "file.insert_step", json!({"path": path.to_string_lossy(), "name": "Imported"}));
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert!(reopened.find_feature("Imported").unwrap().inserted, "the insert keeps its mark through save");
     run(&mut s, "solid.mirror", json!({"bodies": ["Part"], "plane": {"origin": [0, 30, 0], "normal": [0, 1, 0]}}));
     assert!(s.model.state().body("Part (3)").is_some());
@@ -2273,8 +2273,8 @@ fn twisted_ruled_faces_are_meshed_to_the_chord_tolerance() {
     run(&mut s, "solid.loft", json!({"sections": [{"sketch": "Bottom"}, {"sketch": "Top"}], "operation": "new"}));
     let st = s.model.state();
     let body = &st.bodies.first().unwrap().body;
-    let exact = solidcraft_kernel::measure(body).unwrap().volume;
-    let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.05)).unwrap();
+    let exact = orbe_kernel::measure(body).unwrap().volume;
+    let mesh = body.mesh(&orbe_kernel::MeshTolerance::chord(0.05)).unwrap();
     let volume: f64 = mesh
         .triangles
         .iter()
@@ -2321,7 +2321,7 @@ fn a_hole_position_of_expressions_follows_the_parameters() {
     run(&mut s, "solid.hole", json!({"position": [80, 10, 4], "clearance": "M5", "name": "Fixed"}));
     let centre_y = |s: &Session| {
         let st = s.model.state();
-        solidcraft_kernel::measure(&st.body("Plate").unwrap().body).unwrap().centroid.y
+        orbe_kernel::measure(&st.body("Plate").unwrap().body).unwrap().centroid.y
     };
     let hole = |s: &Session, name: &str| -> Value {
         let saved: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
@@ -2422,7 +2422,7 @@ fn auto_extrude_joins_side_contact_elbow_and_keeps_new_body_explicit() {
             assert!(body.validity().is_empty());
             assert_eq!(body.lumps().unwrap().len(), 1);
             assert_eq!(body.face_count(), 8, "the two flat elbow sides must be single faces");
-            assert_eq!(body.classify_point(solidcore_record::Vec3::new(5.0, 10.0, 25.0)).unwrap(), solidcraft_kernel::PointClass::Inside);
+            assert_eq!(body.classify_point(orbecore_record::Vec3::new(5.0, 10.0, 25.0)).unwrap(), orbe_kernel::PointClass::Inside);
         }
     }
 }
@@ -2445,8 +2445,8 @@ fn auto_extrude_joins_corner_screw_boss() {
     assert_eq!(body.lumps().unwrap().len(), 1);
     assert!(body.validity().is_empty());
     assert_eq!(
-        body.classify_point(solidcore_record::Vec3::new(10.0, 10.0, 32.0)).unwrap(),
-        solidcraft_kernel::PointClass::Outside,
+        body.classify_point(orbecore_record::Vec3::new(10.0, 10.0, 32.0)).unwrap(),
+        orbe_kernel::PointClass::Outside,
         "the screw hole stays open"
     );
 }
@@ -2945,7 +2945,7 @@ fn saved_sections_are_kept_switched_and_saved_with_the_design() {
     run(&mut s, "inspect.section.rename", json!({"section": "Wall", "name": "Inner wall"}));
 
     // Saved and reopened, both are there and still show.
-    let reopened: solidcraft_doc::Document = serde_json::from_str(&serde_json::to_string(&*s.doc).unwrap()).unwrap();
+    let reopened: orbe_doc::Document = serde_json::from_str(&serde_json::to_string(&*s.doc).unwrap()).unwrap();
     assert_eq!(reopened.saved_sections.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["Inner wall", "End"]);
     let mut again = Session::new(reopened);
     assert_eq!(run(&mut again, "inspect.section.list", json!({}))["shown"], Value::Null);
@@ -2976,20 +2976,20 @@ fn saved_sections_far_from_the_origin_are_told_apart() {
 /// A saved section from a damaged file is refused rather than shown.
 #[test]
 fn saved_section_with_a_bad_plane_is_not_shown() {
-    let mut doc = solidcraft_doc::Document::new("Damaged");
-    let plane = |id: u64, normal: solidcore_record::Vec3| solidcraft_doc::SavedSectionPlane {
+    let mut doc = orbe_doc::Document::new("Damaged");
+    let plane = |id: u64, normal: orbecore_record::Vec3| orbe_doc::SavedSectionPlane {
         id,
-        origin: solidcore_record::Vec3::ZERO,
+        origin: orbecore_record::Vec3::ZERO,
         normal,
         hidden: false,
     };
     for (name, planes) in [
-        ("zero normal", vec![plane(1, solidcore_record::Vec3::ZERO)]),
-        ("id zero", vec![plane(0, solidcore_record::Vec3::X)]),
-        ("same id twice", vec![plane(1, solidcore_record::Vec3::X), plane(1, solidcore_record::Vec3::Y)]),
-        ("too many", (1..=9).map(|i| plane(i, solidcore_record::Vec3::X)).collect()),
+        ("zero normal", vec![plane(1, orbecore_record::Vec3::ZERO)]),
+        ("id zero", vec![plane(0, orbecore_record::Vec3::X)]),
+        ("same id twice", vec![plane(1, orbecore_record::Vec3::X), plane(1, orbecore_record::Vec3::Y)]),
+        ("too many", (1..=9).map(|i| plane(i, orbecore_record::Vec3::X)).collect()),
     ] {
-        doc.saved_sections.push(solidcraft_doc::SavedSection { name: name.into(), planes, hatch: true });
+        doc.saved_sections.push(orbe_doc::SavedSection { name: name.into(), planes, hatch: true });
     }
     let mut s = Session::new(doc);
     for name in ["zero normal", "id zero", "same id twice", "too many"] {
@@ -3254,7 +3254,7 @@ fn extrude_a_body_face() {
 /// solid features.
 #[test]
 fn threemf_export_open_insert() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-3mf-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-3mf-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 40, "width": 30, "height": 20}));
@@ -3311,7 +3311,7 @@ fn threemf_export_open_insert() {
 /// written out here, not read from the table that scales the file.
 #[test]
 fn stl_cube_of_one_unit_comes_in_as_that_many_millimetres() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-stl-units-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-stl-units-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let stl = dir.join("one.stl");
     let mut s = Session::default();
@@ -3321,7 +3321,7 @@ fn stl_cube_of_one_unit_comes_in_as_that_many_millimetres() {
         let mut t = Session::default();
         let r = run(&mut t, "file.insert_mesh", json!({"path": stl.to_string_lossy(), "units": units}));
         assert_eq!(r["units"], units, "{r}");
-        let solidcraft_doc::FeatureKind::MeshImport { meshes, .. } = &t.doc.features[0].kind else { panic!("{units}: not a mesh import") };
+        let orbe_doc::FeatureKind::MeshImport { meshes, .. } = &t.doc.features[0].kind else { panic!("{units}: not a mesh import") };
         for axis in 0..3 {
             let along: Vec<f64> = meshes[0].positions.chunks(3).map(|p| p[axis]).collect();
             let (lo, hi) = (along.iter().cloned().fold(f64::MAX, f64::min), along.iter().cloned().fold(f64::MIN, f64::max));
@@ -3336,7 +3336,7 @@ fn stl_cube_of_one_unit_comes_in_as_that_many_millimetres() {
 /// within floating-point precision, for each unitless mesh format: STL, OBJ and PLY (with faces).
 #[test]
 fn a_unit_on_import_matches_importing_in_millimetres_then_scaling() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-unit-vs-scale-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-unit-vs-scale-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     // A cube one unit across, as the three formats write it.
     let corners = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]];
@@ -3431,12 +3431,12 @@ fn holes_at_sketch_points_threads_and_components() {
     assert_eq!(r["components"].as_array().map(|a| a.len()), Some(1));
     // Saved and loaded with the components.
     let text = s.doc.to_json();
-    let back = solidcraft_doc::Document::from_json(&text).unwrap();
+    let back = orbe_doc::Document::from_json(&text).unwrap();
     assert_eq!(back.components.len(), 2);
     let assigned = r["components"][0]["component"].as_u64().unwrap();
     let transfer = r["components"][0]["feature"].as_u64().unwrap();
     assert!(
-        matches!(&back.feature(transfer).unwrap().kind, solidcraft_doc::FeatureKind::BodyTransfer { bodies, to, .. } if bodies == &["Shaft"] && *to == assigned)
+        matches!(&back.feature(transfer).unwrap().kind, orbe_doc::FeatureKind::BodyTransfer { bodies, to, .. } if bodies == &["Shaft"] && *to == assigned)
     );
     let reopened = Session::new(back);
     assert_eq!(reopened.model.state().body("Shaft").unwrap().component, assigned);
@@ -3553,7 +3553,7 @@ fn a_components_envelope_bounds_its_parts_where_they_are_placed() {
     let out = run(&mut s, "solid.bounding_solid", json!({"component": "Bought", "body_name": "Bought Envelope"}));
     assert_eq!(out["created_bodies"], json!(["Bought Envelope"]), "{out}");
     let f = s.doc.features.last().unwrap();
-    assert!(matches!(f.kind, solidcraft_doc::FeatureKind::BoundingSolid { contents: true, .. }) && f.component == bought);
+    assert!(matches!(f.kind, orbe_doc::FeatureKind::BoundingSolid { contents: true, .. }) && f.component == bought);
     assert!(s.active_component == 0, "the active component is left as it was");
     let b = bounds(&mut s);
     assert!(close(b, [0.0, 0.0, 0.0, 22.0, 10.0, 14.0]), "{b:?}");
@@ -3567,8 +3567,8 @@ fn a_components_envelope_bounds_its_parts_where_they_are_placed() {
     let b = bounds(&mut s);
     assert!(close(b, [100.0, 0.0, 0.0, 127.0, 10.0, 17.0]), "{b:?}");
     // It survives saving and opening, and `bodies` with `component` is refused.
-    let back = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
-    assert!(matches!(back.features.last().unwrap().kind, solidcraft_doc::FeatureKind::BoundingSolid { contents: true, .. }));
+    let back = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    assert!(matches!(back.features.last().unwrap().kind, orbe_doc::FeatureKind::BoundingSolid { contents: true, .. }));
     assert!(Session::new(back).model.state().body("Bought Envelope").is_some());
     let e = s.execute("solid.bounding_solid", &json!({"component": "Bought", "bodies": ["Plate"]})).unwrap_err().to_string();
     assert!(e.contains("not both"), "{e}");
@@ -3625,7 +3625,7 @@ fn booleans_across_the_walls_of_a_non_uniformly_scaled_body() {
     let planes = |s: &Session, name: &str| {
         let st = s.model.state();
         let body = st.bodies.iter().find(|b| b.name == name).unwrap();
-        body.body.record().faces.iter().all(|f| matches!(f.surface, solidcore_record::brep::Surface::Plane { .. }))
+        body.body.record().faces.iter().all(|f| matches!(f.surface, orbecore_record::brep::Surface::Plane { .. }))
     };
     let measured = |s: &mut Session, name: &str| run(s, "inspect.measure", json!({"bodies": [name]}))["total"]["volume_mm3"].as_f64().unwrap();
     // A 20 x 20 x 10 box scaled by [a, b, c], and a cylinder r5 from z = -5 to 35, its axis at
@@ -3721,7 +3721,7 @@ fn a_pipe_follows_a_chain_of_a_bodys_edges() {
     // The path is saved as the body and its points, and comes back the same.
     let saved = s.doc.to_json();
     assert!(saved.contains("\"path_body\"") && saved.contains("\"path_edges\""), "{saved}");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     let v2 = run(&mut reopened, "inspect.measure", json!({"bodies": ["Tube"]}))["total"]["volume_mm3"].as_f64().unwrap();
     assert!(rel(v2, v) < 1e-9, "{v2} vs {v}");
 }
@@ -3918,11 +3918,11 @@ fn components_occurrences_and_world_placement() {
     assert_eq!(s.world_state().unwrap().body("Base").unwrap().component, 0);
     run(&mut s, "timeline.roll_to", json!({}));
     // Saved and loaded; older designs get occurrences.
-    let back = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let back = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(back.occurrences.len(), s.doc.occurrences.len());
     let mut old: serde_json::Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     old.as_object_mut().unwrap().remove("occurrences");
-    let migrated = solidcraft_doc::Document::from_json(&old.to_string()).unwrap();
+    let migrated = orbe_doc::Document::from_json(&old.to_string()).unwrap();
     assert_eq!(migrated.occurrences.len(), migrated.components.len());
 }
 
@@ -3959,7 +3959,7 @@ fn feature_inputs_are_parameters() {
     assert!(rel(volume(&mut s), 24.0 * 12.0 * 25.4) < 1e-9);
     assert!(s.execute("parameters.import", &json!({"text": "name,expression\nw,1/"})).is_err());
     // Saved and reloaded, the names stay.
-    let back = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let back = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(back.features[0].param_names, s.doc.features[0].param_names);
 }
 
@@ -3979,15 +3979,15 @@ fn rolling_back_and_forward_leaves_no_projection_warnings() {
 }
 
 /// Export STEP, validate the file, read it back: no warnings, same volume, area and faces.
-fn step_round_trip(s: &mut Session, tag: &str) -> solidcraft_kernel::StepImport {
-    let p = std::env::temp_dir().join(format!("solidcraft-steprt-{tag}-{}.step", std::process::id()));
+fn step_round_trip(s: &mut Session, tag: &str) -> orbe_kernel::StepImport {
+    let p = std::env::temp_dir().join(format!("orbe-steprt-{tag}-{}.step", std::process::id()));
     run(s, "file.export", json!({"path": p.to_string_lossy()}));
     let text = std::fs::read_to_string(&p).unwrap();
     let _ = std::fs::remove_file(&p);
-    solidcraft_kernel::step_validate(&text).unwrap();
-    assert_eq!(solidcraft_kernel::step_orientation_errors(&text).unwrap(), Vec::<String>::new());
+    orbe_kernel::step_validate(&text).unwrap();
+    assert_eq!(orbe_kernel::step_orientation_errors(&text).unwrap(), Vec::<String>::new());
     assert!(text.contains("AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF"));
-    let imp = solidcraft_kernel::step_import(&text).unwrap();
+    let imp = orbe_kernel::step_import(&text).unwrap();
     assert!(imp.warnings.is_empty(), "{:?}", imp.warnings);
     imp
 }
@@ -4001,7 +4001,7 @@ fn sample_plate_step_round_trip() {
     assert_eq!(imp.bodies.len(), st.bodies.len());
     for (a, b) in st.bodies.iter().zip(&imp.bodies) {
         assert_eq!(a.name, b.name);
-        let (ma, mb) = (solidcraft_kernel::measure(&a.body).unwrap(), solidcraft_kernel::measure(&b.body).unwrap());
+        let (ma, mb) = (orbe_kernel::measure(&a.body).unwrap(), orbe_kernel::measure(&b.body).unwrap());
         assert!(rel(mb.volume, ma.volume) < 1e-4, "{} vs {}", mb.volume, ma.volume);
         assert!(rel(mb.area, ma.area) < 1e-4, "{} vs {}", mb.area, ma.area);
         assert!(b.file_faces <= a.body.face_count() && b.file_faces >= ma.merged.faces.min(a.body.face_count()));
@@ -4023,13 +4023,13 @@ fn material_and_appearance_colours_export_to_step() {
     assert!(s.execute("appearance.assign", &json!({"bodies": ["RedAbs"], "color": "#12"})).is_err());
     let rgb = |c: [u8; 3]| c.map(|x| x as f32 / 255.0);
     let want =
-        [("BrassBox", Some(rgb(solidcraft_doc::material_color("Brass").unwrap()))), ("RedAbs", Some(rgb([0xd0, 0x1c, 0x1c]))), ("Plain", None)];
+        [("BrassBox", Some(rgb(orbe_doc::material_color("Brass").unwrap()))), ("RedAbs", Some(rgb([0xd0, 0x1c, 0x1c]))), ("Plain", None)];
     let same = |a: Option<[f32; 3]>, b: Option<[f32; 3]>| match (a, b) {
         (Some(a), Some(b)) => a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-3),
         (None, None) => true,
         _ => false,
     };
-    let check = |imp: &solidcraft_kernel::StepImport| {
+    let check = |imp: &orbe_kernel::StepImport| {
         for (name, c) in want {
             let b = imp.bodies.iter().find(|b| b.name == name).unwrap_or_else(|| panic!("no body {name}"));
             assert!(same(b.body.color(), c), "{name}: {:?} vs {c:?}", b.body.color());
@@ -4037,7 +4037,7 @@ fn material_and_appearance_colours_export_to_step() {
     };
     check(&step_round_trip(&mut s, "colours"));
     // Open the export and export again: the file's colours are kept.
-    let p = std::env::temp_dir().join(format!("solidcraft-colours-{}.step", std::process::id()));
+    let p = std::env::temp_dir().join(format!("orbe-colours-{}.step", std::process::id()));
     run(&mut s, "file.export", json!({"path": p.to_string_lossy()}));
     let mut s2 = Session::default();
     run(&mut s2, "doc.open", json!({"path": p.to_string_lossy()}));
@@ -4052,7 +4052,7 @@ fn obj_export_writes_the_colours_of_the_bodies() {
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Red Box"}));
     run(&mut s, "appearance.assign", json!({"bodies": ["Red Box"], "color": "#d03030"}));
-    let dir = std::env::temp_dir().join(format!("solidcraft-objcolours-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-objcolours-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let obj = dir.join("part.obj");
     run(&mut s, "file.export", json!({"path": obj.to_string_lossy(), "format": "obj"}));
@@ -4082,7 +4082,7 @@ fn face_colours_and_opacity_export() {
     assert_eq!(paint.faces[0].face, top);
     assert!((paint.faces[0].color[0] - 1.0).abs() < 1e-3 && paint.faces[0].color[1].abs() < 1e-3, "{paint:?}");
     // Opened again, the face keeps its colour (shown and exported).
-    let p = std::env::temp_dir().join(format!("solidcraft-facecol-{}.step", std::process::id()));
+    let p = std::env::temp_dir().join(format!("orbe-facecol-{}.step", std::process::id()));
     run(&mut s, "file.export", json!({"path": p.to_string_lossy()}));
     let mut s2 = Session::default();
     run(&mut s2, "doc.open", json!({"path": p.to_string_lossy()}));
@@ -4101,8 +4101,8 @@ fn iges_export_and_open() {
     run(&mut s, "solid.box", json!({"length": 40, "width": 30, "height": 5, "body_name": "Plate"}));
     run(&mut s, "solid.cylinder", json!({"radius": 4, "height": 20, "base": [10, 10, 5], "body_name": "Pin"}));
     run(&mut s, "appearance.assign", json!({"bodies": ["Pin"], "color": "#ff0000"}));
-    let want: Vec<f64> = s.world_state().unwrap().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).collect();
-    let p = std::env::temp_dir().join(format!("solidcraft-iges-{}.igs", std::process::id()));
+    let want: Vec<f64> = s.world_state().unwrap().bodies.iter().map(|b| orbe_kernel::measure(&b.body).unwrap().volume).collect();
+    let p = std::env::temp_dir().join(format!("orbe-iges-{}.igs", std::process::id()));
     run(&mut s, "file.export", json!({"path": p.to_string_lossy()}));
     let mut s2 = Session::default();
     run(&mut s2, "doc.open", json!({"path": p.to_string_lossy()}));
@@ -4111,7 +4111,7 @@ fn iges_export_and_open() {
     let names: Vec<&str> = st.bodies.iter().map(|b| b.name.as_str()).collect();
     assert_eq!(names, ["Plate", "Pin"]);
     for (b, v) in st.bodies.iter().zip(&want) {
-        assert!(rel(solidcraft_kernel::measure(&b.body).unwrap().volume, *v) < 1e-4);
+        assert!(rel(orbe_kernel::measure(&b.body).unwrap().volume, *v) < 1e-4);
     }
     assert_eq!(st.bodies[1].body.color(), Some([1.0, 0.0, 0.0]));
 }
@@ -4126,7 +4126,7 @@ fn split_body_by_a_face() {
     run(&mut s, "solid.split_body", json!({"body": "Block", "tool": {"body": "Tool", "point": [9, 10, 10]}}));
     let st = s.world_state().unwrap();
     let mut v: Vec<f64> =
-        st.bodies.iter().filter(|b| b.name.starts_with("Block")).map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).collect();
+        st.bodies.iter().filter(|b| b.name.starts_with("Block")).map(|b| orbe_kernel::measure(&b.body).unwrap().volume).collect();
     v.sort_by(f64::total_cmp);
     let core = PI * 16.0 * 30.0;
     assert!(v.len() == 2 && rel(v[0], core) < 1e-3 && rel(v[1], 6000.0 - core) < 1e-3, "{v:?}");
@@ -4148,7 +4148,7 @@ fn split_body_by_a_face_follows_the_face() {
     let volumes = |s: &Session| {
         let st = s.world_state().unwrap();
         let mut v: Vec<f64> =
-            st.bodies.iter().filter(|b| b.name.starts_with("Post")).map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).collect();
+            st.bodies.iter().filter(|b| b.name.starts_with("Post")).map(|b| orbe_kernel::measure(&b.body).unwrap().volume).collect();
         v.sort_by(f64::total_cmp);
         v
     };
@@ -4175,7 +4175,7 @@ fn split_body_by_a_sketch_line() {
     let volumes = |s: &Session| {
         let st = s.world_state().unwrap();
         let mut v: Vec<f64> =
-            st.bodies.iter().filter(|b| b.name.starts_with("Block")).map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).collect();
+            st.bodies.iter().filter(|b| b.name.starts_with("Block")).map(|b| orbe_kernel::measure(&b.body).unwrap().volume).collect();
         v.sort_by(f64::total_cmp);
         v
     };
@@ -4286,7 +4286,7 @@ fn split_body_of_a_body_of_two_pieces_splits_both() {
     assert_eq!(st.bodies.len(), 2, "{:?}", st.bodies.iter().map(|b| &b.name).collect::<Vec<_>>());
     for b in &st.bodies {
         // Each half holds the half of both squares: two pieces, half the body each.
-        assert!(rel(solidcraft_kernel::measure(&b.body).unwrap().volume, 4000.0) < 1e-6, "{}", b.name);
+        assert!(rel(orbe_kernel::measure(&b.body).unwrap().volume, 4000.0) < 1e-6, "{}", b.name);
         assert_eq!(b.body.lumps().unwrap().len(), 2, "{}", b.name);
     }
 }
@@ -4310,10 +4310,10 @@ fn split_body_makes_each_piece_that_does_not_touch_a_body() {
     for plane in [json!({"origin": [0, 0, 2], "normal": [0, 0, 1]}), picked] {
         let mut s = Session::default();
         cap(&mut s);
-        let whole = solidcraft_kernel::measure(&s.world_state().unwrap().body("Cap").unwrap().body).unwrap().volume;
+        let whole = orbe_kernel::measure(&s.world_state().unwrap().body("Cap").unwrap().body).unwrap().volume;
         run(&mut s, "solid.split_body", json!({"body": "Cap", "plane": plane}));
         let st = s.world_state().unwrap();
-        let volume = |n: &str| solidcraft_kernel::measure(&st.body(n).unwrap().body).unwrap().volume;
+        let volume = |n: &str| orbe_kernel::measure(&st.body(n).unwrap().body).unwrap().volume;
         let names: Vec<&str> = st.bodies.iter().map(|b| b.name.as_str()).collect();
         assert_eq!(names, ["Cap", "Cap (1)", "Cap (2)"], "{plane}");
         assert!(st.bodies.iter().all(|b| b.body.lumps().unwrap().len() == 1), "{plane}");
@@ -4335,12 +4335,12 @@ fn chord_and_variable_fillets() {
     run(&mut s, "solid.box", json!({"length": 10, "width": 20, "height": 30, "body_name": "B"}));
     run(&mut s, "solid.fillet", json!({"edges": [[10, 10, 30]], "radius": 4, "type": "chord"}));
     let r = 4.0 / 2f64.sqrt();
-    let v = solidcraft_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume;
+    let v = orbe_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume;
     assert!(rel(v, 6000.0 - (1.0 - PI / 4.0) * r * r * 20.0) < 1e-4, "{v}");
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 10, "width": 20, "height": 30, "body_name": "B"}));
     run(&mut s, "solid.fillet", json!({"edges": [[10, 10, 30]], "radius": 2, "type": "variable", "radius2": 5, "start": [10, 0, 30]}));
-    let v = solidcraft_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume;
+    let v = orbe_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume;
     let removed = (1.0 - PI / 4.0) * 20.0 * (4.0 + 10.0 + 25.0) / 3.0;
     assert!(rel(v, 6000.0 - removed) < 1e-4, "{v}");
     assert!(s.execute("solid.fillet", &json!({"edges": [[10, 10, 30]], "radius": 2, "type": "variable"})).is_err());
@@ -4348,7 +4348,7 @@ fn chord_and_variable_fillets() {
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 10, "width": 20, "height": 30, "body_name": "B"}));
     run(&mut s, "solid.fillet", json!({"edges": [[10, 10, 30]], "radius": 4, "type": "variable", "radius2": 0, "start": [10, 0, 30]}));
-    let v = solidcraft_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume;
+    let v = orbe_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume;
     assert!(rel(v, 6000.0 - (1.0 - PI / 4.0) * 20.0 * 16.0 / 3.0) < 1e-4, "{v}");
     // A radius through a middle point (a user parameter), straight between: 2 → 4 → 2.
     let mut s = Session::default();
@@ -4359,7 +4359,7 @@ fn chord_and_variable_fillets() {
         "solid.fillet",
         json!({"edges": [[10, 10, 30]], "radius": 2, "type": "variable", "radius2": 2, "start": [10, 0, 30], "mid": [[0.5, "waist"]]}),
     );
-    let vol = |s: &Session| solidcraft_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume;
+    let vol = |s: &Session| orbe_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume;
     // Integrating the union of the rolling balls, as in the kernel's corner-law test.
     // Compare the removed material directly, so the surrounding 6000 mm³ cannot mask an error.
     let removed = 6000.0 - vol(&s);
@@ -4383,10 +4383,10 @@ fn components_export_as_step_assembly() {
     run(&mut s, "component.create", json!({"name": "Pin"}));
     run(&mut s, "solid.cylinder", json!({"radius": 2, "height": 10, "base": [5, 5, 5]}));
     run(&mut s, "occurrence.copy", json!({"component": "Pin", "translate": [20, 0, 0]}));
-    let want: f64 = s.world_state().unwrap().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum();
+    let want: f64 = s.world_state().unwrap().bodies.iter().map(|b| orbe_kernel::measure(&b.body).unwrap().volume).sum();
     let imp = step_round_trip(&mut s, "asm");
     assert_eq!(imp.bodies.len(), 3, "{:?}", imp.bodies.iter().map(|b| &b.name).collect::<Vec<_>>());
-    let got: f64 = imp.bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum();
+    let got: f64 = imp.bodies.iter().map(|b| orbe_kernel::measure(&b.body).unwrap().volume).sum();
     assert!(rel(got, want) < 1e-4, "{got} vs {want}");
     let root = &imp.tree[0];
     assert_eq!(root.children.len(), 2);
@@ -4396,7 +4396,7 @@ fn components_export_as_step_assembly() {
         .bodies
         .iter()
         .filter(|b| b.path.last().is_some_and(|p| p == "Pin"))
-        .map(|b| solidcraft_kernel::measure(&b.body).unwrap().centroid.x)
+        .map(|b| orbe_kernel::measure(&b.body).unwrap().centroid.x)
         .collect();
     assert_eq!(xs.len(), 2);
     assert!(((xs[0] - xs[1]).abs() - 20.0).abs() < 1e-6, "{xs:?}");
@@ -4460,7 +4460,7 @@ fn appearances_by_face_body_and_component() {
     assert_eq!(look(&mut s, "Shell")["appearance"]["name"], "Brass");
     // Saved and opened again.
     run(&mut s, "appearance.assign", json!({"faces": [[5, 5, 10]], "color": "#00ff00"}));
-    let back = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let back = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(back.appearances, s.doc.appearances);
     assert!(s.execute("appearance.assign", &json!({"bodies": ["Shell"], "appearance": "Unobtainium"})).is_err());
     assert!(s.execute("appearance.assign", &json!({"color": "#ffffff"})).is_err(), "no target");
@@ -4480,16 +4480,16 @@ fn cached_evaluation_matches_from_scratch() {
     );
     run(&mut s, "solid.box", json!({"corner": [-50, 0, 0], "length": 10, "width": 10, "height": 10, "body_name": "Side"}));
     let same = |s: &Session, what: &str| {
-        let mut fresh = solidcraft_doc::Model::new();
+        let mut fresh = orbe_doc::Model::new();
         fresh.no_cache = true;
         fresh.evaluate(&s.doc);
-        let errs = |m: &solidcraft_doc::Model| m.results.iter().map(|r| (r.id, r.error.clone(), r.skipped)).collect::<Vec<_>>();
+        let errs = |m: &orbe_doc::Model| m.results.iter().map(|r| (r.id, r.error.clone(), r.skipped)).collect::<Vec<_>>();
         assert_eq!(errs(&s.model), errs(&fresh), "{what}: feature results");
-        let shape = |st: &solidcraft_doc::ModelState| {
+        let shape = |st: &orbe_doc::ModelState| {
             st.bodies
                 .iter()
                 .map(|b| {
-                    let m = solidcraft_kernel::measure(&b.body).unwrap();
+                    let m = orbe_kernel::measure(&b.body).unwrap();
                     // Volume and area to 1e-9: two evaluations from scratch differ in the last
                     // bits too (the kernel's tessellation is not bit-for-bit repeatable).
                     (b.name.clone(), b.feature, (m.volume * 1e6).round(), (m.area * 1e6).round(), m.faces, m.edges, m.vertices, m.merged.faces)
@@ -4500,14 +4500,14 @@ fn cached_evaluation_matches_from_scratch() {
         assert_eq!(s.model.state().sketches.len(), fresh.state().sketches.len(), "{what}: sketches");
     };
     // Two evaluations from scratch agree to the same precision.
-    let mut a = solidcraft_doc::Model::new();
+    let mut a = orbe_doc::Model::new();
     a.no_cache = true;
     a.evaluate(&s.doc);
-    let mut b = solidcraft_doc::Model::new();
+    let mut b = orbe_doc::Model::new();
     b.no_cache = true;
     b.evaluate(&s.doc);
-    let vols = |m: &solidcraft_doc::Model| {
-        m.state().bodies.iter().map(|x| (solidcraft_kernel::measure(&x.body).unwrap().volume * 1e6).round()).collect::<Vec<_>>()
+    let vols = |m: &orbe_doc::Model| {
+        m.state().bodies.iter().map(|x| (orbe_kernel::measure(&x.body).unwrap().volume * 1e6).round()).collect::<Vec<_>>()
     };
     assert_eq!(vols(&a), vols(&b));
     same(&s, "built");
@@ -4555,29 +4555,29 @@ fn a_sketch_on_a_plane_turned_about_a_model_edge_follows_it_after_a_change() {
         .features
         .iter()
         .find_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::ConstructionPlane { plane } if f.name == "Turned" => Some(plane.clone()),
+            orbe_doc::FeatureKind::ConstructionPlane { plane } if f.name == "Turned" => Some(plane.clone()),
             _ => None,
         })
         .unwrap();
-    assert!(matches!(turned, solidcraft_doc::PlaneRef::AtAngle { line: Some(_), .. }), "{turned:?}");
+    assert!(matches!(turned, orbe_doc::PlaneRef::AtAngle { line: Some(_), .. }), "{turned:?}");
     run(&mut s, "solid.extrude", json!({"sketch": "Profile", "distance": 2, "operation": "new", "name": "Fin"}));
     let id = s.doc.find_feature("Profile").unwrap().id;
-    if let Some(solidcraft_doc::FeatureKind::Sketch { plane, .. }) = s.doc_mut().feature_mut(id).map(|f| &mut f.kind) {
+    if let Some(orbe_doc::FeatureKind::Sketch { plane, .. }) = s.doc_mut().feature_mut(id).map(|f| &mut f.kind) {
         *plane = turned;
     }
     s.refresh();
     let same = |s: &Session, what: &str| {
-        let mut fresh = solidcraft_doc::Model::new();
+        let mut fresh = orbe_doc::Model::new();
         fresh.no_cache = true;
         fresh.evaluate(&s.doc);
         assert!(fresh.results.iter().all(|r| r.error.is_none()), "{what}");
         assert!(s.model.results.iter().all(|r| r.error.is_none()), "{what}");
-        let shape = |st: &solidcraft_doc::ModelState| {
+        let shape = |st: &orbe_doc::ModelState| {
             let mut v = st
                 .bodies
                 .iter()
                 .map(|b| {
-                    let m = solidcraft_kernel::measure(&b.body).unwrap();
+                    let m = orbe_kernel::measure(&b.body).unwrap();
                     let c = [m.centroid.x, m.centroid.y, m.centroid.z].map(|v| (v * 1e6).round());
                     (b.name.clone(), (m.volume * 1e6).round(), c, m.faces)
                 })
@@ -4618,7 +4618,7 @@ fn fillet_follows_its_edge_after_an_upstream_resize() {
 
 mod naming {
     use serde_json::{Value, json};
-    use solidcraft_geom::MeshGeom;
+    use orbe_geom::MeshGeom;
 
     use super::run;
     use crate::Session;
@@ -4636,7 +4636,7 @@ mod naming {
     fn reselect(s: &Session, name: &str) -> Option<String> {
         let id = s.doc.find_feature(name).map(|f| f.id)?;
         let error = s.model.result(id).and_then(|r| r.error.clone())?;
-        solidcraft_doc::reselect_parts(&error).filter(|(feature, _)| *feature == name).map(|(_, reference)| reference.to_string())
+        orbe_doc::reselect_parts(&error).filter(|(feature, _)| *feature == name).map(|(_, reference)| reference.to_string())
     }
 
     /// A 40 x 30 x 10 block (sketch S: l1…l4 counter-clockwise from the origin), a hole H, a
@@ -4798,8 +4798,8 @@ mod naming {
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(attached(&s), Some(10.));
         assert!((top(&mut s) - 15.).abs() < 1e-6);
-        let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
-        let mut model = solidcraft_doc::Model::new();
+        let reopened = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let mut model = orbe_doc::Model::new();
         model.evaluate(&reopened);
         assert_eq!(model.state().sketch(reopened.find_feature("Top").unwrap().id).unwrap().plane.origin.z, 10.);
         assert!((model.state().bodies[0].mesh().bounds().max.z - 15.).abs() < 1e-6);
@@ -4807,7 +4807,7 @@ mod naming {
         // no strong anchor: that name finds no face today. The sketch fails, asking for its face
         // again, and so does the peg on it; the block builds.
         let mut old = (*s.doc).clone();
-        let solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { anchor, name, .. }, sketch } =
+        let orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Face { anchor, name, .. }, sketch } =
             &mut old.features.iter_mut().find(|f| f.name == "Top").unwrap().kind
         else {
             panic!("fixture must contain a face sketch");
@@ -4820,11 +4820,11 @@ mod naming {
                 link.face_name = name.clone();
             }
         }
-        old.format = "solidcraft/10".into();
-        let legacy = Session::new(solidcraft_doc::Document::from_json(&old.to_json()).unwrap());
+        old.format = "orbe/10".into();
+        let legacy = Session::new(orbe_doc::Document::from_json(&old.to_json()).unwrap());
         let error = |s: &Session, name: &str| s.model.results.iter().find(|r| r.id == s.doc.find_feature(name).unwrap().id).unwrap().error.clone();
-        let reference = format!("{}{saved}", solidcraft_doc::naming::LEGACY_MARK);
-        assert_eq!(error(&legacy, "Top").as_deref().and_then(solidcraft_doc::reselect_parts), Some(("Top", reference.as_str())));
+        let reference = format!("{}{saved}", orbe_doc::naming::LEGACY_MARK);
+        assert_eq!(error(&legacy, "Top").as_deref().and_then(orbe_doc::reselect_parts), Some(("Top", reference.as_str())));
         assert!(error(&legacy, "Peg").is_some());
         assert!(error(&legacy, "Block").is_none());
         // An upstream join that trims the certified face: the attachment stays on what is left
@@ -4901,7 +4901,7 @@ fn counterbore_for_a_cap_screw_head() {
     // The material a through hole of diameter `hole` with a counterbore `dk` wide and `k` deep removes.
     let removed = |hole: f64, dk: f64, k: f64| PI * hole * hole / 4.0 * (10.0 - k) + PI * dk * dk / 4.0 * k;
     let recess = |s: &Session| match s.doc.features.last().map(|f| &f.kind) {
-        Some(solidcraft_doc::FeatureKind::Hole { hole: solidcraft_doc::HoleKind::Counterbore { cb_diameter, cb_depth, .. }, .. }) => {
+        Some(orbe_doc::FeatureKind::Hole { hole: orbe_doc::HoleKind::Counterbore { cb_diameter, cb_depth, .. }, .. }) => {
             (cb_diameter.as_str().to_string(), cb_depth.as_str().to_string())
         }
         other => panic!("not a counterbore: {other:?}"),
@@ -4947,7 +4947,7 @@ fn countersink_for_a_countersunk_screw_head() {
         PI * h / 12.0 * (d * d + d * hole + hole * hole) + PI * hole * hole / 4.0 * (10.0 - h)
     };
     let recess = |s: &Session| match s.doc.features.last().map(|f| &f.kind) {
-        Some(solidcraft_doc::FeatureKind::Hole { hole: solidcraft_doc::HoleKind::Countersink { cs_diameter, cs_angle, .. }, .. }) => {
+        Some(orbe_doc::FeatureKind::Hole { hole: orbe_doc::HoleKind::Countersink { cs_diameter, cs_angle, .. }, .. }) => {
             (cs_diameter.as_str().to_string(), cs_angle.as_str().to_string())
         }
         other => panic!("not a countersink: {other:?}"),
@@ -5058,9 +5058,9 @@ fn press_pull_on_a_chamfer_face_edits_the_chamfer() {
     run(&mut t, "solid.chamfer", json!({"edges": [[40, 0, 10]], "distance": 3, "name": "Bevel"}));
     let out = run(&mut t, "solid.press_pull", json!({"face": [36.98, 0, 10], "distance": 1}));
     assert!(out.get("edited").is_none(), "{out}");
-    assert!(matches!(t.doc.features.last().map(|f| &f.kind), Some(solidcraft_doc::FeatureKind::Extrude { .. })), "an extrude added: {out}");
+    assert!(matches!(t.doc.features.last().map(|f| &f.kind), Some(orbe_doc::FeatureKind::Extrude { .. })), "an extrude added: {out}");
     assert!(
-        matches!(&t.doc.features[1].kind, solidcraft_doc::FeatureKind::Chamfer { distance, .. } if distance == "3"),
+        matches!(&t.doc.features[1].kind, orbe_doc::FeatureKind::Chamfer { distance, .. } if distance == "3"),
         "{:?}",
         t.doc.features[1].kind
     );
@@ -5084,7 +5084,7 @@ fn press_pull_on_a_chamfer_face_edits_the_chamfer() {
         let out = run(&mut s, "solid.press_pull", json!({"face": [40.0 - u, u, 10.0], "distance": 1}));
         assert_eq!(out["edited"], "Bevel", "{extra}: {out}");
         assert_eq!(s.doc.features.len(), 2, "{extra}");
-        let Some(solidcraft_doc::FeatureKind::Chamfer { distance2, angle, .. }) = s.doc.features.last().map(|f| &f.kind) else { panic!("{extra}") };
+        let Some(orbe_doc::FeatureKind::Chamfer { distance2, angle, .. }) = s.doc.features.last().map(|f| &f.kind) else { panic!("{extra}") };
         assert_eq!(distance2.as_ref().map(|e| e.to_string()), extra.get("distance2").map(|v| v.to_string()), "{extra}");
         assert_eq!(angle.as_ref().map(|e| e.to_string()), extra.get("angle").and_then(|v| v.as_str()).map(str::to_string), "{extra}");
         assert!(volume(&mut s) < v0 - 1.0, "{extra}: a bigger chamfer cuts more");
@@ -5345,11 +5345,11 @@ fn a_hole_leaves_hidden_bodies_alone() {
         }
         // The name of the plate's face that is picked, before the hole takes the point away.
         let picked =
-            solidcraft_doc::naming::face_name_at_body(s.world_state().unwrap().body("Plate").unwrap(), solidcore_record::Vec3::new(20.0, 20.0, 0.0));
+            orbe_doc::naming::face_name_at_body(s.world_state().unwrap().body("Plate").unwrap(), orbecore_record::Vec3::new(20.0, 20.0, 0.0));
         let r = s.execute("solid.hole", &json!({"position": [20, 20, 0], "diameter": 5, "depth": 10, "name": "Hole1"})).unwrap();
         (s, r, picked)
     };
-    let vol = |s: &Session, name: &str| solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().volume;
+    let vol = |s: &Session, name: &str| orbe_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().volume;
     let (block, plate) = (40.0 * 40.0 * 20.0, 40.0 * 40.0 * 5.0);
     let (mut hidden, r, picked) = setup(true);
     assert_eq!(r["changed_bodies"], json!(["Plate"]));
@@ -5377,7 +5377,7 @@ fn a_hole_drills_its_picked_body_and_an_edit_keeps_its_scope() {
         run(&mut s, "solid.box", json!({"corner": [0, 0, 5], "length": 40, "width": 40, "height": 5, "operation": "new", "body_name": "Upper"}));
         s
     };
-    let vol = |s: &Session, name: &str| solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().volume;
+    let vol = |s: &Session, name: &str| orbe_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().volume;
     let plate = 40.0 * 40.0 * 5.0;
     let hole = |d: f64| json!({"position": [20, 20, 10], "direction": [0, 0, -1], "diameter": d, "depth": 20, "name": "Hole1"});
 
@@ -5417,9 +5417,9 @@ fn a_hole_made_with_a_hidden_body_replays_the_same() {
         run(&mut s, "solid.hole", json!({"position": [20, 20, 0], "diameter": 5, "depth": 3, "name": "Hole1"}));
         s
     };
-    let vol = |s: &Session, name: &str| solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().volume;
+    let vol = |s: &Session, name: &str| orbe_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().volume;
     // A new session evaluated from the saved text alone, as a rebuild from scratch does.
-    let scratch = |s: &Session| Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let scratch = |s: &Session| Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let s = build(5.0);
     let (block, plate) = (vol(&s, "Block"), vol(&s, "Plate"));
     assert_eq!(block, 40.0 * 40.0 * 20.0, "the hidden body is not drilled");
@@ -5429,9 +5429,9 @@ fn a_hole_made_with_a_hidden_body_replays_the_same() {
         assert_eq!(vol(s, "Plate"), plate, "{what}: Plate");
     };
     // (1) Save and reopen.
-    let dir = std::env::temp_dir().join(format!("solidcraft-hole-history-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-hole-history-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("hole.solidcraft");
+    let file = dir.join("hole.orbe");
     let mut saved = build(5.0);
     run(&mut saved, "file.save_as", json!({"path": file.to_string_lossy()}));
     let mut reopened = Session::default();
@@ -5509,7 +5509,7 @@ fn appearances_survive_later_features() {
     // Exported with a body colour and the red face, then opened: the colours come in as the
     // body's own; a hole afterwards keeps them.
     run(&mut s, "appearance.assign", json!({"bodies": ["B"], "color": "#2050c0"}));
-    let dir = std::env::temp_dir().join(format!("solidcraft-paint-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-paint-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let step = dir.join("painted.step");
     run(&mut s, "file.export", json!({"path": step.to_string_lossy()}));
@@ -5530,10 +5530,10 @@ fn appearances_survive_later_features() {
 /// The original #2 RGB import acceptance, including later topology and placement edits.
 #[test]
 fn imported_rgb_appearances_survive_edits_reopen_and_step_export() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-imported-rgb-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-imported-rgb-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let input = dir.join("rgb.step");
-    let saved = dir.join("edited.solidcraft");
+    let saved = dir.join("edited.orbe");
     let output = dir.join("edited.step");
     let mut source = Session::default();
     for (name, x, color) in [("Red", 0, "#ff0000"), ("Green", 40, "#00ff00"), ("Blue", 80, "#0000ff")] {
@@ -5659,16 +5659,16 @@ fn extrude_from_a_slanted_face_starts_on_the_face() {
     assert_eq!(faces["faces"].as_array().map(Vec::len), Some(3), "{faces}");
 
     let mut legacy: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
-    legacy["format"] = json!("solidcraft/57");
+    legacy["format"] = json!("orbe/57");
     legacy.as_object_mut().unwrap().remove("format_pending");
     // Without the From face's name, as after a paste or in a design named in an older form, the
     // edits below still find the face by where it is.
     let names =
         legacy["features"].as_array_mut().and_then(|f| f.last_mut()).and_then(Value::as_object_mut).and_then(|post| post.remove("face_names"));
     assert!(names.is_some(), "the post had stored face names");
-    let dir = std::env::temp_dir().join(format!("solidcraft-17639-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-17639-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let design = dir.join("post.solidcraft");
+    let design = dir.join("post.orbe");
     std::fs::write(&design, legacy.to_string()).unwrap();
     let mut old = Session::default();
     run(&mut old, "doc.open", json!({"path": design.to_string_lossy()}));
@@ -6055,15 +6055,15 @@ fn the_arrow_and_the_build_agree_where_an_extrude_from_a_slanted_face_starts() {
                     let warn = s.model.results.last().and_then(|r| r.warning.clone()).unwrap_or_default();
                     let level_build = warn.contains("From Object starts on a plane parallel");
                     let st = s.world_state().unwrap();
-                    let centre = solidcore_record::Vec3::new(3.0, -2.0, 5.0);
-                    let plane = solidcore_record::Plane::from_normal(centre, solidcore_record::Vec3::new(1.0, 0.0, 0.0)).unwrap();
-                    let ends = solidcraft_doc::ExtrudeEnds { to: None, through_all, tapered: taper, two_sided };
-                    let arrow = solidcraft_doc::from_slope_height(
+                    let centre = orbecore_record::Vec3::new(3.0, -2.0, 5.0);
+                    let plane = orbecore_record::Plane::from_normal(centre, orbecore_record::Vec3::new(1.0, 0.0, 0.0)).unwrap();
+                    let ends = orbe_doc::ExtrudeEnds { to: None, through_all, tapered: taper, two_sided };
+                    let arrow = orbe_doc::from_slope_height(
                         &st,
                         &plane,
                         centre,
-                        solidcore_record::Vec3::new(wall[0], wall[1], wall[2]),
-                        to.map(|t| solidcore_record::Vec3::new(t[0], t[1], t[2])),
+                        orbecore_record::Vec3::new(wall[0], wall[1], wall[2]),
+                        to.map(|t| orbecore_record::Vec3::new(t[0], t[1], t[2])),
                         ends,
                     );
                     let line = format!(
@@ -6317,21 +6317,21 @@ fn a_deleted_sketch_point_drops_only_its_own_hole() {
     assert!(
         s.model.state().bodies.iter().all(|b| b
             .body
-            .classify_point(solidcore_record::Vec3::new(15.0, 10.0, 5.0))
+            .classify_point(orbecore_record::Vec3::new(15.0, 10.0, 5.0))
             .expect("classify the point at `a`")
-            == solidcraft_kernel::PointClass::Outside),
+            == orbe_kernel::PointClass::Outside),
         "the hole at `a` is drilled"
     );
     assert!(
         s.model.state().bodies.iter().any(|b| b
             .body
-            .classify_point(solidcore_record::Vec3::new(45.0, 10.0, 5.0))
+            .classify_point(orbecore_record::Vec3::new(45.0, 10.0, 5.0))
             .expect("classify the point at `b`")
-            == solidcraft_kernel::PointClass::Inside),
+            == orbe_kernel::PointClass::Inside),
         "`b`'s spot is solid"
     );
     let f = s.doc.find_feature("Holes").unwrap();
-    assert!(matches!(&f.kind, solidcraft_doc::FeatureKind::Hole { points: Some(sp), .. } if sp.ids == ["a", "b"]), "{:?}", f.kind);
+    assert!(matches!(&f.kind, orbe_doc::FeatureKind::Hole { points: Some(sp), .. } if sp.ids == ["a", "b"]), "{:?}", f.kind);
 
     // Undo puts `b` back, and its hole with it.
     run(&mut s, "edit.undo", json!({}));
@@ -6357,7 +6357,7 @@ fn combine_keep_tools_and_new_component() {
     assert!(st.body("B").is_some(), "the tool is kept");
     let a = st.body("A").unwrap();
     assert_eq!(s.doc.body_component("A", a.feature), comp);
-    assert!(rel(solidcraft_kernel::measure(&a.body).unwrap().volume, 4000.0) < 1e-9);
+    assert!(rel(orbe_kernel::measure(&a.body).unwrap().volume, 4000.0) < 1e-9);
 }
 
 /// A Combine cut with an offset grows the tool before it cuts (#3774): a 10 mm cube inside a
@@ -6370,7 +6370,7 @@ fn combine_cut_offset_leaves_a_clearance() {
     run(&mut s, "solid.box", json!({"length": 40, "width": 40, "height": 20, "body_name": "Block"}));
     run(&mut s, "solid.box", json!({"corner": [15, 15, 5], "length": 10, "width": 10, "height": 10, "body_name": "Pin"}));
     run(&mut s, "solid.combine", json!({"target": "Block", "tools": ["Pin"], "operation": "cut", "keep_tools": true, "offset": "gap"}));
-    let vol = |s: &Session, name: &str| solidcraft_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().volume;
+    let vol = |s: &Session, name: &str| orbe_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().volume;
     assert!(rel(vol(&s, "Block"), 32000.0 - 11.0f64.powi(3)) < 1e-9, "{}", vol(&s, "Block"));
     assert!(rel(vol(&s, "Pin"), 1000.0) < 1e-9, "the tool is not grown: {}", vol(&s, "Pin"));
     run(&mut s, "parameters.change", json!({"name": "gap", "expression": "1 mm"}));
@@ -6393,7 +6393,7 @@ fn combine_cut_offset_round_edges() {
     assert!(st.body("Pin").is_none(), "the cut uses the tool up");
     let (a, d) = (10.0f64, 1.0f64);
     let grown = a.powi(3) + 6.0 * a * a * d + 3.0 * PI * a * d * d + 4.0 / 3.0 * PI * d.powi(3);
-    let v = solidcraft_kernel::measure(&st.body("Block").unwrap().body).unwrap().volume;
+    let v = orbe_kernel::measure(&st.body("Block").unwrap().body).unwrap().volume;
     assert!(rel(v, 32000.0 - grown) < 1e-9, "{v} vs {}", 32000.0 - grown);
     let saved = serde_json::to_value(&s.doc.features.last().unwrap().kind).unwrap();
     assert_eq!(saved["offset_edges"], "round", "{saved}");
@@ -6413,7 +6413,7 @@ fn pin_pocket(extra: &[(&str, [f64; 3], [f64; 3])], params: Value) -> (Session, 
         o.extend(extra.clone());
     }
     run(&mut s, "solid.combine", p);
-    let v = solidcraft_kernel::measure(&s.model.state().body("Block").unwrap().body).unwrap().volume;
+    let v = orbe_kernel::measure(&s.model.state().body("Block").unwrap().body).unwrap().volume;
     (s, v)
 }
 
@@ -6424,7 +6424,7 @@ fn combine_cut_offset_of_picked_faces() {
     // A face is a point on it, in any of the forms a face takes (`{point}` too).
     let (s, v) = pin_pocket(&[], json!({"tools": ["Pin"], "offset": 0.5, "offset_faces": [{"point": [15, 20, 10]}, [25, 20, 10]]}));
     assert!(rel(v, 32000.0 - 11.0 * 10.0 * 15.0) < 1e-9, "{v}");
-    let pin = solidcraft_kernel::measure(&s.model.state().body("Pin").unwrap().body).unwrap().volume;
+    let pin = orbe_kernel::measure(&s.model.state().body("Pin").unwrap().body).unwrap().volume;
     assert!(rel(pin, 3000.0) < 1e-9, "the tool is not changed: {pin}");
 }
 
@@ -6697,13 +6697,13 @@ fn drawing_on_existing_points_connects_to_them() {
 fn computed_import_preserves_file_and_earlier_undo_history() {
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10}));
-    s.path = Some("existing.solidcraft".into());
+    s.path = Some("existing.orbe".into());
     s.mark_saved();
     let saved = s.doc.clone();
     let mut computed = s.scratch();
     run(&mut computed, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [30, 0, 0]}));
     s.accept_computed(computed).unwrap();
-    assert_eq!(s.path.as_deref(), Some("existing.solidcraft"));
+    assert_eq!(s.path.as_deref(), Some("existing.orbe"));
     assert!(s.is_dirty());
     assert_eq!(s.model.state().bodies.len(), 2);
     run(&mut s, "edit.undo", json!({}));
@@ -6957,12 +6957,12 @@ fn the_unsaved_changes_answer_follows_every_change() {
 }
 
 /// The bodies of `state` that keep a kernel form now.
-fn warm_bodies(state: &solidcraft_doc::ModelState) -> Vec<&str> {
+fn warm_bodies(state: &orbe_doc::ModelState) -> Vec<&str> {
     state.bodies.iter().filter(|b| b.body.holds_kernel_form()).map(|b| b.name.as_str()).collect()
 }
 
 /// Every body of `state` is given its SMLib form, as an operation on it would.
-fn warm(state: &solidcraft_doc::ModelState) {
+fn warm(state: &orbe_doc::ModelState) {
     for b in &state.bodies {
         b.body.smlib().unwrap();
     }
@@ -7045,7 +7045,7 @@ fn a_model_put_back_from_an_earlier_copy_lets_go_of_the_bodies_it_replaces() {
 #[test]
 fn a_body_the_cache_keeps_after_its_state_is_gone_lets_go_of_its_forms() {
     let mut s = Session::default();
-    *s.model.cache.lock().unwrap() = solidcraft_doc::EvalCache::with_budget(1);
+    *s.model.cache.lock().unwrap() = orbe_doc::EvalCache::with_budget(1);
     build_block_beside_a_cube(&mut s);
     let first = s.model.state();
     warm(&first);
@@ -7067,7 +7067,7 @@ fn a_body_the_cache_keeps_after_its_state_is_gone_lets_go_of_its_forms() {
 fn the_first_edit_of_a_model_not_evaluated_here_lets_go_of_the_bodies_it_replaces() {
     let mut s = block_beside_a_cube();
     // The cache as a design just opened has it: nothing noted of the model it shows.
-    *s.model.cache.lock().unwrap() = solidcraft_doc::EvalCache::default();
+    *s.model.cache.lock().unwrap() = orbe_doc::EvalCache::default();
     let first = s.model.state();
     warm(&first);
     run(&mut s, "parameters.change", json!({"name": "w", "expression": "50 mm"}));
@@ -7212,7 +7212,7 @@ fn special_files_are_refused_by_every_file_command() {
         assert!(r.as_ref().is_err_and(|e| e.to_string().contains("not a regular file")), "{cmd}: {r:?}");
     }
     // The commands that check the extension first need a special file with the right name.
-    let dir = std::env::temp_dir().join(format!("solidcraft-special-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-special-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     for (cmd, name) in [("file.insert_step", "x.step"), ("file.insert_mesh", "x.3mf"), ("sketch.insert_dxf", "x.dxf")] {
         let p = dir.join(name);
@@ -7365,7 +7365,7 @@ fn side_face_pick(s: &Session, body: &str) -> Value {
         .faces(0.01)
         .unwrap()
         .into_iter()
-        .filter(|f| f.plane_normal.is_some_and(|n| n.dot(solidcore_record::Vec3::X) > 0.999))
+        .filter(|f| f.plane_normal.is_some_and(|n| n.dot(orbecore_record::Vec3::X) > 0.999))
         .max_by(|a, b| a.centroid.x.total_cmp(&b.centroid.x))
         .unwrap();
     json!({"body": b.name, "index": face.index, "face": [face.centroid.x, face.centroid.y, face.centroid.z]})
@@ -7385,7 +7385,7 @@ fn extruding_a_sketch_on_a_side_face_takes_the_whole_drawn_profile() {
         run(&mut s2, "solid.extrude", json!({"sketch": id, "distance": 5, "operation": "new", "body_name": "Rib", "profiles": selection.clone()}));
         let state = s2.model.state();
         let rib = state.bodies.iter().find(|b| b.name == "Rib").unwrap();
-        let v = rib.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-2)).unwrap().measure().volume;
+        let v = rib.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-2)).unwrap().measure().volume;
         assert!(rel(v, 500.0) < 1e-6, "{selection}: {v}");
     }
 }
@@ -7407,7 +7407,7 @@ fn a_pick_bounded_by_a_projected_rim_takes_only_that_region() {
     run(&mut s2, "solid.extrude", json!({"sketch": id, "distance": 5, "operation": "new", "body_name": "Pad", "profiles": [{"point": [12, 7]}]}));
     let state = s2.model.state();
     let pad = state.bodies.iter().find(|b| b.name == "Pad").unwrap();
-    let v = pad.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-2)).unwrap().measure().volume;
+    let v = pad.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-2)).unwrap().measure().volume;
     // The square with the hole's rim cut out of it, not the whole square. The mesh measures the
     // round rim as a polygon, so the volume is a little under the analytic one.
     let want = (400.0 - PI * 25.0) * 5.0;
@@ -7437,7 +7437,7 @@ fn an_exact_pick_of_a_region_cut_by_the_face_outline_takes_only_that_region() {
     let state = s.model.state();
     let ss = state.sketch(id).unwrap();
     assert_eq!(ss.profiles.len(), 3, "the lens, the crescent past the face and the rest of the face");
-    let at = |x: f64| ss.profiles.iter().position(|p| p.region.contains(solidcore_record::Vec2::new(x, 0.0))).unwrap();
+    let at = |x: f64| ss.profiles.iter().position(|p| p.region.contains(orbecore_record::Vec2::new(x, 0.0))).unwrap();
     let (on_face, past_face) = (at(7.0), at(14.0));
     // The volume of the new body, and how many profiles its extrude is built from.
     let extrude = |extra: Value| -> (f64, usize) {
@@ -7448,13 +7448,13 @@ fn an_exact_pick_of_a_region_cut_by_the_face_outline_takes_only_that_region() {
         }
         run(&mut s2, "solid.extrude", p);
         let state = s2.model.state();
-        let Some(solidcraft_doc::FeatureKind::Extrude { profiles, .. }) = s2.doc.features.last().map(|f| &f.kind) else { panic!("an extrude") };
-        let count = solidcraft_doc::profile_selection_indices(state.sketch(id).unwrap(), profiles).unwrap().len();
+        let Some(orbe_doc::FeatureKind::Extrude { profiles, .. }) = s2.doc.features.last().map(|f| &f.kind) else { panic!("an extrude") };
+        let count = orbe_doc::profile_selection_indices(state.sketch(id).unwrap(), profiles).unwrap().len();
         let v = state
             .bodies
             .iter()
             .filter(|b| b.name.starts_with("Pad"))
-            .map(|b| b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-2)).unwrap().measure().volume)
+            .map(|b| b.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-2)).unwrap().measure().volume)
             .sum();
         (v, count)
     };
@@ -7522,7 +7522,7 @@ fn renaming_a_pattern_copy_keeps_the_other_copies_names() {
 /// Three solids in one STEP file that carry the same label: the file written for three boxes, each
 /// named `X`.
 fn step_three_solids_labelled_x(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("solidcraft-step-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-step-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = Session::default();
     for (i, label) in ["Aa", "Bb", "Cc"].iter().enumerate() {
@@ -7559,7 +7559,7 @@ fn renaming_an_imported_body_keeps_the_names_of_its_duplicates() {
     assert_eq!(names(&s), ["X", "Second", "Third"]);
     assert_eq!(x_of(&mut s, "Third"), Some(60.0));
     // The names survive a rebuild and a reopen of the saved design.
-    let design = p.with_file_name("Three.solidcraft");
+    let design = p.with_file_name("Three.orbe");
     run(&mut s, "file.save_as", json!({"path": design.to_string_lossy()}));
     let mut r = Session::default();
     run(&mut r, "doc.open", json!({"path": design.to_string_lossy()}));
@@ -7744,12 +7744,12 @@ fn a_design_saved_before_format_14_with_fewer_body_names_opens_and_names_every_b
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.extrude", json!({"sketch": "R", "distance": "10", "operation": "new_body", "body_name": "Ribs"}));
     let mut legacy: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
-    legacy["format"] = json!("solidcraft/13");
+    legacy["format"] = json!("orbe/13");
     let extrude = legacy["features"].as_array_mut().unwrap().iter_mut().find(|f| f["type"] == "extrude").unwrap();
     extrude["body_names"] = json!(["Ribs"]);
-    let dir = std::env::temp_dir().join(format!("solidcraft-373-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-373-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let design = dir.join("ribs.solidcraft");
+    let design = dir.join("ribs.orbe");
     std::fs::write(&design, legacy.to_string()).unwrap();
     let mut old = Session::default();
     run(&mut old, "doc.open", json!({"path": design.to_string_lossy()}));
@@ -7853,7 +7853,7 @@ fn a_round_whose_contact_line_misses_the_seam_it_joins_across_names_the_radius_t
     assert!(rel(volume(&mut s), 36554.03) < 1e-5, "{}", volume(&mut s));
     // The kernel's own refusal: without the search that builds candidates to confirm the size.
     let mut s = sphere_with_a_cylindrical_cut();
-    s.set_validation(solidcraft_kernel::Validation::Off);
+    s.set_validation(orbe_kernel::Validation::Off);
     let e = s.execute("solid.fillet", &json!({"edges": loop_edges, "radius": 6})).unwrap_err().to_string();
     assert!(!e.contains("Unable to Compute Geometry"), "{e}");
     assert!(e.contains("larger than the faces beside its edges allow"), "{e}");
@@ -7985,7 +7985,7 @@ fn a_chamfer_along_a_tangent_chain_into_a_round_is_not_refused_as_overlapping_it
     // The chain alone at 0.4 mm builds: its chamfers meet at shared sections that lie well before
     // the edges' vertices on the slanted wall, and the band check no longer takes the third one's
     // rail beside the end of the first edge for an overlap. Removed: 0.4438 (the case's interval
-    // in solidcore's corpus, worked out independently).
+    // in orbecore's corpus, worked out independently).
     let mut s = slot_wall_beside_a_rounded_groove(None);
     let before = volume(&mut s);
     run(&mut s, "solid.chamfer", slot_wall_chamfer(None, 0.4));
@@ -8467,7 +8467,7 @@ fn pattern_copies_added_after_a_rename_keep_their_numbers() {
     assert_eq!(names(&s), ["X", "Second", "X (3)"]);
     run(&mut s, "edit.redo", json!({}));
     assert_eq!(names(&s), ["X", "Second", "X (3)", "X (4)", "X (5)"]);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(names(&reopened), ["X", "Second", "X (3)", "X (4)", "X (5)"]);
     run(&mut s, "timeline.edit", json!({"feature": "Pat", "set": {"pattern": {"count1": "2"}}}));
     assert_eq!(names(&s), ["X", "Second"]);
@@ -8511,7 +8511,7 @@ fn pattern_copies_of_several_bodies_keep_their_names_when_the_count_changes() {
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(names(&s), ["Base", "Post", "Base (2)", "Base (3)", "Base (4)", "Lens", "Post (2)", "Post (3)"]);
     run(&mut s, "edit.redo", json!({}));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(names(&reopened), ["Base", "Post", "Base (2)", "Base (3)", "Lens", "Post (2)"]);
 
     // Copying only the post now: the post's copies keep their names.
@@ -8540,11 +8540,11 @@ fn an_older_pattern_of_several_bodies_opens_with_the_names_it_was_saved_with() {
         pending.retain(|change| change != "pattern-names-by-source");
     }
     // 0.42.0 folded the change into format 56, so a build before it wrote 55.
-    file["format"] = serde_json::Value::String(solidcraft_doc::format::format_string(55));
+    file["format"] = serde_json::Value::String(orbe_doc::format::format_string(55));
     file.as_object_mut().unwrap().remove("format_pending");
     let pattern = file["features"].as_array_mut().unwrap().iter_mut().find(|f| f["name"] == "Pat").unwrap();
     pattern["body_names"] = json!(["Base (2)", "Base (3)", "Base (4)", "Post (2)", "Post (3)", "Post (4)"]);
-    let doc = solidcraft_doc::Document::from_json(&file.to_string()).unwrap();
+    let doc = orbe_doc::Document::from_json(&file.to_string()).unwrap();
     assert!(doc.features.iter().any(|f| f.name == "Pat" && f.pattern_names_in_order));
 
     let mut s = Session::opened_at(doc, None, None);
@@ -8608,7 +8608,7 @@ fn names_an_edit_gives_a_pattern_of_two_bodies_name_its_copies_in_order() {
     run(&mut s, "timeline.edit", json!({"feature": "Pat", "set": {"body_names": ["Left", "Right"]}}));
     assert_eq!(shape(&mut s, "Left"), ("box", 30.0), "{:?}", names(&s));
     assert_eq!(shape(&mut s, "Right"), ("box", 60.0), "{:?}", names(&s));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(names(&reopened), names(&s));
 
     // Names given with a change to the bodies are the new copies' names, in order, even when one
@@ -8649,7 +8649,7 @@ fn a_side_drawn_in_two_collinear_pieces_extrudes_into_one_face() {
     let st = s.model.state();
     let body = st.body("Body1").unwrap();
     let edge = format!("F2:side:{}|F2:top", pieces[1]);
-    let at = solidcraft_doc::naming::find_edge(body, &edge, solidcore_record::Vec3::new(15.0, 0.0, 5.0)).unwrap();
+    let at = orbe_doc::naming::find_edge(body, &edge, orbecore_record::Vec3::new(15.0, 0.0, 5.0)).unwrap();
     assert!(at.y.abs() < 1e-9 && (at.z - 5.0).abs() < 1e-9, "{edge} at {at:?}");
     // A sketch attaches to the joined side as to any side.
     assert_eq!(run(&mut s, "sketch.create", json!({"plane": {"face": [15, 0, 2.5]}}))["attachment"], "exact_face");
@@ -8696,7 +8696,7 @@ fn a_tapered_side_drawn_in_two_collinear_pieces_is_one_face() {
 /// model evaluating the renamed design gives; undo does the same.
 #[test]
 fn renaming_an_imported_assembly_body_reads_nothing_again() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-step-rename-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-step-rename-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut a = Session::default();
     run(&mut a, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Cube"}));
@@ -8730,7 +8730,7 @@ fn renaming_an_imported_assembly_body_reads_nothing_again() {
 /// rename keeps the siblings' names, so the model is the one evaluating the renamed design gives.
 #[test]
 fn renaming_an_imported_body_with_numbered_siblings_evaluates_nothing() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-step-rename-siblings-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-step-rename-siblings-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut a = Session::default();
     run(&mut a, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Bolt"}));
@@ -8780,8 +8780,8 @@ fn renaming_a_body_later_features_change_evaluates_nothing() {
         json!({"features": ["Hole1"], "dir1": [1, 0, 0], "count1": 3, "spacing1": 25, "dir2": [0, 1, 0], "count2": 2, "spacing2": 25}),
     );
     run(&mut s, "solid.chamfer", json!({"edges": [[40, 0, 10], [80, 25, 10]], "distance": 1}));
-    let looks = |st: &solidcraft_doc::ModelState| {
-        st.bodies.iter().map(|b| (b.name.clone(), (*solidcraft_doc::naming::face_names(b)).clone())).collect::<Vec<_>>()
+    let looks = |st: &orbe_doc::ModelState| {
+        st.bodies.iter().map(|b| (b.name.clone(), (*orbe_doc::naming::face_names(b)).clone())).collect::<Vec<_>>()
     };
     let before = looks(&s.model.state());
     let v = body_volume(&s.model.state());
@@ -8819,8 +8819,8 @@ fn renaming_a_split_body_evaluates_nothing() {
         );
     }
     run(&mut s, "solid.split_body", json!({"body": "Caisson", "plane": {"origin": [0, 0, 80], "normal": [0, 0, 1]}}));
-    let looks = |st: &solidcraft_doc::ModelState| {
-        st.bodies.iter().map(|b| (b.name.clone(), (*solidcraft_doc::naming::face_names(b)).clone())).collect::<Vec<_>>()
+    let looks = |st: &orbe_doc::ModelState| {
+        st.bodies.iter().map(|b| (b.name.clone(), (*orbe_doc::naming::face_names(b)).clone())).collect::<Vec<_>>()
     };
     let before = looks(&s.model.state());
     assert!(before.iter().any(|b| b.0 == "Caisson (1)"), "{:?}", before.iter().map(|b| &b.0).collect::<Vec<_>>());
@@ -8859,7 +8859,7 @@ fn renaming_a_body_keeps_its_copies_consistent_with_rebuilding() {
     fresh.refresh();
     assert_eq!(names(&fresh), names(&s));
     for (a, b) in fresh.model.state().bodies.iter().zip(&s.model.state().bodies) {
-        assert_eq!(solidcraft_doc::naming::face_names(a), solidcraft_doc::naming::face_names(b));
+        assert_eq!(orbe_doc::naming::face_names(a), orbe_doc::naming::face_names(b));
     }
 }
 
@@ -8933,7 +8933,7 @@ fn renaming_a_parameter_recomputes_nothing() {
     let bodies = |s: &Session| s.model.state().bodies.iter().map(|b| b.name.clone()).collect::<Vec<_>>();
     let shown = (volume(&mut s), bodies(&s));
     let length = |s: &Session| {
-        let f = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap();
+        let f = s.doc.features.iter().find(|f| matches!(f.kind, orbe_doc::FeatureKind::Box { .. })).unwrap();
         serde_json::to_value(&f.kind).unwrap()["length"].clone()
     };
     for (command, params) in [
@@ -8990,15 +8990,15 @@ fn renaming_a_parameter_a_sketch_reads_recomputes_nothing() {
     run(&mut s, "solid.extrude", json!({"sketch": "Slot", "distance": 10, "operation": "cut", "name": "Cut"}));
     let sketches = |s: &Session| {
         let drawn = s.doc.features.iter().filter_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Sketch { sketch, .. } => Some(serde_json::to_string(sketch).unwrap()),
+            orbe_doc::FeatureKind::Sketch { sketch, .. } => Some(serde_json::to_string(sketch).unwrap()),
             _ => None,
         });
         drawn.collect::<Vec<_>>()
     };
     // What each result keeps that evaluating the design again gives, to the bit: its outcome, and
     // the bodies, solved sketches and construction geometry after it.
-    let model = |m: &solidcraft_doc::Model| {
-        let result = |r: &solidcraft_doc::FeatureResult| {
+    let model = |m: &orbe_doc::Model| {
+        let result = |r: &orbe_doc::FeatureResult| {
             let st = &r.state;
             let bodies = st.bodies.iter().map(|b| (&b.name, b.feature, b.component)).collect::<Vec<_>>();
             let outcome = format!("{} {} {:?} {:?} {}", r.id, r.name, r.error, r.warning, r.skipped);
@@ -9113,13 +9113,13 @@ fn creating_a_component_recomputes_nothing() {
     let mut legacy = (*s.doc).clone();
     let mut legacy_face = false;
     for f in &mut legacy.features {
-        if let solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { anchor, .. }, .. } = &mut f.kind {
+        if let orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Face { anchor, .. }, .. } = &mut f.kind {
             *anchor = None;
             legacy_face = true;
         }
     }
     assert!(legacy_face, "the face extrude's sketch is on a face plane");
-    let mut s = Session::new(solidcraft_doc::Document::from_json(&legacy.to_json()).unwrap());
+    let mut s = Session::new(orbe_doc::Document::from_json(&legacy.to_json()).unwrap());
     assert!(s.model.results.iter().all(|r| r.error.is_none()), "the legacy design evaluates");
     for name in ["First", "Second"] {
         run(&mut s, "component.create", json!({"name": name}));
@@ -9166,7 +9166,7 @@ fn a_cut_leaves_hidden_bodies_alone() {
         run(&mut s, "solid.extrude", json!({"distance": 30, "direction": "negative", "operation": "cut"}));
         s
     };
-    let vol = |s: &Session, name: &str| solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().volume;
+    let vol = |s: &Session, name: &str| orbe_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().volume;
     let full = 20.0 * 20.0 * 10.0;
     let mut hidden = setup(true);
     assert!((vol(&hidden, "Below") - full).abs() < 1e-6, "the hidden body is not cut");
@@ -9192,7 +9192,7 @@ fn join_leaves_a_hidden_body_alone() {
     run(&mut s, "solid.extrude", json!({"sketch": "Rim", "profiles": [{"point": [3, 3]}], "distance": 3, "operation": "join"}));
     let st = s.model.state();
     assert_eq!(st.bodies.len(), 2);
-    let v = |n: &str| solidcraft_kernel::measure(&st.body(n).unwrap().body).unwrap().volume;
+    let v = |n: &str| orbe_kernel::measure(&st.body(n).unwrap().body).unwrap().volume;
     assert!(rel(v("Plate"), 8816.0) < 1e-9 && rel(v("Plate (2)"), 8000.0) < 1e-9);
     let f = s.doc.features.last().unwrap();
     assert_eq!(f.participants, vec!["Plate".to_string()]);
@@ -9282,9 +9282,9 @@ fn a_command_check_that_panics_refuses_the_command() {
 /// before they were added: a 33 mm shaft is sized M30 on main and here.
 #[test]
 fn second_choice_metric_threads_are_known_by_name() {
-    use solidcraft_doc::thread_forms::ThreadForm;
+    use orbe_doc::thread_forms::ThreadForm;
     for (name, dia, pitch) in [("M3.5", 3.5, 0.6), ("M7", 7.0, 1.0), ("M33", 33.0, 3.5), ("M39", 39.0, 4.0), ("M45", 45.0, 4.5), ("M64", 64.0, 6.0)] {
-        assert_eq!(solidcraft_doc::parse_metric_thread(name), Some((dia, pitch)), "{name}");
+        assert_eq!(orbe_doc::parse_metric_thread(name), Some((dia, pitch)), "{name}");
         assert_eq!(ThreadForm::Metric.format(dia, pitch, pitch), name);
         let mut s = Session::default();
         run(&mut s, "solid.cylinder", json!({"diameter": dia, "height": 4.0 * dia, "body_name": "Shaft"}));
@@ -9292,7 +9292,7 @@ fn second_choice_metric_threads_are_known_by_name() {
         assert!((named["thread"]["pitch"].as_f64().unwrap() - pitch).abs() < 1e-9, "{named}");
     }
     // The smallest second-choice size, by name only (no shaft that thin is cut here).
-    assert_eq!(solidcraft_doc::parse_metric_thread("M1.1"), Some((1.1, 0.25)));
+    assert_eq!(orbe_doc::parse_metric_thread("M1.1"), Some((1.1, 0.25)));
     assert_eq!(ThreadForm::Metric.format(1.1, 0.25, 0.25), "M1.1");
     assert_eq!(ThreadForm::Metric.fit(33.0, false), Some((30.0, 3.5)));
     assert_eq!(ThreadForm::Metric.fit(7.0, false), Some((6.0, 1.0)));
@@ -9346,7 +9346,7 @@ fn a_notched_half_torus_rounds_its_flat_face_loops() {
     // The notch's innermost point on the flat face, 0.95 in from the rim along its centre's ray.
     let a = cy.atan2(cx);
     let notch_in = cx.hypot(cy) - 0.95;
-    let at = |s: f64, a: f64, z: f64| solidcore_record::Vec3::new(s * a.cos(), s * a.sin(), z);
+    let at = |s: f64, a: f64, z: f64| orbecore_record::Vec3::new(s * a.cos(), s * a.sin(), z);
     let rims = [[-20.6732376573, -7.52444315316, 0.0], [-35.7083195899, -12.9967654464, 0.0]];
     let notch_arc = [notch_in * a.cos(), notch_in * a.sin(), 0.0];
     for (with_notch, want) in [(false, 18885.45), (true, 18885.04)] {
@@ -9370,7 +9370,7 @@ fn a_notched_half_torus_rounds_its_flat_face_loops() {
         let bad = body.validity();
         assert!(bad.is_empty() && body.shell_count() == 1, "notch {with_notch}: {bad:?}, {} shells", body.shell_count());
         let class = |p| body.classify_point(p).unwrap();
-        use solidcraft_kernel::PointClass::{Inside, Outside};
+        use orbe_kernel::PointClass::{Inside, Outside};
         for (what, p) in [("inner rim", at(22.1, PI, 0.1)), ("outer rim", at(37.9, PI, 0.1))] {
             assert_eq!(class(p), Outside, "notch {with_notch}: the {what}'s corner is rounded away");
         }

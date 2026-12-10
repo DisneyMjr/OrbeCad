@@ -3,8 +3,8 @@
 
 use serde_json::json;
 
-use solidcore_record::Vec3;
-use solidcraft_viewport::Camera;
+use orbecore_record::Vec3;
+use orbe_viewport::Camera;
 
 use crate::scenario::Harness;
 
@@ -372,8 +372,8 @@ fn a_section_pick_skips_edges_and_vertices_in_the_removed_half() {
 /// construction-point and Measure tools (#8933).
 #[test]
 fn point_cloud_points_pick_in_view_pick_viewport_and_construct_tools() {
-    use solidcraft_engine::doc::point_cloud::{ColorBy, Colors, Column, Complex, Filter, Floats, Keep, On, PointCloud, Points};
-    use solidcraft_engine::geom::prelude::*;
+    use orbe_engine::doc::point_cloud::{ColorBy, Colors, Column, Complex, Filter, Floats, Keep, On, PointCloud, Points};
+    use orbe_engine::geom::prelude::*;
     let mut h = Harness::new();
     // Three points on the z = 12 plane plus one point (index 0) on a back wall at z = 2 behind index 1.
     // Cloud origin is (10, 0, 0), so local (0, 0, 12) -> world (10, 0, 12).
@@ -387,7 +387,7 @@ fn point_cloud_points_pick_in_view_pick_viewport_and_construct_tools() {
         source_points: 4,
         units: "mm".into(),
         up: Default::default(),
-        transform: solidcraft_engine::doc::IDENTITY,
+        transform: orbe_engine::doc::IDENTITY,
         point_size: 4.0,
         color_by: ColorBy::File,
         color: None,
@@ -448,7 +448,7 @@ fn point_cloud_points_pick_in_view_pick_viewport_and_construct_tools() {
     );
     h.app.start("construct.point.vertex");
     let picked = crate::viewport::candidate(&h.app, &hits).expect("construct.point.vertex accepts cloud points");
-    assert!(matches!(picked.1, solidcraft_engine::Sel::PointCloudPoint { cloud: 1, index: 1, .. }), "{picked:?}");
+    assert!(matches!(picked.1, orbe_engine::Sel::PointCloudPoint { cloud: 1, index: 1, .. }), "{picked:?}");
     let cref = crate::dialogs::construct_ref(&h.app, &picked.1).expect("construct_ref produces {point}");
     assert_eq!(cref, json!({"point": [10.0, 0.0, 12.0]}));
     h.app.dialog = None;
@@ -460,7 +460,7 @@ fn point_cloud_points_pick_in_view_pick_viewport_and_construct_tools() {
         let phits = crate::viewport::pick(&h.app, &proj, sp);
         h.app.start("construct.plane.three_points");
         let cand = crate::viewport::candidate(&h.app, &phits).expect("construct.plane.three_points accepts cloud points");
-        assert!(matches!(cand.1, solidcraft_engine::Sel::PointCloudPoint { cloud: 1, index, .. } if index == want_idx), "{cand:?}");
+        assert!(matches!(cand.1, orbe_engine::Sel::PointCloudPoint { cloud: 1, index, .. } if index == want_idx), "{cand:?}");
         plane_refs.push(crate::dialogs::construct_ref(&h.app, &cand.1).expect("construct_ref"));
         h.app.dialog = None;
     }

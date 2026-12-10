@@ -7,7 +7,7 @@ mod raster;
 
 use egui::{ColorImage, TextureId};
 use serde_json::{Value, json};
-use solidcraft_ui_egui::scenario::{self, Harness};
+use orbe_ui_egui::scenario::{self, Harness};
 use std::collections::HashMap;
 
 /// A cabinet entry's inputs, written as JSON text so the properties keep their declared order;
@@ -39,18 +39,18 @@ fn schema(layout: bool) -> String {
                 _ => None,
             };
             if let Some(section) = section {
-                property["x-solidcraft-section"] = json!(section);
+                property["x-orbe-section"] = json!(section);
             }
             if property["type"] == "number" {
-                property["x-solidcraft-unit-from"] = json!("units");
+                property["x-orbe-unit-from"] = json!("units");
                 property.as_object_mut().unwrap().remove("description");
             }
         }
-        properties[1].1["x-solidcraft-help"] = json!("https://example.com/woodwork/width");
+        properties[1].1["x-orbe-help"] = json!("https://example.com/woodwork/width");
     }
     let properties: Vec<String> = properties.iter().map(|(key, property)| format!("{}:{property}", json!(key))).collect();
-    let sections = if layout { r#","x-solidcraft-sections":"collapsible""# } else { "" };
-    format!(r#"{{"type":"object","x-solidcraft-field-order":"declared"{sections},"properties":{{{}}}}}"#, properties.join(","))
+    let sections = if layout { r#","x-orbe-sections":"collapsible""# } else { "" };
+    format!(r#"{{"type":"object","x-orbe-field-order":"declared"{sections},"properties":{{{}}}}}"#, properties.join(","))
 }
 
 fn shot(plugins: &std::path::Path, name: &str, layout: bool, values: Value, fold: Option<&str>) {
@@ -61,7 +61,7 @@ fn shot(plugins: &std::path::Path, name: &str, layout: bool, values: Value, fold
         r#"{{"id":"layoutdemo","name":"Layout demo","version":"1.0.0","capabilities":["commands@0.1"],"runtime":{{"module":"plugin.wasm","commands":["solid.box"],"entries":[{{"name":"cabinet","effect":"edit","input_schema":{}}}]}}}}"#,
         schema(layout)
     );
-    let (package, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+    let (package, version) = orbe_engine::plugin::API.rsplit_once('@').unwrap();
     let wat = include_str!("../src/plugin_menu_fixture.wat").replace("PLUGIN_PACKAGE", package).replace("PLUGIN_VERSION", version);
     std::fs::write(folder.join("plugin.json"), manifest).unwrap();
     std::fs::write(folder.join("plugin.wasm"), wat::parse_str(&wat).unwrap()).unwrap();
@@ -74,8 +74,8 @@ fn shot(plugins: &std::path::Path, name: &str, layout: bool, values: Value, fold
     assert!(scenario::handle_at("plugin_dialog:field:width").is_some(), "the dialog is open");
     // A fresh context hands every texture, fonts included, to the software rasteriser.
     h.ctx = egui::Context::default();
-    solidcraft_ui_egui::fonts::setup_fonts(&h.ctx);
-    solidcraft_theme::apply(&h.ctx);
+    orbe_ui_egui::fonts::setup_fonts(&h.ctx);
+    orbe_theme::apply(&h.ctx);
     let size = egui::vec2(1280.0, 720.0);
     let mut textures: HashMap<TextureId, ColorImage> = HashMap::new();
     for _ in 0..8 {
@@ -104,14 +104,14 @@ fn shot(plugins: &std::path::Path, name: &str, layout: bool, values: Value, fold
 #[test]
 fn plugin_dialog_layout_renders_headings_folds_units_and_help() {
     // Only this test's plugin: never the plugins installed for the person running the tests.
-    let plugins = std::env::temp_dir().join(format!("solidcraft-plugin-dialog-layout-{}", std::process::id()));
+    let plugins = std::env::temp_dir().join(format!("orbe-plugin-dialog-layout-{}", std::process::id()));
     std::fs::create_dir_all(&plugins).unwrap();
-    solidcraft_engine::plugin::configure_process_plugins(Some(plugins.clone()), false).unwrap();
-    let previous = solidcraft_theme::is_dark();
-    solidcraft_theme::set_dark(false);
+    orbe_engine::plugin::configure_process_plugins(Some(plugins.clone()), false).unwrap();
+    let previous = orbe_theme::is_dark();
+    orbe_theme::set_dark(false);
     shot(&plugins, "before", false, json!({}), None);
     shot(&plugins, "after-mm", true, json!({}), None);
     shot(&plugins, "after-in-joinery-folded", true, json!({"units":"in"}), Some("Joinery"));
     let _ = std::fs::remove_dir_all(&plugins);
-    solidcraft_theme::set_dark(previous);
+    orbe_theme::set_dark(previous);
 }

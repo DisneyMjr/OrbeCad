@@ -1,4 +1,4 @@
-# solidcraft-panel-layout
+# orbe-panel-layout
 
 Where an app's panels sit, as plain data. A host registers its panels by id, changes their
 placement through one service (docked on the left, right or bottom, floating, or in a window of
@@ -38,7 +38,7 @@ refusal is a `PanelError` with a machine-readable `Rule`.
 ## Using it
 
 ```rust
-use solidcraft_panel_layout::*;
+use orbe_panel_layout::*;
 
 fn place_a_card(registry: PanelRegistry) -> PanelResult<Vec<u8>> {
     let capabilities = HostCapabilities { native_windows: false, persistence: true, max_native_hosts: 0 };
@@ -69,5 +69,5 @@ fn place_a_card(registry: PanelRegistry) -> PanelResult<Vec<u8>> {
 }
 ```
 
-`tests/placement.rs` runs this path as a host outside SolidCraft would: a floating card is
+`tests/placement.rs` runs this path as a host outside OrbeCad would: a floating card is
 dragged, docked on the right, saved and restored into a fresh service.

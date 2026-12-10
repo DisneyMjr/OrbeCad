@@ -396,7 +396,7 @@ pub fn help(command: &str) -> Option<String> {
         return None;
     }
     let key = format!("help.{command}");
-    let text = solidcraft_ui_text::tr(&key);
+    let text = orbe_ui_text::tr(&key);
     (text != key).then(|| text.to_owned())
 }
 
@@ -407,8 +407,8 @@ fn picture(ctx: &egui::Context, command: &str) -> Option<egui::TextureHandle> {
     // A multiple of 8 pixels, so that the band (one eighth to seven eighths of the height) is whole rows.
     let px = ((PICTURE_WIDTH * ppp).round().clamp(16.0, 1024.0) as u32).div_ceil(8) * 8;
     // The `active-*` roles follow the accent of the workspace tab, like the ribbon icons; the look is part of the cache key.
-    let accent = solidcraft_theme::TabAccent::current_icon_accent(ctx).and_then(icon_svg::accent_index);
-    let look = Look::themed(ctx.global_style().visuals.dark_mode, accent, solidcraft_theme::vision());
+    let accent = orbe_theme::TabAccent::current_icon_accent(ctx).and_then(icon_svg::accent_index);
+    let look = Look::themed(ctx.global_style().visuals.dark_mode, accent, orbe_theme::vision());
     let cache = ctx.data_mut(|d| d.get_temp_mut_or_insert_with(egui::Id::unique("sc_help_pictures"), Pictures::default).clone());
     let mut map = cache.0.lock().ok()?;
     if let std::collections::hash_map::Entry::Vacant(slot) = map.entry((id, look, px)) {
@@ -479,7 +479,7 @@ mod tests {
     /// Every command the ribbon offers people, gathered the way the toolbar lays out its panels. A
     /// planned command only says "not supported yet"; it gets its help when it is built.
     fn toolbar_commands() -> BTreeSet<&'static str> {
-        let specs = solidcraft_engine::command_specs();
+        let specs = orbe_engine::command_specs();
         let mut ids = BTreeSet::new();
         for section in crate::workspace::SECTIONS {
             if let Some((commands, _)) = crate::workspace::layout(section.tab, section.panel, &specs) {
@@ -510,7 +510,7 @@ mod tests {
     #[test]
     fn every_documented_id_is_a_real_command() {
         for id in DOCUMENTED {
-            assert!(solidcraft_engine::find_command(id).is_some(), "{id} is not a command");
+            assert!(orbe_engine::find_command(id).is_some(), "{id} is not a command");
         }
         assert!(DOCUMENTED.is_sorted());
     }
@@ -522,7 +522,7 @@ mod tests {
         assert_eq!(english, wanted);
         for key in &english {
             let id = key.trim_start_matches("help.");
-            assert!(solidcraft_engine::find_command(id).is_some(), "{key} names no command");
+            assert!(orbe_engine::find_command(id).is_some(), "{key} names no command");
         }
     }
 
@@ -548,7 +548,7 @@ mod tests {
             assert!(DOCUMENTED.contains(id), "{id} has a picture but no help");
             let doc = crate::ui_kit::icons::installed().parse(source).unwrap_or_else(|e| panic!("{id}: {e}"));
             for dark in [false, true] {
-                let look = Look { dark, accent: None, vision: solidcraft_theme::ColorVision::Off, palette: None };
+                let look = Look { dark, accent: None, vision: orbe_theme::ColorVision::Off, palette: None };
                 let full = icon_svg::render(&doc, look, 128).unwrap_or_else(|| panic!("{id}: no image"));
                 let rows = |range: std::ops::Range<usize>| {
                     full.data().get(range.start * 512..range.end * 512).unwrap_or_default().iter().skip(3).step_by(4).any(|a| *a > 0)
@@ -567,7 +567,7 @@ mod tests {
         let alpha = |image: &egui::ColorImage| image.pixels.iter().map(|c| c.a()).collect::<Vec<_>>();
         for (id, source) in ILLUSTRATIONS {
             for dark in [false, true] {
-                let look = |accent| Look { dark, accent, vision: solidcraft_theme::ColorVision::Off, palette: None };
+                let look = |accent| Look { dark, accent, vision: orbe_theme::ColorVision::Off, palette: None };
                 let blue = band(source, look(None), 240).unwrap_or_else(|| panic!("{id}: no band"));
                 for name in ["surface", "form", "mesh", "sketch"] {
                     let accent = icon_svg::accent_index(name).unwrap_or_else(|| panic!("accent {name}"));

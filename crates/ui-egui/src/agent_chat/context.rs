@@ -1,8 +1,8 @@
 //! What the user had selected in the model, as context for a message ("Attach selection", #2286).
-//! The describing lives in `solidcraft_engine::selection_context`, shared with the MCP server's
+//! The describing lives in `orbe_engine::selection_context`, shared with the MCP server's
 //! `selection` block; this is the chat's view of it.
 
-pub use solidcraft_engine::selection_context::{
+pub use orbe_engine::selection_context::{
     Context, Entry, Kind, MAX_ITEMS, NameCache, clicked, current_sels, describe, describe_groups, describe_selection, is_gone, selection_count,
 };
 

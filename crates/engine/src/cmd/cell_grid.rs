@@ -1,10 +1,10 @@
 //! `solid.cell_grid`: fill the closed profiles of a sketch with cells of one shape and cut them
-//! out of the bodies, or with `mode: raised` stand them on the sketch plane and join them (#14044). The cells are planned by solidcore and cut in one operation; the
+//! out of the bodies, or with `mode: raised` stand them on the sketch plane and join them (#14044). The cells are planned by orbecore and cut in one operation; the
 //! feature is `FeatureKind::CellGrid`, evaluated in `crates/doc/src/eval_cell_grid.rs`.
 
 use serde_json::Value;
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::{BodyName, CELL_GRID_MAX_SIDES, CELL_GRID_MIN_SIZE, CellGridMode, Direction, FeatureKind, MAX_CUT_CELLS, SketchId};
+use orbe_doc::expr::Kind;
+use orbe_doc::{BodyName, CELL_GRID_MAX_SIDES, CELL_GRID_MIN_SIZE, CellGridMode, Direction, FeatureKind, MAX_CUT_CELLS, SketchId};
 
 use super::CommandSpec;
 use super::features::{add_feature, check_expr, default_extrude_profiles, feature_sketch, point_param, profiles};
@@ -69,11 +69,11 @@ pub static COMMANDS: &[CommandSpec] = &[CommandSpec::new("solid.cell_grid", "Cel
     .params(HELP)];
 
 /// A length parameter that must be a usable cell size or web: finite and at least [`CELL_GRID_MIN_SIZE`].
-fn size_param(s: &Session, p: &Value, key: &str, cmd: &str) -> Result<solidcraft_doc::Expr> {
+fn size_param(s: &Session, p: &Value, key: &str, cmd: &str) -> Result<orbe_doc::Expr> {
     let e = req_expr(cmd, p, key)?;
     check_expr(s, &e, Kind::Length, cmd, key)?;
     // A bare number means the design's unit: the minimum is checked on the length it will be.
-    let typed: solidcraft_doc::Expr = s.doc.with_design_unit(&e, Kind::Length).into();
+    let typed: orbe_doc::Expr = s.doc.with_design_unit(&e, Kind::Length).into();
     let v = s.doc.eval(&typed, Kind::Length).map_err(|err| bad(cmd, format!("{key}: {err}")))?;
     if !(v.is_finite() && v >= CELL_GRID_MIN_SIZE) {
         return Err(bad(cmd, format!("`{key}` must be at least {CELL_GRID_MIN_SIZE} mm, not {v} mm")));
@@ -92,9 +92,9 @@ fn cell_grid(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "solid.cell_grid";
     let sketch = feature_sketch(s, p, cmd)?;
     let mode: CellGridMode = keyword(p, "mode", cmd, CellGridMode::Cut, "cut or raised")?;
-    let shape = keyword(p, "shape", cmd, solidcore_record::cell_grid::CellShape::Hexagon, "hexagon, square, triangle, circle or polygon")?;
-    let dot_grid = keyword(p, "dot_grid", cmd, solidcore_record::cell_grid::DotGrid::Hexagonal, "hexagonal or square")?;
-    let clip = keyword(p, "clip", cmd, solidcore_record::cell_grid::Clip::Snap, "whole, snap or free")?;
+    let shape = keyword(p, "shape", cmd, orbecore_record::cell_grid::CellShape::Hexagon, "hexagon, square, triangle, circle or polygon")?;
+    let dot_grid = keyword(p, "dot_grid", cmd, orbecore_record::cell_grid::DotGrid::Hexagonal, "hexagonal or square")?;
+    let clip = keyword(p, "clip", cmd, orbecore_record::cell_grid::Clip::Snap, "whole, snap or free")?;
     let keepout_clip = match p.get("keepout_clip").filter(|v| !v.is_null()) {
         None => None,
         Some(_) => Some(keyword(p, "keepout_clip", cmd, clip, "whole, snap or free")?),
@@ -103,11 +103,11 @@ fn cell_grid(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(e) = &snap_inset {
         check_expr(s, e, Kind::Unitless, cmd, "snap_inset")?;
         let n = s.doc.eval(e, Kind::Unitless).map_err(|err| bad(cmd, format!("snap_inset: {err}")))?;
-        let most = f64::from(solidcraft_doc::CELL_GRID_MAX_SNAP_INSET);
+        let most = f64::from(orbe_doc::CELL_GRID_MAX_SNAP_INSET);
         if !(n.is_finite() && n.fract() == 0.0 && (0.0..=most).contains(&n)) {
             return Err(bad(cmd, format!("`snap_inset` must be a whole number from 0 to {most}, not {n}")));
         }
-        if n > 0.0 && clip != solidcore_record::cell_grid::Clip::Snap {
+        if n > 0.0 && clip != orbecore_record::cell_grid::Clip::Snap {
             return Err(bad(cmd, "`snap_inset` needs `clip: snap`"));
         }
     } else if p.get("snap_inset").is_some_and(|v| !v.is_null()) {
@@ -135,13 +135,13 @@ fn cell_grid(s: &mut Session, p: &Value) -> Result<Value> {
         Some(e) => {
             check_expr(s, &e, Kind::Length, cmd, "margin")?;
             // A bare number means the design's unit.
-            let typed: solidcraft_doc::Expr = s.doc.with_design_unit(&e, Kind::Length).into();
+            let typed: orbe_doc::Expr = s.doc.with_design_unit(&e, Kind::Length).into();
             let v = s.doc.eval(&typed, Kind::Length).map_err(|err| bad(cmd, format!("margin: {err}")))?;
             if !(v.is_finite() && v >= 0.0) {
                 return Err(bad(cmd, format!("`margin` must be 0 or more, not {v} mm")));
             }
             if v > 0.0
-                && (clip != solidcore_record::cell_grid::Clip::Whole || keepout_clip.is_some_and(|c| c != solidcore_record::cell_grid::Clip::Whole))
+                && (clip != orbecore_record::cell_grid::Clip::Whole || keepout_clip.is_some_and(|c| c != orbecore_record::cell_grid::Clip::Whole))
             {
                 return Err(bad(
                     cmd,

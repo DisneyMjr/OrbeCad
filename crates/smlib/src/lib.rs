@@ -1,7 +1,7 @@
-//! The B-rep kernel, solidcore (tangency-labs/solidcore, the Rust port of NVIDIA's SMLib,
+//! The B-rep kernel, orbecore (tangency-labs/orbecore, the Rust port of NVIDIA's SMLib,
 //! Apache-2.0), behind a safe wrapper. Only `crates/kernel` uses this crate (ADR 0002).
 //!
-//! Every call runs in a solidcore kernel of its own, never changes its inputs, turns solidcore's
+//! Every call runs in a orbecore kernel of its own, never changes its inputs, turns orbecore's
 //! errors into [`Error`] and catches its panics ([`Error::Internal`]).
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -68,41 +68,41 @@ pub enum Error {
     /// or across it, the feature shells. `detail` is the kernel's own failure, kept whole.
     OutlineTouches { at: [f64; 3], detail: String },
     /// A blend larger than its faces allow, refused with the largest size that builds it
-    /// (solidcore's fit, `SolidError::FilletRefused`): the size, what it sizes, a point at the
+    /// (orbecore's fit, `SolidError::FilletRefused`): the size, what it sizes, a point at the
     /// middle of the edge it was found for, a point on the limiting face, and why there is no room,
     /// when the refusal names them.
     TooLarge { size: f64, kind: FitKind, at: Option<[f64; 3]>, face: Option<[f64; 3]>, why: Option<RoomReason> },
-    /// A corner's setback too short for its fill: solidcore's `BlendRefusal::SetbackTooShort`
+    /// A corner's setback too short for its fill: orbecore's `BlendRefusal::SetbackTooShort`
     /// from the fill's test, the corner's fill not certified at the setback asked. `least` is
-    /// the least setback solidcore's fill takes, `at` the corner's point when solidcore gives
-    /// it. `builds`: solidcore's fill is the corner, so a setback of `least` builds it; where
-    /// another patch replaces it (a G2 corner), `least` is only what solidcore's corner needs,
+    /// the least setback orbecore's fill takes, `at` the corner's point when orbecore gives
+    /// it. `builds`: orbecore's fill is the corner, so a setback of `least` builds it; where
+    /// another patch replaces it (a G2 corner), `least` is only what orbecore's corner needs,
     /// not a setback shown to build.
     SetbackTooShort { least: f64, at: Option<[f64; 3]>, builds: bool },
     /// A shell, offset or thicken whose wall is thicker than a face curves: the face's offset
-    /// folds (solidcore's `OffsetFailure::Folds`). The largest wall that works,
-    /// when solidcore names one.
+    /// folds (orbecore's `OffsetFailure::Folds`). The largest wall that works,
+    /// when orbecore names one.
     WallFolds { largest: Option<f64> },
     /// SMLib cannot build this operation exactly.
     Unsupported,
     /// A draft refused by the kernel whose drafted face would cut through a face it does not
-    /// meet (solidcore's `drafted_through`): a hole's wall within the draft of the side. `at` is a
+    /// meet (orbecore's `drafted_through`): a hole's wall within the draft of the side. `at` is a
     /// point of that face between the face's plane and its drafted plane, `depth` how far it
     /// lies past the drafted plane.
     DraftCutsThrough { at: [f64; 3], depth: f64 },
-    /// A face move whose tangent blends cannot follow the moved faces, with solidcore's reason
+    /// A face move whose tangent blends cannot follow the moved faces, with orbecore's reason
     /// (`SmOffsetFacesExecutive`'s refusal comment): `exact` false where the blend cannot be taken
     /// off and put back ([`Error::Unsupported`] without a reason), true where following it needs a
     /// surface or edge continued that cannot be continued exactly ([`Error::NotExact`] without
     /// one).
     BlendsNotFollowed { exact: bool, why: String },
-    /// A blend's edges meet at a vertex of a kind no SMLib blend corner handles yet: solidcore's
+    /// A blend's edges meet at a vertex of a kind no SMLib blend corner handles yet: orbecore's
     /// reason and the vertex's point, where it notes them.
     CornerUnsupported { why: Option<String>, at: Option<[f64; 3]> },
-    /// A swept turn ([`Turn::Swept`]) solidcore does not build at the corner `at`: `room` where
-    /// no radius builds it (a sharp concave side edge between the rounds, solidcore's `NoRoom`),
+    /// A swept turn ([`Turn::Swept`]) orbecore does not build at the corner `at`: `room` where
+    /// no radius builds it (a sharp concave side edge between the rounds, orbecore's `NoRoom`),
     /// else not supported there (`CornerUnsupported`: unequal or variable rounds, a corner of
-    /// four edges, a curved, drafted or tangent side edge); `why` is solidcore's reason.
+    /// four edges, a curved, drafted or tangent side edge); `why` is orbecore's reason.
     TurnRefused { room: bool, why: String, at: Option<[f64; 3]> },
     /// SMLib does not set back the corner of corner point `corner`: SMLib sets back a corner
     /// only where every edge meeting it is blended and they are all convex or all concave.
@@ -118,25 +118,25 @@ pub enum Error {
     NotExact,
     /// A drafted extrusion could not close the corner (or wall) at `at` on its profile, for `why`.
     Corner { why: sweeps::CornerRefusal, at: [f64; 3] },
-    /// solidcore found its own state inconsistent part way through a call (a hole it rebuilt did
+    /// orbecore found its own state inconsistent part way through a call (a hole it rebuilt did
     /// not close).
     Exception,
     /// A B-rep record SMLib cannot take (see [`import::Unsupported`]).
     Record(import::Unsupported),
-    /// solidcore reported an error (the call, then its message).
-    Solidcore(String),
-    /// A refusal solidcore-ops types, carried as it is: the app words it from its fields
-    /// (an offset refused with its reason, [`solidcore_ops::Error::OffsetRefused`]; a fillet or
-    /// chamfer failed with the kernel's statement of why, [`solidcore_ops::Error::BlendFailed`]).
-    Refused(solidcore_ops::Error),
-    /// SMLib rejected its input and solidcore said why (`SM_ERR_INVALID_INPUT` with its reason:
-    /// `SolidError::InvalidInput`, or solidcore-ops' `Refused`): the routine that rejected it and
+    /// orbecore reported an error (the call, then its message).
+    Orbecore(String),
+    /// A refusal orbecore-ops types, carried as it is: the app words it from its fields
+    /// (an offset refused with its reason, [`orbecore_ops::Error::OffsetRefused`]; a fillet or
+    /// chamfer failed with the kernel's statement of why, [`orbecore_ops::Error::BlendFailed`]).
+    Refused(orbecore_ops::Error),
+    /// SMLib rejected its input and orbecore said why (`SM_ERR_INVALID_INPUT` with its reason:
+    /// `SolidError::InvalidInput`, or orbecore-ops' `Refused`): the routine that rejected it and
     /// what was wrong, rather than the bare status.
     Rejected { operation: &'static str, reason: &'static str },
     /// A typed refusal together with the kernel's complete diagnostic, including its
     /// operation, entities and nested causes. The refusal remains available as data.
-    RefusedWithDiagnostic { refusal: solidcore_ops::Error, diagnostic: String },
-    /// solidcore panicked; the guard caught it (the call, then the panic's message).
+    RefusedWithDiagnostic { refusal: orbecore_ops::Error, diagnostic: String },
+    /// orbecore panicked; the guard caught it (the call, then the panic's message).
     Internal(String),
     /// A classification that needs one nearest point on a face's surface found `found` of them
     /// (the kernel's `compute_point_parameters`, its `IntersectFailure::NotOneFoot`): the
@@ -145,18 +145,18 @@ pub enum Error {
         /// How many nearest points the wider solve found.
         found: usize,
     },
-    /// A step of SMLib solidcore has not ported yet, refused rather than built another way: what
-    /// is missing, and the solidcore issue that ports it.
+    /// A step of SMLib orbecore has not ported yet, refused rather than built another way: what
+    /// is missing, and the orbecore issue that ports it.
     Unported(&'static str),
     /// The work's token was stopped ([`stop::Stop::stop`]) before or during the call: no result,
-    /// even one solidcore finished first. Never a failure of the operation on its input.
+    /// even one orbecore finished first. Never a failure of the operation on its input.
     Cancelled(&'static str),
 }
 
 /// Why a blend has no room, and what the largest size that builds a refused blend sizes
 /// ([`Error::TooLarge`]): ops' own, as its refusal gives them.
-pub use solidcore_ops::FitKind;
-pub use solidcore_ops::RoomReason;
+pub use orbecore_ops::FitKind;
+pub use orbecore_ops::RoomReason;
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -196,7 +196,7 @@ impl std::fmt::Display for Error {
                 if *builds {
                     write!(f, "; the smallest setback that builds is {least}")
                 } else {
-                    write!(f, ": solidcore's corner needs a setback of at least {least}")
+                    write!(f, ": orbecore's corner needs a setback of at least {least}")
                 }
             }
             Error::WallFolds { largest } => {
@@ -250,11 +250,11 @@ impl std::fmt::Display for Error {
             Error::BlendsNotFollowed { exact: false, why } => write!(f, "SMLib cannot do this yet: {why}"),
             Error::Exception => write!(f, "SMLib raised an internal exception"),
             Error::Record(u) => write!(f, "{u}"),
-            Error::Solidcore(e) => write!(f, "solidcore: {e}"),
+            Error::Orbecore(e) => write!(f, "orbecore: {e}"),
             Error::Refused(e) => write!(f, "{e}"),
             Error::Rejected { operation, reason } => write!(f, "SMLib rejected the input: {reason} ({operation})"),
             Error::RefusedWithDiagnostic { refusal, diagnostic } => write!(f, "{refusal}: {diagnostic}"),
-            Error::Internal(e) => write!(f, "solidcore failed internally in {e}"),
+            Error::Internal(e) => write!(f, "orbecore failed internally in {e}"),
             Error::Unported(what) => write!(f, "not supported yet: {what}"),
             Error::Cancelled(call) => write!(f, "{call}: cancelled"),
         }
@@ -265,8 +265,8 @@ impl std::error::Error for Error {}
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Names this crate's fix set ([`trace::fixes`]) to solidcore-ops' session, so the calls the
-/// app makes through solidcore-ops run with the fixes its modelling runs with. An application
+/// Names this crate's fix set ([`trace::fixes`]) to orbecore-ops' session, so the calls the
+/// app makes through orbecore-ops run with the fixes its modelling runs with. An application
 /// calls it once as it starts; it is also done before this crate's first kernel call. Calling
 /// it again does nothing.
 pub fn start() {
@@ -290,18 +290,18 @@ pub fn hold_a_kernel() -> core::HeldKernel {
     core::hold_a_kernel()
 }
 
-/// Is this thread inside a solidcore call? A panic there is caught and becomes
+/// Is this thread inside a orbecore call? A panic there is caught and becomes
 /// [`Error::Internal`]; crash reports mark it recovered.
 pub fn in_call() -> bool {
     core::in_call()
 }
 
-/// A panic inside a solidcore call, which the call catches as it catches any
+/// A panic inside a orbecore call, which the call catches as it catches any
 /// ([`Error::Internal`], the kernel replaced by a fresh one): the crash-report check
 /// (`diagnostics.crash_test`'s kernel mode). The crate's one deliberate panic.
 #[allow(clippy::panic)]
 pub fn crash_test() -> Result<()> {
-    core::run("crash test", |_| -> std::result::Result<(), solidcore::SolidError> {
+    core::run("crash test", |_| -> std::result::Result<(), orbecore::SolidError> {
         std::panic::panic_any(String::from("crash test: an internal error in the kernel"))
     })
 }
@@ -322,12 +322,12 @@ impl std::fmt::Debug for Brep {
 }
 
 impl Brep {
-    /// A body solidcore made.
+    /// A body orbecore made.
     fn made_core(body: core::Body) -> Brep {
         Brep { body, enclosing_shell_order_proven: false, id: trace::next_id() }
     }
 
-    /// solidcore's body.
+    /// orbecore's body.
     fn core(&self) -> &core::Body {
         &self.body
     }

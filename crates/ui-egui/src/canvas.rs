@@ -8,17 +8,17 @@
 use crate::ui_kit::BackingTooltipExt as _;
 use crate::ui_kit::{Container, Surface};
 use egui::{Color32, Pos2, Stroke, vec2};
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::PatternDistance;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::geom::Mesh;
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::{Vec2, Vec3};
+use orbe_engine::Sel;
+use orbe_engine::doc::PatternDistance;
+use orbe_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::geom::Mesh;
+use orbe_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind};
 use crate::viewport::{Proj, projected_polygon};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// Where the dialog's geometry is: a base point and, for values that can be dragged, the
 /// direction a growing value points.
@@ -42,9 +42,9 @@ pub fn anchor(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Option<Vec3>)> {
                     })
                     .map(|p| p.region.clone())
                     .collect();
-                let regions = solidcraft_engine::sketch::merge_regions(&regions);
+                let regions = orbe_engine::sketch::merge_regions(&regions);
                 let points: Vec<_> = regions.iter().flat_map(|r| r.outer.polyline(1e-2)).collect();
-                points.iter().fold(solidcore_record::Vec2::default(), |sum, p| sum + *p) * (1.0 / points.len().max(1) as f64)
+                points.iter().fold(orbecore_record::Vec2::default(), |sum, p| sum + *p) * (1.0 / points.len().max(1) as f64)
             } else {
                 p.region.interior_point()
             };
@@ -82,8 +82,8 @@ pub fn anchor(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Option<Vec3>)> {
         // made, as a body sits at the middle of its box.
         Sel::Feature { id } => (crate::viewport::feature_bounds(app, *id)?.center(), None),
         Sel::Plane { name } => {
-            let pl = solidcore_record::Plane::named(name)
-                .or_else(|| solidcraft_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == name).map(|(_, _, pl)| pl))
+            let pl = orbecore_record::Plane::named(name)
+                .or_else(|| orbe_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == name).map(|(_, _, pl)| pl))
                 .or_else(|| {
                     // A component origin remains a valid Offset Plane input when its folder is hidden.
                     if matches!(d.kind, Kind::OffsetPlane { .. }) && app.session.doc.find_feature(name).is_none() {
@@ -99,7 +99,7 @@ pub fn anchor(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Option<Vec3>)> {
     Some(match &d.kind {
         Kind::Extrude { start, all, taper, direction, .. } => {
             let n = normal?;
-            let plane = solidcore_record::Plane::from_normal(at, n)?;
+            let plane = orbecore_record::Plane::from_normal(at, n)?;
             let two_sided = crate::dialogs::two_sided(*direction);
             // The window sends a taper only with one side (positive or negative), as the build
             // gets it.
@@ -112,7 +112,7 @@ pub fn anchor(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Option<Vec3>)> {
         }
         // A hole on a curved face drills against the face's normal where it was picked.
         Kind::Hole { .. } if matches!(first, Sel::Face { .. }) => {
-            (at, normal.or_else(|| solidcraft_engine::doc::hole_direction_at(&st, at, &[]).map(|d| -d)))
+            (at, normal.or_else(|| orbe_engine::doc::hole_direction_at(&st, at, &[]).map(|d| -d)))
         }
         // Holes at sketch points go into the part the sketch touches (or away, flipped): the
         // arrow shows which way.
@@ -130,11 +130,11 @@ pub fn anchor(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Option<Vec3>)> {
                 }
             }
             let flip = d.extra.get("flip").and_then(serde_json::Value::as_bool).unwrap_or(false);
-            let dir = by_sketch.first().and_then(|(sk, ids)| solidcraft_engine::doc::sketch_hole_direction(&st, *sk, ids, flip));
+            let dir = by_sketch.first().and_then(|(sk, ids)| orbe_engine::doc::sketch_hole_direction(&st, *sk, ids, flip));
             (at, normal.or(dir.map(|d| -d)))
         }
         // A curved face offsets along its outward normal where it was picked.
-        Kind::OffsetFaces { .. } => (at, normal.or_else(|| solidcraft_engine::doc::hole_direction_at(&st, at, &[]).map(|d| -d))),
+        Kind::OffsetFaces { .. } => (at, normal.or_else(|| orbe_engine::doc::hole_direction_at(&st, at, &[]).map(|d| -d))),
         // A section's distance runs against the plane's normal, into the part from a face.
         Kind::Section { .. } => (at, normal.map(|n| -n)),
         Kind::OffsetPlane { .. } => (at, normal),
@@ -222,27 +222,27 @@ fn poly_mid(poly: &[Vec2]) -> Option<(Vec2, Vec2)> {
     last
 }
 
-pub(crate) fn profile_plane(app: &SolveApp, sketch: u64) -> Option<solidcore_record::Plane> {
+pub(crate) fn profile_plane(app: &SolveApp, sketch: u64) -> Option<orbecore_record::Plane> {
     let component = app.session.doc.feature(sketch)?.component;
     let state = app.session.model.state();
     let plane = state.sketch(sketch)?.plane;
     let frame = crate::dialogs::feature_frame(&app.session, component);
-    solidcore_record::Plane::new(
-        solidcraft_engine::doc::apply_point(&frame, plane.origin),
-        solidcraft_engine::doc::apply_vector(&frame, plane.x),
-        solidcraft_engine::doc::apply_vector(&frame, plane.y),
+    orbecore_record::Plane::new(
+        orbe_engine::doc::apply_point(&frame, plane.origin),
+        orbe_engine::doc::apply_vector(&frame, plane.x),
+        orbe_engine::doc::apply_vector(&frame, plane.y),
     )
 }
 
 /// Where an extrude From a flat face at a slant starts above `centre`, on the face, when the
-/// build starts it there ([`solidcraft_engine::doc::from_slope_height`], which decides by the
+/// build starts it there ([`orbe_engine::doc::from_slope_height`], which decides by the
 /// same rule as the build: To Object on a flat end, Through All (`all`), a nonzero `taper`, Two
 /// Sides (`two_sided`)), and not for an edited extrude kept on its old start at the face's level
 /// (`from_level`). `None` otherwise, so the arrow starts at [`reference_height`] as before.
 fn from_slope_height(
     app: &SolveApp,
     d: &Dialog,
-    plane: &solidcore_record::Plane,
+    plane: &orbecore_record::Plane,
     centre: Vec3,
     all: bool,
     taper: &str,
@@ -256,7 +256,7 @@ fn from_slope_height(
     // An edit that takes To Object off clears `from_level`, as `timeline.edit` does.
     let has_to = d.inputs.iter().any(|input| input.label == "To Object" && !input.items.is_empty());
     let kept_level = d.editing.and_then(|(id, _)| app.session.doc.feature(id)).is_some_and(
-        |f| matches!(&f.kind, solidcraft_engine::doc::FeatureKind::Extrude { extent, .. } if extent.from_level && (has_to || extent.to.is_none())),
+        |f| matches!(&f.kind, orbe_engine::doc::FeatureKind::Extrude { extent, .. } if extent.from_level && (has_to || extent.to.is_none())),
     );
     if kept_level {
         return None;
@@ -264,15 +264,15 @@ fn from_slope_height(
     let point = crate::dialogs::object_point(&d.inputs, "From Object")?;
     let p = point.as_array()?;
     let p = Vec3::new(p.first()?.as_f64()?, p.get(1)?.as_f64()?, p.get(2)?.as_f64()?);
-    let ends = solidcraft_engine::doc::ExtrudeEnds { to: None, through_all: all, tapered, two_sided };
-    solidcraft_engine::doc::from_slope_height(&crate::open_meshing::session_world(&app.session), plane, centre, p, to_point, ends)
+    let ends = orbe_engine::doc::ExtrudeEnds { to: None, through_all: all, tapered, two_sided };
+    orbe_engine::doc::from_slope_height(&crate::open_meshing::session_world(&app.session), plane, centre, p, to_point, ends)
 }
 
-fn reference_height(app: &SolveApp, d: &Dialog, label: &str, plane: &solidcore_record::Plane, centre: Vec3) -> Option<f64> {
+fn reference_height(app: &SolveApp, d: &Dialog, label: &str, plane: &orbecore_record::Plane, centre: Vec3) -> Option<f64> {
     let point = crate::dialogs::object_point(&d.inputs, label)?;
     let p = point.as_array()?;
     let p = Vec3::new(p.first()?.as_f64()?, p.get(1)?.as_f64()?, p.get(2)?.as_f64()?);
-    Some(solidcraft_engine::doc::object_height(&crate::open_meshing::session_world(&app.session), plane, centre, p))
+    Some(orbe_engine::doc::object_height(&crate::open_meshing::session_world(&app.session), plane, centre, p))
 }
 
 /// The two faces at an edge, near `p`: for each, the normal and centroid of its triangle nearest
@@ -773,16 +773,16 @@ pub(crate) fn along(proj: &Proj, pos: Pos2, base: Vec3, dir: Vec3) -> Option<f64
 }
 
 /// Snapped drag write: Length decimals, but enough places for `step` (#9035).
-pub(crate) fn format_len_drag(doc: &solidcraft_engine::doc::Document, v: f64, step: f64, decimals: u8) -> String {
+pub(crate) fn format_len_drag(doc: &orbe_engine::doc::Document, v: f64, step: f64, decimals: u8) -> String {
     crate::length_input::model_drag(doc, v, step, decimals)
 }
 
-pub(crate) fn format_len(doc: &solidcraft_engine::doc::Document, v: f64) -> String {
+pub(crate) fn format_len(doc: &orbe_engine::doc::Document, v: f64) -> String {
     crate::length_input::model(doc, v)
 }
 
 /// Where a sketch point picked as "<sketch id>:<point id>" (or a bare id of the active sketch) is.
-pub(crate) fn sketch_point_at(app: &SolveApp, st: &solidcraft_engine::doc::ModelState, id: &str) -> Option<Vec3> {
+pub(crate) fn sketch_point_at(app: &SolveApp, st: &orbe_engine::doc::ModelState, id: &str) -> Option<Vec3> {
     let (sketch, point) = match id.split_once(':') {
         Some((sketch, point)) => (sketch.parse().ok()?, point),
         None => (app.session.active_sketch?, id),
@@ -807,7 +807,7 @@ fn offset_plane_quad(proj: &Proj, c: Vec3, n: Vec3, h: f64) -> Option<Vec<Pos2>>
 fn draw(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj, d: &mut Dialog, base: Vec3, bs: Pos2, dir: Option<Vec3>) {
     let t = Tokens::get();
     let to_span = dir.and_then(|n| {
-        let plane = solidcore_record::Plane::from_normal(base, n)?;
+        let plane = orbecore_record::Plane::from_normal(base, n)?;
         reference_height(app, d, "To Object", &plane, base)
     });
     let all_on = matches!(d.kind, Kind::Extrude { all: true, .. });
@@ -816,7 +816,7 @@ fn draw(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj,
             let state = crate::open_meshing::session_world(&app.session);
             let plane = match d.inputs.first()?.items.first()? {
                 Sel::Profile { sketch, .. } => profile_plane(app, *sketch)?,
-                _ => solidcore_record::Plane::from_normal(base, n)?,
+                _ => orbecore_record::Plane::from_normal(base, n)?,
             };
             let targets: Vec<String> = d
                 .extra
@@ -824,13 +824,13 @@ fn draw(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj,
                 .and_then(serde_json::Value::as_array)
                 .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
                 .unwrap_or_default();
-            let reach = solidcraft_engine::doc::through_all_distance(&state, &plane, 0.0, &targets).ok()?;
+            let reach = orbe_engine::doc::through_all_distance(&state, &plane, 0.0, &targets).ok()?;
             // On the side the extrude goes: the kept Distance's sign picks it, as in the model.
             let kept = match &d.kind {
                 Kind::Extrude { distance, .. } => crate::length_input::eval(&app.session.doc, distance, ValueKind::Length).ok(),
                 _ => None,
             };
-            Some(solidcraft_engine::doc::through_all_side(reach, kept))
+            Some(orbe_engine::doc::through_all_side(reach, kept))
         })
     } else {
         None
@@ -867,8 +867,8 @@ fn draw(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj,
         d.extra
             .get("convention")
             .cloned()
-            .and_then(|v| serde_json::from_value::<solidcraft_engine::doc::ExtrudeConvention>(v).ok())
-            .unwrap_or(solidcraft_engine::doc::ExtrudeConvention::TotalDistance)
+            .and_then(|v| serde_json::from_value::<orbe_engine::doc::ExtrudeConvention>(v).ok())
+            .unwrap_or(orbe_engine::doc::ExtrudeConvention::TotalDistance)
             .symmetric_half_distance(1.0)
     } else {
         1.0
@@ -915,7 +915,7 @@ fn draw(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj,
         // All the first side is the through-all reach, and the model sends the second side the
         // other way from it. (To Object's side is already in `sign`, and All is off with it.)
         let first = all_span.map_or(sign, |reach| sign * reach);
-        let n2 = n * solidcraft_engine::doc::second_side(first, sign < 0.0, all_span.is_some());
+        let n2 = n * orbe_engine::doc::second_side(first, sign < 0.0, all_span.is_some());
         let before = distance2.clone();
         // While its text does not evaluate (cleared, or a `-` typed first) there is no arrow,
         // but the box stays below the base so the typing can be finished there.
@@ -1082,7 +1082,7 @@ fn draw(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj,
             let ang = crate::length_input::eval(&app.session.doc, taper, ValueKind::Angle).ok().filter(|v| v.is_finite()).unwrap_or(0.0);
             let before = taper.clone();
             let st = crate::open_meshing::session_world(&app.session);
-            let regions: Vec<&solidcore_record::Region2> = d
+            let regions: Vec<&orbecore_record::Region2> = d
                 .inputs
                 .first()
                 .map(|i| &i.items[..])
@@ -1518,7 +1518,7 @@ fn value_box_full(
         Container::show_backing(ui, frame, |ui| {
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new(solidcraft_ui_text::tr_label(label)).color(t.text_dim).size(solidcraft_theme::Tokens::get().font_caption),
+                    egui::RichText::new(orbe_ui_text::tr_label(label)).color(t.text_dim).size(orbe_theme::Tokens::get().font_caption),
                 );
                 let r = crate::ui_kit::canvas_value_field(ui, id, value, keep_tab, hint);
                 crate::params_dialog::complete(ui, &r, value);
@@ -1530,7 +1530,7 @@ fn value_box_full(
                     st.store(ui.ctx(), id);
                 }
                 if let Some(note) = note {
-                    ui.label(egui::RichText::new(note).color(t.text_dim).size(solidcraft_theme::Tokens::get().font_caption));
+                    ui.label(egui::RichText::new(note).color(t.text_dim).size(orbe_theme::Tokens::get().font_caption));
                 }
                 field = Some(r.rect);
             });
@@ -1615,7 +1615,7 @@ fn box_size(ui: &egui::Ui, area: egui::Id, label: &str, note: Option<&str>) -> e
     let t = Tokens::get();
     let font = egui::FontId::proportional(t.font_caption);
     let width = |text: String| ui.painter().layout_no_wrap(text, font.clone(), t.text_dim).size().x;
-    let mut w = width(solidcraft_ui_text::tr_label(label).to_string()) + t.space_24 * 3.0;
+    let mut w = width(orbe_ui_text::tr_label(label).to_string()) + t.space_24 * 3.0;
     let mut parts = 1;
     if let Some(note) = note {
         w += width(note.to_string());
@@ -1692,7 +1692,7 @@ fn to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
 /// above a placement marker drawn at the base instead of through it.
 #[allow(clippy::too_many_arguments)]
 fn drag_arrow(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &orbe_engine::doc::Document,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     proj: &Proj,
@@ -1738,7 +1738,7 @@ fn behind_ink(ink: Color32) -> Color32 {
 
 /// A rectangular pattern direction's (`index` 0 or 1) alignment and Flip, from the dialog's
 /// extra parameters.
-fn pattern_layout(extra: &serde_json::Map<String, serde_json::Value>, index: usize) -> (solidcraft_engine::sketch::PatternAlignment, bool) {
+fn pattern_layout(extra: &serde_json::Map<String, serde_json::Value>, index: usize) -> (orbe_engine::sketch::PatternAlignment, bool) {
     let (alignment, reversed) = if index == 0 { ("alignment", "reversed") } else { ("alignment2", "reversed2") };
     let alignment = extra.get(alignment).cloned().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
     (alignment, extra.get(reversed).and_then(serde_json::Value::as_bool).unwrap_or(false))
@@ -1755,9 +1755,9 @@ fn pattern_heading(extra: &serde_json::Map<String, serde_json::Value>, index: us
 /// first copy goes) and behind it, as fractions (#8523): all ahead, unless the direction is
 /// centred. Centred with Quantity and Extent, each side has its own share: Quantity 4 puts two
 /// steps ahead and one behind. Centred with Spacing and Extent, half is on each side.
-fn extent_sides(doc: &solidcraft_engine::doc::Document, extra: &serde_json::Map<String, serde_json::Value>, index: usize, count: &str) -> (f64, f64) {
+fn extent_sides(doc: &orbe_engine::doc::Document, extra: &serde_json::Map<String, serde_json::Value>, index: usize, count: &str) -> (f64, f64) {
     let (alignment, reversed) = pattern_layout(extra, index);
-    if alignment != solidcraft_engine::sketch::PatternAlignment::Center {
+    if alignment != orbe_engine::sketch::PatternAlignment::Center {
         return (1.0, 0.0);
     }
     if crate::dialogs::pattern_distance(extra, index) != PatternDistance::CountExtent {
@@ -1778,7 +1778,7 @@ fn extent_sides(doc: &solidcraft_engine::doc::Document, extra: &serde_json::Map<
 /// the other way. Returns the tip of the arrow that can be dragged.
 #[allow(clippy::too_many_arguments)]
 fn extent_arrow(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &orbe_engine::doc::Document,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     proj: &Proj,
@@ -1817,7 +1817,7 @@ fn extent_arrow(
 /// [`drag_arrow`] drawn with `look` (a chamfer's two arrows tell which distance is being edited).
 #[allow(clippy::too_many_arguments)]
 fn drag_arrow_looked(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &orbe_engine::doc::Document,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     proj: &Proj,
@@ -1851,7 +1851,7 @@ struct ArrowLine {
 /// the stop it took this frame and whether the arrow was double-clicked.
 #[allow(clippy::too_many_arguments)]
 fn drag_arrow_to(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &orbe_engine::doc::Document,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     proj: &Proj,
@@ -1959,7 +1959,7 @@ fn drag_arrow_to(
 /// would put the same radius on every other edge. Whether the handles are shown.
 fn radius_spline_handles(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj, d: &mut Dialog) -> bool {
     use serde_json::{Value, json};
-    use solidcraft_engine::doc::kernel::RadiusSpline;
+    use orbe_engine::doc::kernel::RadiusSpline;
     enum Edit {
         /// Control index, radius mm, free (Alt) drag, snap step used when not free.
         Set(usize, f64, bool, f64),
@@ -1996,7 +1996,7 @@ fn radius_spline_handles(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Pain
         let Some(radii) = std::iter::once(radius.as_str()).chain(exprs.iter().map(String::as_str)).map(eval).collect::<Option<Vec<f64>>>() else {
             return false;
         };
-        let spline = solidcraft_engine::doc::FilletStyle::spline(&knots, radii);
+        let spline = orbe_engine::doc::FilletStyle::spline(&knots, radii);
         let swap = d.extra.get("swap_ends").and_then(Value::as_bool).unwrap_or(false);
         let start = if swap { b0 } else { a0 };
         // Each edge runs from its end nearest the start, as the fillet builds it.
@@ -2264,7 +2264,7 @@ fn measure_line(
     let mid = sa + (sb - sa) * 0.5;
     let galley = painter.layout_no_wrap(
         crate::prefs::show_measure(app, d, 1, dual),
-        egui::FontId::proportional(solidcraft_theme::Tokens::get().font_label),
+        egui::FontId::proportional(orbe_theme::Tokens::get().font_label),
         t.text,
     );
     let own = egui::Rect::from_min_size(mid + vec2(10.0, -14.0), galley.size() + vec2(10.0, 6.0));
@@ -2366,7 +2366,7 @@ fn measure_components(
             (total.center(), vec2(20.0, 20.0))
         };
         let text = format!("{}: {}", axis.to_uppercase(), crate::prefs::show_measure(app, distance, 1, dual));
-        let galley = painter.layout_no_wrap(text, egui::FontId::proportional(solidcraft_theme::Tokens::get().font_label), t.text);
+        let galley = painter.layout_no_wrap(text, egui::FontId::proportional(orbe_theme::Tokens::get().font_label), t.text);
         let size = galley.size() + vec2(10.0, 6.0);
         let bounds = proj.rect.shrink(4.0);
         let clamp = |rect: egui::Rect| {
@@ -2418,7 +2418,7 @@ pub(crate) fn taper_limits((inward, outward): (f64, f64), height: f64) -> (f64, 
 /// The smallest inradius of `regions` and of their holes (infinite for none), which
 /// [`taper_limits`] turns into angles. A grid search over every side of every loop, so the
 /// extrude window keeps it while its profiles stay the same ([`taper_radii_kept`]).
-pub(crate) fn taper_radii(regions: &[&solidcore_record::Region2]) -> (f64, f64) {
+pub(crate) fn taper_radii(regions: &[&orbecore_record::Region2]) -> (f64, f64) {
     #[cfg(test)]
     TAPER_RADII_WORKED_OUT.with(|n| n.set(n.get() + 1));
     let inward = regions.iter().map(|r| r.inradius(1e-3)).fold(f64::INFINITY, f64::min);
@@ -2428,7 +2428,7 @@ pub(crate) fn taper_radii(regions: &[&solidcore_record::Region2]) -> (f64, f64) 
 
 /// [`taper_radii`] of `regions`, worked out again only when they differ from the ones `kept`
 /// holds: the extrude window draws its taper handle every frame, and only the height changes.
-fn taper_radii_kept(kept: &mut Option<(Vec<solidcore_record::Region2>, (f64, f64))>, regions: &[&solidcore_record::Region2]) -> (f64, f64) {
+fn taper_radii_kept(kept: &mut Option<(Vec<orbecore_record::Region2>, (f64, f64))>, regions: &[&orbecore_record::Region2]) -> (f64, f64) {
     if let Some((was, radii)) = kept
         && was.len() == regions.len()
         && was.iter().zip(regions).all(|(a, b)| a == *b)
@@ -2514,7 +2514,7 @@ pub(crate) fn revolve_axis(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Vec3)> {
                 "Y" => Vec3::Y,
                 _ => Vec3::Z,
             };
-            return Some((solidcraft_engine::doc::apply_point(&frame, Vec3::ZERO), solidcraft_engine::doc::apply_vector(&frame, dir)));
+            return Some((orbe_engine::doc::apply_point(&frame, Vec3::ZERO), orbe_engine::doc::apply_vector(&frame, dir)));
         }
         if let Sel::Axis { name } = selected
             && matches!(name.as_str(), "x" | "y")
@@ -2547,7 +2547,7 @@ fn draw_revolve(
     focus: bool,
 ) {
     let to_mode = d.inputs.iter().any(|input| input.label == "To Object");
-    let extent = revolve_display_extent(app, d, axis).unwrap_or(solidcraft_engine::doc::RevolveExtent {
+    let extent = revolve_display_extent(app, d, axis).unwrap_or(orbe_engine::doc::RevolveExtent {
         start: 0.0,
         sweep: f64::NAN,
         rotation_axis: axis.1,
@@ -2564,8 +2564,8 @@ fn draw_revolve(
             let e1 = (base - centre) / radius;
             let e2 = extent.rotation_axis.cross(e1);
             let handed = match revolve_convention(d) {
-                solidcraft_engine::doc::RevolveConvention::LegacyAxisStart => -direction.dot(extent.rotation_axis),
-                solidcraft_engine::doc::RevolveConvention::SketchNormal => 1.0,
+                orbe_engine::doc::RevolveConvention::LegacyAxisStart => -direction.dot(extent.rotation_axis),
+                orbe_engine::doc::RevolveConvention::SketchNormal => 1.0,
             };
             let at = |angle: f64| centre + (e1 * angle.cos() + e2 * angle.sin()) * radius;
             let points: Vec<_> = (0..=48).filter_map(|i| proj.to_screen(at(extent.display_start + extent.sweep * i as f64 / 48.0))).collect();
@@ -2667,12 +2667,12 @@ fn draw_revolve(
                     "Choose target".into()
                 };
                 ui.label(text)
-                    .backing_on_hover_text(solidcraft_ui_text::tr_label("Determined by To Object. Choose Angle to edit the angular extent."));
+                    .backing_on_hover_text(orbe_ui_text::tr_label("Determined by To Object. Choose Angle to edit the angular extent."));
             });
         });
     } else if let Kind::Revolve { angle, .. } = &mut d.kind {
         let dragging = *angle != angle_before;
-        value_box(ui, solidcraft_ui_text::tr_label("Angle"), angle, box_at, focus || dragging, box_place(app, proj));
+        value_box(ui, orbe_ui_text::tr_label("Angle"), angle, box_at, focus || dragging, box_place(app, proj));
     }
 }
 
@@ -2746,7 +2746,7 @@ fn angle_pivot_point(app: &SolveApp, d: &Dialog) -> Option<Vec3> {
             sketch_point_at(app, &st, id)
         }
         Sel::ConstructionPoint { name } => {
-            solidcraft_engine::view::construction_points(&app.session).into_iter().find(|(_, n, _)| n == name).map(|(_, _, p)| p)
+            orbe_engine::view::construction_points(&app.session).into_iter().find(|(_, n, _)| n == name).map(|(_, _, p)| p)
         }
         _ => None,
     }
@@ -2800,14 +2800,14 @@ fn draw_angle_plane(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, 
     value_box(ui, "Angle", angle, box_at, focus || dragging, place);
 }
 
-fn revolve_convention(d: &Dialog) -> solidcraft_engine::doc::RevolveConvention {
+fn revolve_convention(d: &Dialog) -> orbe_engine::doc::RevolveConvention {
     d.extra
         .get("convention")
         .and_then(|value| serde_json::from_value(value.clone()).ok())
-        .unwrap_or(solidcraft_engine::doc::RevolveConvention::SketchNormal)
+        .unwrap_or(orbe_engine::doc::RevolveConvention::SketchNormal)
 }
 
-fn revolve_display_extent(app: &SolveApp, d: &Dialog, axis: (Vec3, Vec3)) -> Option<solidcraft_engine::doc::RevolveExtent> {
+fn revolve_display_extent(app: &SolveApp, d: &Dialog, axis: (Vec3, Vec3)) -> Option<orbe_engine::doc::RevolveExtent> {
     let Sel::Profile { sketch, .. } = d.inputs.first()?.items.first()? else { return None };
     let state = crate::open_meshing::session_world(&app.session);
     let ss = state.sketch(*sketch)?;
@@ -2821,7 +2821,7 @@ fn revolve_display_extent(app: &SolveApp, d: &Dialog, axis: (Vec3, Vec3)) -> Opt
             _ => None,
         })
         .collect();
-    let regions = solidcraft_engine::sketch::merge_regions(&regions);
+    let regions = orbe_engine::sketch::merge_regions(&regions);
     let plane = profile_plane(app, *sketch)?;
     let to_mode = d.inputs.iter().any(|input| input.label == "To Object");
     let to = if to_mode {
@@ -2845,7 +2845,7 @@ fn revolve_display_extent(app: &SolveApp, d: &Dialog, axis: (Vec3, Vec3)) -> Opt
     };
     // The solid refuses 0° and a sweep past a full turn, and the dialog says so. The handle
     // still uses that boundary, so the grab point stays and the angle can be dragged back.
-    solidcraft_engine::doc::revolve_extent_for_handle(
+    orbe_engine::doc::revolve_extent_for_handle(
         &state,
         &plane,
         &regions,
@@ -3030,7 +3030,7 @@ mod tests {
         let mut worst = f32::NEG_INFINITY;
         for n in [Vec3::X, Vec3::Y, Vec3::Z] {
             for dir in crate::viewport::orbit_directions() {
-                let cam = solidcraft_viewport::Camera::default().looking_from(dir);
+                let cam = orbe_viewport::Camera::default().looking_from(dir);
                 let proj = Proj { cam, vp: cam.view_proj(4.0 / 3.0, 100.0), rect, bounds: None };
                 let h = cam.half_height() * 0.25;
                 let (Some(q), Some(c), Some(side)) =
@@ -3053,14 +3053,14 @@ mod tests {
         assert_eq!(snap_step(40.0), 1.0);
         assert_eq!(snap_step(100.0), 2.0);
         assert_eq!(snap_step(4.0), 0.1);
-        assert_eq!(format_len(&solidcraft_engine::doc::Document::default(), 12.0), "12 mm");
-        assert_eq!(format_len(&solidcraft_engine::doc::Document::default(), -2.5), "-2.5 mm");
-        assert_eq!(format_len(&solidcraft_engine::doc::Document::default(), -0.0001), "-0.0001 mm");
+        assert_eq!(format_len(&orbe_engine::doc::Document::default(), 12.0), "12 mm");
+        assert_eq!(format_len(&orbe_engine::doc::Document::default(), -2.5), "-2.5 mm");
+        assert_eq!(format_len(&orbe_engine::doc::Document::default(), -0.0001), "-0.0001 mm");
         // Snapped drag residue and Length decimals (#9035, #9036).
         let noisy = (1.2_f64 / 0.2).round() * 0.2;
         assert_ne!(format!("{noisy}"), "1.2");
-        assert_eq!(format_len_drag(&solidcraft_engine::doc::Document::default(), noisy, 0.2, 2), "1.20 mm");
-        assert_eq!(format_len_drag(&solidcraft_engine::doc::Document::default(), noisy, 0.2, 1), "1.2 mm");
+        assert_eq!(format_len_drag(&orbe_engine::doc::Document::default(), noisy, 0.2, 2), "1.20 mm");
+        assert_eq!(format_len_drag(&orbe_engine::doc::Document::default(), noisy, 0.2, 1), "1.2 mm");
     }
 
     /// #6608: a canvas value box never covers the command window: it moves out of it.
@@ -3198,11 +3198,11 @@ mod tests {
         h.app.session.selection = vec![Sel::Plane { name: "XY".into() }];
         h.app.start("inspect.section");
         for view in
-            [solidcore_record::Vec3::new(1.0, -1.0, 1.0), solidcore_record::Vec3::new(0.0, -1.0, 0.0), solidcore_record::Vec3::new(-1.0, -0.3, 0.4)]
+            [orbecore_record::Vec3::new(1.0, -1.0, 1.0), orbecore_record::Vec3::new(0.0, -1.0, 0.0), orbecore_record::Vec3::new(-1.0, -0.3, 0.4)]
         {
             for distance in [60.0, 150.0, 400.0, 1200.0] {
                 let mut cam = h.app.cam.looking_from(view);
-                cam.target = solidcore_record::Vec3::ZERO;
+                cam.target = orbecore_record::Vec3::ZERO;
                 cam.distance = distance;
                 h.app.cam = cam;
                 h.frames(4);
@@ -3237,8 +3237,8 @@ mod tests {
 #[cfg(test)]
 mod taper_limit_tests {
     use super::{taper_limits, taper_radii};
-    use solidcore_record::{Loop2, Region2, Vec2};
-    use solidcraft_engine::geom::prelude::*;
+    use orbecore_record::{Loop2, Region2, Vec2};
+    use orbe_engine::geom::prelude::*;
 
     /// #1602: a drag stops just short of the taper that closes the profile, either way.
     #[test]
@@ -3275,7 +3275,7 @@ mod pattern_arrow_tests {
     #[test]
     fn pattern_extent_arrows_show_each_sides_share() {
         use serde_json::json;
-        let doc = solidcraft_engine::doc::Document::new("Arrows");
+        let doc = orbe_engine::doc::Document::new("Arrows");
         let extra = |v: serde_json::Value| v.as_object().cloned().unwrap_or_default();
         let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-12 && (a.1 - b.1).abs() < 1e-12;
         let count_extent = extra(json!({"distance1": "count_extent"}));

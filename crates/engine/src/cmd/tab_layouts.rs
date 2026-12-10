@@ -80,8 +80,8 @@ fn named(cmd: &str, p: &Value) -> Result<Value> {
 
 fn name(cmd: &str, key: &str, value: &str) -> Result<String> {
     let value = value.trim();
-    if value.is_empty() || value.chars().count() > solidcraft_views::MAX_NAME || value.chars().any(char::is_control) {
-        return Err(bad(cmd, format!("{key} must be 1 to {} characters, without control characters", solidcraft_views::MAX_NAME)));
+    if value.is_empty() || value.chars().count() > orbe_views::MAX_NAME || value.chars().any(char::is_control) {
+        return Err(bad(cmd, format!("{key} must be 1 to {} characters, without control characters", orbe_views::MAX_NAME)));
     }
     Ok(value.to_owned())
 }

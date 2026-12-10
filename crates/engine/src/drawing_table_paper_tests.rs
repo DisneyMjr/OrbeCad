@@ -1,7 +1,7 @@
-use solidcraft_doc::drawing::SheetComponent;
-use solidcraft_doc::drawing::table::PartsList;
-use solidcraft_geom::cell::Content;
-use solidcraft_geom::table::Heading;
+use orbe_doc::drawing::SheetComponent;
+use orbe_doc::drawing::table::PartsList;
+use orbe_geom::cell::Content;
+use orbe_geom::table::Heading;
 
 use super::*;
 

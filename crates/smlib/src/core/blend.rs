@@ -1,74 +1,74 @@
 //! Fillets and chamfers: the C API's entry points (`smlib_fillet`, `smlib_chamfer`, `smlib_blend`,
 //! `smlib_blend_dropping`, `smlib_blend_setback`, `smlib_blend_setback_open`,
 //! `smlib_fillet_variable`, `smlib_chamfer_sides`, the fork's `capi/src/smlib_ops.cpp`) on
-//! solidcore-ops' blends ([`solidcore_ops::blend`]).
+//! orbecore-ops' blends ([`orbecore_ops::blend`]).
 //!
 //! As there, every operation works on a copy of its body and picks edges and corners by point
-//! ([`solidcore_ops::pick`]); the blend itself, its corners, the overflow that goes first and the
-//! refusals are ops' ([`solidcore_ops::blend_with`], [`solidcore_ops::chamfer_sides_facing`],
-//! [`solidcore_ops::fillet_variable_from`]). What stays here is what the entry points check of
-//! their own arguments, and ops' refusals as SolidCraft's errors ([`refused`]).
+//! ([`orbecore_ops::pick`]); the blend itself, its corners, the overflow that goes first and the
+//! refusals are ops' ([`orbecore_ops::blend_with`], [`orbecore_ops::chamfer_sides_facing`],
+//! [`orbecore_ops::fillet_variable_from`]). What stays here is what the entry points check of
+//! their own arguments, and ops' refusals as OrbeCad's errors ([`refused`]).
 //!
 //! The blend executive splits variable-radius faces at corners in their law. An unported kernel
 //! operation maps to [`Error::Unsupported`].
 //!
 //! The picks by point, the statuses and the result contract below ([`pick_edges`], [`status`],
 //! [`finish`], [`on_copy`]) are what the operation families still on the kernel crate share
-//! (tangency-labs/solidcore#3304).
+//! (tangency-labs/orbecore#3304).
 
-use solidcore::SolidError;
-use solidcore::blend::fillet_corner::p3::MIXED_CORNER_RAILS_CROSS;
-use solidcore::error::nurbs::NurbsFailure;
-use solidcore::geom::vector3d::{Point3, Vec3};
-use solidcore::kernel::Kernel;
-use solidcore::query::api_queries::edge_closest_point;
-use solidcore::topology::brep::p1 as brep_p1;
-use solidcore::topology::brep::p2 as brep_p2;
-use solidcore::topology::brep::p3::brep_copy;
-use solidcore::topology::brep::validation::{CheckLevel, validate_and_update_tolerances};
-use solidcore::topology::{Brep, EdgeId};
+use orbecore::SolidError;
+use orbecore::blend::fillet_corner::p3::MIXED_CORNER_RAILS_CROSS;
+use orbecore::error::nurbs::NurbsFailure;
+use orbecore::geom::vector3d::{Point3, Vec3};
+use orbecore::kernel::Kernel;
+use orbecore::query::api_queries::edge_closest_point;
+use orbecore::topology::brep::p1 as brep_p1;
+use orbecore::topology::brep::p2 as brep_p2;
+use orbecore::topology::brep::p3::brep_copy;
+use orbecore::topology::brep::validation::{CheckLevel, validate_and_update_tolerances};
+use orbecore::topology::{Brep, EdgeId};
 
 use super::{Body, answer};
 use crate::{Blend, ChamferSecond, Error, Hole, HoleEdge, MAX_POINTS, Result, Turn};
 
-/// Why solidcore refuses the 3x2 mixed-convexity corner whose rails cross
+/// Why orbecore refuses the 3x2 mixed-convexity corner whose rails cross
 /// ([`MIXED_CORNER_RAILS_CROSS`]): it builds no corner for it yet.
 pub(crate) const MIXED_CORNER_UNSUPPORTED: &str = "a fillet corner where a convex and a concave round leave the vertex along one \
-tangent, so that their contact lines cross before the corner (https://github.com/tangency-labs/solidcore/issues/2256)";
-/// The capi's statuses as SolidCraft errors: an operation's own result.
+tangent, so that their contact lines cross before the corner (https://github.com/tangency-labs/orbecore/issues/2256)";
+/// The capi's statuses as OrbeCad errors: an operation's own result.
 type Out<T> = std::result::Result<T, Error>;
 
-/// An SMLib status as the capi passes it on (`status`, smlib_shim.h): solidcore's upstream
+/// An SMLib status as the capi passes it on (`status`, smlib_shim.h): orbecore's upstream
 /// status codes as they are; its refusals of code it has not ported as not supported; a refusal
-/// or a blend failure solidcore-ops types as that ([`Error::Refused`]: an offset refused with
-/// its reason, a blend failed with the kernel's statement of why); a rejected input with solidcore's
-/// reason ([`Error::Rejected`]); the rest as solidcore's text.
+/// or a blend failure orbecore-ops types as that ([`Error::Refused`]: an offset refused with
+/// its reason, a blend failed with the kernel's statement of why); a rejected input with orbecore's
+/// reason ([`Error::Rejected`]); the rest as orbecore's text.
 pub(super) fn status(e: SolidError) -> Error {
-    if let Some(failed) = solidcore_ops::blend::failure(&e) {
+    if let Some(failed) = orbecore_ops::blend::failure(&e) {
         return Error::Refused(failed);
     }
     match e {
         SolidError::Upstream { code, .. } => Error::Status(code),
-        e if stands_for_status(&e) => Error::Status(e.sm_status().unwrap_or(solidcore::error::SM_ERR)),
+        e if stands_for_status(&e) => Error::Status(e.sm_status().unwrap_or(orbecore::error::SM_ERR)),
         SolidError::InvalidInput { operation, reason } => Error::Rejected { operation, reason },
         SolidError::Unsupported { reason, .. } if reason == MIXED_CORNER_RAILS_CROSS => Error::Unported(MIXED_CORNER_UNSUPPORTED),
         e if is_boolean_failure(&e) => boolean_status(e),
         e if e.is_unported() => Error::Unsupported,
-        e => match solidcore_ops::offset::refusal(&e) {
-            Some(r @ solidcore_ops::Error::OffsetRefused { .. }) => Error::Refused(r),
-            _ => Error::Solidcore(e.to_string()),
+        e => match orbecore_ops::offset::refusal(&e) {
+            Some(r @ orbecore_ops::Error::OffsetRefused { .. }) => Error::Refused(r),
+            _ => Error::Orbecore(e.to_string()),
         },
     }
 }
 
-/// The kernel failures SolidCraft still passes on as the status they stand for ([`Error::Status`]),
-/// because solidcore-ops gives them no type of their own yet: each replaced a status its routine
-/// returned (`Upstream` before solidcore described it), whether or not it names an entity. A
+/// The kernel failures OrbeCad still passes on as the status they stand for ([`Error::Status`]),
+/// because orbecore-ops gives them no type of their own yet: each replaced a status its routine
+/// returned (`Upstream` before orbecore described it), whether or not it names an entity. A
 /// B-spline method's (`NurbsFailure::BSpline`); an intersection or classification, primitive
 /// (extrusion, revolution, skin, taper), mass-property, healing, geometry-utility, query,
 /// topology or surface routine's; and a sweep, curve or offset routine's that replaced a status
 /// (a railed loft's, a length bracket's and an offset's refusals replaced none and pass on
-/// otherwise). A blend routine's is solidcore-ops' blend failure ([`status`]). `tests::status_sites_only_shrink` counts the sites that make a status, a set that only shrinks.
+/// otherwise). A blend routine's is orbecore-ops' blend failure ([`status`]). `tests::status_sites_only_shrink` counts the sites that make a status, a set that only shrinks.
 fn stands_for_status(e: &SolidError) -> bool {
     matches!(e.nurbs_failure(), Some(NurbsFailure::BSpline(_)))
         || e.intersect_failure().is_some()
@@ -85,7 +85,7 @@ fn stands_for_status(e: &SolidError) -> bool {
 }
 
 /// A failure of the Boolean engine (which slice, sweep and the other users of the merge engine
-/// run), which solidcore names in its own terms as a [`SolidError::Failed`] from a
+/// run), which orbecore names in its own terms as a [`SolidError::Failed`] from a
 /// `boolean::` stage where it once returned [`SolidError::Upstream`].
 fn is_boolean_failure(e: &SolidError) -> bool {
     matches!(e, SolidError::Failed(f) if f.operation.starts_with("boolean::"))
@@ -99,7 +99,7 @@ fn boolean_status(e: SolidError) -> Error {
     match e.sm_status() {
         Some(code) if e.is_status_answer() => Error::Status(code),
         _ if e.root_cause().is_unported() => Error::Unsupported,
-        _ => Error::Solidcore(e.to_string()),
+        _ => Error::Orbecore(e.to_string()),
     }
 }
 
@@ -133,14 +133,14 @@ pub(super) enum Miss {
 /// first picked it. A point picks none when the nearest is farther than `tol`, and is ambiguous
 /// when the second nearest is within `tol` too and nearer than the first by at most `model_tol`.
 /// An entity whose distance query returns a status other than success is skipped, as the capi
-/// skips it ([`answer`]); any other solidcore error fails the pick.
+/// skips it ([`answer`]); any other orbecore error fails the pick.
 pub(super) fn pick<T: Copy + PartialEq>(
     all: &[T],
     points: &[[f64; 3]],
     tol: f64,
     model_tol: f64,
-    mut dist: impl FnMut(T, Point3) -> solidcore::Result<Option<f64>>,
-) -> solidcore::Result<std::result::Result<(Vec<T>, Vec<usize>), Miss>> {
+    mut dist: impl FnMut(T, Point3) -> orbecore::Result<Option<f64>>,
+) -> orbecore::Result<std::result::Result<(Vec<T>, Vec<usize>), Miss>> {
     let (mut picked, mut first) = (Vec::new(), Vec::new());
     for (i, p) in points.iter().enumerate() {
         let p = p3(*p);
@@ -178,7 +178,7 @@ pub(super) fn pick_edges(
     b: &Brep,
     points: &[[f64; 3]],
     tol: f64,
-) -> solidcore::Result<std::result::Result<(Vec<EdgeId>, Vec<usize>), Miss>> {
+) -> orbecore::Result<std::result::Result<(Vec<EdgeId>, Vec<usize>), Miss>> {
     let all = brep_p1::edges(b, None)?;
     pick(&all, points, tol, b.tolerance(), |e, p| Ok(answer(edge_closest_point(k, b, e, p))?.map(|c| c.closest.distance)))
 }
@@ -204,29 +204,29 @@ fn corner_miss(m: Miss) -> Error {
 const ERR_PICK_NONE: i32 = -1101;
 const ERR_PICK_AMBIGUOUS: i32 = -1102;
 
-/// Runs `f`, a step of the entry point `call` on solidcore-ops, for `body`, the entry point's
+/// Runs `f`, a step of the entry point `call` on orbecore-ops, for `body`, the entry point's
 /// input ([`super::call::ops_as`]: the session's fixes, the stop token, the profiler span, the
 /// call running now, and `body` left in the dump folder should it fail), its refusal as
-/// SolidCraft's error ([`refused`]).
-fn ops<T>(call: &'static str, body: &Body, f: impl FnOnce() -> solidcore_ops::Result<T>) -> Result<T> {
+/// OrbeCad's error ([`refused`]).
+fn ops<T>(call: &'static str, body: &Body, f: impl FnOnce() -> orbecore_ops::Result<T>) -> Result<T> {
     super::call::ops_as(call, &[("brep", body)], refused, f)
 }
 
 /// `e`, a refusal of the entry point `call` on `body` that is this crate's own (a pick that
 /// chose nothing): while a dump folder is set, `body` is left
-/// there, as for a refusal of solidcore-ops'.
+/// there, as for a refusal of orbecore-ops'.
 fn failed(call: &'static str, body: &Body, e: Error) -> Error {
     super::dump::failed_ops(call, &e.to_string(), &[("brep", body)]);
     e
 }
 
-/// A refusal of a solidcore-ops blend as SolidCraft's error: the refusals SolidCraft words itself
+/// A refusal of a orbecore-ops blend as OrbeCad's error: the refusals OrbeCad words itself
 /// by their fields as they are (a blend too large with the largest size that builds, a setback
 /// too short, a swept turn not built, a corner no blend handles), the kernel's statuses as the
 /// status, the blend refusals and failures ops types carried as they are ([`Error::Refused`]),
-/// and every other error as any solidcore-ops call's ([`super::call::error`]).
-pub(super) fn refused(call: &'static str, e: solidcore_ops::Error, detail: Option<String>) -> Error {
-    use solidcore_ops::Error as Ops;
+/// and every other error as any orbecore-ops call's ([`super::call::error`]).
+pub(super) fn refused(call: &'static str, e: orbecore_ops::Error, detail: Option<String>) -> Error {
+    use orbecore_ops::Error as Ops;
     match e {
         Ops::Status(code) => Error::Status(code),
         // the kernel's refusal of its input (`SM_ERR_INVALID_INPUT`), with its reason
@@ -277,32 +277,32 @@ fn each_once(each: &[usize]) -> Picks {
 }
 
 /// A pick's miss as [`Miss`].
-fn miss(m: solidcore_ops::pick::Miss) -> Miss {
+fn miss(m: orbecore_ops::pick::Miss) -> Miss {
     match m {
-        solidcore_ops::pick::Miss::None(point) => Miss::None(point),
-        solidcore_ops::pick::Miss::Ambiguous(point) => Miss::Ambiguous(point),
+        orbecore_ops::pick::Miss::None(point) => Miss::None(point),
+        orbecore_ops::pick::Miss::Ambiguous(point) => Miss::Ambiguous(point),
     }
 }
 
-/// `pick_edges` on solidcore-ops: the edges of `body` nearest `points`, by their indices in its
+/// `pick_edges` on orbecore-ops: the edges of `body` nearest `points`, by their indices in its
 /// edge list.
 fn picked_edges(call: &'static str, body: &Body, points: &[[f64; 3]], tolerance: f64) -> Result<Picks> {
-    match ops(call, body, || solidcore_ops::pick::edges(body, points, tolerance))? {
+    match ops(call, body, || orbecore_ops::pick::edges(body, points, tolerance))? {
         Ok(each) => Ok(each_once(&each)),
         Err(m) => Err(failed(call, body, edge_miss(miss(m)))),
     }
 }
 
-/// A copy of `body` for an operation to build on (`SmApiBrepCopy`): solidcore-ops' operations
+/// A copy of `body` for an operation to build on (`SmApiBrepCopy`): orbecore-ops' operations
 /// change the body they are given.
 fn copy(call: &'static str, body: &Body) -> Result<Body> {
     ops(call, body, || body.copy())
 }
 
 /// `finish`: the result must have faces, and a solid input must give a closed manifold solid.
-/// Before refusing a non-manifold result, grows tolerances to cover marginal gaps (SolidCraft
+/// Before refusing a non-manifold result, grows tolerances to cover marginal gaps (OrbeCad
 /// issue #10: fuzzer seeds 178 and others). Tolerances only grow.
-pub(super) fn finish(k: &mut Kernel, mut b: Brep, solid_in: bool) -> solidcore::Result<Out<Brep>> {
+pub(super) fn finish(k: &mut Kernel, mut b: Brep, solid_in: bool) -> orbecore::Result<Out<Brep>> {
     if b.face_list().is_empty() {
         return Ok(Err(Error::Empty));
     }
@@ -317,7 +317,7 @@ pub(super) fn finish(k: &mut Kernel, mut b: Brep, solid_in: bool) -> solidcore::
 }
 
 /// Runs `f` on a copy of `body` (`brep_copy`).
-pub(super) fn on_copy(call: &'static str, body: &Body, f: impl FnOnce(&mut Kernel, Brep) -> solidcore::Result<Out<Brep>>) -> Result<Body> {
+pub(super) fn on_copy(call: &'static str, body: &Body, f: impl FnOnce(&mut Kernel, Brep) -> orbecore::Result<Out<Brep>>) -> Result<Body> {
     if body.kernel_left_unfinished() {
         return Err(Error::Internal(format!("{call}: the body was left unfinished by an earlier panic")));
     }
@@ -382,8 +382,8 @@ pub(crate) fn blend_holes(
 /// overflowing round removed whole, and the rounds' turns at side edges as `turn` says (a swept
 /// turn is for [`Blend::Round`] only).
 ///
-/// The blend is solidcore-ops' ([`solidcore_ops::blend_with`]), on a copy of the body: the edges
-/// and corners the points pick ([`solidcore_ops::pick`]) by their indices in the copy's lists.
+/// The blend is orbecore-ops' ([`orbecore_ops::blend_with`]), on a copy of the body: the edges
+/// and corners the points pick ([`orbecore_ops::pick`]) by their indices in the copy's lists.
 /// An edge picked twice takes its first point's size, and a vertex picked twice its first
 /// point's setback.
 #[allow(clippy::too_many_arguments)] // the capi's blend_call
@@ -421,36 +421,36 @@ fn blend_call(
     let picked = picked_edges(CALL, &w, points, tolerance)?;
     let each: Vec<f64> = picked.first.iter().map(|&i| sizes.get(if one_size { 0 } else { i }).copied().unwrap_or(0.0)).collect();
     // Each corner point picks a vertex; a vertex picked twice takes the first point's setback.
-    let at = match ops(CALL, &w, || solidcore_ops::pick::vertices(&w, corners, tolerance))? {
+    let at = match ops(CALL, &w, || orbecore_ops::pick::vertices(&w, corners, tolerance))? {
         Ok(each) => each_once(&each),
         Err(m) => return Err(failed(CALL, &w, corner_miss(miss(m)))),
     };
-    let back: Vec<solidcore_ops::SetBack> = at
+    let back: Vec<orbecore_ops::SetBack> = at
         .entities
         .iter()
         .zip(&at.first)
-        .map(|(&vertex, &j)| solidcore_ops::SetBack { vertex, distance: setbacks.get(j).copied().unwrap_or(0.0) })
+        .map(|(&vertex, &j)| orbecore_ops::SetBack { vertex, distance: setbacks.get(j).copied().unwrap_or(0.0) })
         .collect();
     let kind = match kind {
-        Blend::Round => solidcore_ops::Blend::Round,
-        Blend::Curvature => solidcore_ops::Blend::Curvature,
-        Blend::Chord => solidcore_ops::Blend::Chord,
-        Blend::Chamfer => solidcore_ops::Blend::Chamfer,
+        Blend::Round => orbecore_ops::Blend::Round,
+        Blend::Curvature => orbecore_ops::Blend::Curvature,
+        Blend::Chord => orbecore_ops::Blend::Chord,
+        Blend::Chamfer => orbecore_ops::Blend::Chamfer,
     };
-    let options = solidcore_ops::BlendOptions {
+    let options = orbecore_ops::BlendOptions {
         turn: match turn {
-            Turn::Mitre => solidcore_ops::Turn::Mitre,
-            Turn::Swept => solidcore_ops::Turn::Swept,
-            Turn::Auto => solidcore_ops::Turn::Auto,
+            Turn::Mitre => orbecore_ops::Turn::Mitre,
+            Turn::Swept => orbecore_ops::Turn::Swept,
+            Turn::Auto => orbecore_ops::Turn::Auto,
         },
-        ..solidcore_ops::BlendOptions::default()
+        ..orbecore_ops::BlendOptions::default()
     };
     let corners_made = match open {
-        Corners::Filled => solidcore_ops::Corners::Filled,
-        Corners::Open => solidcore_ops::Corners::Open,
+        Corners::Filled => orbecore_ops::Corners::Filled,
+        Corners::Open => orbecore_ops::Corners::Open,
     };
     let blended =
-        ops(CALL, &w, || solidcore_ops::blend_with(&w, kind, &picked.entities, &each, &back, corners_made, options)).map_err(|e| match e {
+        ops(CALL, &w, || orbecore_ops::blend_with(&w, kind, &picked.entities, &each, &back, corners_made, options)).map_err(|e| match e {
             // A corner SMLib does not set back: the first of the caller's points that picked it.
             Error::CornerRefused { corner } => at.first.get(corner).map_or(Error::Unsupported, |&corner| Error::CornerRefused { corner }),
             e => e,
@@ -473,7 +473,7 @@ fn blend_call(
 
 /// `smlib_chamfer_sides`: the edges nearest `points` chamfered `distance` back along the face
 /// whose outward normal leans most along `first`, and by `second` on the other, with bevelled
-/// corners ([`solidcore_ops::chamfer_sides_facing`], on a copy of the body).
+/// corners ([`orbecore_ops::chamfer_sides_facing`], on a copy of the body).
 pub(crate) fn chamfer_sides(body: &Body, points: &[[f64; 3]], tolerance: f64, distance: f64, second: ChamferSecond, first: [f64; 3]) -> Result<Body> {
     let second_ok = match second {
         ChamferSecond::Angle(a) => a.is_finite() && a > 1e-6 && a < std::f64::consts::PI - 1e-6,
@@ -489,10 +489,10 @@ pub(crate) fn chamfer_sides(body: &Body, points: &[[f64; 3]], tolerance: f64, di
     let w = copy(CALL, body)?;
     let picked = picked_edges(CALL, &w, points, tolerance)?;
     let second = match second {
-        ChamferSecond::Distance(d) => solidcore_ops::ChamferSecond::Distance(d),
-        ChamferSecond::Angle(a) => solidcore_ops::ChamferSecond::Angle(a),
+        ChamferSecond::Distance(d) => orbecore_ops::ChamferSecond::Distance(d),
+        ChamferSecond::Angle(a) => orbecore_ops::ChamferSecond::Angle(a),
     };
-    ops(CALL, &w, || solidcore_ops::chamfer_sides_facing(&w, &picked.entities, distance, second, first))?;
+    ops(CALL, &w, || orbecore_ops::chamfer_sides_facing(&w, &picked.entities, distance, second, first))?;
     Ok(w)
 }
 
@@ -555,7 +555,7 @@ fn law_pinches(degree: usize, knots: &[f64], radii: &[f64]) -> bool {
 
 /// `smlib_fillet_variable`: the one edge nearest `point` rounded with the radius law of
 /// `degree`, `knots` and `radii`, 0 at the end nearest `start`
-/// ([`solidcore_ops::fillet_variable_from`], on a copy of the body).
+/// ([`orbecore_ops::fillet_variable_from`], on a copy of the body).
 pub(crate) fn fillet_variable(
     body: &Body,
     point: [f64; 3],
@@ -575,10 +575,10 @@ pub(crate) fn fillet_variable(
     let w = copy(CALL, body)?;
     let picked = picked_edges(CALL, &w, &[point], tolerance)?;
     let [e] = picked.entities[..] else { return Err(Error::NoMatch { point: 0 }) };
-    // The round is the union of its balls (smlib#78, solidcore#2262): each ball touches it along
+    // The round is the union of its balls (smlib#78, orbecore#2262): each ball touches it along
     // the circle shifted -r r'/|c'| from its great circle. A law whose balls fold over one
     // another is refused, [`Error::NoRoom`].
-    ops(CALL, &w, || solidcore_ops::fillet_variable_from(&w, e, start, degree, knots, radii))?;
+    ops(CALL, &w, || orbecore_ops::fillet_variable_from(&w, e, start, degree, knots, radii))?;
     Ok(w)
 }
 
@@ -590,8 +590,8 @@ mod tests {
     /// replaced did; a cancellation or unported call a B-spline method passes through is not one.
     #[test]
     fn b_spline_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::nurbs::BSplineFailure;
+        use orbecore::error::Failure;
+        use orbecore::error::nurbs::BSplineFailure;
         let op = "nurbs::b_spline_surface::p2::BSplineSurface::split_at";
         let failed = |b| Failure::new(op, NurbsFailure::BSpline(b)).into_error();
         assert!(matches!(status(failed(BSplineFailure::NoNurbsForm)), Error::Status(1001)));
@@ -602,34 +602,34 @@ mod tests {
     }
 
     /// A sweep routine's failure passes on as the status it replaced, as the `Upstream` it replaced
-    /// did; a railed loft's refusal, which replaced no status, keeps passing on as solidcore's text.
+    /// did; a railed loft's refusal, which replaced no status, keeps passing on as orbecore's text.
     #[test]
     fn sweep_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::sweep::SweepFailure;
+        use orbecore::error::Failure;
+        use orbecore::error::sweep::SweepFailure;
         let sweep = |w| Failure::new("sweep::topology_sweep", w).into_error();
         assert!(matches!(status(sweep(SweepFailure::FaceAlreadySwept)), Error::Status(1001)));
         assert!(matches!(status(sweep(SweepFailure::NullTarget)), Error::Status(1006)));
         assert!(matches!(status(SolidError::sm_err("CopyFaces")), Error::Status(1001)));
         let cap = SweepFailure::RailPastStationCap { asked: 1e-6, reached: 1e-3, wires: 64 };
-        assert!(matches!(status(sweep(cap)), Error::Solidcore(_)));
+        assert!(matches!(status(sweep(cap)), Error::Orbecore(_)));
     }
 
     /// A curve routine's failure passes on as the status it replaced, as the `Upstream` it replaced
-    /// did; a length bracket's refusal, which replaced no status, keeps passing on as solidcore's
+    /// did; a length bracket's refusal, which replaced no status, keeps passing on as orbecore's
     /// text.
     #[test]
     fn curve_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::curve::CurveFailure;
+        use orbecore::error::Failure;
+        use orbecore::error::curve::CurveFailure;
         let curve = |c| Failure::new("curve::curve::p2::Curve::create_by_split_curve", c).into_error();
         assert!(matches!(status(curve(CurveFailure::Failed("the split parameter is at the curve's end"))), Error::Status(1001)));
         assert!(matches!(status(curve(CurveFailure::Missing("the curve's cache"))), Error::Status(1006)));
         assert!(matches!(status(curve(CurveFailure::ZeroDirection("the auxiliary direction"))), Error::Status(1007)));
         let floor = CurveFailure::LengthBelowFloor { asked: 1e-12, floor: 1e-10, pieces: 8 };
-        assert!(matches!(status(curve(floor)), Error::Solidcore(_)));
+        assert!(matches!(status(curve(floor)), Error::Orbecore(_)));
         let cap = CurveFailure::LengthPastPieceCap { asked: 1e-9, reached: 1e-6, pieces: 4096 };
-        assert!(matches!(status(curve(cap)), Error::Solidcore(_)));
+        assert!(matches!(status(curve(cap)), Error::Orbecore(_)));
     }
 
     #[test]
@@ -657,8 +657,8 @@ mod tests {
     /// A query's failure passes on as the status it replaced, as the `Upstream` it replaced did.
     #[test]
     fn query_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::query::QueryFailure;
+        use orbecore::error::Failure;
+        use orbecore::error::query::QueryFailure;
         let query = |q| Failure::new("query::edge", q).into_error();
         assert!(matches!(status(query(QueryFailure::Failed("the region has no shells"))), Error::Status(1001)));
         assert!(matches!(status(query(QueryFailure::Missing("the face's surface"))), Error::Status(1006)));
@@ -669,8 +669,8 @@ mod tests {
     /// replaced did, whether or not it names an entity.
     #[test]
     fn topology_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::topology::TopologyFailure;
+        use orbecore::error::Failure;
+        use orbecore::error::topology::TopologyFailure;
         let topology = |t| Failure::new("topology::edge", t).into_error();
         assert!(matches!(status(topology(TopologyFailure::Failed("the loop does not close"))), Error::Status(1001)));
         assert!(matches!(status(topology(TopologyFailure::Missing("the edge's curve"))), Error::Status(1006)));
@@ -678,7 +678,7 @@ mod tests {
         assert!(matches!(status(topology(TopologyFailure::Inconsistent("two outer loops"))), Error::Status(1005)));
         assert!(matches!(status(topology(TopologyFailure::DropFailed { status: 1010 })), Error::Status(1010)));
         let at = Failure::new("topology::vertexuse", TopologyFailure::Failed("x"))
-            .at(solidcore::EntityRef::Vertex(solidcore::topology::VertexId::from_index(2)))
+            .at(orbecore::EntityRef::Vertex(orbecore::topology::VertexId::from_index(2)))
             .into_error();
         assert!(matches!(status(at), Error::Status(1001)));
     }
@@ -687,8 +687,8 @@ mod tests {
     /// replaced did.
     #[test]
     fn surface_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::surface::SurfaceFailure;
+        use orbecore::error::Failure;
+        use orbecore::error::surface::SurfaceFailure;
         let surface = |s| Failure::new("surface::surface::p2::Surface::step_inversion", s).into_error();
         assert!(matches!(status(surface(SurfaceFailure::Failed("the point is not on the generator"))), Error::Status(1001)));
         assert!(matches!(status(surface(SurfaceFailure::Missing("the surface's cache"))), Error::Status(1006)));
@@ -697,15 +697,15 @@ mod tests {
         assert!(matches!(status(surface(SurfaceFailure::OffSurface("the point is off the surface"))), Error::Status(1021)));
     }
 
-    /// SMLib's rejection of its input reaches SolidCraft with solidcore's reason, not as the bare
+    /// SMLib's rejection of its input reaches OrbeCad with orbecore's reason, not as the bare
     /// `SM_ERR_INVALID_INPUT` (#18570: an Offset Face that the enclosure check rejected; #18568: a
-    /// shell whose input had a loop gap), and so does solidcore-ops' typed refusal of its input.
+    /// shell whose input had a loop gap), and so does orbecore-ops' typed refusal of its input.
     #[test]
     fn rejected_input_says_why() {
         let e = status(SolidError::invalid_input("mass::enclosure", "a face whose sides are not one material region and one void"));
         assert_eq!(e, Error::Rejected { operation: "mass::enclosure", reason: "a face whose sides are not one material region and one void" });
         assert_eq!(e.to_string(), "SMLib rejected the input: a face whose sides are not one material region and one void (mass::enclosure)");
-        let ops = refused("shell", solidcore_ops::Error::Refused { operation: "topology::brep::p7", reason: "loop gap larger than tolerance" }, None);
+        let ops = refused("shell", orbecore_ops::Error::Refused { operation: "topology::brep::p7", reason: "loop gap larger than tolerance" }, None);
         assert_eq!(ops.to_string(), "SMLib rejected the input: loop gap larger than tolerance (topology::brep::p7)");
     }
 
@@ -714,30 +714,30 @@ mod tests {
     /// status.
     #[test]
     fn offset_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::offset::OffsetFailure;
+        use orbecore::error::Failure;
+        use orbecore::error::offset::OffsetFailure;
         let offset = |o| Failure::new("offset::offset_executive::crossing_loops", o).into_error();
         assert!(matches!(status(offset(OffsetFailure::Failed("x"))), Error::Status(1001)));
         assert!(matches!(status(offset(OffsetFailure::Missing("the face's surface"))), Error::Status(1006)));
         assert!(matches!(status(offset(OffsetFailure::InvalidValue("x"))), Error::Status(1007)));
         assert!(matches!(status(offset(OffsetFailure::Inconsistent("x"))), Error::Status(1005)));
         let at = Failure::new("offset::draft", OffsetFailure::InvalidValue("the face has no surface or no outer face use"))
-            .at(solidcore::EntityRef::Face(solidcore::topology::FaceId::from_index(2)))
+            .at(orbecore::EntityRef::Face(orbecore::topology::FaceId::from_index(2)))
             .into_error();
         assert!(matches!(status(at), Error::Status(1007)));
-        let folds = offset(OffsetFailure::Folds { face: solidcore::topology::FaceId::from_index(1), distance: 2.0, largest: 1.0 });
+        let folds = offset(OffsetFailure::Folds { face: orbecore::topology::FaceId::from_index(1), distance: 2.0, largest: 1.0 });
         assert!(!matches!(status(folds), Error::Status(_)));
     }
 
-    /// An offset's refusal that stands for no status reaches SolidCraft as ops' typed refusal
-    /// ([`Error::Refused`]), its reason and sizes as data, not as solidcore's text (#15032); the
+    /// An offset's refusal that stands for no status reaches OrbeCad as ops' typed refusal
+    /// ([`Error::Refused`]), its reason and sizes as data, not as orbecore's text (#15032); the
     /// refusals with kinds of their own keep their errors.
     #[test]
     fn offset_refusals_pass_on_as_ops_refusals() {
-        use solidcore::error::Failure;
-        use solidcore::error::offset::{LoopCrossing, OffsetFailure};
-        use solidcore_ops::{Error as Ops, OffsetRefusal};
-        let face = solidcore::topology::FaceId::from_index(3);
+        use orbecore::error::Failure;
+        use orbecore::error::offset::{LoopCrossing, OffsetFailure};
+        use orbecore_ops::{Error as Ops, OffsetRefusal};
+        let face = orbecore::topology::FaceId::from_index(3);
         let offset = |o| Failure::new("offset::offset_executive::crossing_loops", o).into_error();
         let refused = |why| Error::Refused(Ops::OffsetRefused { face: None, why });
         assert_eq!(
@@ -758,16 +758,16 @@ mod tests {
     }
 
     /// A blend routine's failure passes on as the status it replaced, as the `Upstream` it
-    /// replaced did, whether or not it names an edge, and keeps solidcore's reason for it
+    /// replaced did, whether or not it names an edge, and keeps orbecore's reason for it
     /// ([`Error::BlendFailed`]): a bare status names no cause the user or a report can act on.
     #[test]
     fn blend_failures_pass_on_as_their_status_with_their_reason() {
-        use solidcore::error::Failure;
-        use solidcore::error::blend::BlendFailure;
+        use orbecore::error::Failure;
+        use orbecore::error::blend::BlendFailure;
         let blend = |b| Failure::new("blend::feature_executive", b).into_error();
         // the status and the reason the failure carries, and its class (the kernel's own)
         let carried = |e: Error| match e {
-            Error::Refused(solidcore_ops::Error::BlendFailed { class, status, phrase }) => (status, phrase, class),
+            Error::Refused(orbecore_ops::Error::BlendFailed { class, status, phrase }) => (status, phrase, class),
             e => panic!("not a typed blend failure: {e:?}"),
         };
         let x = |status: i32, phrase: &str| (status, phrase.to_owned());
@@ -785,7 +785,7 @@ mod tests {
             assert_eq!((status, phrase.as_str(), class), (want_status, want_phrase.as_str(), failure.class()), "{failure:?}");
         }
         let at = Failure::new("blend::fillet_executive::p3", BlendFailure::Failed("x"))
-            .at(solidcore::EntityRef::Edge(solidcore::topology::EdgeId::from_index(2)))
+            .at(orbecore::EntityRef::Edge(orbecore::topology::EdgeId::from_index(2)))
             .into_error();
         assert_eq!(carried(status(at)).0, 1001);
         // the trim of a blend whose faces leak past its rails, as the message says it

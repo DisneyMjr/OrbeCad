@@ -3,7 +3,7 @@
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use solidcraft_views::{CardHeaders, InterfaceSize, TopBar, WindowOptions};
+use orbe_views::{CardHeaders, InterfaceSize, TopBar, WindowOptions};
 
 /// The destination can be a new pop-out or the id of an open window.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, JsonSchema)]

@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 
 use crate::Session;
 
@@ -54,7 +54,7 @@ fn named<'a>(faces: &'a [(Option<String>, Vec3, Option<f64>)], name: &str) -> Ve
 
 /// The point on the face with this name, as a command taking a face name finds it.
 fn point(s: &Session, name: &str) -> Vec3 {
-    solidcraft_doc::naming::named_face_point(&s.model.state(), None, name).unwrap_or_else(|e| panic!("{name}: {e}"))
+    orbe_doc::naming::named_face_point(&s.model.state(), None, name).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
 /// A sheet's faces are named by the model, after what made each (#7990): a panel's faces after
@@ -110,7 +110,7 @@ fn a_trays_faces_have_readable_sheet_names_that_follow_its_size() {
     let rim = format!("F{fb}:far:F{b}:side:l3");
     let far = point(&s, &rim);
     let st = s.model.state();
-    let hit = solidcraft_doc::naming::locate_one(&st, None, &rim).unwrap();
+    let hit = orbe_doc::naming::locate_one(&st, None, &rim).unwrap();
     on_planar_face(&st.bodies[hit.body].body, hit.face, far);
     assert!((far.z - 30.0).abs() < 1e-9 && (199.0..=200.0).contains(&far.y), "the back flange's far rim: {far:?}");
 }
@@ -156,12 +156,12 @@ fn a_contour_flanges_first_leg_names_its_rims_as_the_others_do() {
     let body = s.model.state().bodies[0].name.clone();
     for rim in ["far", "end0", "end1"] {
         let name = format!("F{f}:{rim}:l1");
-        let hit = solidcraft_doc::naming::locate_one(&s.model.state(), None, &name).unwrap();
+        let hit = orbe_doc::naming::locate_one(&s.model.state(), None, &name).unwrap();
         let p = hit.point;
         let made = run(&mut s, "sketch.create", json!({"plane": {"face": [p.x, p.y, p.z], "body": body, "index": hit.face, "path": []}}));
         let id = made["sketch"].as_u64().unwrap();
         let status = s.placed_document().sketch_face_attachment(id, &s.model);
-        assert!(matches!(status, solidcraft_doc::FaceAttachmentStatus::Healthy { .. }), "{name}: {status:?}");
+        assert!(matches!(status, orbe_doc::FaceAttachmentStatus::Healthy { .. }), "{name}: {status:?}");
         run(&mut s, "sketch.finish", json!({}));
     }
 }
@@ -169,13 +169,13 @@ fn a_contour_flanges_first_leg_names_its_rims_as_the_others_do() {
 /// `p` lies on face `face` of `body`, on its exact geometry: within rounding at the part's scale
 /// of the plane the face lies on, and inside the boundary its edges trace there (each a line,
 /// counted by crossings).
-fn on_planar_face(body: &solidcraft_kernel::Body, face: usize, p: Vec3) {
-    use solidcore_record::brep::{Curve, Loop};
+fn on_planar_face(body: &orbe_kernel::Body, face: usize, p: Vec3) {
+    use orbecore_record::brep::{Curve, Loop};
     let rounding = 1e-12 * body.size().max(1.0);
-    let surface = solidcraft_kernel::face_surface(body, face).unwrap();
+    let surface = orbe_kernel::face_surface(body, face).unwrap();
     let on = surface.nearest(p).unwrap();
     assert!(on.dist(p) <= rounding, "{p:?} is {} off face {face}'s surface", on.dist(p));
-    let solidcraft_kernel::FaceSurface::Plane { normal, .. } = surface else { panic!("face {face} is not planar: {surface:?}") };
+    let orbe_kernel::FaceSurface::Plane { normal, .. } = surface else { panic!("face {face} is not planar: {surface:?}") };
     // Coordinates in the plane: along `x` and `y`, square to its normal.
     let x = if normal.cross(Vec3::X).len() > 0.5 { normal.cross(Vec3::X).normalized().unwrap() } else { normal.cross(Vec3::Y).normalized().unwrap() };
     let y = normal.cross(x);
@@ -218,8 +218,8 @@ fn a_flanges_sheet_names_hold_when_another_flange_goes() {
     assert!((after.x - 319.0).abs() < 1e-3 && (after.z - before.z).abs() < 16.0, "{before:?} {after:?}");
     // The names of the flanges that went are gone; asking for one says so.
     let gone = format!("F{fb}:top:F{b}:side:l1");
-    assert!(solidcraft_doc::naming::named_face_point(&s.model.state(), None, &gone).is_err());
-    assert!(solidcraft_doc::naming::named_face_point(&s.model.state(), Some("Body2"), &right).is_err());
+    assert!(orbe_doc::naming::named_face_point(&s.model.state(), None, &gone).is_err());
+    assert!(orbe_doc::naming::named_face_point(&s.model.state(), Some("Body2"), &right).is_err());
 }
 
 /// A fold at 45° across a strip, with a bend zone wide for the strip: about a third of the bend's
@@ -266,10 +266,10 @@ fn a_fold_keeps_its_side_and_that_sides_names_when_its_line_moves() {
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "sheet.fold", json!({"sketch": "FoldLine", "curve": "fl"}));
     let stays = |s: &Session| match s.doc.features.last().map(|f| &f.kind) {
-        Some(solidcraft_doc::FeatureKind::SheetFold { stays, .. }) => *stays,
+        Some(orbe_doc::FeatureKind::SheetFold { stays, .. }) => *stays,
         _ => None,
     };
-    assert_eq!(stays(&s), Some(solidcraft_doc::FoldSide::Left));
+    assert_eq!(stays(&s), Some(orbe_doc::FoldSide::Left));
     // With the line at x, the right side stands up: its outer face at the zone's start, x − BA/2,
     // plus R + T, its leg 100 − x − BA/2 tall above the bend; the left side lies flat from x = 0.
     // The faces that stay are the left side's flat faces short of the zone (its top, bottom and
@@ -289,7 +289,7 @@ fn a_fold_keeps_its_side_and_that_sides_names_when_its_line_moves() {
     };
     let before = staying(&mut s, 60.0);
     run(&mut s, "parameters.change", json!({"name": "x_fold", "expression": "40 mm"}));
-    assert_eq!(stays(&s), Some(solidcraft_doc::FoldSide::Left));
+    assert_eq!(stays(&s), Some(orbe_doc::FoldSide::Left));
     assert_eq!(staying(&mut s, 40.0), before);
 }
 
@@ -432,7 +432,7 @@ fn sheet_drilled_holes_keep_their_names_after_a_point_is_deleted() {
         let expected = [Vec::new(), middle, right];
         assert_eq!(names(&mut s), expected, "after deleting a point");
         for name in left {
-            assert!(solidcraft_doc::naming::named_face_point(&s.model.state(), Some(&body), &name).is_err(), "removed wall {name} still resolves");
+            assert!(orbe_doc::naming::named_face_point(&s.model.state(), Some(&body), &name).is_err(), "removed wall {name} still resolves");
         }
         run(&mut s, "sheet.unfold", json!({}));
         assert_eq!(names(&mut s), expected, "unfolded");

@@ -2,8 +2,8 @@
 //! 40 × 30 × 20 box at the origin, a cylinder, a sphere and a torus.
 
 use serde_json::{Value, json};
-use solidcore_record::{Plane, Vec3};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Plane, Vec3};
+use orbe_geom::prelude::*;
 
 use crate::Session;
 use crate::view::{construction_axes, construction_planes, construction_points};
@@ -86,7 +86,7 @@ fn redefining_a_construction_plane_keeps_its_existing_name() {
     run(&mut s, "edit.undo", json!({}));
     assert!(near(plane(&s, "Mid").origin, Vec3::new(0.0, 0.0, 10.0)));
     run(&mut s, "edit.redo", json!({}));
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     reopened.refresh();
     assert_eq!(reopened.doc.feature(id).unwrap().name, "Mid");
     assert!(near(plane(&reopened, "Mid").origin, Vec3::new(0.0, 0.0, 20.0)));
@@ -190,7 +190,7 @@ fn plane_through_axis_and_point_follows_renamed_sources_edits_undo_and_reopen() 
     run(&mut s, "edit.undo", json!({}));
     assert!(parallel(plane(&s, "Fence").normal(), Vec3::Y));
     run(&mut s, "edit.redo", json!({}));
-    let reopened = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let reopened = orbe_doc::format::read(&s.doc.to_json()).unwrap();
     let mut cold = Session::new(reopened);
     cold.refresh();
     assert!(cold.model.results.iter().all(|r| r.error.is_none()), "{:?}", cold.model.results);
@@ -274,7 +274,7 @@ fn plane_through_point_square_to_line_follows_renamed_sources_edits_undo_and_reo
     assert!(on_plane(&pl, Vec3::new(15.0, 6.0, 7.0)), "undo puts the point back");
     assert!(!on_plane(&pl, Vec3::new(5.0, 16.0, 17.0)), "undo puts the plane back too");
     run(&mut s, "edit.redo", json!({}));
-    let reopened = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let reopened = orbe_doc::format::read(&s.doc.to_json()).unwrap();
     let mut cold = Session::new(reopened);
     cold.refresh();
     assert!(cold.model.results.iter().all(|r| r.error.is_none()), "{:?}", cold.model.results);
@@ -417,7 +417,7 @@ fn a_vertex_is_where_every_named_edge_ends() {
     let state = s.model.state();
     let b = state.body("Box").unwrap_or_else(|| panic!("no Box"));
     let at = [Vec3::new(20.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 10.0), Vec3::new(40.0, 0.0, 10.0)];
-    let edges = solidcraft_doc::naming::edge_names_at(b, &at);
+    let edges = orbe_doc::naming::edge_names_at(b, &at);
     assert!(edges.iter().all(|n| !n.is_empty()), "{edges:?}");
     run(&mut s, "construct.point.vertex", json!({"point": {"type": "vertex", "at": [0, 0, 20], "edges": edges}, "name": "P"}));
     assert!(near(point(&s, "P"), Vec3::new(0.0, 0.0, 20.0)), "{:?}", point(&s, "P"));
@@ -651,7 +651,7 @@ fn construction_on_a_3d_wire_ignores_its_sketch_plane_and_follows_edits() {
     let updated = plane(&s, "BridgePlane");
     assert!(near(updated.origin, Vec3::new(30.0, 27.5, 25.0)), "{updated:?}");
     assert!(parallel(updated.normal(), Vec3::new(40.0, 15.0, 30.0)));
-    let restored = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let restored = orbe_doc::format::read(&s.doc.to_json()).unwrap();
     let mut cold = Session { doc: restored.into(), ..Default::default() };
     cold.refresh();
     assert!(near(plane(&cold, "BridgePlane").origin, updated.origin));
@@ -851,7 +851,7 @@ fn ambiguous_plane_aliases_refuse_without_document_or_history_changes() {
         let cut = run(&mut s, "inspect.section", json!({"plane":id}));
         assert_eq!(cut["section"]["origin"], json!([0.0, 0.0, 19.05]));
         run(&mut s, "parameters.change", json!({"name":"height","expression":"25.4 mm"}));
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         let old = run(&mut reopened, "sketch.inspect", json!({"sketch":"Sketch1"}));
         assert_eq!(old["plane"]["origin"], json!([0.0, 0.0, 0.0]), "saved origin reference is not reinterpreted");
         let linked = run(&mut reopened, "sketch.inspect", json!({"sketch":"Sketch2"}));
@@ -882,7 +882,7 @@ fn disambiguated_top_plane_pocket_survives_undo_and_cold_reopen() {
     assert_eq!(s.doc.to_json(), before);
     run(&mut s, "edit.redo", json!({}));
     assert_eq!(s.doc.to_json(), saved);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     let measured = run(&mut reopened, "inspect.measure", json!({}));
     assert!((measured["total"]["volume_mm3"].as_f64().unwrap() - expected).abs() < 1e-6, "{measured}");
 }
@@ -973,7 +973,7 @@ fn plane_at_angle_direction_only_projects_the_axis_and_pivots() {
 
     // Saved fields reopen and keep the pivot.
     let saved = s.doc.to_json();
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     assert!(near(plane(&reopened, "Pivoted").origin, Vec3::new(5.0, 0.0, 5.0)));
 }
 
@@ -1010,7 +1010,7 @@ fn plane_at_angle_axis_origin_expressions_follow_their_parameters() {
     run(&mut s, "parameters.change", json!({"name": "height", "expression": "8 mm"}));
     assert!(near(plane(&s, "Expr").origin, at_r20_h8), "{:?}", plane(&s, "Expr"));
     assert_eq!(saved(&s, "Expr"), json!(["r", "0 mm", "height"]));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(near(plane(&reopened, "Expr").origin, at_r20_h8), "{:?}", plane(&reopened, "Expr"));
 }
 
@@ -1019,7 +1019,7 @@ fn plane_at_angle_axis_origin_expressions_follow_their_parameters() {
 /// without `direction_only`; an origin past 1e9 mm is still refused.
 #[test]
 fn plane_at_angle_far_numeric_axis_origin_of_an_older_design_rebuilds() {
-    use solidcraft_doc::{FeatureKind, PlaneRef};
+    use orbe_doc::{FeatureKind, PlaneRef};
     let mut s = Session::default();
     let axis = |origin: Value| json!({"origin": origin, "dir": [1, 0, 0]});
     run(&mut s, "construct.plane.at_angle", json!({"base": "XY", "axis": axis(json!([5, 0, 0])), "angle": "90 deg", "name": "Far"}));
@@ -1034,10 +1034,10 @@ fn plane_at_angle_far_numeric_axis_origin_of_an_older_design_rebuilds() {
         let FeatureKind::ConstructionPlane { plane: PlaneRef::AtAngle { axis_origin, .. } } = &mut s.doc_mut().feature_mut(id).unwrap().kind else {
             panic!("{name} is not a Plane at Angle")
         };
-        *axis_origin = solidcraft_doc::point_expr(Vec3::new(1e9, 0.0, 0.0));
+        *axis_origin = orbe_doc::point_expr(Vec3::new(1e9, 0.0, 0.0));
     }
     let saved = s.doc.to_json();
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     for name in ["Far", "FarDirection"] {
         let f = reopened.doc.features.iter().find(|f| f.name == name).unwrap_or_else(|| panic!("no {name}"));
         assert_eq!(serde_json::to_value(&f.kind).unwrap()["plane"]["axis_origin"], json!([1e9, 0.0, 0.0]), "{name}");
@@ -1127,7 +1127,7 @@ fn offset_plane_through_a_point_follows_the_point() {
     assert!(on_plane(&plane(&s, "Lid"), Vec3::new(1.0, 2.0, 50.0)), "{:?}", plane(&s, "Lid"));
     assert!(on_plane(&plane(&s, "Back"), Vec3::new(1.0, 30.0, 2.0)), "{:?}", plane(&s, "Back"));
     // Saved and opened again, the planes come back where they were.
-    let restored = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let restored = orbe_doc::format::read(&s.doc.to_json()).unwrap();
     let mut cold = Session { doc: restored.into(), ..Default::default() };
     cold.refresh();
     assert!(near(plane(&cold, "Lid").origin, plane(&s, "Lid").origin));
@@ -1138,7 +1138,7 @@ fn offset_plane_through_a_point_follows_the_point() {
 
 #[test]
 fn offset_plane_redefine_maps_world_geometry_into_its_owning_component() {
-    use solidcraft_doc::{FeatureKind, PlaneRef};
+    use orbe_doc::{FeatureKind, PlaneRef};
     let mut s = Session::default();
     run(&mut s, "component.create", json!({"name":"Part","grounded":false}));
     run(&mut s, "occurrence.move", json!({"occurrence":"Part:1","translate":[20,30,40],"axis":[0,1,0],"angle":"90 deg"}));
@@ -1219,7 +1219,7 @@ fn a_construction_plane_keeps_the_size_it_is_given() {
     assert_eq!(s.doc.plane_extents.get(&id), Some(&[-5.0, -2.0, 45.0, 32.0]));
     assert_eq!(s.undo.len(), undo + 1);
     let saved = s.doc.to_json();
-    let back = solidcraft_doc::Document::from_json(&saved).unwrap();
+    let back = orbe_doc::Document::from_json(&saved).unwrap();
     assert_eq!(back.plane_extents.get(&id), Some(&[-5.0, -2.0, 45.0, 32.0]));
     assert!(near(plane(&s, "Lid").origin, Vec3::new(0.0, 0.0, 5.0)));
     for bad in [
@@ -1334,7 +1334,7 @@ fn plane_tangent_to_a_loft_face() {
 /// gives it faces (Convert Mesh), and a pick in empty space keeps the plain message.
 #[test]
 fn plane_tangent_on_a_mesh_body_says_it_has_no_faces() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-mesh-tangent-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mesh-tangent-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let stl = dir.join("cube.stl");
@@ -1357,7 +1357,7 @@ fn plane_tangent_on_a_mesh_body_says_it_has_no_faces() {
 /// picked point, with the facet's normal.
 #[test]
 fn plane_tangent_on_a_converted_mesh_facet() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-mesh-converted-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mesh-converted-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let stl = dir.join("cyl.stl");
@@ -1401,20 +1401,20 @@ fn feature_named_like_a_datum_key_stays_reachable() {
     // The name resolves the feature, not a frozen line of the origin axis it is spelled like.
     run(&mut s, "construct.plane.perpendicular", json!({"plane": "XY", "line": {"axis": key}, "name": "P"}));
     let f = s.doc.features.iter().find(|f| f.name == "P").unwrap();
-    let solidcraft_doc::FeatureKind::ConstructionPlane { plane: solidcraft_doc::PlaneRef::Perpendicular { line, .. } } = &f.kind else {
+    let orbe_doc::FeatureKind::ConstructionPlane { plane: orbe_doc::PlaneRef::Perpendicular { line, .. } } = &f.kind else {
         panic!("{:?}", f.kind)
     };
-    let solidcraft_doc::construct::GeoRef::Axis { name } = line.as_ref() else { panic!("{:?}", line) };
+    let orbe_doc::construct::GeoRef::Axis { name } = line.as_ref() else { panic!("{:?}", line) };
     assert_eq!(name.to_string(), key);
     // Without the feature the same pick is the component origin axis, saved as its datum: it
     // follows the placement instead of staying where it was picked.
     run(&mut s, "construct.plane.perpendicular", json!({"plane": "XY", "line": {"axis": crate::origins::key(&[child], "Y")}, "name": "Q"}));
     let f = s.doc.features.iter().find(|f| f.name == "Q").unwrap();
-    let solidcraft_doc::FeatureKind::ConstructionPlane { plane: solidcraft_doc::PlaneRef::Perpendicular { line, .. } } = &f.kind else {
+    let orbe_doc::FeatureKind::ConstructionPlane { plane: orbe_doc::PlaneRef::Perpendicular { line, .. } } = &f.kind else {
         panic!("{:?}", f.kind)
     };
-    let solidcraft_doc::construct::GeoRef::Datum { datum } = line.as_ref() else { panic!("{:?}", line) };
-    assert_eq!(datum.item, solidcraft_doc::construct::DatumItem::Y);
+    let orbe_doc::construct::GeoRef::Datum { datum } = line.as_ref() else { panic!("{:?}", line) };
+    assert_eq!(datum.item, orbe_doc::construct::DatumItem::Y);
     assert_eq!(datum.path, vec![child]);
 }
 

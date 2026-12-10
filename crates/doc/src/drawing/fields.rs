@@ -26,9 +26,9 @@
 //! - **revision:** the newest revision row's fields ([`Field`]);
 //! - **prompt:** any key; answers come with templates, so a prompt shows [`MISSING`] until then.
 
-use solidcraft_geom::cell::{Content, MISSING, Part, Source};
-use solidcraft_geom::revision::{Field, RevisionRow};
-use solidcraft_geom::title_block::{CellKind, TitleBlock};
+use orbe_geom::cell::{Content, MISSING, Part, Source};
+use orbe_geom::revision::{Field, RevisionRow};
+use orbe_geom::title_block::{CellKind, TitleBlock};
 
 use super::Drawing;
 use crate::display_units::format_length;

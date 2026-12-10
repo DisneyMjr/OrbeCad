@@ -1,25 +1,25 @@
 //! URDF robot description of a design's components and joints (#719, docs/urdf.md): a link per
 //! placement of a component (plus `base_link` for the root and what is grounded), a joint chain
-//! per SolidCraft joint, meshes in metres next to the `.urdf`, and each link's mass, centre of
+//! per OrbeCad joint, meshes in metres next to the `.urdf`, and each link's mass, centre of
 //! mass and inertia from its bodies and their materials.
 //!
 //! Frames follow the joint kinematics `T_B · F_b = T_A · F_a · M(q) · Flip` (`doc::joints`).
 //! Every constant is taken from world transforms at the current state, so `Flip` never appears:
 //! with the child on B its link frame is `L = T_A · F_a · M(q)`; with the child on A it is
 //! `L = T_A · F_a` and the parent-side joint frame `L · M(q)`, the chain inverted (reversed, axes
-//! negated, so each URDF value still equals SolidCraft's).
+//! negated, so each URDF value still equals OrbeCad's).
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
-use solidcore_record::Vec3;
-use solidcraft_doc::joints::{self, Joint, JointDynamics, JointKind};
-use solidcraft_doc::{
+use orbecore_record::Vec3;
+use orbe_doc::joints::{self, Joint, JointDynamics, JointKind};
+use orbe_doc::{
     CollisionShape, Document, IDENTITY, MAX_PLACEMENT_DEPTH, MAX_PLACEMENTS, Mat, ModelState, Occurrence, PhysicalOverride, apply_point, mat_inverse,
     mat_mul,
 };
-use solidcraft_geom::Mesh;
-use solidcraft_geom::inertia::principal;
+use orbe_geom::Mesh;
+use orbe_geom::inertia::principal;
 
 use crate::{IoError, Result, export_mesh_noted, stl_binary, weld, weld_eps};
 
@@ -166,7 +166,7 @@ pub struct UrdfJoint {
     pub axis: Vec3,
     /// (lower, upper): radians or mm; `None` for a revolute without limit (`continuous`).
     pub limit: Option<(f64, f64)>,
-    /// The SolidCraft joint and the index of its value this step follows.
+    /// The OrbeCad joint and the index of its value this step follows.
     pub source: Option<(u64, usize)>,
     /// What the design saves for that value, without what a hand-edited file could hold.
     pub dynamics: JointDynamics,
@@ -1178,7 +1178,7 @@ pub(crate) fn metres(m: &Mesh) -> Mesh {
 /// altogether.
 pub(crate) fn decal_dae(name: &str, corners: &[Vec3; 4], image: &str) -> Option<String> {
     // The quad lifted clear of the face on both sides, from the kernel.
-    let (normal, front, back) = solidcraft_kernel::affine::offset_quad(corners.map(|p| [p.x, p.y, p.z]), DECAL_LIFT_MM)?;
+    let (normal, front, back) = orbe_kernel::affine::offset_quad(corners.map(|p| [p.x, p.y, p.z]), DECAL_LIFT_MM)?;
     let normal = Vec3::new(normal[0], normal[1], normal[2]);
     let metres = |[x, y, z]: [f64; 3]| Vec3::new(x, y, z) * 1e-3;
     let positions = front.into_iter().chain(back).map(|p| triple(metres(p))).collect::<Vec<_>>().join(" ");
@@ -1192,7 +1192,7 @@ pub(crate) fn decal_dae(name: &str, corners: &[Vec3; 4], image: &str) -> Option<
         r##"<?xml version="1.0" encoding="utf-8"?>
 <COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
   <asset>
-    <contributor><authoring_tool>SolidCraft</authoring_tool></contributor>
+    <contributor><authoring_tool>OrbeCad</authoring_tool></contributor>
     <created>1970-01-01T00:00:00Z</created>
     <modified>1970-01-01T00:00:00Z</modified>
     <unit name="meter" meter="1"/>
@@ -1318,7 +1318,7 @@ fn write_xml(model: &UrdfModel, name: &str, options: &UrdfOptions) -> String {
     let fallback_effort = options.effort.filter(|x| x.is_finite() && *x > 0.0).unwrap_or(DEFAULT_EFFORT);
     let fallback_velocity = options.velocity.filter(|x| x.is_finite() && *x > 0.0).unwrap_or(DEFAULT_VELOCITY);
     let prefix = attr(&options.mesh_prefix);
-    let mut s = String::from("<?xml version=\"1.0\"?>\n<!-- Exported by SolidCraft; units: m, kg, rad -->\n");
+    let mut s = String::from("<?xml version=\"1.0\"?>\n<!-- Exported by OrbeCad; units: m, kg, rad -->\n");
     s += &format!("<robot name=\"{}\">\n", attr(name));
     for l in &model.links {
         s += &format!("  <link name=\"{}\">\n", attr(&l.name));

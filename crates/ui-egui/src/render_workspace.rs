@@ -1,26 +1,26 @@
 //! Integrated product preview. Shares the installed device/pipelines, not Design's scene policy.
 
 use crate::ui_kit::BackingTooltipExt as _;
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex};
 
 use egui::Sense;
 use serde_json::json;
-use solidcraft_engine::doc::render_settings::RenderSetup;
+use orbe_engine::doc::render_settings::RenderSetup;
 #[cfg(test)]
-use solidcraft_engine::render::job::LightingPreset;
-use solidcraft_engine::render::job::{ImageHost, Integrator, PreviewInfo, RaytraceOptions};
-use solidcraft_engine::render::{
+use orbe_engine::render::job::LightingPreset;
+use orbe_engine::render::job::{ImageHost, Integrator, PreviewInfo, RaytraceOptions};
+use orbe_engine::render::{
     Availability, ExecutorDescriptor, ExecutorId, ProductScene, RenderLimits, RenderMode, RenderOperation, RenderProfile, RenderRequest,
     ScratchLayout,
 };
-use solidcraft_viewport::Camera;
+use orbe_viewport::Camera;
 
 use crate::SolveApp;
 use crate::gpu::{Frame, GpuScene, SceneSlot};
-use solidcraft_theme::Tokens;
-use solidcraft_viewport_egui::ViewportCallback;
+use orbe_theme::Tokens;
+use orbe_viewport_egui::ViewportCallback;
 
 // Vertex payload only, not an OS/GPU peak-memory promise. Native viewport
 // uploads are already chunked by the installed device's buffer limit.
@@ -156,7 +156,7 @@ pub struct State {
     pub geometry_budget: u64,
     /// A GPU error the preview's last geometry upload caught.
     pub upload_error: crate::gpu::UploadError,
-    pub image_host: Option<solidcraft_engine::render::job::CpuHost>,
+    pub image_host: Option<orbe_engine::render::job::CpuHost>,
     live: live::State,
     displayed: displayed::State,
     pub view: ViewState,
@@ -176,20 +176,20 @@ pub struct State {
     scene_signature: Option<(u64, usize, u64, u64)>,
     /// The document and world state `scene_signature` names, held so their addresses cannot be
     /// reused by others while the signature refers to them.
-    scene_sources: Option<(Arc<solidcraft_engine::doc::Document>, Arc<solidcraft_engine::doc::ModelState>)>,
+    scene_sources: Option<(Arc<orbe_engine::doc::Document>, Arc<orbe_engine::doc::ModelState>)>,
     /// The product scene's palette slots and blocks, kept across scenes ([`gpu_scene_cached`]).
     product_cache: ProductCache,
     scene: Option<ProductScene>,
     scene_error: Option<String>,
     preview_upload_bytes: Option<usize>,
-    image: Option<(solidcraft_engine::render::job::JobId, Result<egui::TextureHandle, String>)>,
-    image_info: Option<solidcraft_engine::render::job::FrameInfo>,
-    denoise_mask_image: Option<(solidcraft_engine::render::job::JobId, Result<egui::TextureHandle, String>)>,
-    denoise_mask_info: Option<solidcraft_engine::render::job::FrameInfo>,
+    image: Option<(orbe_engine::render::job::JobId, Result<egui::TextureHandle, String>)>,
+    image_info: Option<orbe_engine::render::job::FrameInfo>,
+    denoise_mask_image: Option<(orbe_engine::render::job::JobId, Result<egui::TextureHandle, String>)>,
+    denoise_mask_info: Option<orbe_engine::render::job::FrameInfo>,
     preview_image: Option<PreviewImage>,
     clipboard_image: Option<egui::ColorImage>,
     clipboard_text: Option<String>,
-    comparison_images: Vec<(solidcraft_engine::render::job::JobId, Result<egui::TextureHandle, String>)>,
+    comparison_images: Vec<(orbe_engine::render::job::JobId, Result<egui::TextureHandle, String>)>,
 }
 
 /// Provisional pixels are never an export source and never replace the retained final image.
@@ -204,13 +204,13 @@ struct EntryFit {
     name: String,
     clean: RenderSetup,
     source: Camera,
-    bounds: solidcraft_engine::geom::Aabb3,
+    bounds: orbe_engine::geom::Aabb3,
     interim: Camera,
     layout: Option<crate::viewport_layout::Layout>,
 }
 
 struct DisplayImage<'a> {
-    info: &'a solidcraft_engine::render::job::FrameInfo,
+    info: &'a orbe_engine::render::job::FrameInfo,
     image: &'a Result<egui::TextureHandle, String>,
     preview: Option<&'a PreviewInfo>,
 }
@@ -247,11 +247,11 @@ impl PathHost {
         // that may spend minutes compiling or warming up its pipelines.
         *self = match std::thread::Builder::new().name("gpu-path-setup".into()).spawn(move || {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(create))
-                .unwrap_or_else(|_| Err(solidcraft_ui_text::tr("render.error_setup_panicked").into()));
+                .unwrap_or_else(|_| Err(orbe_ui_text::tr("render.error_setup_panicked").into()));
             let _ = tx.send(result);
         }) {
             Ok(_) => Self::Preparing(rx, std::time::Instant::now()),
-            Err(e) => Self::failed(solidcraft_ui_text::format("render.error_setup_worker", &[("error", &e.to_string())])),
+            Err(e) => Self::failed(orbe_ui_text::format("render.error_setup_worker", &[("error", &e.to_string())])),
         };
     }
 
@@ -270,7 +270,7 @@ impl PathHost {
             Ok(Ok(host)) => Self::Ready(host),
             Ok(Err(error)) => Self::failed(error),
             Err(std::sync::mpsc::TryRecvError::Empty) => return None,
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => Self::failed(solidcraft_ui_text::tr("render.error_setup_stopped").into()),
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Self::failed(orbe_ui_text::tr("render.error_setup_stopped").into()),
         };
         matches!(self, Self::Ready(_)).then_some(took)
     }
@@ -376,7 +376,7 @@ impl Stage {
 pub enum RenderSelection {
     #[default]
     Nothing,
-    Object(Vec<solidcraft_engine::Sel>),
+    Object(Vec<orbe_engine::Sel>),
     Environment,
     Wear,
     Lighting,
@@ -433,9 +433,9 @@ pub struct ViewState {
     /// an unsaved initial choice that must survive preference or host changes.
     clean_persisted: bool,
     clean_name: String,
-    job: Option<solidcraft_engine::render::job::JobId>,
-    completed: Option<solidcraft_engine::render::job::JobId>,
-    retained: Vec<solidcraft_engine::render_jobs::RetainedResult>,
+    job: Option<orbe_engine::render::job::JobId>,
+    completed: Option<orbe_engine::render::job::JobId>,
+    retained: Vec<orbe_engine::render_jobs::RetainedResult>,
     follow_job: bool,
     /// Only a UI Render action that opened the viewer may automatically return to live.
     auto_result_job: Option<AutoResultJob>,
@@ -458,13 +458,13 @@ pub struct ViewState {
     overwrite: bool,
     result: bool,
     /// Diagnostic viewing is bound to one completed result and never saved with a shot.
-    denoise_mask_job: Option<solidcraft_engine::render::job::JobId>,
+    denoise_mask_job: Option<orbe_engine::render::job::JobId>,
     result_camera: Camera,
     result_scale: ResultScale,
     /// Full image domain and explicit scale policy last applied by the host.
     /// Panel geometry is deliberately absent: moving chrome never reframes.
     result_domain: Option<(egui::Rect, [u32; 2], f32, ResultScale)>,
-    result_job: Option<solidcraft_engine::render::job::JobId>,
+    result_job: Option<orbe_engine::render::job::JobId>,
 }
 
 /// Navigation is per view, including the flat camera used to inspect a completed image.
@@ -474,7 +474,7 @@ struct ViewFraming {
     image: Camera,
     scale: ResultScale,
     domain: Option<(egui::Rect, [u32; 2], f32, ResultScale)>,
-    job: Option<solidcraft_engine::render::job::JobId>,
+    job: Option<orbe_engine::render::job::JobId>,
 }
 
 impl ViewFraming {
@@ -505,8 +505,8 @@ impl ViewFraming {
 /// automatic viewing owns the result, including its native cleanup barrier.
 #[derive(Clone)]
 struct AutoResultJob {
-    job: solidcraft_engine::render::job::JobId,
-    handle: solidcraft_engine::render::job::JobHandle,
+    job: orbe_engine::render::job::JobId,
+    handle: orbe_engine::render::job::JobHandle,
 }
 impl std::fmt::Debug for AutoResultJob {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -682,7 +682,7 @@ impl State {
         // A driver that takes the process down while it compiles (#9236) is beyond any error
         // scope or unwind guard; the marker is how the next launch learns of it.
         if self.setup_crashed() {
-            self.path_host = PathHost::failed(solidcraft_ui_text::tr("render.gpu_path_crashed").into());
+            self.path_host = PathHost::failed(orbe_ui_text::tr("render.gpu_path_crashed").into());
             return;
         }
         let Some(create) = self.pending_setup.take() else {
@@ -796,7 +796,7 @@ pub(crate) fn tiled(app: &SolveApp) -> bool {
             .views
             .views()
             .iter()
-            .any(|view| view.kind == solidcraft_views::ViewKind::Render && app.docs.views.tiles().is_some_and(|tiles| tiles.contains(view.id)))
+            .any(|view| view.kind == orbe_views::ViewKind::Render && app.docs.views.tiles().is_some_and(|tiles| tiles.contains(view.id)))
 }
 
 /// Borrow the Render workspace for a card without re-entering the workspace or replacing the
@@ -805,8 +805,8 @@ pub(crate) fn with_tile_camera<T>(app: &mut SolveApp, draw: impl FnOnce(&mut Sol
     let id = app
         .viewport
         .compass_view
-        .filter(|id| crate::view_windows::layout_views(app).iter().any(|(_, view)| view.id == *id && view.kind == solidcraft_views::ViewKind::Render))
-        .or_else(|| (app.docs.views.active().kind == solidcraft_views::ViewKind::Render).then_some(app.docs.views.active().id))
+        .filter(|id| crate::view_windows::layout_views(app).iter().any(|(_, view)| view.id == *id && view.kind == orbe_views::ViewKind::Render))
+        .or_else(|| (app.docs.views.active().kind == orbe_views::ViewKind::Render).then_some(app.docs.views.active().id))
         .or_else(|| {
             app.render_workspace
                 .tile_canvas
@@ -814,11 +814,11 @@ pub(crate) fn with_tile_camera<T>(app: &mut SolveApp, draw: impl FnOnce(&mut Sol
                     *uid == app.session.uid
                         && crate::view_windows::layout_views(app)
                             .iter()
-                            .any(|(_, view)| view.id == *id && view.kind == solidcraft_views::ViewKind::Render)
+                            .any(|(_, view)| view.id == *id && view.kind == orbe_views::ViewKind::Render)
                 })
                 .map(|(_, id, _)| id)
         })
-        .or_else(|| app.docs.views.views().iter().find(|view| view.kind == solidcraft_views::ViewKind::Render).map(|view| view.id));
+        .or_else(|| app.docs.views.views().iter().find(|view| view.kind == orbe_views::ViewKind::Render).map(|view| view.id));
     let Some(id) = id else { return draw(app) };
     let outer = (app.render_workspace.view.framing_view, ViewFraming::read(&app.render_workspace.view));
     let scoped = app.viewport.compass_view == Some(id);
@@ -869,7 +869,7 @@ pub(crate) fn with_tile_camera<T>(app: &mut SolveApp, draw: impl FnOnce(&mut Sol
 pub(crate) fn focus_view_framing(app: &mut SolveApp, id: u64) {
     let open: Vec<_> = crate::view_windows::layout_views(app)
         .into_iter()
-        .filter(|(_, view)| view.kind == solidcraft_views::ViewKind::Render)
+        .filter(|(_, view)| view.kind == orbe_views::ViewKind::Render)
         .map(|(_, view)| view.id)
         .collect();
     if !open.contains(&id) {
@@ -949,20 +949,20 @@ pub(crate) fn inspect_state(app: &SolveApp) -> serde_json::Value {
 
 pub fn host_executor(max_dimension: u32, depth: bool, samples: u32) -> Result<ExecutorDescriptor, String> {
     if !matches!(samples, 1 | 2 | 4 | 8 | 16) {
-        return Err(solidcraft_ui_text::tr("render.error_gpu_samples").into());
+        return Err(orbe_ui_text::tr("render.error_gpu_samples").into());
     }
     Ok(ExecutorDescriptor {
         id: ExecutorId::new("gpu-viewport").map_err(|e| e.to_string())?,
         availability: if depth && max_dimension > 0 {
             Availability::Available
         } else {
-            Availability::Unavailable { reason: solidcraft_ui_text::tr("render.error_preview_device").into() }
+            Availability::Unavailable { reason: orbe_ui_text::tr("render.error_preview_device").into() }
         },
         profiles: vec![RenderProfile {
             mode: RenderMode::Preview,
             operation: RenderOperation::Viewport,
             formats: Vec::new(),
-            features: vec![solidcraft_engine::render::RenderFeature::Pbr],
+            features: vec![orbe_engine::render::RenderFeature::Pbr],
         }],
         limits: RenderLimits { max_dimension: u64::from(max_dimension.clamp(1, 4096)), ..Default::default() },
         scratch: ScratchLayout {
@@ -985,7 +985,7 @@ fn wants_path_host(app: &SolveApp) -> bool {
 /// Apply this computer's admission preference without replacing hosts or leases.
 /// A newly completed GPU setup uses the same preference before registration.
 pub(crate) fn apply_memory_policy(app: &SolveApp) {
-    use solidcraft_engine::render::job::NativeMemoryPolicy;
+    use orbe_engine::render::job::NativeMemoryPolicy;
     let policy = if app.preferences.render_legacy_memory_admission { NativeMemoryPolicy::SoftwarePoolOnly } else { NativeMemoryPolicy::AvailableRam };
     if let Some(host) = &app.render_workspace.image_host {
         host.set_native_memory_policy(policy);
@@ -1070,7 +1070,7 @@ pub fn tick(app: &mut SolveApp, ctx: &egui::Context) {
 pub(crate) fn tick_live(app: &mut SolveApp, ctx: &egui::Context) {
     let canvas = app.render_workspace.tile_canvas.filter(|(uid, id, _)| {
         *uid == app.session.uid
-            && app.docs.views.get(*id).is_some_and(|view| view.kind == solidcraft_views::ViewKind::Render)
+            && app.docs.views.get(*id).is_some_and(|view| view.kind == orbe_views::ViewKind::Render)
             && app.docs.views.tiles().is_some_and(|tiles| tiles.contains(*id))
     });
     if !app.home.open && tiled(app) && canvas.is_none() {
@@ -1162,18 +1162,18 @@ pub(crate) fn entry_open(app: &SolveApp) -> bool {
 
 pub fn enter(app: &mut SolveApp, render: bool) -> Result<(), String> {
     if render {
-        if app.docs.views.active().kind == solidcraft_views::ViewKind::Render {
+        if app.docs.views.active().kind == orbe_views::ViewKind::Render {
             focus_view_framing(app, app.docs.views.active().id);
         }
         if !entry_open(app) {
-            return Err(solidcraft_ui_text::tr("render.error_finish_operation").into());
+            return Err(orbe_ui_text::tr("render.error_finish_operation").into());
         }
         app.run("render.scene", json!({}))?;
         // A look-only Inspect tool ends as Esc ends it; Isocurve's curves stay on (#14993).
         if app.tool.is_some() {
             crate::tools::finish(app);
             if app.tool.is_some() {
-                return Err(solidcraft_ui_text::tr("render.error_finish_operation").into());
+                return Err(orbe_ui_text::tr("render.error_finish_operation").into());
             }
         }
         let entering = !active(app);
@@ -1209,7 +1209,7 @@ pub fn enter(app: &mut SolveApp, render: bool) -> Result<(), String> {
         // Only an uncomposed first view fits automatically. An explicit saved or
         // remembered Render camera keeps its lens projection and exact framing.
         if entering && !restored {
-            let scene = solidcraft_engine::product_scene::extract(&app.session).map_err(|e| e.to_string())?;
+            let scene = orbe_engine::product_scene::extract(&app.session).map_err(|e| e.to_string())?;
             if !scene.bounds.is_empty() {
                 let clean =
                     app.render_workspace.view.clean_setup.clone().filter(|clean| {
@@ -1289,7 +1289,7 @@ pub(crate) fn wait_entry_fit_layout(app: &mut SolveApp) -> bool {
 }
 
 /// Called only when a nonanimated pending fit actually installs its final camera.
-pub(crate) fn settle_entry_fit(app: &mut SolveApp, source: Camera, bounds: solidcraft_engine::geom::Aabb3, previous: Camera) {
+pub(crate) fn settle_entry_fit(app: &mut SolveApp, source: Camera, bounds: orbe_engine::geom::Aabb3, previous: Camera) {
     let Some(entry) = app.render_workspace.entry_fit.take() else {
         return;
     };
@@ -1377,10 +1377,10 @@ pub(crate) fn output_child_summary(app: &SolveApp, kind: &str) -> String {
                 view.raytrace.progressive.map_or(u32::from(view.raytrace.primary_samples), |p| p.samples_per_pixel)
             }
         ),
-        "effects" => solidcraft_ui_text::format(
+        "effects" => orbe_ui_text::format(
             "render.children.look_summary",
             &[
-                ("tone", if view.studio.tone_map == solidcraft_engine::render::job::ToneMap::AcesFitted { "ACES" } else { "Reinhard" }),
+                ("tone", if view.studio.tone_map == orbe_engine::render::job::ToneMap::AcesFitted { "ACES" } else { "Reinhard" }),
                 ("count", &view.studio.finishing.looks.len().to_string()),
             ],
         ),
@@ -1470,7 +1470,7 @@ pub(crate) fn browser_mode(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         let mut query = app.render_workspace.view.object_query.clone();
         crate::ui_kit::scope(ui, |ui| {
             let response =
-                crate::ui_kit::search_field(ui, ui.scope_id().with("render:tree:query"), &mut query, solidcraft_ui_text::tr("render.tree_search"));
+                crate::ui_kit::search_field(ui, ui.scope_id().with("render:tree:query"), &mut query, orbe_ui_text::tr("render.tree_search"));
             crate::panel_runtime::register_content_focus(ui.ctx(), &response);
             if response.changed() {
                 let _ = app.run("view.render_browser", json!({"query":query}));
@@ -1493,7 +1493,7 @@ fn image_host(app: &SolveApp, method: ImageMethod) -> Result<&ImageHost, String>
         };
         let descriptor = host.descriptor().map_err(|error| error.to_string())?;
         if !host.is_available()
-            || !descriptor.profiles.iter().any(|profile| profile.features.contains(&solidcraft_engine::render::RenderFeature::Progressive))
+            || !descriptor.profiles.iter().any(|profile| profile.features.contains(&orbe_engine::render::RenderFeature::Progressive))
         {
             return Err(app.tr("render.gpu_unavailable").to_string());
         }
@@ -1579,7 +1579,7 @@ fn switch_celestial_method(app: &mut SolveApp, method: ImageMethod, enable_indir
     if method == ImageMethod::CpuRaytrace {
         if enable_indirect {
             let depth = u8::try_from(next.max_depth).map_err(|_| app.tr("render.cpu_celestial_switch").to_string())?;
-            let path = solidcraft_engine::render::job::CpuPathOptions { max_depth: depth };
+            let path = orbe_engine::render::job::CpuPathOptions { max_depth: depth };
             path.validate().map_err(|error| error.to_string())?;
             next.raytrace.path = Some(path);
             next.raytrace.progressive.get_or_insert_default();
@@ -1713,7 +1713,7 @@ fn method_dropdown(app: &mut SolveApp, ui: &mut egui::Ui) -> egui::Response {
     let label = app.tr(current.label()).to_string();
     let bounded =
         celestial_switch_active(app) || app.render_workspace.view.studio.volume.is_some() || app.render_workspace.view.studio.caustics.is_some();
-    let width = ui.available_width().min(solidcraft_theme::Tokens::get().form_card_width);
+    let width = ui.available_width().min(orbe_theme::Tokens::get().form_card_width);
     let choices = |ui: &mut egui::Ui| {
         for (method, handle) in [
             (ImageMethod::Raster, "render:method-raster"),
@@ -1738,7 +1738,7 @@ fn method_dropdown(app: &mut SolveApp, ui: &mut egui::Ui) -> egui::Response {
             && app.render_workspace.view.raytrace.path.is_none()
         {
             let sampling = app.render_workspace.view.raytrace.progressive.unwrap_or_default();
-            let detail = solidcraft_ui_text::format(
+            let detail = orbe_ui_text::format(
                 if volume_path { "render.cpu_volume_enable_path_plan" } else { "render.cpu_celestial_adopt" },
                 &[
                     ("depth", &app.render_workspace.view.max_depth.to_string()),
@@ -1850,7 +1850,7 @@ fn image_edit_controls(app: &mut SolveApp, ui: &mut egui::Ui) {
             if crate::ui_kit::button(ui, app.tr("render.result_fit"), crate::ui_kit::Button::Normal).clicked() {
                 let _ = app.run("render.result.view", json!({"view":"fit"}));
             }
-            if crate::ui_kit::button(ui, solidcraft_ui_text::tr("render.result_actual_size"), crate::ui_kit::Button::Enabled(!reduced_display(app)))
+            if crate::ui_kit::button(ui, orbe_ui_text::tr("render.result_actual_size"), crate::ui_kit::Button::Enabled(!reduced_display(app)))
                 .backing_on_hover_text(app.tr("render.result_actual_help"))
                 .clicked()
             {
@@ -1922,7 +1922,7 @@ fn image_edit_controls(app: &mut SolveApp, ui: &mut egui::Ui) {
             crate::ui_kit::number_field(
                 ui,
                 &mut app.render_workspace.view.max_depth,
-                1..=u32::from(solidcraft_engine::render::job::MAX_PATH_DEPTH),
+                1..=u32::from(orbe_engine::render::job::MAX_PATH_DEPTH),
                 1.0,
                 "",
             );
@@ -2007,7 +2007,7 @@ fn job_controls(app: &mut SolveApp, ui: &mut egui::Ui, compact: bool) {
     if let Some(job) = app.render_workspace.view.job {
         match app.session.execute("render.status", &json!({"job":job})) {
             Ok(status) => {
-                let phase = status["progress"]["phase"].as_str().unwrap_or(solidcraft_ui_text::tr("render.property_unknown"));
+                let phase = status["progress"]["phase"].as_str().unwrap_or(orbe_ui_text::tr("render.property_unknown"));
                 busy = matches!(phase, "queued" | "preparing" | "running" | "encoding" | "cancelling");
                 state = Some(status);
             }
@@ -2147,7 +2147,7 @@ fn cache_completed_image(app: &mut SolveApp, ctx: &egui::Context) {
         app.render_workspace.image_info = None;
         let result = (|| -> Result<egui::TextureHandle, String> {
             let handle = app.session.render_job_handle(job).map_err(|e| e.to_string())?;
-            let frame = handle.frame().map_err(|e| e.to_string())?.ok_or(solidcraft_ui_text::tr("render.error_no_completed_image"))?;
+            let frame = handle.frame().map_err(|e| e.to_string())?.ok_or(orbe_ui_text::tr("render.error_no_completed_image"))?;
             if let Some((_, cached)) = app.render_workspace.comparison_images.iter().find(|(id, _)| *id == job) {
                 let texture = cached.clone()?;
                 app.render_workspace.image_info = Some(frame.info.clone());
@@ -2155,7 +2155,7 @@ fn cache_completed_image(app: &mut SolveApp, ctx: &egui::Context) {
             }
             let captured = handle.status().map_err(|e| e.to_string())?;
             let budget = if frame.info.executor.as_str() == "gpu-path" {
-                solidcraft_engine::render::job::GPU_PATH_LIMITS
+                orbe_engine::render::job::GPU_PATH_LIMITS
             } else {
                 captured_image_limits(&captured.request)
             };
@@ -2183,12 +2183,12 @@ fn cache_denoise_mask(app: &mut SolveApp, ctx: &egui::Context) {
     app.render_workspace.denoise_mask_info = None;
     let result = (|| -> Result<egui::TextureHandle, String> {
         let handle = app.session.render_job_handle(job).map_err(|error| error.to_string())?;
-        let frame = handle.frame().map_err(|error| error.to_string())?.ok_or(solidcraft_ui_text::tr("render.error_no_completed_image"))?;
-        let png = frame.denoise_mask_png().ok_or(solidcraft_ui_text::tr("render.denoise_mask_unavailable"))?;
-        let mask = frame.denoise_mask_info().ok_or(solidcraft_ui_text::tr("render.denoise_mask_unavailable"))?;
+        let frame = handle.frame().map_err(|error| error.to_string())?.ok_or(orbe_ui_text::tr("render.error_no_completed_image"))?;
+        let png = frame.denoise_mask_png().ok_or(orbe_ui_text::tr("render.denoise_mask_unavailable"))?;
+        let mask = frame.denoise_mask_info().ok_or(orbe_ui_text::tr("render.denoise_mask_unavailable"))?;
         let captured = handle.status().map_err(|error| error.to_string())?;
         let budget = if frame.info.executor.as_str() == "gpu-path" {
-            solidcraft_engine::render::job::GPU_PATH_LIMITS
+            orbe_engine::render::job::GPU_PATH_LIMITS
         } else {
             captured_image_limits(&captured.request)
         };
@@ -2225,10 +2225,10 @@ fn displayed_image(app: &SolveApp) -> Option<DisplayImage<'_>> {
 }
 
 fn captured_adaptive_preview(
-    status: &solidcraft_engine::render::job::JobStatus,
+    status: &orbe_engine::render::job::JobStatus,
     completed: u32,
-) -> Result<Option<solidcraft_engine::render::job::adaptive::AdaptivePreview>, String> {
-    use solidcraft_engine::render::job::adaptive::AdaptivePreview;
+) -> Result<Option<orbe_engine::render::job::adaptive::AdaptivePreview>, String> {
+    use orbe_engine::render::job::adaptive::AdaptivePreview;
     if status.request.integrator == Integrator::Raytrace && status.resolved.executor.as_str() != "gpu-path" {
         let Some(options) = &status.request.raytrace else {
             return Ok(None);
@@ -2238,7 +2238,7 @@ fn captured_adaptive_preview(
             .as_deref()
             .map(|adaptive| {
                 let maximum =
-                    options.progressive.ok_or_else(|| solidcraft_ui_text::tr("render.error_provisional_identity").to_string())?.samples_per_pixel;
+                    options.progressive.ok_or_else(|| orbe_ui_text::tr("render.error_provisional_identity").to_string())?.samples_per_pixel;
                 AdaptivePreview::captured(*adaptive, maximum, completed).map_err(|error| error.to_string())
             })
             .transpose()
@@ -2261,38 +2261,38 @@ fn cache_preview_frame(app: &mut SolveApp, ctx: &egui::Context, info: &PreviewIn
     }
     let result = (|| -> Result<egui::TextureHandle, String> {
         if info.frame_sequence == 0 || info.samples_per_pixel == 0 {
-            return Err(solidcraft_ui_text::tr("render.error_provisional_identity").into());
+            return Err(orbe_ui_text::tr("render.error_provisional_identity").into());
         }
         let handle = app.session.render_job_handle(info.frame.job).map_err(|e| e.to_string())?;
         let captured = handle.status().map_err(|e| e.to_string())?;
         if (info.frame.width, info.frame.height) != (captured.request.width, captured.request.height) {
-            return Err(solidcraft_ui_text::tr("render.error_checkpoint_dimensions").into());
+            return Err(orbe_ui_text::tr("render.error_checkpoint_dimensions").into());
         }
         if info.frame.executor != captured.resolved.executor || info.frame.scene_generation != captured.scene_generation {
-            return Err(solidcraft_ui_text::tr("render.error_provisional_identity").into());
+            return Err(orbe_ui_text::tr("render.error_provisional_identity").into());
         }
         let limits = if info.frame.executor.as_str() == "gpu-path" {
             let target = captured.options.preview_target().map_err(|e| e.to_string())?;
             let adaptive =
-                solidcraft_engine::render::job::adaptive::AdaptivePreview::at(captured.options, info.samples_per_pixel).map_err(|e| e.to_string())?;
+                orbe_engine::render::job::adaptive::AdaptivePreview::at(captured.options, info.samples_per_pixel).map_err(|e| e.to_string())?;
             if info.samples_per_pixel >= target || info.adaptive != adaptive {
-                return Err(solidcraft_ui_text::tr("render.error_provisional_identity").into());
+                return Err(orbe_ui_text::tr("render.error_provisional_identity").into());
             }
-            solidcraft_engine::render::job::GPU_PATH_LIMITS
+            orbe_engine::render::job::GPU_PATH_LIMITS
         } else {
             let adaptive = captured_adaptive_preview(&captured, info.samples_per_pixel)?;
             let exceeds_target = adaptive.is_some()
                 && info.samples_per_pixel
                     >= captured.request.raytrace.as_ref().map_or(Ok(0), RaytraceOptions::preview_target).map_err(|e| e.to_string())?;
             if exceeds_target || info.adaptive != adaptive {
-                return Err(solidcraft_ui_text::tr("render.error_provisional_identity").into());
+                return Err(orbe_ui_text::tr("render.error_provisional_identity").into());
             }
-            let options = solidcraft_engine::render::job::CpuProgressiveOptions { samples_per_pixel: info.samples_per_pixel, seed: 0 };
+            let options = orbe_engine::render::job::CpuProgressiveOptions { samples_per_pixel: info.samples_per_pixel, seed: 0 };
             let scale = captured.request.raytrace.as_ref().map_or(1, |options| options.supersampling);
             let (width, height) = if scale == 1 {
                 (info.frame.width, info.frame.height)
             } else {
-                solidcraft_engine::render::job::supersampled_dimensions(info.frame.width, info.frame.height, scale)
+                orbe_engine::render::job::supersampled_dimensions(info.frame.width, info.frame.height, scale)
                     .map_err(|error| error.to_string())?
             };
             options.validate_image_with_budget(width, height, captured.request.cpu_budget()).map_err(|error| error.to_string())?;
@@ -2351,7 +2351,7 @@ fn cache_render_images(app: &mut SolveApp, ctx: &egui::Context) {
 }
 
 fn finish_auto_result(app: &mut SolveApp) {
-    use solidcraft_engine::render::job::Phase;
+    use orbe_engine::render::job::Phase;
     let Some(auto) = &app.render_workspace.view.auto_result_job else {
         return;
     };
@@ -2416,7 +2416,7 @@ fn follow_batch(app: &mut SolveApp) {
     let queue = app.session.render_queue_state();
     follow_batch_view(&mut app.render_workspace.view, queue);
 }
-fn follow_batch_view(view: &mut ViewState, queue: solidcraft_engine::render_jobs::RenderQueueState) {
+fn follow_batch_view(view: &mut ViewState, queue: orbe_engine::render_jobs::RenderQueueState) {
     if let Some(job) = queue.job {
         if view.job != Some(job) {
             view.follow_job = view.compare.is_none();
@@ -2427,7 +2427,7 @@ fn follow_batch_view(view: &mut ViewState, queue: solidcraft_engine::render_jobs
     }
 }
 
-fn captured_image_limits(request: &solidcraft_engine::render::job::ImageRequest) -> RenderLimits {
+fn captured_image_limits(request: &orbe_engine::render::job::ImageRequest) -> RenderLimits {
     if request.integrator == Integrator::Raytrace {
         request.cpu_budget().image_limits(request.raytrace.as_ref().is_some_and(|o| o.progressive.is_some()))
     } else {
@@ -2439,14 +2439,14 @@ fn captured_image_limits(request: &solidcraft_engine::render::job::ImageRequest)
 /// full resolution. Avoid asking a viewport device for an unsupported texture.
 fn display_dimensions(width: u32, height: u32, max_texture_side: usize) -> Result<(u32, u32), String> {
     if width == 0 || height == 0 || max_texture_side == 0 {
-        return Err(solidcraft_ui_text::tr("render.error_display_dimensions").into());
+        return Err(orbe_ui_text::tr("render.error_display_dimensions").into());
     }
     let max_side = max_texture_side.min(8192) as u64;
     let display = RenderLimits { max_dimension: max_side, max_pixels: 16_777_216, max_scratch_bytes: 512 * 1024 * 1024 };
-    let (w, h) = display.fit(u64::from(width), u64::from(height), None).ok_or(solidcraft_ui_text::tr("render.error_display_fit"))?;
+    let (w, h) = display.fit(u64::from(width), u64::from(height), None).ok_or(orbe_ui_text::tr("render.error_display_fit"))?;
     Ok((
-        u32::try_from(w).map_err(|_| solidcraft_ui_text::tr("render.error_display_width"))?,
-        u32::try_from(h).map_err(|_| solidcraft_ui_text::tr("render.error_display_height"))?,
+        u32::try_from(w).map_err(|_| orbe_ui_text::tr("render.error_display_width"))?,
+        u32::try_from(h).map_err(|_| orbe_ui_text::tr("render.error_display_height"))?,
     ))
 }
 
@@ -2469,18 +2469,18 @@ fn decode_render_image_filtered(
 ) -> Result<egui::ColorImage, String> {
     let size = (u64::from(width), u64::from(height));
     if budget.fit(size.0, size.1, None) != Some(size) {
-        return Err(solidcraft_ui_text::tr("render.error_image_profile").into());
+        return Err(orbe_ui_text::tr("render.error_image_profile").into());
     }
     let display_size = display_dimensions(width, height, max_texture_side)?;
     let mut reader = image::ImageReader::with_format(std::io::Cursor::new(png), image::ImageFormat::Png);
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(width);
     limits.max_image_height = Some(height);
-    limits.max_alloc = Some(size.0.checked_mul(size.1).and_then(|n| n.checked_mul(16)).ok_or(solidcraft_ui_text::tr("render.error_decode_budget"))?);
+    limits.max_alloc = Some(size.0.checked_mul(size.1).and_then(|n| n.checked_mul(16)).ok_or(orbe_ui_text::tr("render.error_decode_budget"))?);
     reader.limits(limits);
     let image = reader.decode().map_err(|e| e.to_string())?.to_rgba8();
     if image.dimensions() != (width, height) {
-        return Err(solidcraft_ui_text::tr("render.error_image_dimensions").into());
+        return Err(orbe_ui_text::tr("render.error_image_dimensions").into());
     }
     let image = if display_size != (width, height) { image::imageops::resize(&image, display_size.0, display_size.1, filter) } else { image };
     Ok(egui::ColorImage::from_rgba_unmultiplied([display_size.0 as usize, display_size.1 as usize], image.as_raw()))
@@ -2625,13 +2625,13 @@ fn result_action_controls(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
 }
 
-fn result_label(result: &solidcraft_engine::render_jobs::RetainedResult) -> String {
-    let name = result.shot.as_deref().unwrap_or_else(|| solidcraft_ui_text::tr("render.results_unnamed"));
-    let label = solidcraft_ui_text::format(
+fn result_label(result: &orbe_engine::render_jobs::RetainedResult) -> String {
+    let name = result.shot.as_deref().unwrap_or_else(|| orbe_ui_text::tr("render.results_unnamed"));
+    let label = orbe_ui_text::format(
         "render.results_label",
         &[("number", &result.frame.job.serial.to_string()), ("shot", name), ("seconds", &format!("{:.0}", result.seconds))],
     );
-    if result.stale { solidcraft_ui_text::format("render.results_stale_label", &[("result", &label)]) } else { label }
+    if result.stale { orbe_ui_text::format("render.results_stale_label", &[("result", &label)]) } else { label }
 }
 
 fn result_header(app: &mut SolveApp, ui: &mut egui::Ui) {
@@ -2810,7 +2810,7 @@ fn host_navigation_captured(app: &SolveApp) -> bool {
 /// Ordinary panel moves cannot mutate either the image or product camera.
 fn update_host_result_camera(app: &mut SolveApp, ctx: &egui::Context, canvas: egui::Rect) {
     use crate::panel_runtime::egui_rect;
-    use solidcraft_engine::panels::Point;
+    use orbe_engine::panels::Point;
     let view = &app.render_workspace.view;
     let size = if let Some(comparison) = &view.compare {
         view.retained.iter().find(|result| result.frame.job == comparison.reference).map(|result| [result.frame.width, result.frame.height])
@@ -2949,9 +2949,9 @@ fn preview_signature(app: &mut SolveApp) -> (u64, usize, u64) {
     signature
 }
 
-pub(super) fn adaptive_preview_label(_app: &SolveApp, progress: solidcraft_engine::render::job::adaptive::AdaptivePreview) -> String {
-    use solidcraft_engine::render::job::adaptive::PreviewStage;
-    solidcraft_ui_text::format(
+pub(super) fn adaptive_preview_label(_app: &SolveApp, progress: orbe_engine::render::job::adaptive::AdaptivePreview) -> String {
+    use orbe_engine::render::job::adaptive::PreviewStage;
+    orbe_ui_text::format(
         match progress.stage {
             PreviewStage::Pilot => "render.adaptive.pilot_progress",
             PreviewStage::Production => "render.adaptive.production_progress",
@@ -2997,7 +2997,7 @@ impl State {
                             Err(_) => false,
                         };
                         if !uploaded {
-                            let error = solidcraft_ui_text::tr("render.error_upload_slot").to_string();
+                            let error = orbe_ui_text::tr("render.error_upload_slot").to_string();
                             self.scene = None;
                             self.key = None;
                             self.preview_upload_bytes = None;
@@ -3061,12 +3061,12 @@ fn preview_error(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::Rect, error:
 }
 
 /// Keep the selected image and overwrite consent fixed while the upstream picker holds model input.
-fn export_image(app: &mut SolveApp, job: solidcraft_engine::render::job::JobId, overwrite: bool) {
+fn export_image(app: &mut SolveApp, job: orbe_engine::render::job::JobId, overwrite: bool) {
     let origin = app.session.doc.clone();
     app.pick_save("render.png", &["png"], move |app, path| {
         let Some(path) = path else { return };
         if !Arc::ptr_eq(&origin, &app.session.doc) {
-            app.set_status(solidcraft_ui_text::tr("render.error_export_document"), true);
+            app.set_status(orbe_ui_text::tr("render.error_export_document"), true);
             return;
         }
         let _ = app.run("render.export", json!({"job":job,"path":path,"overwrite":overwrite}));
@@ -3074,14 +3074,14 @@ fn export_image(app: &mut SolveApp, job: solidcraft_engine::render::job::JobId, 
 }
 
 /// Captures format and completed identity before the asynchronous picker opens.
-fn export_linear_image(app: &mut SolveApp, job: solidcraft_engine::render::job::JobId, overwrite: bool) {
+fn export_linear_image(app: &mut SolveApp, job: orbe_engine::render::job::JobId, overwrite: bool) {
     let origin = app.session.doc.clone();
     app.pick_save("render.exr", &["exr"], move |app, path| {
         let Some(path) = path else {
             return;
         };
         if !Arc::ptr_eq(&origin, &app.session.doc) {
-            app.set_status(solidcraft_ui_text::tr("render.error_export_document"), true);
+            app.set_status(orbe_ui_text::tr("render.error_export_document"), true);
             return;
         }
         let _ = app.run("render.export", json!({"job":job,"path":path,"overwrite":overwrite,"format":"exr"}));
@@ -3089,12 +3089,12 @@ fn export_linear_image(app: &mut SolveApp, job: solidcraft_engine::render::job::
 }
 
 /// The mask format and completed result stay fixed while the picker is open.
-fn export_denoise_mask(app: &mut SolveApp, job: solidcraft_engine::render::job::JobId, overwrite: bool) {
+fn export_denoise_mask(app: &mut SolveApp, job: orbe_engine::render::job::JobId, overwrite: bool) {
     let origin = app.session.doc.clone();
     app.pick_save("render-denoise-mask.png", &["png"], move |app, path| {
         let Some(path) = path else { return };
         if !Arc::ptr_eq(&origin, &app.session.doc) {
-            app.set_status(solidcraft_ui_text::tr("render.error_export_document"), true);
+            app.set_status(orbe_ui_text::tr("render.error_export_document"), true);
             return;
         }
         let _ = app.run("render.export", json!({"job":job,"path":path,"overwrite":overwrite,"format":"denoise_mask"}));
@@ -3113,34 +3113,34 @@ struct PreviewUploadPlan {
 }
 impl PreviewUploadPlan {
     fn bytes(self) -> Result<usize, String> {
-        self.block_bytes()?.checked_add(self.instanced).ok_or_else(|| solidcraft_ui_text::tr("render.error_geometry_size").into())
+        self.block_bytes()?.checked_add(self.instanced).ok_or_else(|| orbe_ui_text::tr("render.error_geometry_size").into())
     }
     /// The bytes built into blocks (everything not instanced).
     fn block_bytes(self) -> Result<usize, String> {
         self.pbr
             .checked_add(self.tris)
             .and_then(|n| n.checked_add(self.glass))
-            .ok_or_else(|| solidcraft_ui_text::tr("render.error_geometry_size").into())
+            .ok_or_else(|| orbe_ui_text::tr("render.error_geometry_size").into())
     }
     /// One more instanced body, and its shared mesh's `triangles` the first time it is placed.
     fn add_instanced(&mut self, triangles: Option<usize>, limit: usize) -> Result<(), String> {
         let shared = triangles
             .map_or(Some(0), |t| t.checked_mul(3 * (crate::gpu::SHARED_SIZE + 4)))
-            .ok_or(solidcraft_ui_text::tr("render.error_geometry_size"))?;
+            .ok_or(orbe_ui_text::tr("render.error_geometry_size"))?;
         self.instanced = self
             .instanced
             .checked_add(shared)
             .and_then(|n| n.checked_add(crate::gpu::INSTANCE_SIZE))
-            .ok_or(solidcraft_ui_text::tr("render.error_geometry_size"))?;
+            .ok_or(orbe_ui_text::tr("render.error_geometry_size"))?;
         if self.bytes()? > limit {
-            return Err(solidcraft_ui_text::format("render.error_vertex_envelope", &[("limit", &(limit / (1024 * 1024)).to_string())]));
+            return Err(orbe_ui_text::format("render.error_vertex_envelope", &[("limit", &(limit / (1024 * 1024)).to_string())]));
         }
         Ok(())
     }
     fn add(&mut self, pbr: bool, glass: bool, triangles: usize, limit: usize) -> Result<(), String> {
         // PBR triangles are built triangles too; their materials are in the palette.
         let stride = crate::gpu::TRI_SIZE;
-        let bytes = triangles.checked_mul(3).and_then(|n| n.checked_mul(stride)).ok_or(solidcraft_ui_text::tr("render.error_geometry_size"))?;
+        let bytes = triangles.checked_mul(3).and_then(|n| n.checked_mul(stride)).ok_or(orbe_ui_text::tr("render.error_geometry_size"))?;
         let count = if pbr {
             &mut self.pbr
         } else if glass {
@@ -3148,7 +3148,7 @@ impl PreviewUploadPlan {
         } else {
             &mut self.tris
         };
-        *count = count.checked_add(bytes).ok_or(solidcraft_ui_text::tr("render.error_geometry_size"))?;
+        *count = count.checked_add(bytes).ok_or(orbe_ui_text::tr("render.error_geometry_size"))?;
         admit_geometry(self.bytes()? as u64, limit as u64)
     }
 }
@@ -3164,9 +3164,9 @@ fn preview_upload_plan(scene: &ProductScene, limit: usize) -> Result<PreviewUplo
 fn instanced_bodies(
     scene: &ProductScene,
     placements: &[Option<Placement>],
-    pbr_ok: &dyn Fn(&Arc<solidcraft_engine::geom::Mesh>) -> bool,
+    pbr_ok: &dyn Fn(&Arc<orbe_engine::geom::Mesh>) -> bool,
 ) -> Vec<bool> {
-    let eligible = |b: &solidcraft_engine::render::ProductMesh, p: &Option<Placement>| {
+    let eligible = |b: &orbe_engine::render::ProductMesh, p: &Option<Placement>| {
         let Some((source, _)) = p else { return false };
         let pbr = b.surface.is_some() && b.transmission.is_none();
         b.faces.is_empty() && b.opacity > 0.0 && (!pbr || (b.opacity == 1.0 && pbr_ok(source)))
@@ -3196,29 +3196,29 @@ fn preview_upload_plan_with(
     instanced: &[bool],
     limit: usize,
 ) -> Result<PreviewUploadPlan, String> {
-    if scene.meshes.len() > solidcraft_engine::render::job::MAX_CPU_BODIES {
-        return Err(solidcraft_ui_text::tr("render.error_body_bound").into());
+    if scene.meshes.len() > orbe_engine::render::job::MAX_CPU_BODIES {
+        return Err(orbe_ui_text::tr("render.error_body_bound").into());
     }
     let mut plan = PreviewUploadPlan::default();
     let mut shared = std::collections::HashSet::new();
     for (i, body) in scene.meshes.iter().enumerate() {
         plan.source_triangles =
-            plan.source_triangles.checked_add(body.mesh.triangles.len()).ok_or(solidcraft_ui_text::tr("render.error_triangle_count"))?;
-        if plan.source_triangles > solidcraft_engine::render::job::MAX_CPU_TRIANGLES {
-            return Err(solidcraft_ui_text::tr("render.error_triangle_bound").into());
+            plan.source_triangles.checked_add(body.mesh.triangles.len()).ok_or(orbe_ui_text::tr("render.error_triangle_count"))?;
+        if plan.source_triangles > orbe_engine::render::job::MAX_CPU_TRIANGLES {
+            return Err(orbe_ui_text::tr("render.error_triangle_bound").into());
         }
         if body.faces.len() > 262_144 {
-            return Err(solidcraft_ui_text::tr("render.error_face_cap").into());
+            return Err(orbe_ui_text::tr("render.error_face_cap").into());
         }
         if !body.opacity.is_finite()
             || !(0.0..=1.0).contains(&body.opacity)
             || body.faces.iter().any(|face| !face.opacity.is_finite() || !(0.0..=1.0).contains(&face.opacity))
         {
-            return Err(solidcraft_ui_text::tr("render.error_opacity").into());
+            return Err(orbe_ui_text::tr("render.error_opacity").into());
         }
         let looks: std::collections::BTreeMap<_, _> = body.faces.iter().map(|face| (face.face, face)).collect();
         if looks.len() != body.faces.len() {
-            return Err(solidcraft_ui_text::tr("render.error_duplicate_face").into());
+            return Err(orbe_ui_text::tr("render.error_duplicate_face").into());
         }
         if instanced.get(i).copied().unwrap_or(false)
             && let Some(Some((source, _))) = placements.get(i)
@@ -3233,7 +3233,7 @@ fn preview_upload_plan_with(
                 (face.opacity, face.surface.is_some() && face.transmission.is_none())
             });
             if pbr && opacity != 1.0 {
-                return Err(solidcraft_ui_text::tr("render.error_pbr_opacity").into());
+                return Err(orbe_ui_text::tr("render.error_pbr_opacity").into());
             }
             if opacity > 0.0 {
                 plan.add(pbr, opacity < 0.999, 1, usize::MAX)?;
@@ -3253,8 +3253,8 @@ fn gpu_scene(scene: &ProductScene) -> Result<(u64, GpuScene), String> {
 }
 
 /// A product mesh as a placed copy of a shared mesh: the shared mesh and the move that places it
-/// ([`solidcraft_engine::product_scene::placements`]).
-pub type Placement = (Arc<solidcraft_engine::geom::Mesh>, solidcraft_engine::doc::Mat);
+/// ([`orbe_engine::product_scene::placements`]).
+pub type Placement = (Arc<orbe_engine::geom::Mesh>, orbe_engine::doc::Mat);
 
 /// Bodies in one product block: an edit rebuilds the blocks of the bodies whose geometry it
 /// changes, never more.
@@ -3272,10 +3272,10 @@ pub struct ProductCache {
     blocks: std::collections::HashMap<u64, ProductBlock>,
     /// Shared meshes drawn as instances and their triangles (uploaded once while kept), by
     /// address.
-    shared: std::collections::HashMap<usize, (Arc<solidcraft_engine::geom::Mesh>, Arc<crate::gpu::SharedTris>)>,
+    shared: std::collections::HashMap<usize, (Arc<orbe_engine::geom::Mesh>, Arc<crate::gpu::SharedTris>)>,
     /// Whether a shared mesh can be drawn as PBR instances (smooth, normals made unit), by
     /// address, held.
-    pbr_ok: std::collections::HashMap<usize, (Arc<solidcraft_engine::geom::Mesh>, bool)>,
+    pbr_ok: std::collections::HashMap<usize, (Arc<orbe_engine::geom::Mesh>, bool)>,
 }
 
 struct ProductBlock {
@@ -3283,7 +3283,7 @@ struct ProductBlock {
     classes: u64,
     bytes: Arc<crate::gpu::BlockBytes>,
     /// The meshes the block's key names, held so their addresses are not reused.
-    _meshes: Vec<Arc<solidcraft_engine::geom::Mesh>>,
+    _meshes: Vec<Arc<orbe_engine::geom::Mesh>>,
 }
 
 /// How a product triangle is drawn: in a block (opaque, see-through or PBR, its palette slot
@@ -3298,25 +3298,25 @@ enum ProductDraw {
 /// triangle corner names a position and a normal, and both are finite. A malformed mesh shared by
 /// two or more bodies fails the preview instead of drawing partially ([`crate::gpu::SharedTris::new`]
 /// silently drops a triangle with a missing corner).
-fn shared_tris(mesh: &Arc<solidcraft_engine::geom::Mesh>) -> Result<Arc<crate::gpu::SharedTris>, String> {
+fn shared_tris(mesh: &Arc<orbe_engine::geom::Mesh>) -> Result<Arc<crate::gpu::SharedTris>, String> {
     let finite = |i: u32| match (mesh.positions.get(i as usize), mesh.normals.get(i as usize)) {
         (Some(p), Some(n)) => p.to_f32().into_iter().chain(n.to_f32()).all(|v| v.is_finite()),
         _ => false,
     };
     if !mesh.triangles.iter().all(|t| t.iter().all(|&i| finite(i))) {
-        return Err(solidcraft_ui_text::tr("render.error_product_triangle").into());
+        return Err(orbe_ui_text::tr("render.error_product_triangle").into());
     }
     Ok(Arc::new(crate::gpu::SharedTris::new(mesh)))
 }
 
 /// A product body's looks resolved for drawing: the body's own and each face look's, by face.
 struct BodyLooks<'a> {
-    body: &'a solidcraft_engine::render::ProductMesh,
+    body: &'a orbe_engine::render::ProductMesh,
     slots: crate::scene_palette::BodySlots,
     /// Drawn as an instance of a shared mesh, not in a block.
     instanced: bool,
     /// Face index → its look and its place among the body's face looks (its palette slot).
-    faces: std::collections::BTreeMap<u32, (usize, &'a solidcraft_engine::render::FaceAppearance)>,
+    faces: std::collections::BTreeMap<u32, (usize, &'a orbe_engine::render::FaceAppearance)>,
 }
 
 impl BodyLooks<'_> {
@@ -3376,7 +3376,7 @@ pub fn gpu_scene_cached(
     // A PBR body is drawn as an instance only of a smooth shared mesh whose normals can all be
     // made unit (as the blocks' PBR triangles are). Asked only of meshes two or more PBR bodies
     // are drawn from, and remembered for each.
-    let mut pbr_uses: std::collections::HashMap<usize, (&Arc<solidcraft_engine::geom::Mesh>, usize)> = std::collections::HashMap::new();
+    let mut pbr_uses: std::collections::HashMap<usize, (&Arc<orbe_engine::geom::Mesh>, usize)> = std::collections::HashMap::new();
     for (b, p) in scene.meshes.iter().zip(placements) {
         if let (Some((source, _)), true) = (p, b.surface.is_some() && b.transmission.is_none()) {
             pbr_uses.entry(Arc::as_ptr(source) as usize).or_insert((source, 0)).1 += 1;
@@ -3396,7 +3396,7 @@ pub fn gpu_scene_cached(
                         tris
                     }
                 };
-                let ok = !tris.flat && source.normals.iter().all(|n| solidcraft_viewport::surface::unit_direction(*n).is_ok());
+                let ok = !tris.flat && source.normals.iter().all(|n| orbe_viewport::surface::unit_direction(*n).is_ok());
                 cache.pbr_ok.insert(address, (source.clone(), ok));
                 ok
             }
@@ -3412,12 +3412,12 @@ pub fn gpu_scene_cached(
     cache.arena.sync(scene.meshes.iter().map(|b| b.name.as_str()));
     let mut looks = Vec::with_capacity(scene.meshes.len());
     for body in &scene.meshes {
-        let faces: std::collections::BTreeMap<u32, (usize, &solidcraft_engine::render::FaceAppearance)> =
+        let faces: std::collections::BTreeMap<u32, (usize, &orbe_engine::render::FaceAppearance)> =
             body.faces.iter().enumerate().map(|(k, l)| (l.face, (k, l))).collect();
         let slots = cache.arena.body(&body.name, body.faces.len());
         let alpha = |opacity: f64| (opacity.clamp(0.0, 1.0) * 255.0).round() as u8;
         cache.arena.set(slots.body, [body.color[0], body.color[1], body.color[2], alpha(body.opacity)]);
-        let material = |surface: Option<solidcraft_viewport::surface::OpaqueSurface>, opaque: bool| {
+        let material = |surface: Option<orbe_viewport::surface::OpaqueSurface>, opaque: bool| {
             surface.filter(|_| opaque).map(|s| crate::gpu::Material::of(&s)).unwrap_or_default()
         };
         let materials = &mut cache.materials;
@@ -3500,18 +3500,18 @@ pub fn gpu_scene_cached(
                         for (k, i) in triangle.iter().enumerate() {
                             let (Some(position), Some(normal)) = (b.body.mesh.positions.get(*i as usize), b.body.mesh.normals.get(*i as usize))
                             else {
-                                return Err(solidcraft_ui_text::tr("render.error_product_triangle").into());
+                                return Err(orbe_ui_text::tr("render.error_product_triangle").into());
                             };
                             // PBR shades with unit normals; plain colours keep the mesh's.
                             let normal = if class == TriClass::Pbr {
-                                solidcraft_viewport::surface::unit_direction(*normal)
-                                    .map_err(|_| solidcraft_ui_text::tr("render.error_surface_normals").to_string())?
+                                orbe_viewport::surface::unit_direction(*normal)
+                                    .map_err(|_| orbe_ui_text::tr("render.error_surface_normals").to_string())?
                             } else {
                                 *normal
                             };
                             let (position, normal) = (position.to_f32(), normal.to_f32());
                             if !position.iter().chain(&normal).all(|v| v.is_finite()) {
-                                return Err(solidcraft_ui_text::tr("render.error_product_triangle").into());
+                                return Err(orbe_ui_text::tr("render.error_product_triangle").into());
                             }
                             (p[k], n[k]) = (position, normal);
                         }
@@ -3565,7 +3565,7 @@ pub fn gpu_scene_cached(
         });
         let rows = [0, 1, 2].map(|r| [m[0][r] as f32, m[1][r] as f32, m[2][r] as f32, m[3][r] as f32]);
         if !rows.iter().flatten().all(|v| v.is_finite()) {
-            return Err(solidcraft_ui_text::tr("render.error_product_placement").into());
+            return Err(orbe_ui_text::tr("render.error_product_placement").into());
         }
         if let Some(mesh) = gpu.instanced.get_mut(at) {
             mesh.place(rows, b.slots.body);
@@ -3574,7 +3574,7 @@ pub fn gpu_scene_cached(
     }
     cache.shared.retain(|k, _| shared_used.contains(k));
     if block_bytes != plan.block_bytes()? {
-        return Err(solidcraft_ui_text::tr("render.error_vertex_packing").into());
+        return Err(orbe_ui_text::tr("render.error_vertex_packing").into());
     }
     let mut materials = cache.materials.clone();
     materials.truncate(cache.arena.entries().len());
@@ -3647,7 +3647,7 @@ pub(crate) fn host_picture_layout(
 pub(crate) fn fit_host_product_bounds(
     app: &SolveApp,
     cam: Camera,
-    bounds: &solidcraft_engine::geom::Aabb3,
+    bounds: &orbe_engine::geom::Aabb3,
     layout: &crate::viewport_layout::Layout,
     usable: &crate::panel_runtime::HostUsableRegion,
 ) -> Option<Camera> {
@@ -3660,7 +3660,7 @@ pub(crate) fn fit_host_product_bounds(
 pub(crate) fn centre_host_product_camera(
     app: &SolveApp,
     cam: Camera,
-    bounds: Option<&solidcraft_engine::geom::Aabb3>,
+    bounds: Option<&orbe_engine::geom::Aabb3>,
     layout: &crate::viewport_layout::Layout,
     usable: &crate::panel_runtime::HostUsableRegion,
 ) -> Option<Camera> {
@@ -3680,7 +3680,7 @@ pub fn preview_size(executor: Option<&ExecutorDescriptor>, full: (u64, u64)) -> 
 fn preview_background(app: &SolveApp) -> Tokens {
     let view = &app.render_workspace.view;
     let tokens = Tokens::get();
-    if solidcraft_theme::tab_surfaces_enabled()
+    if orbe_theme::tab_surfaces_enabled()
         && !app.session.doc.render.setups.contains_key(&view.name)
         && view.clean_setup.as_ref().is_some_and(|clean| clean.background == view.draft.background)
         && !view.transparent
@@ -3692,7 +3692,7 @@ fn preview_background(app: &SolveApp) -> Tokens {
         // Includes the current fade and explicit viewport palette/flat-colour preferences.
         tokens
     } else {
-        tokens.with_background(Some(solidcraft_theme::ViewBackground::flat(view.draft.background)))
+        tokens.with_background(Some(orbe_theme::ViewBackground::flat(view.draft.background)))
     }
 }
 
@@ -3709,7 +3709,7 @@ pub(crate) fn tile_background(app: &SolveApp) -> (egui::Color32, Option<egui::Co
 
 pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     let painted = app.viewport.compass_view.unwrap_or_else(|| app.docs.views.active().id);
-    if app.viewport.tile.is_some() && (app.docs.views.active().kind != solidcraft_views::ViewKind::Render || painted == app.docs.views.active().id) {
+    if app.viewport.tile.is_some() && (app.docs.views.active().kind != orbe_views::ViewKind::Render || painted == app.docs.views.active().id) {
         app.render_workspace.tile_canvas = Some((app.session.uid, painted, ui.max_rect()));
     }
     focus_view_framing(app, painted);
@@ -3805,7 +3805,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
         app.viewport.hover = None;
     }
     let background = preview_background(app);
-    solidcraft_viewport_egui::paint_background(
+    orbe_viewport_egui::paint_background(
         ui.painter(),
         viewport,
         background.viewport_top,
@@ -3825,14 +3825,14 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
 }
 
-fn product_projection(camera: Camera, radius: f64, canvas: egui::Rect, image: Option<egui::Rect>) -> solidcraft_viewport::Mat4 {
+fn product_projection(camera: Camera, radius: f64, canvas: egui::Rect, image: Option<egui::Rect>) -> orbe_viewport::Mat4 {
     let image = image.unwrap_or(canvas);
     let projection = camera.view_proj(f64::from(image.width() / image.height().max(1.0)), radius);
     let sx = f64::from(image.width() / canvas.width().max(1.0));
     let sy = f64::from(image.height() / canvas.height().max(1.0));
     let tx = f64::from(2.0 * (image.center().x - canvas.center().x) / canvas.width().max(1.0));
     let ty = f64::from(2.0 * (canvas.center().y - image.center().y) / canvas.height().max(1.0));
-    solidcraft_viewport::Mat4([[sx, 0.0, 0.0, 0.0], [0.0, sy, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [tx, ty, 0.0, 1.0]]).mul(&projection)
+    orbe_viewport::Mat4([[sx, 0.0, 0.0, 0.0], [0.0, sy, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [tx, ty, 0.0, 1.0]]).mul(&projection)
 }
 
 fn paint_product(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::Rect, camera: Camera, image: Option<egui::Rect>) {
@@ -3844,7 +3844,7 @@ fn paint_product_feedback(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::Rec
 fn paint_product_kind(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::Rect, camera: Camera, image: Option<egui::Rect>, feedback: bool) {
     let background = preview_background(app);
     if !feedback {
-        solidcraft_viewport_egui::paint_background(
+        orbe_viewport_egui::paint_background(
             ui.painter(),
             rect,
             background.viewport_top,
@@ -3854,7 +3854,7 @@ fn paint_product_kind(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::Rect, c
     }
     let result = (|| -> Result<(), String> {
         if app.viewport.gpu.is_none() {
-            return Err(solidcraft_ui_text::tr("render.error_gpu_preview").into());
+            return Err(orbe_ui_text::tr("render.error_gpu_preview").into());
         }
         let ppp = ui.ctx().pixels_per_point();
         let setup = &app.render_workspace.view.draft;
@@ -3863,7 +3863,7 @@ fn paint_product_kind(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::Rect, c
                 || setup.environment_rotation != 0.0
                 || setup.environment_intensity != 1.0)
         {
-            return Err(solidcraft_ui_text::tr("render.error_fixed_preview").into());
+            return Err(orbe_ui_text::tr("render.error_fixed_preview").into());
         }
         // A 4K or 5K viewport is past the preview's pixel budget: draw it smaller and filter it
         // up into the viewport rather than refusing the frame.
@@ -3879,9 +3879,9 @@ fn paint_product_kind(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::Rect, c
             features: Vec::new(),
             policy: Default::default(),
         };
-        solidcraft_engine::render::resolve_request(&[app.session.render_backend()], &request).map_err(|e| e.to_string())?;
+        orbe_engine::render::resolve_request(&[app.session.render_backend()], &request).map_err(|e| e.to_string())?;
         if app.session.model.is_stale() {
-            return Err(solidcraft_ui_text::tr("render.error_finish_gesture").into());
+            return Err(orbe_ui_text::tr("render.error_finish_gesture").into());
         }
         let (doc, world, visibility) = preview_signature(app);
         let budget = preferred_geometry_budget(app.render_workspace.geometry_budget, app.preferences.render_previous_geometry_budget);
@@ -3889,23 +3889,23 @@ fn paint_product_kind(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::Rect, c
         let preview = assign::preview(app);
         let previous_key = app.render_workspace.key;
         app.render_workspace.prepare_preview(signature, || {
-            let mut scene = solidcraft_engine::product_scene::extract(&app.session).map_err(|error| error.to_string())?;
+            let mut scene = orbe_engine::product_scene::extract(&app.session).map_err(|error| error.to_string())?;
             assign::preview_scene(&mut scene, preview.as_ref())?;
-            let placements = solidcraft_engine::product_scene::placements(&app.session, &scene);
+            let placements = orbe_engine::product_scene::placements(&app.session, &scene);
             Ok((scene, placements))
         })?;
         if app.render_workspace.key != previous_key {
             ui.ctx().request_repaint();
         }
-        let scene = app.render_workspace.scene.as_ref().ok_or(solidcraft_ui_text::tr("render.error_no_scene"))?;
+        let scene = app.render_workspace.scene.as_ref().ok_or(orbe_ui_text::tr("render.error_no_scene"))?;
         if let Some(error) = app.render_workspace.upload_error.lock().ok().and_then(|e| e.clone()) {
             return Err(upload_refusal(app.render_workspace.preview_upload_bytes.unwrap_or(0) as u64, &error));
         }
         request.features = scene.required_features();
-        solidcraft_engine::render::resolve_request(&[app.session.render_backend()], &request).map_err(|e| e.to_string())?;
-        let key = app.render_workspace.key.ok_or(solidcraft_ui_text::tr("render.error_no_geometry"))?;
+        orbe_engine::render::resolve_request(&[app.session.render_backend()], &request).map_err(|e| e.to_string())?;
+        let key = app.render_workspace.key.ok_or(orbe_ui_text::tr("render.error_no_geometry"))?;
         if scene.bounds.is_empty() {
-            return Err(solidcraft_ui_text::tr("render.error_visible_solid").into());
+            return Err(orbe_ui_text::tr("render.error_visible_solid").into());
         }
         let radius = scene.bounds.diagonal().max(10.0) + scene.bounds.center().dist(camera.target);
         let eye = camera.eye();
@@ -3938,8 +3938,8 @@ fn paint_product_kind(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::Rect, c
             turned_depth: None,
             back: camera.back().to_f32(),
             size_px: [rect.width() * ppp, rect.height() * ppp],
-            clip: [[0.0; 4]; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
-            clip_hatch: [0; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
+            clip: [[0.0; 4]; orbe_viewport_gpu::view::MAX_SECTION_PLANES],
+            clip_hatch: [0; orbe_viewport_gpu::view::MAX_SECTION_PLANES],
             cap: [0.0; 4],
             images: Vec::new(),
             clouds: Vec::new(),
@@ -3949,9 +3949,9 @@ fn paint_product_kind(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::Rect, c
             outline: false,
             // Product rendering has its own lighting; AO is a Design viewport setting.
             ao_radius: 0.0,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: orbe_viewport_gpu::view::AO_SAMPLES,
             occlusion: false,
-            edge_px: solidcraft_viewport_gpu::view::EDGE_PX,
+            edge_px: orbe_viewport_gpu::view::EDGE_PX,
             sky: [0.0; 4],
             eye: [eye.x as f32, eye.y as f32, eye.z as f32, if camera.fov > 0.0 { 1.0 } else { 0.0 }],
             ssaa: if width < full.0 { width as f32 / full.0 as f32 } else { 1.0 },
@@ -3967,10 +3967,10 @@ fn paint_product_kind(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::Rect, c
         };
         match (feedback, app.viewport.scene_slot()) {
             (true, tile) => {
-                ui.painter().add(egui_wgpu::Callback::new_paint_callback(rect, solidcraft_viewport_egui::ProductHighlightCallback(frame, tile)));
+                ui.painter().add(egui_wgpu::Callback::new_paint_callback(rect, orbe_viewport_egui::ProductHighlightCallback(frame, tile)));
             }
             (false, Some(slot)) => {
-                ui.painter().add(egui_wgpu::Callback::new_paint_callback(rect, solidcraft_viewport_egui::TileCallback(slot, frame)));
+                ui.painter().add(egui_wgpu::Callback::new_paint_callback(rect, orbe_viewport_egui::TileCallback(slot, frame)));
             }
             (false, None) => {
                 ui.painter().add(egui_wgpu::Callback::new_paint_callback(rect, ViewportCallback(frame)));
@@ -4126,7 +4126,7 @@ pub(crate) fn apply_command(app: &mut SolveApp, id: &str, reply: &serde_json::Va
 /// GPU setup has no driver progress fraction. Keep its temporary window separate
 /// from the render progress row and retire it as soon as preparation ends.
 pub(crate) fn show_shader_preparation(app: &mut SolveApp, ctx: &egui::Context) -> bool {
-    use solidcraft_engine::render::job::Phase;
+    use orbe_engine::render::job::Phase;
 
     let Some(handle) = app.render_workspace.view.job.and_then(|job| app.session.render_job_handle(job).ok()) else {
         return false;
@@ -4201,9 +4201,9 @@ pub(crate) fn environment_overlay(app: &mut SolveApp, ui: &mut egui::Ui, viewpor
     environment::ring_overlay(app, ui, viewport);
 }
 
-pub(crate) fn interactive_command_info(app: &SolveApp, command: &solidcraft_engine::CommandSpec) -> solidcraft_engine::CommandInfo {
+pub(crate) fn interactive_command_info(app: &SolveApp, command: &orbe_engine::CommandSpec) -> orbe_engine::CommandInfo {
     let mut info = ribbon::command_info(app, command);
-    if let Some(action) = solidcraft_engine::panels::ContextualPanelAction::from_command_id(command.id) {
+    if let Some(action) = orbe_engine::panels::ContextualPanelAction::from_command_id(command.id) {
         info.disabled_reason = app.panel_contextual_disabled_reason(action);
         info.enabled = info.disabled_reason.is_none();
         return info;

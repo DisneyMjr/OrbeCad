@@ -1,7 +1,7 @@
 # Plugin themes (`themes@0.1`)
 
-A plugin can add colour themes to SolidCraft's theme picker. A theme is a
-`solidcraft-theme/1` file in the plugin's folder, the same format as an imported theme. The host
+A plugin can add colour themes to OrbeCad's theme picker. A theme is a
+`orbe-theme/1` file in the plugin's folder, the same format as an imported theme. The host
 reads it with its own theme reader and lists it after the built-in themes, labelled with the
 theme's `name`. A plugin with themes needs no runtime.
 
@@ -28,7 +28,7 @@ A plugin declares at most 8 themes. Each theme file is at most 64 KiB.
 
 ## The theme file
 
-A theme file is a `solidcraft-theme/1` file: `"format": "solidcraft-theme/1"`, a `name`, a `base`
+A theme file is a `orbe-theme/1` file: `"format": "orbe-theme/1"`, a `name`, a `base`
 (`"dark"` or `"light"`), and the colours, radii and borders a theme sets. The format is described in
 [the control protocol](control-protocol.md) (`theme_import`) and [the UI tour](book/src/guide/ui-tour.md). A
 file the host's reader refuses is not offered.
@@ -53,4 +53,4 @@ chooses the plugin theme again.
 ## Versions
 
 `themes@0.1` is additive: a plugin with themes is refused by a host that lacks the capability, with
-the usual "update SolidCraft or the plugin" message. The manifest fields are optional, so existing plugins are unchanged.
+the usual "update OrbeCad or the plugin" message. The manifest fields are optional, so existing plugins are unchanged.

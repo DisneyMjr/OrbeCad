@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use solidcore_record::brep::Brep;
+use orbecore_record::brep::Brep;
 
 use crate::body::Body;
 use crate::history::{Change, EdgeOrigin, EdgeProv, FaceOrigin, FaceProv, History, edge_faces};
@@ -39,12 +39,12 @@ pub(crate) fn generated(origins: Vec<FaceOrigin>) -> FaceProv {
     FaceProv { origins, change: Change::Generated }
 }
 
-pub(crate) use solidcore_record::brep::history::mark_shared_split;
+pub(crate) use orbecore_record::brep::history::mark_shared_split;
 
-/// A SolidCore edit of one operand, in record order. A retained face whose trim
+/// A OrbeCore edit of one operand, in record order. A retained face whose trim
 /// changed is modified even when it still has a single parent.
-pub(crate) fn from_ops_edit(result: &Brep, edit: solidcore_ops::history::History, retrimmed: &BTreeSet<usize>) -> History {
-    use solidcore_ops::history::{Change as OpsChange, FaceOrigin as OpsOrigin};
+pub(crate) fn from_ops_edit(result: &Brep, edit: orbecore_ops::history::History, retrimmed: &BTreeSet<usize>) -> History {
+    use orbecore_ops::history::{Change as OpsChange, FaceOrigin as OpsOrigin};
 
     let faces = edit
         .faces

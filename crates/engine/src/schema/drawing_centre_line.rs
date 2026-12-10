@@ -14,7 +14,7 @@ pub struct LineId(pub u64);
 impl<'de> Deserialize<'de> for LineId {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => solidcraft_doc::ids::decode(&s).map(LineId).ok_or_else(|| D::Error::custom("must be a centre line id")),
+            Value::String(s) => orbe_doc::ids::decode(&s).map(LineId).ok_or_else(|| D::Error::custom("must be a centre line id")),
             _ => Err(D::Error::custom("must be a centre line id")),
         }
     }

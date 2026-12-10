@@ -12,7 +12,7 @@ use egui::vec2;
 
 pub use crate::Icon;
 use crate::{FileView, RecoveryMessage};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// Text the host gives: borrowed when it has it, owned when it formatted it this frame.
 pub type Label<'a> = Cow<'a, str>;
@@ -166,7 +166,7 @@ pub fn show<A>(ui: &mut egui::Ui, page: Page<'_, A>) -> Option<A> {
     FileView::page(ui, |ui| {
         ui.add_enabled_ui(interactive, |ui| {
             let full = ui.available_rect_before_wrap();
-            solidcraft_ui_registry::publish_rect(&format!("{id}:page"), full);
+            orbe_ui_registry::publish_rect(&format!("{id}:page"), full);
             let narrow = full.width() < t.file_nav_width + FileView::tile_min_width() + t.file_content_inset_x * 2.0;
             let navigation_id = format!("{id}_navigation");
             if narrow {
@@ -238,8 +238,8 @@ fn navigation<A>(ui: &mut egui::Ui, id: &str, back: Option<Back<'_, A>>, rail: V
 }
 
 fn publish(id: &str, response: &egui::Response) {
-    solidcraft_ui_registry::publish_handle(id, response.rect.center());
-    solidcraft_ui_registry::publish_rect(id, response.rect);
+    orbe_ui_registry::publish_handle(id, response.rect.center());
+    orbe_ui_registry::publish_rect(id, response.rect);
 }
 
 fn content<A>(ui: &mut egui::Ui, id: &str, heading: (&str, &str, Option<&str>), body: Body<'_, A>, narrow: bool, chosen: &mut Option<A>) {
@@ -519,7 +519,7 @@ mod tests {
         }
 
         fn frame(&mut self, events: Vec<egui::Event>) -> egui::FullOutput {
-            solidcraft_ui_registry::clear_handles();
+            orbe_ui_registry::clear_handles();
             let input = egui::RawInput { screen_rect: Some(self.screen), focused: true, events, ..Default::default() };
             let (recent, back) = (self.recent, self.back);
             let chosen = &mut self.chosen;
@@ -527,7 +527,7 @@ mod tests {
         }
 
         fn at(name: &str) -> egui::Pos2 {
-            solidcraft_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} was not drawn"))
+            orbe_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} was not drawn"))
         }
 
         /// Press and release at what `name` published last frame.
@@ -591,7 +591,7 @@ mod tests {
     fn start_page_tile_draws_the_hosts_texture_icon() {
         let mut drive = Drive::new(egui::vec2(1400.0, 900.0), 0);
         let output = drive.frame(Vec::new());
-        let tile = solidcraft_ui_registry::rect_of("start:second").unwrap();
+        let tile = orbe_ui_registry::rect_of("start:second").unwrap();
         let mut drawn = false;
         for clipped in &output.shapes {
             crate::test_support::each_shape(&clipped.shape, &mut |shape| {
@@ -606,9 +606,9 @@ mod tests {
     #[test]
     fn start_page_lays_out_inside_a_narrow_window_and_keeps_its_tiles() {
         assert_eq!(click(egui::vec2(420.0, 800.0), "start:first", 0), [Picked::Tile("start:first")]);
-        let page = solidcraft_ui_registry::rect_of("start:page").unwrap();
-        assert!(page.contains_rect(solidcraft_ui_registry::rect_of("start:second").unwrap()));
-        assert!(solidcraft_ui_registry::handle_at("start:back").is_none(), "the rail folds into the page's menu");
+        let page = orbe_ui_registry::rect_of("start:page").unwrap();
+        assert!(page.contains_rect(orbe_ui_registry::rect_of("start:second").unwrap()));
+        assert!(orbe_ui_registry::handle_at("start:back").is_none(), "the rail folds into the page's menu");
     }
 
     #[test]
@@ -616,8 +616,8 @@ mod tests {
         let mut drive = Drive::new(egui::vec2(1400.0, 900.0), 0);
         drive.back = false;
         drive.frame(Vec::new());
-        assert!(solidcraft_ui_registry::handle_at("start:back").is_none(), "no Back row without a document");
-        assert!(solidcraft_ui_registry::handle_at("start:home").is_some(), "the rest of the rail is still drawn");
+        assert!(orbe_ui_registry::handle_at("start:back").is_none(), "no Back row without a document");
+        assert!(orbe_ui_registry::handle_at("start:home").is_some(), "the rest of the rail is still drawn");
         drive.escape();
         assert_eq!(drive.chosen, [], "Escape chooses nothing without a Back row");
     }
@@ -643,7 +643,7 @@ mod tests {
         let key = |pressed| egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
         let mut chosen = Vec::new();
         for events in [Vec::new(), vec![key(true), key(false)]] {
-            solidcraft_ui_registry::clear_handles();
+            orbe_ui_registry::clear_handles();
             let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 900.0));
             let input = egui::RawInput { screen_rect: Some(screen), focused: true, events, ..Default::default() };
             crate::test_support::raw_frame(&ctx, input, |ui| {
@@ -654,7 +654,7 @@ mod tests {
                 chosen.extend(show(ui, page));
             });
         }
-        assert!(solidcraft_ui_registry::handle_at("start:back").is_some(), "the Back row is still drawn");
+        assert!(orbe_ui_registry::handle_at("start:back").is_some(), "the Back row is still drawn");
         assert_eq!(chosen, [], "Escape is the host's when Back's escape is off");
     }
 }

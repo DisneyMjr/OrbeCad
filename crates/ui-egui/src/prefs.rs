@@ -2,20 +2,20 @@
 //! restores the opening snapshot, Apply keeps editing, and Defaults affects the current page.
 
 use crate::ui_kit::BackingTooltipExt as _;
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::collections::BTreeMap;
 
 use egui::{Modifiers, Pos2};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-pub use solidcraft_engine::doc::display_units::{format_length, length_number, length_precision, unit_scale};
-use solidcraft_engine::doc::drawing::template;
-use solidcraft_engine::geom::cell::Projection;
-use solidcraft_viewport::Camera;
+use orbecore_record::Vec3;
+pub use orbe_engine::doc::display_units::{format_length, length_number, length_precision, unit_scale};
+use orbe_engine::doc::drawing::template;
+use orbe_engine::geom::cell::Projection;
+use orbe_viewport::Camera;
 
 /// The key the apps keep the preferences under in eframe's storage.
-pub const STORAGE_KEY: &str = "solidcraft.prefs";
+pub const STORAGE_KEY: &str = "orbe.prefs";
 
 /// The stored preferences.
 pub fn stored(get: impl Fn(&str) -> Option<String>) -> Option<String> {
@@ -47,7 +47,7 @@ use crate::prefs_window;
 use crate::tool_modifiers::ModifierCombo;
 use crate::ui_kit;
 use crate::viewport::NavMode;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// The enabled shadow's style. The existing `UiState::ground_shadow` flag still controls
 /// visibility, preserving saved boolean settings and the control channel's `groundShadow`.
@@ -454,14 +454,14 @@ impl NavPreset {
 
     pub(crate) fn translated_label(&self) -> &str {
         match self.id {
-            "creo" => solidcraft_ui_text::tr("nav.creo.label"),
-            TOUCHPAD_NAV => solidcraft_ui_text::tr("nav.touchpad.label"),
-            _ => solidcraft_ui_text::tr_label(self.label),
+            "creo" => orbe_ui_text::tr("nav.creo.label"),
+            TOUCHPAD_NAV => orbe_ui_text::tr("nav.touchpad.label"),
+            _ => orbe_ui_text::tr_label(self.label),
         }
     }
 
     pub(crate) fn translated_help(&self) -> &str {
-        if self.id == "creo" { solidcraft_ui_text::tr("nav.creo.help") } else { solidcraft_ui_text::tr_label(self.help) }
+        if self.id == "creo" { orbe_ui_text::tr("nav.creo.help") } else { orbe_ui_text::tr_label(self.help) }
     }
 }
 
@@ -495,7 +495,7 @@ impl TrackpadScroll {
     }
 }
 
-pub use solidcraft_engine::schema::ui_prefs::BrowserScrollWheel;
+pub use orbe_engine::schema::ui_prefs::BrowserScrollWheel;
 
 impl Prefs {
     /// Whether browser scrolling should bypass automatic wheel and trackpad detection.
@@ -511,11 +511,11 @@ impl Prefs {
     /// The 3D view's own background: `viewport_background` alone gives one colour (#7688), with
     /// `viewport_background_bottom` a gradient, and `viewport_background_middle` a colour halfway
     /// down that gradient (#9230). `None`: the theme's gradient.
-    pub fn viewport_background_colours(&self) -> Option<solidcraft_theme::ViewBackground> {
+    pub fn viewport_background_colours(&self) -> Option<orbe_theme::ViewBackground> {
         let top = self.viewport_background?;
         Some(match self.viewport_background_bottom {
-            Some(bottom) => solidcraft_theme::ViewBackground { top, middle: self.viewport_background_middle, bottom },
-            None => solidcraft_theme::ViewBackground::flat(top),
+            Some(bottom) => orbe_theme::ViewBackground { top, middle: self.viewport_background_middle, bottom },
+            None => orbe_theme::ViewBackground::flat(top),
         })
     }
 
@@ -797,7 +797,7 @@ pub enum Timeline2dUnsuppressMode {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SectionHatch {
-    /// Each body in its own hatch (`solidcraft_viewport::hatch`): one of the theme's hatch
+    /// Each body in its own hatch (`orbe_viewport::hatch`): one of the theme's hatch
     /// colours, at its section plane's angle or a quarter turn round, touching bodies never alike.
     /// Also what a value this version doesn't know reads as (`lenient`).
     #[default]
@@ -827,9 +827,9 @@ impl OriginPlaneNames {
     /// language; any other plane (a construction plane) by its own name.
     pub fn label(self, name: &str) -> &str {
         match (self, name) {
-            (Self::TopFrontRight, "XY") => solidcraft_ui_text::tr("ui.top"),
-            (Self::TopFrontRight, "XZ") => solidcraft_ui_text::tr("ui.front"),
-            (Self::TopFrontRight, "YZ") => solidcraft_ui_text::tr("ui.right"),
+            (Self::TopFrontRight, "XY") => orbe_ui_text::tr("ui.top"),
+            (Self::TopFrontRight, "XZ") => orbe_ui_text::tr("ui.front"),
+            (Self::TopFrontRight, "YZ") => orbe_ui_text::tr("ui.right"),
             _ => name,
         }
     }
@@ -1211,22 +1211,22 @@ impl SpaceMouseDriver {
     }
 }
 
-/// The default largest STEP/import file, in MB (`solidcraft_io::MAX_STEP_BYTES`).
-pub const DEFAULT_STEP_MB: u64 = solidcraft_engine::io::limits::FileLimits::DEFAULT.step / solidcraft_engine::io::limits::MB;
-/// The default largest design file, in MB (`solidcraft_io::MAX_DESIGN_BYTES`).
-pub const DEFAULT_DESIGN_MB: u64 = solidcraft_engine::io::limits::FileLimits::DEFAULT.design / solidcraft_engine::io::limits::MB;
+/// The default largest STEP/import file, in MB (`orbe_io::MAX_STEP_BYTES`).
+pub const DEFAULT_STEP_MB: u64 = orbe_engine::io::limits::FileLimits::DEFAULT.step / orbe_engine::io::limits::MB;
+/// The default largest design file, in MB (`orbe_io::MAX_DESIGN_BYTES`).
+pub const DEFAULT_DESIGN_MB: u64 = orbe_engine::io::limits::FileLimits::DEFAULT.design / orbe_engine::io::limits::MB;
 
 /// The file size limits the preferences ask for (Preferences › General › Largest file to open),
 /// brought into range.
-pub fn file_limits(p: &Prefs) -> solidcraft_engine::io::limits::FileLimits {
-    solidcraft_engine::io::limits::FileLimits::from_mb(p.max_step_file_mb, p.max_design_file_mb).clamped()
+pub fn file_limits(p: &Prefs) -> orbe_engine::io::limits::FileLimits {
+    orbe_engine::io::limits::FileLimits::from_mb(p.max_step_file_mb, p.max_design_file_mb).clamped()
 }
 
 /// Every read from now on uses the preferred file size limits (unless `--max-file-size` gave
 /// this run its own). The browser keeps its defaults.
 pub fn apply_file_limits(p: &Prefs) {
-    if solidcraft_engine::io::limits::ADJUSTABLE
-        && let Err(e) = solidcraft_engine::io::limits::set_preferred(file_limits(p))
+    if orbe_engine::io::limits::ADJUSTABLE
+        && let Err(e) = orbe_engine::io::limits::set_preferred(file_limits(p))
     {
         log::warn!("preferences: file size limits: {e}");
     }
@@ -1235,12 +1235,12 @@ pub fn apply_file_limits(p: &Prefs) {
 /// The most points or curves one sketch holds, as the preferences ask (Preferences › Sketch ›
 /// Largest sketch, #10874); a value outside the accepted range (a hand edit) reads as the default.
 pub fn sketch_limit(p: &Prefs) -> usize {
-    if accepted::max_sketch_points(p) { p.max_sketch_points } else { solidcraft_engine::sketch::limits::DEFAULT_POINTS }
+    if accepted::max_sketch_points(p) { p.max_sketch_points } else { orbe_engine::sketch::limits::DEFAULT_POINTS }
 }
 
 /// Every sketch built from now on holds up to [`sketch_limit`] points.
 pub fn apply_sketch_limit(p: &Prefs) {
-    if let Err(e) = solidcraft_engine::sketch::limits::set_max_points(sketch_limit(p)) {
+    if let Err(e) = orbe_engine::sketch::limits::set_max_points(sketch_limit(p)) {
         log::warn!("preferences: largest sketch: {e}");
     }
 }
@@ -1249,7 +1249,7 @@ pub fn apply_sketch_limit(p: &Prefs) {
 /// first, as the preference says (Preferences › Design › Imported files). A read already done
 /// keeps what it was read with until the design is evaluated again.
 pub fn apply_tolerance_heal(p: &Prefs) {
-    solidcraft_engine::kernel::set_heals_tolerance_defects(p.heal_tolerance_defects);
+    orbe_engine::kernel::set_heals_tolerance_defects(p.heal_tolerance_defects);
 }
 
 /// Perspective view's default field of view (about 34°), in radians.
@@ -1390,11 +1390,11 @@ macro_rules! preference_settings {
     (@page) => { None };
     (@page $page:expr) => { Some($page) };
     (@control $app:ident, $ui:ident, $field:ident, check($label:literal $(, $help:literal)?)) => {
-        ui_kit::checkbox($ui, solidcraft_ui_text::tr_label($label), &mut $app.preferences.$field)
-            $(.backing_on_hover_text(solidcraft_ui_text::tr_label($help)))?
+        ui_kit::checkbox($ui, orbe_ui_text::tr_label($label), &mut $app.preferences.$field)
+            $(.backing_on_hover_text(orbe_ui_text::tr_label($help)))?
     };
     (@control $app:ident, $ui:ident, $field:ident, check_tr($label:literal)) => {
-        ui_kit::checkbox($ui, solidcraft_ui_text::tr($label), &mut $app.preferences.$field)
+        ui_kit::checkbox($ui, orbe_ui_text::tr($label), &mut $app.preferences.$field)
     };
     (@control $app:ident, $ui:ident, $field:ident, check_id($label:literal)) => {
         ui_kit::checkbox($ui, $app.tr($label), &mut $app.preferences.$field)
@@ -1529,7 +1529,7 @@ pub struct PrefsWindow {
     /// The up axis preference the view follows now (applied when it changes, and at startup).
     applied_up: Option<String>,
     /// The Profile operations preference the profiler last followed: applied when it changes,
-    /// so `diagnostics.profile` (an agent) and SOLIDCRAFT_PROFILE can switch it in between.
+    /// so `diagnostics.profile` (an agent) and ORBE_PROFILE can switch it in between.
     applied_profile: Option<bool>,
     /// The appearance last asked of the native window ([`sync_window_theme`]).
     window_theme: Option<egui::SystemTheme>,
@@ -1703,7 +1703,7 @@ pub struct Snapshot {
     shadow: bool,
     perspective: bool,
     style: u8,
-    pick_mode: solidcraft_engine::PickMode,
+    pick_mode: orbe_engine::PickMode,
     agent: crate::agent_cursor::Settings,
     autosave: f64,
     auto_project: bool,
@@ -1927,7 +1927,7 @@ fn theme_action(app: &mut SolveApp, ui: &mut egui::Ui, action: Option<&str>, act
         Some("import") => app.pick_open_for(&["json"], |app, path| {
             let Some(path) = path else { return };
             // Through `vfs`, like every other import: in the web app a picked file is there.
-            let text = solidcraft_engine::io::vfs::read_to_string(&path, crate::theme_files::MAX_BYTES).map_err(|e| e.to_string());
+            let text = orbe_engine::io::vfs::read_to_string(&path, crate::theme_files::MAX_BYTES).map_err(|e| e.to_string());
             import_theme_text(app, text);
         }),
         #[cfg(not(target_arch = "wasm32"))]
@@ -1947,7 +1947,7 @@ fn theme_action(app: &mut SolveApp, ui: &mut egui::Ui, action: Option<&str>, act
             app.pick_save(&format!("{name}.json"), &["json"], move |app, path| {
                 // Through `vfs`, like every other save: the web app hands it out as a download.
                 if let Some(path) = path
-                    && let Err(e) = solidcraft_engine::io::vfs::write(&path, text.as_bytes())
+                    && let Err(e) = orbe_engine::io::vfs::write(&path, text.as_bytes())
                 {
                     app.set_status(format!("Theme export: {e}"), true);
                 }
@@ -1995,7 +1995,7 @@ fn follow_row(app: &mut SolveApp, ui: &mut egui::Ui) {
         }
     });
     if let Some(error) = error.filter(|_| !path.is_empty()) {
-        ui_kit::text(ui, &solidcraft_ui_text::format("prefs.theme_follow_error", &[("error", &error)]), ui_kit::Text::Error("theme_follow"));
+        ui_kit::text(ui, &orbe_ui_text::format("prefs.theme_follow_error", &[("error", &error)]), ui_kit::Text::Error("theme_follow"));
     }
     if stop {
         stop_following(app);
@@ -2013,7 +2013,7 @@ fn follow_row(app: &mut SolveApp, ui: &mut egui::Ui) {
 /// The interface font (#1290): the built-in font first, then the installed families, with a
 /// search box. The choice applies at once, like the other preferences.
 fn ui_font_row(app: &mut SolveApp, ui: &mut egui::Ui) {
-    let builtin = solidcraft_ui_text::format("sketch_text.builtin_font", &[("family", "IBM Plex Sans")]);
+    let builtin = orbe_ui_text::format("sketch_text.builtin_font", &[("family", "IBM Plex Sans")]);
     let current = if app.preferences.ui_font.trim().is_empty() { builtin.clone() } else { app.preferences.ui_font.clone() };
     let families = crate::sketch_text::families(ui.ctx());
     let mut values = vec![(String::new(), builtin.clone(), "prefs:font_builtin".to_string())];
@@ -2029,10 +2029,10 @@ fn ui_font_row(app: &mut SolveApp, ui: &mut egui::Ui) {
             &mut app.prefs_window.font_filter,
             &options,
             None,
-            families.is_none().then(|| solidcraft_ui_text::tr_label("Listing the installed fonts…")),
+            families.is_none().then(|| orbe_ui_text::tr_label("Listing the installed fonts…")),
         )
     });
-    if let Some(rect) = crate::scenario::rect_of(&format!("dialog:widget:{}", solidcraft_ui_text::tr_label("Interface font"))) {
+    if let Some(rect) = crate::scenario::rect_of(&format!("dialog:widget:{}", orbe_ui_text::tr_label("Interface font"))) {
         crate::scenario::publish_target("prefs:ui_font", rect);
         crate::scenario::publish_target(&format!("dialog:{}", app.tr("prefs.font")), rect);
         crate::scenario::publish_rect(&format!("dialog:widget:{}", app.tr("prefs.font")), rect);
@@ -2106,8 +2106,8 @@ fn defaults(app: &mut SolveApp, page: usize) {
             app.session.auto_project = true;
             app.session.project_construction = false;
             // The page's Select bodies, off: as unticking it, and any other mode stays.
-            if app.ui.pick_mode == solidcraft_engine::PickMode::Bodies {
-                app.ui.pick_mode = solidcraft_engine::PickMode::Faces;
+            if app.ui.pick_mode == orbe_engine::PickMode::Bodies {
+                app.ui.pick_mode = orbe_engine::PickMode::Faces;
             }
         }
         _ => {}
@@ -2151,7 +2151,7 @@ pub fn desktop_prefers_dark(appearance: Option<u32>, gnome: Option<&str>, gtk_th
 /// the interface scale.
 /// Tell the native window which appearance to take (#8983): the operating system's while the
 /// theme follows it, otherwise the theme's own, so the title bar matches. egui's own window sync
-/// (`Options::sync_window_theme`) went by the egui theme, which [`solidcraft_theme::apply`] always
+/// (`Options::sync_window_theme`) went by the egui theme, which [`orbe_theme::apply`] always
 /// sets to light or dark. A macOS window told to be light stays light and no longer reports the
 /// system appearance changing, so a theme following the system never turned with it.
 fn sync_window_theme(app: &mut SolveApp, ctx: &egui::Context, follows_system: bool) {
@@ -2177,11 +2177,11 @@ pub fn apply(app: &mut SolveApp, ctx: &egui::Context) {
     app.session.set_validation(app.preferences.validation);
     crate::print_face_ui::sync(&mut app.session, &app.preferences);
     // The profiler records while the preference is on (switched when it changes; at start-up only
-    // when on, so SOLIDCRAFT_PROFILE=1 is not undone by the default).
+    // when on, so ORBE_PROFILE=1 is not undone by the default).
     let profile = app.preferences.profile_operations;
     if app.prefs_window.applied_profile != Some(profile) {
         if profile || app.prefs_window.applied_profile.is_some() {
-            solidcraft_engine::profile::set_enabled(profile);
+            orbe_engine::profile::set_enabled(profile);
         }
         app.prefs_window.applied_profile = Some(profile);
     }
@@ -2189,8 +2189,8 @@ pub fn apply(app: &mut SolveApp, ctx: &egui::Context) {
     apply_sketch_limit(&app.preferences);
     apply_tolerance_heal(&app.preferences);
     // The viewport's display quality (an unknown saved value draws at Normal).
-    solidcraft_engine::doc::display_quality::set_current(
-        solidcraft_engine::doc::display_quality::DisplayQuality::parse(&app.preferences.display_quality).unwrap_or_default(),
+    orbe_engine::doc::display_quality::set_current(
+        orbe_engine::doc::display_quality::DisplayQuality::parse(&app.preferences.display_quality).unwrap_or_default(),
     );
     // The view's up axis follows the preference (set in the dialog, by ui.prefs or loaded).
     if app.prefs_window.applied_up.as_deref() != Some(app.preferences.up_axis.as_str()) {
@@ -2221,7 +2221,7 @@ pub fn apply(app: &mut SolveApp, ctx: &egui::Context) {
         app.styled = false;
     }
     sync_window_theme(app, ctx, follows_system);
-    if solidcraft_theme::set_logo_accent(app.preferences.logo_accent) {
+    if orbe_theme::set_logo_accent(app.preferences.logo_accent) {
         app.styled = false;
     }
     // Only a theme that accepts one takes the accent; the preference is kept for when one does.
@@ -2262,7 +2262,7 @@ pub(crate) fn sync_surface_analysis(app: &mut SolveApp) {
 
 /// The network locations the files a design names may be on follow the preferences.
 pub fn apply_network(p: &Prefs) {
-    solidcraft_engine::io::vfs::set_network_policy(solidcraft_engine::io::vfs::NetworkPolicy {
+    orbe_engine::io::vfs::set_network_policy(orbe_engine::io::vfs::NetworkPolicy {
         allow_all: p.network_locations,
         hosts: p.network_hosts.clone(),
     });
@@ -2288,7 +2288,7 @@ pub fn new_drawing_params(app: &SolveApp, mut params: Value) -> Value {
         given.insert("template".into(), json!(chosen));
         given.entry("projection").or_insert_with(|| json!(p.default_projection));
         let font = p.ui_font.trim();
-        if solidcraft_engine::sketch::check_family(font).is_ok() {
+        if orbe_engine::sketch::check_family(font).is_ok() {
             given.entry("font").or_insert_with(|| json!(font));
         }
     }
@@ -2417,12 +2417,12 @@ pub(crate) fn pivot_under(app: &SolveApp, proj: &crate::viewport::Proj, at: Pos2
 /// A length typed into a field, in millimetres: a bare number is in the design's units (`scale`
 /// units per millimetre); an explicit unit ("10 mm", "0.5 in", "2 cm + 3 mm") is honoured.
 pub fn parse_length_mm(text: &str, scale: f64) -> Option<f64> {
-    use solidcraft_engine::doc::expr;
+    use orbe_engine::doc::expr;
     if !(scale.is_finite() && scale > 0.0) {
         return None;
     }
     let defaults = expr::Defaults { len: 1.0 / scale, ..expr::Defaults::default() };
-    let no_params = |n: &str| Err(solidcraft_engine::doc::DocError::Expr(format!("unknown parameter `{n}`")));
+    let no_params = |n: &str| Err(orbe_engine::doc::DocError::Expr(format!("unknown parameter `{n}`")));
     let value = expr::eval_with_defaults(text.trim(), &no_params, defaults).ok()?.to_kind_in(expr::Kind::Length, defaults).ok()?;
     value.is_finite().then_some(value)
 }
@@ -2477,7 +2477,7 @@ pub const GRAPHICS_BACKENDS: &[&str] = if cfg!(target_os = "windows") {
 /// Human-readable API names, retaining legacy manually configured choices for display.
 pub fn graphics_backend_label(backend: &str) -> String {
     match backend {
-        "auto" | "" => solidcraft_ui_text::tr("prefs.graphics_api_auto").to_string(),
+        "auto" | "" => orbe_ui_text::tr("prefs.graphics_api_auto").to_string(),
         "dx12" => "Direct3D 12".into(),
         "vulkan" => "Vulkan".into(),
         "gl" => "OpenGL".into(),
@@ -2497,12 +2497,12 @@ pub const WAYLAND_DROP_ISSUE: &str = "https://github.com/rust-windowing/winit/is
 #[cfg(target_os = "linux")]
 fn window_system_row(app: &mut SolveApp, ui: &mut egui::Ui, label_width: f32) {
     let t = Tokens::get();
-    let label = |id: &str| solidcraft_ui_text::tr(&format!("ui.window_system_{id}")).to_string();
+    let label = |id: &str| orbe_ui_text::tr(&format!("ui.window_system_{id}")).to_string();
     let labels: Vec<_> = WINDOW_SYSTEMS.iter().copied().map(label).collect();
     let labels: Vec<_> = labels.iter().map(String::as_str).collect();
     let now = app.services.window_system.map(label);
     let text = match &now {
-        Some(now) => solidcraft_ui_text::format("settings.window_system_note_now", &[("now", now)]),
+        Some(now) => orbe_ui_text::format("settings.window_system_note_now", &[("now", now)]),
         None => app.tr("settings.msaa_applies_on_restart").to_string(),
     };
     let row_width = (label_width + t.space_14 + t.space_24 * 10.0).min(ui.available_width());
@@ -2581,9 +2581,9 @@ fn save_graphics_backend(app: &SolveApp, backend: &str) -> Result<(), String> {
         } else {
             graphics["backend_trial"] = json!({"previous":previous,"requested":backend,"started":false});
         }
-        solidcraft_engine::io::safe_write::write_atomic(path, graphics.to_string().as_bytes(), false).map_err(|error| error.to_string())
+        orbe_engine::io::safe_write::write_atomic(path, graphics.to_string().as_bytes(), false).map_err(|error| error.to_string())
     })();
-    result.map_err(|error: String| solidcraft_ui_text::format("prefs.graphics_api_save_failed", &[("error", &error)]))
+    result.map_err(|error: String| orbe_ui_text::format("prefs.graphics_api_save_failed", &[("error", &error)]))
 }
 
 /// Select the graphics API for the next launch without a terminal or environment override.
@@ -2658,7 +2658,7 @@ fn save_graphics(app: &SolveApp) {
             }
             graphics["window_system"] = json!(app.preferences.window_system);
             graphics["adapter"] = json!(app.preferences.graphics_adapter);
-            solidcraft_engine::io::safe_write::write_atomic(path, graphics.to_string().as_bytes(), false).map_err(|error| error.to_string())
+            orbe_engine::io::safe_write::write_atomic(path, graphics.to_string().as_bytes(), false).map_err(|error| error.to_string())
         })();
         if let Err(error) = result {
             log::warn!("graphics preferences were not saved: {error}");
@@ -2698,9 +2698,9 @@ impl SettingReset {
     pub fn message(&self) -> String {
         match self {
             SettingReset::Msaa { requested, reset, supported } => {
-                let setting = format!("{} › {}", solidcraft_ui_text::tr("ui.graphics"), solidcraft_ui_text::tr("ui.anti_aliasing"));
+                let setting = format!("{} › {}", orbe_ui_text::tr("ui.graphics"), orbe_ui_text::tr("ui.anti_aliasing"));
                 let supported = supported.iter().map(|n| format!("{n}")).collect::<Vec<_>>().join("×, ") + "×";
-                solidcraft_ui_text::format(
+                orbe_ui_text::format(
                     "settings.msaa_reset",
                     &[("setting", &setting), ("requested", &requested.to_string()), ("reset", &reset.to_string()), ("supported", &supported)],
                 )
@@ -2768,7 +2768,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
             ok: "OK",
             cancel: "Cancel",
             apply: "Apply",
-            restore_defaults_hint: solidcraft_ui_text::tr(if layout_page {
+            restore_defaults_hint: orbe_ui_text::tr(if layout_page {
                 "ui.panel_layout.page_defaults_hint"
             } else {
                 "ui.reset_the_settings_on_this_page"
@@ -2823,7 +2823,7 @@ impl prefs_window::Host for SolveApp {
     /// The panel layout goes back first, through the same transaction as its commands; only when
     /// that succeeds do the other settings.
     fn restore(&mut self, snapshot: &Snapshot) -> Result<(), String> {
-        crate::panel_runtime::restore_preferences(self, snapshot.panel_layout.clone()).map_err(solidcraft_engine::panels::commands::error_text)?;
+        crate::panel_runtime::restore_preferences(self, snapshot.panel_layout.clone()).map_err(orbe_engine::panels::commands::error_text)?;
         if let Some(deferred) = &snapshot.panel_layout_deferred {
             self.panel_layout_preferences.clone_from(deferred);
         }
@@ -2864,7 +2864,7 @@ impl prefs_window::Host for SolveApp {
 
 /// The default orientation changed: the view turns to match.
 fn up_axis_changed(app: &mut SolveApp) {
-    use solidcraft_viewport::UpAxis;
+    use orbe_viewport::UpAxis;
     app.prefs_window.applied_up = Some(app.preferences.up_axis.clone());
     let up = if app.preferences.up_axis.eq_ignore_ascii_case("y") { UpAxis::Y } else { UpAxis::Z };
     if app.ui.up_axis != up || app.cam.up != up {
@@ -3013,7 +3013,7 @@ fn hint_under_controls(ui: &mut egui::Ui, text: &str, key: &str) {
 /// Where the motion that drives view axis `axis` sits, as a share of its full travel (calibrated
 /// when the device has a calibration, else the raw reading over full scale), and the share of that
 /// travel which reads as no motion on each side, for the live meter in its row.
-fn axis_meter(calibration: Option<&solidcraft_space_mouse::Calibration>, raw: [i16; 6], source: [usize; 6], axis: usize) -> (f32, [f32; 2]) {
+fn axis_meter(calibration: Option<&orbe_space_mouse::Calibration>, raw: [i16; 6], source: [usize; 6], axis: usize) -> (f32, [f32; 2]) {
     let from = source.get(axis).copied().unwrap_or(axis);
     match calibration {
         Some(calibration) => {
@@ -3080,7 +3080,7 @@ fn picture_and_boat(
     let mut boat_and_reset = |ui: &mut egui::Ui| {
         ui.vertical(|ui| {
             crate::test_boat::show(ui, boat, motion, free_orbit, horizon_lock, egui::vec2(width.max(0.0), BOAT_HEIGHT));
-            if ui_kit::button(ui, solidcraft_ui_text::tr("ui.3d_mouse_reset_view"), ui_kit::Button::Normal).clicked() {
+            if ui_kit::button(ui, orbe_ui_text::tr("ui.3d_mouse_reset_view"), ui_kit::Button::Normal).clicked() {
                 crate::test_boat::reset(boat);
             }
         });
@@ -3105,7 +3105,7 @@ fn picture_and_boat(
 fn space_mouse_buttons(app: &mut SolveApp, ui: &mut egui::Ui) {
     let Some(device) = app.space_mouse.device.clone() else {
         ui_kit::settings_form(ui, FORM_LABEL_WIDTH, |ui| {
-            hint_under_controls(ui, solidcraft_ui_text::tr("ui.3d_mouse_buttons_no_device"), "space_mouse_buttons");
+            hint_under_controls(ui, orbe_ui_text::tr("ui.3d_mouse_buttons_no_device"), "space_mouse_buttons");
         });
         return;
     };
@@ -3123,10 +3123,10 @@ fn space_mouse_buttons(app: &mut SolveApp, ui: &mut egui::Ui) {
     let (mut changed, mut long_changed) = (false, false);
     let lock = app.space_mouse.lock;
     ui_kit::settings_form(ui, FORM_LABEL_WIDTH, |ui| {
-        hint_under_controls(ui, solidcraft_ui_text::tr("ui.3d_mouse_buttons_hint"), "space_mouse_buttons");
+        hint_under_controls(ui, orbe_ui_text::tr("ui.3d_mouse_buttons_hint"), "space_mouse_buttons");
         // A driver that keeps a rotation lock (smed) can be asked to switch it from here.
         if let Some(mut on) = lock {
-            let label = solidcraft_ui_text::tr("ui.3d_mouse_rotation_lock").to_string();
+            let label = orbe_ui_text::tr("ui.3d_mouse_rotation_lock").to_string();
             if ui_kit::checkbox(ui, &label, &mut on).changed() {
                 app.space_mouse.lock_request = Some(on);
             }
@@ -3146,7 +3146,7 @@ fn space_mouse_buttons(app: &mut SolveApp, ui: &mut egui::Ui) {
         };
         if any_held {
             let heading = |ui: &mut egui::Ui, key: &str| {
-                ui.add(egui::Label::new(egui::RichText::new(solidcraft_ui_text::tr(key)).size(t.font_small).color(t.form_dim)).truncate());
+                ui.add(egui::Label::new(egui::RichText::new(orbe_ui_text::tr(key)).size(t.font_small).color(t.form_dim)).truncate());
             };
             ui_kit::row(ui, "", |ui| {
                 ui.spacing_mut().item_spacing.x = gap;
@@ -3177,7 +3177,7 @@ fn space_mouse_buttons(app: &mut SolveApp, ui: &mut egui::Ui) {
                     if locked {
                         ui.add_enabled_ui(false, |ui| button_job_picker(app, ui, number, true, None))
                             .response
-                            .backing_on_disabled_hover_text(solidcraft_ui_text::tr("ui.3d_mouse_buttons_held_modifier"));
+                            .backing_on_disabled_hover_text(orbe_ui_text::tr("ui.3d_mouse_buttons_held_modifier"));
                         None
                     } else {
                         button_job_picker(app, ui, number, true, current_long.as_ref())
@@ -3230,7 +3230,7 @@ fn space_mouse_buttons(app: &mut SolveApp, ui: &mut egui::Ui) {
     if app.preferences.space_mouse_buttons.contains_key(&device) || app.preferences.space_mouse_long_buttons.contains_key(&device) {
         ui_kit::settings_form(ui, FORM_LABEL_WIDTH, |ui| {
             ui_kit::row(ui, "", |ui| {
-                if ui_kit::button(ui, solidcraft_ui_text::tr("ui.3d_mouse_buttons_reset"), ui_kit::Button::Normal).clicked() {
+                if ui_kit::button(ui, orbe_ui_text::tr("ui.3d_mouse_buttons_reset"), ui_kit::Button::Normal).clicked() {
                     app.preferences.space_mouse_buttons.remove(&device);
                     app.preferences.space_mouse_long_buttons.remove(&device);
                 }
@@ -3243,9 +3243,9 @@ fn space_mouse_buttons(app: &mut SolveApp, ui: &mut egui::Ui) {
 fn button_job_label(app: &SolveApp, long: bool, job: Option<&crate::space_mouse::ButtonJob>) -> String {
     use crate::space_mouse::{ButtonJob, ButtonKey};
     match job {
-        None if long => solidcraft_ui_text::tr("ui.3d_mouse_button_as_short").to_string(),
-        None => solidcraft_ui_text::tr("ui.3d_mouse_button_nothing").to_string(),
-        Some(ButtonJob::Settings) => solidcraft_ui_text::tr("ui.3d_mouse_button_settings").to_string(),
+        None if long => orbe_ui_text::tr("ui.3d_mouse_button_as_short").to_string(),
+        None => orbe_ui_text::tr("ui.3d_mouse_button_nothing").to_string(),
+        Some(ButtonJob::Settings) => orbe_ui_text::tr("ui.3d_mouse_button_settings").to_string(),
         // The isometric view by the name its key carries on the device.
         Some(ButtonJob::View(view)) if view == "iso" => "ISO".to_string(),
         Some(ButtonJob::View(view)) => {
@@ -3266,7 +3266,7 @@ fn button_job_label(app: &SolveApp, long: bool, job: Option<&crate::space_mouse:
             ButtonKey::Space => "Space",
         }
         .to_string(),
-        Some(ButtonJob::Command(id)) => solidcraft_engine::find_command(id).map_or_else(|| id.clone(), |c| app.tr_command(c.id, c.label).to_string()),
+        Some(ButtonJob::Command(id)) => orbe_engine::find_command(id).map_or_else(|| id.clone(), |c| app.tr_command(c.id, c.label).to_string()),
     }
 }
 
@@ -3296,7 +3296,7 @@ fn button_job_picker(
     let keys =
         [ButtonKey::Esc, ButtonKey::Shift, ButtonKey::Ctrl, ButtonKey::Alt, ButtonKey::Enter, ButtonKey::Delete, ButtonKey::Tab, ButtonKey::Space]
             .map(ButtonJob::Key);
-    let commands = solidcraft_engine::command_specs().into_iter().map(|spec| ButtonJob::Command(spec.id.into()));
+    let commands = orbe_engine::command_specs().into_iter().map(|spec| ButtonJob::Command(spec.id.into()));
     let jobs: Vec<Option<ButtonJob>> =
         [None, Some(ButtonJob::Settings)].into_iter().chain(views.into_iter().chain(keys).chain(commands).map(Some)).collect();
     let entries: Vec<(String, String)> = jobs.iter().map(|job| (button_job_value(job.as_ref()), button_job_label(app, long, job.as_ref()))).collect();
@@ -3383,9 +3383,9 @@ pub fn control(app: &mut SolveApp, p: &serde_json::Value) -> Result<serde_json::
             }
             let path = value.as_str().ok_or("`theme_follow` must be a theme file's path, or an empty string to stop following")?;
             if !path.trim().is_empty() {
-                solidcraft_engine::io::vfs::check(path.trim()).map_err(|e| e.to_string())?;
+                orbe_engine::io::vfs::check(path.trim()).map_err(|e| e.to_string())?;
                 // Following persists beyond this request's scope and reads on later UI frames.
-                if solidcraft_engine::io::vfs::current_scope().is_some() {
+                if orbe_engine::io::vfs::current_scope().is_some() {
                     return Err("`theme_follow` cannot start while file access is confined; use theme_import instead".into());
                 }
             }
@@ -3528,7 +3528,7 @@ pub(super) fn forget_stand_up(app: &mut SolveApp) {
 /// format from another release) is dropped on its own, with a log line, not with all the others.
 fn calibrations_that_read<'de, D: serde::Deserializer<'de>>(
     saved: D,
-) -> Result<std::collections::BTreeMap<String, solidcraft_space_mouse::Calibration>, D::Error> {
+) -> Result<std::collections::BTreeMap<String, orbe_space_mouse::Calibration>, D::Error> {
     let saved = std::collections::BTreeMap::<String, serde_json::Value>::deserialize(saved)?;
     Ok(saved
         .into_iter()
@@ -3583,9 +3583,9 @@ fn button_jobs_that_read<'de, D: serde::Deserializer<'de>>(
 /// and imported theme files together by name, ignoring case (#8637).
 fn theme_choices(app: &SolveApp) -> Vec<(String, String)> {
     let modes =
-        THEMES.iter().filter(|(id, _)| *id != "system").map(|(id, label)| ((*id).to_string(), solidcraft_ui_text::tr_label(label).to_string()));
+        THEMES.iter().filter(|(id, _)| *id != "system").map(|(id, label)| ((*id).to_string(), orbe_ui_text::tr_label(label).to_string()));
     // Built-in names are UI labels; a custom theme keeps the name its author gave it.
-    let builtins = crate::theme_files::builtin().iter().map(|t| (t.id.clone(), solidcraft_ui_text::tr_label(&t.name).to_string()));
+    let builtins = crate::theme_files::builtin().iter().map(|t| (t.id.clone(), orbe_ui_text::tr_label(&t.name).to_string()));
     let custom = app.preferences.custom_themes.iter().map(|t| (t.id.clone(), t.name.clone()));
     let plugins = crate::theme_files::plugin_theme_choices().into_iter();
     let mut choices: Vec<_> = modes.chain(builtins).chain(custom).chain(plugins).collect();
@@ -3820,9 +3820,9 @@ fn export_theme_file(file: &crate::theme_files::ThemeFile) -> serde_json::Value 
 fn effective_theme_options(
     prefs: &Prefs,
     file: &crate::theme_files::ThemeFile,
-) -> (BTreeMap<String, crate::theme_files::OptionValue>, Vec<solidcraft_engine::schema::ui_prefs::ThemeOptionNotice>) {
+) -> (BTreeMap<String, crate::theme_files::OptionValue>, Vec<orbe_engine::schema::ui_prefs::ThemeOptionNotice>) {
     use crate::theme_files::{OptionKind, OptionNoticeKind, OptionValue};
-    use solidcraft_engine::schema::ui_prefs::{ThemeOptionNotice, ThemeOptionNoticeKind as Kind};
+    use orbe_engine::schema::ui_prefs::{ThemeOptionNotice, ThemeOptionNoticeKind as Kind};
     let mut saved = BTreeMap::new();
     let mut notices = Vec::new();
     let definitions = crate::theme_files::ordered_options(file);
@@ -3895,7 +3895,7 @@ fn theme_option_rows<'a>(
     blur: crate::theme_options::Availability,
 ) -> Vec<ui_kit::ThemeOptionRow<'a>> {
     use crate::theme_options::{offered, provider};
-    let locale = solidcraft_ui_text::Locale::for_language(language);
+    let locale = orbe_ui_text::Locale::for_language(language);
     offered(file, providers)
         .into_iter()
         .map(|definition| {
@@ -3925,12 +3925,12 @@ fn theme_options_text() -> ui_kit::ThemeOptionsText<'static> {
     ui_kit::ThemeOptionsText {
         count: |count| {
             let id = if count == 1 { "prefs.appearance.option_count_one" } else { "prefs.appearance.option_count" };
-            solidcraft_ui_text::format(id, &[("count", &count.to_string())])
+            orbe_ui_text::format(id, &[("count", &count.to_string())])
         },
-        more: |count| solidcraft_ui_text::format("prefs.theme_options_more", &[("count", &count.to_string())]),
-        reset: solidcraft_ui_text::tr("prefs.theme_options_reset"),
-        blur_off: solidcraft_ui_text::tr("prefs.blur_off"),
-        blur_cost: solidcraft_ui_text::tr("prefs.blur_cost"),
+        more: |count| orbe_ui_text::format("prefs.theme_options_more", &[("count", &count.to_string())]),
+        reset: orbe_ui_text::tr("prefs.theme_options_reset"),
+        blur_off: orbe_ui_text::tr("prefs.blur_off"),
+        blur_cost: orbe_ui_text::tr("prefs.blur_cost"),
     }
 }
 
@@ -3946,7 +3946,7 @@ fn theme_options_row(app: &mut SolveApp, ui: &mut egui::Ui) {
             (
                 notice.id.clone(),
                 format!("{:?}:{raw:?}", notice.kind),
-                solidcraft_ui_text::format("prefs.theme_option_invalid", &[("option", &notice.id)]),
+                orbe_ui_text::format("prefs.theme_option_invalid", &[("option", &notice.id)]),
             )
         })
         .collect();
@@ -3956,14 +3956,14 @@ fn theme_options_row(app: &mut SolveApp, ui: &mut egui::Ui) {
     for (id, identity, text) in problems {
         let key = theme_notice_key(&file.id, &id, &identity);
         if !app.blur_session.dismissed(key)
-            && ui_kit::theme_option_notice(ui, &id, &text, solidcraft_ui_text::tr("prefs.theme_notice_dismiss"), false).1
+            && ui_kit::theme_option_notice(ui, &id, &text, orbe_ui_text::tr("prefs.theme_notice_dismiss"), false).1
         {
             app.blur_session.dismiss(key);
         }
     }
     if app.blur_session.guard.notice {
         let (undo, dismiss) =
-            ui_kit::theme_option_notice(ui, "guard", app.tr("prefs.blur_guard"), solidcraft_ui_text::tr("prefs.theme_notice_dismiss"), true);
+            ui_kit::theme_option_notice(ui, "guard", app.tr("prefs.blur_guard"), orbe_ui_text::tr("prefs.theme_notice_dismiss"), true);
         if undo {
             app.blur_session.guard.undo();
             ui.ctx().request_repaint();
@@ -3974,7 +3974,7 @@ fn theme_options_row(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
     let rows = theme_option_rows(
         &file,
-        solidcraft_ui_text::effective_language(&app.preferences.language),
+        orbe_ui_text::effective_language(&app.preferences.language),
         crate::theme_options::PROVIDERS,
         standard_option_text,
         availability,
@@ -4056,13 +4056,13 @@ fn merge_theme_options(prefs: &mut Prefs, followed: Option<&crate::theme_files::
     Ok(())
 }
 
-fn theme_options_reply(app: &SolveApp) -> solidcraft_engine::schema::ui_prefs::ThemeOptionsReply {
+fn theme_options_reply(app: &SolveApp) -> orbe_engine::schema::ui_prefs::ThemeOptionsReply {
     use crate::theme_files::{OptionKind, OptionValue};
-    use solidcraft_engine::schema::ui_prefs::{ThemeChoice, ThemeOptionDef, ThemeOptionKind, ThemeOptionValue, ThemeOptionsReply};
+    use orbe_engine::schema::ui_prefs::{ThemeChoice, ThemeOptionDef, ThemeOptionKind, ThemeOptionValue, ThemeOptionsReply};
     let Some(file) = active_theme_file(app) else { return ThemeOptionsReply::default() };
     let text = |texts: &crate::theme_files::OptionText, fallback: &str| {
         texts
-            .get(solidcraft_ui_text::effective_language(&app.preferences.language))
+            .get(orbe_ui_text::effective_language(&app.preferences.language))
             .or_else(|| texts.get("en"))
             .map(String::as_str)
             .unwrap_or(fallback)
@@ -4123,8 +4123,8 @@ fn theme_file(app: &SolveApp, id: &str, system_dark: bool) -> serde_json::Value 
     let id = if id == "system" { theme_picker::slot_id(&app.preferences, system_dark) } else { id };
     match find(id, &app.preferences.custom_themes) {
         Some(f) => export_theme_file(f),
-        None if id == "dark" => export("Dark", Base::Dark, &solidcraft_theme::Tokens::dark(), None),
-        None => export("Light", Base::Light, &solidcraft_theme::Tokens::light(), None),
+        None if id == "dark" => export("Dark", Base::Dark, &orbe_theme::Tokens::dark(), None),
+        None => export("Light", Base::Light, &orbe_theme::Tokens::light(), None),
     }
 }
 
@@ -4212,7 +4212,7 @@ pub(crate) fn migrate_gruvbox(p: &mut Prefs) {
 /// so a hand-edited preferences file cannot carry a huge or nonsense list. `set` still refuses
 /// those instead of dropping them.
 fn limit_disabled_plugins(mut p: Prefs) -> Prefs {
-    let defaults = solidcraft_engine::plugin::HostLimits::default();
+    let defaults = orbe_engine::plugin::HostLimits::default();
     if p.plugin_max_deadline_ms == 0 {
         p.plugin_max_deadline_ms = defaults.max_deadline_ms;
     }
@@ -4222,14 +4222,14 @@ fn limit_disabled_plugins(mut p: Prefs) -> Prefs {
     if p.plugin_max_fuel == 0 {
         p.plugin_max_fuel = defaults.max_fuel;
     }
-    if !(1..=solidcraft_engine::plugin::MAX_MEMORY_MIB).contains(&p.plugin_max_memory_mib) {
+    if !(1..=orbe_engine::plugin::MAX_MEMORY_MIB).contains(&p.plugin_max_memory_mib) {
         p.plugin_max_memory_mib = defaults.max_memory_mib;
     }
     // The file size limits, likewise, are brought into range (#4086).
     let limits = file_limits(&p);
-    let mb = solidcraft_engine::io::limits::MB;
+    let mb = orbe_engine::io::limits::MB;
     (p.max_step_file_mb, p.max_design_file_mb) =
-        if solidcraft_engine::io::limits::ADJUSTABLE { (limits.step / mb, limits.design / mb) } else { (DEFAULT_STEP_MB, DEFAULT_DESIGN_MB) };
+        if orbe_engine::io::limits::ADJUSTABLE { (limits.step / mb, limits.design / mb) } else { (DEFAULT_STEP_MB, DEFAULT_DESIGN_MB) };
     // A hand-edited largest sketch out of range reads as the default (#10874).
     if !accepted::max_sketch_points(&p) {
         p.max_sketch_points = Prefs::default().max_sketch_points;
@@ -4297,7 +4297,7 @@ pub(crate) fn is_new_drawing_template(name: &str, assembly: bool) -> bool {
 }
 
 /// Preferences create future windows; a missing ribbon value here uses the new default.
-fn pop_out_window_defaults<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<solidcraft_views::WindowOptions, D::Error> {
+fn pop_out_window_defaults<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<orbe_views::WindowOptions, D::Error> {
     let mut value = serde_json::Value::deserialize(deserializer)?;
     if let Some(fields) = value.as_object_mut() {
         fields.entry("ribbon").or_insert(serde_json::Value::Bool(true));
@@ -4379,7 +4379,7 @@ fn prepare_preferences(
     }
     // Saved preferences read an unknown mode as the default; asked for here, it is an error.
     if let Some(v) = p.get("color_vision")
-        && v.as_str().and_then(solidcraft_theme::ColorVision::from_id).is_none()
+        && v.as_str().and_then(orbe_theme::ColorVision::from_id).is_none()
     {
         return Err("`color_vision` must be off, protan, deutan or tritan".into());
     }
@@ -4389,7 +4389,7 @@ fn prepare_preferences(
         return Err("`viewport_theme` must be theme, light or dark".into());
     }
     if let Some(v) = p.get("validation")
-        && v.as_str().and_then(solidcraft_engine::kernel::Validation::parse).is_none()
+        && v.as_str().and_then(orbe_engine::kernel::Validation::parse).is_none()
     {
         return Err("`validation` must be each_step, each_feature or off".into());
     }
@@ -4499,10 +4499,10 @@ fn prepare_preferences(
         }
         crate::theme_files::follow_path(&new.theme_follow)?;
     }
-    if new.language != solidcraft_ui_text::SYSTEM && !solidcraft_ui_text::is_supported(&new.language) {
+    if new.language != orbe_ui_text::SYSTEM && !orbe_ui_text::is_supported(&new.language) {
         return Err(format!(
             "`language` must be `{}` or one of: {}",
-            solidcraft_ui_text::SYSTEM,
+            orbe_ui_text::SYSTEM,
             crate::i18n::LOCALES.iter().map(|locale| locale.id).collect::<Vec<_>>().join(", ")
         ));
     }
@@ -4528,7 +4528,7 @@ fn prepare_preferences(
     for (id, grants) in &new.plugin_grants {
         let before = app.preferences.plugin_grants.get(id);
         for grant in grants.folders.iter().filter(|g| !before.is_some_and(|b| b.folders.contains(g))) {
-            solidcraft_engine::io::vfs::check(&grant.folder.to_string_lossy()).map_err(|e| format!("`plugin_grants` folder for `{id}`: {e}"))?;
+            orbe_engine::io::vfs::check(&grant.folder.to_string_lossy()).map_err(|e| format!("`plugin_grants` folder for `{id}`: {e}"))?;
         }
     }
     if new.disabled_plugins.len() > crate::plugins::MAX_DISABLED || new.disabled_plugins.iter().any(|id| !crate::plugins::valid_id(id)) {
@@ -4545,26 +4545,26 @@ fn prepare_preferences(
     // A scoped caller may not point a background at a file outside its own scope, as with grants.
     for (key, path) in &new.background_shader_pictures {
         if app.preferences.background_shader_pictures.get(key) != Some(path) {
-            solidcraft_engine::io::vfs::check(path).map_err(|e| format!("`background_shader_pictures` for `{key}`: {e}"))?;
+            orbe_engine::io::vfs::check(path).map_err(|e| format!("`background_shader_pictures` for `{key}`: {e}"))?;
             // The picture is read again on later frames, beyond this request's scope (as `theme_follow`).
-            if solidcraft_engine::io::vfs::current_scope().is_some() {
+            if orbe_engine::io::vfs::current_scope().is_some() {
                 return Err("`background_shader_pictures` cannot choose a picture while file access is confined".into());
             }
         }
     }
     if new.max_step_file_mb != app.preferences.max_step_file_mb || new.max_design_file_mb != app.preferences.max_design_file_mb {
-        let mb = solidcraft_engine::io::limits::MB;
-        let wanted = solidcraft_engine::io::limits::FileLimits {
+        let mb = orbe_engine::io::limits::MB;
+        let wanted = orbe_engine::io::limits::FileLimits {
             step: new.max_step_file_mb.saturating_mul(mb),
             design: new.max_design_file_mb.saturating_mul(mb),
         };
-        if !solidcraft_engine::io::limits::ADJUSTABLE && wanted != solidcraft_engine::io::limits::FileLimits::DEFAULT {
+        if !orbe_engine::io::limits::ADJUSTABLE && wanted != orbe_engine::io::limits::FileLimits::DEFAULT {
             return Err("`max_step_file_mb` and `max_design_file_mb` can't change in the web app: a browser tab can't hold larger files".into());
         }
         wanted.validate().map_err(|e| {
             format!(
                 "`max_step_file_mb` must be {DEFAULT_STEP_MB}…{max} and `max_design_file_mb` {DEFAULT_DESIGN_MB}…{max}: {e}",
-                max = solidcraft_engine::io::limits::ceiling() / mb
+                max = orbe_engine::io::limits::ceiling() / mb
             )
         })?;
     }
@@ -4609,10 +4609,10 @@ fn prepare_preferences(
         return Err("`dimension_step_mm` must be 0.001…1000 and `dimension_step_deg` 0.001…180".into());
     }
     if !accepted::max_sketch_points(&new) {
-        use solidcraft_engine::sketch::limits::{CEILING_POINTS, DEFAULT_POINTS};
+        use orbe_engine::sketch::limits::{CEILING_POINTS, DEFAULT_POINTS};
         return Err(format!("`max_sketch_points` must be {DEFAULT_POINTS}…{CEILING_POINTS}"));
     }
-    if solidcraft_engine::doc::display_quality::DisplayQuality::parse(&new.display_quality).is_none() {
+    if orbe_engine::doc::display_quality::DisplayQuality::parse(&new.display_quality).is_none() {
         return Err("`display_quality` must be coarse, normal, fine or ultra".into());
     }
     if !SUPERSAMPLING.contains(&new.supersampling) {
@@ -4700,7 +4700,7 @@ pub(crate) fn reveal_preference(h: &mut crate::scenario::Harness, handle: &str) 
         // Match the tolerance used by the colour-vision sample geometry checks.
         let visible = crate::scenario::rect_of(handle)
             .map(|r| page.expand(1.0).contains_rect(r))
-            .unwrap_or_else(|| crate::scenario::handle_at(handle).is_some_and(|p| page.shrink(solidcraft_theme::Tokens::get().space_16).contains(p)));
+            .unwrap_or_else(|| crate::scenario::handle_at(handle).is_some_and(|p| page.shrink(orbe_theme::Tokens::get().space_16).contains(p)));
         if visible {
             return;
         }
@@ -4793,7 +4793,7 @@ mod tests {
         let out = h.call("ui.prefs", json!({}));
         assert_eq!(out["result"]["theme_day"], "akari");
         assert_eq!(out["result"]["theme_night"], "onyx");
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert_eq!((restored.preferences.theme_day.as_str(), restored.preferences.theme_night.as_str()), ("akari", "onyx"));
         h.call("ui.prefs", json!({"theme_day":"clay", "theme_night":"clay-dark", "open":"Appearance"}));
@@ -4895,7 +4895,7 @@ mod tests {
 
     #[test]
     fn theme_mode_switches_preserve_the_effective_theme_and_fill_only_the_aimed_slot() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         select_theme(&mut app, "onyx");
         theme_picker::switch_mode(&mut app, true, true);
         assert_eq!((&app.preferences.theme[..], &app.preferences.theme_day[..], &app.preferences.theme_night[..]), ("system", "light", "onyx"));
@@ -4919,9 +4919,9 @@ mod tests {
     /// and imported together, whatever the built-in `order` says.
     #[test]
     fn theme_choices_keep_the_modes_first_and_sort_the_files_by_name() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         for name in ["Zz last", "aardvark"] {
-            let file = crate::theme_files::from_value(&json!({"format":"solidcraft-theme/1", "name":name, "base":"dark"})).unwrap();
+            let file = crate::theme_files::from_value(&json!({"format":"orbe-theme/1", "name":name, "base":"dark"})).unwrap();
             crate::theme_files::add(&mut app.preferences.custom_themes, file).unwrap();
         }
         let choices = theme_choices(&app);
@@ -4938,8 +4938,8 @@ mod tests {
 
     #[test]
     fn theme_filter_counts_ignore_only_their_own_group() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
-        let file = crate::theme_files::from_value(&json!({"format":"solidcraft-theme/1", "name":"Imported maximal", "base":"dark", "colors":{"dialog_footer":"#000000", "form_ink":"#ffffff"}})).unwrap();
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
+        let file = crate::theme_files::from_value(&json!({"format":"orbe-theme/1", "name":"Imported maximal", "base":"dark", "colors":{"dialog_footer":"#000000", "form_ink":"#ffffff"}})).unwrap();
         crate::theme_files::add(&mut app.preferences.custom_themes, file).unwrap();
         let entries = theme_picker::entries(&app);
         let state = theme_picker::State { tone: Some(true), high: Some(false), imported: false, ..Default::default() };
@@ -4998,13 +4998,13 @@ mod tests {
         h.frames(1);
         h.call("ui.prefs", json!({"profile_operations": true}));
         h.frames(2);
-        assert!(solidcraft_engine::profile::enabled());
+        assert!(orbe_engine::profile::enabled());
         h.app.session.execute("diagnostics.profile", &json!({"enabled": false})).unwrap();
         h.frames(2);
-        assert!(!solidcraft_engine::profile::enabled(), "the command's choice stands");
+        assert!(!orbe_engine::profile::enabled(), "the command's choice stands");
         h.call("ui.prefs", json!({"profile_operations": false}));
         h.frames(2);
-        assert!(!solidcraft_engine::profile::enabled());
+        assert!(!orbe_engine::profile::enabled());
     }
 
     /// Preferences saved with a setting this version no longer has still load, every other
@@ -5014,7 +5014,7 @@ mod tests {
         use serde_json::json;
         for (removed, value) in [
             ("geometry_kernel", json!("smlib")),
-            ("geometry_kernel", json!("solidcore")),
+            ("geometry_kernel", json!("orbecore")),
             ("metric_tap_drill_major_less_pitch", json!(true)),
             ("surface_extrude_symmetric_per_side", json!(true)),
         ] {
@@ -5030,12 +5030,12 @@ mod tests {
     fn navigator_turn_around_defaults_on_persists_and_resets() {
         assert!(Prefs::default().navigator_turn_around);
         assert!(serde_json::from_value::<Prefs>(json!({})).unwrap().navigator_turn_around);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         assert!(app.preferences.navigator_turn_around);
         let reply = control(&mut app, &json!({"navigator_turn_around":false})).unwrap();
         assert_eq!(reply["navigator_turn_around"], false);
         assert_eq!(serde_json::to_value(&app.preferences).unwrap()["navigator_turn_around"], false);
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&app.prefs());
         assert!(!restored.preferences.navigator_turn_around);
         super::reset_preferences(&mut app.preferences, super::PAGE_NAVIGATION);
@@ -5047,11 +5047,11 @@ mod tests {
     #[test]
     fn invert_navigator_arrows_defaults_off_persists_and_resets() {
         assert!(!Prefs::default().invert_navigator_arrows);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         assert!(!app.preferences.invert_navigator_arrows);
         app.preferences.invert_navigator_arrows = true;
         assert_eq!(serde_json::to_value(&app.preferences).unwrap()["invert_navigator_arrows"], true);
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&app.prefs());
         assert!(restored.preferences.invert_navigator_arrows);
         super::reset_preferences(&mut app.preferences, super::PAGE_NAVIGATION);
@@ -5063,11 +5063,11 @@ mod tests {
     #[test]
     fn invert_curved_roll_arrows_defaults_off_persists_and_resets() {
         assert!(!Prefs::default().invert_curved_roll_arrows);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         assert!(!app.preferences.invert_curved_roll_arrows);
         app.preferences.invert_curved_roll_arrows = true;
         assert_eq!(serde_json::to_value(&app.preferences).unwrap()["invert_curved_roll_arrows"], true);
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&app.prefs());
         assert!(restored.preferences.invert_curved_roll_arrows);
         super::reset_preferences(&mut app.preferences, super::PAGE_NAVIGATION);
@@ -5106,7 +5106,7 @@ mod tests {
     fn browser_leave_recovery_control_is_web_only_and_cancel_restores_it() {
         crate::i18n::install();
         let mut h = crate::scenario::Harness::new();
-        let label = solidcraft_ui_text::tr("prefs.recover_after_browser_leave").to_string();
+        let label = orbe_ui_text::tr("prefs.recover_after_browser_leave").to_string();
         h.call("ui.prefs", json!({"open": "General"}));
         h.frames(5);
         assert!(h.widget(&label).is_none());
@@ -5135,7 +5135,7 @@ mod tests {
         crate::i18n::install();
         use serde_json::json;
         assert!(!crate::prefs::Prefs::default().keep_unsaved_in_browser);
-        let label = solidcraft_ui_text::tr("prefs.keep_unsaved_in_browser").to_string();
+        let label = orbe_ui_text::tr("prefs.keep_unsaved_in_browser").to_string();
         let mut h = crate::scenario::Harness::new();
         h.call("ui.prefs", json!({"open":"General"}));
         h.frames(5);
@@ -5145,7 +5145,7 @@ mod tests {
         h.call("ui.prefs", json!({"open":"General"}));
         h.frames(5);
         assert!(h.widget(&label).is_some(), "the web app offers it beside the other saving options");
-        let ask = solidcraft_ui_text::tr("prefs.keep_unsaved_also_asks").to_string();
+        let ask = orbe_ui_text::tr("prefs.keep_unsaved_also_asks").to_string();
         assert!(h.widget(&ask).is_none(), "still asking only means something once work is kept");
         let reply = h.call("ui.prefs", json!({"keep_unsaved_in_browser": true}));
         assert_eq!(reply["ok"], true, "{reply}");
@@ -5163,12 +5163,12 @@ mod tests {
     fn browser_scroll_wheel_roundtrips_validates_and_resets() {
         assert_eq!(Prefs::default().browser_scroll_wheel, BrowserScrollWheel::Automatic);
         assert_eq!(lenient(&json!({})).browser_scroll_wheel, BrowserScrollWheel::Automatic);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let initial = control(&mut app, &json!({})).unwrap();
         assert_eq!(initial["browser_scroll_wheel"], "automatic");
         control(&mut app, &json!({"open":"Navigation", "browser_scroll_wheel":"always_zoom", "button":"apply"})).unwrap();
         assert!(app.preferences.browser_wheel_always_zooms());
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&app.prefs());
         assert_eq!(restored.preferences.browser_scroll_wheel, BrowserScrollWheel::AlwaysZoom);
         for invalid in [json!("future"), json!(""), json!(42), json!(null)] {
@@ -5212,7 +5212,7 @@ mod tests {
             "preferences": {"show_document_browser": true, "library_thumbnail_size": "small", "library_open": true},
             "document_library": {"root": "/legacy/CAD", "collapsed": false},
         });
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.load_prefs(&saved.to_string());
         assert!(app.preferences.library_open, "the parts library's own setting loads");
         let written: serde_json::Value = serde_json::from_str(&app.prefs()).unwrap();
@@ -5244,10 +5244,10 @@ mod tests {
         use serde_json::json;
         let legacy: super::Prefs = serde_json::from_value(json!({"default_units": "in"})).unwrap();
         assert!(legacy.show_home_on_startup);
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         for home in [false, true, false] {
             super::set(&mut app, &json!({"show_home_on_startup": home, "default_units": "in"})).unwrap();
-            let mut restored = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut restored = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             restored.load_prefs(&app.prefs());
             assert_eq!(restored.preferences.show_home_on_startup, home);
             assert_eq!(restored.preferences.default_units, "in");
@@ -5273,7 +5273,7 @@ mod tests {
     #[test]
     fn trackpad_zoom_modifier_roundtrips_and_validates_control_values() {
         assert_eq!(Prefs::default().trackpad_zoom_modifier, TrackpadZoomModifier::Off);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         for (id, value) in [
             ("cmd", TrackpadZoomModifier::Cmd),
             ("alt", TrackpadZoomModifier::Alt),
@@ -5285,7 +5285,7 @@ mod tests {
             let saved = serde_json::to_value(&app.preferences).unwrap();
             assert_eq!(saved["trackpad_zoom_modifier"], id);
             assert_eq!(lenient(&saved).trackpad_zoom_modifier, value);
-            let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+            let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
             restored.load_prefs(&app.prefs());
             assert_eq!(restored.preferences.trackpad_zoom_modifier, value);
         }
@@ -5305,12 +5305,12 @@ mod tests {
     #[test]
     fn command_dialog_value_memory_defaults_off_persists_and_resets() {
         assert!(!Prefs::default().remember_dialog_values);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         assert!(!app.preferences.remember_dialog_values);
         app.preferences.remember_dialog_values = true;
         assert_eq!(serde_json::to_value(&app.preferences).unwrap()["remember_dialog_values"], true);
 
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&app.prefs());
         assert!(restored.preferences.remember_dialog_values);
         reset_preferences(&mut app.preferences, PAGE_TOOLS);
@@ -5497,7 +5497,7 @@ mod tests {
             h.frames(20);
             let body = crate::scenario::rect_of("prefs:page_body").unwrap();
             for (key, label) in checks {
-                let label = solidcraft_ui_text::tr(label);
+                let label = orbe_ui_text::tr(label);
                 let check = crate::scenario::rect_of(&format!("prefs:{key}")).unwrap();
                 assert!(check.left() >= body.left() - 0.5 && check.right() <= body.right() + 0.5, "{key} at {width}: {check:?} outside {body:?}");
                 let mut text_found = false;
@@ -5664,7 +5664,7 @@ mod tests {
 
     #[test]
     fn navigation_bar_inspector_header_reserves_one_line_for_actions() {
-        let t = solidcraft_theme::Tokens::light();
+        let t = orbe_theme::Tokens::light();
         for width in [0.0, 80.0, 200.0, 520.0, 640.0, 760.0, 880.0] {
             for remove_width in [75.0, 160.0] {
                 let bounds = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(width, t.control_height));
@@ -5773,7 +5773,7 @@ mod tests {
                 for _ in 0..2 {
                     let body = crate::scenario::rect_of("prefs:page_body").unwrap();
                     let window = crate::scenario::rect_of("prefs:window").unwrap();
-                    let t = solidcraft_theme::Tokens::get();
+                    let t = orbe_theme::Tokens::get();
                     let inset = t.space_24 - t.space_2 + crate::ui_kit::navigation_popup_frame().stroke.width;
                     assert!((body.right() - (window.right() - inset)).abs() < 0.5, "{width}: {page}");
                     for key in sections {
@@ -5923,12 +5923,12 @@ mod tests {
     #[test]
     fn the_3d_mouse_section_stays_inside_the_panel_at_every_width() {
         for width in [420.0_f32, 560.0, 700.0, 900.0, 1200.0] {
-            let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             app.space_mouse.device = Some("hid 046d:c62b".into());
             app.space_mouse.drivers = Some(crate::space_mouse::DriversPresent { smed: false, spacenavd: true, direct: true, denied: false });
             app.preferences.space_mouse_in_view = true;
             // Calibrated, so the device's picture and the test model sit side by side where there is room.
-            let axes = std::array::from_fn(|source| solidcraft_space_mouse::AxisCalibration {
+            let axes = std::array::from_fn(|source| orbe_space_mouse::AxisCalibration {
                 source,
                 reversed: false,
                 rest: 0,
@@ -5937,7 +5937,7 @@ mod tests {
             });
             app.preferences.space_mouse_calibrations.insert(
                 "hid 046d:c62b".into(),
-                solidcraft_space_mouse::Calibration { dead_zone_share: 0.0, kind: solidcraft_space_mouse::Kind::ReturnToCenter, axes },
+                orbe_space_mouse::Calibration { dead_zone_share: 0.0, kind: orbe_space_mouse::Kind::ReturnToCenter, axes },
             );
             let ctx = crate::fonts::test_context();
             let panel = egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(width, 1400.0));
@@ -5968,8 +5968,8 @@ mod tests {
     #[test]
     fn the_calibration_window_keeps_its_contents_inside() {
         for width in [360.0_f32, 520.0, 900.0] {
-            for kind in [solidcraft_space_mouse::Kind::ReturnToCenter, solidcraft_space_mouse::Kind::Trackball] {
-                let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            for kind in [orbe_space_mouse::Kind::ReturnToCenter, orbe_space_mouse::Kind::Trackball] {
+                let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
                 app.space_mouse.device = Some("hid 046d:c62b".into());
                 crate::space_mouse_calibration::start(&mut app);
                 app.space_mouse.calibrating.as_mut().unwrap().1.choose(kind);
@@ -6003,9 +6003,9 @@ mod tests {
     #[test]
     fn preferred_units_update_only_a_blank_unsaved_design() {
         for design in ["new", "saved", "content"] {
-            let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+            let mut app = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
             match design {
-                "saved" => app.session.path = Some("empty.solidcraft".into()),
+                "saved" => app.session.path = Some("empty.orbe".into()),
                 "content" => {
                     app.session.execute("sketch.create", &serde_json::json!({"plane": "XY"})).unwrap();
                     app.session.mark_saved();
@@ -6047,7 +6047,7 @@ mod tests {
         );
         assert!(waiting_for_a_record(Some(DriversPresent { smed: false, spacenavd: true, direct: true, denied: false })));
         // The texts differ, and the first one is the Calibrate hint.
-        assert_ne!(solidcraft_ui_text::tr("ui.3d_mouse_none"), solidcraft_ui_text::tr("ui.3d_mouse_calibrate_wait"));
+        assert_ne!(orbe_ui_text::tr("ui.3d_mouse_none"), orbe_ui_text::tr("ui.3d_mouse_calibrate_wait"));
         // A confirmed device is neither (the status names it).
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
@@ -6068,7 +6068,7 @@ mod tests {
         h.app.space_mouse.device = None;
         crate::prefs::open_at(&mut h.app, crate::prefs::PAGE_MOUSE3D);
         h.frames(5);
-        assert!(solidcraft_ui_text::tr("ui.3d_mouse_calibrate_wait").starts_with("Move the 3D mouse"));
+        assert!(orbe_ui_text::tr("ui.3d_mouse_calibrate_wait").starts_with("Move the 3D mouse"));
         crate::space_mouse_calibration::start(&mut h.app);
         h.frames(3);
         assert!(h.app.space_mouse.calibrating.is_none() && h.app.prefs_window.shell.open);
@@ -6147,8 +6147,8 @@ mod tests {
         assert_eq!(axis_meter(None, raw, source, 2), (175.0 / full, [0.0; 2]), "Zoom now shows Rotation X");
         assert_eq!(axis_meter(None, raw, source, 3).0, 0.0, "and the row that gave Rotation X up shows what it took in exchange");
         let axes =
-            std::array::from_fn(|source| solidcraft_space_mouse::AxisCalibration { source, reversed: false, rest: 0, dead_zone: 0, full: [350; 2] });
-        let calibration = solidcraft_space_mouse::Calibration { dead_zone_share: 0.2, kind: solidcraft_space_mouse::Kind::ReturnToCenter, axes };
+            std::array::from_fn(|source| orbe_space_mouse::AxisCalibration { source, reversed: false, rest: 0, dead_zone: 0, full: [350; 2] });
+        let calibration = orbe_space_mouse::Calibration { dead_zone_share: 0.2, kind: orbe_space_mouse::Kind::ReturnToCenter, axes };
         assert_eq!(axis_meter(Some(&calibration), raw, source, 2), (0.5, [0.2; 2]), "calibrated: share of travel, with the dead zone");
     }
 
@@ -6158,8 +6158,8 @@ mod tests {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         let axes =
-            std::array::from_fn(|source| solidcraft_space_mouse::AxisCalibration { source, reversed: false, rest: 0, dead_zone: 0, full: [350; 2] });
-        let calibration = solidcraft_space_mouse::Calibration { dead_zone_share: 0.2, kind: solidcraft_space_mouse::Kind::ReturnToCenter, axes };
+            std::array::from_fn(|source| orbe_space_mouse::AxisCalibration { source, reversed: false, rest: 0, dead_zone: 0, full: [350; 2] });
+        let calibration = orbe_space_mouse::Calibration { dead_zone_share: 0.2, kind: orbe_space_mouse::Kind::ReturnToCenter, axes };
         let p = &mut h.app.preferences;
         p.space_mouse_calibrations.insert("hid 046d:c62b".into(), calibration);
         p.space_mouse_buttons.insert("hid 046d:c62b".into(), [(1, crate::space_mouse::ButtonJob::Settings)].into());
@@ -6243,7 +6243,7 @@ mod tests {
             assert!(!old.zoom_stop_at_model && !old.space_mouse_model_pivot, "older saved preferences keep legacy navigation");
             assert_eq!(old.zoom_to_cursor, to_cursor);
         }
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         assert!(!app.preferences.zoom_stop_at_model && !app.preferences.space_mouse_model_pivot);
         let enabled = json!({"open": "Navigation", "zoom_stop_at_model": true, "space_mouse_model_pivot": true});
         control(&mut app, &enabled).unwrap();
@@ -6253,7 +6253,7 @@ mod tests {
         assert_eq!(reply["zoom_stop_at_model"], true);
         assert_eq!(reply["space_mouse_model_pivot"], true);
         control(&mut app, &json!({"button": "apply"})).unwrap();
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert!(other.preferences.zoom_stop_at_model && other.preferences.space_mouse_model_pivot);
         assert!(other.preferences.zoom_to_cursor, "enabling model navigation leaves wheel zoom alone");
@@ -6274,8 +6274,8 @@ mod tests {
         h.app.home.open = false;
         h.app.space_mouse.device = device.map(str::to_owned);
         let axes =
-            std::array::from_fn(|source| solidcraft_space_mouse::AxisCalibration { source, reversed: false, rest: 0, dead_zone: 0, full: [350; 2] });
-        let calibration = solidcraft_space_mouse::Calibration { dead_zone_share: 0.2, kind: solidcraft_space_mouse::Kind::ReturnToCenter, axes };
+            std::array::from_fn(|source| orbe_space_mouse::AxisCalibration { source, reversed: false, rest: 0, dead_zone: 0, full: [350; 2] });
+        let calibration = orbe_space_mouse::Calibration { dead_zone_share: 0.2, kind: orbe_space_mouse::Kind::ReturnToCenter, axes };
         let p = &mut h.app.preferences;
         p.space_mouse_calibrations.insert("hid 046d:c62b".into(), calibration);
         p.space_mouse_driver = SpaceMouseDriver::Direct;
@@ -6316,9 +6316,9 @@ mod tests {
 
     #[test]
     fn mouse3d_device_card_uses_content_height_and_paints_status_and_actions_at_its_top() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = orbe_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             let t = Tokens::get();
             for width in [280.0, 646.0] {
                 for (drivers, status_id) in [
@@ -6335,7 +6335,7 @@ mod tests {
                     let mut heights = Vec::new();
                     for viewport_height in [900.0, 1800.0] {
                         let ctx = crate::fonts::test_context();
-                        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+                        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
                         app.preferences.language = "en".into();
                         app.space_mouse.drivers = drivers;
                         let before = app.preferences.clone();
@@ -6384,7 +6384,7 @@ mod tests {
                 }
             }
         }
-        solidcraft_theme::set_dark(previous);
+        orbe_theme::set_dark(previous);
     }
 
     #[test]
@@ -6408,10 +6408,10 @@ mod tests {
     #[test]
     fn the_restore_question_is_short_and_says_what_stays() {
         crate::i18n::install();
-        let english = solidcraft_ui_text::tr("ui.3d_mouse_restore_ask");
+        let english = orbe_ui_text::tr("ui.3d_mouse_restore_ask");
         assert_eq!(english, "Set the 3D mouse settings back to their defaults? Your calibration and button mapping stay.");
         for catalog in crate::i18n::LOCALES {
-            let text = solidcraft_ui_text::Locale::for_language(catalog.id).text("ui.3d_mouse_restore_ask");
+            let text = orbe_ui_text::Locale::for_language(catalog.id).text("ui.3d_mouse_restore_ask");
             assert!(text.chars().count() > 20 && text.chars().count() < 140 && text != "ui.3d_mouse_restore_ask", "{}", catalog.id);
         }
     }
@@ -6538,10 +6538,10 @@ mod tests {
     fn preferences_says_when_the_daemon_is_read_instead_of_the_device_asked_for() {
         crate::i18n::install();
         use SpaceMouseDriver::{Automatic, Direct, Spacenavd};
-        let note = solidcraft_ui_text::tr("ui.3d_mouse_driver_fallback").to_string();
+        let note = orbe_ui_text::tr("ui.3d_mouse_driver_fallback").to_string();
         assert!(note.contains("spacenavd") && note.contains("could not be opened"));
         for catalog in crate::i18n::LOCALES {
-            let text = solidcraft_ui_text::Locale::for_language(catalog.id).text("ui.3d_mouse_driver_fallback");
+            let text = orbe_ui_text::Locale::for_language(catalog.id).text("ui.3d_mouse_driver_fallback");
             assert!(text.chars().count() > 20 && text != "ui.3d_mouse_driver_fallback", "{}", catalog.id);
         }
         // (driver, device being read, device present) and whether the note shows.
@@ -6822,7 +6822,7 @@ mod tests {
             h.app.home.open = false;
             h.app.preferences.language = catalog.id.to_string();
             h.app.space_mouse.device = Some("hid 046d:c62b".into());
-            let axes = std::array::from_fn(|source| solidcraft_space_mouse::AxisCalibration {
+            let axes = std::array::from_fn(|source| orbe_space_mouse::AxisCalibration {
                 source,
                 reversed: false,
                 rest: 0,
@@ -6831,7 +6831,7 @@ mod tests {
             });
             h.app.preferences.space_mouse_calibrations.insert(
                 "hid 046d:c62b".into(),
-                solidcraft_space_mouse::Calibration { dead_zone_share: 0.0, kind: solidcraft_space_mouse::Kind::ReturnToCenter, axes },
+                orbe_space_mouse::Calibration { dead_zone_share: 0.0, kind: orbe_space_mouse::Kind::ReturnToCenter, axes },
             );
             h.app.preferences.space_mouse_buttons.insert("hid 046d:c62b".into(), [(1, crate::space_mouse::ButtonJob::Settings)].into());
             // The axis assignment is changed, so its reset button is enabled and drawn.
@@ -6843,7 +6843,7 @@ mod tests {
             // The restore question is up, so its whole text can be checked too.
             h.app.space_mouse.restore_pending = true;
             // The frame's language is only set while it runs, so the texts come from the catalog itself.
-            let text = |key: &str| solidcraft_ui_text::Locale::for_language(catalog.id).text(key).to_string();
+            let text = |key: &str| orbe_ui_text::Locale::for_language(catalog.id).text(key).to_string();
             h.frames(30);
             let body = crate::scenario::rect_of("prefs:page_body").expect("the page body");
             // The question: all of it is laid out (its box is as tall as its wrapped text needs) and the
@@ -6851,7 +6851,7 @@ mod tests {
             let question = text("ui.3d_mouse_restore_ask");
             match crate::scenario::rect_of("dialog:hint:space_mouse_restore_ask") {
                 Some(note) => {
-                    let t = solidcraft_theme::Tokens::get();
+                    let t = orbe_theme::Tokens::get();
                     let needed = h.ctx.fonts_mut(|fonts| {
                         fonts.layout(question.clone(), egui::FontId::proportional(t.font_small), egui::Color32::WHITE, note.width()).size().y
                     });
@@ -6895,12 +6895,12 @@ mod tests {
     fn the_offers_buttons_fit_the_narrowest_card_in_every_language() {
         let ctx = crate::fonts::test_context();
         ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
-        let font = egui::FontId::proportional(solidcraft_theme::Tokens::get().font_label);
+        let font = egui::FontId::proportional(orbe_theme::Tokens::get().font_label);
         let mut wide = Vec::new();
         for catalog in crate::i18n::LOCALES {
             use crate::space_mouse_offer::Action;
             for key in [Action::Swap, Action::Calibrate, Action::Never, Action::Close].map(|action| action.label()) {
-                let label = solidcraft_ui_text::Locale::for_language(catalog.id).text(key).to_string();
+                let label = orbe_ui_text::Locale::for_language(catalog.id).text(key).to_string();
                 let width = ctx.fonts_mut(|fonts| fonts.layout_no_wrap(label.clone(), font.clone(), egui::Color32::WHITE).size().x);
                 if width > 250.0 {
                     wide.push(format!("{} {key} \"{label}\" is {width:.0} px", catalog.id));
@@ -6925,7 +6925,7 @@ mod tests {
             let mut source = SAME_AXES;
             reassign(&mut source, 2, 1);
             let said = stories("en", mapping, source);
-            let say = |row: usize| solidcraft_ui_text::Locale::for_language("en").format(row_label(mapping, row), &[("n", &(row + 1).to_string())]);
+            let say = |row: usize| orbe_ui_text::Locale::for_language("en").format(row_label(mapping, row), &[("n", &(row + 1).to_string())]);
             // Motion 1 is read by row 2 now, motion 2 by row 1; the others by their own rows.
             assert_eq!(said[1], say(2), "{mapping:?}");
             assert_eq!(said[2], say(1), "{mapping:?}");
@@ -6964,7 +6964,7 @@ mod tests {
         assert_ne!(motion_story(mapping, source, 1), motion_story(mapping, SAME_AXES, 1));
         // Not one motion per row: a motion nobody reads has no story.
         assert_eq!(motion_story(mapping, [0, 0, 0, 0, 0, 0], 3), None);
-        assert!(solidcraft_ui_text::tr("ui.3d_mouse_circles_help").contains("test model"));
+        assert!(orbe_ui_text::tr("ui.3d_mouse_circles_help").contains("test model"));
     }
 
     /// The "wiggle it" hint is a visible line as well as a tooltip, only while a reader is reachable and
@@ -6972,8 +6972,8 @@ mod tests {
     #[test]
     fn a_visible_line_says_what_the_3d_mouse_waits_for() {
         crate::i18n::install();
-        assert_eq!(solidcraft_ui_text::tr("ui.3d_mouse_waiting"), "Waiting for Movement");
-        assert_eq!(solidcraft_ui_text::tr("ui.3d_mouse_reset_view"), "Reset view");
+        assert_eq!(orbe_ui_text::tr("ui.3d_mouse_waiting"), "Waiting for Movement");
+        assert_eq!(orbe_ui_text::tr("ui.3d_mouse_reset_view"), "Reset view");
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.space_mouse.device = None;
@@ -6983,7 +6983,7 @@ mod tests {
         h.frames(5);
         assert!(crate::scenario::rect_of("dialog:section:Device").is_some(), "the section is drawn with the kit's header");
         assert!(crate::scenario::rect_of("dialog:section:Device:count").is_none());
-        assert!(h.widget(solidcraft_ui_text::tr("ui.3d_mouse_calibrate_wait")).is_some());
+        assert!(h.widget(orbe_ui_text::tr("ui.3d_mouse_calibrate_wait")).is_some());
     }
 
     /// The boat's Reset view puts the boat back and nothing else: calibration, sensitivity, axis
@@ -7005,7 +7005,7 @@ mod tests {
         );
         assert_eq!(h.app.cam, before.0, "the document's camera");
         assert_eq!(h.app.preferences, before.1, "every setting, calibration included");
-        assert_eq!(solidcraft_ui_text::tr("ui.3d_mouse_reset_view"), "Reset view");
+        assert_eq!(orbe_ui_text::tr("ui.3d_mouse_reset_view"), "Reset view");
     }
 
     /// The "wiggle it" hint exists in every catalog and is a visible line while no device is confirmed,
@@ -7013,15 +7013,15 @@ mod tests {
     #[test]
     fn the_wiggle_hint_has_text_and_shows_until_a_device_is_confirmed() {
         crate::i18n::install();
-        assert_eq!(solidcraft_ui_text::tr("ui.3d_mouse_wiggle"), "If you have one plugged in, wiggle it.");
+        assert_eq!(orbe_ui_text::tr("ui.3d_mouse_wiggle"), "If you have one plugged in, wiggle it.");
         for catalog in crate::i18n::LOCALES {
-            let text = solidcraft_ui_text::Locale::for_language(catalog.id).text("ui.3d_mouse_wiggle");
+            let text = orbe_ui_text::Locale::for_language(catalog.id).text("ui.3d_mouse_wiggle");
             assert!(!text.is_empty() && text != "ui.3d_mouse_wiggle", "{}", catalog.id);
         }
         let mut h = changed_3d_mouse_settings(None);
         h.app.space_mouse.drivers = Some(crate::space_mouse::DriversPresent { smed: false, spacenavd: true, direct: false, denied: false });
         h.frames(10);
-        assert!(h.widget(solidcraft_ui_text::tr("ui.3d_mouse_calibrate_wait")).is_some(), "the reader waits for a real record");
+        assert!(h.widget(orbe_ui_text::tr("ui.3d_mouse_calibrate_wait")).is_some(), "the reader waits for a real record");
         h.app.space_mouse.device = Some("spacenavd".into());
         h.frames(10);
         assert!(crate::scenario::rect_of("prefs:space_mouse_status").is_none(), "confirmed: the real device replaces the waiting status");
@@ -7034,11 +7034,11 @@ mod tests {
         crate::i18n::install();
         for catalog in crate::i18n::LOCALES {
             for key in ["ui.3d_mouse_denied", "ui.3d_mouse_denied_short"] {
-                let text = solidcraft_ui_text::Locale::for_language(catalog.id).text(key);
+                let text = orbe_ui_text::Locale::for_language(catalog.id).text(key);
                 assert!(text.chars().count() > 5 && text != key, "{} {key}", catalog.id);
             }
         }
-        assert!(solidcraft_ui_text::tr("ui.3d_mouse_denied").contains("udev"));
+        assert!(orbe_ui_text::tr("ui.3d_mouse_denied").contains("udev"));
         let cases = [
             // (spacenavd there, device found, denied) and whether the denied line shows.
             (false, true, true, true),
@@ -7050,10 +7050,10 @@ mod tests {
             let mut h = changed_3d_mouse_settings(None);
             h.app.space_mouse.drivers = Some(crate::space_mouse::DriversPresent { smed: false, spacenavd, direct, denied });
             h.frames(10);
-            let said = h.widget(solidcraft_ui_text::tr("ui.3d_mouse_denied_short")).is_some();
+            let said = h.widget(orbe_ui_text::tr("ui.3d_mouse_denied_short")).is_some();
             assert_eq!(said, shown, "spacenavd {spacenavd}, found {direct}, denied {denied}");
             let wiggle = h
-                .widget(solidcraft_ui_text::tr(if super::waiting_for_a_record(h.app.space_mouse.drivers) {
+                .widget(orbe_ui_text::tr(if super::waiting_for_a_record(h.app.space_mouse.drivers) {
                     "ui.3d_mouse_calibrate_wait"
                 } else {
                     "ui.3d_mouse_none"
@@ -7090,7 +7090,7 @@ mod tests {
     #[test]
     fn the_calibration_choose_screen_fits_at_every_width() {
         for width in [300.0_f32, 360.0, 520.0, 900.0] {
-            let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             app.space_mouse.device = Some("hid 046d:c62b".into());
             crate::space_mouse_calibration::start(&mut app);
             let ctx = crate::fonts::test_context();
@@ -7123,7 +7123,7 @@ mod tests {
         for width in [360.0_f32, 520.0, 900.0] {
             let mut heights = Vec::new();
             for values in sets {
-                let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+                let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
                 app.space_mouse.device = Some("hid 046d:c62b".into());
                 app.space_mouse.raw = values.into();
                 crate::space_mouse_calibration::start(&mut app);
@@ -7164,20 +7164,20 @@ mod tests {
     fn the_calibration_window_keeps_its_size_while_the_cap_moves() {
         let mut windows = Vec::new();
         for values in [[0_i16; 6], [-1; 6], [350; 6], [-350; 6], [i16::MAX; 6], [i16::MIN; 6], [159, -5, 0, 32, -17, 5]] {
-            let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             app.space_mouse.device = Some("hid 046d:c62b".into());
             crate::space_mouse_calibration::start(&mut app);
             {
                 let wizard = &mut app.space_mouse.calibrating.as_mut().unwrap().1;
-                wizard.choose(solidcraft_space_mouse::Kind::ReturnToCenter);
-                let hold = |wizard: &mut solidcraft_space_mouse::Wizard, reading: [i16; 6], seconds: f64| {
+                wizard.choose(orbe_space_mouse::Kind::ReturnToCenter);
+                let hold = |wizard: &mut orbe_space_mouse::Wizard, reading: [i16; 6], seconds: f64| {
                     for _ in 0..(seconds / 0.02).round() as usize {
                         wizard.feed(reading, 0.02);
                     }
                 };
                 hold(wizard, [0; 6], 1.6);
                 hold(wizard, [0; 6], 2.6);
-                for step in solidcraft_space_mouse::STEPS {
+                for step in orbe_space_mouse::STEPS {
                     let mut raw = [0_i16; 6];
                     raw[step.axis] = if step.positive { 300 } else { -300 };
                     hold(wizard, raw, 0.5);
@@ -7222,7 +7222,7 @@ mod tests {
     /// with the old `usize::MAX` (64-bit native) still reads as having no source on 64 bits.
     #[test]
     fn a_saved_calibration_with_no_source_reads_the_same_on_every_width() {
-        use solidcraft_space_mouse::{Calibration, NO_SOURCE};
+        use orbe_space_mouse::{Calibration, NO_SOURCE};
         let axis = |source: &str, full: u32| format!(r#"{{"source":{source},"reversed":false,"rest":0,"dead_zone":3,"full":[{full},{full}]}}"#);
         let json = |absent: &str| {
             let axes = [axis("0", 300), axis("1", 300), axis("2", 300), axis(absent, 1), axis(absent, 1), axis("3", 300)].join(",");
@@ -7645,19 +7645,19 @@ mod tests {
         assert_eq!(page_index("Shortcuts"), Some(PAGE_SHORTCUTS));
         let mut app = SolveApp::new(Default::default(), Default::default());
         app.ui.agent_cursor.show = false;
-        app.ui.pick_mode = solidcraft_engine::PickMode::Bodies;
+        app.ui.pick_mode = orbe_engine::PickMode::Bodies;
         app.session.auto_project = false;
         app.session.project_construction = true;
         defaults(&mut app, PAGE_GENERAL);
         assert!(!app.ui.agent_cursor.show);
-        assert_eq!(app.ui.pick_mode, solidcraft_engine::PickMode::Bodies);
+        assert_eq!(app.ui.pick_mode, orbe_engine::PickMode::Bodies);
         assert!(!app.session.auto_project);
         assert!(app.session.project_construction);
         defaults(&mut app, PAGE_ASSISTANT);
         let expected = SolveApp::new(Default::default(), Default::default()).ui.agent_cursor.show;
         assert_eq!(app.ui.agent_cursor.show, expected);
         defaults(&mut app, PAGE_SKETCH);
-        assert_eq!(app.ui.pick_mode, solidcraft_engine::PickMode::Faces);
+        assert_eq!(app.ui.pick_mode, orbe_engine::PickMode::Faces);
         assert!(app.session.auto_project);
         assert!(!app.session.project_construction, "off by default (#13142)");
     }
@@ -7686,7 +7686,7 @@ mod tests {
         );
         assert_eq!(WINDOW_PAGES.len(), PAGES.len());
         let groups: Vec<_> =
-            WINDOW_PAGES.iter().map(host_page).enumerate().filter_map(|(i, p)| p.group.map(|g| (i, solidcraft_ui_text::tr(g)))).collect();
+            WINDOW_PAGES.iter().map(host_page).enumerate().filter_map(|(i, p)| p.group.map(|g| (i, orbe_ui_text::tr(g)))).collect();
         assert_eq!(groups, [(PAGE_APPEARANCE, "Look"), (PAGE_DESIGN, "Work"), (PAGE_NAVIGATION, "Input"), (PAGE_ASSISTANT, "Extend")]);
         let mut fields = std::collections::BTreeSet::new();
         for (field, page) in FIELD_PAGES {
@@ -7696,7 +7696,7 @@ mod tests {
         let saved = serde_json::to_value(Prefs::default()).unwrap();
         assert_eq!(fields.len(), saved.as_object().unwrap().len(), "every stored field has exactly one metadata entry");
         for (i, name) in PAGES.iter().enumerate() {
-            assert_eq!(solidcraft_ui_text::tr(host_page(&WINDOW_PAGES[i]).label), *name);
+            assert_eq!(orbe_ui_text::tr(host_page(&WINDOW_PAGES[i]).label), *name);
             assert_eq!(host_page(&WINDOW_PAGES[i]).handle, format!("prefs:page:{name}"));
         }
     }
@@ -7798,7 +7798,7 @@ mod tests {
             app.ui.ground_shadow = false;
             app.ui.perspective = true;
             app.session.auto_project = false;
-            app.ui.pick_mode = solidcraft_engine::PickMode::Bodies;
+            app.ui.pick_mode = orbe_engine::PickMode::Bodies;
             app.ui.agent_cursor.show = true;
             app.keymap.custom.insert("solid.extrude".into(), vec!["X".into()]);
             defaults(&mut app, page);
@@ -7813,13 +7813,13 @@ mod tests {
             assert_eq!(app.ui.ground_shadow, page == PAGE_GRAPHICS);
             assert_eq!(app.ui.perspective, page != PAGE_GRAPHICS);
             assert_eq!(app.session.auto_project, page == PAGE_SKETCH);
-            assert_eq!(app.ui.pick_mode == solidcraft_engine::PickMode::Bodies, page != PAGE_SKETCH);
+            assert_eq!(app.ui.pick_mode == orbe_engine::PickMode::Bodies, page != PAGE_SKETCH);
             assert_eq!(app.ui.agent_cursor.show, page != PAGE_ASSISTANT);
             assert_eq!(app.keymap.custom.is_empty(), page == PAGE_SHORTCUTS);
             // Select bodies is the page's one pick setting: any other mode stays, as component picking did.
-            app.ui.pick_mode = solidcraft_engine::PickMode::Parts;
+            app.ui.pick_mode = orbe_engine::PickMode::Parts;
             defaults(&mut app, page);
-            assert_eq!(app.ui.pick_mode, solidcraft_engine::PickMode::Parts, "page {page}");
+            assert_eq!(app.ui.pick_mode, orbe_engine::PickMode::Parts, "page {page}");
         }
     }
 
@@ -7881,7 +7881,7 @@ mod tests {
     #[test]
     fn hole_presets_survive_application_preferences_roundtrip_and_page_resets() {
         use serde_json::json;
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         let mut row = hole_preset_row("Fixture");
         row["thread_options"] = json!({"full_length":false,"depth":"4 mm"});
         super::set(&mut app, &json!({"hole_presets":[row]})).unwrap();
@@ -7892,7 +7892,7 @@ mod tests {
         }
         assert_eq!(serde_json::to_value(&app.preferences.hole_presets).unwrap(), expected);
         let saved = app.prefs();
-        let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&saved);
         assert_eq!(serde_json::to_value(&other.preferences.hole_presets).unwrap(), expected);
         assert!(other.session.doc.features.is_empty());
@@ -7938,7 +7938,7 @@ mod tests {
     #[test]
     fn personal_sheet_rules_survive_application_preferences_roundtrip_and_page_resets() {
         use serde_json::json;
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         super::set(&mut app, &json!({"personal_sheet_rules":[personal_sheet_rule_row("CRS 1.6")]})).unwrap();
         let expected = serde_json::to_value(&app.preferences.personal_sheet_rules).unwrap();
         assert_eq!(expected[0]["angle_display"], "included");
@@ -7947,7 +7947,7 @@ mod tests {
         }
         assert_eq!(serde_json::to_value(&app.preferences.personal_sheet_rules).unwrap(), expected);
         let saved = app.prefs();
-        let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&saved);
         assert_eq!(serde_json::to_value(&other.preferences.personal_sheet_rules).unwrap(), expected);
         assert!(other.session.doc.sheet.rules.is_empty(), "a personal rule is not a rule of the design");
@@ -7958,15 +7958,15 @@ mod tests {
     #[test]
     fn ui_font_is_checked_saved_and_restored() {
         use serde_json::json;
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         assert_eq!(app.preferences.ui_font, "");
-        let family = solidcraft_engine::sketch::DEFAULT_FONT_FAMILY;
+        let family = orbe_engine::sketch::DEFAULT_FONT_FAMILY;
         let out = super::set(&mut app, &json!({ "ui_font": family })).unwrap();
         assert_eq!(out["ui_font"], family);
         let e = super::set(&mut app, &json!({"ui_font": "No Such Font 1290"})).unwrap_err();
         assert!(e.contains("ui_font"), "{e}");
         assert_eq!(app.preferences.ui_font, family, "a refused font leaves the choice as it was");
-        let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&app.prefs());
         assert_eq!(other.preferences.ui_font, family);
         super::defaults(&mut app, super::PAGE_APPEARANCE);
@@ -7978,7 +7978,7 @@ mod tests {
     /// shortcut the other tab doesn't have included, so both tabs then save the same settings.
     #[test]
     fn settings_loaded_over_changed_ones_replace_them_all() {
-        let new_app = || crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let new_app = || crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         let mut writer = new_app();
         writer.sbox.toggle_pin("sketch.line");
         writer.ui.dark = !writer.ui.dark;
@@ -7988,7 +7988,7 @@ mod tests {
         reader.keymap.custom.insert("view.home".into(), vec!["H".into()]);
         reader.toolbar_custom.panels.insert(format!("{}/SOLID/CREATE", crate::toolbar_custom::WORKSPACE), vec!["feature.extrude".into()]);
         reader.tree.collapsed.insert("Bodies".into());
-        reader.home.recent.push("part.solidcraft".into());
+        reader.home.recent.push("part.orbe".into());
         reader.preferences.ui_scale = 1.5;
         reader.load_prefs(&writer.prefs());
         assert_eq!(reader.sbox.pinned, ["sketch.line"], "the other tab's pins, not this tab's");
@@ -8116,7 +8116,7 @@ mod tests {
             })),
             ..Default::default()
         };
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), services);
+        let mut app = SolveApp::new(orbe_engine::Session::default(), services);
         app.preferences.theme = "system".into();
         app.ui.dark = true;
         let ctx = egui::Context::default();
@@ -8159,7 +8159,7 @@ mod tests {
     /// base and Cancel takes an import back.
     #[test]
     fn system_theme_export_uses_os_slot_without_selecting_it() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.preferences.theme = "light".into();
         app.ui.dark = false;
         assert_eq!(theme_file(&app, "system", true)["base"], "dark");
@@ -8222,7 +8222,7 @@ mod tests {
     #[test]
     fn the_3d_view_takes_the_light_or_dark_themes_colours() {
         use serde_json::json;
-        use solidcraft_theme::{ColorVision, Tokens};
+        use orbe_theme::{ColorVision, Tokens};
         let mut h = crate::scenario::Harness::new();
         for (theme, view, dark, view_dark) in
             [("light", "theme", false, false), ("dark", "light", true, false), ("dark", "dark", true, true), ("light", "dark", false, true)]
@@ -8235,7 +8235,7 @@ mod tests {
             assert_eq!(t.viewport_top, Tokens::themed(view_dark, ColorVision::Off).viewport_top, "{theme}, {view}: the view");
         }
 
-        let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&h.app.prefs());
         assert_eq!((other.preferences.theme.as_str(), other.ui.dark, other.viewport_dark()), ("light", false, true));
 
@@ -8269,7 +8269,7 @@ mod tests {
     #[test]
     fn the_3d_view_takes_a_background_colour_of_its_own() {
         use serde_json::json;
-        use solidcraft_theme::{ColorVision, Tokens};
+        use orbe_theme::{ColorVision, Tokens};
         let mut h = crate::scenario::Harness::new();
         assert_eq!(h.app.preferences.viewport_background, None);
         for (theme, view_dark) in [("light", false), ("dark", true)] {
@@ -8279,12 +8279,12 @@ mod tests {
             let (t, white) = (Tokens::get(), egui::Color32::WHITE);
             assert_eq!((t.viewport_top, t.viewport_bottom, Tokens::view().viewport_top), (white, white, white), "{theme}");
             assert_eq!(t.panel, Tokens::themed(view_dark, ColorVision::Off).panel, "{theme}: the window");
-            let scene = crate::control::view_scene(&h.app, solidcraft_engine::view::Guides::default()).unwrap();
-            let white = solidcraft_viewport::Rgb(255, 255, 255);
+            let scene = crate::control::view_scene(&h.app, orbe_engine::view::Guides::default()).unwrap();
+            let white = orbe_viewport::Rgb(255, 255, 255);
             assert_eq!(scene.background, Some((white, white)), "{theme}: a picture of the view");
         }
 
-        let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&h.app.prefs());
         assert_eq!(other.preferences.viewport_background, Some([255, 255, 255]));
 
@@ -8307,8 +8307,8 @@ mod tests {
     fn the_3d_view_takes_a_gradient_of_its_own() {
         use egui::Color32;
         use serde_json::json;
-        use solidcraft_theme::Tokens;
-        use solidcraft_viewport::Rgb;
+        use orbe_theme::Tokens;
+        use orbe_viewport::Rgb;
         let mut h = crate::scenario::Harness::new();
         assert_eq!(h.app.preferences.viewport_background_bottom, None);
         let (top, bottom) = ([250, 200, 120], [20, 40, 90]);
@@ -8319,13 +8319,13 @@ mod tests {
             let (t, want) = (Tokens::get(), (Color32::from_rgb(250, 200, 120), Color32::from_rgb(20, 40, 90)));
             assert_eq!((t.viewport_top, t.viewport_bottom), want, "{theme}");
             assert_eq!((Tokens::view().viewport_top, Tokens::view().viewport_bottom), want, "{theme}: the view's side");
-            let scene = crate::control::view_scene(&h.app, solidcraft_engine::view::Guides::default()).unwrap();
+            let scene = crate::control::view_scene(&h.app, orbe_engine::view::Guides::default()).unwrap();
             assert_eq!(scene.background, Some((Rgb(250, 200, 120), Rgb(20, 40, 90))), "{theme}: a picture of the view");
         }
 
-        let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&h.app.prefs());
-        assert_eq!(other.preferences.viewport_background_colours(), Some(solidcraft_theme::ViewBackground { top, middle: None, bottom }));
+        assert_eq!(other.preferences.viewport_background_colours(), Some(orbe_theme::ViewBackground { top, middle: None, bottom }));
 
         h.call("ui.prefs", json!({"viewport_background": null}));
         h.frames(2);
@@ -8345,8 +8345,8 @@ mod tests {
     fn the_3d_view_gradient_takes_a_middle_colour() {
         use egui::Color32;
         use serde_json::json;
-        use solidcraft_theme::{Tokens, ViewBackground};
-        use solidcraft_viewport::Rgb;
+        use orbe_theme::{Tokens, ViewBackground};
+        use orbe_viewport::Rgb;
         let mut h = crate::scenario::Harness::new();
         assert_eq!(h.app.preferences.viewport_background_middle, None);
         let (top, middle, bottom) = ([250, 200, 120], [90, 160, 60], [20, 40, 90]);
@@ -8355,14 +8355,14 @@ mod tests {
         h.frames(2);
         let colour = Color32::from_rgb(90, 160, 60);
         assert_eq!((Tokens::get().viewport_middle, Tokens::view().viewport_middle), (Some(colour), Some(colour)));
-        let scene = crate::control::view_scene(&h.app, solidcraft_engine::view::Guides::default()).unwrap();
+        let scene = crate::control::view_scene(&h.app, orbe_engine::view::Guides::default()).unwrap();
         assert_eq!(scene.background_middle, Some(Rgb(90, 160, 60)), "a picture of the view");
 
         // The view: two bands, the middle colour across the middle.
         let ctx = egui::Context::default();
         let t = Tokens::get();
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            solidcraft_viewport_egui::paint_background(ui.painter(), ui.max_rect(), t.viewport_top, t.viewport_middle, t.viewport_bottom)
+            orbe_viewport_egui::paint_background(ui.painter(), ui.max_rect(), t.viewport_top, t.viewport_middle, t.viewport_bottom)
         });
         out.textures_delta.clear();
         let mesh = out
@@ -8380,7 +8380,7 @@ mod tests {
         }
         assert_eq!(mesh.vertices.iter().filter(|v| v.color == colour).count(), 2);
 
-        let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&h.app.prefs());
         assert_eq!(other.preferences.viewport_background_colours(), Some(ViewBackground { top, middle: Some(middle), bottom }));
 
@@ -8393,7 +8393,7 @@ mod tests {
         h.call("ui.prefs", json!({"viewport_background_bottom": bottom, "viewport_background_middle": null}));
         h.frames(2);
         assert_eq!(Tokens::get().viewport_middle, None);
-        assert_eq!(crate::control::view_scene(&h.app, solidcraft_engine::view::Guides::default()).unwrap().background_middle, None);
+        assert_eq!(crate::control::view_scene(&h.app, orbe_engine::view::Guides::default()).unwrap().background_middle, None);
 
         for bad in [json!([256, 0, 0]), json!("green"), json!([1, 2])] {
             assert!(h.call("ui.prefs", json!({"viewport_background_middle": bad}))["error"].is_string(), "{bad}");
@@ -8461,7 +8461,7 @@ mod tests {
         use serde_json::json;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
-        let theme = |name: &str| format!(r##"{{"format":"solidcraft-theme/1","name":"{name}","base":"dark","colors":{{"panel":"#102030"}}}}"##);
+        let theme = |name: &str| format!(r##"{{"format":"orbe-theme/1","name":"{name}","base":"dark","colors":{{"panel":"#102030"}}}}"##);
         let has = |h: &crate::scenario::Harness, id: &str| h.app.preferences.custom_themes.iter().any(|t| t.id == id);
 
         // Another page: a theme's text is left to the usual paste.
@@ -8483,13 +8483,13 @@ mod tests {
         assert_eq!(h.app.preferences.theme, "pasted");
 
         // An invalid theme says why, and imports nothing.
-        h.frame_with(vec![egui::Event::Paste(r#"{"format":"solidcraft-theme/1","name":"Bad","base":"sideways"}"#.into())]);
+        h.frame_with(vec![egui::Event::Paste(r#"{"format":"orbe-theme/1","name":"Bad","base":"sideways"}"#.into())]);
         assert!(!has(&h, "bad"));
 
         // A file dropped on the Import tile is a theme to import, not a design to open.
         h.frames(2);
         let tile = h.app.prefs_window.import_tile.expect("the Import tile is drawn on the Interface page");
-        let dir = std::env::temp_dir().join(format!("solidcraft-theme-drop-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-theme-drop-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("dropped.json");
         std::fs::write(&file, theme("Dropped")).unwrap();
@@ -8524,39 +8524,39 @@ mod tests {
         }
         let _reset = Reset;
         let pink = egui::Color32::from_rgb(0xec, 0x48, 0x99);
-        let theme = |name: &str, accepts: bool| json!({"format":"solidcraft-theme/1","name":name,"base":"dark","colors":{"accent":"#336699"},"accepts_accent":accepts});
+        let theme = |name: &str, accepts: bool| json!({"format":"orbe-theme/1","name":name,"base":"dark","colors":{"accent":"#336699"},"accepts_accent":accepts});
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         let out = control(&mut h.app, &json!({"theme_import":theme("Closed",false),"accent":"#ec4899","open":"Interface"}));
         assert!(out.is_ok(), "{out:?}");
         h.frames(3);
         let own = egui::Color32::from_rgb(0x33, 0x66, 0x99);
-        assert_eq!(solidcraft_theme::Tokens::get().accent, own, "a theme that does not accept an accent is unchanged");
+        assert_eq!(orbe_theme::Tokens::get().accent, own, "a theme that does not accept an accent is unchanged");
         assert!(crate::scenario::rect_of("prefs:accent:theme").is_some(), "and shows its Accent row, disabled");
         assert_eq!(h.app.preferences.accent, "#ec4899", "the saved accent is kept");
         control(&mut h.app, &json!({"theme_import":theme("Open",true)})).unwrap();
         h.frames(3);
-        assert_eq!(solidcraft_theme::Tokens::get().accent, pink, "a theme that accepts one takes the saved accent");
+        assert_eq!(orbe_theme::Tokens::get().accent, pink, "a theme that accepts one takes the saved accent");
         assert!(crate::scenario::rect_of("prefs:accent:theme").is_some(), "and shows the Accent row");
         assert!(h.app.prefs().contains("\"accent\""), "kept with the preferences");
         assert!(control(&mut h.app, &json!({"accent": "pink"})).is_err());
         assert!(control(&mut h.app, &json!({"accent": "#ec489980"})).is_err(), "an accent is opaque");
         control(&mut h.app, &json!({"accent": ""})).unwrap();
         h.frames(2);
-        assert_eq!(solidcraft_theme::Tokens::get().accent, own);
+        assert_eq!(orbe_theme::Tokens::get().accent, own);
         control(&mut h.app, &json!({"accent": "#ec4899", "theme": "closed"})).unwrap();
         h.frames(2);
-        assert_eq!(solidcraft_theme::Tokens::get().accent, own, "switching to a theme that does not accept it drops the override");
+        assert_eq!(orbe_theme::Tokens::get().accent, own, "switching to a theme that does not accept it drops the override");
         let exported = control(&mut h.app, &json!({"theme": "open", "theme_export": true})).unwrap();
         assert_eq!(exported["theme_file"]["accepts_accent"], true, "the field is exported");
-        let bad = json!({"format":"solidcraft-theme/1","name":"Bad","base":"dark","accepts_accent":"yes"});
+        let bad = json!({"format":"orbe-theme/1","name":"Bad","base":"dark","accepts_accent":"yes"});
         assert!(control(&mut h.app, &json!({"theme_import": bad})).is_err(), "the field is a boolean");
     }
 
     #[test]
     fn theme_import_reads_through_vfs() {
         use serde_json::json;
-        use solidcraft_engine::io::vfs;
+        use orbe_engine::io::vfs;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.call("ui.prefs", json!({"theme": "dark", "open": "Interface"}));
@@ -8565,7 +8565,7 @@ mod tests {
         let (root, out) = (h.dir.join("root"), h.dir.join("out"));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::create_dir_all(&out).unwrap();
-        let file = json!({"format": "solidcraft-theme/1", "name": "Paper", "base": "light", "colors": {"panel": "#fffdf0"}});
+        let file = json!({"format": "orbe-theme/1", "name": "Paper", "base": "light", "colors": {"panel": "#fffdf0"}});
         for (path, inside) in [(out.join("Paper.json"), false), (root.join("Paper.json"), true)] {
             std::fs::write(&path, file.to_string()).unwrap();
             let answer = path.to_string_lossy().to_string();
@@ -8590,7 +8590,7 @@ mod tests {
     #[test]
     fn scoped_theme_follow_cannot_persist_reads_beyond_the_request() {
         use serde_json::json;
-        use solidcraft_engine::io::vfs;
+        use orbe_engine::io::vfs;
         let mut h = crate::scenario::Harness::new();
         let root = h.dir.join("allowed-themes");
         let outside = h.dir.join("private-themes");
@@ -8598,7 +8598,7 @@ mod tests {
         std::fs::create_dir_all(&outside).unwrap();
         let inside = root.join("theme.json");
         let private = outside.join("theme.json");
-        let theme = json!({"format": "solidcraft-theme/1", "name": "Scoped", "base": "light", "colors": {"panel": "#fffdf0"}});
+        let theme = json!({"format": "orbe-theme/1", "name": "Scoped", "base": "light", "colors": {"panel": "#fffdf0"}});
         for path in [&inside, &private] {
             std::fs::write(path, theme.to_string()).unwrap();
         }
@@ -8641,7 +8641,7 @@ mod tests {
     #[test]
     fn scoped_background_pictures_cannot_persist_reads_beyond_the_request() {
         use serde_json::json;
-        use solidcraft_engine::io::vfs;
+        use orbe_engine::io::vfs;
         let mut h = crate::scenario::Harness::new();
         let root = h.dir.join("allowed-pictures");
         let outside = h.dir.join("private-pictures");
@@ -8696,18 +8696,18 @@ mod tests {
     fn a_followed_theme_file_applies_reloads_keeps_the_last_good_theme_and_the_flag_is_not_saved() {
         use egui::Color32;
         use serde_json::json;
-        use solidcraft_theme::Tokens;
+        use orbe_theme::Tokens;
         let mut h = crate::scenario::Harness::new();
         assert_eq!(h.app.preferences.theme_follow, "", "off by default");
         let out = h.call("ui.prefs", json!({}));
         assert!(out["result"]["theme_followed"].is_null() && out["result"]["theme_follow_error"].is_null(), "{out}");
 
-        let dir = std::env::temp_dir().join(format!("solidcraft-prefs-follow-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-prefs-follow-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("live.json");
         let path = file.to_string_lossy().to_string();
         let write = |panel: &str, extra: &str| {
-            let text = format!(r##"{{"format":"solidcraft-theme/1","name":"Live","base":"light","colors":{{"panel":"{panel}"{extra}}}}}"##);
+            let text = format!(r##"{{"format":"orbe-theme/1","name":"Live","base":"light","colors":{{"panel":"{panel}"{extra}}}}}"##);
             std::fs::write(&file, text).unwrap();
         };
         write("#102030", "");
@@ -8728,7 +8728,7 @@ mod tests {
         assert_eq!(Tokens::get().panel, Color32::from_rgb(0x40, 0x50, 0x60));
 
         // Broken or missing: the last good theme stays on and the reply says why.
-        std::fs::write(&file, "{\"format\": \"solidcraft-theme/1\", \"na").unwrap();
+        std::fs::write(&file, "{\"format\": \"orbe-theme/1\", \"na").unwrap();
         h.frames(70);
         assert_eq!(Tokens::get().panel, Color32::from_rgb(0x40, 0x50, 0x60));
         let out = h.call("ui.prefs", json!({}));
@@ -8821,7 +8821,7 @@ mod tests {
                 assert_eq!(h.app.preferences.viewport_theme, crate::theme::ViewportTheme::Theme);
                 assert!(!h.app.preferences.logo_accent);
                 assert!(h.app.preferences.theme_follow.is_empty() && h.app.preferences.ui_font.is_empty());
-                assert_eq!(h.app.preferences.color_vision, solidcraft_theme::ColorVision::Off);
+                assert_eq!(h.app.preferences.color_vision, orbe_theme::ColorVision::Off);
                 h.call("ui.prefs", json!({"button":"cancel"}));
             }
         }
@@ -9064,7 +9064,7 @@ mod tests {
                     let mut h = crate::scenario::Harness::new();
                     h.app.home.open = false;
                     h.call("ui.resize", json!({"width":width,"height":1100}));
-                    let file = json!({"format":"solidcraft-theme/1","name":"Compact options","base":base,"options":[
+                    let file = json!({"format":"orbe-theme/1","name":"Compact options","base":base,"options":[
                         {"id":"shadow","type":"bool","default":true,"label":{"en":"Shadow","de":"Schatten"}},
                         {"id":"softness","type":"range","default":5.5,"min":0,"max":10,"step":0.5,"unit":"px","parent":"shadow",
                             "label":{"en":"Softness","de":"Weichheit"}},
@@ -9222,7 +9222,7 @@ mod tests {
     fn theme_options_provider_registry_filters_unknown_and_retains_unavailable() {
         crate::i18n::install();
         use crate::theme_options::{Availability, Provider};
-        let file = crate::theme_files::from_value(&json!({"format":"solidcraft-theme/1","name":"Providers","base":"dark","options":[
+        let file = crate::theme_files::from_value(&json!({"format":"orbe-theme/1","name":"Providers","base":"dark","options":[
             {"id":"blur","type":"range","default":0},
             {"id":"tab_colours","type":"bool","default":true},
             {"id":"tab_fade_ms","type":"range","default":100},
@@ -9232,7 +9232,7 @@ mod tests {
         ]}))
         .unwrap_err();
         assert!(file.contains("more than one child"));
-        let file = crate::theme_files::from_value(&json!({"format":"solidcraft-theme/1","name":"Providers","base":"dark","options":[
+        let file = crate::theme_files::from_value(&json!({"format":"orbe-theme/1","name":"Providers","base":"dark","options":[
             {"id":"blur","type":"range","default":0}, {"id":"tab_colours","type":"bool","default":true},
             {"id":"tab_fade_ms","type":"range","default":100},
             {"id":"custom","type":"bool","default":false,"label":{"en":"Custom","de":"Eigene"}},
@@ -9257,7 +9257,7 @@ mod tests {
         // The internal fixture goes through the real kit. No fake provider is shipped.
         for dark in [false, true] {
             crate::theme::set_file_palette(None);
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             let mut values = crate::theme_files::effective_values(&file, &BTreeMap::new()).0;
             let before = values.clone();
             let ctx = crate::fonts::test_context();
@@ -9297,7 +9297,7 @@ mod tests {
         let file = crate::theme_files::from_value(&source).unwrap();
         for dark in [false, true] {
             crate::theme::set_file_palette(None);
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             for available in [Availability::Available, Availability::Unavailable("prefs.theme_options_unavailable")] {
                 let rows = theme_option_rows(&file, "en", crate::theme_options::PROVIDERS, standard_option_text, available);
                 for radius in [0.0, 1.0, 8.0, 9.0, 18.0, 33.0, 40.0, 18.25] {
@@ -9349,7 +9349,7 @@ mod tests {
         use crate::theme_options::{Availability, Provider};
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
-        let source = json!({"format":"solidcraft-theme/1","name":"Blur parent","base":"dark","options":[
+        let source = json!({"format":"orbe-theme/1","name":"Blur parent","base":"dark","options":[
             {"id":"enabled","type":"bool","default":true}, {"id":"blur","type":"range","default":0,"parent":"enabled"},
             {"id":"amount","type":"range","default":5,"min":0,"max":10,"step":1,"parent":"enabled"}
         ]});
@@ -9436,7 +9436,7 @@ mod tests {
         assert!(crate::scenario::rect_of("prefs:theme_notice:blur").is_some(), "changed raw value must reappear");
         h.call(
             "ui.prefs",
-            json!({"theme_import":{"format":"solidcraft-theme/1","name":"Future blur","base":"dark","requires":crate::theme_files::REQUIREMENTS_LEVEL + 1,
+            json!({"theme_import":{"format":"orbe-theme/1","name":"Future blur","base":"dark","requires":crate::theme_files::REQUIREMENTS_LEVEL + 1,
             "options":[{"id":"blur","type":"range","default":18}]}}),
         );
         h.frames(2);
@@ -9458,7 +9458,7 @@ mod tests {
 
     fn option_theme_file(name: &str) -> serde_json::Value {
         json!({
-            "format": "solidcraft-theme/1", "name": name, "base": "dark", "colors": {"panel": "#112233"},
+            "format": "orbe-theme/1", "name": name, "base": "dark", "colors": {"panel": "#112233"},
             "options": [
                 {"id":"enabled", "type":"bool", "default":false, "label":{"en":"Enabled", "de":"Aktiv"}, "help":{"en":"Use the overlay", "de":"Farben verwenden"}},
                 {"id":"amount", "type":"range", "default":5, "min":0, "max":10, "step":1, "unit":"px", "advanced":true, "section":"Details"},
@@ -9537,7 +9537,7 @@ mod tests {
             h.call("ui.prefs", json!({"language":"en","theme":theme,"quick_measure":true}));
             // Opening the page must retain a non-default session, too.
             h.app.session.auto_project = false;
-            h.app.ui.pick_mode = solidcraft_engine::PickMode::Bodies;
+            h.app.ui.pick_mode = orbe_engine::PickMode::Bodies;
             let original = Snapshot::take(&h.app);
             h.call("ui.prefs", json!({"open":"Sketch"}));
             assert!(original.matches(&h.app));
@@ -9568,9 +9568,9 @@ mod tests {
                 assert_eq!(serde_json::to_value(&h.app.preferences).unwrap(), expected, "{key} changes only its field");
             }
             for (key, mode) in [
-                ("faces_edges", solidcraft_engine::PickMode::Faces),
-                ("bodies", solidcraft_engine::PickMode::Bodies),
-                ("faces_edges", solidcraft_engine::PickMode::Faces),
+                ("faces_edges", orbe_engine::PickMode::Faces),
+                ("bodies", orbe_engine::PickMode::Bodies),
+                ("faces_edges", orbe_engine::PickMode::Faces),
             ] {
                 h.app.prefs_window.shell.filter = h.app.tr("prefs.sketch.click_selects").into();
                 h.frames(5);
@@ -9586,7 +9586,7 @@ mod tests {
             super::reveal_preference(&mut h, "prefs:auto_project");
             h.step(&json!({"click":{"handle":"prefs:auto_project"}})).unwrap();
             assert!(h.app.session.auto_project);
-            assert_eq!(h.app.ui.pick_mode, solidcraft_engine::PickMode::Faces);
+            assert_eq!(h.app.ui.pick_mode, orbe_engine::PickMode::Faces);
             assert_eq!(serde_json::to_value(&h.app.preferences).unwrap(), expected);
             assert_eq!(saved_prefs(&h.app)["preferences"], serde_json::to_value(&original.prefs).unwrap(), "unapplied tile choices are held back");
             h.call("ui.prefs", json!({"button":"apply"}));
@@ -9605,14 +9605,14 @@ mod tests {
                     "{field}: only Sketch resets"
                 );
             }
-            assert_eq!((h.app.session.auto_project, h.app.ui.pick_mode), (true, solidcraft_engine::PickMode::Faces));
+            assert_eq!((h.app.session.auto_project, h.app.ui.pick_mode), (true, orbe_engine::PickMode::Faces));
             h.call("ui.prefs", json!({"button":"cancel"}));
             assert!(applied.matches(&h.app), "Cancel after Defaults returns to Apply");
 
             // The session fields also roll back when the page was opened with the opposite values.
             original.clone().restore_other_preferences(&mut h.app).unwrap();
             h.call("ui.prefs", json!({"open":"Sketch","button":"defaults"}));
-            assert_eq!((h.app.session.auto_project, h.app.ui.pick_mode), (true, solidcraft_engine::PickMode::Faces));
+            assert_eq!((h.app.session.auto_project, h.app.ui.pick_mode), (true, orbe_engine::PickMode::Faces));
             h.call("ui.prefs", json!({"button":"cancel"}));
             assert!(original.matches(&h.app));
         }
@@ -9675,7 +9675,7 @@ mod tests {
     #[test]
     fn theme_options_raw_values_default_while_theme_api_clamps() {
         use crate::theme_files::{OptionNotice, OptionNoticeKind, OptionValue};
-        use solidcraft_engine::schema::ui_prefs::ThemeOptionNoticeKind;
+        use orbe_engine::schema::ui_prefs::ThemeOptionNoticeKind;
         let file = crate::theme_files::from_value(&option_theme_file("Options A")).unwrap();
         for (raw, clamped) in [(-1.0, 0.0), (20.0, 10.0)] {
             let (values, notices) = crate::theme_files::effective_values(&file, &BTreeMap::from([("amount".into(), OptionValue::Num(raw))]));
@@ -9720,7 +9720,7 @@ mod tests {
             assert_eq!(out["theme_file"]["options"][1]["default"], 240.0);
             assert_eq!(out["theme_option_values"]["tab_fade_ms"], 123.0, "step is a control increment, never rounding");
             assert_eq!(out["theme_option_defs"].as_array().unwrap().iter().find(|o| o["id"] == "tab_fade_ms").unwrap()["step"], 20.0);
-            let mut restored = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut restored = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             restored.load_prefs(&h.app.prefs());
             assert_eq!(restored.preferences.custom_themes, h.app.preferences.custom_themes);
             assert_eq!(restored.preferences.theme_options, h.app.preferences.theme_options);
@@ -9760,7 +9760,7 @@ mod tests {
         let mut other = source.clone();
         other["id"] = json!("options-b");
         other["name"] = json!("Options B");
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         let invalid_tables = [
             ("options", json!((0..17).map(|i| json!({"id":format!("option_{i}"),"type":"bool","default":true})).collect::<Vec<_>>())),
             ("options", json!([{ "id":"amount","type":"range","default":5,"min":10,"max":0,"step":1 }])),
@@ -9786,7 +9786,7 @@ mod tests {
             assert_eq!(app.preferences, before);
             assert!(!app.prefs_window.shell.open);
 
-            let mut restored = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut restored = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             restored.load_prefs(
                 &json!({"preferences":{
                     "custom_themes":[malformed,other],"theme":"options-a","zoom_reverse":true,
@@ -9840,7 +9840,7 @@ mod tests {
         assert_eq!(out["theme_file"]["options"][0]["default"], false);
         assert_eq!(out["theme_file"]["colors"]["panel"], "#112233");
         assert_eq!(out["theme_file"]["overlays"][0]["colors"]["panel"], "#abcdef");
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&h.app.prefs());
         assert_eq!(other.preferences.theme_options, h.app.preferences.theme_options);
         control(&mut other, &json!({"theme_options":{"options-a":{"amount":null}}})).unwrap();
@@ -9892,7 +9892,7 @@ mod tests {
                 {"id":"removed","kind":"unknown_option"}, {"id":"style","kind":"unknown_choice"}
             ])
         );
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&h.app.prefs());
         assert_eq!(other.preferences.theme_options, h.app.preferences.theme_options);
         assert!(other.preferences.zoom_reverse);
@@ -9941,7 +9941,7 @@ mod tests {
 
     #[test]
     fn theme_options_active_reply_is_localized_ordered_and_matches_schema_types() {
-        use solidcraft_engine::schema::ui_prefs::{PrefsReply, ThemeOptionKind};
+        use orbe_engine::schema::ui_prefs::{PrefsReply, ThemeOptionKind};
         let mut h = crate::scenario::Harness::new();
         let out = control(&mut h.app, &json!({"theme_import":option_theme_file("Options A"), "language":"de"})).unwrap();
         let reply: PrefsReply = serde_json::from_value(out.clone()).unwrap();
@@ -9949,7 +9949,7 @@ mod tests {
         let defs = &reply.options.theme_option_defs;
         assert!(defs[0].standard && !defs[0].available);
         let crate::theme_options::Availability::Unavailable(reason) = blur_availability(&h.app) else { panic!("headless fixture has no GPU") };
-        assert_eq!(defs[0].reason.as_deref(), Some(solidcraft_ui_text::Locale::for_language("de").text(reason)));
+        assert_eq!(defs[0].reason.as_deref(), Some(orbe_ui_text::Locale::for_language("de").text(reason)));
         assert_eq!((&defs[1].label, &defs[1].help), (&"Aktiv".to_string(), &"Farben verwenden".to_string()));
         assert!(defs[1].available && defs[1].reason.is_none());
         assert!(defs[2].advanced && defs[2].section.as_deref() == Some("Details"));
@@ -10085,7 +10085,7 @@ mod tests {
     #[test]
     fn theme_files_import_apply_export_save_and_remove() {
         use serde_json::json;
-        use solidcraft_theme::{ColorVision, Tokens};
+        use orbe_theme::{ColorVision, Tokens};
         let mut h = crate::scenario::Harness::new();
         let out = h.call("ui.prefs", json!({"theme": "gruvbox-dark-hard"}));
         assert_eq!(out["result"]["theme"], "gruvbox-dark", "{out}");
@@ -10097,10 +10097,10 @@ mod tests {
         assert_eq!(Tokens::get().panel, hard.panel);
         assert_eq!(
             crate::viewport::scene_palette(true, ColorVision::Off).background.0,
-            solidcraft_viewport::Rgb(hard.viewport_top.r(), hard.viewport_top.g(), hard.viewport_top.b())
+            orbe_viewport::Rgb(hard.viewport_top.r(), hard.viewport_top.g(), hard.viewport_top.b())
         );
 
-        let file = json!({"format": "solidcraft-theme/1", "name": "Paper", "base": "light", "colors": {"panel": "#fffdf0", "accent": "#aa3300"}, "borders":{"primary":{"width":2,"color":"#ffffff"},"tertiary":{"width":0,"color":"#000000"}}, "radii": {"radius_sm": 0, "control_radius": 0, "radius_xl": 16}});
+        let file = json!({"format": "orbe-theme/1", "name": "Paper", "base": "light", "colors": {"panel": "#fffdf0", "accent": "#aa3300"}, "borders":{"primary":{"width":2,"color":"#ffffff"},"tertiary":{"width":0,"color":"#000000"}}, "radii": {"radius_sm": 0, "control_radius": 0, "radius_xl": 16}});
         let out = h.call("ui.prefs", json!({"theme_import": file, "theme_export": true}));
         assert_eq!(out["result"]["theme_imported"], "paper", "{out}");
         assert_eq!((out["result"]["theme"].as_str(), out["result"]["dark"].as_bool()), (Some("paper"), Some(false)));
@@ -10117,18 +10117,18 @@ mod tests {
         assert_eq!((Tokens::get().control_radius, Tokens::get().radius_xl), (0, 16));
         let invalid = h.call(
             "ui.prefs",
-            json!({"theme_import": {"format": "solidcraft-theme/1", "name": "Bad", "base": "dark", "radii": {"control_radius": -1}}}),
+            json!({"theme_import": {"format": "orbe-theme/1", "name": "Bad", "base": "dark", "radii": {"control_radius": -1}}}),
         );
         assert!(invalid["error"].as_str().is_some_and(|e| e.contains("radii.control_radius")));
         let out = h.call(
             "ui.prefs",
-            json!({"theme_import": "{\"format\":\"solidcraft-theme/1\",\"name\":\"x\",\"base\":\"dark\",\"colors\":{\"nope\":\"#000000\"}}"}),
+            json!({"theme_import": "{\"format\":\"orbe-theme/1\",\"name\":\"x\",\"base\":\"dark\",\"colors\":{\"nope\":\"#000000\"}}"}),
         );
         assert!(out["error"].as_str().is_some_and(|e| e.contains("nope")), "{out}");
         assert_eq!(h.app.preferences.theme, "paper", "a refused file changes nothing");
         assert!(h.call("ui.prefs", json!({"theme": "no-such-theme"}))["error"].is_string());
 
-        let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&h.app.prefs());
         assert_eq!((other.preferences.theme.as_str(), other.preferences.custom_themes.len()), ("paper", 1));
         assert_eq!(other.preferences.custom_themes[0].radii, h.app.preferences.custom_themes[0].radii);
@@ -10153,15 +10153,15 @@ mod tests {
         // it matches a translated label. The theme file itself keeps its original name too.
         let out = h.call(
             "ui.prefs",
-            json!({"language": "ja", "theme_import": {"format": "solidcraft-theme/1", "name": "Blueprint", "base": "light"}, "theme_export": true}),
+            json!({"language": "ja", "theme_import": {"format": "orbe-theme/1", "name": "Blueprint", "base": "light"}, "theme_export": true}),
         );
         let imported = out["result"]["theme_imported"].as_str().unwrap();
         assert_ne!(imported, "blueprint", "the built-in id remains reserved");
         assert_eq!(out["result"]["theme_file"]["name"], "Blueprint");
-        let _language = solidcraft_ui_text::scope("ja");
+        let _language = orbe_ui_text::scope("ja");
         let choices = theme_choices(&h.app);
         let name = |id: &str| choices.iter().find(|(key, _)| key == id).unwrap().1.as_str();
-        let translated = solidcraft_ui_text::tr("ui.sheet_page.colour.blueprint");
+        let translated = orbe_ui_text::tr("ui.sheet_page.colour.blueprint");
         assert_ne!(translated, "Blueprint");
         assert_eq!(name("blueprint"), translated);
         assert_eq!(name(imported), "Blueprint");
@@ -10175,7 +10175,7 @@ mod tests {
     #[test]
     fn theme_export_writes_through_vfs() {
         use serde_json::json;
-        use solidcraft_engine::io::vfs;
+        use orbe_engine::io::vfs;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.call("ui.prefs", json!({"theme": "dark", "open": "Interface"}));
@@ -10308,7 +10308,7 @@ mod tests {
         assert!(body.contains_rect(picker) && picker.contains(combo), "the font picker is inside the visible page before clicking");
         h.call("ui.click", json!({"x":combo.x,"y":combo.y}));
         h.frames(2);
-        let search = format!("dialog:{} search", solidcraft_ui_text::tr_label("Interface font"));
+        let search = format!("dialog:{} search", orbe_ui_text::tr_label("Interface font"));
         let field = crate::scenario::handle_at(&search).expect("the font list is open");
         h.call("ui.click", json!({"x":field.x,"y":field.y}));
         h.frames(2);
@@ -10350,7 +10350,7 @@ mod tests {
     #[test]
     fn render_legacy_memory_admission_applies_to_both_hosts_and_roundtrips() {
         use serde_json::json;
-        use solidcraft_engine::render::job::{CpuHost, NativeMemoryPolicy};
+        use orbe_engine::render::job::{CpuHost, NativeMemoryPolicy};
         let mut app = crate::SolveApp::new(Default::default(), Default::default());
         let cpu = app.session.render_job_host().unwrap().clone();
         let gpu = CpuHost::cooperative();
@@ -10403,7 +10403,7 @@ mod tests {
     #[test]
     fn display_quality_is_set_checked_and_restored() {
         use serde_json::json;
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         assert_eq!(app.preferences.display_quality, "normal");
         let out = super::set(&mut app, &json!({"display_quality": "fine"})).unwrap();
         assert_eq!(out["display_quality"], "fine");
@@ -10421,9 +10421,9 @@ mod tests {
     #[test]
     fn heal_tolerance_defects_is_on_by_default_and_reaches_the_kernel() {
         use serde_json::json;
-        use solidcraft_engine::kernel;
+        use orbe_engine::kernel;
         let _held = kernel::heal_preference_for_tests(true);
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         assert!(app.preferences.heal_tolerance_defects, "on by default");
         assert!(!super::lenient(&json!({"heal_tolerance_defects": false})).heal_tolerance_defects, "off reads back as saved");
         assert!(super::lenient(&json!({})).heal_tolerance_defects);
@@ -10451,8 +10451,8 @@ mod tests {
     #[test]
     fn validation_defaults_to_each_feature_and_follows_the_command() {
         use serde_json::json;
-        use solidcraft_engine::kernel::Validation;
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        use orbe_engine::kernel::Validation;
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         assert_eq!(app.preferences.validation, Validation::EachFeature);
         assert_eq!(super::lenient(&json!({"validation": "sometimes"})).validation, Validation::EachFeature);
         assert!(super::set(&mut app, &json!({"validation": "never"})).unwrap_err().contains("each_step, each_feature or off"));
@@ -10472,7 +10472,7 @@ mod tests {
     #[test]
     fn joint_symbols_default_to_the_ring_and_axis_and_badges_highlight_moving_joints() {
         use serde_json::json;
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         assert_eq!((app.preferences.joint_symbols, app.preferences.highlight_moving_joints), (crate::joint_symbols::RING_AND_AXIS, true));
         let saved = super::set(&mut app, &json!({"joint_symbols": 6, "highlight_moving_joints": false})).unwrap();
         assert_eq!((saved["joint_symbols"].as_u64(), saved["highlight_moving_joints"].as_bool()), (Some(6), Some(false)));
@@ -10485,7 +10485,7 @@ mod tests {
     #[test]
     fn sketch_halo_is_off_by_default_saved_and_restored() {
         use serde_json::json;
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         assert_eq!(serde_json::to_value(&app.preferences).unwrap()["sketch_halo"], false);
         assert_eq!(serde_json::to_value(super::lenient(&json!({}))).unwrap()["sketch_halo"], false);
         let saved = super::set(&mut app, &json!({"sketch_halo": true})).unwrap();
@@ -10499,7 +10499,7 @@ mod tests {
     #[test]
     fn supersampling_is_off_by_default_and_checked() {
         use serde_json::json;
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         assert_eq!((app.preferences.supersampling, app.preferences.supersampling_adaptive), (1.0, true));
         super::set(&mut app, &json!({"supersampling": 2.0})).unwrap();
         assert_eq!(app.preferences.supersampling, 2.0);
@@ -10526,11 +10526,11 @@ mod tests {
         let tabs = super::lenient(&json!({"hidden_toolbar_tabs": hidden}));
         assert_eq!(tabs.hidden_toolbar_tabs, ["VIEW", "SHEET METAL", "SURFACE"]);
         // Whole-app load: the other saved state is kept too, and nothing panics.
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.load_prefs(&json!({"grid": false, "preferences": saved}).to_string());
         assert!(!app.ui.show_grid && app.preferences.nav == "solidworks" && app.preferences.zoom_reverse);
         for junk in ["", "{", "[]", "null", "{\"preferences\": 7, \"recent\": {}, \"shortcuts\": 1, \"toolbar\": \"x\"}"] {
-            crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default()).load_prefs(junk);
+            crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default()).load_prefs(junk);
         }
     }
 
@@ -10593,7 +10593,7 @@ mod tests {
     #[test]
     fn the_largest_file_to_open_defaults_raises_and_refuses_out_of_range() {
         use serde_json::json;
-        use solidcraft_engine::io::limits::{FileLimits, GB};
+        use orbe_engine::io::limits::{FileLimits, GB};
         let mut h = crate::scenario::Harness::new();
         assert_eq!((h.app.preferences.max_step_file_mb, h.app.preferences.max_design_file_mb), (512, 256));
         assert_eq!(super::file_limits(&h.app.preferences), FileLimits::DEFAULT);
@@ -10627,7 +10627,7 @@ mod tests {
     #[test]
     fn the_largest_sketch_defaults_raises_and_refuses_out_of_range() {
         use serde_json::json;
-        use solidcraft_engine::sketch::limits::{CEILING_POINTS, DEFAULT_POINTS};
+        use orbe_engine::sketch::limits::{CEILING_POINTS, DEFAULT_POINTS};
         let mut h = crate::scenario::Harness::new();
         assert_eq!(h.app.preferences.max_sketch_points, DEFAULT_POINTS);
         let out = h.call("ui.prefs", json!({"max_sketch_points": 50_000}));
@@ -10759,7 +10759,7 @@ mod tests {
                 h.step(&json!({"text":"2048"})).unwrap();
                 h.step(&json!({"key":"Enter"})).unwrap();
                 assert_eq!(h.app.preferences.max_design_file_mb, 2048);
-                assert_eq!(super::file_limits(&h.app.preferences).step, 4096 * solidcraft_engine::io::limits::MB);
+                assert_eq!(super::file_limits(&h.app.preferences).step, 4096 * orbe_engine::io::limits::MB);
                 let before = h.app.preferences.clone();
                 for bad in [json!({"max_step_file_mb":16385}), json!({"max_design_file_mb":255})] {
                     assert!(h.call("ui.prefs", bad)["error"].is_string());
@@ -10847,7 +10847,7 @@ mod tests {
         h.step(&json!({"widget":"Restore page defaults"})).unwrap();
         assert_eq!(h.app.autosave_minutes, 5.0);
         assert_eq!(h.app.autosave.as_ref().unwrap().interval, Duration::from_secs(300));
-        assert_eq!(h.app.preferences.language, solidcraft_ui_text::SYSTEM);
+        assert_eq!(h.app.preferences.language, orbe_ui_text::SYSTEM);
         assert!(h.app.preferences.reopen_designs);
         assert_eq!(h.app.preferences.nav, "tinkercad", "General's reset leaves other pages alone");
         assert_eq!(h.app.settings_profiles.list, profiles);
@@ -10862,7 +10862,7 @@ mod tests {
     /// Backend edits are saved before restart, with one original recovery choice across edits.
     #[test]
     fn graphics_backend_selection_preserves_recovery_and_other_settings() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-backend-choice-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-backend-choice-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("graphics.json");
         std::fs::write(&path, r#"{"backend":"auto","msaa":4,"adapter":"Named GPU","future":{"keep":true}}"#).unwrap();
@@ -10899,7 +10899,7 @@ mod tests {
     /// A manual legacy backend list survives unrelated edits and remains the recovery choice.
     #[test]
     fn graphics_backend_legacy_choice_is_preserved_until_explicitly_changed() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-backend-legacy-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-backend-legacy-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("graphics.json");
         std::fs::write(&path, r#"{"backend":"dx12,vulkan","msaa":4}"#).unwrap();
@@ -10922,7 +10922,7 @@ mod tests {
     /// Failed writes or invalid API choices cannot update the UI or discard existing settings.
     #[test]
     fn graphics_backend_save_failure_and_invalid_choice_leave_preferences_unchanged() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-backend-write-failure-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-backend-write-failure-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("graphics.json");
         std::fs::create_dir_all(&path).unwrap();
@@ -10952,7 +10952,7 @@ mod tests {
     /// The visible picker uses the same saved preference as ui.prefs and Cancel restores it.
     #[test]
     fn graphics_backend_picker_selects_and_cancels_without_requiring_commands() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-backend-picker-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-backend-picker-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("graphics.json");
         let mut h = crate::scenario::Harness::new();
@@ -10979,7 +10979,7 @@ mod tests {
 
     #[test]
     fn graphics_backend_restart_control_refuses_an_override_or_missing_host_command() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-backend-restart-refusal-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-backend-restart-refusal-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("graphics.json");
         let original = br#"{"backend":"auto","future":{"keep":true}}"#;
@@ -10993,7 +10993,7 @@ mod tests {
         assert_eq!(app.preferences, before, "a rejected combined request changes no preferences");
         assert_eq!(std::fs::read(&path).unwrap(), original);
         assert!(!app.quit_requested);
-        app.services.graphics_restart = Some(("solidcraft".into(), Vec::new()));
+        app.services.graphics_restart = Some(("orbe".into(), Vec::new()));
         app.services.graphics_backend_override = true;
         assert!(control(&mut app, &combined).is_err());
         assert_eq!(app.preferences, before, "an override refuses before saving the new API");
@@ -11007,7 +11007,7 @@ mod tests {
 
     #[test]
     fn graphics_card_picker_selects_named_cards_and_restores_automatic() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-graphics-picker-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-graphics-picker-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut h = crate::scenario::Harness::new();
         h.app.services.graphics_path = Some(dir.join("graphics.json").to_string_lossy().into_owned());
@@ -11026,12 +11026,12 @@ mod tests {
 
     #[test]
     fn graphics_card_preference_persists_cancels_and_resets_without_changing_backend() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-graphics-card-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-graphics-card-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("graphics.json");
         std::fs::write(&path, r#"{"backend":"vulkan","msaa":4}"#).unwrap();
         let services = crate::Services { graphics_path: Some(path.to_string_lossy().into()), ..Default::default() };
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), services);
+        let mut app = SolveApp::new(orbe_engine::Session::default(), services);
         let snapshot = Snapshot::take(&app);
         set(&mut app, &json!({"graphics_adapter":"Discrete large"})).unwrap();
         let read = || serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(&path).unwrap()).unwrap();
@@ -11057,7 +11057,7 @@ mod tests {
 
     #[test]
     fn refused_portable_layout_still_saves_other_settings_without_replacing_stored_recovery() {
-        use solidcraft_engine::panels::{FIXTURE_LAYOUT_V1, MAX_ENVELOPE_BYTES, PanelRegistry, commands::CatalogueState};
+        use orbe_engine::panels::{FIXTURE_LAYOUT_V1, MAX_ENVELOPE_BYTES, PanelRegistry, commands::CatalogueState};
 
         // A maximum-sized original v1 record is readable, but projecting its native
         // window to portable v2 can exceed the envelope cap. Keep that real source.
@@ -11091,7 +11091,7 @@ mod tests {
         catalogue.push(0);
         CatalogueState::hydrate(&catalogue, &PanelRegistry::default()).unwrap();
         let refused = json!({"version":1,"selected":"fixture.workspace",
-            "catalogue":solidcraft_engine::doc::canvas::base64_encode(&catalogue)});
+            "catalogue":orbe_engine::doc::canvas::base64_encode(&catalogue)});
         let mut app = SolveApp::new(Default::default(), Default::default());
         app.load_prefs(&json!({"panel_layout":refused}).to_string());
         app.ui.show_grid = false;
@@ -11150,7 +11150,7 @@ mod tests {
     #[test]
     fn layout_page_defaults_preserve_arrangements_and_cancel_restores_the_library() {
         use crate::panel_runtime;
-        use solidcraft_engine::panels::{LayoutAction, Mutation};
+        use orbe_engine::panels::{LayoutAction, Mutation};
 
         let mut h = crate::scenario::Harness::new();
         h.call("ui.panel_fixture", json!({"preset":"docks","remember":true}));
@@ -11278,7 +11278,7 @@ mod tests {
 
     /// A layout window with "Bench setup" saved from collapsed panels, so no built-in matches them.
     fn layout_page_with_a_saved_layout() -> crate::scenario::Harness {
-        use solidcraft_engine::panels::{LayoutAction, Mutation};
+        use orbe_engine::panels::{LayoutAction, Mutation};
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.call("ui.resize", json!({"width":1600,"height":1100}));
@@ -11329,7 +11329,7 @@ mod tests {
 
     #[test]
     fn replacing_a_saved_layout_from_its_menu_asks_in_the_shared_confirmation() {
-        use solidcraft_engine::panels::{LayoutAction, Mutation};
+        use orbe_engine::panels::{LayoutAction, Mutation};
         let mut h = layout_page_with_a_saved_layout();
         let section = h.app.panel_runtime().unwrap().layout().layout().sections.first().unwrap().id.clone();
         h.app
@@ -11432,7 +11432,7 @@ mod tests {
     #[test]
     fn cancel_keeps_the_original_deferred_legacy_import_with_or_without_a_temporary_catalogue() {
         use crate::panel_runtime;
-        use solidcraft_engine::panels::{InstanceId, LogicalRect, Point, Size};
+        use orbe_engine::panels::{InstanceId, LogicalRect, Point, Size};
 
         for enroll in [false, true] {
             let mut app = SolveApp::new(Default::default(), Default::default());
@@ -11477,7 +11477,7 @@ mod tests {
 
     #[test]
     fn unapplied_changes_are_not_saved_while_the_dialog_is_open() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         assert_eq!(saved_prefs(&app)["preferences"]["theme"], "dark");
         assert_eq!(saved_prefs(&app)["preferences"]["sketch_tab_always"], false);
         // Open the dialog: the snapshot is taken as `show` and the control channel take it.
@@ -11508,7 +11508,7 @@ mod tests {
 
     #[test]
     fn settings_the_dialog_cannot_change_keep_saving_while_it_is_open() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.prefs_window.shell.open = true;
         prefs_window::hold(&mut app);
         // A recent file joins while the dialog is open: not a dialog setting, so it is saved.
@@ -11518,7 +11518,7 @@ mod tests {
 
     #[test]
     fn shortcut_changes_are_not_saved_while_the_dialog_is_open() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.keymap.custom.insert("file.new".into(), vec!["Ctrl+N".into()]);
         app.prefs_window.shell.open = true;
         prefs_window::hold(&mut app);
@@ -11545,7 +11545,7 @@ mod tests {
 
     #[test]
     fn startup_msaa_check_keeps_the_default_unless_fallback_is_confirmed() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.msaa_supported = vec![1, 4, 8];
         for requested in [1, 4, 8] {
             app.preferences.msaa = requested;
@@ -11570,7 +11570,7 @@ mod tests {
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("graphics.json");
         let services = crate::Services { graphics_path: Some(path.to_string_lossy().to_string()), ..Default::default() };
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), services);
+        let mut app = SolveApp::new(orbe_engine::Session::default(), services);
         // WebGPU's guarantee for the surface format: 8x saved, the device can only do 1x and 4x.
         app.msaa_supported = vec![1, 4];
         app.preferences.msaa = 8;
@@ -11586,7 +11586,7 @@ mod tests {
             "Graphics › Anti-aliasing: 8× isn't supported by this graphics device; it is now 4× (supported: 1×, 4×)."
         );
         {
-            let _de = solidcraft_ui_text::scope("de");
+            let _de = orbe_ui_text::scope("de");
             assert_eq!(
                 app.settings_reset[0].message(),
                 "Grafik › Kantenglättung: 8× wird von diesem Grafikgerät nicht unterstützt; jetzt 4× (unterstützt: 1×, 4×)."
@@ -11611,7 +11611,7 @@ mod tests {
 
     #[test]
     fn control_channel_rejects_msaa_the_device_cannot_do_and_bad_saved_msaa_loads_as_default() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.msaa_supported = vec![1, 4];
         assert!(set(&mut app, &serde_json::json!({ "msaa": 8 })).is_err());
         assert!(set(&mut app, &serde_json::json!({ "msaa": 1 })).is_ok());
@@ -11624,7 +11624,7 @@ mod tests {
     #[test]
     fn agent_control_is_off_unless_saved_on() {
         assert!(!Prefs::default().agent_control);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.preferences.agent_control = true;
         app.load_prefs(&serde_json::json!({ "preferences": { "msaa": 4 } }).to_string());
         assert!(!app.preferences.agent_control);
@@ -11691,17 +11691,17 @@ mod tests {
     #[test]
     fn a_saved_cube_navigator_says_once_that_the_signed_axes_replace_it() {
         let note = |app: &SolveApp| app.messages.iter().filter(|m| m.text == app.tr("ui.navigator.cube_removed")).count();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.load_prefs(&json!({"preferences": {"navigator_style": "cube", "length_decimals": 4}}).to_string());
         assert_eq!(app.preferences.navigator_style, NavigatorStyle::Axes);
         assert_eq!(note(&app), 1);
         assert_eq!(app.status.as_ref().map(|s| s.0.as_str()), Some(app.tr("ui.navigator.cube_removed")));
         let saved = app.prefs();
-        let mut again = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut again = SolveApp::new(orbe_engine::Session::default(), Default::default());
         again.load_prefs(&saved);
         assert_eq!(note(&again), 0, "{saved}");
         for style in ["axes", "custom", "zigzag"] {
-            let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+            let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
             other.load_prefs(&json!({"preferences": {"navigator_style": style}}).to_string());
             assert_eq!(note(&other), 0, "{style}");
         }
@@ -11725,7 +11725,7 @@ mod tests {
         assert_eq!(h.app.preferences.nav, nav);
         assert_eq!(h.app.cam, camera);
         assert_eq!(h.app.session.doc.to_json(), design);
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert_eq!(restored.preferences.navigator_style, NavigatorStyle::Axes, "a change that was not applied is not saved (#9730)");
         let before = h.app.preferences.clone();
@@ -11826,7 +11826,7 @@ mod tests {
         ] {
             h.app.preferences.language = lang.into();
             h.frames(3);
-            let _scope = solidcraft_ui_text::scope(lang);
+            let _scope = orbe_ui_text::scope(lang);
             for (id, name) in ["MODEL", "SURFACE", "MESH", "FORM", "SHEET METAL", "RENDER"].into_iter().zip(want) {
                 assert_eq!(crate::workspace::tab_name(id), name, "{lang}");
                 assert_eq!(crate::toolbar::ribbon_label(&h.app, id), name, "{lang}");
@@ -11885,7 +11885,7 @@ mod tests {
         h.call("ui.start", json!({"command":"construct.plane.offset"}));
         h.step(&json!({"click":{"browser":"Front"}})).unwrap();
         let picked = h.app.dialog.as_ref().and_then(|d| d.inputs.first()).map(|i| i.items.clone());
-        assert_eq!(picked, Some(vec![solidcraft_engine::Sel::Plane { name: "XZ".into() }]));
+        assert_eq!(picked, Some(vec![orbe_engine::Sel::Plane { name: "XZ".into() }]));
         assert!(painted_texts(&mut h).iter().any(|t| t == "Front"), "the chip shows the plane's name");
         h.step(&json!({"widget":"OK"})).unwrap();
         h.frames(2);
@@ -11899,7 +11899,7 @@ mod tests {
         assert!(!texts.iter().any(|t| t == "Use XY plane"));
         crate::sketch_attachment_ui::clear(&mut h.app);
 
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert_eq!(restored.preferences.origin_plane_names, TopFrontRight, "the choice is saved");
         let before = h.app.preferences.clone();
@@ -11950,7 +11950,7 @@ mod tests {
             assert_eq!(h.app.preferences.hide_origin, choice);
             h.call("ui.prefs", json!({"button":"ok"}));
         }
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert_eq!(restored.preferences.hide_origin, Automatic, "the choice is saved");
         let before = h.app.preferences.clone();
@@ -11972,7 +11972,7 @@ mod tests {
     #[test]
     fn modifier_choice_and_direct_interaction_are_translated() {
         crate::i18n::install();
-        let _japanese = solidcraft_ui_text::scope("ja");
+        let _japanese = orbe_ui_text::scope("ja");
         let either = crate::tool_modifiers::ModifierCombo::CTRL_ALT.shown_label();
         assert!(either.contains(" または ") && !either.contains(" or "), "{either}");
         assert_ne!(crate::tool_modifiers::ModifierCombo::NONE.shown_label(), "None");
@@ -11980,7 +11980,7 @@ mod tests {
             "Direct interaction",
             "Work on the model directly in the viewport. Press a flat face or a profile and pull: up extrudes, down into a body cuts, and sideways movement sets the step size",
         ] {
-            assert_ne!(solidcraft_ui_text::tr_label(english), english);
+            assert_ne!(orbe_ui_text::tr_label(english), english);
         }
     }
 
@@ -12086,7 +12086,7 @@ mod tests {
 
         let reply = h.call("ui.prefs", json!({"history_sketches": "under_feature"}));
         assert_eq!(reply["result"]["history_sketches"], "under_feature");
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert_eq!(restored.preferences.history_sketches, HistorySketches::UnderFeature);
         let before = h.app.preferences.clone();
@@ -12115,7 +12115,7 @@ mod tests {
 
         let reply = h.call("ui.prefs", json!({"dialog_buttons": "top"}));
         assert_eq!(reply["result"]["dialog_buttons"], "top");
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert_eq!(restored.preferences.dialog_buttons, DialogButtons::Top);
         let before = h.app.preferences.clone();
@@ -12130,7 +12130,7 @@ mod tests {
 
     #[test]
     fn navigation_legend_follows_all_presets_and_runtime_options_without_mutating_them() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         for preset in NAV_PRESETS {
             choose_nav_preset(&mut app.preferences, preset);
             let before = app.preferences.clone();
@@ -12143,7 +12143,7 @@ mod tests {
                 assert_eq!(preset.mode(NavButton::Middle, Modifiers::NONE), Some(NavMode::Orbit));
                 assert!(
                     rows.iter()
-                        .any(|(keys, action)| keys.iter().any(|key| key == "Ctrl/Cmd") && action == solidcraft_ui_text::tr("prefs.gesture_zoom"))
+                        .any(|(keys, action)| keys.iter().any(|key| key == "Ctrl/Cmd") && action == orbe_ui_text::tr("prefs.gesture_zoom"))
                 );
             }
             // NX lists its two-button drags (#22063).
@@ -12151,16 +12151,16 @@ mod tests {
                 let chord = |other: NavButton, mode: &str| {
                     rows.iter().any(|(keys, action)| {
                         keys == &[navigation::button_label(NavButton::Middle), navigation::button_label(other)]
-                            && action == solidcraft_ui_text::tr(mode)
+                            && action == orbe_ui_text::tr(mode)
                     })
                 };
                 assert!(chord(NavButton::Right, "prefs.gesture_pan") && chord(NavButton::Left, "prefs.gesture_zoom"), "{rows:?}");
             }
             if preset.id == TOUCHPAD_NAV {
-                assert!(rows.iter().any(|(keys, action)| keys == &[solidcraft_ui_text::tr("prefs.shift").to_owned()]
-                    && action == solidcraft_ui_text::tr("prefs.gesture_pan")));
+                assert!(rows.iter().any(|(keys, action)| keys == &[orbe_ui_text::tr("prefs.shift").to_owned()]
+                    && action == orbe_ui_text::tr("prefs.gesture_pan")));
                 assert!(
-                    rows.iter().any(|(keys, action)| keys == &["Alt/Option".to_owned()] && action == solidcraft_ui_text::tr("prefs.gesture_orbit"))
+                    rows.iter().any(|(keys, action)| keys == &["Alt/Option".to_owned()] && action == orbe_ui_text::tr("prefs.gesture_orbit"))
                 );
                 assert!(!app.preferences.trackpad_pans());
             }
@@ -12168,9 +12168,9 @@ mod tests {
         choose_nav_preset(&mut app.preferences, nav_preset(crate::mouse_gesture::MOUSE_MODE));
         app.preferences.mouse_gestures.enabled = true;
         let rows = navigation::mapping_rows(&app);
-        assert!(rows.iter().any(|(_, action)| action == solidcraft_ui_text::tr("prefs.context_menu_ring")));
-        assert!(!rows.iter().any(|(keys, action)| keys.contains(&solidcraft_ui_text::tr("prefs.button_right").to_owned())
-            && action == solidcraft_ui_text::tr("prefs.gesture_orbit")));
+        assert!(rows.iter().any(|(_, action)| action == orbe_ui_text::tr("prefs.context_menu_ring")));
+        assert!(!rows.iter().any(|(keys, action)| keys.contains(&orbe_ui_text::tr("prefs.button_right").to_owned())
+            && action == orbe_ui_text::tr("prefs.gesture_orbit")));
     }
 
     #[test]
@@ -12238,7 +12238,7 @@ mod tests {
         h.step(&json!({"click":{"handle":"prefs:orbit_cursor_wrap"}})).unwrap();
         assert!(!h.app.preferences.orbit_cursor_wrap);
         h.call("ui.prefs", json!({"button":"apply"}));
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert!(!restored.preferences.orbit_cursor_wrap);
         h.call("ui.prefs", json!({"button":"defaults"}));
@@ -12256,7 +12256,7 @@ mod tests {
         h.step(&json!({"click":{"handle":"prefs:mark_orbit_point"}})).unwrap();
         assert!(!h.app.preferences.mark_orbit_point);
         h.call("ui.prefs", json!({"button":"apply"}));
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert!(!restored.preferences.mark_orbit_point);
         h.call("ui.prefs", json!({"button":"defaults"}));
@@ -12274,7 +12274,7 @@ mod tests {
         assert!(old.agent_off_thread, "a file from before the setting follows the default");
         let mut h = crate::scenario::Harness::new();
         h.app.preferences.agent_off_thread = false;
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert!(!restored.preferences.agent_off_thread, "a saved off stays off");
     }
@@ -12292,7 +12292,7 @@ mod tests {
         assert!(!h.app.preferences.free_orbit);
         scroll_to_and_click(&mut h, "prefs:free_orbit");
         assert!(h.app.preferences.free_orbit);
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert!(!restored.preferences.free_orbit, "a change that was not applied is not saved (#9730)");
         h.call("ui.prefs", json!({"button":"cancel"}));
@@ -12321,7 +12321,7 @@ mod tests {
         }
         h.step(&json!({"widget":"Radial context menu"})).unwrap();
         assert!(h.app.preferences.radial_context_menu, "the actual checkbox enables radial menus");
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert!(!restored.preferences.radial_context_menu, "a change that was not applied is not saved (#9730)");
         h.call("ui.prefs", json!({"button":"cancel"}));
@@ -12549,7 +12549,7 @@ mod tests {
         let mut app = SolveApp::new(Default::default(), Default::default());
         super::set(&mut app, &json!({"single_surface_analysis":false,"persistent_ribbon_pressed":false})).unwrap();
         app.run("inspect.zebra", json!({})).unwrap();
-        let mut other = solidcraft_engine::Session::default();
+        let mut other = orbe_engine::Session::default();
         other.execute("inspect.draft", &json!({})).unwrap();
         crate::documents::open_tab(&mut app, other).unwrap();
         let before: Vec<_> =
@@ -12691,7 +12691,7 @@ mod tests {
         super::set(&mut app, &json!({"single_surface_analysis":false,"persistent_ribbon_pressed":false})).unwrap();
         app.run("inspect.zebra", json!({})).unwrap();
         app.run("inspect.section", json!({"plane":"XY","at":4})).unwrap();
-        let mut other = solidcraft_engine::Session::default();
+        let mut other = orbe_engine::Session::default();
         other.execute("inspect.draft", &json!({})).unwrap();
         other.execute("inspect.section", &json!({"plane":"XZ","at":-3})).unwrap();
         crate::documents::open_tab(&mut app, other).unwrap();
@@ -12746,8 +12746,8 @@ mod tests {
 
     #[test]
     fn single_surface_analysis_preference_syncs_background_designs_and_resets_effects() {
-        fn legacy_session() -> solidcraft_engine::Session {
-            let mut s = solidcraft_engine::Session::default();
+        fn legacy_session() -> orbe_engine::Session {
+            let mut s = orbe_engine::Session::default();
             s.set_single_surface_analysis(false);
             s.execute("solid.box", &json!({"length":10,"width":10,"height":10})).unwrap();
             s.execute("inspect.zebra", &json!({"stripes":14.5})).unwrap();
@@ -12817,7 +12817,7 @@ mod tests {
         let checkbox = crate::scenario::handle_at("prefs:cosmetic_threads").unwrap();
         h.call("ui.click", json!({"x":checkbox.x,"y":checkbox.y}));
         assert!(h.app.preferences.cosmetic_threads, "the actual checkbox enables the optional markings");
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert!(!restored.preferences.cosmetic_threads, "a change that was not applied is not saved (#9730)");
         h.call("ui.prefs", json!({"button":"cancel"}));
@@ -12846,7 +12846,7 @@ mod tests {
         h.call("ui.prefs", json!({"button":"cancel"}));
         assert!(!h.app.preferences.select_hidden_edges);
         h.call("ui.prefs", json!({"open":"Sketch","select_hidden_edges":true,"button":"apply"}));
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert!(restored.preferences.select_hidden_edges);
         h.call("ui.prefs", json!({"button":"defaults"}));
@@ -12870,7 +12870,7 @@ mod tests {
         let checkbox = crate::scenario::handle_at("prefs:ground_shadow_follows_model").unwrap();
         h.call("ui.click", json!({"x":checkbox.x,"y":checkbox.y}));
         assert!(h.app.preferences.ground_shadow_follows_model);
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert!(!restored.preferences.ground_shadow_follows_model, "an unapplied change is not saved");
         h.call("ui.prefs", json!({"button":"cancel"}));
@@ -12902,7 +12902,7 @@ mod tests {
         assert_eq!(old.suppress_sketch_snap, ModifierCombo::CTRL_ALT);
         assert!(!old.selection_shift_add_only);
         // Classic default: Ctrl/Cmd or Alt each suppress (`command` is primary on all hosts).
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let ctrl = Modifiers { ctrl: true, command: true, ..Default::default() };
         let alt = Modifiers { alt: true, ..Default::default() };
         let shift = Modifiers { shift: true, ..Default::default() };
@@ -12920,7 +12920,7 @@ mod tests {
         assert_eq!(app.preferences.suppress_sketch_snap, ModifierCombo::CTRL);
         assert!(!app.preferences.manipulator_free_alt);
         assert!(app.preferences.selection_shift_add_only);
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert_eq!(other.preferences.suppress_sketch_snap, ModifierCombo::CTRL);
         assert!(!other.preferences.manipulator_free_alt);
@@ -12938,11 +12938,11 @@ mod tests {
         use crate::tool_modifiers::PreviewModifier;
         let old: Prefs = serde_json::from_value(json!({})).unwrap();
         assert_eq!(old.preview_reselect_modifier, PreviewModifier::PrimaryAtLeast);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         for (value, binding) in [("control", PreviewModifier::Control), ("alt", PreviewModifier::Alt), ("disabled", PreviewModifier::Disabled)] {
             control(&mut app, &json!({"open":"Keyboard Shortcuts", "preview_reselect_modifier":value})).unwrap();
             control(&mut app, &json!({"button":"apply"})).unwrap();
-            let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+            let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
             restored.load_prefs(&app.prefs());
             assert_eq!(restored.preferences.preview_reselect_modifier, binding);
             control(&mut app, &json!({"preview_reselect_modifier":"shift"})).unwrap();
@@ -12960,7 +12960,7 @@ mod tests {
     #[test]
     fn wheel_smoothing_persists_and_follows_dialog_buttons() {
         assert!(serde_json::from_value::<Prefs>(json!({})).unwrap().smooth_wheel_zoom);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         control(&mut app, &json!({"open":"Navigation", "smooth_wheel_zoom":false})).unwrap();
         control(&mut app, &json!({"button":"cancel"})).unwrap();
         assert!(app.preferences.smooth_wheel_zoom);
@@ -12968,7 +12968,7 @@ mod tests {
         control(&mut app, &json!({"button":"apply"})).unwrap();
         control(&mut app, &json!({"smooth_wheel_zoom":true, "button":"cancel"})).unwrap();
         assert!(!app.preferences.smooth_wheel_zoom);
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert!(!other.preferences.smooth_wheel_zoom);
         control(&mut app, &json!({"open":"Navigation", "button":"defaults"})).unwrap();
@@ -12979,14 +12979,14 @@ mod tests {
 
     #[test]
     fn touchpad_preset_persists_and_obeys_preference_transactions() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         control(&mut app, &json!({"open":"Navigation", "nav":"touchpad"})).unwrap();
         assert_eq!(app.preferences.nav, "touchpad");
         assert!(app.preferences.trackpad_pan, "choosing Touchpad must not overwrite the saved scroll preference");
         control(&mut app, &json!({"button":"cancel"})).unwrap();
         assert_eq!(app.preferences.nav, "fusion");
         control(&mut app, &json!({"open":"Navigation", "nav":"touchpad", "button":"apply"})).unwrap();
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert_eq!(other.preferences.nav, "touchpad");
         control(&mut app, &json!({"button":"defaults"})).unwrap();
@@ -12998,7 +12998,7 @@ mod tests {
     #[test]
     fn choosing_the_solidworks_preset_frees_the_right_button_and_fits_on_middle_double_click() {
         let none = Modifiers::default();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.preferences.middle_double_click = "off".into();
         set(&mut app, &json!({"nav": "solidworks"})).unwrap();
         assert!(app.preferences.right_drag_orbits, "a saved SolidWorks preset keeps its right-drag orbit");
@@ -13019,7 +13019,7 @@ mod tests {
 
     #[test]
     fn creo_preset_maps_navigation_and_persists() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         assert_eq!(app.preferences.nav, "fusion");
         choose_nav_preset(&mut app.preferences, nav_preset("creo"));
         assert_eq!(app.preferences.nav, "creo");
@@ -13039,7 +13039,7 @@ mod tests {
         for preset in NAV_PRESETS.iter().filter(|p| p.id != "creo") {
             assert!(!preset.reverse_drag_zoom, "{} keeps its drag zoom direction", preset.id);
         }
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert_eq!(other.preferences.nav, "creo");
         assert_eq!(nav_mode(&other, NavButton::Middle, Modifiers::NONE), Some(NavMode::Orbit));
@@ -13048,8 +13048,8 @@ mod tests {
     #[test]
     fn creo_navigation_settings_show_localised_bindings() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("de");
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let _language = orbe_ui_text::scope("de");
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         control(&mut app, &json!({"open":"Navigation", "nav":"creo", "language":"de"})).unwrap();
         let ctx = crate::fonts::test_context();
         let screen = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1400.0, 1000.0));
@@ -13067,14 +13067,14 @@ mod tests {
         let output = draw();
         for label in [
             "Creo",
-            solidcraft_ui_text::tr("prefs.gesture_orbit"),
-            solidcraft_ui_text::tr("prefs.gesture_pan"),
-            solidcraft_ui_text::tr("prefs.gesture_zoom"),
+            orbe_ui_text::tr("prefs.gesture_orbit"),
+            orbe_ui_text::tr("prefs.gesture_pan"),
+            orbe_ui_text::tr("prefs.gesture_zoom"),
         ] {
             assert!(crate::test_support::text_shapes(&output).any(|text| text.galley.text().contains(label)), "missing binding label: {label}");
         }
         assert_ne!(nav_preset("creo").translated_help(), nav_preset("creo").help);
-        if let Ok(dir) = std::env::var("SOLIDCRAFT_CREO_EVIDENCE") {
+        if let Ok(dir) = std::env::var("ORBE_CREO_EVIDENCE") {
             std::fs::create_dir_all(&dir).unwrap();
             crate::ui_kit::test_raster(&ctx, output.shapes, output.pixels_per_point, screen, &textures)
                 .save(std::path::Path::new(&dir).join("creo-navigation-de.png"))
@@ -13084,7 +13084,7 @@ mod tests {
 
     #[test]
     fn creo_preset_obeys_preference_transactions() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         control(&mut app, &json!({"open":"Navigation", "nav":"creo"})).unwrap();
         assert_eq!(app.preferences.nav, "creo");
         control(&mut app, &json!({"button":"cancel"})).unwrap();
@@ -13098,14 +13098,14 @@ mod tests {
 
     #[test]
     fn openscad_preset_maps_navigation_and_persists() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         set(&mut app, &json!({"nav": OPENSCAD_NAV})).unwrap();
         for button in [NavButton::Middle, NavButton::Right] {
             assert_eq!(nav_mode(&app, button, Modifiers::default()), Some(NavMode::Pan));
             assert_eq!(nav_mode(&app, button, Modifiers { shift: true, ..Default::default() }), Some(NavMode::Zoom));
         }
         assert_eq!(nav_mode(&app, NavButton::Left, Modifiers::default()), Some(NavMode::Orbit));
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert_eq!(other.preferences.nav, OPENSCAD_NAV);
     }
@@ -13113,11 +13113,11 @@ mod tests {
     #[test]
     fn pan_reverse_x_defaults_off_persists_and_flips_the_sign() {
         assert!(!serde_json::from_value::<Prefs>(json!({})).unwrap().pan_reverse_x);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         assert_eq!(pan_sign_x(&app), 1.0);
         set(&mut app, &json!({"pan_reverse_x": true})).unwrap();
         assert_eq!(pan_sign_x(&app), -1.0);
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert!(other.preferences.pan_reverse_x);
     }
@@ -13125,12 +13125,12 @@ mod tests {
     #[test]
     fn orbit_reverse_defaults_off_persists_and_flips_the_sign() {
         assert!(!serde_json::from_value::<Prefs>(json!({})).unwrap().orbit_reverse);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         assert_eq!(orbit_sign(&app), 1.0);
         set(&mut app, &json!({"orbit_reverse": true})).unwrap();
         assert_eq!(orbit_sign(&app), -1.0);
         assert_eq!((pan_sign_x(&app), pan_sign_y(&app)), (1.0, 1.0));
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert!(other.preferences.orbit_reverse);
     }
@@ -13138,7 +13138,7 @@ mod tests {
     #[test]
     fn pan_reverse_y_defaults_off_persists_and_flips_the_sign() {
         assert!(!serde_json::from_value::<Prefs>(json!({})).unwrap().pan_reverse_y);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         assert_eq!(pan_sign_y(&app), 1.0);
         set(&mut app, &json!({"pan_reverse_y": true})).unwrap();
         assert_eq!(pan_sign_y(&app), -1.0);
@@ -13147,7 +13147,7 @@ mod tests {
         assert_eq!(pan_sign_x(&app), -1.0);
         assert_eq!(pan_sign_y(&app), 1.0);
         set(&mut app, &json!({"pan_reverse_y": true})).unwrap();
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert!(other.preferences.pan_reverse_y);
     }
@@ -13156,14 +13156,14 @@ mod tests {
     fn trackpad_pan_defaults_on_persists_and_follows_dialog_buttons() {
         assert!(serde_json::from_value::<Prefs>(json!({})).unwrap().trackpad_pan);
         assert!(Prefs::default().trackpad_pan);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         control(&mut app, &json!({"open":"Navigation", "trackpad_pan":false})).unwrap();
         control(&mut app, &json!({"button":"cancel"})).unwrap();
         assert!(app.preferences.trackpad_pan);
         control(&mut app, &json!({"open":"Navigation", "trackpad_pan":false})).unwrap();
         control(&mut app, &json!({"button":"apply"})).unwrap();
         assert!(!app.preferences.trackpad_pan);
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert!(!other.preferences.trackpad_pan);
         control(&mut app, &json!({"open":"Navigation", "button":"defaults"})).unwrap();
@@ -13177,7 +13177,7 @@ mod tests {
         // #1090: orbit, pan and zoom all on the middle button; no left or right drag binding, so
         // those stay selection and the context menu (Ctrl+left on empty space orbits in every
         // preset, outside the bindings).
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         set(&mut app, &json!({"nav": "blender"})).unwrap();
         let none = Modifiers::default();
         let shift = Modifiers { shift: true, ..Default::default() };
@@ -13190,14 +13190,14 @@ mod tests {
             assert_eq!(nav_mode(&app, NavButton::Right, mods), None);
         }
         assert_eq!(zoom_sign(&app), 1.0, "the wheel turns the usual way");
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert_eq!(other.preferences.nav, "blender");
     }
 
     #[test]
     fn presets_map_the_mouse_and_prefs_round_trip() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let shift = Modifiers { shift: true, ..Default::default() };
         let ctrl = Modifiers { ctrl: true, ..Default::default() };
         let none = Modifiers::default();
@@ -13224,7 +13224,7 @@ mod tests {
         assert!(set(&mut app, &json!({"default_units": "furlong"})).is_err());
         assert!(set(&mut app, &json!({"nope": 1})).is_err());
         // Kept between runs.
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert_eq!(other.preferences, app.preferences);
         assert_eq!(format_length(25.4, "in", 3), "1.000 in");
@@ -13234,14 +13234,14 @@ mod tests {
     /// read as third when saved so; a new drawing takes it without an undo step of its own.
     #[test]
     fn new_drawings_take_the_preferred_projection() {
-        use solidcraft_engine::geom::cell::Projection;
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        use orbe_engine::geom::cell::Projection;
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         assert_eq!(app.preferences.default_projection, Projection::Third);
         assert!(set(&mut app, &json!({"default_projection": "second"})).is_err());
         let saved = json!({"default_projection": "fourth", "default_units": "in"});
         assert_eq!((lenient(&saved).default_projection, lenient(&saved).default_units.as_str()), (Projection::Third, "in"));
         let drawn = |projection: &str| {
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+            let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
             set(&mut app, &json!({"default_projection": projection})).unwrap();
             app.run("solid.box", json!({"length": 40, "width": 30, "height": 10})).unwrap();
             app.run("drawing.create", json!({})).unwrap();
@@ -13257,7 +13257,7 @@ mod tests {
     /// has gone. Any other file is refused when set.
     #[test]
     fn new_drawings_start_from_a_preferred_template_file() {
-        use solidcraft_engine::geom::drawing_sheet::{PaperSize, SheetSize};
+        use orbe_engine::geom::drawing_sheet::{PaperSize, SheetSize};
         // A folder of this run's own, removed even when an assertion fails.
         struct Scratch(std::path::PathBuf);
         impl Drop for Scratch {
@@ -13266,18 +13266,18 @@ mod tests {
             }
         }
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or_default();
-        let scratch = Scratch(std::env::temp_dir().join(format!("solidcraft-template-pref-{}-{stamp}", std::process::id())));
+        let scratch = Scratch(std::env::temp_dir().join(format!("orbe-template-pref-{}-{stamp}", std::process::id())));
         std::fs::create_dir(&scratch.0).unwrap();
         let dir = scratch.0.clone();
         let file = dir.join("Shop A1.scdwg").to_string_lossy().into_owned();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.run("solid.box", json!({"length": 40, "width": 30, "height": 10})).unwrap();
         app.run("drawing.create", json!({"template": "iso-a1-part"})).unwrap();
         app.run("drawing.template.save", json!({"path": file})).unwrap();
         app.run("drawing.close", json!({})).unwrap();
         assert!(set(&mut app, &json!({"part_drawing_template": dir.join("shop.pdf").to_string_lossy()})).is_err());
         set(&mut app, &json!({"part_drawing_template": file, "assembly_drawing_template": file})).unwrap();
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert_eq!(
             (other.preferences.part_drawing_template.as_str(), other.preferences.assembly_drawing_template.as_str()),
@@ -13332,7 +13332,7 @@ mod tests {
     #[test]
     fn new_drawings_take_the_interface_font_by_family() {
         let drawn = |ui_font: &str| {
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+            let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
             app.preferences.ui_font = ui_font.into();
             set(&mut app, &json!({"default_projection": "first"})).unwrap();
             app.run("solid.box", json!({"length": 40, "width": 30, "height": 10})).unwrap();
@@ -13342,7 +13342,7 @@ mod tests {
         };
         let (family, file, none) = (drawn(" IBM Plex Mono "), drawn("C:/Fonts/arial.ttf"), drawn(""));
         assert_eq!((family.0.as_str(), file.0.as_str(), none.0.as_str()), ("IBM Plex Mono", "", ""));
-        let first = solidcraft_engine::geom::cell::Projection::First;
+        let first = orbe_engine::geom::cell::Projection::First;
         assert_eq!((family.1, file.1, none.1), (first, first, first), "a font file doesn't cost the projection");
         assert_eq!((family.2, file.2), (none.2, none.2), "the font is no undo step of its own");
     }
@@ -13352,7 +13352,7 @@ mod tests {
     /// from empty space every preset has, so a Ctrl+click on geometry still adds to the selection.
     #[test]
     fn maya_and_hfss_presets_navigate_with_alt() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let none = Modifiers::default();
         let alt = Modifiers { alt: true, ..Default::default() };
         let shift_alt = Modifiers { shift: true, alt: true, ..Default::default() };
@@ -13370,7 +13370,7 @@ mod tests {
         assert_eq!(nav_mode(&app, NavButton::Left, none), None);
         assert_eq!(nav_mode(&app, NavButton::Left, ctrl), None);
         assert_eq!(zoom_sign(&app), 1.0);
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert_eq!(other.preferences.nav, "hfss");
     }
@@ -13381,8 +13381,8 @@ mod tests {
     /// projection and the interface font; a template named keeps its own.
     #[test]
     fn new_drawings_start_from_the_preferred_template() {
-        use solidcraft_engine::geom::drawing_sheet::{PaperSize, SheetSize};
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        use orbe_engine::geom::drawing_sheet::{PaperSize, SheetSize};
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let chosen = |p: &Prefs| (p.part_drawing_template.clone(), p.assembly_drawing_template.clone());
         assert_eq!(chosen(&app.preferences), ("iso-a3-part".to_string(), "iso-a2-assembly".to_string()));
         for (key, wrong) in [("part_drawing_template", "iso-a2-assembly"), ("assembly_drawing_template", "iso-a3-part")] {
@@ -13422,7 +13422,7 @@ mod tests {
         assert!(h.app.preferences.maya_horizontal_zoom);
         control(&mut h.app, &json!({"open":"Navigation","nav":"maya","maya_horizontal_zoom":false})).unwrap();
         control(&mut h.app, &json!({"button":"apply"})).unwrap();
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&h.app.prefs());
         assert_eq!(other.preferences.nav, "maya");
         assert!(!other.preferences.maya_horizontal_zoom, "the legacy direction survives reopening");
@@ -13437,7 +13437,7 @@ mod tests {
     /// keeps them, Restore Defaults resets one page, and the shortcuts menus open its page.
     #[test]
     fn preferences_dialog_cancel_apply_and_defaults() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         control(&mut app, &json!({"open": "general"})).unwrap();
         assert!(app.prefs_window.shell.open && app.prefs_window.shell.section == 0);
         control(&mut app, &json!({"theme": "light", "ui_scale": 1.25, "zoom_to_cursor": false})).unwrap();
@@ -13455,7 +13455,7 @@ mod tests {
         assert_eq!(app.preferences.nav, "alias", "Cancel goes back to the last Apply");
         let to = {
             let mut c = app.cam;
-            c.set_view(solidcraft_viewport::StandardView::Top);
+            c.set_view(orbe_viewport::StandardView::Top);
             c
         };
         app.animate_to(to);
@@ -13484,7 +13484,7 @@ mod tests {
     /// enabled by a change, and disabled again by Apply (#8561).
     #[test]
     fn apply_is_enabled_only_while_something_changed() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let ctx = crate::fonts::test_context();
         let input = || egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
@@ -13541,9 +13541,9 @@ mod tests {
 
     #[test]
     fn language_preference_switches_and_persists() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         // A first start follows the system (#10138), which is English in a test.
-        assert_eq!(app.preferences.language, solidcraft_ui_text::SYSTEM);
+        assert_eq!(app.preferences.language, orbe_ui_text::SYSTEM);
         assert_eq!(app.tr("ui.preferences"), "Preferences");
         assert_eq!(app.tr("ui.extrude"), "Extrude");
 
@@ -13555,7 +13555,7 @@ mod tests {
         assert_eq!(app.tr("ui.extrude"), "押し出し");
 
         // Preferences round-trip
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(orbe_engine::Session::default(), Default::default());
         other.load_prefs(&app.prefs());
         assert_eq!(other.preferences.language, "ja");
         assert!(other.preferences.history_in_browser);
@@ -13565,14 +13565,14 @@ mod tests {
     /// A STEP file opened Z-up is offered to be stood up: a quarter turn about X, undoable.
     #[test]
     fn a_y_up_step_file_can_be_stood_up() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-standup-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-standup-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("tall_in_y.step").to_string_lossy().to_string();
-        let mut src = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut src = SolveApp::new(orbe_engine::Session::default(), Default::default());
         src.run("solid.box", json!({"length": 10, "width": 40, "height": 5})).unwrap();
         src.run("file.export", json!({"path": path})).unwrap();
 
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.open_path(&path);
         assert!(app.stand_up.is_none(), "OrbeCad's own exports already have Z up");
         // Another originating system is offered (asked in the dialog, without looking at how the
@@ -13583,7 +13583,7 @@ mod tests {
         app.open_path(&path);
         let offered = app.stand_up.clone().unwrap_or_default();
         assert_eq!(offered.len(), 1, "the file's body is offered");
-        let size = |app: &SolveApp| solidcraft_engine::view::bounds(&app.session).unwrap();
+        let size = |app: &SolveApp| orbe_engine::view::bounds(&app.session).unwrap();
         assert!((size(&app).max.y - size(&app).min.y - 40.0).abs() < 1e-6);
         control(&mut app, &json!({"stand_up": true})).unwrap();
         let b = size(&app);
@@ -13593,11 +13593,11 @@ mod tests {
         assert!((size(&app).max.y - size(&app).min.y - 40.0).abs() < 1e-6, "one undo step");
 
         // Not offered when turned off, or with Y up as the default orientation.
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.preferences.offer_stand_up = false;
         app.open_path(&path);
         assert!(app.stand_up.is_none());
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.preferences.up_axis = "y".into();
         app.open_path(&path);
         assert!(app.stand_up.is_none());
@@ -13607,15 +13607,15 @@ mod tests {
     #[test]
     fn stand_up_memory_reopens_changed_files_and_can_be_disabled_or_forgotten() {
         use crate::stand_up::{Answer, Answers};
-        let dir = std::env::temp_dir().join(format!("solidcraft-standup-memory-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-standup-memory-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("plate.step").to_string_lossy().to_string();
-        let mut src = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut src = SolveApp::new(orbe_engine::Session::default(), Default::default());
         src.run("solid.box", json!({"length": 10, "width": 40, "height": 5})).unwrap();
         src.run("file.export", json!({"path": path})).unwrap();
         let text = std::fs::read_to_string(&path).unwrap().replace("'OrbeCad','OrbeCad'", "'OrbeCad','Example CAD'");
         std::fs::write(&path, &text).unwrap();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.preferences.stand_up_unknown = StandUpUnknown::Ask;
         assert!(app.preferences.remember_stand_up);
         app.open_path(&path);
@@ -13623,23 +13623,23 @@ mod tests {
         let digest = app.stand_up_digest.clone().unwrap();
         control(&mut app, &json!({"stand_up": true})).unwrap();
         assert_eq!(app.preferences.stand_up_answers.get(&digest), Some(Answer::YToZ));
-        let stood = solidcraft_engine::view::bounds(&app.session).unwrap();
+        let stood = orbe_engine::view::bounds(&app.session).unwrap();
         // Across app restarts, too: the user history round-trips through the real settings API.
-        let mut reopened = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut reopened = SolveApp::new(orbe_engine::Session::default(), Default::default());
         reopened.load_prefs(&app.prefs());
         assert!(reopened.preferences.reuse_imports);
         let hit = reopened.run("doc.open", json!({"path": path})).unwrap();
         assert_eq!(hit["import_reused"], true, "remembered stand-up applies on a cache hit");
         crate::stand_up::offer(&mut reopened, &path, &[], Some(&hit));
         assert!(reopened.stand_up.is_none());
-        assert_eq!(solidcraft_engine::view::bounds(&reopened.session).unwrap(), stood);
+        assert_eq!(orbe_engine::view::bounds(&reopened.session).unwrap(), stood);
         reopened.run("edit.undo", json!({})).unwrap();
-        let b = solidcraft_engine::view::bounds(&reopened.session).unwrap();
+        let b = orbe_engine::view::bounds(&reopened.session).unwrap();
         assert!((b.max.y - b.min.y - 40.0).abs() < 1e-6, "remembered rotation is undoable");
 
         control(&mut reopened, &json!({"reuse_imports": false})).unwrap();
         assert_eq!(reopened.run("doc.open", json!({"path": path})).unwrap()["import_reused"], false);
-        let mut settings = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut settings = SolveApp::new(orbe_engine::Session::default(), Default::default());
         settings.load_prefs(&reopened.prefs());
         assert!(!settings.preferences.reuse_imports, "reuse preference survives restart");
         control(&mut reopened, &json!({"reuse_imports": true})).unwrap();
@@ -13655,10 +13655,10 @@ mod tests {
         assert!(reopened.stand_up.is_some());
         assert_ne!(reopened.stand_up_digest.as_ref(), Some(&digest));
         control(&mut reopened, &json!({"stand_up": false})).unwrap();
-        let left = solidcraft_engine::view::bounds(&reopened.session).unwrap();
+        let left = orbe_engine::view::bounds(&reopened.session).unwrap();
         reopened.open_path(&path);
         assert!(reopened.stand_up.is_none());
-        assert_eq!(solidcraft_engine::view::bounds(&reopened.session).unwrap(), left);
+        assert_eq!(orbe_engine::view::bounds(&reopened.session).unwrap(), left);
 
         let remembered = reopened.preferences.stand_up_answers.clone();
         control(&mut reopened, &json!({"remember_stand_up": false})).unwrap();
@@ -13728,7 +13728,7 @@ mod tests {
     /// moved it off to the side.
     #[test]
     fn orbiting_around_the_origin_keeps_it_still() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.run("solid.box", json!({"length": 40, "width": 40, "height": 40})).unwrap();
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
         app.fit_view();
@@ -13752,7 +13752,7 @@ mod tests {
         assert_eq!(lenient(&json!({})).orbit_around, OrbitAround::ViewCentre);
         assert_eq!(lenient(&json!({"orbit_around": "origin"})).orbit_around, OrbitAround::Origin);
 
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         set(&mut app, &json!({"orbit_around": "origin"})).unwrap();
         assert_eq!(app.preferences.orbit_around, OrbitAround::Origin);
         set(&mut app, &json!({"orbit_cursor": true})).unwrap();
@@ -13765,7 +13765,7 @@ mod tests {
     #[test]
     fn constraint_glyph_size_defaults_to_the_old_size_and_stays_in_range() {
         assert_eq!(Prefs::default().constraint_glyph_scale, 1.0);
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         set(&mut app, &json!({"constraint_glyph_scale": 2.0})).unwrap();
         assert_eq!(app.preferences.constraint_glyph_scale, 2.0);
         for bad in [0.5, 3.5, -1.0] {
@@ -13784,7 +13784,7 @@ mod tests {
 
     #[test]
     fn orbiting_around_the_cursor_keeps_that_point_still() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.run("solid.box", json!({"length": 40, "width": 40, "height": 40})).unwrap();
         app.preferences.orbit_around = OrbitAround::Cursor;
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
@@ -13801,7 +13801,7 @@ mod tests {
     #[test]
     fn orbiting_from_an_edge_turns_around_the_point_under_the_cursor() {
         use crate::viewport::Hit;
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.run("solid.box", json!({"length": 200, "width": 40, "height": 40})).unwrap();
         app.preferences.orbit_around = OrbitAround::Cursor;
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
@@ -13832,7 +13832,7 @@ mod tests {
     /// On a sketch line too: the line's point under the cursor, not the view's middle.
     #[test]
     fn orbiting_from_a_sketch_line_turns_around_the_point_under_the_cursor() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.run("sketch.create", json!({"plane": "XY"})).unwrap();
         app.run("sketch.line", json!({"points": [[-100, 0], [100, 0]]})).unwrap();
         app.run("sketch.finish", json!({})).unwrap();
@@ -13850,7 +13850,7 @@ mod tests {
     /// point far off to the side; with nothing visible it turns around the view's centre.
     #[test]
     fn orbiting_from_empty_space_turns_around_the_visible_geometry() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.run("solid.box", json!({"length": 40, "width": 40, "height": 40})).unwrap();
         app.preferences.orbit_around = OrbitAround::Cursor;
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
@@ -13864,18 +13864,18 @@ mod tests {
         orbit(&mut app, rect, 40.0, 25.0, Some(corner));
         assert_eq!(app.viewport.orbit_pivot, Some(centre));
 
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.preferences.orbit_around = OrbitAround::Cursor;
-        app.cam.target = solidcore_record::Vec3::new(5.0, -3.0, 2.0);
+        app.cam.target = orbecore_record::Vec3::new(5.0, -3.0, 2.0);
         orbit(&mut app, rect, 40.0, 25.0, Some(corner));
-        assert_eq!(app.viewport.orbit_pivot, Some(solidcore_record::Vec3::new(5.0, -3.0, 2.0)));
+        assert_eq!(app.viewport.orbit_pivot, Some(orbecore_record::Vec3::new(5.0, -3.0, 2.0)));
     }
 
     /// The Y up preference turns the view: the camera's up axis follows it, startup included.
     #[test]
     fn up_axis_preference_turns_the_view() {
-        use solidcraft_viewport::UpAxis;
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        use orbe_viewport::UpAxis;
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         let ctx = crate::fonts::test_context();
         apply(&mut app, &ctx);
         assert_eq!(app.cam.up, UpAxis::Z);
@@ -14009,7 +14009,7 @@ mod ambient_occlusion_tests {
         h.app.safe_graphics = true;
         assert_eq!(full(&h.app), [false; 5], "ambient occlusion, dark parts shading, studio finish, blur, path tracer");
         assert_eq!(h.app.prefs(), saved, "the saved settings are untouched");
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&saved);
         assert!(restored.preferences.ambient_occlusion && restored.preferences.viewport_material_finish);
     }
@@ -14069,7 +14069,7 @@ mod ambient_occlusion_tests {
         let checkbox = crate::scenario::handle_at("view:ambient_occlusion").unwrap();
         h.call("ui.click", json!({"x":checkbox.x,"y":checkbox.y}));
         assert!(h.app.preferences.ambient_occlusion);
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert!(!restored.preferences.ambient_occlusion, "a change that was not applied is not saved (#9730)");
         h.call("ui.prefs", json!({"button":"cancel"}));
@@ -14096,7 +14096,7 @@ mod ambient_occlusion_tests {
     /// up direction; Restore Defaults turns it off again.
     #[test]
     fn dark_parts_shading_is_optional_persistent_and_follows_the_up_axis() {
-        use solidcraft_viewport::UpAxis;
+        use orbe_viewport::UpAxis;
         let old: Prefs = serde_json::from_value(json!({"msaa": 4})).unwrap();
         assert!(!old.dark_parts_shading && !Prefs::default().dark_parts_shading);
         assert_eq!(crate::viewport::sky_uniform(false, false, UpAxis::Z), [0.0, 0.0, 1.0, 0.0], "off: shaded as before");
@@ -14111,7 +14111,7 @@ mod ambient_occlusion_tests {
         h.call("ui.click", json!({"x":checkbox.x,"y":checkbox.y}));
         assert!(h.app.preferences.dark_parts_shading);
         h.call("ui.prefs", json!({"button":"apply"}));
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert!(restored.preferences.dark_parts_shading);
         h.call("ui.prefs", json!({"button":"defaults"}));
@@ -14348,7 +14348,7 @@ mod graphics_preset_tests {
         use egui::accesskit::Role;
         for theme in ["light", "dark"] {
             let mut h = crate::scenario::Harness::new();
-            let dir = std::env::temp_dir().join(format!("solidcraft-graphics-cards-{}-{theme}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("orbe-graphics-cards-{}-{theme}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             let path = dir.join("graphics.json");
             std::fs::write(&path, r#"{"backend":"vulkan","msaa":4}"#).unwrap();
@@ -14442,7 +14442,7 @@ mod graphics_preset_tests {
             h.call("ui.click", json!({"x":pos.x,"y":pos.y}));
         }
         assert!(h.app.preferences.ambient_occlusion);
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert!(!restored.preferences.ambient_occlusion, "a change that was not applied is not saved (#9730)");
         h.call("ui.prefs", json!({"button":"cancel"}));
@@ -14463,7 +14463,7 @@ mod graphics_preset_tests {
         assert_eq!(h.app.preferences.supersampling, 2.0);
         assert!(h.app.preferences.supersampling_adaptive);
         // The dialog is closed now: what is saved is the live state, quality included (#9730).
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         for edit in [
             json!({"display_quality":"ultra"}),
@@ -14500,7 +14500,7 @@ mod perspective_fov_tests {
 
     fn graphics_slider(h: &mut crate::scenario::Harness) -> egui::Rect {
         h.call("ui.prefs", json!({"open": "Graphics"}));
-        let label = solidcraft_ui_text::tr("prefs.perspective_fov");
+        let label = orbe_ui_text::tr("prefs.perspective_fov");
         reveal_preference(h, &format!("dialog:slider:{label}"));
         crate::scenario::rect_of(&format!("dialog:slider_track:{label}")).expect("the Field of view slider")
     }
@@ -14644,8 +14644,8 @@ mod perspective_fov_tests {
         let mut h = crate::scenario::Harness::new();
         h.call("ui.set", json!({"perspective": true}));
         h.frames(2);
-        let to = solidcraft_viewport::Camera { distance: 300.0, ..h.app.cam };
-        h.app.cam_anim = Some(solidcraft_viewport::CameraAnim::new(h.app.cam, to, h.app.now));
+        let to = orbe_viewport::Camera { distance: 300.0, ..h.app.cam };
+        h.app.cam_anim = Some(orbe_viewport::CameraAnim::new(h.app.cam, to, h.app.now));
         let from = h.app.cam;
         set(&mut h.app, &json!({"perspective_fov": 1.0})).unwrap();
         let k = (0.6f64 * 0.5).tan() / 0.5f64.tan();
@@ -14697,7 +14697,7 @@ mod settings_search_tests {
         assert!(!matches_text("rzd", &["Reverse zoom direction"]));
         assert!(!matches_text("q", &["Units of new designs"]));
         assert!(!matches_text("qqqq", &["Units of new designs"]));
-        let _language = solidcraft_ui_text::scope("fr");
+        let _language = orbe_ui_text::scope("fr");
         assert!(matches_text("units", &["Unités des nouvelles conceptions"]));
         assert!(matches_text("preferences", &["préférences"]));
         assert!(matches_text("dark", &["Theme"]));
@@ -14710,13 +14710,13 @@ mod settings_search_tests {
     #[test]
     fn search_finds_right_to_left_labels_typed_in_reading_order() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("he");
-        let label = solidcraft_ui_text::tr("prefs.bodies_folders");
+        let _language = orbe_ui_text::scope("he");
+        let label = orbe_ui_text::tr("prefs.bodies_folders");
         assert!(matches_text("תיקיות גופים", &[label]), "the label as it is typed");
         assert!(matches_text("גופים תיקיות", &[label]), "the words swapped still match");
         assert!(matches_text("תיקיות", &[label]), "one word still matches");
-        let _language = solidcraft_ui_text::scope("ar");
-        let label = solidcraft_ui_text::tr("prefs.bodies_folders");
+        let _language = orbe_ui_text::scope("ar");
+        let label = orbe_ui_text::tr("prefs.bodies_folders");
         assert!(matches_text("مجلدات الأجسام", &[label]), "the label as it is typed");
         assert!(matches_text("الأجسام مجلدات", &[label]), "the words swapped still match");
         assert!(matches_text("مجلدات", &[label]), "one word still matches");
@@ -14725,9 +14725,9 @@ mod settings_search_tests {
     #[test]
     fn the_search_field_names_the_window_it_searches() {
         crate::i18n::install();
-        let name = solidcraft_ui_text::tr("ui.preferences").to_lowercase();
+        let name = orbe_ui_text::tr("ui.preferences").to_lowercase();
         for id in ["prefs.search", "prefs.search_empty"] {
-            let text = solidcraft_ui_text::tr(id).to_lowercase();
+            let text = orbe_ui_text::tr(id).to_lowercase();
             assert!(text.contains(&name), "`{text}` should name the window `{name}`");
         }
     }
@@ -14755,9 +14755,9 @@ mod settings_search_tests {
             ("prefs.sketch.whole_bodies", "Click selects whole bodies"),
         ];
         for lang in ["en", "en-GB", "ar", "de", "he", "ja", "ko", "vi", "zh"] {
-            let _language = solidcraft_ui_text::scope(lang);
+            let _language = orbe_ui_text::scope(lang);
             for (id, legacy) in cases {
-                assert!(matches_text(legacy, &[solidcraft_ui_text::tr(id)]), "{lang}: {legacy} still finds {id}");
+                assert!(matches_text(legacy, &[orbe_ui_text::tr(id)]), "{lang}: {legacy} still finds {id}");
             }
         }
     }
@@ -15491,7 +15491,7 @@ mod settings_search_tests {
             h.call("ui.prefs", json!({"open":"Shortcuts","theme":theme}));
             h.step(&json!({"click":{"handle":"keymap:filter"}})).unwrap();
             h.step(&json!({"text":"solid.extrude"})).unwrap();
-            let command = solidcraft_engine::command_specs().last().unwrap().id;
+            let command = orbe_engine::command_specs().last().unwrap().id;
             let original = crate::toolbar_custom::export(&h.app);
             h.app.prefs_window.shell.filter = command.into();
             let find = |h: &crate::scenario::Harness| {
@@ -15613,9 +15613,9 @@ mod kit_use_tests {
 
     #[test]
     fn preferences_preserves_every_page_and_footer_in_both_themes() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = orbe_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             let mut h = crate::scenario::Harness::new();
             h.app.preferences.theme = if dark { "dark" } else { "light" }.into();
             h.app.home.open = false;
@@ -15672,7 +15672,7 @@ mod kit_use_tests {
                 }
             }
         }
-        solidcraft_theme::set_dark(previous);
+        orbe_theme::set_dark(previous);
     }
 
     #[test]
@@ -15706,7 +15706,7 @@ mod kit_use_tests {
     #[test]
     fn recent_colours_are_saved_with_the_preferences_and_hostile_entries_dropped() {
         use serde_json::json;
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
         let mut list = vec![json!([1, 2, 3]), json!([300, 0, 0]), json!("red"), json!([1, 2]), json!(null)];
         list.extend((0..50).map(|i| json!([i, i, i])));
         app.load_prefs(&json!({ "recent_colors": list }).to_string());
@@ -15716,7 +15716,7 @@ mod kit_use_tests {
         crate::ui_kit::recent_colors::share(&ctx, &mut app.ui.recent_colors);
         remember_color(&ctx, [9, 8, 7], None);
         crate::ui_kit::recent_colors::share(&ctx, &mut app.ui.recent_colors);
-        let mut restored = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = crate::SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&app.prefs());
         assert_eq!(restored.ui.recent_colors.first(), Some(&[9, 8, 7]));
         assert_eq!(restored.ui.recent_colors.get(1), Some(&[1, 2, 3]));

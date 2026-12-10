@@ -1,10 +1,10 @@
-//! SolidCraft's STEP export, byte for byte, and its round trip.
+//! OrbeCad's STEP export, byte for byte, and its round trip.
 //!
 //! Every STEP file in the repository's STEP fixtures (`tests/step-conformance`,
-//! `tests/step-regressions`, the import kernel cases and solidcore-step's fixtures) is read
+//! `tests/step-regressions`, the import kernel cases and orbecore-step's fixtures) is read
 //! and written back through `step_export_bodies`. The written text's digest must be the one in
 //! [`DIGESTS`]. These digests were taken from the export as it was before the AP242 product layer
-//! moved into solidcore-step, except the torus-ring spline whose exact torus support is now
+//! moved into orbecore-step, except the torus-ring spline whose exact torus support is now
 //! proved and written analytically (#16297). A small assembly
 //! with names and a colour goes through `step_export_products` the same way.
 //!
@@ -17,8 +17,8 @@
 //!
 //! `STEP_EXPORT_BYTES_PRINT=1` prints the table instead of checking it.
 
-use solidcore_record::Vec3;
-use solidcraft_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, cylinder, measure, step_export_bodies, step_export_products, step_import};
+use orbecore_record::Vec3;
+use orbe_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, cylinder, measure, step_export_bodies, step_export_products, step_import};
 
 /// FNV-1a, 64 bits: a stable digest of the written text.
 fn digest(text: &str) -> String {
@@ -37,7 +37,7 @@ fn fixtures(root: &std::path::Path) -> Vec<String> {
         root.join("tests/step-conformance"),
         root.join("tests/step-regressions"),
         root.join("tests/kernel-cases/import"),
-        root.join("solidcore/crates/solidcore-step/tests/fixtures"),
+        root.join("orbecore/crates/orbecore-step/tests/fixtures"),
     ];
     while let Some(dir) = walk.pop() {
         for entry in std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {
@@ -73,7 +73,7 @@ const NO_READ_BACK: &[&str] = &["tests/step-regressions/thread_crest_band.step"]
 /// bit-for-bit identical; its eight polynomial cubic edges now enter SMLib as non-rational
 /// (`w = NOW`, #20422), shifting its eight SMLib-fitted 2D pcurves by at most 2.72e-15 in UV and
 /// line #8 uncertainty by 9e-15 (0.017508281886215407 -> 0.01750828188620642).
-/// `stepped_tapered_hole.step` is new (solidcore#3253): a block whose stepped, tapered hole has
+/// `stepped_tapered_hole.step` is new (orbecore#3253): a block whose stepped, tapered hole has
 /// whole-turn cone faces that close on their seams beside a quarter line.
 /// Entries whose export's bytes differ only on macOS's math functions, beside the pinned values
 /// above: the reader's seam split now lands on the edge's own knot, and the pcurves made beside it
@@ -84,8 +84,8 @@ const NO_READ_BACK: &[&str] = &["tests/step-regressions/thread_crest_band.step"]
 #[cfg(target_os = "macos")]
 #[rustfmt::skip]
 const DIGESTS_MACOS: &[(&str, &str)] = &[
-    ("solidcore/crates/solidcore-step/tests/fixtures/discord-2026-10-30-fillet.step", "710ec80508bae43a"),
-    ("solidcore/crates/solidcore-step/tests/fixtures/rod_doubled_edge.step", "ef5f1b70be16e528"),
+    ("orbecore/crates/orbecore-step/tests/fixtures/discord-2026-10-30-fillet.step", "710ec80508bae43a"),
+    ("orbecore/crates/orbecore-step/tests/fixtures/rod_doubled_edge.step", "ef5f1b70be16e528"),
     ("tests/kernel-cases/import/258-cone-point-vertex/input.step", "4bcaf00c71d3beca"),
     ("tests/kernel-cases/import/258-cone-to-point/input.step", "e9765615a698856d"),
     ("tests/kernel-cases/import/4005-cylinder-written-as-near-zero-cone/input.step", "ace0f6500312d1e1"),
@@ -117,10 +117,10 @@ fn with_macos_digests(expected: Vec<(String, String)>) -> Vec<(String, String)> 
 
 #[rustfmt::skip]
 const DIGESTS: &[(&str, &str)] = &[
-    ("solidcore/crates/solidcore-step/tests/fixtures/closed-spline-cylinder.step", "2b7d457b87394f2c"),
-    ("solidcore/crates/solidcore-step/tests/fixtures/discord-2026-10-30-fillet.step", "902c8f135a031308"),
-    ("solidcore/crates/solidcore-step/tests/fixtures/rod_doubled_edge.step", "7e5ec3041433853c"),
-    ("solidcore/crates/solidcore-step/tests/fixtures/stepped_tapered_hole.step", "580fd86750a6eb21"),
+    ("orbecore/crates/orbecore-step/tests/fixtures/closed-spline-cylinder.step", "2b7d457b87394f2c"),
+    ("orbecore/crates/orbecore-step/tests/fixtures/discord-2026-10-30-fillet.step", "902c8f135a031308"),
+    ("orbecore/crates/orbecore-step/tests/fixtures/rod_doubled_edge.step", "7e5ec3041433853c"),
+    ("orbecore/crates/orbecore-step/tests/fixtures/stepped_tapered_hole.step", "580fd86750a6eb21"),
     ("tests/kernel-cases/import/1721-closed-bspline-tube-face/input.step", "30a183e14f3b58b3"),
     ("tests/kernel-cases/import/2043-outer-bound-opposing-surface-sense/input.step", "d8c5f6b3ce4ea3cf"),
     ("tests/kernel-cases/import/258-cone-point-vertex/input.step", "be8c91bead2f5a20"),
@@ -169,7 +169,7 @@ const DIGESTS: &[(&str, &str)] = &[
 ];
 
 /// Each body's (face count, volume) as read.
-fn measures(bodies: &[solidcraft_kernel::ImportedBody]) -> Vec<(usize, f64)> {
+fn measures(bodies: &[orbe_kernel::ImportedBody]) -> Vec<(usize, f64)> {
     bodies
         .iter()
         .map(|b| {
@@ -198,13 +198,13 @@ fn round_trip(name: &str, first: &[(usize, f64)], text: &str) -> Result<(), Stri
 }
 
 #[cfg(all(target_os = "windows", target_env = "msvc", target_arch = "x86_64"))]
-fn fixed_input_digest(name: &str, live: &[solidcraft_kernel::ImportedBody], header: &StepHeader) -> Option<String> {
-    use solidcraft_kernel::{decode_native_body, encode_native_body};
+fn fixed_input_digest(name: &str, live: &[orbe_kernel::ImportedBody], header: &StepHeader) -> Option<String> {
+    use orbe_kernel::{decode_native_body, encode_native_body};
 
     // Inputs captured from the unchanged Linux test at 6ff467866. The existing
     // DIGESTS identify the writer's output for these exact records.
     let input: &[u8] = match name {
-        "solidcore/crates/solidcore-step/tests/fixtures/discord-2026-10-30-fillet.step" => {
+        "orbecore/crates/orbecore-step/tests/fixtures/discord-2026-10-30-fillet.step" => {
             include_bytes!("fixtures/step-export-inputs/discord-2026-10-30-fillet.scbrep")
         }
         "tests/step-regressions/cylinder_rim_off_its_wall.step" => include_bytes!("fixtures/step-export-inputs/cylinder_rim_off_its_wall.scbrep"),
@@ -230,7 +230,7 @@ fn fixed_input_digest(name: &str, live: &[solidcraft_kernel::ImportedBody], head
     // `discord-2026-10-30-fillet.scbrep` is still the 6ff467866 Linux capture (prior to #20422):
     // verify the STEP writer stays byte-identical on that record while `DIGESTS` pins the live
     // post-#20422 Linux digest.
-    if name == "solidcore/crates/solidcore-step/tests/fixtures/discord-2026-10-30-fillet.step" {
+    if name == "orbecore/crates/orbecore-step/tests/fixtures/discord-2026-10-30-fillet.step" {
         assert_eq!(digest(&bytes), "5545d4ee93431803", "{name}: fixed input export changed");
         return Some("902c8f135a031308".to_string());
     }

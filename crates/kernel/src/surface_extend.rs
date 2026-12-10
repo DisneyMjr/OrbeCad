@@ -30,13 +30,13 @@
 //! an edge that is not a whole side of its surface's box (a trimmed edge, whose extension is no
 //! curve SMLib holds exactly).
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcore_record::Vec3;
-use solidcore_record::brep::{self};
-use solidcraft_geom::brep::eval::CurveEval;
-use solidcraft_smlib::trim::Continuation;
+use orbecore_record::Vec3;
+use orbecore_record::brep::{self};
+use orbe_geom::brep::eval::CurveEval;
+use orbe_smlib::trim::Continuation;
 
 use crate::body::Body;
 use crate::history::{Change, FaceOrigin};
@@ -348,13 +348,13 @@ fn one_face(body: &Body, at: &[Vec3], distance: f64, mode: ExtendMode) -> Result
     let mut sheet = sb.tagged(0).map_err(|e| failed("tag", e))?;
     for p in at {
         sheet = sheet.extend_sheet([p.x, p.y, p.z], reach, distance, how).map_err(|e| match e {
-            solidcraft_smlib::Error::Unsupported => KernelError::Invalid(
+            orbe_smlib::Error::Unsupported => KernelError::Invalid(
                 "not supported yet: extending an edge that is not a whole side of its surface's parameter box (a trimmed edge)".into(),
             ),
-            solidcraft_smlib::Error::NotExact => KernelError::Invalid(format!(
+            orbe_smlib::Error::NotExact => KernelError::Invalid(format!(
                 "the surface cannot be extended exactly {distance} mm there: the extension would run past a pole of its surface, wrap round it, or not reach that length"
             )),
-            solidcraft_smlib::Error::NoMatch { .. } => KernelError::Invalid(format!("no edge at {p}")),
+            orbe_smlib::Error::NoMatch { .. } => KernelError::Invalid(format!("no edge at {p}")),
             e => failed("extend", e),
         })?;
     }
@@ -389,11 +389,11 @@ fn up_to(body: &Body, at: &[Vec3], picked: &[(usize, usize)], tool: &SplitTool, 
 fn reach_of(body: &Body, at: &[Vec3], target: &Body) -> Result<f64> {
     let size = body.size().max(1e-6);
     let own = size * REACH;
-    // A target with no solidcore form (a mesh) is refused where it would cut.
+    // A target with no orbecore form (a mesh) is refused where it would cut.
     let (Some(p), Some(form)) = (at.first(), target.ops_body()) else { return Ok(own) };
     let (lo, hi) = form.0.bounds().map_err(|e| failed("target bounds", e.to_string()))?;
     let farthest =
-        solidcore_ops::measure::box_max_distance_to_point(lo, hi, [p.x, p.y, p.z]).map_err(|e| failed("target distance", e.to_string()))?;
+        orbecore_ops::measure::box_max_distance_to_point(lo, hi, [p.x, p.y, p.z]).map_err(|e| failed("target distance", e.to_string()))?;
     Ok(own.max(farthest + 2.0 * size))
 }
 
@@ -429,7 +429,7 @@ fn failed(what: &str, e: impl crate::Cause) -> KernelError {
 mod tests {
     use super::*;
     use crate::{measure, patch_region};
-    use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2};
+    use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2};
     use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
     fn rel(a: f64, b: f64) -> f64 {

@@ -3,11 +3,11 @@
 //! a component's over the physical material's look; a body with none of these keeps the colour
 //! it was imported with.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 use crate::Document;
 
@@ -81,9 +81,9 @@ impl Look {
     /// The name to write with this look's colour in a file (a STEP `COLOUR_RGB` name): its own,
     /// unless it is the plain [`CUSTOM`], which says nothing.
     pub fn file_name(&self) -> Option<String> {
-        (self.name != CUSTOM).then(|| self.name.clone()).and_then(|n| solidcraft_kernel::colour_name(&n))
+        (self.name != CUSTOM).then(|| self.name.clone()).and_then(|n| orbe_kernel::colour_name(&n))
     }
-    pub fn opaque_surface(&self) -> crate::Result<Option<solidcraft_viewport::surface::OpaqueSurface>> {
+    pub fn opaque_surface(&self) -> crate::Result<Option<orbe_viewport::surface::OpaqueSurface>> {
         if self.pbr.is_some() && self.opacity != 1.0 {
             return Err(crate::DocError::Invalid("opaque PBR requires opacity 1".into()));
         }
@@ -94,7 +94,7 @@ impl Look {
         self.color.map(|x| x as f32 / 255.0)
     }
     pub fn hex(&self) -> String {
-        solidcraft_color::hex::format(self.color)
+        orbe_color::hex::format(self.color)
     }
 }
 
@@ -138,7 +138,7 @@ impl ImportedLook {
             return b.imported.clone();
         }
         let names = crate::naming::face_names(b);
-        let named = |f: &solidcraft_kernel::FacePaint| names.get(f.face).map(|n| crate::naming::strip_piece(n).to_string());
+        let named = |f: &orbe_kernel::FacePaint| names.get(f.face).map(|n| crate::naming::strip_piece(n).to_string());
         let painted = b.body.paint().map_or(&[][..], |p| p.faces.as_slice());
         let faces = painted.iter().filter_map(|f| named(f).map(|n| (n, (f.color, f.opacity)))).collect();
         let face_names = painted.iter().filter_map(|f| Some((named(f)?, f.name.clone()?))).collect();
@@ -586,14 +586,14 @@ mod tests {
     }
 
     fn imported_box() -> crate::ModelBody {
-        let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.)).unwrap();
+        let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.)).unwrap();
         let faces = body
             .faces(0.01)
             .unwrap()
             .iter()
-            .map(|face| solidcraft_kernel::FacePaint { face: face.index, color: [1., 0., 0.], opacity: 0.5, name: None })
+            .map(|face| orbe_kernel::FacePaint { face: face.index, color: [1., 0., 0.], opacity: 0.5, name: None })
             .collect();
-        crate::ModelBody::new("Imported".into(), body.with_paint(Some(solidcraft_kernel::Paint { opacity: 1., faces, name: None })), 1)
+        crate::ModelBody::new("Imported".into(), body.with_paint(Some(orbe_kernel::Paint { opacity: 1., faces, name: None })), 1)
     }
 
     fn check_imported_appearance_precedence(body: &crate::ModelBody) {
@@ -727,7 +727,7 @@ mod tests {
         doc.components.push(crate::Component { id: 1, name: "Part".into(), ..Default::default() });
         doc.body_components.insert("B".into(), 1);
         let mut state = crate::ModelState::default();
-        state.bodies.push(crate::ModelBody::new("B".into(), solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.)).unwrap(), 1));
+        state.bodies.push(crate::ModelBody::new("B".into(), orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.)).unwrap(), 1));
         (doc, state)
     }
 

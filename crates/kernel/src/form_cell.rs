@@ -1,7 +1,7 @@
 //! A body's kernel form, kept between uses and let go on request (#19629).
 //!
 //! A body is its record. The kernel works on forms made from that record: the SMLib form its
-//! operations take ([`crate::Body::smlib`]) and the solidcore-ops form its faces are measured on
+//! operations take ([`crate::Body::smlib`]) and the orbecore-ops form its faces are measured on
 //! (`Body::ops_body`). A form is several times its record once operations have measured and
 //! checked it, so a body that is only kept to find its result again lets its forms go
 //! ([`crate::Body::release_kernel_form`]); the record gives each again on its next use.

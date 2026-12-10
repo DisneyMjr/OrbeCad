@@ -10,7 +10,7 @@
 //! (where the scanner stood) is not applied: the points keep the file's own coordinates. The
 //! file is untrusted: counts are checked against its size and capped.
 
-use solidcraft_doc::point_cloud::{Column, Complex, Floats, MAX_COLUMNS, On};
+use orbe_doc::point_cloud::{Column, Complex, Floats, MAX_COLUMNS, On};
 
 use crate::ply_complex::PlyCloud;
 use crate::{IoError, Result};
@@ -191,9 +191,9 @@ fn header(bytes: &[u8]) -> Result<Header> {
     let (mut values, mut row) = (0usize, 0usize);
     for (((name, size), kind), count) in names.into_iter().zip(sizes).zip(types).zip(counts) {
         let num = Num::of(&kind, size)
-            .ok_or_else(|| invalid(format!("SolidCraft does not read the type of field `{}` (`{}` of {size} bytes)", short(&name), short(&kind))))?;
+            .ok_or_else(|| invalid(format!("OrbeCad does not read the type of field `{}` (`{}` of {size} bytes)", short(&name), short(&kind))))?;
         let (first, offset) = (values, row);
-        values = values.checked_add(count).filter(|v| *v <= MAX_VALUES).ok_or_else(|| invalid("a point has more values than SolidCraft reads"))?;
+        values = values.checked_add(count).filter(|v| *v <= MAX_VALUES).ok_or_else(|| invalid("a point has more values than OrbeCad reads"))?;
         row += count * num.size();
         fields.push(Field { name, num, count, first, offset });
     }

@@ -58,10 +58,10 @@ mod tests {
 
     #[test]
     fn only_joins_to_an_object_saved_before_format_40_keep_the_body_apart() {
-        let mut old = design("solidcraft/39");
+        let mut old = design("orbe/39");
         super::step(&mut old).unwrap();
         assert_eq!(apart(&old), [true, false, false]);
-        for newer in ["solidcraft/40", "solidcraft/46"] {
+        for newer in ["orbe/40", "orbe/46"] {
             let mut v = design(newer);
             super::step(&mut v).unwrap();
             assert_eq!(apart(&v), [false, false, false], "{newer}");

@@ -1,6 +1,6 @@
 use crate::scenario::Harness;
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 
 /// #16994: the point a click places lands where the pointer is. The horizontal or vertical
 /// inference turns the line to the axis, and the end of the line moves with it: on a long line
@@ -9,7 +9,7 @@ use solidcraft_engine::geom::prelude::*;
 /// the pointer's reach, the reach every other snap uses.
 #[test]
 fn a_line_end_that_turns_to_an_axis_stays_within_the_pointer_reach() {
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     let mut h = Harness::new();
     h.app.home.open = false;
     h.app.run("sketch.create", json!({"plane": "XY"})).unwrap();
@@ -38,7 +38,7 @@ fn a_line_end_that_turns_to_an_axis_stays_within_the_pointer_reach() {
 /// Horizontal constraint: the inference is bounded, not gone (#16994).
 #[test]
 fn a_line_end_within_the_pointer_reach_still_turns_to_the_axis() {
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     let mut h = Harness::new();
     h.app.home.open = false;
     h.app.run("sketch.create", json!({"plane": "XY"})).unwrap();
@@ -61,7 +61,7 @@ fn a_line_end_within_the_pointer_reach_still_turns_to_the_axis() {
     let placed = sk.points.iter().map(|p| p.pos).find(|p| p.dist(Vec2::ZERO) > 1.0).expect("the line's end is in the sketch");
     assert!(placed.y.abs() < 1e-9, "the line is horizontal: {placed:?}");
     assert!(
-        sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Horizontal { .. })),
+        sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Horizontal { .. })),
         "the line is constrained: {:?}",
         sk.constraints
     );
@@ -71,7 +71,7 @@ fn a_line_end_within_the_pointer_reach_still_turns_to_the_axis() {
 /// the line's end goes (the band). The evidence for the pull request.
 #[test]
 fn evidence_the_line_end_lands_away_from_the_pointer() {
-    let Ok(dir) = std::env::var("SOLIDCRAFT_16994_EVIDENCE") else { return };
+    let Ok(dir) = std::env::var("ORBE_16994_EVIDENCE") else { return };
     let mut h = Harness::new();
     h.app.home.open = false;
     h.app.run("sketch.create", json!({"plane": "XY"})).unwrap();
@@ -156,7 +156,7 @@ fn repeated_first_point_is_neutral_and_drawing_can_continue() {
 /// with.
 #[test]
 fn a_squared_corner_keeps_its_snap_only_where_it_was_clicked() {
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
     for command in ["sketch.rectangle.two_point", "sketch.rectangle.center"] {
         let mut tool = super::Tool::for_command(command).unwrap();
         tool.pts.push((Vec2::new(20.0, 0.0), None));

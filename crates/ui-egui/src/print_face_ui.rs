@@ -3,7 +3,7 @@
 //! changes it (`dialogs_save_mesh`). Each change is a `body.print_face` command, so it undoes.
 
 use serde_json::json;
-use solidcraft_engine::Sel;
+use orbe_engine::Sel;
 
 use crate::SolveApp;
 
@@ -20,7 +20,7 @@ fn send_to_slicer_open(app: &SolveApp) -> bool {
 
 /// Hand the "Keep print faces" preference to `session`: whether a save keeps print faces and
 /// an opened design keeps the ones it has.
-pub(crate) fn sync(session: &mut solidcraft_engine::Session, prefs: &crate::prefs::Prefs) {
+pub(crate) fn sync(session: &mut orbe_engine::Session, prefs: &crate::prefs::Prefs) {
     session.keep_print_faces = prefs.keep_print_faces;
 }
 
@@ -36,7 +36,7 @@ pub(crate) fn current(app: &SolveApp, body: &str) -> Option<Sel> {
     let world = crate::open_meshing::session_world(&app.session);
     let b = world.body(body)?;
     let face = app.session.doc.print_face(&world, b)?.ok()?;
-    let point = solidcraft_engine::doc::naming::face_spot(b, face.index).map_or(face.point, |spot| spot.point);
+    let point = orbe_engine::doc::naming::face_spot(b, face.index).map_or(face.point, |spot| spot.point);
     Some(Sel::Face { body: body.to_string(), index: face.index, point })
 }
 
@@ -57,23 +57,23 @@ pub(crate) fn toggle(app: &mut SolveApp) {
         _ => None,
     };
     let Some((face, body, index)) = picked else {
-        app.set_status(solidcraft_ui_text::tr("ui.print_face_pick"), true);
+        app.set_status(orbe_ui_text::tr("ui.print_face_pick"), true);
         return;
     };
     let clear = is_print_face(app, &body, index);
     if set(app, &body, if clear { None } else { Some(&face) }) {
         let id = if clear { "ui.print_face_cleared" } else { "ui.print_face_set" };
-        app.set_status(solidcraft_ui_text::format(id, &[("body", &body)]), false);
+        app.set_status(orbe_ui_text::format(id, &[("body", &body)]), false);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use solidcraft_engine::Sel;
+    use orbe_engine::Sel;
 
     fn app() -> crate::SolveApp {
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("solid.box", json!({"length": 20, "width": 10, "height": 5, "corner": [0, 0, 0], "body_name": "Block"})).unwrap();
         app
     }
@@ -82,8 +82,8 @@ mod tests {
     fn select_face(app: &mut crate::SolveApp, point: [f64; 3]) -> usize {
         let world = crate::open_meshing::session_world(&app.session);
         let body = world.body("Block").unwrap();
-        let p = solidcore_record::Vec3::new(point[0], point[1], point[2]);
-        let index = solidcraft_engine::doc::appearance::face_index_at(body, p).unwrap();
+        let p = orbecore_record::Vec3::new(point[0], point[1], point[2]);
+        let index = orbe_engine::doc::appearance::face_index_at(body, p).unwrap();
         app.session.selection = vec![Sel::Face { body: "Block".into(), index, point: p }];
         index
     }
@@ -135,7 +135,7 @@ mod tests {
         h.app.session.selection.clear();
         h.settle();
         let before = drawn(&h);
-        let top = Sel::Face { body: "Block".into(), index: 0, point: solidcore_record::Vec3::new(10.0, 5.0, 5.0) };
+        let top = Sel::Face { body: "Block".into(), index: 0, point: orbecore_record::Vec3::new(10.0, 5.0, 5.0) };
         assert!(super::set(&mut h.app, "Block", Some(&top)));
         h.app.session.selection.clear();
         h.settle();
@@ -174,10 +174,10 @@ mod tests {
 
     /// Save the design to a fresh file for `case` and open it again in the app; the file.
     fn save_and_reopen(app: &mut crate::SolveApp, case: &str) -> String {
-        let dir = std::env::temp_dir().join(format!("solidcraft-print-face-ui-{case}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-print-face-ui-{case}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("block.solidcraft").to_string_lossy().into_owned();
+        let path = dir.join("block.orbe").to_string_lossy().into_owned();
         app.run("file.save", json!({"path": path})).unwrap();
         app.run("file.new", json!({})).unwrap();
         app.run("doc.open", json!({"path": path})).unwrap();
@@ -195,7 +195,7 @@ mod tests {
         assert_eq!(app.session.doc.features.len(), 1, "and with everything else");
         // A design saved with a print face (by an older version, or with the preference on)
         // opens without it, and the rest of it intact.
-        let mut older = solidcraft_engine::Session::default();
+        let mut older = orbe_engine::Session::default();
         older.execute("doc.open", &json!({"path": path})).unwrap();
         older.execute("body.print_face", &json!({"body": "Block", "point": [20, 5, 2.5]})).unwrap();
         older.execute("file.save", &json!({"path": path})).unwrap();
@@ -218,7 +218,7 @@ mod tests {
         app.start("body.print_face");
         // The design's text with its print face, as an older version or a kept save wrote it.
         assert!(app.session.doc.print_faces.contains_key("Block"));
-        let text = String::from_utf8(solidcraft_engine::io::write_design(&app.session.doc).unwrap()).unwrap();
+        let text = String::from_utf8(orbe_engine::io::write_design(&app.session.doc).unwrap()).unwrap();
         crate::documents::import(&mut app, &json!({"text": text})).unwrap();
         assert!(app.session.doc.print_faces.is_empty(), "imported without its print face");
         assert!(!app.session.is_dirty(), "dropping it is not an unsaved change");

@@ -8,9 +8,9 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, OnceLock};
 
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::{Document, FeatureKind, FeatureResult, Mat, ModelState};
-use solidcraft_engine::occurrences::OccurrencePlacement;
+use orbe_engine::Session;
+use orbe_engine::doc::{Document, FeatureKind, FeatureResult, Mat, ModelState};
+use orbe_engine::occurrences::OccurrencePlacement;
 
 use crate::SolveApp;
 use crate::ui_kit::Status;
@@ -263,7 +263,7 @@ impl Model {
             || (doc.occurrences.len() <= BODY_PATHS_AT_ONCE && state.bodies.len() <= BODY_PATHS_AT_ONCE)
         {
             let _ = ctx;
-            self.body_paths = Some(Arc::new(solidcraft_engine::occurrences::body_paths(&doc, &state)));
+            self.body_paths = Some(Arc::new(orbe_engine::occurrences::body_paths(&doc, &state)));
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -272,7 +272,7 @@ impl Model {
             let ctx = ctx.cloned();
             let (worker_doc, worker_state) = (doc.clone(), state.clone());
             let spawned = std::thread::Builder::new().name("browser-body-paths".into()).spawn(move || {
-                let paths = Arc::new(solidcraft_engine::occurrences::body_paths(&worker_doc, &worker_state));
+                let paths = Arc::new(orbe_engine::occurrences::body_paths(&worker_doc, &worker_state));
                 if tx.send(paths).is_ok()
                     && let Some(ctx) = ctx
                 {
@@ -284,7 +284,7 @@ impl Model {
                 return;
             }
             // No thread to name them on: name them here, as before.
-            self.body_paths = Some(Arc::new(solidcraft_engine::occurrences::body_paths(&doc, &state)));
+            self.body_paths = Some(Arc::new(orbe_engine::occurrences::body_paths(&doc, &state)));
         }
     }
 

@@ -3,8 +3,8 @@
 //! unfinished values, nothing is drawn.
 
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::frame::{Anchor, SectionView};
+use orbe_engine::Sel;
+use orbe_engine::doc::frame::{Anchor, SectionView};
 
 use super::*;
 use crate::dialogs_frame::{ANCHORS, Member};
@@ -59,7 +59,7 @@ fn view(h: &Harness) -> SectionView {
     let d = h.app.dialog.as_ref().expect("a dialog is open");
     let Kind::Frame(m) = &d.kind else { panic!("a Frame Member dialog") };
     let p = crate::dialogs_frame::shown_params(&h.app, m, &d.inputs, &d.extra).unwrap();
-    solidcraft_engine::cmd::member_section_view(&h.app.session, &p).unwrap()
+    orbe_engine::cmd::member_section_view(&h.app.session, &p).unwrap()
 }
 
 fn point(v: &SectionView, a: Anchor) -> Vec2 {
@@ -81,7 +81,7 @@ fn drag(h: &mut Harness, to: Value) {
 
 /// A length the dialog shows, in mm.
 fn mm(h: &Harness, text: &str) -> f64 {
-    crate::length_input::eval(&h.app.session.doc, text, solidcraft_engine::doc::expr::Kind::Length).unwrap()
+    crate::length_input::eval(&h.app.session.doc, text, orbe_engine::doc::expr::Kind::Length).unwrap()
 }
 
 fn offset(h: &mut Harness) -> [String; 2] {
@@ -268,7 +268,7 @@ fn offset_fields_move_the_member_from_its_anchor() {
     let p = Vec2::new(point(&v, Anchor::Bottom).x - 10.0, point(&v, Anchor::Bottom).y - 30.0);
     drag(&mut h, world(v.world(p)));
     let off = member(&mut h).offset.clone();
-    let mm = |t: &str| crate::length_input::eval(&h.app.session.doc, t, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+    let mm = |t: &str| crate::length_input::eval(&h.app.session.doc, t, orbe_engine::doc::expr::Kind::Length).unwrap();
     assert!((mm(&off[0]) - 10.0).abs() < 0.1 + 1e-9 && (mm(&off[1]) - 30.0).abs() < 0.1 + 1e-9, "{off:?}");
 
     // A hot point empties them; both empty is no located point.
@@ -284,7 +284,7 @@ fn offset_fields_move_the_member_from_its_anchor() {
     assert!(err.contains("Offset A"), "{err}");
     // The rows are labelled A and B, not the world's X and Y.
     assert!(h.at(&json!({"handle": "dialog:ui.frame_offset_a"})).is_ok() && h.at(&json!({"handle": "dialog:ui.frame_offset_b"})).is_ok());
-    assert_eq!(solidcraft_ui_text::tr_label("ui.frame_offset_a"), "Offset A");
+    assert_eq!(orbe_ui_text::tr_label("ui.frame_offset_a"), "Offset A");
     assert_eq!(locate(&h), None);
 }
 
@@ -431,7 +431,7 @@ fn ok_is_refused_when_the_typed_offsets_cannot_be_applied() {
     // Typed straight past the limit, refused too.
     let m = member(&mut h);
     m.dims[m.kind][0] = "40 mm".into();
-    m.offset = [format!("{} mm", solidcraft_engine::doc::frame::MAX_PROFILE_SIZE), String::new()];
+    m.offset = [format!("{} mm", orbe_engine::doc::frame::MAX_PROFILE_SIZE), String::new()];
     h.settle();
     let err = crate::dialogs::apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap_err();
     assert!(err.contains("Offset A"), "{err}");
@@ -659,7 +659,7 @@ fn the_owned_area_goes_with_the_section() {
 fn an_offset_past_the_largest_profile_is_refused() {
     let mut h = post();
     member(&mut h).anchor = index("bottom");
-    member(&mut h).offset = [String::new(), format!("{} mm", solidcraft_engine::doc::frame::MAX_PROFILE_SIZE)];
+    member(&mut h).offset = [String::new(), format!("{} mm", orbe_engine::doc::frame::MAX_PROFILE_SIZE)];
     h.settle();
     let err = crate::dialogs::apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap_err();
     assert!(err.contains("Offset A") && err.contains("Offset B"), "{err}");
@@ -787,7 +787,7 @@ fn offsets_and_hot_points_act_on_the_group_shown() {
     assert_eq!(locate(&h), None);
     show(&mut h, 1);
     let off = member(&mut h).offset.clone();
-    let mm = |t: &str| crate::length_input::eval(&h.app.session.doc, t, solidcraft_engine::doc::expr::Kind::Length).unwrap_or(0.0);
+    let mm = |t: &str| crate::length_input::eval(&h.app.session.doc, t, orbe_engine::doc::expr::Kind::Length).unwrap_or(0.0);
     assert!(off[0].trim().is_empty() || mm(&off[0]).abs() < 1e-9, "{off:?}");
     assert!((mm(&off[1]) - 50.0).abs() < 1e-9, "{off:?}");
 

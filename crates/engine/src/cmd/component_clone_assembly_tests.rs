@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 use super::*;
-use solidcore_record::Vec3;
-use solidcraft_doc::joints::{Coupling, Joint, JointKind, MotionLink, NamedOrigin, Size, Snap, XRef};
-use solidcraft_doc::motion::{ContactSet, ExplodedView, MotionStudy, StudyKey};
-use solidcraft_doc::{IDENTITY, Occurrence};
+use orbecore_record::Vec3;
+use orbe_doc::joints::{Coupling, Joint, JointKind, MotionLink, NamedOrigin, Size, Snap, XRef};
+use orbe_doc::motion::{ContactSet, ExplodedView, MotionStudy, StudyKey};
+use orbe_doc::{IDENTITY, Occurrence};
 
 fn at(occurrence: u64) -> JointOrigin {
     JointOrigin::new(occurrence, Snap::Point { point: Vec3::ZERO, z: None, x: None })
@@ -14,7 +14,7 @@ fn secondary_construction_axis_clone_remaps_the_feature_identity() {
     let source = JointOrigin::new(
         1,
         Snap::Plane {
-            plane: Box::new(solidcraft_doc::PlaneRef::Origin { name: "XY".into() }),
+            plane: Box::new(orbe_doc::PlaneRef::Origin { name: "XY".into() }),
             pick: None,
             x: Some(serde_json::from_value(serde_json::json!({"reference": {"type": "construction", "feature": 17}})).unwrap()),
         },
@@ -110,7 +110,7 @@ fn documents() -> (Document, Document) {
 
 #[test]
 fn secondary_alignment_hole_axis_clone_remaps_cylinder_face_and_occurrence() {
-    use solidcraft_doc::joints::AlignmentRef;
+    use orbe_doc::joints::AlignmentRef;
     let (mut source, mut destination) = documents();
     source.assembly.joints[0].a.snap = Snap::FaceCenter {
         pick: Vec3::ZERO,
@@ -128,7 +128,7 @@ fn secondary_alignment_hole_axis_clone_remaps_cylinder_face_and_occurrence() {
 
 #[test]
 fn secondary_alignment_circle_center_clone_remaps_both_rim_identities() {
-    use solidcraft_doc::joints::AlignmentRef;
+    use orbe_doc::joints::AlignmentRef;
     let (mut source, mut destination) = documents();
     source.assembly.joints[0].a.snap = Snap::FaceCenter {
         pick: Vec3::ZERO,
@@ -201,7 +201,7 @@ fn secondary_alignment_copy_remaps_face_names_and_keeps_independent_inversion() 
 
 #[test]
 fn secondary_alignment_feedback_copy_remaps_construction_and_sketch_author_features() {
-    use solidcraft_doc::joints::AlignmentRef;
+    use orbe_doc::joints::AlignmentRef;
     for reference in [AlignmentRef::Construction { feature: 10 }, AlignmentRef::SketchLine { sketch: 10, curve: "l1".into() }] {
         let (mut source, mut destination) = documents();
         source.assembly.joints[0].a.snap =

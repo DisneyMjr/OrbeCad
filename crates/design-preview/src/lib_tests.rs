@@ -14,14 +14,14 @@ fn png(width: u32, height: u32) -> Vec<u8> {
     bytes
 }
 
-const DOCUMENT: &[u8] = br#"{"format":"solidcraft/51","name":"Filter cap","units":"mm","features":[]}"#;
+const DOCUMENT: &[u8] = br#"{"format":"orbe/51","name":"Filter cap","units":"mm","features":[]}"#;
 
 /// A design container in a file of its own, removed when the test ends.
 struct Design(PathBuf);
 
 impl Design {
     fn new(test: &str, parts: &[(&str, &[u8])]) -> Self {
-        let path = std::env::temp_dir().join(format!("solidcraft-design-preview-{test}-{}.sc", std::process::id()));
+        let path = std::env::temp_dir().join(format!("orbe-design-preview-{test}-{}.sc", std::process::id()));
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
         for (name, bytes) in parts {
             zip.start_file(*name, SimpleFileOptions::default()).unwrap();
@@ -38,7 +38,7 @@ impl Drop for Design {
     }
 }
 
-const CONTAINER: &[u8] = br#"{"format":"solidcraft-container/1"}"#;
+const CONTAINER: &[u8] = br#"{"format":"orbe-container/1"}"#;
 
 #[test]
 fn a_saved_design_gives_its_picture_and_model() {
@@ -47,7 +47,7 @@ fn a_saved_design_gives_its_picture_and_model() {
     let coordinates: Vec<u8> = [0.0_f64, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 2.0, 0.0].iter().flat_map(|v| v.to_le_bytes()).collect();
     let indices: Vec<u8> = [0_u32, 1, 2].iter().flat_map(|i| i.to_le_bytes()).collect();
     let mesh = [mesh, coordinates, indices].concat();
-    let manifest = format!(r#"{{"format":"solidcraft-preview/1","build":"0.0.1","meshes":[{{"name":"Body1","offset":0,"length":{}}}]}}"#, mesh.len());
+    let manifest = format!(r#"{{"format":"orbe-preview/1","build":"0.0.1","meshes":[{{"name":"Body1","offset":0,"length":{}}}]}}"#, mesh.len());
     let design = Design::new(
         "saved",
         &[
@@ -89,12 +89,12 @@ fn other_files_and_containers_are_misses() {
     let no_container = Design::new("no-container", &[("cache/thumbnail.png", &picture_bytes)]);
     assert_eq!(picture(&no_container.0), None);
     // A plain JSON design (or any other file) is not a container.
-    let path = std::env::temp_dir().join(format!("solidcraft-design-preview-json-{}.sc", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orbe-design-preview-json-{}.sc", std::process::id()));
     std::fs::write(&path, DOCUMENT).unwrap();
     assert_eq!(picture(&path), None);
     assert_eq!(model(&path), None);
     let _ = std::fs::remove_file(&path);
-    assert_eq!(picture(Path::new("/nonexistent/solidcraft/design.sc")), None);
+    assert_eq!(picture(Path::new("/nonexistent/orbe/design.sc")), None);
 }
 
 #[test]

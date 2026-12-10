@@ -1,7 +1,7 @@
 //! Bounded universal workspace chrome. Placement and transactions are owned by
 //! panel_runtime; every outer surface here uses the common Container policy.
 use super::{BackingTooltipExt as _, Container, Surface};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 pub struct HostChrome<'a> {
     pub label: &'a str,
@@ -49,7 +49,7 @@ pub fn panel_host_surface_reaching<R>(
     palette: Option<&Tokens>,
     body: impl FnOnce(&mut egui::Ui, egui::Rect) -> R,
 ) -> R {
-    let _tokens = palette.map(|tokens| solidcraft_theme::scoped_panel_tokens(*tokens));
+    let _tokens = palette.map(|tokens| orbe_theme::scoped_panel_tokens(*tokens));
     let container = panel_host_container(ui.ctx(), floating);
     let mut frame = panel_host_frame(ui.ctx(), floating);
     frame.fill = fill;
@@ -271,8 +271,8 @@ pub fn panel_host_disclosure(
     let painter = ui.painter().with_clip_rect(ui.clip_rect().intersect(bounds));
     // Only the two existing glyphs blend. The response, expanded state and
     // allocated body already reflect the committed collapse state this pass.
-    let duration = solidcraft_theme::panel_motion_duration(ui.ctx(), reduced);
-    let expanded = ui.ctx().animate_bool_with_time_and_easing(id.with("disclosure_ink"), !collapsed, duration, solidcraft_theme::panel_motion_ease);
+    let duration = orbe_theme::panel_motion_duration(ui.ctx(), reduced);
+    let expanded = ui.ctx().animate_bool_with_time_and_easing(id.with("disclosure_ink"), !collapsed, duration, orbe_theme::panel_motion_ease);
     if expanded < 1.0 {
         crate::icons::paint_ink(&painter, icon, "chevron", ink.linear_multiply(1.0 - expanded));
     }

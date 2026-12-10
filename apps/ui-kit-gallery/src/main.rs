@@ -1,5 +1,5 @@
 //! The UI kit's component gallery as a window (`cargo run -p ui-kit-gallery`) or in the browser
-//! (`trunk build --release` here; the docs site serves it at docs.solidcraft.io/kit/).
+//! (`trunk build --release` here; the docs site serves it at docs.orbe.io/kit/).
 
 /// The gallery as an eframe app: the whole window is the gallery's own layout.
 struct App(ui_kit_gallery::Gallery);
@@ -19,12 +19,12 @@ fn main() -> eframe::Result {
     ui_kit_gallery::install_tables();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("SolidCraft UI kit")
+            .with_title("OrbeCad UI kit")
             .with_inner_size([1280.0, 800.0])
             .with_min_inner_size([640.0, 400.0]),
         ..Default::default()
     };
-    eframe::run_native("SolidCraft UI kit", options, Box::new(|cc| Ok(Box::new(app(cc)))))
+    eframe::run_native("OrbeCad UI kit", options, Box::new(|cc| Ok(Box::new(app(cc)))))
 }
 
 #[cfg(target_arch = "wasm32")]

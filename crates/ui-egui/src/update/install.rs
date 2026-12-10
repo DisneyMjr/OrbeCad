@@ -12,8 +12,8 @@
 //!   one file system; the running copy keeps its old inode), then OrbeCad offers a restart.
 //! - Windows installer: the `.msi` uses `msiexec /i … /passive REBOOT=ReallySuppress`
 //!   as OrbeCad exits, preventing an unattended system restart (#18774).
-//! - Windows portable `.zip` / standalone `.exe`: the running `solidcraft.exe` is renamed to
-//!   `solidcraft.exe.old` (Windows allows renaming a running executable), the new one takes its
+//! - Windows portable `.zip` / standalone `.exe`: the running `orbe.exe` is renamed to
+//!   `orbe.exe.old` (Windows allows renaming a running executable), the new one takes its
 //!   name, and OrbeCad offers a restart; the `.old` file is deleted at the next start.
 //! - macOS: the `.dmg` is verified and opened; the user drags the app to Applications. The
 //!   bundle is never replaced in place from the background.
@@ -158,8 +158,8 @@ impl Progress {
     pub fn message(&self) -> String {
         let selected = self.selected.lock().unwrap_or_else(|e| e.into_inner());
         match selected.as_ref() {
-            None => solidcraft_ui_text::tr("update.refresh_checking").to_string(),
-            Some((release, fallback)) => solidcraft_ui_text::format(
+            None => orbe_ui_text::tr("update.refresh_checking").to_string(),
+            Some((release, fallback)) => orbe_ui_text::format(
                 if *fallback { "update.refresh_fallback" } else { "update.refresh_selected" },
                 &[("version", release.version())],
             ),
@@ -277,13 +277,13 @@ pub fn run(
 }
 
 /// Where an AppImage called `path` goes once it holds `version`: if its name is a release name
-/// (`solidcraft-<version>-linux-<arch>.AppImage`), the new release's name
+/// (`orbe-<version>-linux-<arch>.AppImage`), the new release's name
 /// in the same folder; any other name (renamed by the user, or without a version) is kept.
 pub fn release_named(path: &Path, version: &str, arch: &str) -> PathBuf {
     let name = path.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-    let rest = name.strip_prefix("solidcraft-");
+    let rest = name.strip_prefix("orbe-");
     if rest.is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()) && r.contains("-linux-") && r.ends_with(".appimage")) {
-        path.with_file_name(format!("solidcraft-{}-linux-{arch}.AppImage", version.trim_start_matches('v')))
+        path.with_file_name(format!("orbe-{}-linux-{arch}.AppImage", version.trim_start_matches('v')))
     } else {
         path.to_path_buf()
     }
@@ -303,8 +303,8 @@ pub fn apply(method: &Method, package: &Path) -> Result<Outcome, String> {
         }
         Method::PortableZip(exe) => {
             let dir = exe.parent().ok_or_else(|| format!("{} has no folder", exe.display()))?;
-            let name = exe.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "solidcraft.exe".into());
-            let files = [name.as_str(), "solidcraft-cli.exe"];
+            let name = exe.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "orbe.exe".into());
+            let files = [name.as_str(), "orbe-cli.exe"];
             let mut extracted = Vec::new();
             for file in files {
                 let to = dir.join(format!("{file}.update"));
@@ -327,7 +327,7 @@ pub fn apply(method: &Method, package: &Path) -> Result<Outcome, String> {
             Ok(Outcome::Restart(exe.clone()))
         }
         // /passive is non-interactive. Without REBOOT=ReallySuppress, Windows Installer may
-        // restart the user's computer to replace a still-running solidcraft-cli.exe (#18774).
+        // restart the user's computer to replace a still-running orbe-cli.exe (#18774).
         Method::Msi => Ok(Outcome::Installer(
             PathBuf::from("msiexec"),
             vec!["/i".into(), package.to_string_lossy().to_string(), "/passive".into(), "REBOOT=ReallySuppress".into()],
@@ -402,9 +402,9 @@ fn make_executable(_: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// At start: delete the executable a previous update moved aside (`solidcraft.exe.old`).
+/// At start: delete the executable a previous update moved aside (`orbe.exe.old`).
 pub fn clean_up_after_update(exe: Option<&Path>) {
-    for file in [exe.map(Path::to_path_buf), exe.and_then(|e| e.parent()).map(|d| d.join("solidcraft-cli.exe"))].into_iter().flatten() {
+    for file in [exe.map(Path::to_path_buf), exe.and_then(|e| e.parent()).map(|d| d.join("orbe-cli.exe"))].into_iter().flatten() {
         if let Ok(old) = sibling(&file, ".old")
             && old.exists()
         {

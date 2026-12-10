@@ -1,21 +1,21 @@
-//! solidcore's curves and fitting ([`Curves`]): each the solidcore-ops call this crate's callers
+//! orbecore's curves and fitting ([`Curves`]): each the orbecore-ops call this crate's callers
 //! made before the interface existed, its refusal's words kept whole.
 
-use solidcore_ops::{curve, curve_fit, fit_projection, pcurve, point_identity};
-use solidcore_record::brep::{Curve, Curve2};
-use solidcore_record::curve_query::{Crossing, CubicPiece, CurvePoint, CurveRayPoint, FitSplineBounds, PlaneSection};
-use solidcore_record::projection::PlanarSpline;
-use solidcore_record::{Plane, Vec2};
-use solidcraft_kernel_api::{CurveRefused, Curves};
+use orbecore_ops::{curve, curve_fit, fit_projection, pcurve, point_identity};
+use orbecore_record::brep::{Curve, Curve2};
+use orbecore_record::curve_query::{Crossing, CubicPiece, CurvePoint, CurveRayPoint, FitSplineBounds, PlaneSection};
+use orbecore_record::projection::PlanarSpline;
+use orbecore_record::{Plane, Vec2};
+use orbe_kernel_api::{CurveRefused, Curves};
 
-use super::Solidcore;
+use super::Orbecore;
 
-/// solidcore's refusal, in its words.
-fn refused(e: solidcore_ops::Error) -> CurveRefused {
+/// orbecore's refusal, in its words.
+fn refused(e: orbecore_ops::Error) -> CurveRefused {
     CurveRefused(e.to_string())
 }
 
-impl Curves for Solidcore {
+impl Curves for Orbecore {
     fn piece_plane_crossings(&self, pieces: &[(&Curve, [f64; 2])], plane: &Plane) -> Result<Vec<Vec2>, CurveRefused> {
         curve::piece_plane_crossings(pieces, plane).map_err(refused)
     }

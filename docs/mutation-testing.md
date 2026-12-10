@@ -1,6 +1,6 @@
 # Mutation testing
 
-SolidCraft runs on solidcore. The tests that have to catch kernel regressions are the ones that don't depend on the kernel: the reference tests
+OrbeCad runs on orbecore. The tests that have to catch kernel regressions are the ones that don't depend on the kernel: the reference tests
 ([docs/oracle.md](oracle.md)) and the engine's command tests. The reference for what the kernel
 builds is the kernel-cases ladder (`tests/kernel-cases/ladder/`,
 [docs/kernel-ladder.md](kernel-ladder.md)).
@@ -8,13 +8,13 @@ builds is the kernel-cases ladder (`tests/kernel-cases/ladder/`,
 Mutation testing checks those suites. [cargo-mutants](https://mutants.rs) makes small changes to
 the source, one at a time (`*` becomes `/`, a condition is negated, a function returns a default
 value), rebuilds, and runs the tests. A mutant the tests don't catch is a change in behaviour
-nobody would notice, and solidcore could get the same thing wrong without anyone noticing.
+nobody would notice, and orbecore could get the same thing wrong without anyone noticing.
 
 ## What judges a mutant
 
 `.cargo/mutants.toml` judges mutants by the black-box suites only:
 
-- `oracle_suite` (`apps/solidcraft-cli/tests/oracle_cases.rs`): every case in `tests/oracle` with
+- `oracle_suite` (`apps/orbe-cli/tests/oracle_cases.rs`): every case in `tests/oracle` with
   expected values and no `known_failure` must pass, as `cargo xtask oracle` requires. It is
   `#[ignore]`d so CI doesn't replay the oracle twice.
 
@@ -27,7 +27,7 @@ the black-box suites would miss once the kernel is swapped.
 cargo install cargo-mutants --locked
 CARGO_TARGET_DIR=$PWD/target cargo mutants --in-place \
   -f crates/kernel/src/measure.rs \
-  --test-package solidcraft-cli --test-package solidcraft-engine \
+  --test-package orbe-cli --test-package orbe-engine \
   --baseline skip --timeout 900 --build-timeout 900
 ```
 

@@ -1,4 +1,4 @@
-//! Problem reports on the ticket server (tickets.solidcraft.io), always through the browser:
+//! Problem reports on the ticket server (tickets.orbe.io), always through the browser:
 //! Send creates a report draft (no account needed), uploads the ticked attachments in resumable
 //! parts and opens the draft's page in the browser, where the person signs in and files it. The
 //! app keeps no account details: no sign-in, no token. A report that cannot reach the server is
@@ -26,7 +26,7 @@ pub type Reply = Result<(u16, Vec<u8>), String>;
 pub type Http = Arc<dyn Fn(HttpRequest, Sender<Reply>) + Send + Sync>;
 
 /// The keyring entry test builds kept a sign-in in; the app removes it once (it keeps none).
-pub const SECRET_ID: &str = "tickets.solidcraft.io";
+pub const SECRET_ID: &str = "tickets.orbe.io";
 
 /// A request on its way.
 pub struct Call(Receiver<Reply>);
@@ -126,7 +126,7 @@ pub struct Tickets {
     /// The agent report being sent or waiting in the dialog (`agent`), and the agents' reports
     /// waiting their turn.
     pub agent: Option<String>,
-    pub agent_waiting: Vec<solidcraft_engine::report_issue::Request>,
+    pub agent_waiting: Vec<orbe_engine::report_issue::Request>,
     /// An old keyring entry has been looked for (once a run).
     old_token_cleared: bool,
 }

@@ -26,7 +26,7 @@ pub(super) fn mapping_rows(app: &SolveApp) -> Vec<(Vec<String>, String)> {
         let button = button_label(button);
         let mut names = Vec::new();
         if keys.shift {
-            names.push(solidcraft_ui_text::tr("prefs.shift"));
+            names.push(orbe_ui_text::tr("prefs.shift"));
         }
         if keys.ctrl {
             names.push("Ctrl/Cmd");
@@ -40,7 +40,7 @@ pub(super) fn mapping_rows(app: &SolveApp) -> Vec<(Vec<String>, String)> {
             NavMode::Pan => "prefs.gesture_pan",
             NavMode::Zoom => "prefs.gesture_zoom",
         };
-        (names.into_iter().map(str::to_owned).collect::<Vec<_>>(), solidcraft_ui_text::tr(action).to_string())
+        (names.into_iter().map(str::to_owned).collect::<Vec<_>>(), orbe_ui_text::tr(action).to_string())
     };
     let mut gestures: Vec<_> = nav_preset(&app.preferences.nav)
         .bindings
@@ -119,25 +119,25 @@ fn mouse(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
                 });
             });
         });
-        let touch = setting::touchscreen_navigation(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("nav.touchscreen.help"));
+        let touch = setting::touchscreen_navigation(app, ui).backing_on_hover_text(orbe_ui_text::tr("nav.touchscreen.help"));
         crate::scenario::publish_target("prefs:touchscreen_navigation", touch.rect);
         if app.preferences.nav == "maya" {
             let axis = setting::maya_horizontal_zoom(app, ui).backing_on_hover_text(app.tr("nav.maya_horizontal_zoom.help"));
             crate::scenario::publish_target("prefs:maya_horizontal_zoom", axis.rect);
         }
         if nav_preset(&app.preferences.nav).bindings.iter().any(|b| b.button == NavButton::Right && b.mode == NavMode::Orbit) {
-            let response = setting::right_drag_orbits(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("nav.right_drag_orbits.help"));
+            let response = setting::right_drag_orbits(app, ui).backing_on_hover_text(orbe_ui_text::tr("nav.right_drag_orbits.help"));
             crate::scenario::publish_target("prefs:right_drag_orbits", response.rect);
         }
-        let keeps = setting::nav_drag_keeps_mode(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("nav.drag_keeps_mode.help"));
+        let keeps = setting::nav_drag_keeps_mode(app, ui).backing_on_hover_text(orbe_ui_text::tr("nav.drag_keeps_mode.help"));
         crate::scenario::publish_target("prefs:nav_drag_keeps_mode", keeps.rect);
-        let wrap = setting::orbit_cursor_wrap(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("nav.orbit_cursor_wrap.help"));
+        let wrap = setting::orbit_cursor_wrap(app, ui).backing_on_hover_text(orbe_ui_text::tr("nav.orbit_cursor_wrap.help"));
         crate::scenario::publish_target("prefs:orbit_cursor_wrap", wrap.rect);
-        let unrolls = setting::upright_orbit_unrolls(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("nav.upright_orbit_unrolls.help"));
+        let unrolls = setting::upright_orbit_unrolls(app, ui).backing_on_hover_text(orbe_ui_text::tr("nav.upright_orbit_unrolls.help"));
         crate::scenario::publish_target("prefs:upright_orbit_unrolls", unrolls.rect);
-        let mark = setting::mark_orbit_point(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("nav.mark_orbit_point.help"));
+        let mark = setting::mark_orbit_point(app, ui).backing_on_hover_text(orbe_ui_text::tr("nav.mark_orbit_point.help"));
         crate::scenario::publish_target("prefs:mark_orbit_point", mark.rect);
-        setting::radial_context_menu(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("prefs.navigation.radial_help"));
+        setting::radial_context_menu(app, ui).backing_on_hover_text(orbe_ui_text::tr("prefs.navigation.radial_help"));
         setting::quick_menu_after_selection(app, ui);
         let label = app.tr("Middle double-click");
         let width = ui_kit::ContentWidth::label(ui, label);
@@ -145,15 +145,15 @@ fn mouse(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
             ui_kit::row(ui, label, |ui| {
                 let current = MiddleDoubleClick::of(app);
                 ui_kit::settings_control_width(ui, t.space_24 * 9.0 + t.space_4, |ui| {
-                    let response = ui_kit::dropdown_menu(ui, "pref_middle_double_click", solidcraft_ui_text::tr_label(current.label()), |ui| {
+                    let response = ui_kit::dropdown_menu(ui, "pref_middle_double_click", orbe_ui_text::tr_label(current.label()), |ui| {
                         for (mode, id, label) in MiddleDoubleClick::ALL {
-                            if ui_kit::list_picker(ui, id, solidcraft_ui_text::tr_label(label), current == mode).clicked() {
+                            if ui_kit::list_picker(ui, id, orbe_ui_text::tr_label(label), current == mode).clicked() {
                                 app.preferences.middle_double_click = id.into();
                             }
                         }
                     });
                     crate::scenario::publish_target("prefs:middle_double_click", response.rect);
-                    response.backing_on_hover_text(solidcraft_ui_text::tr_label("Double-clicking the middle button in the view: Home (the home view, framing what is shown), Fit (frame what is shown, keeping the orientation) or nothing"));
+                    response.backing_on_hover_text(orbe_ui_text::tr_label("Double-clicking the middle button in the view: Home (the home view, framing what is shown), Fit (frame what is shown, keeping the orientation) or nothing"));
                 });
             });
         });
@@ -201,7 +201,7 @@ fn orbit(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
         let width = ui_kit::ContentWidth::label(ui, label) + t.space_16 + t.space_4;
         ui_kit::settings_form(ui, width, |ui| {
             ui_kit::settings_row_help(ui, label, help, |ui| {
-                let options = [solidcraft_ui_text::tr("prefs.navigation.turntable"), solidcraft_ui_text::tr("prefs.navigation.free")];
+                let options = [orbe_ui_text::tr("prefs.navigation.turntable"), orbe_ui_text::tr("prefs.navigation.free")];
                 crate::ui_kit::settings_search::note_choices(ui, &options);
                 let mut selected = usize::from(app.preferences.free_orbit);
                 let response = ui.scope(|ui| {
@@ -226,7 +226,7 @@ fn orbit(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
             });
         });
         ui.add_enabled_ui(app.preferences.free_orbit, |ui| {
-            let response = setting::free_orbit_upright(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("nav.free_orbit_upright.help"));
+            let response = setting::free_orbit_upright(app, ui).backing_on_hover_text(orbe_ui_text::tr("nav.free_orbit_upright.help"));
             crate::scenario::publish_target("prefs:free_orbit_upright", response.rect);
         });
         let label = app.tr("nav.free_orbit_key.label");
@@ -235,7 +235,7 @@ fn orbit(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
             ui_kit::settings_row_help(ui, label, app.tr("nav.free_orbit_key.help"), |ui| {
                 let current = FreeOrbitKey::of(app);
                 let name = |key: FreeOrbitKey| match key {
-                    FreeOrbitKey::Off => solidcraft_ui_text::tr("nav.buttons.no_key"),
+                    FreeOrbitKey::Off => orbe_ui_text::tr("nav.buttons.no_key"),
                     FreeOrbitKey::Alt => "Alt/Option",
                     FreeOrbitKey::Ctrl => "Ctrl/Cmd",
                 };
@@ -278,17 +278,17 @@ fn wheel(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
                 setting::smooth_wheel_zoom(app, ui);
                 let touchpad = app.preferences.nav == TOUCHPAD_NAV;
                 ui.add_enabled_ui(!touchpad, |ui| {
-                    let response = ui_kit::checkbox(ui, solidcraft_ui_text::tr("ui.two_finger_scroll_pans"), &mut app.preferences.trackpad_pan)
+                    let response = ui_kit::checkbox(ui, orbe_ui_text::tr("ui.two_finger_scroll_pans"), &mut app.preferences.trackpad_pan)
                         .backing_on_hover_text(if touchpad {
-                            solidcraft_ui_text::tr("nav.touchpad.scroll")
+                            orbe_ui_text::tr("nav.touchpad.scroll")
                         } else {
-                            solidcraft_ui_text::tr("ui.trackpad_pan_tip")
+                            orbe_ui_text::tr("ui.trackpad_pan_tip")
                         });
                     crate::scenario::publish_target("prefs:trackpad_pan", response.rect);
                 });
                 setting::orbit_reverse(app, ui);
                 setting::trackpad_twist_turns(app, ui);
-                let response = setting::zoom_stop_at_model(app, ui).backing_on_hover_text(solidcraft_ui_text::tr("prefs.zoom_stop_at_model_tip"));
+                let response = setting::zoom_stop_at_model(app, ui).backing_on_hover_text(orbe_ui_text::tr("prefs.zoom_stop_at_model_tip"));
                 crate::scenario::publish_target("prefs:zoom_stop_at_model", response.rect);
             });
         });
@@ -308,18 +308,18 @@ fn wheel(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
                         BrowserScrollWheel::AlwaysPan => "prefs.browser_scroll_wheel.always_pan",
                     };
                     ui_kit::settings_control_width(ui, t.space_24 * 7.0 + t.space_12, |ui| {
-                        let response = ui_kit::dropdown_menu(ui, "pref_browser_scroll_wheel", solidcraft_ui_text::tr(label_id(*choice)), |ui| {
+                        let response = ui_kit::dropdown_menu(ui, "pref_browser_scroll_wheel", orbe_ui_text::tr(label_id(*choice)), |ui| {
                             for (id, value) in [
                                 ("automatic", BrowserScrollWheel::Automatic),
                                 ("always_zoom", BrowserScrollWheel::AlwaysZoom),
                                 ("always_pan", BrowserScrollWheel::AlwaysPan),
                             ] {
-                                if ui_kit::list_picker(ui, id, solidcraft_ui_text::tr(label_id(value)), *choice == value).clicked() {
+                                if ui_kit::list_picker(ui, id, orbe_ui_text::tr(label_id(value)), *choice == value).clicked() {
                                     *choice = value;
                                 }
                             }
                         })
-                        .backing_on_hover_text(solidcraft_ui_text::tr("prefs.browser_scroll_wheel.help"));
+                        .backing_on_hover_text(orbe_ui_text::tr("prefs.browser_scroll_wheel.help"));
                         crate::scenario::publish_target("prefs:browser_scroll_wheel", response.rect);
                     });
                 });
@@ -329,12 +329,12 @@ fn wheel(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
                 let choice = &mut app.preferences.trackpad_zoom_modifier;
                 ui_kit::settings_control_width(ui, t.space_24 * 7.0 + t.space_12, |ui| {
                     let response =
-                        ui_kit::dropdown_menu(ui, "pref_trackpad_zoom_modifier", solidcraft_ui_text::tr(choice.label_id(platform)), |ui| {
+                        ui_kit::dropdown_menu(ui, "pref_trackpad_zoom_modifier", orbe_ui_text::tr(choice.label_id(platform)), |ui| {
                             for (index, value) in TrackpadZoomModifier::ALL.into_iter().enumerate() {
                                 if ui_kit::list_picker(
                                     ui,
                                     &format!("trackpad_zoom_modifier_{index}"),
-                                    solidcraft_ui_text::tr(value.label_id(platform)),
+                                    orbe_ui_text::tr(value.label_id(platform)),
                                     *choice == value,
                                 )
                                 .clicked()
@@ -343,7 +343,7 @@ fn wheel(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
                                 }
                             }
                         })
-                        .backing_on_hover_text(solidcraft_ui_text::tr("prefs.trackpad_zoom_modifier.help"));
+                        .backing_on_hover_text(orbe_ui_text::tr("prefs.trackpad_zoom_modifier.help"));
                     crate::scenario::publish_target("prefs:trackpad_zoom_modifier", response.rect);
                 });
             });
@@ -353,14 +353,14 @@ fn wheel(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
 
 /// The Signed axes card: the navigator as the default view poses it.
 fn paint_signed_axes(p: &egui::Painter, rect: egui::Rect) {
-    ui_kit::paint_navigation_axes(p, rect, &crate::viewport::navigator_axes(&solidcraft_viewport::Camera::default()));
+    ui_kit::paint_navigation_axes(p, rect, &crate::viewport::navigator_axes(&orbe_viewport::Camera::default()));
 }
 
 fn view(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
     ui_kit::settings_section(ui, "navigation_view", app.tr("ui.tab_view"), |ui| {
         let options = [
             ui_kit::PictureChoice { key: "Signed axes", label: app.tr("prefs.navigation.axes_signed"), figure: paint_signed_axes },
-            ui_kit::PictureChoice { key: "Custom", label: solidcraft_ui_text::tr_label("Custom"), figure: ui_kit::paint_navigation_custom },
+            ui_kit::PictureChoice { key: "Custom", label: orbe_ui_text::tr_label("Custom"), figure: ui_kit::paint_navigation_custom },
         ];
         if let Some(index) = ui_kit::settings_picture_choices_sized(
             ui,
@@ -433,11 +433,11 @@ fn button_rows(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
                 let side = button.is_side();
                 let current = nav_choice(&app.preferences, button);
                 let action_text = match current {
-                    None => solidcraft_ui_text::tr(if side { "nav.buttons.nothing" } else { "nav.buttons.as_preset" }),
-                    Some(NavChoice { mode: Some(NavMode::Orbit), .. }) => solidcraft_ui_text::tr("prefs.gesture_orbit"),
-                    Some(NavChoice { mode: Some(NavMode::Pan), .. }) => solidcraft_ui_text::tr("prefs.gesture_pan"),
-                    Some(NavChoice { mode: Some(NavMode::Zoom), .. }) => solidcraft_ui_text::tr("prefs.gesture_zoom"),
-                    Some(NavChoice { mode: None, .. }) => solidcraft_ui_text::tr("nav.buttons.nothing"),
+                    None => orbe_ui_text::tr(if side { "nav.buttons.nothing" } else { "nav.buttons.as_preset" }),
+                    Some(NavChoice { mode: Some(NavMode::Orbit), .. }) => orbe_ui_text::tr("prefs.gesture_orbit"),
+                    Some(NavChoice { mode: Some(NavMode::Pan), .. }) => orbe_ui_text::tr("prefs.gesture_pan"),
+                    Some(NavChoice { mode: Some(NavMode::Zoom), .. }) => orbe_ui_text::tr("prefs.gesture_zoom"),
+                    Some(NavChoice { mode: None, .. }) => orbe_ui_text::tr("nav.buttons.nothing"),
                 };
                 let keys = current.map_or(NavKeys::NONE, |c| c.keys);
                 let mut next: Option<Option<NavChoice>> = None;
@@ -456,7 +456,7 @@ fn button_rows(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
                                     continue;
                                 }
                                 let on = current.map(|c| c.mode) == pick;
-                                if ui_kit::list_picker(ui, label, solidcraft_ui_text::tr(label), on).clicked() {
+                                if ui_kit::list_picker(ui, label, orbe_ui_text::tr(label), on).clicked() {
                                     next = Some(pick.map(|mode| NavChoice { keys, mode }));
                                 }
                             }
@@ -468,8 +468,8 @@ fn button_rows(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
                         ui_kit::settings_control_width(ui, t.space_24 * 4.0, |ui| {
                             let response = ui_kit::dropdown_menu(ui, ("pref_nav_button_keys", button.id()), &key_text, |ui| {
                                 for (pick, label) in [
-                                    (NavKeys::NONE, solidcraft_ui_text::tr("nav.buttons.no_key")),
-                                    (NavKeys { shift: true, ctrl: false, alt: false }, solidcraft_ui_text::tr("prefs.shift")),
+                                    (NavKeys::NONE, orbe_ui_text::tr("nav.buttons.no_key")),
+                                    (NavKeys { shift: true, ctrl: false, alt: false }, orbe_ui_text::tr("prefs.shift")),
                                     (NavKeys { shift: false, ctrl: true, alt: false }, "Ctrl/Cmd"),
                                     (NavKeys { shift: false, ctrl: false, alt: true }, "Alt/Option"),
                                 ] {
@@ -505,16 +505,16 @@ pub(super) fn button_label(button: NavButton) -> String {
         NavButton::Right => "prefs.button_right",
         NavButton::Extra1 => "nav.buttons.extra1",
         NavButton::Extra2 => "nav.buttons.extra2",
-        NavButton::Numbered(n) => return solidcraft_ui_text::format("nav.buttons.numbered", &[("number", &n.to_string())]),
+        NavButton::Numbered(n) => return orbe_ui_text::format("nav.buttons.numbered", &[("number", &n.to_string())]),
     };
-    solidcraft_ui_text::tr(id).to_owned()
+    orbe_ui_text::tr(id).to_owned()
 }
 
 /// The held keys a choice needs, as the second drop-down shows them.
 fn key_label(keys: NavKeys) -> String {
     let mut parts = Vec::new();
     if keys.shift {
-        parts.push(solidcraft_ui_text::tr("prefs.shift"));
+        parts.push(orbe_ui_text::tr("prefs.shift"));
     }
     if keys.ctrl {
         parts.push("Ctrl/Cmd");
@@ -522,5 +522,5 @@ fn key_label(keys: NavKeys) -> String {
     if keys.alt {
         parts.push("Alt/Option");
     }
-    if parts.is_empty() { solidcraft_ui_text::tr("nav.buttons.no_key").to_owned() } else { parts.join("+") }
+    if parts.is_empty() { orbe_ui_text::tr("nav.buttons.no_key").to_owned() } else { parts.join("+") }
 }

@@ -2,7 +2,7 @@
 use super::{metrics::dimension, text::paint_text};
 use crate::BackingTooltipExt as _;
 use egui::{FontId, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// One concise choice with its full meaning available to keyboard users and on hover.
 pub struct SettingsChoice<'a> {
@@ -65,7 +65,7 @@ pub fn settings_choice_row(ui: &mut Ui, choice: &SettingsChoice<'_>, selected: b
 }
 fn choice_card(ui: &mut Ui, width: f32, choice: &SettingsChoice<'_>, selected: bool, row: bool) -> Response {
     let t = Tokens::get();
-    let accent = solidcraft_theme::TabAccent::current(ui.ctx());
+    let accent = orbe_theme::TabAccent::current(ui.ctx());
     let selected_bg = if row { accent.soft } else { t.selected_bg };
     let selected_ink = if row { accent.ink } else { t.selected_ink };
     let primary = if row { accent.color } else { t.form_primary };
@@ -119,7 +119,7 @@ fn choice_card(ui: &mut Ui, width: f32, choice: &SettingsChoice<'_>, selected: b
         if let Some(icon) = choice.icon {
             let cue = Rect::from_min_size(at, vec2(t.space_14, t.space_14));
             crate::icons::paint_icon(ui.painter(), cue, icon, 1.0);
-            solidcraft_ui_registry::publish_rect(&format!("{}:icon", choice.key), cue);
+            orbe_ui_registry::publish_rect(&format!("{}:icon", choice.key), cue);
             at.x += icon_width;
         }
         let summary_at = pos2(rect.left() + t.space_12, at.y + title_galley.size().y + t.space_6);
@@ -136,7 +136,7 @@ fn choice_card(ui: &mut Ui, width: f32, choice: &SettingsChoice<'_>, selected: b
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::Role::RadioButton, ui.is_enabled(), selected, format!("{}: {}", choice.title, choice.detail))
     });
-    solidcraft_ui_registry::publish_target(choice.key, rect);
+    orbe_ui_registry::publish_target(choice.key, rect);
     response.backing_on_hover_text(choice.detail).on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 

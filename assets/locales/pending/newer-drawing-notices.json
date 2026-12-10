@@ -25,9 +25,9 @@
     "document.newer_drawing_not_read": "図面「{drawing}」の {what} を読み取れませんでした。保存しても失われません。"
   },
   "ko": {
-    "document.newer_drawing": "도면 “{drawing}”은 더 최신 버전의 SolidCraft에서 저장되었습니다(형식 {format}, 이 버전은 {reads}까지 읽을 수 있습니다). 누락된 내용이 있으면 업데이트하세요.",
-    "document.newer_drawing_change": "도면 “{drawing}”은 더 최신 버전의 SolidCraft에서 저장되었습니다(형식 {format}, 이 버전에서 지원하지 않는 `{change}` 포함). 누락된 내용이 있으면 업데이트하세요.",
-    "document.newer_drawing_not_read": "SolidCraft에서 도면 “{drawing}”의 {what}을 읽을 수 없습니다. 저장할 때 해당 내용은 유지됩니다."
+    "document.newer_drawing": "도면 “{drawing}”은 더 최신 버전의 OrbeCad에서 저장되었습니다(형식 {format}, 이 버전은 {reads}까지 읽을 수 있습니다). 누락된 내용이 있으면 업데이트하세요.",
+    "document.newer_drawing_change": "도면 “{drawing}”은 더 최신 버전의 OrbeCad에서 저장되었습니다(형식 {format}, 이 버전에서 지원하지 않는 `{change}` 포함). 누락된 내용이 있으면 업데이트하세요.",
+    "document.newer_drawing_not_read": "OrbeCad에서 도면 “{drawing}”의 {what}을 읽을 수 없습니다. 저장할 때 해당 내용은 유지됩니다."
   },
   "vi": {
     "document.newer_drawing": "Bản vẽ “{drawing}” được lưu bằng phiên bản OrbeCad mới hơn (định dạng {format}, phiên bản này đọc được đến {reads}). Nếu thiếu gì, hãy cập nhật.",

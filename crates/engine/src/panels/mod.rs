@@ -5,8 +5,8 @@ pub mod commands;
 mod fixtures;
 
 pub use fixtures::*;
-// The placement core is app-neutral and lives in solidcraft-panel-layout; the engine re-exports it.
-pub use solidcraft_panel_layout::*;
+// The placement core is app-neutral and lives in orbe-panel-layout; the engine re-exports it.
+pub use orbe_panel_layout::*;
 
 #[cfg(test)]
 mod tests;

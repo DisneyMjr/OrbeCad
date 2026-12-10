@@ -15,7 +15,7 @@ use super::DxfLinetype;
 use crate::{IoError, Result};
 
 /// The `format` of a profile file.
-pub const DXF_PROFILE_FORMAT: &str = "solidcraft-dxf-profile";
+pub const DXF_PROFILE_FORMAT: &str = "orbe-dxf-profile";
 /// The version this code reads and writes.
 pub const DXF_PROFILE_VERSION: u64 = 1;
 /// A profile file is at most this long.
@@ -256,7 +256,7 @@ impl DxfExportProfile {
             None | Some(Value::Null) => {}
             Some(v) if v.as_u64() == Some(DXF_PROFILE_VERSION) => {}
             Some(v) if v.as_u64().is_some_and(|n| n > DXF_PROFILE_VERSION) => {
-                return Err(refused(format!("the profile is version {v}; this SolidCraft reads version {DXF_PROFILE_VERSION}")));
+                return Err(refused(format!("the profile is version {v}; this OrbeCad reads version {DXF_PROFILE_VERSION}")));
             }
             Some(v) => return Err(refused(format!("`version` must be {DXF_PROFILE_VERSION}, not {v}"))),
         }

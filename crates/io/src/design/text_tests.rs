@@ -1,5 +1,5 @@
-use solidcraft_doc::{Document, FeatureKind, MeshData};
-use solidcraft_format::container::digest;
+use orbe_doc::{Document, FeatureKind, MeshData};
+use orbe_format::container::digest;
 
 use super::super::{PackageReader, PackageWriter};
 use super::*;
@@ -56,7 +56,7 @@ fn a_json_design_prints_as_saved() {
 fn a_container_prints_its_design_and_one_line_per_part() {
     let bytes = write_design_container(&design()).unwrap();
     let text = design_text(&bytes);
-    assert!(text.starts_with("# SolidCraft container {\"format\":\"solidcraft-container/1\""), "{text}");
+    assert!(text.starts_with("# OrbeCad container {\"format\":\"orbe-container/1\""), "{text}");
     let mut reader = PackageReader::new(std::io::Cursor::new(bytes.as_slice())).unwrap();
     let document = reader.limited_part("document.json", part_limit("document.json")).unwrap();
     let document = std::str::from_utf8(&document).unwrap();
@@ -92,8 +92,8 @@ fn a_preview_does_not_change_the_text() {
 fn caches_are_left_out_and_a_mismatched_blob_is_damaged() {
     let wrong = format!("blobs/{}.step", "0".repeat(64));
     let bytes = container(&[
-        ("container.json", br#"{"format":"solidcraft-container/1"}"#),
-        ("document.json", br#"{"format":"solidcraft/64","name":"x","pos":[1.0,2.0]}"#),
+        ("container.json", br#"{"format":"orbe-container/1"}"#),
+        ("document.json", br#"{"format":"orbe/64","name":"x","pos":[1.0,2.0]}"#),
         ("drawings/abc.json", br#"{"id":"abc"}"#),
         (&wrong, b"data"),
         ("cache/model.json", b"{}"),
@@ -103,7 +103,7 @@ fn caches_are_left_out_and_a_mismatched_blob_is_damaged() {
         ("plugins/acme/data.json", b"{}"),
     ]);
     let expected = format!(
-        "# SolidCraft container {{\"format\":\"solidcraft-container/1\"}}\n# document.json\n{{\n  \"format\": \"solidcraft/64\",\n  \"name\": \"x\",\n  \"pos\": [1.0, 2.0]\n}}\n# drawings/abc.json\n{{\n  \"id\": \"abc\"\n}}\n# parts (name, bytes, SHA-256)\n{wrong} 4 {} damaged (its bytes do not match its name)\nplugins/acme/data.json 2 {}\nprovenance/log.cbor 1 {}\n",
+        "# OrbeCad container {{\"format\":\"orbe-container/1\"}}\n# document.json\n{{\n  \"format\": \"orbe/64\",\n  \"name\": \"x\",\n  \"pos\": [1.0, 2.0]\n}}\n# drawings/abc.json\n{{\n  \"id\": \"abc\"\n}}\n# parts (name, bytes, SHA-256)\n{wrong} 4 {} damaged (its bytes do not match its name)\nplugins/acme/data.json 2 {}\nprovenance/log.cbor 1 {}\n",
         digest(b"data"),
         digest(b"{}"),
         digest(b"\x80"),
@@ -116,11 +116,11 @@ fn caches_are_left_out_and_a_mismatched_blob_is_damaged() {
 #[test]
 fn a_drawing_container_prints_its_drawing() {
     let bytes = container(&[
-        ("container.json", br#"{"content":"drawing","format":"solidcraft-container/1"}"#),
-        ("drawing.json", br#"{"format":"solidcraft-drawing/1","sheets":[]}"#),
+        ("container.json", br#"{"content":"drawing","format":"orbe-container/1"}"#),
+        ("drawing.json", br#"{"format":"orbe-drawing/1","sheets":[]}"#),
     ]);
     let text = design_text(&bytes);
-    assert!(text.contains("# drawing.json\n{\n  \"format\": \"solidcraft-drawing/1\",\n  \"sheets\": []\n}\n"), "{text}");
+    assert!(text.contains("# drawing.json\n{\n  \"format\": \"orbe-drawing/1\",\n  \"sheets\": []\n}\n"), "{text}");
 }
 
 /// JSON nested deeper than serde_json reads a design is summed up in one line, never laid out.
@@ -130,7 +130,7 @@ fn deeply_nested_json_is_summed_up() {
     let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
     let text = design_text(deep.as_bytes());
     assert_eq!(text, format!("# JSON nested more than {MAX_DEPTH} levels deep ({} bytes, SHA-256 {})\n", deep.len(), digest(deep.as_bytes())));
-    let bytes = container(&[("container.json", br#"{"format":"solidcraft-container/1"}"#), ("document.json", deep.as_bytes())]);
+    let bytes = container(&[("container.json", br#"{"format":"orbe-container/1"}"#), ("document.json", deep.as_bytes())]);
     let text = design_text(&bytes);
     assert!(text.contains("# document.json\n# JSON nested more than") && text.len() < 1000, "{}", text.get(..200).unwrap_or_default());
     let fits = format!("{}{}", "[".repeat(MAX_DEPTH), "]".repeat(MAX_DEPTH));
@@ -156,7 +156,7 @@ fn json_that_lays_out_too_large_is_summed_up() {
 fn a_containers_parts_share_one_budget() {
     let part = format!("{}{}1{}", "[".repeat(50), "1,".repeat(300_000), "]".repeat(50));
     let bytes = container(&[
-        ("container.json", br#"{"format":"solidcraft-container/1"}"#),
+        ("container.json", br#"{"format":"orbe-container/1"}"#),
         ("drawings/a.json", part.as_bytes()),
         ("drawings/b.json", part.as_bytes()),
         ("drawings/c.json", part.as_bytes()),
@@ -205,7 +205,7 @@ fn a_part_name_that_could_forge_lines_is_quoted() {
 fn a_part_that_does_not_read_adds_the_hash_of_the_whole_file() {
     let payload = b"payload that the test damages, kept uncompressed";
     let mut writer = PackageWriter::new();
-    writer.part("container.json", br#"{"format":"solidcraft-container/1"}"#, true).unwrap();
+    writer.part("container.json", br#"{"format":"orbe-container/1"}"#, true).unwrap();
     writer.part("notes/readme.txt", payload, false).unwrap();
     let mut bytes = writer.finish().unwrap();
     let at = bytes.windows(payload.len()).position(|w| w == payload).unwrap();

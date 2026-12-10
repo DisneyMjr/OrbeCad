@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcraft_panel_layout::*;
+use orbe_panel_layout::*;
 
 use super::interaction::{HostPointerTarget, HostProposalSnapshot, HostResizeEdge};
 use super::surfaces::HostSurfaceStyle;
@@ -289,7 +289,7 @@ pub const FLOATING_GRAB_REACH: f32 = 4.0;
 
 impl Default for HostMetrics {
     fn default() -> Self {
-        let t = solidcraft_theme::Tokens::get();
+        let t = orbe_theme::Tokens::get();
         Self {
             header_height: t.form_header_height - t.space_8,
             content_header_height: 0.0,
@@ -1247,12 +1247,12 @@ fn header_actions_below(
     };
     count > 0
         && (section.tabs.len() > 1
-            || title.is_some_and(|title| width < title + metrics.control_extent * (primary + count) as f32 + solidcraft_theme::Tokens::get().space_2))
+            || title.is_some_and(|title| width < title + metrics.control_extent * (primary + count) as f32 + orbe_theme::Tokens::get().space_2))
 }
 
 /// The drag grip that stands in for the title before tabs or header content.
 fn grip_width(metrics: HostMetrics) -> f32 {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     metrics.control_extent.min(t.space_10 + t.space_8)
 }
 
@@ -1716,7 +1716,7 @@ fn add_floating_handle(out: &mut HostLayout, section: &Section, edge: HostResize
 /// The inward reach on each axis is capped by the tokens `render_slot` insets by.
 /// Side bands start below the header.
 fn floating_resize_handles(outer: LogicalRect, header: LogicalRect, reach: f32) -> [(HostResizeEdge, LogicalRect); 8] {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let (in_x, in_y) = (reach.min(t.space_4), reach.min(t.space_2));
     let (x, y) = (outer.origin.x, outer.origin.y);
     let (r, b) = (right(outer), bottom(outer));

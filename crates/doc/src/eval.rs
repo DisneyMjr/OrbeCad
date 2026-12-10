@@ -7,18 +7,18 @@ mod placed_mesh;
 #[path = "placement_reuse.rs"]
 mod placement_reuse;
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, OnceLock};
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::brep::part::Contact;
-use solidcore_record::{Plane, Region2, Vec2, Vec3};
-use solidcraft_geom::tess::TessPlan;
-use solidcraft_geom::{Mesh, UnitVec3, regions_apart};
-use solidcraft_kernel::{self as kernel, Body, BoolOp};
-use solidcraft_sketch::{CurveKind, Profile, SolveReport, find_profiles};
+use orbecore_record::brep::part::Contact;
+use orbecore_record::{Plane, Region2, Vec2, Vec3};
+use orbe_geom::tess::TessPlan;
+use orbe_geom::{Mesh, UnitVec3, regions_apart};
+use orbe_kernel::{self as kernel, Body, BoolOp};
+use orbe_sketch::{CurveKind, Profile, SolveReport, find_profiles};
 
 use crate::expr::{self, Kind, Value};
 use crate::lineage::Traced;
@@ -58,7 +58,7 @@ pub struct ModelBody {
     /// The box of the body's display mesh ([`ModelBody::mesh_bounds`]), worked out once: framing
     /// the view goes over every body, and a placed copy's box moves every point of its part's
     /// mesh. Shared by the copies of this body that keep its placement.
-    bounds: Arc<OnceLock<solidcraft_geom::Aabb3>>,
+    bounds: Arc<OnceLock<orbe_geom::Aabb3>>,
     mesh: Arc<OnceLock<Arc<Mesh>>>,
     /// Joint face measurements use their own tolerance, independent of display quality.
     /// Shared by snapshots of this geometry; the body identity guards direct replacement.
@@ -84,7 +84,7 @@ pub struct ModelBody {
     plan: Arc<[OnceLock<Option<Arc<TessPlan>>>; 4]>,
     /// Each display plan in the form the GPU evaluates ([`crate::gpu_plan`]), made once from it
     /// and shared like it, so the viewport sees the same allocation every frame.
-    gpu_plan: Arc<[OnceLock<Option<Arc<solidcraft_kernel::services::tess::TessPlan>>>; 4]>,
+    gpu_plan: Arc<[OnceLock<Option<Arc<orbe_kernel::services::tess::TessPlan>>>; 4]>,
     /// The plan evaluated on the CPU (none without a plan), shared like the mesh: the triangles a
     /// GPU viewport draws, so a highlight over a face lies exactly on it.
     plan_mesh: Arc<[OnceLock<Option<Arc<Mesh>>>; 4]>,
@@ -124,7 +124,7 @@ pub struct ModelBody {
     source_key: u64,
     /// [`Body::outline_bounds`] of `body` (with the body it was measured on), worked out once
     /// and shared by clones.
-    outline: Arc<OnceLock<(Body, solidcraft_geom::Aabb3)>>,
+    outline: Arc<OnceLock<(Body, orbe_geom::Aabb3)>>,
     /// [`ModelBody::volume`] (with the body it was measured on), measured once and shared by clones.
     volume: Arc<OnceLock<(Body, Option<f64>)>>,
     /// [`kernel::measure`] of `body` (with the body it was measured on), worked out once and
@@ -385,7 +385,7 @@ impl ModelBody {
     }
 
     /// A box around the body without meshing it ([`Body::outline_bounds`]), worked out once.
-    pub fn outline_bounds(&self) -> solidcraft_geom::Aabb3 {
+    pub fn outline_bounds(&self) -> orbe_geom::Aabb3 {
         match self.outline.get_or_init(|| (self.body.clone(), self.body.outline_bounds())) {
             (measured, b) if measured.same(&self.body) => *b,
             // The body was replaced in this cell's holder since: measure it again.
@@ -476,13 +476,13 @@ impl ModelBody {
 
     /// The display edges a path, rail or boundary pick of display edge `edge` stands for with
     /// its curve chain: `edge` first, then each other edge that continues it smoothly (within
-    /// [`solidcraft_geom::TANGENT_CHAIN`]) as curves alone, whatever faces they bound
+    /// [`orbe_geom::TANGENT_CHAIN`]) as curves alone, whatever faces they bound
     /// ([`kernel::curve_chain_of_edges`], exact: it stops at a branch). The chain is walked from
     /// `edge` itself, not from a point that might lie nearer another edge at a shared vertex.
     /// Just `edge` when the kernel cannot walk the chain.
     pub fn curve_chain(&self, edge: usize) -> Vec<usize> {
         let mut out = vec![edge];
-        if let Ok(chain) = kernel::curve_chain_of_edges(&self.body, &[edge], solidcraft_geom::TANGENT_CHAIN) {
+        if let Ok(chain) = kernel::curve_chain_of_edges(&self.body, &[edge], orbe_geom::TANGENT_CHAIN) {
             for i in chain {
                 if !out.contains(&i) {
                     out.push(i);
@@ -513,7 +513,7 @@ impl ModelBody {
     /// The display plan at a given display quality in the form the GPU evaluates
     /// ([`crate::gpu_plan`]): made once per level from [`ModelBody::display_plan_at`], the same
     /// allocation on every call.
-    pub fn gpu_plan_at(&self, q: crate::display_quality::DisplayQuality) -> Option<Arc<solidcraft_kernel::services::tess::TessPlan>> {
+    pub fn gpu_plan_at(&self, q: crate::display_quality::DisplayQuality) -> Option<Arc<orbe_kernel::services::tess::TessPlan>> {
         self.gpu_plan.get(q.index())?.get_or_init(|| self.display_plan_at(q).map(|plan| Arc::new(crate::gpu_plan::gpu_plan(&plan)))).clone()
     }
 
@@ -594,7 +594,7 @@ impl ModelBody {
     /// The box of [`ModelBody::mesh`] without making a placement's moved copy: the shared mesh's
     /// points, moved. Worked out once (the background mesher works it out ahead, so framing a
     /// large design reads it).
-    pub fn mesh_bounds(&self) -> solidcraft_geom::Aabb3 {
+    pub fn mesh_bounds(&self) -> orbe_geom::Aabb3 {
         *self.bounds.get_or_init(|| {
             if let Some(mesh) = self.cached_mesh() {
                 return mesh.bounds();
@@ -603,7 +603,7 @@ impl ModelBody {
             if crate::is_identity(&m) {
                 return mesh.bounds();
             }
-            mesh.positions.iter().fold(solidcraft_geom::Aabb3::EMPTY, |mut b, p| {
+            mesh.positions.iter().fold(orbe_geom::Aabb3::EMPTY, |mut b, p| {
                 b.add(crate::apply_point(&m, *p));
                 b
             })
@@ -618,7 +618,7 @@ impl ModelBody {
     /// The box of [`ModelBody::mesh`] seen on a plane, in the plane's own coordinates
     /// ([`Plane::to_local`]): a drawing view's extents (W07), again without making a placement's
     /// moved copy.
-    pub fn mesh_bounds_in(&self, plane: &Plane) -> solidcraft_geom::Aabb2 {
+    pub fn mesh_bounds_in(&self, plane: &Plane) -> orbe_geom::Aabb2 {
         let (mesh, m) = match self.cached_mesh() {
             Some(mesh) => (mesh, crate::IDENTITY),
             None => self.mesh_in_place(),
@@ -694,13 +694,13 @@ impl ModelBody {
         &self,
         q: crate::display_quality::DisplayQuality,
         k: u8,
-    ) -> Option<(Arc<solidcraft_kernel::services::tess::TessPlan>, Arc<Mesh>)> {
+    ) -> Option<(Arc<orbe_kernel::services::tess::TessPlan>, Arc<Mesh>)> {
         if k == 0 {
             return Some((self.gpu_plan_at(q)?, self.plan_mesh_at(q)?));
         }
         let plan = match self
             .body
-            .mesh_plan(&solidcraft_kernel::MeshTolerance { chord: q.refined_chord(self.body.size(), k), angle: Some(q.refined_angle(k)) })
+            .mesh_plan(&orbe_kernel::MeshTolerance { chord: q.refined_chord(self.body.size(), k), angle: Some(q.refined_angle(k)) })
         {
             Ok(plan) => plan,
             Err(e) => {
@@ -779,13 +779,13 @@ pub struct SolvedSketch {
     pub feature: u64,
     pub name: String,
     pub plane: Plane,
-    pub sketch: solidcraft_sketch::Sketch,
+    pub sketch: orbe_sketch::Sketch,
     pub report: SolveReport,
     pub profiles: Vec<Profile>,
     /// Planar closed loops the 3D sketch curves take part in, in planes of their own (#741).
-    pub profiles_3d: Vec<solidcraft_sketch::Profile3D>,
+    pub profiles_3d: Vec<orbe_sketch::Profile3D>,
     /// Open and untied ends of its profile curves (where a profile can fail).
-    pub ends: solidcraft_sketch::EndReport,
+    pub ends: orbe_sketch::EndReport,
 }
 
 /// One more placement of a component's sketch than the one it is drawn and edited at: where the
@@ -949,7 +949,7 @@ fn check_feature_body(body: &Body) -> kernel::Result<()> {
 
 /// A blend's refusal as too large (`why`) with the largest `size` (radius, distance) that fits,
 /// as `search` finds it by building candidates ([`kernel::fillet_max_why`]). A size is named only
-/// when a candidate built at it: solidcore's own estimate (in `why`) is replaced by the size the
+/// when a candidate built at it: orbecore's own estimate (in `why`) is replaced by the size the
 /// search built, or, when nothing smaller builds, removed and replaced by what the search met
 /// (the smallest candidate's own failure). An estimate no build
 /// confirmed sent ladders the wrong way: it could name a size that is itself refused.
@@ -985,7 +985,7 @@ fn with_largest_fit(
 }
 
 /// `why` without the largest size that fits it names when that size is not one a blend can
-/// have ([`kernel::named_fit`] takes none from it): solidcore can refuse a round as too large
+/// have ([`kernel::named_fit`] takes none from it): orbecore can refuse a round as too large
 /// and name 0 mm as the largest that fits, which no round is. `why` itself otherwise.
 fn without_unusable_fit(why: &str) -> String {
     if kernel::names_largest_fit(why) && kernel::named_fit(why).is_none() { kernel::without_fit_note(why) } else { why.to_owned() }
@@ -1037,7 +1037,7 @@ fn split_piece_of(name: &str) -> Option<&str> {
 
 /// The warning of a sketch whose profile search was cut short (#6896).
 fn profiles_cut_short_note() -> String {
-    format!("some profiles may be missing: a group of touching curves is cut into more than {} pieces", solidcraft_sketch::MAX_PROFILE_EDGES)
+    format!("some profiles may be missing: a group of touching curves is cut into more than {} pieces", orbe_sketch::MAX_PROFILE_EDGES)
 }
 
 /// Add `note` to a feature's warning.
@@ -2313,7 +2313,7 @@ const QUANTUM: f64 = 1e-6;
 
 /// Put what a solve writes into a sketch on the [`QUANTUM`] grid: positions, radii and the
 /// measured values of driven dimensions.
-fn quantize(sk: &mut solidcraft_sketch::Sketch) {
+fn quantize(sk: &mut orbe_sketch::Sketch) {
     let q = |v: f64| (v / QUANTUM).round() * QUANTUM;
     for p in &mut sk.points {
         p.pos = Vec2::new(q(p.pos.x), q(p.pos.y));
@@ -2331,8 +2331,8 @@ fn quantize(sk: &mut solidcraft_sketch::Sketch) {
 }
 
 /// The stored solve as a cache key: on the [`QUANTUM`] grid, without the editor state
-/// (see [`solidcraft_sketch::Sketch::clear_id_counters`]).
-fn fingerprint_sketch(sk: &mut solidcraft_sketch::Sketch) {
+/// (see [`orbe_sketch::Sketch::clear_id_counters`]).
+fn fingerprint_sketch(sk: &mut orbe_sketch::Sketch) {
     quantize(sk);
     sk.clear_id_counters();
 }
@@ -2422,7 +2422,7 @@ fn feature_json(f: &Feature, steps: &ImportDigests) -> String {
 /// constraints' values. Nothing else: what evaluation derives for its own copy (an offset's
 /// upgraded topology, refreshed links) stays out of the stored sketch. A `solved` that does not
 /// match `stored` entity for entity is not adopted.
-fn adopt_solution(stored: &mut solidcraft_sketch::Sketch, solved: &solidcraft_sketch::Sketch) -> bool {
+fn adopt_solution(stored: &mut orbe_sketch::Sketch, solved: &orbe_sketch::Sketch) -> bool {
     adopt_wires(stored, solved);
     if stored.patterns != solved.patterns {
         // Rebuild authored copies without storing topology derived from links or offsets.
@@ -2469,7 +2469,7 @@ fn adopt_solution(stored: &mut solidcraft_sketch::Sketch, solved: &solidcraft_sk
         if let Some(v) = d.kind.value() {
             c.kind.set_value(v);
         }
-        solidcraft_sketch::keep_point_order(&mut c.kind, &d.kind);
+        orbe_sketch::keep_point_order(&mut c.kind, &d.kind);
     }
     true
 }
@@ -2477,7 +2477,7 @@ fn adopt_solution(stored: &mut solidcraft_sketch::Sketch, solved: &solidcraft_sk
 /// [`adopt_solution`] for the drawn 3D curves, apart from the planar sketch (whose entities may
 /// not pair up): where their constraints solved them for the new values, and those constraints
 /// (their values, the places fixed points' expressions give) (#10608).
-fn adopt_wires(stored: &mut solidcraft_sketch::Sketch, solved: &solidcraft_sketch::Sketch) {
+fn adopt_wires(stored: &mut orbe_sketch::Sketch, solved: &orbe_sketch::Sketch) {
     for w in stored.wires.iter_mut().filter(|w| w.link.is_none()) {
         if let Some(s) = solved.wires.iter().find(|s| s.id == w.id && s.link.is_none()) {
             w.fit.clone_from(&s.fit);
@@ -2967,13 +2967,13 @@ impl PlacementReads {
     /// are read through the reader's whole placement).
     fn sketch(&mut self, doc: &Document, id: u64) {
         self.components.insert(doc.feature(id).map(|f| f.component).unwrap_or(0));
-        if doc.sketch(id).is_ok_and(|sk| sk.wires.iter().any(|w| w.space == solidcraft_sketch::WireSpace::World)) {
+        if doc.sketch(id).is_ok_and(|sk| sk.wires.iter().any(|w| w.space == orbe_sketch::WireSpace::World)) {
             self.components.insert(0);
         }
     }
 
-    fn link(&mut self, doc: &Document, st: Option<&ModelState>, source: &solidcraft_sketch::LinkSource) {
-        use solidcraft_sketch::LinkSource as L;
+    fn link(&mut self, doc: &Document, st: Option<&ModelState>, source: &orbe_sketch::LinkSource) {
+        use orbe_sketch::LinkSource as L;
         match source {
             L::Edge { body, .. } | L::Face { body, .. } | L::Body { body } | L::Vertex { body, .. } | L::Iso { body, .. } | L::Spun { body, .. } => {
                 self.body(doc, st, body)
@@ -3046,7 +3046,7 @@ impl PlacementReads {
             G::SketchPoint { sketch, .. } | G::SketchCurve { sketch, .. } => match doc.feature(*sketch) {
                 Some(sk) => {
                     if sk.component != comp
-                        || doc.sketch(*sketch).is_ok_and(|s| s.wires.iter().any(|w| w.space == solidcraft_sketch::WireSpace::World))
+                        || doc.sketch(*sketch).is_ok_and(|s| s.wires.iter().any(|w| w.space == orbe_sketch::WireSpace::World))
                     {
                         self.sketch(doc, *sketch);
                     }
@@ -3302,8 +3302,8 @@ fn numeric_tool(kind: &FeatureKind) -> bool {
 
 /// What a sketch's projection of `source` reads: the bodies and sketches it names. `None` when
 /// a body it names is not there (it then takes the body nearest its point, wherever that is).
-fn link_reads(st: &ModelState, source: &solidcraft_sketch::LinkSource, read: &mut Reads) -> Option<()> {
-    use solidcraft_sketch::LinkSource as L;
+fn link_reads(st: &ModelState, source: &orbe_sketch::LinkSource, read: &mut Reads) -> Option<()> {
+    use orbe_sketch::LinkSource as L;
     let body = |name: &str, read: &mut Reads| -> Option<()> {
         read.bodies.push(st.bodies.iter().position(|b| b.name == name)?);
         Some(())
@@ -3722,7 +3722,7 @@ struct ModelChange {
     added_threads: Arc<[ThreadInfo]>,
     /// Inflated exact bounds of bodies this feature made or changed whose face names may fall
     /// back to geometry: replaying is sound only while no unread non-mesh body overlaps them.
-    clear_of: Arc<[solidcraft_geom::Aabb3]>,
+    clear_of: Arc<[orbe_geom::Aabb3]>,
     /// Body indices read from `before` when `clear_of` is non-empty, for [`ModelState::with_change`].
     clear_read_indices: Arc<[usize]>,
     /// The same change whatever the bodies the feature did not read, when it can be told so.
@@ -3979,7 +3979,7 @@ fn local_geometric_naming(f: &Feature) -> bool {
 /// Inflated exact bounding box of output body `after` for geometric-naming overlap checks. For a
 /// Thread feature, `before_body` already bounds the grooved output (even when a wide bore is
 /// narrowed inside the part's wall) without measuring tight NURBS bounds of every helical flank.
-fn naming_bounds(f: &Feature, before_body: Option<&ModelBody>, after: &ModelBody) -> Option<solidcraft_geom::Aabb3> {
+fn naming_bounds(f: &Feature, before_body: Option<&ModelBody>, after: &ModelBody) -> Option<orbe_geom::Aabb3> {
     if matches!(f.kind, FeatureKind::Thread { .. })
         && let Some(prev) = before_body
         && let Some(bb) = more::exact_box(&prev.body)
@@ -3993,7 +3993,7 @@ fn naming_bounds(f: &Feature, before_body: Option<&ModelBody>, after: &ModelBody
 }
 
 /// Whether every unread non-mesh body in `bodies` is strictly outside every box in `clear_of`.
-fn unread_bodies_clear<'a>(bodies: impl Iterator<Item = &'a ModelBody>, clear_of: &[solidcraft_geom::Aabb3]) -> bool {
+fn unread_bodies_clear<'a>(bodies: impl Iterator<Item = &'a ModelBody>, clear_of: &[orbe_geom::Aabb3]) -> bool {
     if clear_of.is_empty() {
         return true;
     }
@@ -5524,7 +5524,7 @@ impl Model {
     /// recomputed; the next [`Model::evaluate`] recomputes from the sketch on. Returns `false`,
     /// changing nothing, when the sketch has no evaluated result or a feature before it is
     /// already stale (only a full evaluation brings that up to date).
-    pub fn show_live_sketch(&mut self, feature: u64, sketch: solidcraft_sketch::Sketch, report: SolveReport) -> bool {
+    pub fn show_live_sketch(&mut self, feature: u64, sketch: orbe_sketch::Sketch, report: SolveReport) -> bool {
         let Some(i) = self.results.iter().position(|r| r.id == feature) else { return false };
         if self.results.iter().take(i).any(|r| r.stale) {
             return false;
@@ -5537,8 +5537,8 @@ impl Model {
             name: last.name.clone(),
             plane: last.plane,
             profiles: find_profiles(&sketch),
-            profiles_3d: solidcraft_sketch::find_planar_3d_profiles(&sketch, last.plane),
-            ends: solidcraft_sketch::loose_ends(&sketch),
+            profiles_3d: orbe_sketch::find_planar_3d_profiles(&sketch, last.plane),
+            ends: orbe_sketch::loose_ends(&sketch),
             sketch,
             report,
         });
@@ -5746,7 +5746,7 @@ impl Model {
         // before, which would keep showing the sketch as it was before the edit.
         self.held = None;
         self.import_heals_owed = false;
-        let _span = solidcraft_profile::span("doc", "evaluate");
+        let _span = orbe_profile::span("doc", "evaluate");
         self.note_states();
         self.placement_inputs = None;
         self.fingerprinted = None;
@@ -6082,7 +6082,7 @@ impl Model {
                 let relative = reads.and(key.relative);
                 // Each feature computed is a profiler span named after its kind, with its id and
                 // name: the spans it runs (a STEP import's) are inside it on this thread (#22473).
-                let _feature_span = solidcraft_profile::span("feature", f.kind.type_name()).arg("feature", f.id).arg("name", &f.name);
+                let _feature_span = orbe_profile::span("feature", f.kind.type_name()).arg("feature", f.id).arg("name", &f.name);
                 let before = state.clone();
                 // A kernel call that failed before this feature is not its failure.
                 kernel::failure::clear();
@@ -6925,7 +6925,7 @@ fn refuse_loft_holes(r: &Region2) -> Result<()> {
 /// far each offset curve runs on (or is trimmed), whether the corner cuts in, or why the rule
 /// refuses it. A dialog offers the other rules where the chosen one is a poor fit.
 pub fn draft_corner_options(ss: &SolvedSketch, sel: &ProfileSel, distance: f64, taper: f64) -> Result<Vec<kernel::CornerReport>> {
-    let regions = solidcraft_sketch::merge_regions(&select_profiles(ss, sel)?);
+    let regions = orbe_sketch::merge_regions(&select_profiles(ss, sel)?);
     let mut out = Vec::new();
     for r in &regions {
         out.extend(kernel::draft_corners(r, distance, taper)?);
@@ -6974,10 +6974,10 @@ pub fn emboss_placement(regions: Vec<Region2>, shift: Vec2, angle: f64) -> Resul
     let mut to = shift;
     if angle != 0.0 {
         let middle = crate::frame::anchor_point(&regions, crate::frame::Anchor::Center);
-        to += middle - solidcraft_geom::Similarity2::new(1.0, angle, Vec2::ZERO).ok_or_else(out_of_range)?.apply(middle);
+        to += middle - orbe_geom::Similarity2::new(1.0, angle, Vec2::ZERO).ok_or_else(out_of_range)?.apply(middle);
     }
-    let by = solidcraft_geom::Similarity2::new(1.0, angle, to).ok_or_else(out_of_range)?;
-    let placed = |l: &solidcore_record::Loop2| solidcore_record::Loop2 { segs: l.segs.iter().map(|s| s.similar(&by)).collect() };
+    let by = orbe_geom::Similarity2::new(1.0, angle, to).ok_or_else(out_of_range)?;
+    let placed = |l: &orbecore_record::Loop2| orbecore_record::Loop2 { segs: l.segs.iter().map(|s| s.similar(&by)).collect() };
     Ok(regions.iter().map(|r| Region2 { outer: placed(&r.outer), holes: r.holes.iter().map(placed).collect() }).collect())
 }
 
@@ -6991,9 +6991,9 @@ pub fn select_profiles(ss: &SolvedSketch, sel: &ProfileSel) -> Result<Vec<Region
         // edges) only counts when the drawn curves alone make no profile. Text is drawn, and
         // its letters keep their counters as holes (the counters are not filled in).
         ProfileSel::All => {
-            let drawn = solidcraft_sketch::find_drawn_profiles(&ss.sketch);
+            let drawn = orbe_sketch::find_drawn_profiles(&ss.sketch);
             let chosen = if drawn.is_empty() { ps.clone() } else { drawn };
-            solidcraft_sketch::without_text_counters(&ss.sketch, chosen).into_iter().map(|p| p.region).collect()
+            orbe_sketch::without_text_counters(&ss.sketch, chosen).into_iter().map(|p| p.region).collect()
         }
         ProfileSel::Indices { indices } => {
             // A design file may list a profile more than once; it is still one profile.
@@ -7022,7 +7022,7 @@ pub fn select_profiles(ss: &SolvedSketch, sel: &ProfileSel) -> Result<Vec<Region
             let mut taken = std::collections::BTreeSet::new();
             for p in points {
                 // Innermost profile containing the point.
-                let index = solidcraft_sketch::profile_at_point(ps, *p);
+                let index = orbe_sketch::profile_at_point(ps, *p);
                 let found = index.and_then(|i| ps.get(i));
                 let found = found.ok_or_else(|| DocError::Unknown(format!("profile at {:?} in {}", [p.x, p.y], ss.name)))?;
                 // Points a change of the regions brought into one region (the halves of a lens a
@@ -7041,12 +7041,12 @@ pub fn select_profiles(ss: &SolvedSketch, sel: &ProfileSel) -> Result<Vec<Region
 }
 
 /// The error for a profile picked by curves that no longer names exactly one profile.
-pub fn curve_pick_error(e: solidcraft_sketch::CurvePick, ids: &[String], sketch: &str) -> DocError {
+pub fn curve_pick_error(e: orbe_sketch::CurvePick, ids: &[String], sketch: &str) -> DocError {
     match e {
-        solidcraft_sketch::CurvePick::Missing => DocError::Invalid(format!(
+        orbe_sketch::CurvePick::Missing => DocError::Invalid(format!(
             "no profile of {sketch} is bounded by exactly the curves {ids:?} (a curve was deleted, or another curve now cuts the region)"
         )),
-        solidcraft_sketch::CurvePick::Ambiguous(n) => DocError::Invalid(format!(
+        orbe_sketch::CurvePick::Ambiguous(n) => DocError::Invalid(format!(
             "{n} profiles of {sketch} are bounded by exactly the curves {ids:?}; add a curve that tells them apart, or pick by index or point"
         )),
     }
@@ -7873,7 +7873,7 @@ fn empty_boolean_targets(doc: &Document, state: &ModelState, f: &Feature, tools:
         if bounds.is_empty() || !bounds.min.is_finite() || !bounds.max.is_finite() {
             continue;
         }
-        let mut placed = solidcraft_geom::Aabb3::EMPTY;
+        let mut placed = orbe_geom::Aabb3::EMPTY;
         for x in [bounds.min.x, bounds.max.x] {
             for y in [bounds.min.y, bounds.max.y] {
                 for z in [bounds.min.z, bounds.max.z] {
@@ -8053,7 +8053,7 @@ fn apply_traced_with(
             // many faces costs the kernel minutes (#18821: 347 s for the cup of the report,
             // against 30 s for the cut the box was measured for). Nor is a tool that meets the
             // box of the body's vertices, which lies inside its exact box.
-            let reach: Option<Vec<Option<solidcraft_geom::Aabb3>>> =
+            let reach: Option<Vec<Option<orbe_geom::Aabb3>>> =
                 (op == Operation::Cut && !tools.iter().any(|t| t.body.is_mesh())).then(|| tools.iter().map(|t| more::exact_box(&t.body)).collect());
             for &ti in &target_idx {
                 let Some(target) = state.bodies.get(ti) else { continue };
@@ -8158,7 +8158,7 @@ fn apply_traced_with(
 }
 
 /// The exact box of a B-rep body, or `None` for a mesh or unmeasurable body.
-fn join_tool_bounds(body: &Body) -> Option<solidcraft_geom::Aabb3> {
+fn join_tool_bounds(body: &Body) -> Option<orbe_geom::Aabb3> {
     if body.is_mesh() {
         return None;
     }
@@ -8206,14 +8206,14 @@ fn join_union_batch(base: &Traced, others: &[Traced], try_apart: bool) -> Result
 struct PendingJoin {
     keep: String,
     /// Queued tools in the feature's tool frame, each with its cached exact bounds (if computed).
-    tools: Vec<(Traced, Option<solidcraft_geom::Aabb3>)>,
+    tools: Vec<(Traced, Option<orbe_geom::Aabb3>)>,
     /// True while every queued tool missed all live targets (so all operands may be apart).
     all_missed: bool,
 }
 
 /// Whether `tool` (in the feature's tool frame) meets any tool already queued in `batch`.
 /// Used after `tool` misses the target's base body so chains of touching tools are never missed.
-fn tool_meets_pending(target_size: f64, tool: &Traced, tool_box: &mut Option<Option<solidcraft_geom::Aabb3>>, batch: &PendingJoin) -> Result<bool> {
+fn tool_meets_pending(target_size: f64, tool: &Traced, tool_box: &mut Option<Option<orbe_geom::Aabb3>>, batch: &PendingJoin) -> Result<bool> {
     let tb = *tool_box.get_or_insert_with(|| join_tool_bounds(&tool.body));
     let tool_size = tool.body.size();
     let tool_tol = tool.body.record().tolerance;
@@ -8295,7 +8295,7 @@ fn join(state: &mut ModelState, tools: Vec<Traced>, target_idx: &[usize]) -> Res
             break;
         }
         let mut met: Vec<String> = Vec::new();
-        let mut tool_box: Option<Option<solidcraft_geom::Aabb3>> = None;
+        let mut tool_box: Option<Option<orbe_geom::Aabb3>> = None;
         // Which bodies the tool meets picks the one it joins and those joined with it. A single
         // body takes the tool whether it meets it or not, so it is not asked: the test meshes
         // the body finely, and that took longer than the join itself on a part of a few hundred
@@ -8515,7 +8515,7 @@ fn groups_from_body(mb: &ModelBody, groups: &[Vec<usize>]) -> Option<Vec<bool>> 
     let holds = |k: usize| {
         let shells = regions.get(k).and_then(|&r| record.regions.get(r)).map(|r| r.shells.as_slice()).unwrap_or_default();
         shells.iter().any(|&s| match record.shells.get(s as usize) {
-            Some(solidcore_record::brep::Shell::Faces { faces, .. }) => faces.iter().any(|f| from.get(f.face as usize) == Some(&true)),
+            Some(orbecore_record::brep::Shell::Faces { faces, .. }) => faces.iter().any(|f| from.get(f.face as usize) == Some(&true)),
             _ => false,
         })
     };
@@ -8641,7 +8641,7 @@ fn box_dist(b: &ModelBody, p: Vec3) -> f64 {
 
 /// Whether the whole line through `p` along `dir` (both ways) meets the box (slab test). A zero
 /// component of `dir` keeps the line in its slab only when `p` is already within it.
-fn line_meets_box(p: Vec3, dir: Vec3, b: &solidcraft_geom::Aabb3) -> bool {
+fn line_meets_box(p: Vec3, dir: Vec3, b: &orbe_geom::Aabb3) -> bool {
     if b.is_empty() {
         return false;
     }
@@ -8671,7 +8671,7 @@ pub fn hole_on_surface(st: &ModelState, p: Vec3, dir: Vec3, scope: &[String]) ->
 /// [`hole_on_surface`]; with `from_inside` false a position inside a body stays where it is (a
 /// hole from a sketch on an explicit plane starts at that plane, #11538). Exact: the body says
 /// whether the position is in it or on it, and the ray along the axis meets its faces' own surfaces
-/// ([`solidcraft_kernel::Body::fire_ray`]). A display mesh's facets lie off a curved face by their
+/// ([`orbe_kernel::Body::fire_ray`]). A display mesh's facets lie off a curved face by their
 /// chord: a spot moved onto the facets of a bore (a hole drilled out from a tube's axis) started in
 /// the air short of the bore, and the material between it and the bore was left (#20424).
 fn hole_on_surface_in(st: &ModelState, p: Vec3, dir: Vec3, scope: &[String], from_inside: bool) -> Vec3 {
@@ -8825,7 +8825,7 @@ pub fn hole_direction_at(st: &ModelState, p: Vec3, scope: &[String]) -> Option<V
 /// count: a hole that names the plate it drills, saved with the direction into a body touching
 /// the plate there, drills the plate (#12066).
 fn hole_dir_into_face(st: &ModelState, p: Vec3, dir: Vec3, scope: &[String]) -> Vec3 {
-    use solidcore_record::brep::Surface;
+    use orbecore_record::brep::Surface;
     let size = st.bodies.iter().map(|b| b.body.size()).fold(1.0, f64::max);
     let tol = size * 1e-5;
     // Fast path without tessellating display meshes: if `p` already lies on an exact planar face
@@ -8888,7 +8888,7 @@ fn picked_bodies(st: &ModelState, body: &Option<crate::BodyName>, pts: &[Vec3]) 
 /// References for edges picked at `pts` on the bodies a blend would go on (the state before it).
 pub fn edge_refs(st: &ModelState, body: &Option<crate::BodyName>, pts: &[Vec3]) -> Vec<EdgeRef> {
     let Some(on) = picked_bodies(st, body, pts) else { return Vec::new() };
-    let mut seen: BTreeMap<usize, Option<(Vec<kernel::EdgeInfo>, solidcraft_geom::Aabb3)>> = BTreeMap::new();
+    let mut seen: BTreeMap<usize, Option<(Vec<kernel::EdgeInfo>, orbe_geom::Aabb3)>> = BTreeMap::new();
     let mut out = Vec::with_capacity(pts.len());
     for (p, ti) in pts.iter().zip(on) {
         let found = seen.entry(ti).or_insert_with(|| {
@@ -8965,7 +8965,7 @@ fn resolve_edges(b: &Body, pts: &[Vec3], refs: &[EdgeRef], warning: &mut Option<
     let edges = b.edges((size * 1e-3).max(1e-3))?;
     let tight = (size * 2e-3).max(1e-3);
     let dist = |p: Vec3, e: &kernel::EdgeInfo| e.points.windows(2).map(|w| p.dist_to_segment(w[0], w[1])).fold(f64::INFINITY, f64::min);
-    let now = b.mesh(&solidcraft_kernel::MeshTolerance::chord((size * 1e-2).max(1e-2))).map(|m| m.bounds()).ok();
+    let now = b.mesh(&orbe_kernel::MeshTolerance::chord((size * 1e-2).max(1e-2))).map(|m| m.bounds()).ok();
     let (mut out, mut moved, mut lost) = (Vec::new(), 0, 0);
     for (i, p) in pts.iter().enumerate() {
         let on = edges.iter().any(|e| dist(*p, e) <= tight);
@@ -9780,8 +9780,8 @@ pub fn hole_start(st: &ModelState, f: &Feature, p: Vec3, dir: Vec3) -> Vec3 {
 }
 
 /// Whether `p` lies on a face of a B-rep body, within the body's chord tolerance
-/// ([`ModelBody::display_tol`], so the face's mesh is within reach): solidcore decides it on the
-/// face's surface and trim ([`solidcraft_kernel::Body::point_lies_on_face`]); the mesh only
+/// ([`ModelBody::display_tol`], so the face's mesh is within reach): orbecore decides it on the
+/// face's surface and trim ([`orbe_kernel::Body::point_lies_on_face`]); the mesh only
 /// names the faces to ask.
 fn on_a_brep_face(st: &ModelState, p: Vec3, scope: &[String]) -> bool {
     let reach = st.bodies.iter().map(ModelBody::display_tol).fold(0.0, f64::max);
@@ -9792,10 +9792,10 @@ fn on_a_brep_face(st: &ModelState, p: Vec3, scope: &[String]) -> bool {
 
 /// Where a hole at `p` along `dir` starts when `p` lies on a face of a B-rep body within the
 /// body's chord tolerance ([`ModelBody::display_tol`], so the face's mesh is within reach, as a
-/// pick on the display mesh is), `None` when it lies on none. solidcore decides that on the face's
-/// surface and trim ([`solidcraft_kernel::Body::point_lies_on_face`]; the mesh only names the
+/// pick on the display mesh is), `None` when it lies on none. orbecore decides that on the face's
+/// surface and trim ([`orbe_kernel::Body::point_lies_on_face`]; the mesh only names the
 /// faces to ask), and the start is where the axis meets that face's exact surface within the same
-/// reach ([`solidcraft_kernel::Body::face_line_hit`]), never the facet under `p`, which lies up to
+/// reach ([`orbe_kernel::Body::face_line_hit`]), never the facet under `p`, which lies up to
 /// the display sag inside a curved face (#20741). Of several such faces (near an edge) the meeting
 /// nearest `p` wins; an axis that meets none of them so near (one grazing the face) keeps `p`.
 fn brep_face_start(st: &ModelState, p: Vec3, dir: Vec3) -> Option<Vec3> {
@@ -9810,7 +9810,7 @@ fn brep_face_start(st: &ModelState, p: Vec3, dir: Vec3) -> Option<Vec3> {
         // How far the meeting may lie from `p` is bounded across the surface (the same gap the
         // membership test allows), not along an oblique axis.
         if let Ok(Some(q)) = b.body.face_line_hit(face as usize, p, dir)
-            && solidcraft_kernel::Body::distance_across_surface(p, foot, q) <= tol
+            && orbe_kernel::Body::distance_across_surface(p, foot, q) <= tol
             && best.is_none_or(|bq| q.dist(p) < bq.dist(p))
         {
             best = Some(q);
@@ -10215,7 +10215,7 @@ const RUN_ON_CLEAR: f64 = 0.2;
 /// effort: where the kernel cannot answer for a body (or for the column), that body keeps the
 /// run-on in its way as before, so a hole that drilled before never fails over a neighbour.
 fn hole_run_on(st: &ModelState, plane: &Plane, reach: f64, top: f64) -> (f64, Vec<(Body, f64)>) {
-    let disc = Region2 { outer: solidcore_record::Loop2::circle_from(Vec2::ZERO, reach, 0.0), holes: vec![] };
+    let disc = Region2 { outer: orbecore_record::Loop2::circle_from(Vec2::ZERO, reach, 0.0), holes: vec![] };
     let Some(column) = kernel::extrude(plane, &[disc], 0.0, top).ok().and_then(|mut c| c.pop()) else { return (top, Vec::new()) };
     let column_box = more::exact_box(&column);
     let (o, n, x) = (plane.origin, plane.normal(), plane.x);
@@ -10406,9 +10406,9 @@ fn hole_reach(
 
 /// Whether the control-point hull of a B-spline surface (inflated by `tol`) contains `p`: a point
 /// outside the convex hull of positive-weight control points cannot lie on the surface within `tol`.
-fn spline_hull_contains(surface: &solidcore_record::brep::Surface, p: Vec3, tol: f64) -> bool {
-    use solidcore_record::brep::Surface;
-    let mut bb = solidcraft_geom::Aabb3::EMPTY;
+fn spline_hull_contains(surface: &orbecore_record::brep::Surface, p: Vec3, tol: f64) -> bool {
+    use orbecore_record::brep::Surface;
+    let mut bb = orbe_geom::Aabb3::EMPTY;
     match surface {
         Surface::Spline { points, .. } => {
             for q in points.iter().flatten() {
@@ -10433,10 +10433,10 @@ fn spline_hull_contains(surface: &solidcore_record::brep::Surface, p: Vec3, tol:
 /// the tangent of the face's tilt from square to the axis. Zero for an entry face square to the
 /// axis, a curved one (a round bar's: its rim is where the hole starts), or none. A face within 6°
 /// of running along the axis is not one the hole enters by, and adds nothing. Exact: decided
-/// directly on the B-rep's planar and flat-spline faces ([`solidcraft_kernel::Body::planar_face`]
-/// and [`solidcraft_kernel::Body::point_lies_on_face`]) without tessellating display meshes.
+/// directly on the B-rep's planar and flat-spline faces ([`orbe_kernel::Body::planar_face`]
+/// and [`orbe_kernel::Body::point_lies_on_face`]) without tessellating display meshes.
 fn entry_face_rise(st: &ModelState, position: &Vec3, plane: &Plane, reach: f64) -> f64 {
-    use solidcore_record::brep::Surface;
+    use orbecore_record::brep::Surface;
     let n = plane.normal();
     let mut best = 0.0_f64;
     for b in st.bodies.iter().filter(|b| !b.body.is_mesh()) {
@@ -10512,7 +10512,7 @@ fn hole_tools_reaching(
     let seam = std::cell::Cell::new(0.0);
     let disc = |rad: f64| {
         seam.set(seam.get() + 0.613);
-        Region2 { outer: solidcore_record::Loop2::circle_from(Vec2::ZERO, rad, seam.get()), holes: vec![] }
+        Region2 { outer: orbecore_record::Loop2::circle_from(Vec2::ZERO, rad, seam.get()), holes: vec![] }
     };
     let cyl = |rad: f64, lo: f64, hi: f64, part: &'static str| -> Result<(Traced, Option<more::PrimitivePrism>)> {
         let tool = kernel::extrude(&plane, &[disc(rad)], lo, hi)?.pop().ok_or_else(|| DocError::Invalid("hole tool".into()))?;
@@ -10533,7 +10533,7 @@ fn hole_tools_reaching(
                 let side = up.any_perp();
                 let rp = Plane::new(*position, side, up).ok_or_else(|| DocError::Invalid("hole axis".into()))?;
                 let pts = [Vec2::new(0.0, top), Vec2::new(r, top), Vec2::new(r, bottom), Vec2::new(0.0, bottom - tip)];
-                let region = Region2 { outer: solidcore_record::Loop2::polygon(&pts), holes: vec![] };
+                let region = Region2 { outer: orbecore_record::Loop2::polygon(&pts), holes: vec![] };
                 return Ok(kernel::revolve(&rp, &[region], Vec2::ZERO, Vec2::Y, std::f64::consts::TAU)?
                     .into_iter()
                     .map(|tool| (crate::lineage::part_tool(tool, "bore"), None))
@@ -10595,7 +10595,7 @@ fn hole_tools_reaching(
             let up = -dir;
             let rp = Plane::new(*position, up.any_perp(), up).ok_or_else(|| DocError::Invalid("hole axis".into()))?;
             let pts = [Vec2::new(rc, 0.0), Vec2::new(r_end, -len), Vec2::new(0.0, -len), Vec2::new(0.0, top), Vec2::new(rc, top)];
-            let region = Region2 { outer: solidcore_record::Loop2::polygon(&pts), holes: vec![] };
+            let region = Region2 { outer: orbecore_record::Loop2::polygon(&pts), holes: vec![] };
             tools.extend(
                 kernel::revolve(&rp, &[region], Vec2::ZERO, Vec2::Y, std::f64::consts::TAU)?
                     .into_iter()
@@ -10675,15 +10675,15 @@ fn bridge_tools(plane: &Plane, r: f64, rc: f64, dc: f64, bottom: f64, layer: f64
     // The slot ends on the counterbore's wall: two lines and two arcs of its circle.
     let a = (rc * rc - q * q).sqrt();
     let phi = q.atan2(a);
-    let slot = solidcore_record::Loop2 {
+    let slot = orbecore_record::Loop2 {
         segs: vec![
-            solidcore_record::Seg2::Line { a: Vec2::new(-a, -q), b: Vec2::new(a, -q) },
-            solidcore_record::Seg2::Arc { center: Vec2::ZERO, radius: rc, start: -phi, sweep: 2.0 * phi },
-            solidcore_record::Seg2::Line { a: Vec2::new(a, q), b: Vec2::new(-a, q) },
-            solidcore_record::Seg2::Arc { center: Vec2::ZERO, radius: rc, start: std::f64::consts::PI - phi, sweep: 2.0 * phi },
+            orbecore_record::Seg2::Line { a: Vec2::new(-a, -q), b: Vec2::new(a, -q) },
+            orbecore_record::Seg2::Arc { center: Vec2::ZERO, radius: rc, start: -phi, sweep: 2.0 * phi },
+            orbecore_record::Seg2::Line { a: Vec2::new(a, q), b: Vec2::new(-a, q) },
+            orbecore_record::Seg2::Arc { center: Vec2::ZERO, radius: rc, start: std::f64::consts::PI - phi, sweep: 2.0 * phi },
         ],
     };
-    let square = solidcore_record::Loop2::polygon(&[Vec2::new(-q, -q), Vec2::new(q, -q), Vec2::new(q, q), Vec2::new(-q, q)]);
+    let square = orbecore_record::Loop2::polygon(&[Vec2::new(-q, -q), Vec2::new(q, -q), Vec2::new(q, q), Vec2::new(-q, q)]);
     let mut tools = Vec::new();
     for (outline, lo, hi) in [(slot, t1, -dc), (square, t2, t1)] {
         let region = Region2 { outer: outline, holes: vec![] };
@@ -10943,7 +10943,7 @@ fn centered_extrude(
     // A side drawn in collinear pieces is one face (#1788), and so is a side along one ellipse
     // or spline, whatever pieces the profile holds it in.
     let curves = sketch.map(crate::config::ExactSketchCurves::new);
-    let one_curve = |s: &solidcore_record::Seg2, t: &solidcore_record::Seg2| {
+    let one_curve = |s: &orbecore_record::Seg2, t: &orbecore_record::Seg2| {
         curves.as_ref().is_some_and(|c| c.find_free_form(s).is_some_and(|id| c.find_free_form(t).is_some_and(|other| other == id)))
     };
     let bodies = kernel::extrude_whole_sides(&Plane::XY, std::slice::from_ref(region), start, end, &one_curve)?;
@@ -10998,7 +10998,7 @@ pub(crate) fn thin_regions(vals: &BTreeMap<String, Value>, ss: &SolvedSketch, th
             Ok(ss.sketch.exact_segs(ci).unwrap_or_else(|| ss.sketch.segs(ci)))
         })
         .collect::<Result<Vec<_>>>()?;
-    solidcraft_sketch::thin_wall_regions(&curves, inside, outside).map_err(|e| DocError::Invalid(format!("thin wall: {e}")))
+    orbe_sketch::thin_wall_regions(&curves, inside, outside).map_err(|e| DocError::Invalid(format!("thin wall: {e}")))
 }
 
 /// How far apart (mm) profiles must stay for their extruded tools to be cut as one.
@@ -11006,7 +11006,7 @@ const APART_GAP: f64 = 1e-3;
 
 /// The most shells one tool of profiles apart holds: a body's record takes no more, so a sketch
 /// of 1369 separate squares, joined into one tool, failed with "shell count" (#20398).
-const MAX_JOINED_SHELLS: usize = solidcore_record::brep::MAX_SHELLS;
+const MAX_JOINED_SHELLS: usize = orbecore_record::brep::MAX_SHELLS;
 
 #[cfg(test)]
 thread_local! {
@@ -11082,7 +11082,7 @@ fn feature_tools_with_constructor(
             )?;
             let regions = match thin {
                 Some(thin) => thin_regions(vals, &ss, thin)?,
-                None => solidcraft_sketch::merge_regions(&select_profiles(&ss, profiles)?),
+                None => orbe_sketch::merge_regions(&select_profiles(&ss, profiles)?),
             };
             // A thin wall's sides are named by the curves they run beside.
             let thin_roles = match thin {
@@ -11520,7 +11520,7 @@ fn feature_tools_with_constructor(
                             cap_bindings.as_ref().and_then(|bindings| bindings.get(body_index)).cloned().unwrap_or_else(|| vec![None; curves.len()]);
                         // A cap moved off its designed height (into a Join target, or past a
                         // curved To face) is not the feature's start or end face.
-                        let nominal = |plane: &solidcore_record::Plane| {
+                        let nominal = |plane: &orbecore_record::Plane| {
                             let height = (plane.origin - ss.plane.origin).dot(n);
                             if let Some([(pos_lo, pos_hi), (neg_lo, neg_hi)]) = symmetric_intervals {
                                 let tolerance = 1e-9 * (1.0 + height.abs() + pos_hi.abs() + neg_lo.abs());
@@ -11549,7 +11549,7 @@ fn feature_tools_with_constructor(
                 st.sketch(sketch.0).ok_or_else(|| DocError::Unknown(format!("sketch {sketch} (it must come earlier in the timeline)")))?,
                 f,
             )?;
-            let regions = solidcraft_sketch::merge_regions(&select_profiles(&ss, profiles)?);
+            let regions = orbe_sketch::merge_regions(&select_profiles(&ss, profiles)?);
             let (o, d) = revolve_axis(
                 Some(doc),
                 f.component,
@@ -11709,7 +11709,7 @@ fn feature_tools_with_constructor(
             let [a, b] = &sections[..] else { return Err(DocError::Invalid("not supported yet: a point section in a loft of more than two".into())) };
             let (prof, pt) = if a.point.is_some() { (b, a) } else { (a, b) };
             let ss = st.sketch(prof.sketch.0).ok_or_else(|| DocError::Unknown(format!("sketch {}", prof.sketch)))?;
-            let regions = solidcraft_sketch::merge_regions(&select_profiles(ss, &prof.profiles)?);
+            let regions = orbe_sketch::merge_regions(&select_profiles(ss, &prof.profiles)?);
             let [r] = &regions[..] else { return Err(DocError::Invalid("each loft section must be one profile".into())) };
             refuse_loft_holes(r)?;
             let ps = st.sketch(pt.sketch.0).ok_or_else(|| DocError::Unknown(format!("sketch {}", pt.sketch)))?;
@@ -11752,7 +11752,7 @@ fn feature_tools_with_constructor(
         } => {
             let line_from_world = |origin: Vec3, direction: Vec3| {
                 let (origin, direction) =
-                    solidcraft_kernel::affine::line_in_frame(&doc.component_transform(f.component), origin.into(), direction.into())
+                    orbe_kernel::affine::line_in_frame(&doc.component_transform(f.component), origin.into(), direction.into())
                         .map_err(|_| DocError::Invalid("the feature's component frame is invalid".into()))?;
                 Ok::<_, DocError>((Vec3::from(origin), Vec3::from(direction)))
             };
@@ -11769,9 +11769,9 @@ fn feature_tools_with_constructor(
                         let (origin, direction) = construction_axis_in(None, st, name, f.component)?;
                         // line_in_frame maps into its argument's local frame. Its argument must
                         // therefore be the inverse of the owner-to-feature transfer frame.
-                        let inverse = solidcraft_kernel::affine::inverse(&frame)
+                        let inverse = orbe_kernel::affine::inverse(&frame)
                             .map_err(|_| DocError::Invalid("the recorded transfer frame is invalid".into()))?;
-                        let (origin, direction) = solidcraft_kernel::affine::line_in_frame(&inverse, origin.into(), direction.into())
+                        let (origin, direction) = orbe_kernel::affine::line_in_frame(&inverse, origin.into(), direction.into())
                             .map_err(|_| DocError::Invalid("the recorded transfer axis is invalid".into()))?;
                         (origin.into(), direction.into())
                     } else {
@@ -11889,10 +11889,10 @@ fn feature_tools_with_constructor(
             let plane = Plane { origin: *base, x, y };
             let c = Vec2::new(r, 0.0);
             let outer = match section {
-                crate::CoilSection::Circular => solidcore_record::Loop2::circle(c, s / 2.0),
+                crate::CoilSection::Circular => orbecore_record::Loop2::circle(c, s / 2.0),
                 crate::CoilSection::Square => {
                     let h = s / 2.0;
-                    solidcore_record::Loop2::polygon(&[c + Vec2::new(-h, -h), c + Vec2::new(h, -h), c + Vec2::new(h, h), c + Vec2::new(-h, h)])
+                    orbecore_record::Loop2::polygon(&[c + Vec2::new(-h, -h), c + Vec2::new(h, -h), c + Vec2::new(h, h), c + Vec2::new(-h, h)])
                 }
             };
             let region = Region2 { outer, holes: Vec::new() };
@@ -11906,7 +11906,7 @@ fn feature_tools_with_constructor(
                 let ss = st
                     .sketch(sec.sketch.0)
                     .ok_or_else(|| DocError::Unknown(format!("sketch {} (it must come earlier in the timeline)", sec.sketch)))?;
-                let regions = solidcraft_sketch::merge_regions(&select_profiles(ss, &sec.profiles)?);
+                let regions = orbe_sketch::merge_regions(&select_profiles(ss, &sec.profiles)?);
                 let [r] = &regions[..] else { return Err(DocError::Invalid("each loft section must be one profile".into())) };
                 secs.push((ss.plane, r.clone()));
                 sketches.push(ss);
@@ -11935,7 +11935,7 @@ fn feature_tools_with_constructor(
             let ss = st.sketch(sketch.0).ok_or_else(|| DocError::Unknown(format!("sketch {sketch} (it must come earlier in the timeline)")))?;
             // The path is a chain of a body's edges (#2216) or the curves of a sketch.
             if let Some(body) = path_body {
-                let regions = solidcraft_sketch::merge_regions(&select_profiles(ss, profiles)?);
+                let regions = orbe_sketch::merge_regions(&select_profiles(ss, profiles)?);
                 let start = regions.first().map(|r| ss.plane.to_world(r.centroid())).unwrap_or_default();
                 let tool = |r: &Region2, body: Body| crate::lineage::ProfileRoles::swept(Some(ss), Some(r)).tool(body, None);
                 let segs = edge_path_segments(st, body, path_edges, start, Some(&ss.plane))?;
@@ -11958,7 +11958,7 @@ fn feature_tools_with_constructor(
             let profile_owner = doc.feature(sketch.0).map(|g| g.component).unwrap_or(0);
             let profile = profile_with_transform(ss, &frames.relative(doc, profile_owner)?)?;
             let ss = &profile;
-            let regions = solidcraft_sketch::merge_regions(&select_profiles(ss, profiles)?);
+            let regions = orbe_sketch::merge_regions(&select_profiles(ss, profiles)?);
             let start = regions.first().map(|r| ss.plane.to_world(r.centroid())).unwrap_or_default();
             let tool = |r: &Region2, body: Body| crate::lineage::ProfileRoles::swept(Some(ss), Some(r)).tool(body, None);
             let points = path_points(&curves, start)?;
@@ -12116,14 +12116,14 @@ fn pipe_region(vals: &BTreeMap<String, Value>, r: f64, wall: &Option<crate::Expr
             if !(wt > 0.0 && wt < r) {
                 return Err(DocError::Invalid("the wall must be thinner than the radius".into()));
             }
-            vec![solidcore_record::Loop2::circle(Vec2::ZERO, r - wt).reversed()]
+            vec![orbecore_record::Loop2::circle(Vec2::ZERO, r - wt).reversed()]
         }
         None => Vec::new(),
     };
-    Ok(Region2 { outer: solidcore_record::Loop2::circle(Vec2::ZERO, r), holes })
+    Ok(Region2 { outer: orbecore_record::Loop2::circle(Vec2::ZERO, r), holes })
 }
 
-pub fn map_wire(wire: &mut solidcraft_sketch::Wire, matrix: &Mat) {
+pub fn map_wire(wire: &mut orbe_sketch::Wire, matrix: &Mat) {
     wire.map(|p| crate::apply_point(matrix, p), |v| crate::apply_vector(matrix, v));
 }
 
@@ -12238,7 +12238,7 @@ fn path_with_frame<'a>(sketch: &'a SolvedSketch, relative: &Mat, inverse: &Mat) 
     )
     .ok_or_else(|| DocError::Invalid("path sketch frame is invalid".into()))?;
     for wire in &mut mapped.sketch.wires {
-        let matrix = if wire.space == solidcraft_sketch::WireSpace::Component { relative } else { inverse };
+        let matrix = if wire.space == orbe_sketch::WireSpace::Component { relative } else { inverse };
         map_wire(wire, matrix);
     }
     Ok(Cow::Owned(mapped))
@@ -12308,7 +12308,7 @@ fn sweep_readers(doc: &Document, profile: u64, path: &[crate::PathEntry], path_s
 /// nearest `start` (no start: the first curve runs toward the second): each drawn 3D spline as
 /// its fit points (the kernel has its exact curve), each curve held exactly (a planar sketch
 /// curve, a drawn 3D control point spline, a linked curve with
-/// [`solidcraft_sketch::Wire::exact`]) as its path segments, and a
+/// [`orbe_sketch::Wire::exact`]) as its path segments, and a
 /// linked curve known only as points as those points. `None` when the path is all planar curves.
 fn path_points(curves: &[PathCurve], start: Vec3) -> Result<Option<kernel::PointPath>> {
     if !curves.iter().any(|c| c.ss.sketch.wire_index(&c.id).is_some()) {
@@ -12323,12 +12323,12 @@ fn path_points(curves: &[PathCurve], start: Vec3) -> Result<Option<kernel::Point
             pieces.push(match c.ss.sketch.wires.get(wi) {
                 // A drawn 3D arc is its circle, from its start counter-clockwise about its normal
                 // (its three fit points define it; a spline through them is not the arc).
-                Some(solidcraft_sketch::Wire { arc: Some(arc), .. }) => {
+                Some(orbe_sketch::Wire { arc: Some(arc), .. }) => {
                     let x = (arc.start - arc.center).normalized().ok_or_else(|| DocError::Invalid("a 3D arc of no radius".into()))?;
                     let y = arc.normal.cross(x);
-                    let frame = solidcore_record::brep::Frame { origin: arc.center.into(), x_axis: x.into(), y_axis: y.into() };
-                    let circle = solidcore_record::brep::Curve::Circle { frame, radius: arc.radius };
-                    kernel::PathPiece::Segs(kernel::curve_path(&circle, [0.0, solidcraft_sketch::arc_sweep(arc)])?)
+                    let frame = orbecore_record::brep::Frame { origin: arc.center.into(), x_axis: x.into(), y_axis: y.into() };
+                    let circle = orbecore_record::brep::Curve::Circle { frame, radius: arc.radius };
+                    kernel::PathPiece::Segs(kernel::curve_path(&circle, [0.0, orbe_sketch::arc_sweep(arc)])?)
                 }
                 // A drawn control point spline is its B-spline, as its Bézier spans (a spline
                 // through its control points is another curve).
@@ -12551,8 +12551,8 @@ fn rotate(groups: &[Vec<kernel::PathSeg>], k: usize) -> Vec<kernel::PathSeg> {
 
 /// The point of the record curve `c` on `[t0, t1]` nearest `p`, and the parameter there: the
 /// curve sampled and the nearest sample's piece narrowed.
-fn closest_on_curve(c: &solidcore_record::brep::Curve, [t0, t1]: [f64; 2], p: Vec3) -> Option<(f64, Vec3)> {
-    let eval = solidcraft_geom::brep::eval::CurveEval::new(c).ok()?;
+fn closest_on_curve(c: &orbecore_record::brep::Curve, [t0, t1]: [f64; 2], p: Vec3) -> Option<(f64, Vec3)> {
+    let eval = orbe_geom::brep::eval::CurveEval::new(c).ok()?;
     /// Samples along the curve to find the nearest piece.
     const SAMPLES: usize = 64;
     let step = (t1 - t0) / SAMPLES as f64;
@@ -12595,7 +12595,7 @@ pub(crate) fn path_segments_at(curves: &[PathCurve], start: Vec3, profile: Optio
     // Each curve as its exact pieces (Béziers, conics) where it has them, on the plane of the
     // sketch it is in: the path may join curves of several sketches, whose planes differ
     // (#16168). A curve is turned round whole: its pieces stay one run.
-    let mut curves: Vec<(Plane, Vec<solidcore_record::Seg2>)> = curves
+    let mut curves: Vec<(Plane, Vec<orbecore_record::Seg2>)> = curves
         .iter()
         .map(|c| {
             let ci = c.ss.sketch.curve_index(&c.id).ok_or_else(|| DocError::Unknown(format!("path curve `{}`", c.id)))?;
@@ -12603,7 +12603,7 @@ pub(crate) fn path_segments_at(curves: &[PathCurve], start: Vec3, profile: Optio
         })
         .collect::<Result<_>>()?;
     curves.retain(|(_, c)| !c.is_empty());
-    let ends = |(plane, c): &(Plane, Vec<solidcore_record::Seg2>)| {
+    let ends = |(plane, c): &(Plane, Vec<orbecore_record::Seg2>)| {
         c.first().zip(c.last()).map(|(f, l)| (plane.to_world(f.start()), plane.to_world(l.end())))
     };
     // Where two curves meet: one tolerance for telling which ends touch and for the joint.
@@ -12631,7 +12631,7 @@ pub(crate) fn path_segments_at(curves: &[PathCurve], start: Vec3, profile: Optio
     // closed-path split below reads the run as it is ordered here.
     let mut segs: Vec<kernel::PathSeg> = Vec::new();
     for (plane, curve) in &mut curves {
-        let ends = |c: &[solidcore_record::Seg2]| c.first().zip(c.last()).map(|(f, l)| (plane.to_world(f.start()), plane.to_world(l.end())));
+        let ends = |c: &[orbecore_record::Seg2]| c.first().zip(c.last()).map(|(f, l)| (plane.to_world(f.start()), plane.to_world(l.end())));
         if let Some(prev_end) = segs.last().map(kernel::PathSeg::end)
             && let Some((a, b)) = ends(curve)
             && b.dist(prev_end) < a.dist(prev_end)
@@ -12649,7 +12649,7 @@ pub(crate) fn path_segments_at(curves: &[PathCurve], start: Vec3, profile: Optio
         && let Some((plane, _)) = curves.first()
         && curves.iter().all(|(p, _)| p == plane)
     {
-        let flat: Vec<solidcore_record::Seg2> = curves.iter().flat_map(|(_, c)| c.iter().copied()).collect();
+        let flat: Vec<orbecore_record::Seg2> = curves.iter().flat_map(|(_, c)| c.iter().copied()).collect();
         let split = from_profile_on_closed_path(flat, plane, profile, start);
         return Ok(split.iter().map(|s| kernel::PathSeg::of_sketch(plane, s)).collect());
     }
@@ -12702,9 +12702,9 @@ fn chain_order<T: Clone>(curves: Vec<T>, joint: f64, ends: impl Fn(&T) -> Option
 /// `start`: the curve there split in two, its second part first and its first part last (or the
 /// chain begun at the joint there). Unchanged when the chain is open, already starts on the
 /// profile's plane, or its point nearest `start` is off that plane.
-fn from_profile_on_closed_path(segs: Vec<solidcore_record::Seg2>, path: &Plane, profile: &Plane, start: Vec3) -> Vec<solidcore_record::Seg2> {
+fn from_profile_on_closed_path(segs: Vec<orbecore_record::Seg2>, path: &Plane, profile: &Plane, start: Vec3) -> Vec<orbecore_record::Seg2> {
     let (Some(first), Some(last)) = (segs.first(), segs.last()) else { return segs };
-    let size: f64 = segs.iter().map(solidcore_record::Seg2::length).sum();
+    let size: f64 = segs.iter().map(orbecore_record::Seg2::length).sum();
     let on_plane = |p: Vec2| profile.height(path.to_world(p)).abs() <= (size * 1e-9).max(1e-9);
     if !start.is_finite() || !(size > 0.0 && size.is_finite()) || last.end().dist(first.start()) > 1e-5 || on_plane(first.start()) {
         return segs;
@@ -13181,11 +13181,11 @@ impl PatternRow {
     /// by the alignment and Flip as the copies always were. With Copy at the end, the last slot
     /// moves to where the whole row spans exactly the extent; centred, the outermost slot on
     /// each side moves to half the extent that way.
-    pub fn offsets(&self, alignment: solidcraft_sketch::PatternAlignment, reversed: bool) -> Vec<f64> {
+    pub fn offsets(&self, alignment: orbe_sketch::PatternAlignment, reversed: bool) -> Vec<f64> {
         let mut out: Vec<f64> = (0..self.count).map(|i| self.step * alignment.multiplier(i, reversed)).collect();
         let last = self.count.saturating_sub(1);
         if let Some(end) = self.end
-            && alignment == solidcraft_sketch::PatternAlignment::Center
+            && alignment == orbe_sketch::PatternAlignment::Center
         {
             let outer = (0..self.count).map(|i| alignment.multiplier(i, reversed).abs()).fold(0.0_f64, f64::max);
             for (i, slot) in out.iter_mut().enumerate() {
@@ -13220,7 +13220,7 @@ pub fn pattern_row(
     spacing: Option<&str>,
     extent: Option<&str>,
     copy_at_end: bool,
-    alignment: solidcraft_sketch::PatternAlignment,
+    alignment: orbe_sketch::PatternAlignment,
 ) -> Result<PatternRow> {
     use crate::PatternDistance as D;
     let missing = |what: &str| DocError::Invalid(format!("the pattern's {what} is missing"));
@@ -13246,7 +13246,7 @@ pub fn pattern_row(
         D::SpacingExtent => {
             let step = positive(spacing, "spacing")?;
             let extent = positive(extent, "extent")?;
-            let centred = alignment == solidcraft_sketch::PatternAlignment::Center;
+            let centred = alignment == orbe_sketch::PatternAlignment::Center;
             // How far the copies reach on each side they go to.
             let reach = if centred { extent / 2.0 } else { extent };
             // Float noise such as 0.1 + 0.2 must not lose the copy at the extent's end.
@@ -13585,7 +13585,7 @@ fn path_station(segs: &[kernel::PathSeg], d: f64, normal: Vec3) -> (Vec3, crate:
     for (i, s) in segs.iter().enumerate() {
         let l = seg_len(s);
         let last = left <= l + 1e-9 || i + 1 == segs.len();
-        if l <= solidcraft_geom::EPS {
+        if l <= orbe_geom::EPS {
             if last {
                 return (s.end(), r);
             }
@@ -13687,7 +13687,7 @@ fn hole_targets<'a>(st: &'a ModelState, f: &Feature) -> Vec<&'a ModelBody> {
 /// the history does not trace, or a face it traces to anything else (a tool's face, edge,
 /// profile or cap), says nothing.
 fn no_face_from_tools(mb: &ModelBody) -> bool {
-    use solidcraft_kernel::history::FaceOrigin;
+    use orbe_kernel::history::FaceOrigin;
     let crate::lineage::Made::Traced(lineage) = &mb.made else { return false };
     if lineage.history.faces.len() != mb.body.face_count() {
         return false;
@@ -13724,7 +13724,7 @@ fn new_surface_faces(old: &Body, new: &Body) -> Vec<bool> {
     let region = bounds(old).union(&bounds(new));
     let same = |a: &S, b: &S| kernel::same_surface(a, b, tol, &region);
     let (old_rec, new_rec) = (old.record(), new.record());
-    let olds: Vec<(Option<S>, Option<&solidcore_record::brep::Surface>)> =
+    let olds: Vec<(Option<S>, Option<&orbecore_record::brep::Surface>)> =
         (0..old.face_count()).map(|fi| (kernel::face_surface(old, fi), old_rec.faces.get(fi).map(|f| &f.surface))).collect();
     (0..new.face_count())
         .map(|fi| match kernel::face_surface(new, fi) {
@@ -13918,7 +13918,7 @@ fn copies_cut_by_history(
     copies: &[Traced],
     instances: &[std::ops::Range<usize>],
 ) -> Vec<CopyCut> {
-    use solidcraft_kernel::history::FaceOrigin;
+    use orbe_kernel::history::FaceOrigin;
     let n = instances.len();
     let mut took = vec![false; n];
     let mut left = vec![false; n];
@@ -13978,11 +13978,11 @@ fn copies_cut_by_history(
     // (the tools' own is in [`more::exact_box`]): two copies closer than that may have the sliver
     // between them taken by the kernel as one. None where a box can't be worked out.
     let grow = 2.0 * before.iter().map(|b| b.body.record().tolerance).fold(0.0, f64::max);
-    let boxes: Vec<Option<solidcraft_geom::Aabb3>> = instances
+    let boxes: Vec<Option<orbe_geom::Aabb3>> = instances
         .iter()
         .map(|range| {
             let tools = copies.get(range.clone())?;
-            let mut b = solidcraft_geom::Aabb3::EMPTY;
+            let mut b = orbe_geom::Aabb3::EMPTY;
             for t in tools {
                 if t.body.is_mesh() {
                     return None;
@@ -14042,8 +14042,8 @@ fn count_copy_misses(
     instances: &[std::ops::Range<usize>],
     axes: &[Vec<(Vec3, Vec3)>],
 ) -> (usize, usize) {
-    let _span = solidcraft_profile::span("doc", "copy_misses");
-    let scope: Vec<(&ModelBody, Option<solidcraft_geom::Aabb3>)> =
+    let _span = orbe_profile::span("doc", "copy_misses");
+    let scope: Vec<(&ModelBody, Option<orbe_geom::Aabb3>)> =
         miss_scope(st, f, targets).map(|b| (b, (!b.body.is_mesh()).then(|| more::exact_box(&b.body)).flatten())).collect();
     let (mut missed, mut total) = (0, 0);
     // The copies the point test cannot place: they are asked about together.
@@ -14121,9 +14121,9 @@ fn count_copy_misses(
 /// search structures once for all the points of a call.
 fn shares_material(
     target: &Body,
-    target_box: Option<&solidcraft_geom::Aabb3>,
+    target_box: Option<&orbe_geom::Aabb3>,
     tool: &Body,
-    tool_box: Option<&solidcraft_geom::Aabb3>,
+    tool_box: Option<&orbe_geom::Aabb3>,
     lines: &[(Vec3, Vec3)],
 ) -> bool {
     if target.is_mesh() || tool.is_mesh() {
@@ -14196,7 +14196,7 @@ fn round_face_axes(body: &Body, max: usize) -> Vec<(Vec3, Vec3)> {
 }
 
 /// The stretch of the line `o + t d` inside `b`, as the range of `t`; `None` when it misses.
-fn line_in_box(b: &solidcraft_geom::Aabb3, o: Vec3, d: Vec3) -> Option<(f64, f64)> {
+fn line_in_box(b: &orbe_geom::Aabb3, o: Vec3, d: Vec3) -> Option<(f64, f64)> {
     let (mut lo, mut hi) = (f64::NEG_INFINITY, f64::INFINITY);
     for (o, d, min, max) in [(o.x, d.x, b.min.x, b.max.x), (o.y, d.y, b.min.y, b.max.y), (o.z, d.z, b.min.z, b.max.z)] {
         if d.abs() < 1e-12 {
@@ -14502,7 +14502,7 @@ fn moved_blend(src: &Feature, m: &Mat) -> Feature {
 
 /// Exact box of a cut tool, grown by twice its tolerance plus `extra_tol`: tools whose boxes are
 /// apart cannot meet or affect each other's surface probes. `None` for meshes or unmeasurable tools.
-fn tool_cut_box(body: &Body, extra_tol: f64) -> Option<solidcraft_geom::Aabb3> {
+fn tool_cut_box(body: &Body, extra_tol: f64) -> Option<orbe_geom::Aabb3> {
     if body.is_mesh() {
         return None;
     }
@@ -14511,7 +14511,7 @@ fn tool_cut_box(body: &Body, extra_tol: f64) -> Option<solidcraft_geom::Aabb3> {
 }
 
 /// Whether no two boxes in `boxes` meet, swept along x.
-fn boxes_self_apart(boxes: &[solidcraft_geom::Aabb3]) -> bool {
+fn boxes_self_apart(boxes: &[orbe_geom::Aabb3]) -> bool {
     if boxes.len() < 2 {
         return true;
     }
@@ -14533,7 +14533,7 @@ fn boxes_self_apart(boxes: &[solidcraft_geom::Aabb3]) -> bool {
 }
 
 /// Whether no box in `a` meets any box in `b`.
-fn boxes_all_apart(a: &[solidcraft_geom::Aabb3], b: &[solidcraft_geom::Aabb3]) -> bool {
+fn boxes_all_apart(a: &[orbe_geom::Aabb3], b: &[orbe_geom::Aabb3]) -> bool {
     a.iter().all(|x| b.iter().all(|y| !x.meets(y)))
 }
 
@@ -14560,7 +14560,7 @@ struct ReplayBuilt {
     reaches: Vec<Vec<f64>>,
     /// Extra regions read while building this source's copies (source tools before moving, or
     /// segments from a sketch point onto its surface hit): must stay clear of earlier pending cuts.
-    probe_boxes: Vec<Option<solidcraft_geom::Aabb3>>,
+    probe_boxes: Vec<Option<orbe_geom::Aabb3>>,
     /// Rays along a sketch normal used by [`sketch_hole_dir`]: must stay clear of pending cuts.
     probe_rays: Vec<(Vec3, Vec3)>,
 }
@@ -14583,7 +14583,7 @@ struct ReplayCutBatch<'a> {
     scoped: Feature,
     targets: Vec<String>,
     copies: Vec<Traced>,
-    tool_boxes: Vec<solidcraft_geom::Aabb3>,
+    tool_boxes: Vec<orbe_geom::Aabb3>,
     entries: Vec<ReplayCutEntry<'a>>,
 }
 
@@ -14690,7 +14690,7 @@ fn replay(
                     let moved_spot = crate::apply_point(m, spot.at);
                     let at = hole_on_surface_in(st, moved_spot, d, hole_scope(src), from_inside);
                     if record_probes && moved_spot != at {
-                        let mut seg = solidcraft_geom::Aabb3::EMPTY;
+                        let mut seg = orbe_geom::Aabb3::EMPTY;
                         seg.add(moved_spot);
                         seg.add(at);
                         probe_boxes.push(Some(seg.inflated(extra_tol + 1e-6)));
@@ -15151,7 +15151,7 @@ fn replay(
         )?;
         if can_batch && !built.copies.is_empty() {
             let fits_pending = pending.as_ref().is_some_and(|batch| batch.copies.len() + built.copies.len() <= batch_limit);
-            let mut new_boxes: Option<Vec<solidcraft_geom::Aabb3>> = if fits_pending || (pending.is_none() && built.copies.len() < batch_limit) {
+            let mut new_boxes: Option<Vec<orbe_geom::Aabb3>> = if fits_pending || (pending.is_none() && built.copies.len() < batch_limit) {
                 built.copies.iter().map(|t| tool_cut_box(&t.body, extra_tol)).collect()
             } else {
                 None
@@ -15591,8 +15591,8 @@ fn level_along(plane: &Plane, q: Vec3) -> f64 {
 }
 
 /// The level along `plane`'s normal of face `(body, face)` when it is a plane square to the
-/// normal, and the face's own tolerance, from solidcore ([`Body::face_square_level`]).
-fn square_face_level(st: &ModelState, (bi, fi): (usize, usize), plane: &Plane) -> Option<solidcraft_kernel::api::SquareFaceLevel> {
+/// normal, and the face's own tolerance, from orbecore ([`Body::face_square_level`]).
+fn square_face_level(st: &ModelState, (bi, fi): (usize, usize), plane: &Plane) -> Option<orbe_kernel::api::SquareFaceLevel> {
     st.bodies.get(bi)?.body.face_square_level(fi, plane.normal(), plane.origin).ok()?
 }
 
@@ -15804,7 +15804,7 @@ fn trim_to_body(tools: Vec<Traced>, target: &ModelBody, dist_to_start: impl Fn(V
         for (lump, lineage) in lumps.into_iter().zip(lineages) {
             let tol = (lump.size() * 1e-4).max(1e-6);
             let touches = lump
-                .mesh(&solidcraft_kernel::MeshTolerance::chord((lump.size() * 1e-2).max(1e-2)))
+                .mesh(&orbe_kernel::MeshTolerance::chord((lump.size() * 1e-2).max(1e-2)))
                 .map(|m| m.positions.iter().any(|q| dist_to_start(*q) < tol))
                 .unwrap_or(false);
             if touches {
@@ -15973,7 +15973,7 @@ fn tapered_reach(
     // from the start, as the kernel measures it.
     let far_side = |body: &Body| -> Result<f64> {
         let bb = body.exact_bounds().map_err(|e| DocError::Invalid(e.to_string()))?;
-        let [_, far] = solidcraft_kernel::affine::span_along(bb.min.into(), bb.max.into(), start_plane.origin.into(), travel.into())
+        let [_, far] = orbe_kernel::affine::span_along(bb.min.into(), bb.max.into(), start_plane.origin.into(), travel.into())
             .map_err(|e| DocError::Invalid(e.to_string()))?;
         Ok(far)
     };
@@ -16272,7 +16272,7 @@ pub fn tangent_face_chain(b: &ModelBody, picks: &[Vec3]) -> Vec<(usize, Vec3)> {
             }
             let Some(mid) = e.get(e.len() / 2).copied() else { continue };
             if let (Some(n1), Some(n2)) = (normal_near(f, mid), normal_near(other, mid))
-                && n1.dot(n2) > solidcraft_geom::TANGENT_CHAIN.cos()
+                && n1.dot(n2) > orbe_geom::TANGENT_CHAIN.cos()
             {
                 chosen.push(other);
             }
@@ -16328,7 +16328,7 @@ fn face_plane(st: &ModelState, picked: &Plane, at: Vec3, name: Option<&str>) -> 
     let mut best: Option<(f64, f64, usize, usize)> = None;
     for (bi, b) in st.bodies.iter().enumerate() {
         let tol = (b.body.size() * 1e-3).max(1e-3);
-        let (Ok(faces), Ok(mesh)) = (b.body.faces(tol), b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(tol))) else { continue };
+        let (Ok(faces), Ok(mesh)) = (b.body.faces(tol), b.body.mesh(&orbe_kernel::MeshTolerance::chord(tol))) else { continue };
         for f in faces {
             let Some(fnrm) = f.plane_normal else { continue };
             if fnrm.dot(n) < 1.0 - 1e-6 {
@@ -16439,11 +16439,11 @@ fn chamfer_with(
     })
 }
 
-/// Adapt the one SolidCore converter's record to the document body. Recognition and faceted
+/// Adapt the one OrbeCore converter's record to the document body. Recognition and faceted
 /// construction both live below the record boundary; document replay only restores state.
 fn reconstruct_mesh(positions: &[Vec3], triangles: &[[u32; 3]], tolerance: f64) -> Result<(Body, kernel::services::mesh::ReconstructionKind)> {
-    use solidcore_record::brep::envelope;
-    use solidcore_record::native::{self, Runtime, Saved};
+    use orbecore_record::brep::envelope;
+    use orbecore_record::native::{self, Runtime, Saved};
 
     let result = kernel::services::mesh::reconstruct_mesh(positions, triangles, tolerance).map_err(|error| DocError::Invalid(error.to_string()))?;
     let metadata = envelope::Metadata {
@@ -17108,7 +17108,7 @@ fn eval_feature_kind(
                     let ss = st.sketch(sid.0).ok_or_else(|| DocError::Unknown(format!("sketch {sid}")))?;
                     // Each curve's exact segments (lines and arcs split by their own plane and cylinder),
                     // or with `loops` the curves joined end to end: a closed chain is not extended.
-                    let curves: Vec<Vec<solidcore_record::Seg2>> = if *loops {
+                    let curves: Vec<Vec<orbecore_record::Seg2>> = if *loops {
                         let ids: Vec<String> = ss.sketch.curves.iter().filter(|c| !c.construction).map(|c| c.id.clone()).collect();
                         surface::curve_chains(ss, &ids)?
                     } else {
@@ -17830,7 +17830,7 @@ fn eval_feature_kind(
             } else {
                 // The bodies' display meshes, as before envelopes: a saved Bounding Solid builds
                 // the same box it always did.
-                let mut bb = solidcraft_geom::Aabb3::EMPTY;
+                let mut bb = orbe_geom::Aabb3::EMPTY;
                 for b in st.bodies.iter().filter(|b| bodies.is_empty() || bodies.iter().any(|t| *t == b.name)) {
                     bb = bb.union(&b.mesh().bounds());
                 }
@@ -18052,7 +18052,7 @@ fn eval_sketch(
     vals: &BTreeMap<String, Value>,
     f: &Feature,
     plane: &PlaneRef,
-    sketch: &solidcraft_sketch::Sketch,
+    sketch: &orbe_sketch::Sketch,
     st: &mut ModelState,
     warning: &mut Option<String>,
     lost_names: crate::project::LostNames,
@@ -18090,7 +18090,7 @@ fn eval_sketch(
         }
     };
     let mut sk = {
-        let _sp = solidcraft_profile::span("sketch", "clone");
+        let _sp = orbe_profile::span("sketch", "clone");
         sketch.clone()
     };
     // A text's outlines are rebuilt from its numbers when the links are refreshed: the
@@ -18104,12 +18104,12 @@ fn eval_sketch(
     };
     let placed = crate::project::Placed { raw: st, component: f.component };
     let mut warns = {
-        let _sp = solidcraft_profile::span("sketch", "links");
+        let _sp = orbe_profile::span("sketch", "links");
         crate::project::refresh_sketch_links_with(doc, vals, placed, &fst, &plane, &mut sk, anchor, lost_names, Some(&(f.component, link_frame)))?
     };
     drop(fst);
     {
-        let _sp = solidcraft_profile::span("sketch", "offsets");
+        let _sp = orbe_profile::span("sketch", "offsets");
         sk.refresh_offsets()?;
     }
     if let Some(w) = face_warning {
@@ -18119,7 +18119,7 @@ fn eval_sketch(
     // were stored: a link that moved must not change the side a dimension from it is on.
     let stored = sk.driving_values();
     let mut report = {
-        let _sp = solidcraft_profile::span("sketch", "solve");
+        let _sp = orbe_profile::span("sketch", "solve");
         doc.solve_sketch(vals, &mut sk, &stored, Some(sketch))?
     };
     doc.discount_traces(f.id, &sk, &mut report);
@@ -18140,20 +18140,20 @@ fn eval_sketch(
     // A group of touching curves too large to search whole says so, rather than
     // leaving profiles out silently (#6896).
     let search = {
-        let _sp = solidcraft_profile::span("sketch", "profiles");
-        solidcraft_sketch::find_profiles_checked(&sk)
+        let _sp = orbe_profile::span("sketch", "profiles");
+        orbe_sketch::find_profiles_checked(&sk)
     };
     if search.incomplete {
         append_warning(warning, profiles_cut_short_note());
     }
     let profiles = search.profiles;
     let profiles_3d = {
-        let _sp = solidcraft_profile::span("sketch", "profiles3d");
-        solidcraft_sketch::find_planar_3d_profiles(&sk, plane)
+        let _sp = orbe_profile::span("sketch", "profiles3d");
+        orbe_sketch::find_planar_3d_profiles(&sk, plane)
     };
     let ends = {
-        let _sp = solidcraft_profile::span("sketch", "ends");
-        solidcraft_sketch::loose_ends(&sk)
+        let _sp = orbe_profile::span("sketch", "ends");
+        orbe_sketch::loose_ends(&sk)
     };
     st.sketches.retain(|s| s.feature != f.id);
     st.sketches.push(Arc::new(SolvedSketch { feature: f.id, name: f.name.clone(), plane, sketch: sk, report, profiles, profiles_3d, ends }));
@@ -18331,7 +18331,7 @@ fn move_turn_line(
 ) -> Result<(Vec3, Vec3)> {
     let found = construction_state(doc, st, comp).and_then(|cs| crate::construct::model_axis_in(Some(doc), &cs, about, comp));
     match found {
-        Ok((o, d)) => match solidcraft_kernel::affine::same_sense(d.into(), axis.into()).filter(|_| o.is_finite()) {
+        Ok((o, d)) => match orbe_kernel::affine::same_sense(d.into(), axis.into()).filter(|_| o.is_finite()) {
             Some(d) => Ok((o, Vec3::from(d))),
             None => lost_turn_line(origin, axis, "it has no direction".into(), warning),
         },
@@ -18378,8 +18378,8 @@ fn move_constructions_with(doc: &Document, st: &mut ModelState, moved: &[crate::
 
 /// Whether a link needs nothing of other components moved into its sketch's frame: it reads an
 /// exact placement itself, is frozen, or reads nothing outside its sketch and the origin.
-fn link_reads_own_frames(link: &solidcraft_sketch::Link) -> bool {
-    use solidcraft_sketch::LinkSource;
+fn link_reads_own_frames(link: &orbe_sketch::Link) -> bool {
+    use orbe_sketch::LinkSource;
     link.frozen
         || link.placement.is_some()
         || matches!(link.source, LinkSource::Text { .. } | LinkSource::SketchAxis { .. } | LinkSource::Origin | LinkSource::Axis { .. })
@@ -18719,7 +18719,7 @@ fn state_in_frame_pinned<'a>(
         .collect();
     let sketch_m: Vec<Mat> = st.sketches.iter().map(|s| rel(comp_of_feature(s.feature), None)).collect();
     let world_wires_need_mapping = !crate::is_identity(&inv)
-        && st.sketches.iter().any(|sketch| sketch.sketch.wires.iter().any(|wire| wire.space == solidcraft_sketch::WireSpace::World));
+        && st.sketches.iter().any(|sketch| sketch.sketch.wires.iter().any(|wire| wire.space == orbe_sketch::WireSpace::World));
     if body_m.iter().chain(&sketch_m).all(crate::is_identity) && !world_wires_need_mapping {
         return Ok(Cow::Borrowed(st));
     }
@@ -18732,7 +18732,7 @@ fn state_in_frame_pinned<'a>(
     }
     for (s, m) in out.sketches.iter_mut().zip(&sketch_m) {
         // Only a sketch the frame moves is copied.
-        let maps_wire = |w: &solidcraft_sketch::Wire| !crate::is_identity(if w.space == solidcraft_sketch::WireSpace::Component { m } else { &inv });
+        let maps_wire = |w: &orbe_sketch::Wire| !crate::is_identity(if w.space == orbe_sketch::WireSpace::Component { m } else { &inv });
         if crate::is_identity(m) && !s.sketch.wires.iter().any(maps_wire) {
             continue;
         }
@@ -18741,7 +18741,7 @@ fn state_in_frame_pinned<'a>(
             s.plane = placed_plane(m, &s.plane)?;
         }
         for wire in &mut s.sketch.wires {
-            let matrix = if wire.space == solidcraft_sketch::WireSpace::Component { m } else { &inv };
+            let matrix = if wire.space == orbe_sketch::WireSpace::Component { m } else { &inv };
             map_wire(wire, matrix);
         }
     }
@@ -19080,7 +19080,7 @@ pub fn world_state_moved_reusing(
                 let mut s2 = SolvedSketch::clone(s);
                 s2.plane = placed_plane(&m, &s.plane)?;
                 for wire in &mut s2.sketch.wires {
-                    if wire.space == solidcraft_sketch::WireSpace::Component {
+                    if wire.space == orbe_sketch::WireSpace::Component {
                         map_wire(wire, &m);
                     }
                 }
@@ -19573,7 +19573,7 @@ mod chain_tests {
         let boss = picked(Vec3::new(20.0, 0.0, 30.0));
         let step = picked(Vec3::new(20.0, 0.0, 10.0));
         assert_ne!(boss, step);
-        assert!(b.mesh().tangent_chain(boss, solidcraft_geom::TANGENT_CHAIN).contains(&step), "the mesh walk took the step");
+        assert!(b.mesh().tangent_chain(boss, orbe_geom::TANGENT_CHAIN).contains(&step), "the mesh walk took the step");
         assert_eq!(b.blend_chain(boss, Vec3::new(20.0, 0.0, 30.0)), vec![boss]);
     }
 
@@ -19951,7 +19951,7 @@ fn half_traced(input: &Traced, plane: &Plane, positive: bool) -> Result<Option<T
 /// and leaves a slab a few µm thick under the face (#6762). A plane with nothing to drop stays
 /// as it is.
 fn square_to_axes(plane: &Plane) -> Plane {
-    match solidcraft_kernel::affine::axis_squared_axes(plane.x.into(), plane.y.into(), 1e-12) {
+    match orbe_kernel::affine::axis_squared_axes(plane.x.into(), plane.y.into(), 1e-12) {
         Some([x, y]) => Plane { origin: plane.origin, x: Vec3::new(x[0], x[1], x[2]), y: Vec3::new(y[0], y[1], y[2]) },
         None => *plane,
     }
@@ -19988,7 +19988,7 @@ pub fn sketch_line_plane(st: &ModelState, sketch: u64, line: &str) -> Result<Pla
     let ss = st.sketch(sketch).ok_or_else(|| DocError::Unknown(format!("sketch {sketch}")))?;
     let ci = ss.sketch.curve_index(line).ok_or_else(|| DocError::Unknown(format!("curve `{line}`")))?;
     let (a, b) = match ss.sketch.segs(ci).as_slice() {
-        [solidcore_record::Seg2::Line { a, b }] => (*a, *b),
+        [orbecore_record::Seg2::Line { a, b }] => (*a, *b),
         _ => return Err(DocError::Invalid(format!("`{line}` is not a straight line: split by a sketch line"))),
     };
     let (wa, wb) = (ss.plane.to_world(a), ss.plane.to_world(b));
@@ -20083,7 +20083,7 @@ mod named_face_lookup_tests {
 
     #[test]
     fn planar_normal_at_evaluates_exact_brep_plane() {
-        let b = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 10.0)).unwrap();
+        let b = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 10.0)).unwrap();
         let n = more::planar_normal_at(&b, Vec3::new(5.0, 5.0, 10.0));
         assert_eq!(n, Some(Vec3::Z));
     }

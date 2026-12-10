@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_doc::MAX_PLACEMENT_DEPTH;
-use solidcraft_doc::drawing::DEFAULT_DPI;
-use solidcraft_doc::drawing::view::{Diagonal, QuarterTurn};
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::drawing_view::ProjectedSide;
-use solidcraft_geom::paper::NoPictures;
-use solidcraft_geom::paper::line::{LineGroup, LineKind};
+use orbecore_record::Vec3;
+use orbe_doc::MAX_PLACEMENT_DEPTH;
+use orbe_doc::drawing::DEFAULT_DPI;
+use orbe_doc::drawing::view::{Diagonal, QuarterTurn};
+use orbe_geom::cell::Projection;
+use orbe_geom::drawing_view::ProjectedSide;
+use orbe_geom::paper::NoPictures;
+use orbe_geom::paper::line::{LineGroup, LineKind};
 
 use super::*;
 use crate::drawing_scene::tests::{add_a_pin, configured_block, hinge_pair, in_the_model, plate as sheet_plate, two_cubes, with_the_model};
@@ -62,7 +62,7 @@ pub(crate) fn three_views() -> (Session, [u64; 3]) {
 pub(crate) fn three_views_of(mut s: Session) -> (Session, [u64; 3]) {
     run(&mut s, "drawing.create", json!({}));
     let mut d = (**s.drawing("test").unwrap()).clone();
-    let mut id_source = solidcraft_doc::ids::IdSource::seeded(4816);
+    let mut id_source = orbe_doc::ids::IdSource::seeded(4816);
     let (sheet, source) = (d.sheets[0].id, d.sources[0].id);
     let mut add = |d: &mut Drawing, kind: ViewKind, place: ViewPlace, settings: ViewOverrides| {
         let id = d.allocate_id(&mut id_source).unwrap();
@@ -104,7 +104,7 @@ fn set_projection(s: &mut Session, projection: Projection) {
 fn nest(s: &mut Session, level: u64) {
     let (component, parent) = (1000 + level, if level == 0 { 0 } else { 1000 + level - 1 });
     let doc = s.doc_mut();
-    doc.components.push(solidcraft_doc::Component { id: component, name: format!("L{level}"), parent, ..Default::default() });
+    doc.components.push(orbe_doc::Component { id: component, name: format!("L{level}"), parent, ..Default::default() });
     let name = format!("L{level}");
     // From JSON, so a field another change adds to occurrences takes its default here.
     let occurrence = json!({"id": 5000 + level, "component": component, "parent": parent, "name": name});
@@ -675,7 +675,7 @@ fn a_base_view_fits_around_the_sheets_block() {
     assert_eq!(tiny["scale"]["text"], "1:5", "25 x 10 mm of room: {tiny}");
     let past = bare(&mut s, [45.0, 30.0], [0.0, 15.0]).unwrap_err().to_string();
     assert!(past.contains("drawing area at no preset scale"), "{past}");
-    let mut big = solidcraft_geom::title_block::default_block();
+    let mut big = orbe_geom::title_block::default_block();
     big.size_mm = Vec2::new(5000.0, 49.0);
     let refused = s.execute("drawing.sheet.set", &json!({"sheet": "Sheet 1", "title_block": big})).unwrap_err().to_string();
     assert!(refused.contains("a title block"), "{refused}");
@@ -1190,7 +1190,7 @@ fn a_cylinders_sides_meet_its_rims_from_every_corner() {
 
 /// `s` with a 20 mm cube inserted as a mesh body (from an STL), its corner at `corner`.
 fn with_mesh_cube(s: &mut Session, corner: [f64; 3], tag: &str) {
-    let dir = std::env::temp_dir().join(format!("solidcraft-view-mesh-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-view-mesh-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let stl = dir.join("cube.stl");
@@ -1344,7 +1344,7 @@ fn each_copys_lines_name_its_occurrence() {
 fn a_view_cancelled_while_its_lines_are_made_says_so_on_a_drawing() {
     use std::sync::atomic::{AtomicBool, Ordering};
     struct CancelAt(&'static str, AtomicBool);
-    impl solidcraft_kernel::watch::Watch for CancelAt {
+    impl orbe_kernel::watch::Watch for CancelAt {
         fn cancelled(&self) -> bool {
             self.1.load(Ordering::Relaxed)
         }
@@ -1358,7 +1358,7 @@ fn a_view_cancelled_while_its_lines_are_made_says_so_on_a_drawing() {
     with_mesh_cube(&mut mesh, [0.0, 0.0, 0.0], "cancel");
     for (mut s, stage) in [(block(), "hidden_lines"), (mesh, "dxf_occlusion")] {
         let watch = Arc::new(CancelAt(stage, AtomicBool::new(false)));
-        let e = solidcraft_kernel::watch::watching(watch, || s.execute(CMD, &json!({}))).err().map(|e| e.to_string()).unwrap_or_default();
+        let e = orbe_kernel::watch::watching(watch, || s.execute(CMD, &json!({}))).err().map(|e| e.to_string()).unwrap_or_default();
         assert!(e.contains("drawing the view was cancelled") && !e.contains("DXF"), "{stage}: {e}");
     }
 }
@@ -1376,7 +1376,7 @@ fn the_meshs_chord_follows_the_scale() {
     assert!(e.contains("finer than 0.0001 mm") && e.contains("chord_mm 0.1"), "{e}");
     let v = snap(&mut s, json!({"scale": "1000:1", "chord_mm": 0.2}));
     assert!((v["status"]["model_chord_mm"].as_f64().unwrap() - 2e-4).abs() < 1e-15, "{v}");
-    let dxf = s.execute("file.export_view_dxf", &json!({"camera": solidcraft_viewport::Camera::default(), "tolerance": 2})).unwrap_err().to_string();
+    let dxf = s.execute("file.export_view_dxf", &json!({"camera": orbe_viewport::Camera::default(), "tolerance": 2})).unwrap_err().to_string();
     assert!(dxf.contains("tolerance must be 0.0001..1 mm"), "{dxf}");
 }
 
@@ -1416,16 +1416,16 @@ fn two_touching_blocks_draw_their_shared_side_once() {
 }
 
 /// Every segment of `v`'s pieces at `visibility`, lines and arcs alike, on the sheet.
-fn drawn(v: &Value, visibility: &str) -> Vec<solidcore_record::Seg2> {
+fn drawn(v: &Value, visibility: &str) -> Vec<orbecore_record::Seg2> {
     let pieces = v["lines"].as_array().into_iter().flatten().flat_map(|l| l["pieces"].as_array().into_iter().flatten());
     let segs = pieces.filter(|p| p["visibility"] == visibility).flat_map(|p| p["path"].as_array().into_iter().flatten());
     segs.map(|seg| serde_json::from_value(seg.clone()).unwrap()).collect()
 }
 
 /// The points of `seg` furthest out: its ends, and for an arc each quarter-turn point it passes.
-fn reach(seg: &solidcore_record::Seg2) -> Vec<Vec2> {
+fn reach(seg: &orbecore_record::Seg2) -> Vec<Vec2> {
     let mut out = vec![seg.start(), seg.end()];
-    if let solidcore_record::Seg2::Arc { center, radius, start, sweep } = *seg {
+    if let orbecore_record::Seg2::Arc { center, radius, start, sweep } = *seg {
         let (lo, span) = if sweep >= 0.0 { (start, sweep) } else { (start + sweep, -sweep) };
         for k in 0..8 {
             let angle = f64::from(k) * std::f64::consts::FRAC_PI_2;
@@ -1439,8 +1439,8 @@ fn reach(seg: &solidcore_record::Seg2) -> Vec<Vec2> {
 
 /// Whether `a` and `b` share a stretch longer than 1e-6 mm: collinear lines that overlap, or arcs
 /// of one circle whose turns overlap.
-fn share_a_stretch(a: &solidcore_record::Seg2, b: &solidcore_record::Seg2) -> bool {
-    use solidcore_record::Seg2::{Arc, Line};
+fn share_a_stretch(a: &orbecore_record::Seg2, b: &orbecore_record::Seg2) -> bool {
+    use orbecore_record::Seg2::{Arc, Line};
     use std::f64::consts::TAU;
     match (*a, *b) {
         (Line { a: p, b: q }, Line { a: c, b: d }) => {
@@ -1489,7 +1489,7 @@ fn seeded_views_of_the_sample_stay_in_bounds_and_apart() {
         assert!(!visible.is_empty(), "{p}");
         assert!(visible.iter().chain(&hidden).all(|seg| reach(seg).iter().all(inside)), "{p}: a line leaves the boundary");
         assert!(!hidden.iter().any(|h| visible.iter().any(|w| share_a_stretch(h, w))), "{p}: a stretch is both visible and hidden");
-        let scene: solidcraft_geom::paper::Scene = serde_json::from_value(v["scene"].clone()).unwrap();
+        let scene: orbe_geom::paper::Scene = serde_json::from_value(v["scene"].clone()).unwrap();
         assert!(scene.validate().is_ok(), "{p}");
         let pieces = v["lines"].as_array().unwrap().iter().flat_map(|l| l["pieces"].as_array().unwrap()).count();
         assert_eq!(strokes(&v).len(), pieces, "{p}: a stroke per piece");
@@ -1623,8 +1623,8 @@ fn each_placements_hole_is_its_own_exact_circle() {
 }
 
 /// Every stroke of `v`'s paper scene: its path, whether it is closed, and its width.
-fn strokes(v: &Value) -> Vec<(Vec<solidcore_record::Seg2>, bool, f64)> {
-    use solidcraft_geom::paper::{Item, Scene};
+fn strokes(v: &Value) -> Vec<(Vec<orbecore_record::Seg2>, bool, f64)> {
+    use orbe_geom::paper::{Item, Scene};
     let scene: Scene = serde_json::from_value(v["scene"].clone()).unwrap();
     let items = scene.groups.into_iter().flat_map(|g| g.items);
     items
@@ -1652,8 +1652,8 @@ fn a_views_scene_is_its_visible_lines_as_strokes() {
     assert!(strokes.iter().all(|(_, closed, width)| !closed && *width == 0.5), "{v}");
     let length: f64 = strokes.iter().flat_map(|(path, _, _)| path).map(|seg| seg.start().dist(seg.end())).sum();
     assert!((length - 120.0).abs() < 1e-6, "{v}");
-    let scene: solidcraft_geom::paper::Scene = serde_json::from_value(v["scene"].clone()).unwrap();
-    let (svg, _) = solidcraft_io::paper::paper_svg(&scene.prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap();
+    let scene: orbe_geom::paper::Scene = serde_json::from_value(v["scene"].clone()).unwrap();
+    let (svg, _) = orbe_io::paper::paper_svg(&scene.prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap();
     let svg = String::from_utf8(svg).unwrap();
     let counts = (svg.matches("<g data-object=\"0\" data-kind=\"view\">").count(), svg.matches("<path").count());
     assert_eq!(counts, (1, strokes.len()), "{svg}");
@@ -1664,7 +1664,7 @@ fn a_views_scene_is_its_visible_lines_as_strokes() {
 /// those and only those. In `visible` the same view has no dashes.
 #[test]
 fn a_views_hidden_lines_are_dashed_strokes_under_its_outline() {
-    use solidcraft_geom::paper::{Dashes, Item, Scene};
+    use orbe_geom::paper::{Dashes, Item, Scene};
     let mut s = block();
     run(&mut s, "solid.box", json!({"length": 40, "width": 10, "height": 10, "corner": [30, 40, 5], "operation": "cut", "targets": ["Block"]}));
     let v = snap(&mut s, json!({"scale": "1:1", "scene": true, "visual_style": "visible_hidden"}));
@@ -1690,7 +1690,7 @@ fn a_views_hidden_lines_are_dashed_strokes_under_its_outline() {
     }
     assert_eq!(dashed.0, 4, "{v}");
     assert!((dashed.1 - 100.0).abs() < 1e-6 && (solid - 240.0).abs() < 1e-6, "{dashed:?} {solid}");
-    let (svg, _) = solidcraft_io::paper::paper_svg(&scene.prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap();
+    let (svg, _) = orbe_io::paper::paper_svg(&scene.prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap();
     let svg = String::from_utf8(svg).unwrap();
     assert_eq!(svg.matches("stroke-dasharray=\"3 0.75\"").count(), 4, "{svg}");
     let plain = snap(&mut s, json!({"scale": "1:1", "scene": true}));
@@ -1707,7 +1707,7 @@ fn a_holes_rim_is_arcs_in_the_scene() {
     let mut round = 0.0;
     for (path, closed, _) in strokes(&v) {
         for seg in &path {
-            if let solidcore_record::Seg2::Arc { center, radius, sweep, .. } = *seg {
+            if let orbecore_record::Seg2::Arc { center, radius, sweep, .. } = *seg {
                 assert!(center.dist(Vec2::new(210.0, 148.5)) < 1e-9 && (radius - 5.0).abs() < 1e-9, "{v}");
                 round += radius * sweep.abs();
                 let whole = path.len() == 1 && (sweep.abs() - std::f64::consts::TAU).abs() < 1e-9;
@@ -2038,7 +2038,7 @@ fn a_reference_parts_arcs_stay_exact_inside_the_view_and_are_cut_at_its_edge() {
 /// dashed, 0.25 mm wide, before every solid stroke; with the reference parts in `visible`, not at all.
 #[test]
 fn a_scenes_hidden_reference_lines_are_dashed_by_their_own_style() {
-    use solidcraft_geom::paper::{Item, Scene};
+    use orbe_geom::paper::{Item, Scene};
     let (mut s, _) = plate_and_block(-10.0);
     let mut dashed = |style: &str| {
         let v = snap(&mut s, json!({"view": "top", "scale": "1:1", "scene": true, "reference_style": style, "reference_shown_percent": 100}));
@@ -2485,9 +2485,9 @@ fn two_views_one_exploded_draw_differently_and_both_come_back() {
     let folder = crate::tests::Folder::new("exploded-views");
     let drawing = ids::encode(s.open_drawing.unwrap());
     run(&mut s, "drawing.close", json!({}));
-    run(&mut s, "file.save", json!({"path": folder.path("pair.solidcraft")}));
+    run(&mut s, "file.save", json!({"path": folder.path("pair.orbe")}));
     let mut opened = Session::default();
-    run(&mut opened, "doc.open", json!({"path": folder.path("pair.solidcraft")}));
+    run(&mut opened, "doc.open", json!({"path": folder.path("pair.orbe")}));
     assert_eq!(opened.doc.drawings, s.doc.drawings);
     run(&mut opened, "drawing.open", json!({"drawing": drawing}));
     assert!((width(&mut opened, assembled) - 40.0).abs() < 1e-6);
@@ -2872,7 +2872,7 @@ fn a_row_that_cant_be_put_on_the_design_is_a_placeholder() {
     run(&mut s, "drawing.close", json!({}));
     let row = s.doc_mut().configs.rows.iter_mut().find(|row| row.id == long).unwrap();
     row.cells[0] = "1/".into();
-    assert!(solidcraft_doc::format::read(&s.doc.to_json()).is_ok());
+    assert!(orbe_doc::format::read(&s.doc.to_json()).is_ok());
     run(&mut s, "drawing.open", json!({"drawing": drawing}));
     assert_eq!(inspect_view(&mut s, front)["extents"]["provenance"], json!("not_configured"));
     assert_eq!(scene_entry(&mut s, front), (json!("placeholder"), json!("its configuration can't be applied to the design")));
@@ -3052,9 +3052,9 @@ fn two_views_one_posed_draw_differently_and_both_come_back() {
     let folder = crate::tests::Folder::new("posed-views");
     let drawing = ids::encode(s.open_drawing.unwrap());
     run(&mut s, "drawing.close", json!({}));
-    run(&mut s, "file.save", json!({"path": folder.path("hinge.solidcraft")}));
+    run(&mut s, "file.save", json!({"path": folder.path("hinge.orbe")}));
     let mut opened = Session::default();
-    run(&mut opened, "doc.open", json!({"path": folder.path("hinge.solidcraft")}));
+    run(&mut opened, "doc.open", json!({"path": folder.path("hinge.orbe")}));
     assert_eq!(opened.doc.drawings, s.doc.drawings);
     run(&mut opened, "drawing.open", json!({"drawing": drawing}));
     assert!((height(&mut opened, designed) - 40.0).abs() < 1e-6);
@@ -3313,7 +3313,7 @@ fn a_study_holds_only_the_values_it_keys_and_a_closed_loop_moves_the_rest() {
     let mut played = s.scratch();
     run(&mut played, "motion.play", json!({"study": "Swing", "step": 10}));
     let id = |name: &str| played.doc.assembly.joints.iter().find(|j| j.name == name).map(|j| j.id).unwrap();
-    let values = solidcraft_doc::joints::joint_values(&played.doc.assembly);
+    let values = orbe_doc::joints::joint_values(&played.doc.assembly);
     let (want, yaw) = (values.get(&id("Slot")).cloned().unwrap(), values.get(&id("Yaw")).and_then(|v| v.first().copied()).unwrap());
     // Play moved the loop: the slot turned to 20° and the pin slid out to the fixture's closed form for the
     // clamp's turn, √(26² + 52² − 2·26·52 cos θ), 26.80 mm here, off the 26 mm it starts at.
@@ -3544,8 +3544,8 @@ fn a_change_of_paper_lists_the_views_it_leaves_outside_and_moves_none() {
     run(&mut s, "edit.undo", json!({}));
     run(&mut s, "edit.undo", json!({}));
     let paper = s.drawing("test").unwrap().sheets[0].sheet;
-    assert_eq!(paper.size, solidcraft_geom::drawing_sheet::SheetSize::Custom { sides_mm: [322.5, 297.0] });
-    let rounding = sheet_set(&mut s, sheet, json!({"size": {"custom": {"sides_mm": [322.5 - solidcraft_geom::EPS / 2.0, 297.0]}}}));
+    assert_eq!(paper.size, orbe_geom::drawing_sheet::SheetSize::Custom { sides_mm: [322.5, 297.0] });
+    let rounding = sheet_set(&mut s, sheet, json!({"size": {"custom": {"sides_mm": [322.5 - orbe_geom::EPS / 2.0, 297.0]}}}));
     assert!(rounding.get("outside").is_none(), "within a rounding of the border is inside: {rounding}");
     run(&mut s, "edit.undo", json!({}));
     let added = run(&mut s, "drawing.sheet.add", json!({"size": {"standard": "a4"}, "orientation": "portrait"}));
@@ -3828,7 +3828,7 @@ fn a_position_on_the_views_own_sheet_is_a_move() {
 /// A section view of the front view of [`three_views`], cut along a horizontal line through the
 /// block's middle, its arrows down.
 fn with_section(s: &mut Session, front: u64) -> u64 {
-    use solidcraft_doc::drawing::cutting_line::{ArrowSide, SectionKind};
+    use orbe_doc::drawing::cutting_line::{ArrowSide, SectionKind};
     section_of(s, front, SectionKind::Full, &[[-40.0, 10.0], [40.0, 10.0]], ArrowSide::Right)
 }
 
@@ -3836,13 +3836,13 @@ fn with_section(s: &mut Session, front: u64) -> u64 {
 fn section_of(
     s: &mut Session,
     parent: u64,
-    kind: solidcraft_doc::drawing::cutting_line::SectionKind,
+    kind: orbe_doc::drawing::cutting_line::SectionKind,
     points: &[[f64; 2]],
-    arrows: solidcraft_doc::drawing::cutting_line::ArrowSide,
+    arrows: orbe_doc::drawing::cutting_line::ArrowSide,
 ) -> u64 {
-    use solidcraft_doc::drawing::cutting_line::CuttingLine;
+    use orbe_doc::drawing::cutting_line::CuttingLine;
     let mut d = (**s.drawing("test").unwrap()).clone();
-    let id = d.allocate_id(&mut solidcraft_doc::ids::IdSource::seeded(13046)).unwrap();
+    let id = d.allocate_id(&mut orbe_doc::ids::IdSource::seeded(13046)).unwrap();
     let line = CuttingLine::new(kind, points.iter().map(|p| Vec2::new(p[0], p[1])).collect(), arrows).unwrap();
     let (sheet, place) = (d.sheets[0].id, ViewPlace::At([150.0, 60.0]));
     let view = View {
@@ -3932,7 +3932,7 @@ fn drawn_lines(s: &Session, id: u64) -> (ShownSet, Extents, crate::drawing_view:
 fn upright(lines: &crate::drawing_view::Lines, visibility: Visibility) -> BTreeSet<i64> {
     let pieces = lines.lines.iter().flat_map(|l| &l.pieces).filter(|p| p.visibility == visibility);
     let segments = pieces.flat_map(|p| &p.path).filter_map(|seg| match seg {
-        solidcore_record::Seg2::Line { a, b } if (a.x - b.x).abs() < 1e-6 && (a.y - b.y).abs() > 1.0 => Some((a.x * 100.0).round() as i64),
+        orbecore_record::Seg2::Line { a, b } if (a.x - b.x).abs() < 1e-6 && (a.y - b.y).abs() > 1.0 => Some((a.x * 100.0).round() as i64),
         _ => None,
     });
     segments.collect()
@@ -3942,7 +3942,7 @@ fn upright(lines: &crate::drawing_view::Lines, visibility: Visibility) -> BTreeS
 /// [`three_views_of`] them, and a section of the front view along an upright line through the hole,
 /// its arrows to the right.
 fn drilled_with_tab() -> (Session, [u64; 3], u64) {
-    use solidcraft_doc::drawing::cutting_line::{ArrowSide, SectionKind};
+    use orbe_doc::drawing::cutting_line::{ArrowSide, SectionKind};
     let mut s = block();
     run(&mut s, "solid.cylinder", json!({"diameter": 10, "height": 22, "base": [50, 25, -1], "operation": "cut", "targets": ["Block"]}));
     run(&mut s, "solid.box", json!({"corner": [0, 0, 20], "length": 20, "width": 50, "height": 40, "body_name": "Tab"}));
@@ -3980,7 +3980,7 @@ fn a_full_section_view_draws_the_bodies_cut_along_its_line() {
 /// its own, while the parent's view still shares one copy's geometry between them.
 #[test]
 fn copies_of_a_part_are_cut_apart() {
-    use solidcraft_doc::drawing::cutting_line::{ArrowSide, SectionKind};
+    use orbe_doc::drawing::cutting_line::{ArrowSide, SectionKind};
     let (s, _) = two_cubes();
     let (mut s, [front, ..]) = three_views_of(s);
     let cut = section_of(&mut s, front, SectionKind::Full, &[[5.0, -10.0], [5.0, 20.0]], ArrowSide::Right);
@@ -3998,7 +3998,7 @@ fn copies_of_a_part_are_cut_apart() {
 /// plate is cut where the line crosses it, and the block over it, a reference part, isn't.
 #[test]
 fn reference_parts_are_not_cut() {
-    use solidcraft_doc::drawing::cutting_line::{ArrowSide, SectionKind};
+    use orbe_doc::drawing::cutting_line::{ArrowSide, SectionKind};
     let (s, _) = plate_and_block(5.0);
     let (mut s, [front, ..]) = three_views_of(s);
     let cut = section_of(&mut s, front, SectionKind::Full, &[[35.0, -10.0], [35.0, 30.0]], ArrowSide::Right);
@@ -4014,7 +4014,7 @@ fn reference_parts_are_not_cut() {
 /// A mesh body has no faces to cut: a section draws it whole beside the cut block, and says so.
 #[test]
 fn a_mesh_body_is_drawn_uncut_and_said_so() {
-    use solidcraft_doc::drawing::cutting_line::{ArrowSide, SectionKind};
+    use orbe_doc::drawing::cutting_line::{ArrowSide, SectionKind};
     let mut s = block();
     with_mesh_cube(&mut s, [60.0, 10.0, 30.0], "section");
     let (mut s, [front, ..]) = three_views_of(s);
@@ -4026,7 +4026,7 @@ fn a_mesh_body_is_drawn_uncut_and_said_so() {
 /// A line that keeps none of the parts gives the placeholder, and says why.
 #[test]
 fn a_line_that_keeps_none_of_the_parts_shows_the_placeholder() {
-    use solidcraft_doc::drawing::cutting_line::{ArrowSide, SectionKind};
+    use orbe_doc::drawing::cutting_line::{ArrowSide, SectionKind};
     let (mut s, [front, ..]) = three_views();
     let cut = section_of(&mut s, front, SectionKind::Full, &[[-40.0, 0.0], [40.0, 0.0]], ArrowSide::Right);
     let view = s.drawing("test").unwrap().resolve_view(cut).unwrap();
@@ -4039,7 +4039,7 @@ fn a_line_that_keeps_none_of_the_parts_shows_the_placeholder() {
 /// and their sheet draws its other views.
 #[test]
 fn other_sections_and_shaded_ones_wait() {
-    use solidcraft_doc::drawing::cutting_line::{ArrowSide, SectionKind};
+    use orbe_doc::drawing::cutting_line::{ArrowSide, SectionKind};
     let (mut s, [front, ..]) = three_views();
     let half = section_of(&mut s, front, SectionKind::Half, &[[-40.0, 10.0], [50.0, 10.0], [50.0, 30.0]], ArrowSide::Right);
     let full = with_section(&mut s, front);
@@ -4196,23 +4196,23 @@ fn flat_size(s: &mut Session) -> Vec2 {
 
 /// View `id`'s strokes on its sheet, drawn at once: each path with its dash lengths, and the view's
 /// state.
-fn flat_strokes(s: &Session, id: u64) -> (Vec<(Vec<solidcore_record::Seg2>, Option<Vec<f64>>)>, crate::drawing_scene::Status) {
+fn flat_strokes(s: &Session, id: u64) -> (Vec<(Vec<orbecore_record::Seg2>, Option<Vec<f64>>)>, crate::drawing_scene::Status) {
     let d = s.drawing("test").unwrap();
     let sheet = d.view(id).unwrap().sheet;
     let built = crate::drawing_scene::build(s, d, sheet).unwrap();
     let status = built.views.iter().find(|v| v.view == id).unwrap().status.clone();
     let items = built.scene.groups.iter().filter(|g| g.object == id).flat_map(|g| &g.items);
-    let stroke = |item: &solidcraft_geom::paper::Item| match item {
-        solidcraft_geom::paper::Item::Stroke { path, pattern, .. } => Some((path.clone(), pattern.as_ref().map(|p| p.lengths_mm.clone()))),
+    let stroke = |item: &orbe_geom::paper::Item| match item {
+        orbe_geom::paper::Item::Stroke { path, pattern, .. } => Some((path.clone(), pattern.as_ref().map(|p| p.lengths_mm.clone()))),
         _ => None,
     };
     (items.filter_map(stroke).collect(), status)
 }
 
 /// The box round the ends of `segs`' lines.
-fn line_box<'a>(segs: impl Iterator<Item = &'a solidcore_record::Seg2>) -> Aabb2 {
+fn line_box<'a>(segs: impl Iterator<Item = &'a orbecore_record::Seg2>) -> Aabb2 {
     segs.filter_map(|seg| match seg {
-        solidcore_record::Seg2::Line { a, b } => Some([*a, *b]),
+        orbecore_record::Seg2::Line { a, b } => Some([*a, *b]),
         _ => None,
     })
     .flatten()
@@ -4220,12 +4220,12 @@ fn line_box<'a>(segs: impl Iterator<Item = &'a solidcore_record::Seg2>) -> Aabb2
 }
 
 /// How far `p` is from the nearest line of `segs`.
-fn off_lines<'a>(p: Vec2, segs: impl Iterator<Item = &'a solidcore_record::Seg2>) -> f64 {
+fn off_lines<'a>(p: Vec2, segs: impl Iterator<Item = &'a orbecore_record::Seg2>) -> f64 {
     let from = |a: Vec2, b: Vec2| {
         let t = ((p - a).dot(b - a) / (b - a).dot(b - a)).clamp(0.0, 1.0);
         (a + (b - a) * t - p).len()
     };
-    segs.filter_map(|seg| if let solidcore_record::Seg2::Line { a, b } = seg { Some(from(*a, *b)) } else { None }).fold(f64::INFINITY, f64::min)
+    segs.filter_map(|seg| if let orbecore_record::Seg2::Line { a, b } = seg { Some(from(*a, *b)) } else { None }).fold(f64::INFINITY, f64::min)
 }
 
 /// The issue's plate: a flat view's boundary, and its outline on the sheet, measure the flat size
@@ -4262,10 +4262,10 @@ fn a_round_hole_is_one_circle_on_a_flat_view() {
     let (strokes, _) = flat_strokes(&s, id);
     let solid: Vec<_> = strokes.iter().filter(|(_, dashes)| dashes.is_none()).map(|(path, _)| path).collect();
     assert_eq!(solid.len(), loops, "one stroke per loop");
-    let circle = |path: &&Vec<solidcore_record::Seg2>| {
+    let circle = |path: &&Vec<orbecore_record::Seg2>| {
         let arcs: Option<Vec<(Vec2, f64, f64)>> = path
             .iter()
-            .map(|seg| if let solidcore_record::Seg2::Arc { center, radius, sweep, .. } = seg { Some((*center, *radius, *sweep)) } else { None })
+            .map(|seg| if let orbecore_record::Seg2::Arc { center, radius, sweep, .. } = seg { Some((*center, *radius, *sweep)) } else { None })
             .collect();
         arcs.filter(|arcs| arcs.iter().all(|(c, r, _)| (*r - 2.5).abs() < 1e-9 && (*c - arcs[0].0).len() < 1e-9))
             .is_some_and(|arcs| (arcs.iter().map(|(_, _, sweep)| sweep.abs()).sum::<f64>() - std::f64::consts::TAU).abs() < 1e-9)
@@ -4290,7 +4290,7 @@ fn a_flat_pattern_view_is_never_exploded_posed_or_configured() {
     let e = edit_refused(&mut s, id, json!({"configuration": "Wide"}));
     assert!(e.contains(configured), "{e}");
     assert_eq!((s.drawing("test").unwrap().clone(), s.undo.len()), (record.clone(), steps));
-    let cases: [(fn(&mut solidcraft_doc::drawing_view::ViewOverrides), &str); 3] = [
+    let cases: [(fn(&mut orbe_doc::drawing_view::ViewOverrides), &str); 3] = [
         (|o| o.exploded = Some(Exploded::View(1)), "a flat pattern view is never exploded: it draws one body's flat"),
         (|o| o.pose = Some(Pose::Study(StudyStep { id: 1, step: 0 })), "a flat pattern view has no position: it draws one body's flat"),
         (|o| o.configuration = Some(ViewConfiguration::Row(1)), configured),
@@ -4353,13 +4353,13 @@ fn nothing_on_a_flat_pattern_view_points_at_the_model() {
         let at = d.dimensions.iter().position(|r| r.id == dimension).unwrap();
         Arc::make_mut(&mut d.dimensions[at]).view = flat;
         let at = d.notes.index_of(noted).unwrap();
-        if let Some(solidcraft_doc::drawing::note::Anchor::Edge { view, .. }) = d.notes.get_mut(at).map(|note| &mut Arc::make_mut(note).anchor) {
+        if let Some(orbe_doc::drawing::note::Anchor::Edge { view, .. }) = d.notes.get_mut(at).map(|note| &mut Arc::make_mut(note).anchor) {
             *view = flat;
         }
         // No command puts a balloon there, and this design has no placed part: one saved by hand.
-        let id = d.allocate_id(&mut solidcraft_doc::ids::IdSource::seeded(13030)).unwrap();
-        let edge = solidcraft_doc::drawing::dimension::ModelEdge { body: "Plate".into(), origin_feature: 1, name: "F1:side".into(), path: vec![7] };
-        d.balloons.add([Arc::new(solidcraft_doc::drawing::balloon::Balloon { id, view: flat, edge, at: [40.0, 40.0], parts_list: None })]);
+        let id = d.allocate_id(&mut orbe_doc::ids::IdSource::seeded(13030)).unwrap();
+        let edge = orbe_doc::drawing::dimension::ModelEdge { body: "Plate".into(), origin_feature: 1, name: "F1:side".into(), path: vec![7] };
+        d.balloons.add([Arc::new(orbe_doc::drawing::balloon::Balloon { id, view: flat, edge, at: [40.0, 40.0], parts_list: None })]);
         Ok(())
     })
     .unwrap();
@@ -4389,9 +4389,9 @@ fn nothing_on_a_flat_pattern_view_points_at_the_model() {
 /// stroke the scene takes across an A0 sheet.
 #[test]
 fn bend_lines_are_long_dashes_with_one_and_two_dots_in_every_group() {
-    use solidcraft_geom::paper::{Dashes, Group, Item, ObjectKind, Scene};
+    use orbe_geom::paper::{Dashes, Group, Item, ObjectKind, Scene};
     let groups = [LineGroup::Mm0_25, LineGroup::Mm0_35, LineGroup::Mm0_5, LineGroup::Mm0_7, LineGroup::Mm1, LineGroup::Mm1_4, LineGroup::Mm2];
-    let path = vec![solidcore_record::Seg2::Line { a: Vec2::new(10.0, 10.0), b: Vec2::new(1180.0, 830.0) }];
+    let path = vec![orbecore_record::Seg2::Line { a: Vec2::new(10.0, 10.0), b: Vec2::new(1180.0, 830.0) }];
     for group in groups {
         let d = LineKind::Thin.width_mm(group);
         assert_eq!(bend_dashes_mm(true, group), vec![24.0 * d, 3.0 * d, 0.5 * d, 3.0 * d], "{group:?}");
@@ -4423,9 +4423,9 @@ fn a_bend_line_has_its_long_dash_at_its_middle() {
     let built = crate::drawing_scene::build(&s, d, d.view(id).unwrap().sheet).unwrap();
     let mut bends = 0;
     for item in built.scene.groups.iter().filter(|g| g.object == id).flat_map(|g| &g.items) {
-        let solidcraft_geom::paper::Item::Stroke { path, pattern: Some(dashes), .. } = item else { continue };
+        let orbe_geom::paper::Item::Stroke { path, pattern: Some(dashes), .. } = item else { continue };
         let period: f64 = dashes.lengths_mm.iter().sum();
-        let length: f64 = path.iter().map(solidcore_record::Seg2::length).sum();
+        let length: f64 = path.iter().map(orbecore_record::Seg2::length).sum();
         let off = ((dashes.phase_mm + length / 2.0).rem_euclid(period) - dashes.lengths_mm[0] / 2.0).abs();
         assert!(off.min(period - off) < 1e-9, "a {length} mm bend line: {dashes:?}");
         bends += 1;
@@ -4457,7 +4457,7 @@ fn bends_up_and_down_draw_in_two_line_types_and_end_on_the_outline() {
     let on_sheet = |p: &Value| point(p) - flat.min + point(&view["boundary_mm"]["min"]);
     for bend in bends {
         let dashes = if bend["direction"] == "up" { &up } else { &down };
-        let [solidcore_record::Seg2::Line { a, b }] = drawn(dashes)[0].as_slice() else { panic!("a bend line is one line") };
+        let [orbecore_record::Seg2::Line { a, b }] = drawn(dashes)[0].as_slice() else { panic!("a bend line is one line") };
         let (start, end) = (on_sheet(&bend["start"]), on_sheet(&bend["end"]));
         let at = |p: Vec2, q: Vec2| (*a - p).len() < 1e-9 && (*b - q).len() < 1e-9;
         assert!(at(start, end) || at(end, start), "{bend}: drawn from {a:?} to {b:?}");
@@ -4469,7 +4469,7 @@ fn bends_up_and_down_draw_in_two_line_types_and_end_on_the_outline() {
         let bend_lines: Vec<_> = strokes.iter().filter(|(_, d)| *d == up || *d == down).map(|(path, _)| path).collect();
         assert_eq!(bend_lines.len(), 2, "{strokes:?}");
         for path in bend_lines {
-            let [solidcore_record::Seg2::Line { a, b }] = path.as_slice() else { panic!("a bend line is one line: {path:?}") };
+            let [orbecore_record::Seg2::Line { a, b }] = path.as_slice() else { panic!("a bend line is one line: {path:?}") };
             for end in [*a, *b] {
                 assert!(off_lines(end, outline.iter().copied()) < 1e-6, "{end:?} isn't on the outline");
             }
@@ -4848,9 +4848,9 @@ fn a_flat_view_is_the_same_after_saving_and_opening() {
     let mut s = sheet_plate();
     let (id, _) = flat_view(&mut s, json!({"sheet": "Sheet 1", "scale": "1:1", "turn": 90}));
     let drawing = json!({"drawing": ids::encode(s.open_drawing.unwrap())});
-    let dir = std::env::temp_dir().join(format!("solidcraft-flat-view-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-flat-view-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join(format!("part.{}", solidcraft_io::DESIGN_EXT));
+    let path = dir.join(format!("part.{}", orbe_io::DESIGN_EXT));
     run(&mut s, "file.save_as", json!({"path": path}));
     let mut opened = Session::default();
     run(&mut opened, "doc.open", json!({"path": path}));
@@ -4882,7 +4882,7 @@ fn a_drawn_section_keeps_a_parent_views_centre_line() {
 /// draws as the same view written into the drawing by hand does.
 #[test]
 fn a_section_view_is_made_along_its_line() {
-    use solidcraft_doc::drawing::cutting_line::{ArrowSide, CuttingLine, SectionKind};
+    use orbe_doc::drawing::cutting_line::{ArrowSide, CuttingLine, SectionKind};
     let (mut s, [front, ..], by_hand) = drilled_with_tab();
     let line = json!({"kind": "full", "points": [[50.0, -10.0], [50.0, 70.0]], "arrows": "right"});
     let (made, id) = create(&mut s, SECTION, json!({"parent": ids::encode(front), "line": line, "place": {"at": [150.0, 60.0]}}));
@@ -5080,7 +5080,7 @@ fn a_shafts_thread_is_seen_from_the_side() {
 /// `s`'s front view at 1:2 ([`three_views_of`]) and a full section of it along the line through
 /// `points` on its plane (x along the model's x, y up its z), its arrows to the right.
 fn front_section(s: Session, points: &[[f64; 2]]) -> (Session, u64) {
-    use solidcraft_doc::drawing::cutting_line::{ArrowSide, SectionKind};
+    use orbe_doc::drawing::cutting_line::{ArrowSide, SectionKind};
     let (mut s, [front, ..]) = three_views_of(s);
     let cut = section_of(&mut s, front, SectionKind::Full, points, ArrowSide::Right);
     (s, cut)
@@ -5105,15 +5105,15 @@ fn hatch_of<'a>(set: &ShownSet, hatches: &'a [crate::drawing_view::BodyHatch], n
 }
 
 /// A hatch stroke's two ends.
-fn stroke_ends(seg: &solidcore_record::Seg2) -> (Vec2, Vec2) {
+fn stroke_ends(seg: &orbecore_record::Seg2) -> (Vec2, Vec2) {
     match *seg {
-        solidcore_record::Seg2::Line { a, b } => (a, b),
+        orbecore_record::Seg2::Line { a, b } => (a, b),
         _ => panic!("a hatch stroke is a straight line: {seg:?}"),
     }
 }
 
 /// How far `p` lies from the nearest point of `regions`' outlines, on paper.
-fn off_outline(p: Vec2, regions: &[solidcore_record::Region2]) -> f64 {
+fn off_outline(p: Vec2, regions: &[orbecore_record::Region2]) -> f64 {
     let pieces = regions.iter().flat_map(|r| r.loops()).flat_map(|l| &l.segs);
     pieces.map(|seg| p.dist(seg.point_at(seg.closest_param(p)))).fold(f64::INFINITY, f64::min)
 }
@@ -5277,7 +5277,7 @@ fn a_full_section_through_a_bore_and_pocket_hatches_only_material() {
 /// drill, so the root lines lie on it, as ISO 6410 draws a cut internal thread.
 #[test]
 fn a_cut_tapped_hole_draws_its_thread_over_the_hatching() {
-    use solidcraft_doc::drawing::thread_lines::ThreadStroke;
+    use orbe_doc::drawing::thread_lines::ThreadStroke;
     let (s, cut) = front_section(tapped_block(), &[[20.0, -10.0], [20.0, 30.0]]);
     let (_, _, lines) = drawn_lines(&s, cut);
     let edges = upright(&lines, Visibility::Visible);
@@ -5353,9 +5353,9 @@ fn a_cut_along_a_mating_face_hatches_no_uncut_face() {
 /// `s`'s bodies written to STEP and read back as the one feature of a new design, as an imported
 /// part arrives: no modelling history of its own.
 fn imported(s: &Session) -> Session {
-    let step = solidcraft_io::export(&s.model.state(), &[], solidcraft_io::Format::Step, "Parts").unwrap();
-    let imported = solidcraft_io::step_import_feature(&step, "parts.step").unwrap();
-    let mut doc = solidcraft_doc::Document::new("Imported parts");
+    let step = orbe_io::export(&s.model.state(), &[], orbe_io::Format::Step, "Parts").unwrap();
+    let imported = orbe_io::step_import_feature(&step, "parts.step").unwrap();
+    let mut doc = orbe_doc::Document::new("Imported parts");
     let import = doc.add_feature(imported.kind, None).unwrap();
     doc.feature_mut(import).unwrap().body_names = imported.body_names;
     Session::new(doc)
@@ -5474,7 +5474,7 @@ fn hatch_lines_end_on_the_true_outline_within_the_flattening() {
 /// cut edges are drawn visible.
 #[test]
 fn a_section_drawn_from_the_mesh_draws_the_cut_body() {
-    use solidcraft_doc::drawing::cutting_line::{ArrowSide, SectionKind};
+    use orbe_doc::drawing::cutting_line::{ArrowSide, SectionKind};
     let mut s = block();
     run(&mut s, "solid.cylinder", json!({"diameter": 8.5, "height": 22, "base": [50, 25, -1], "operation": "cut", "targets": ["Block"]}));
     run(&mut s, "solid.thread", json!({"face": [54.25, 25, 10], "designation": "M10", "modeled": true}));
@@ -5487,7 +5487,7 @@ fn a_section_drawn_from_the_mesh_draws_the_cut_body() {
         pieces
             .filter(|p| {
                 p.path.iter().all(|seg| match seg {
-                    solidcore_record::Seg2::Line { a, b } => [a.x, b.x].iter().all(|x| (2.0..=2.6).contains(&(x * side))),
+                    orbecore_record::Seg2::Line { a, b } => [a.x, b.x].iter().all(|x| (2.0..=2.6).contains(&(x * side))),
                     _ => false,
                 })
             })

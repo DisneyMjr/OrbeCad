@@ -7,10 +7,10 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::joints::cam::MAX_PROFILE_EDGES;
-use solidcraft_doc::joints::{Constraint, Coupling, JointExprs, JointKind, Snap};
-use solidcraft_geom::Vec3Geom;
+use orbecore_record::Vec3;
+use orbe_doc::joints::cam::MAX_PROFILE_EDGES;
+use orbe_doc::joints::{Constraint, Coupling, JointExprs, JointKind, Snap};
+use orbe_geom::Vec3Geom;
 
 use super::check::whole;
 use super::component::OccurrencePath;
@@ -90,9 +90,9 @@ impl AlignmentArg {
             _ => return Err("alignment reverse must be a boolean".into()),
         };
         let x = match (m.get("face"), m.get("reference")) {
-            (Some(Value::String(face)), None) => solidcraft_doc::joints::XRef::Planar { planar_face: face.clone(), reverse },
+            (Some(Value::String(face)), None) => orbe_doc::joints::XRef::Planar { planar_face: face.clone(), reverse },
             (None, Some(r)) => {
-                solidcraft_doc::joints::XRef::Reference { reference: serde_json::from_value(r.clone()).map_err(|e| e.to_string())?, reverse }
+                orbe_doc::joints::XRef::Reference { reference: serde_json::from_value(r.clone()).map_err(|e| e.to_string())?, reverse }
             }
             _ => return Err("select one named face or typed alignment reference".into()),
         };
@@ -2507,7 +2507,7 @@ fn origin_x(m: &Map<String, Value>) -> Result<(), String> {
         None | Some(Value::Null) => Ok(()),
         Some(v) if face_name(v) => Ok(()),
         Some(Value::Object(o)) if o.contains_key("reference") || o.contains_key("planar_face") => {
-            let r: solidcraft_doc::joints::XRef = serde_json::from_value(Value::Object(o.clone())).map_err(|e| format!("`x`: {e}"))?;
+            let r: orbe_doc::joints::XRef = serde_json::from_value(Value::Object(o.clone())).map_err(|e| format!("`x`: {e}"))?;
             if r.is_finite() { Ok(()) } else { Err("invalid secondary reference".into()) }
         }
         Some(Value::Object(o)) => match o.get("face") {

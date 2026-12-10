@@ -2,7 +2,7 @@
 //!
 //! A drawing container is a design container holding `drawing.json` (Deflate, as
 //! `document.json`) in place of `document.json`, and saying so in `container.json`:
-//! `{"content": "drawing", "format": "solidcraft-container/1"}`. A design's `container.json` has no
+//! `{"content": "drawing", "format": "orbe-container/1"}`. A design's `container.json` has no
 //! `content`, as before. The container's own checks (budgets, entries, the ZIP directory) are the
 //! design container's. The plain JSON form is [`Drawing::to_json`]'s text, the same bytes each
 //! save, so a drawing can live in version control as text.
@@ -21,9 +21,9 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use solidcraft_doc::drawing::{self, Drawing, MAX_DRAWING_BYTES};
-use solidcraft_doc::format::DRAWING;
-use solidcraft_doc::{Document, ids};
+use orbe_doc::drawing::{self, Drawing, MAX_DRAWING_BYTES};
+use orbe_doc::format::DRAWING;
+use orbe_doc::{Document, ids};
 
 use super::{PackageReader, PackageWriter, VERSION, invalid, is_design_container};
 use crate::{IoError, MAX_DESIGN_BYTES, Result};
@@ -35,7 +35,7 @@ const DRAWING_CONTENT: &str = "drawing";
 /// The folder of a design container's drawing entries.
 const FOLDER: &str = "drawings/";
 
-/// What a SolidCraft file holds.
+/// What a OrbeCad file holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileKind {
     Design,
@@ -67,7 +67,7 @@ pub(super) fn container_kind<R: Read + Seek>(reader: &mut PackageReader<R>) -> R
         Some(Value::String(content)) if content == DRAWING_CONTENT => Ok(FileKind::Drawing),
         // A later kind of content that still holds a design opens as one.
         Some(_) if reader.has_part("document.json") => Ok(FileKind::Design),
-        Some(other) => Err(invalid(format!("it holds {other}, which this version doesn't know: update SolidCraft to open it"))),
+        Some(other) => Err(invalid(format!("it holds {other}, which this version doesn't know: update OrbeCad to open it"))),
     }
 }
 
@@ -90,7 +90,7 @@ pub fn read_drawing(bytes: &[u8]) -> Result<Drawing> {
         return read_container(Cursor::new(bytes));
     }
     if file_kind(bytes)? == FileKind::Design {
-        return Err(IoError::Invalid("this file is a SolidCraft design, not a drawing: open it as a design".into()));
+        return Err(IoError::Invalid("this file is a OrbeCad design, not a drawing: open it as a design".into()));
     }
     let text = std::str::from_utf8(bytes).map_err(|_| IoError::Invalid("drawing file is not UTF-8 JSON".into()))?;
     Ok(Drawing::from_json(text)?)
@@ -110,7 +110,7 @@ pub fn read_drawing_file(path: &str) -> Result<Drawing> {
 fn read_container<R: Read + Seek>(source: R) -> Result<Drawing> {
     let mut reader = PackageReader::new(source)?;
     if container_kind(&mut reader)? == FileKind::Design {
-        return Err(IoError::Invalid("this file is a SolidCraft design, not a drawing: open it as a design".into()));
+        return Err(IoError::Invalid("this file is a OrbeCad design, not a drawing: open it as a design".into()));
     }
     if reader.has_part("document.json") {
         return Err(invalid("a drawing container also holds a design's document.json"));
@@ -122,7 +122,7 @@ fn read_container<R: Read + Seek>(source: R) -> Result<Drawing> {
 /// A drawing's record for a container, its image files written as the container's parts it names:
 /// never as text.
 fn record(writer: &mut PackageWriter, d: &Drawing) -> Result<String> {
-    let (text, parts) = solidcraft_doc::blob::collecting_parts(|| d.to_json());
+    let (text, parts) = orbe_doc::blob::collecting_parts(|| d.to_json());
     let text = text.map_err(|e| invalid(format!("{} not saved: {e}", d.label())))?;
     for (name, bytes) in parts {
         let extension = name.rsplit_once('.').map_or("", |(_, extension)| extension);
@@ -139,7 +139,7 @@ fn open_record<R: Read + Seek>(reader: &mut PackageReader<R>, bytes: &[u8]) -> R
     if bytes.len() > MAX_DRAWING_BYTES {
         return Err(invalid(format!("drawing too large (at most {} MiB)", MAX_DRAWING_BYTES >> 20)));
     }
-    let value: Value = serde_json::from_slice(bytes).map_err(|e| invalid(format!("not a SolidCraft drawing: {e}")))?;
+    let value: Value = serde_json::from_slice(bytes).map_err(|e| invalid(format!("not a OrbeCad drawing: {e}")))?;
     let mut parts = std::collections::BTreeMap::new();
     // Set aside where a release that can't read them looks past them (`image_files`), or, as nightly
     // builds saved them for a while, in `images`.
@@ -157,7 +157,7 @@ fn open_record<R: Read + Seek>(reader: &mut PackageReader<R>, bytes: &[u8]) -> R
         let room = drawing::image::MAX_IMAGES_BYTES.saturating_sub(total).min(drawing::image::MAX_IMAGE_BYTES);
         let blob = reader.limited_blob(image, "part", format, room)?;
         total += blob.len();
-        parts.insert(name.to_string(), solidcraft_doc::blob::Blob::from(blob));
+        parts.insert(name.to_string(), orbe_doc::blob::Blob::from(blob));
     }
     // A newer record can name other blob types, even in a drawing this build can open.
     // Resolve only parts present in this container and use its usual size and digest checks.
@@ -169,13 +169,13 @@ fn open_record<R: Read + Seek>(reader: &mut PackageReader<R>, bytes: &[u8]) -> R
             {
                 let reference = json!({"part": name});
                 let bytes = reader.limited_blob(&reference, "part", extension, super::part_limit(name))?;
-                parts.insert(name.into(), solidcraft_doc::blob::Blob::from(bytes));
+                parts.insert(name.into(), orbe_doc::blob::Blob::from(bytes));
             }
         }
         let text = std::str::from_utf8(bytes).map_err(invalid)?;
-        return Ok(solidcraft_doc::blob::with_parts(parts, || Drawing::from_json(text))?);
+        return Ok(orbe_doc::blob::with_parts(parts, || Drawing::from_json(text))?);
     }
-    Ok(solidcraft_doc::blob::with_parts(parts, || Drawing::from_value(value))?)
+    Ok(orbe_doc::blob::with_parts(parts, || Drawing::from_value(value))?)
 }
 
 /// Write each of the design's drawings to its entry.
@@ -272,7 +272,7 @@ fn keep<R: Read + Seek>(reader: &mut PackageReader<R>, name: &str, bytes: &[u8],
         let bytes = reader.limited_part(part, super::part_limit(part))?;
         parts.push((part.into(), bytes.into()));
     }
-    let note = format!("drawing `{label}` (saved by a newer SolidCraft, drawing format {format}, which this version can't read: {why})");
+    let note = format!("drawing `{label}` (saved by a newer OrbeCad, drawing format {format}, which this version can't read: {why})");
     Ok(KeptDrawing { parts, note })
 }
 

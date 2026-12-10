@@ -43,10 +43,10 @@
 //! control point that does not change the geometry at all — is reported as an error and the
 //! geometry is left alone.
 
-use solidcore_record::Vec3;
-use solidcore_record::brep as b;
-use solidcraft_geom::Grid;
-use solidcraft_geom::bspline::{HPoint, MAX_SPLINE_DEGREE, NurbsSurface, Side, SplineError, check_knots, local_basis};
+use orbecore_record::Vec3;
+use orbecore_record::brep as b;
+use orbe_geom::Grid;
+use orbe_geom::bspline::{HPoint, MAX_SPLINE_DEGREE, NurbsSurface, Side, SplineError, check_knots, local_basis};
 
 use crate::body::Body;
 use crate::history::Change;
@@ -920,7 +920,7 @@ pub fn fair_faces(body: &Body, faces: &[usize], opts: &FairOptions) -> Result<(B
     if changed.is_empty() {
         return Ok((body.clone(), report));
     }
-    let smlib = solidcraft_smlib::Brep::from_record(&record, true).map_err(|e| KernelError::smlib("fair: SMLib", e))?;
+    let smlib = orbe_smlib::Brep::from_record(&record, true).map_err(|e| KernelError::smlib("fair: SMLib", e))?;
     let (result, order) = crate::native::body_from_smlib_ordered(&smlib)?;
     // The topology is the body's own, so SMLib's order is the body's: each face kept or
     // modified, each edge kept. Where SMLib's order is not the record's the history is not known.
@@ -962,8 +962,8 @@ fn held_face(surface: &b::Surface, opts: &FairOptions) -> Result<Option<FairRepo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_geom::brep::eval::CurveEval;
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::brep::eval::CurveEval;
+    use orbe_geom::prelude::*;
 
     /// A clamped uniform knot vector over `[0, spans]` of degree `degree`: `spans + degree`
     /// control points.
@@ -1513,7 +1513,7 @@ mod tests {
                 .collect(),
         ];
         let made = assemble(Parts { vertices, edges, faces: vec![PartFace { surface, forward: true, loops }], tolerance: 1e-6 }, false).unwrap();
-        crate::native::body_from_smlib(&solidcraft_smlib::Brep::from_record(&made.brep, true).unwrap()).unwrap()
+        crate::native::body_from_smlib(&orbe_smlib::Brep::from_record(&made.brep, true).unwrap()).unwrap()
     }
 
     /// Each edge of the body's record: its curve, interval and vertices.

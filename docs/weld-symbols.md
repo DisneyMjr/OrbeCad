@@ -1,6 +1,6 @@
 # Welding-symbol records (W30b, #7259)
 
-`solidcraft_geom::weld` provides manual welding requirements, semantic text and original local
+`orbe_geom::weld` provides manual welding requirements, semantic text and original local
 symbol geometry. It needs no weldment, bead, model or active document. This foundation stays
 below the UI: no commands, sheet placement, leaders, view attachment or saved drawing schema.
 It does not implement the model-side weldment work in #4003 or symbol families #7257/#7258.

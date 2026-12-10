@@ -13,13 +13,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::prefs::LibrarySize;
 use crate::ui_kit::{Container, PartCard, PartCardSize, PartFace, Surface};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// Most entries listed from one folder (a share can hold thousands).
 const MAX_ENTRIES: usize = 2000;
@@ -107,7 +107,7 @@ impl Kind {
     fn of(path: &Path) -> Option<Kind> {
         let ext = path.extension()?.to_str()?.to_ascii_lowercase();
         Some(match ext.as_str() {
-            e if solidcraft_engine::io::DESIGN_EXTS.contains(&e) => Kind::Design,
+            e if orbe_engine::io::DESIGN_EXTS.contains(&e) => Kind::Design,
             "step" | "stp" => Kind::Step,
             "stl" | "3mf" | "obj" | "glb" | "gltf" => Kind::Mesh,
             _ => return None,
@@ -208,7 +208,7 @@ pub fn set_folder(app: &mut SolveApp, folder: &str) {
 /// Ask for the folder with the host's dialog.
 pub fn choose_folder(app: &mut SolveApp) {
     if app.services.pick_folder.is_none() {
-        app.set_status(solidcraft_ui_text::tr("parts_library.no_picker").to_string(), true);
+        app.set_status(orbe_ui_text::tr("parts_library.no_picker").to_string(), true);
         return;
     }
     let current = app.preferences.library_folder.clone();
@@ -420,8 +420,8 @@ fn drop_point(app: &SolveApp, proj: &crate::viewport::Proj, pos: egui::Pos2) -> 
         }
     }
     let (o, d) = proj.ray(pos);
-    let up = if app.cam.up == solidcraft_viewport::UpAxis::Y { Vec3::Y } else { Vec3::Z };
-    solidcore_record::Plane::from_normal(Vec3::ZERO, up)
+    let up = if app.cam.up == orbe_viewport::UpAxis::Y { Vec3::Y } else { Vec3::Z };
+    orbecore_record::Plane::from_normal(Vec3::ZERO, up)
         .and_then(|ground| ground.intersect_ray(o, d))
         .filter(|p| proj.to_screen(*p).is_some())
         .unwrap_or(Vec3::ZERO)
@@ -431,7 +431,7 @@ fn drop_point(app: &SolveApp, proj: &crate::viewport::Proj, pos: egui::Pos2) -> 
 /// a design on a server share is the user's choice and its server is allowed for the insert,
 /// as Insert Design's file dialog allows it.
 pub fn insert(app: &mut SolveApp, path: &Path, at: Vec3) -> Result<(), String> {
-    let hosts: Vec<String> = solidcraft_engine::io::vfs::network_host(&path.to_string_lossy()).into_iter().collect();
+    let hosts: Vec<String> = orbe_engine::io::vfs::network_host(&path.to_string_lossy()).into_iter().collect();
     insert_allowing(app, path, at, &hosts)
 }
 
@@ -440,7 +440,7 @@ pub fn insert(app: &mut SolveApp, path: &Path, at: Vec3) -> Result<(), String> {
 fn insert_allowing(app: &mut SolveApp, path: &Path, at: Vec3, hosts: &[String]) -> Result<(), String> {
     let p = path.to_string_lossy().to_string();
     match Kind::of(path) {
-        Some(Kind::Design) => solidcraft_engine::io::vfs::allowing_hosts(hosts, || {
+        Some(Kind::Design) => orbe_engine::io::vfs::allowing_hosts(hosts, || {
             app.run("component.insert_design", json!({"path": p, "translate": [at.x, at.y, at.z], "reuse": true}))
         })
         .map(|_| ()),
@@ -448,7 +448,7 @@ fn insert_allowing(app: &mut SolveApp, path: &Path, at: Vec3, hosts: &[String]) 
             app.insert_path_async(&p);
             Ok(())
         }
-        _ => Err(solidcraft_ui_text::format("parts_library.not_a_part", &[("path", &p)])),
+        _ => Err(orbe_ui_text::format("parts_library.not_a_part", &[("path", &p)])),
     }
 }
 
@@ -470,7 +470,7 @@ pub fn view_drop(app: &mut SolveApp, ui: &egui::Ui, rect: egui::Rect, proj: &cra
         match insert(app, &d.0, at) {
             Ok(()) => {
                 let name = d.0.file_stem().map_or_else(String::new, |s| s.to_string_lossy().to_string());
-                app.set_status(solidcraft_ui_text::format("parts_library.inserted", &[("name", &name)]), false);
+                app.set_status(orbe_ui_text::format("parts_library.inserted", &[("name", &name)]), false);
             }
             Err(e) => app.set_status(e, true),
         }
@@ -542,7 +542,7 @@ pub(crate) fn toggle(app: &mut SolveApp) {
 
 /// The button's name, for its tooltip and the app bar's overflow menu.
 pub(crate) fn toggle_label(app: &SolveApp) -> &'static str {
-    solidcraft_ui_text::tr(if app.preferences.library_open { "parts_library.hide" } else { "parts_library.show" })
+    orbe_ui_text::tr(if app.preferences.library_open { "parts_library.hide" } else { "parts_library.show" })
 }
 
 /// The app bar's documents button (`|||`): shows and hides the parts library. Returns whether it is
@@ -630,7 +630,7 @@ fn filtered(app: &SolveApp) -> Vec<Entry> {
 /// shows.
 fn contents(app: &mut SolveApp, ui: &mut egui::Ui, acts: &mut Acts) -> f32 {
     let t = Tokens::get();
-    let tr = solidcraft_ui_text::tr;
+    let tr = orbe_ui_text::tr;
     let top = ui.cursor().top();
     let Some(root) = root(app) else {
         no_folder(app, ui, acts);
@@ -720,7 +720,7 @@ fn fade_out_below(ui: &egui::Ui, list: egui::Rect, panel: egui::Color32) {
 
 /// No folder chosen yet.
 fn no_folder(app: &SolveApp, ui: &mut egui::Ui, acts: &mut Acts) {
-    let tr = solidcraft_ui_text::tr;
+    let tr = orbe_ui_text::tr;
     state(ui, "folder", None, tr("parts_library.no_folder"));
     let b = crate::ui_kit::button(ui, tr("parts_library.choose"), crate::ui_kit::Button::Primary);
     crate::scenario::publish_handle("library:choose", b.rect.center());
@@ -735,7 +735,7 @@ fn no_folder(app: &SolveApp, ui: &mut egui::Ui, acts: &mut Acts) {
 /// A folder that can't be read: its message, Try again and another folder. The breadcrumb keeps
 /// its path.
 fn unreadable(ui: &mut egui::Ui, error: &str, acts: &mut Acts) {
-    let tr = solidcraft_ui_text::tr;
+    let tr = orbe_ui_text::tr;
     let t = Tokens::get();
     state(ui, "folder", Some(t.error), tr("parts_library.unreadable"));
     ui.label(egui::RichText::new(error).size(t.font_small).color(t.text_dim));
@@ -767,14 +767,14 @@ pub(crate) fn status(app: &SolveApp) -> Option<String> {
 /// "N items" ("1 item"); while searching, those the search leaves.
 fn item_count(app: &SolveApp) -> String {
     let n = if app.parts_library.filter.is_empty() { app.parts_library.entries.len() } else { filtered(app).len() };
-    solidcraft_ui_text::format(if n == 1 { "parts_library.items_one" } else { "parts_library.items" }, &[("n", &n.to_string())])
+    orbe_ui_text::format(if n == 1 { "parts_library.items_one" } else { "parts_library.items" }, &[("n", &n.to_string())])
 }
 
 /// Up a level inside a subfolder, the folder button (another folder), the folder shown (cut short;
 /// an ellipsis stands for the levels between, named in its tooltip) and the item count on the right.
 fn breadcrumb(app: &SolveApp, ui: &mut egui::Ui, root: &Path, here: &Path, acts: &mut Acts) {
     let t = Tokens::get();
-    let tr = solidcraft_ui_text::tr;
+    let tr = orbe_ui_text::tr;
     let name = |p: &Path| p.file_name().map_or_else(|| p.to_string_lossy().to_string(), |n| n.to_string_lossy().to_string());
     let count = item_count(app);
     let levels: Vec<String> =
@@ -825,7 +825,7 @@ fn breadcrumb(app: &SolveApp, ui: &mut egui::Ui, root: &Path, here: &Path, acts:
 /// F5 reads the folder again.
 fn search(app: &mut SolveApp, ui: &mut egui::Ui, acts: &mut Acts) {
     let id = egui::Id::unique("library_search");
-    let r = crate::ui_kit::search_field(ui, id, &mut app.parts_library.filter, solidcraft_ui_text::tr("parts_library.search"));
+    let r = crate::ui_kit::search_field(ui, id, &mut app.parts_library.filter, orbe_ui_text::tr("parts_library.search"));
     crate::scenario::publish_handle("library:search", r.rect.center());
     let over = app.parts_library.shown.is_some_and(|c| ui.ctx().pointer_hover_pos().is_some_and(|p| c.contains(p)));
     let nothing_focused = ui.ctx().memory(|m| m.focused().is_none());
@@ -887,7 +887,7 @@ fn placeholders(app: &SolveApp, ui: &mut egui::Ui) {
 /// The `rows` of `entries` in sight: cards in the size's columns, or names.
 fn list_view(app: &mut SolveApp, ui: &mut egui::Ui, acts: &mut Acts, entries: &[Entry], rows: std::ops::Range<usize>) {
     let t = Tokens::get();
-    let tr = solidcraft_ui_text::tr;
+    let tr = orbe_ui_text::tr;
     let grid = app.parts_library.grid;
     let dragging = egui::DragAndDrop::payload::<Dragged>(ui.ctx()).map(|d| d.0.clone());
     let columns = grid.map_or(1, |g| g.columns);
@@ -924,7 +924,7 @@ fn list_view(app: &mut SolveApp, ui: &mut egui::Ui, acts: &mut Acts, entries: &[
                         };
                         let place = egui::Rect::from_min_size(band.unwrap_or_default() + offset, egui::vec2(grid.width, size.height()));
                         let id = if e.count == 1 { "parts_library.folder_parts_one" } else { "parts_library.folder_parts" };
-                        let parts = solidcraft_ui_text::format(id, &[("n", &e.count.to_string())]);
+                        let parts = orbe_ui_text::format(id, &[("n", &e.count.to_string())]);
                         let face = if e.kind == Kind::Folder {
                             PartFace::Folder { count: &parts }
                         } else {
@@ -992,7 +992,7 @@ fn list_view(app: &mut SolveApp, ui: &mut egui::Ui, acts: &mut Acts, entries: &[
 
 /// The kit's catalog footer: the hint's first sentence, the whole hint on hover.
 fn footer(ui: &mut egui::Ui) {
-    let tr = solidcraft_ui_text::tr;
+    let tr = orbe_ui_text::tr;
     crate::ui_kit::catalog_footer_with_tip(ui, tr("parts_library.hint_short"), tr("parts_library.hint"));
 }
 
@@ -1074,14 +1074,14 @@ mod tests {
 
     /// A folder of parts: two designs, a STEP file, a subfolder, and files the library leaves out.
     fn parts(dir: &Path) {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
-        s.execute("file.save", &json!({"path": dir.join("bracket.solidcraft")})).unwrap();
+        s.execute("file.save", &json!({"path": dir.join("bracket.orbe")})).unwrap();
         s.execute("file.export", &json!({"path": dir.join("adapter.step")})).unwrap();
-        let mut b = solidcraft_engine::Session::default();
+        let mut b = orbe_engine::Session::default();
         b.execute("solid.cylinder", &json!({"radius": 3, "height": 12})).unwrap();
         std::fs::create_dir_all(dir.join("Fasteners")).unwrap();
-        b.execute("file.save", &json!({"path": dir.join("Fasteners").join("pin.solidcraft")})).unwrap();
+        b.execute("file.save", &json!({"path": dir.join("Fasteners").join("pin.orbe")})).unwrap();
         std::fs::write(dir.join("notes.txt"), "not a part").unwrap();
         std::fs::write(dir.join(".hidden.step"), "x").unwrap();
     }
@@ -1116,7 +1116,7 @@ mod tests {
         control(&mut h.app, &json!({"insert": "bracket", "at": [50, 0, 0]})).unwrap();
         let links = h.app.session.execute("component.links", &json!({})).unwrap();
         assert_eq!(links["links"][0]["name"], "bracket", "{links}");
-        let b = solidcraft_engine::view::bounds(&h.app.session).unwrap();
+        let b = orbe_engine::view::bounds(&h.app.session).unwrap();
         assert!((b.min.x - 50.0).abs() < 1e-6, "placed where asked: {b:?}");
         let sub = control(&mut h.app, &json!({"subfolder": "Fasteners"})).unwrap();
         assert_eq!(sub["entries"][0]["name"], "pin", "{sub}");
@@ -1128,7 +1128,7 @@ mod tests {
         control(&mut h.app, &json!({"open": false})).unwrap();
         h.frames(2);
         assert!(h.app.parts_library.shown.is_none(), "hidden");
-        assert!(control(&mut h.app, &json!({"folder": h.dir.join("bracket.solidcraft").to_string_lossy()})).is_err(), "a file is not a folder");
+        assert!(control(&mut h.app, &json!({"folder": h.dir.join("bracket.orbe").to_string_lossy()})).is_err(), "a file is not a folder");
     }
 
     /// Frames until a file being opened has opened (or a minute has passed).
@@ -1155,7 +1155,7 @@ mod tests {
         let at = crate::scenario::handle_at("library:bracket").expect("the bracket's card");
         h.step(&json!({"click": [at.x, at.y], "double": true})).unwrap();
         let path = opened(&mut h).expect("a double click opens it");
-        assert!(path.ends_with("bracket.solidcraft"), "{path}");
+        assert!(path.ends_with("bracket.orbe"), "{path}");
         assert_eq!(h.app.session.execute("component.links", &json!({})).unwrap()["links"].as_array().map_or(0, Vec::len), 0, "opened, not inserted");
 
         let mut h = crate::scenario::Harness::new();
@@ -1307,7 +1307,7 @@ mod tests {
     }
 
     /// Where the shared host placed `instance` this frame: its zone and outer rect.
-    fn placed(h: &crate::scenario::Harness, instance: &str) -> Option<(solidcraft_engine::panels::Zone, egui::Rect)> {
+    fn placed(h: &crate::scenario::Harness, instance: &str) -> Option<(orbe_engine::panels::Zone, egui::Rect)> {
         let frame = h.app.universal_panel_frame()?;
         frame.layout.sections.iter().find(|s| s.instance.0 == instance).map(|s| (s.zone, crate::panel_runtime::egui_rect(s.outer)))
     }
@@ -1332,7 +1332,7 @@ mod tests {
         h.frames(6);
         assert!(requested_open(&h), "the toggle opens the shared panel");
         let (zone, card) = placed(&h, "parts-library").expect("the library's section");
-        assert_eq!(zone, solidcraft_engine::panels::Zone::Left);
+        assert_eq!(zone, orbe_engine::panels::Zone::Left);
         let (_, browser) = placed(&h, "browser").expect("the Browser's section");
         assert!(card.right() <= browser.left() + 0.5, "the library is outside the Browser: {card:?} {browser:?}");
         assert!(h.app.parts_library.shown.is_some_and(|body| card.contains(body.center())), "its body paints inside its section");
@@ -1367,11 +1367,11 @@ mod tests {
         h.app.run("view.parts_library", json!({"visible": true})).unwrap();
         h.frames(4);
         assert!(requested_open(&h), "open again");
-        let instance = solidcraft_engine::panels::InstanceId::new("parts-library").unwrap();
+        let instance = orbe_engine::panels::InstanceId::new("parts-library").unwrap();
         h.app
-            .dispatch_panel_layout(solidcraft_engine::panels::LayoutAction::Apply {
+            .dispatch_panel_layout(orbe_engine::panels::LayoutAction::Apply {
                 expected_revision: None,
-                mutations: vec![solidcraft_engine::panels::Mutation::Close { instance }],
+                mutations: vec![orbe_engine::panels::Mutation::Close { instance }],
             })
             .unwrap();
         h.frames(4);
@@ -1398,7 +1398,7 @@ mod tests {
         h.frames(4);
         assert!(h.app.preferences.library_open && requested_open(&h), "shown");
         let (zone, card) = placed(&h, "parts-library").expect("the library's section");
-        assert_eq!(zone, solidcraft_engine::panels::Zone::Left);
+        assert_eq!(zone, orbe_engine::panels::Zone::Left);
         let viewport = h.app.viewport.rect.unwrap();
         assert!(card.left() <= viewport.left() + 16.0 && card.right() < viewport.center().x, "at the view's left edge: {card:?} {viewport:?}");
         assert!(toggle.bottom() <= card.top(), "under the app bar");
@@ -1449,7 +1449,7 @@ mod tests {
         }
         assert!(h.app.parts_library.error.is_some(), "unreadable");
         h.frames(2);
-        assert!(h.widget(solidcraft_ui_text::tr("parts_library.try_again")).is_some(), "Try again");
+        assert!(h.widget(orbe_ui_text::tr("parts_library.try_again")).is_some(), "Try again");
         assert_eq!(h.app.preferences.library_folder, gone.to_string_lossy(), "the path is kept");
     }
 
@@ -1464,7 +1464,7 @@ mod tests {
         let card = h.app.parts_library.shown.expect("the card is drawn");
         let links =
             |h: &mut crate::scenario::Harness| h.app.session.execute("component.links", &json!({})).unwrap()["links"].as_array().map_or(0, Vec::len);
-        let bracket = h.dir.join("bracket.solidcraft");
+        let bracket = h.dir.join("bracket.orbe");
         let right = h.app.shell.browser.map_or(card.right(), |b| b.right());
         for (at, inserted) in [(card.center(), 0), (egui::pos2(right + 200.0, card.center().y), 1)] {
             egui::DragAndDrop::set_payload(&h.ctx, Dragged(bracket.clone()));

@@ -1,0 +1,22 @@
+[package]
+name = "diagnostics"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish = false
+description = "orbecore-diag: a shaded picture and a tolerance report of one .smb body, for diagnosing a kernel case"
+
+[[bin]]
+name = "orbecore-diag"
+path = "src/main.rs"
+
+[dependencies]
+orbecore = { path = "../orbecore" }
+orbecore-convert = { path = "../orbecore-convert" }
+orbecore-tess = { path = "../orbecore-tess" }
+# The PNG's zlib stream.
+miniz_oxide = "0.9"
+serde_json = "1"
+
+[lints]
+workspace = true

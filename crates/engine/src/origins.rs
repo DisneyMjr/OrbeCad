@@ -1,7 +1,7 @@
 //! The reference geometry of an exact assembly placement, without timeline features.
 
-use solidcore_record::{Plane, Vec3};
-use solidcraft_doc::construct::{ConstructGeom, DatumItem, DatumRef};
+use orbecore_record::{Plane, Vec3};
+use orbe_doc::construct::{ConstructGeom, DatumItem, DatumRef};
 
 use crate::Session;
 

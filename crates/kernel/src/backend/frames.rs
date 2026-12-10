@@ -1,15 +1,15 @@
-//! solidcore's frame geometry ([`Frames`]): each the solidcore-ops call this crate's callers made
+//! orbecore's frame geometry ([`Frames`]): each the orbecore-ops call this crate's callers made
 //! before the interface existed. A piece, member or support crosses the interface as its data
-//! (`solidcore_record::frame`) and is rebuilt into ops' handle from it field for field
+//! (`orbecore_record::frame`) and is rebuilt into ops' handle from it field for field
 //! (`from_data`), so every call is the one made before. Refusals keep the kernel's words whole.
 
-use solidcore_ops::Error;
-use solidcore_ops::{frame_gusset as gusset, frame_member as stock, frame_trim as trim};
-use solidcore_record::frame::{Axis, Cut, Dimensions, End, Extent, MemberData, PieceData, Placement, Prepared, SupportData, SupportFrames};
-use solidcore_record::{Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel_api::{Frames, GussetFailure, MemberRefusal, PathFailure, PathRefusal, TrimRefusal, TrimTarget};
+use orbecore_ops::Error;
+use orbecore_ops::{frame_gusset as gusset, frame_member as stock, frame_trim as trim};
+use orbecore_record::frame::{Axis, Cut, Dimensions, End, Extent, MemberData, PieceData, Placement, Prepared, SupportData, SupportFrames};
+use orbecore_record::{Plane, Region2, Seg2, Vec2, Vec3};
+use orbe_kernel_api::{Frames, GussetFailure, MemberRefusal, PathFailure, PathRefusal, TrimRefusal, TrimTarget};
 
-use super::Solidcore;
+use super::Orbecore;
 use crate::KernelError;
 
 /// A stock path's refusal, its kind and the kernel's words.
@@ -74,7 +74,7 @@ fn gusset_failure(error: Error) -> GussetFailure<KernelError> {
     }
 }
 
-impl Frames for Solidcore {
+impl Frames for Orbecore {
     const VERTICAL_TOLERANCE: f64 = stock::VERTICAL_TOLERANCE;
     const MAX_REACH: f64 = trim::MAX_REACH;
 

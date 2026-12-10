@@ -16,11 +16,11 @@
 //! curvature. Open spline spans supply these derivatives directly, including at corners.
 //! Other supports and interior knots use the five-point stencils on the support.
 
-use solidcore_record::Vec3;
-use solidcore_record::brep::Brep;
-use solidcraft_geom::brep::eval::{CurveEval, SurfaceEval};
-use solidcraft_geom::bspline::{CurveN, HPoint, NurbsSurface};
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbecore_record::brep::Brep;
+use orbe_geom::brep::eval::{CurveEval, SurfaceEval};
+use orbe_geom::bspline::{CurveN, HPoint, NurbsSurface};
+use orbe_geom::prelude::*;
 
 use crate::body::Body;
 use crate::continuity_order::Construction;
@@ -88,7 +88,7 @@ pub fn chain(body: &Body, at: &[Vec3]) -> Result<Chain> {
 /// The edges of `body` a path, rail or boundary pick of edges `edges` (the record's edge indices,
 /// which are the display's) stands for with its curve chain: the picked edges (each once, in
 /// order), then every edge that continues one of them within `angle` radians at a shared vertex,
-/// and so on, stopping at a branch (`solidcore_ops::tangent::curve_chain_ordered`). Unlike a
+/// and so on, stopping at a branch (`orbecore_ops::tangent::curve_chain_ordered`). Unlike a
 /// blend's chain ([`crate::tangent_chain_edges`]) the faces play no part.
 pub fn curve_chain_of_edges(body: &Body, edges: &[usize], angle: f64) -> Result<Vec<usize>> {
     body.require_brep("an edge chain")?;
@@ -98,7 +98,7 @@ pub fn curve_chain_of_edges(body: &Body, edges: &[usize], angle: f64) -> Result<
     }
     let form = body.ops_body().ok_or_else(|| KernelError::Failed("an edge chain: the body is no SMLib body".into()))?;
     let (ops, order) = &*form;
-    solidcore_ops::tangent::curve_chain_ordered(ops, order, edges, angle)
+    orbecore_ops::tangent::curve_chain_ordered(ops, order, edges, angle)
         .map(|chain| chain.members)
         .map_err(|e| KernelError::Failed(format!("an edge chain: {e}")))
 }
@@ -429,7 +429,7 @@ impl Support {
             .shells
             .iter()
             .find_map(|s| match s {
-                solidcore_record::brep::Shell::Faces { faces, .. } => faces.iter().find(|o| o.face as usize == face).map(|o| o.forward),
+                orbecore_record::brep::Shell::Faces { faces, .. } => faces.iter().find(|o| o.face as usize == face).map(|o| o.forward),
                 _ => None,
             })
             .unwrap_or(true);
@@ -470,7 +470,7 @@ impl Support {
         if let SurfaceEval::Eval(spline, _) = surf
             && let Some(jet) = spline.spline_line_derivatives([u, v], [du, dv])
         {
-            let [d1, d2, d3] = jet.map(solidcraft_geom::tess::from_kernel);
+            let [d1, d2, d3] = jet.map(orbe_geom::tess::from_kernel);
             let (_, bend, bend_change) = shape(d1, d2, d3)?;
             return Ok((Frame { p, leave: w, bend, bend_change }, n));
         }
@@ -680,7 +680,7 @@ pub fn bridge(a: &[Frame], b: &[Frame], orders: [Continuity; 2], crown: [f64; 2]
     }
     let stations = a.len();
     let n = orders[0].conditions() + orders[1].conditions() - 1;
-    if n == 0 || n > solidcraft_geom::bspline::MAX_SPLINE_DEGREE {
+    if n == 0 || n > orbe_geom::bspline::MAX_SPLINE_DEGREE {
         return Err(KernelError::Failed("bridge: degree".into()));
     }
     let mut layers: Vec<Vec<Vec3>> = vec![Vec::with_capacity(stations); n + 1];

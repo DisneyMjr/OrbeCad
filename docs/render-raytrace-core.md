@@ -8,7 +8,7 @@ See the RT2 page's current integration limits before treating historical source
 checks as validation of the combined revision.
 
 
-`solidcraft-render` exposes `raytrace` only with the explicit `raytrace-cpu`
+`orbe-render` exposes `raytrace` only with the explicit `raytrace-cpu`
 feature. The feature is **off by default** and adds no dependencies. This page
 describes the core alone. The separate [RT2 consumer](render-raytrace-image.md)
 connects it to the existing image executor; neither unit adds a worker pool or
@@ -18,7 +18,7 @@ transport, soft shadows, textures, HDRI, glass, denoising or GPU tracing.
 The source is original safe Rust using elementary slab, barycentric and binary
 tree mathematics. No Blender/Cycles, PBRT or other tracer source was consulted
 or adapted. Only L0 `Vec3` geometry and the existing render cancellation token
-are consumed; no truck, B-rep or SolidCore interface is involved.
+are consumed; no truck, B-rep or OrbeCore interface is involved.
 
 ## Geometry and hit policy
 

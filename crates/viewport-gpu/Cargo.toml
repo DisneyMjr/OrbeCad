@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-viewport-gpu"
+name = "orbe-viewport-gpu"
 description = "The viewport renderer's GPU work the Craft apps share, on wgpu: the viewport's pipelines, offscreen pictures, adapter selection and display plans evaluated in a compute shader"
 version.workspace = true
 edition.workspace = true
@@ -11,10 +11,10 @@ workspace = true
 [dependencies]
 log = { workspace = true }
 serde = { workspace = true }
-solidcore-record = { workspace = true }
-solidcore-tess = { workspace = true }
-solidcraft-color = { workspace = true }
-solidcraft-viewport = { workspace = true }
+orbecore-record = { workspace = true }
+orbecore-tess = { workspace = true }
+orbe-color = { workspace = true }
+orbe-viewport = { workspace = true }
 thiserror = { workspace = true }
 wgpu = { workspace = true }
 

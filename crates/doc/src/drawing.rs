@@ -1,7 +1,7 @@
 //! A drawing (#3890): sheets of paper that draw a design. A drawing lives in the file of the design
 //! it draws ([`Document::drawings`](crate::Document::drawings)): a design container keeps each in
 //! its own entry, a plain JSON design inline. Each is a record of its own family,
-//! `"format": "solidcraft-drawing/N"`, versioned by the same code as designs ([`DRAWING`]), so a
+//! `"format": "orbe-drawing/N"`, versioned by the same code as designs ([`DRAWING`]), so a
 //! change to the record is a drawing change, not a design one.
 //!
 //! - Each drawing has an **id**, unique among its design's drawings, and a design lists its
@@ -18,7 +18,7 @@
 //!   **language** is the content's, a BCP 47 tag chosen when the drawing is made, whatever the
 //!   interface's is. **Properties** follow [`Metadata`]'s rules.
 //! - The **font** its text is set in: a font family's name, never a file, so the drawing travels
-//!   (none: the built-in font; [`solidcraft_sketch::check_family`]).
+//!   (none: the built-in font; [`orbe_sketch::check_family`]).
 //! - **Views** of its designs on its sheets, base and projected ([`view`]), and the **projection**
 //!   (first or third angle) every projected view follows.
 //! - **Dimensions** on its views, each measuring named corners or edges of the view's model
@@ -57,13 +57,13 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use solidcore_record::Vec2;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::drawing_sheet::{self, DrawingBorderProfile};
-use solidcraft_geom::paper::line::LineGroup;
-use solidcraft_geom::revision::RevisionRecord;
-use solidcraft_geom::title_block::{TitleBlock, TitleBlockLayout};
+use orbecore_record::Vec2;
+use orbe_geom::Aabb2;
+use orbe_geom::cell::Projection;
+use orbe_geom::drawing_sheet::{self, DrawingBorderProfile};
+use orbe_geom::paper::line::LineGroup;
+use orbe_geom::revision::RevisionRecord;
+use orbe_geom::title_block::{TitleBlock, TitleBlockLayout};
 
 use crate::format::{CheckNumbers as _, DRAWING};
 use crate::ids::{self, IdSource};
@@ -148,7 +148,7 @@ pub enum Updates {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Drawing {
-    /// `solidcraft-drawing/N`: the format this build writes, whatever the file said.
+    /// `orbe-drawing/N`: the format this build writes, whatever the file said.
     pub format: String,
     /// The changes of `format` this drawing has while they are pending
     /// ([`Family::pending_names`](crate::format::Family::pending_names)). Empty, and not saved,
@@ -228,7 +228,7 @@ pub struct Drawing {
     /// Imported or original pattern snapshots; names need not be unique.
     #[serde(default, skip_serializing_if = "Vec::is_empty", serialize_with = "fill::serialize_patterns")]
     pub patterns: Vec<Arc<PatternSnapshot>>,
-    /// Set when a newer SolidCraft saved the file this came from.
+    /// Set when a newer OrbeCad saved the file this came from.
     #[serde(skip)]
     pub newer_file: Option<Arc<NewerDrawing>>,
 }
@@ -505,7 +505,7 @@ impl Drawing {
         if s.len() > MAX_DRAWING_BYTES {
             return Err(DocError::Invalid(format!("drawing too large (at most {} MiB)", MAX_DRAWING_BYTES >> 20)));
         }
-        let v: Value = serde_json::from_str(s).map_err(|e| DocError::Invalid(format!("not a SolidCraft drawing: {e}")))?;
+        let v: Value = serde_json::from_str(s).map_err(|e| DocError::Invalid(format!("not a OrbeCad drawing: {e}")))?;
         Self::read_value(v, Some(s))
     }
 
@@ -565,7 +565,7 @@ impl Drawing {
             .and_then(|()| Self::decode_record(v))
             .map_err(|why| {
                 DocError::Invalid(format!(
-                    "this drawing was saved by a newer SolidCraft (format {}, this version reads up to {}) and this version can't read it: {why}. Update SolidCraft to open it",
+                    "this drawing was saved by a newer OrbeCad (format {}, this version reads up to {}) and this version can't read it: {why}. Update OrbeCad to open it",
                     file.format, file.reads_up_to
                 ))
             })?;
@@ -766,7 +766,7 @@ impl Drawing {
         require(is_language_tag(&self.language), || {
             format!("the language is not a BCP 47 tag of 2 to {MAX_LANGUAGE_CHARS} characters (such as `en` or `en-GB`)")
         })?;
-        solidcraft_sketch::check_family(&self.font).map_err(|e| DocError::Invalid(format!("the drawing's font: {e}")))?;
+        orbe_sketch::check_family(&self.font).map_err(|e| DocError::Invalid(format!("the drawing's font: {e}")))?;
         if let Units::Fixed { unit } = &self.units {
             // A length unit of the expression unit table, written as the table writes it.
             let length = unit.trim() == unit.as_str() && expr::unit_info(unit).is_some_and(|(kind, _)| kind == expr::Kind::Length);
@@ -835,7 +835,7 @@ impl Drawing {
             require(fields::overridable(sheet.title_block.as_ref(), name), named)?;
         }
         let texts = sheet.title_block_overrides.values().map(String::as_str);
-        solidcraft_geom::cell::check_text(texts).map_err(|e| DocError::Invalid(e.to_string()))?;
+        orbe_geom::cell::check_text(texts).map_err(|e| DocError::Invalid(e.to_string()))?;
         require((MIN_DPI..=MAX_DPI).contains(&sheet.dpi), || format!("its pictures are {MIN_DPI} to {MAX_DPI} dpi"))?;
         match sheet.documents {
             Some(SheetComponent { source, .. }) => {

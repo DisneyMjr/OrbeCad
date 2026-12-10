@@ -1,7 +1,7 @@
 use serde_json::json;
-use solidcraft_doc::drawing::view::{View, ViewKind, ViewPlace};
-use solidcraft_doc::drawing_view::{ViewDirection, ViewOverrides};
-use solidcraft_geom::drawing_view::NamedView;
+use orbe_doc::drawing::view::{View, ViewKind, ViewPlace};
+use orbe_doc::drawing_view::{ViewDirection, ViewOverrides};
+use orbe_geom::drawing_view::NamedView;
 
 use super::*;
 use crate::drawing_scene::tests::in_the_model;
@@ -249,7 +249,7 @@ fn an_edit_is_one_step_and_a_view_takes_its_notes_along() {
         "drawing.view.copy_to_sheet",
         json!({"view": ids::encode(view), "sheet": "Sheet 1", "position_mm": [100, 100], "with_linked": false}),
     );
-    let copied = solidcraft_doc::ids::decode(copy["view"].as_str().unwrap()).unwrap();
+    let copied = orbe_doc::ids::decode(copy["view"].as_str().unwrap()).unwrap();
     let d = s.drawing("test").unwrap().clone();
     assert_eq!(d.notes.len(), 3, "the view's note is copied, the sheet's isn't");
     assert_eq!(d.notes.iter().filter(|n| n.anchor.view() == Some(copied)).count(), 1);
@@ -497,7 +497,7 @@ fn a_field_its_source_lacks_is_refused_and_one_saved_reads_unknown() {
     // As a file saved with one opens.
     let mut v: Value = serde_json::from_str(&before).unwrap();
     v["notes"][0]["content"] = weight.clone();
-    let opened = solidcraft_doc::drawing::Drawing::from_json(&v.to_string()).unwrap();
+    let opened = orbe_doc::drawing::Drawing::from_json(&v.to_string()).unwrap();
     s.doc_mut().put_drawing(Arc::new(opened));
     let reply = run(&mut s, INSPECT, json!({"note": note}));
     assert_eq!(reply["text"], json!("Mass: "));

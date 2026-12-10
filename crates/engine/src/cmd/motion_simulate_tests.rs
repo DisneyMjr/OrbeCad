@@ -105,7 +105,7 @@ fn ball_joint_reports_preserve_negative_pitch_and_whole_turn_branches() {
     // Keep the branch the design started on, including either Euler singularity.
     for values in [[20.0_f64, -40.0, 10.0], [450.0, 30.0, -390.0], [450.0, 0.0, -360.0], [35.0, 180.0, -25.0]] {
         let radians = values.map(f64::to_radians);
-        let pose = solidcraft_doc::joints::motion(solidcraft_doc::joints::JointKind::Ball, &radians);
+        let pose = orbe_doc::joints::motion(orbe_doc::joints::JointKind::Ball, &radians);
         let axes = [0, 1, 2].map(|col| [pose[col][0], pose[col][1], pose[col][2]]);
         check_stationary_ball(values, axes);
     }
@@ -114,8 +114,8 @@ fn ball_joint_reports_preserve_negative_pitch_and_whole_turn_branches() {
 #[test]
 fn ball_reporting_refuses_degrees_that_would_overflow() {
     let (s, joint) = joint_at("ball", &[0.0; 3]);
-    let (model, mut map) = super::model_of(&s, solidcore_record::Vec3::ZERO).unwrap();
-    let trajectory = solidcraft_dynamics::simulate(&model, &solidcraft_dynamics::Settings::rk4(0.001, 0.001, 0.001)).unwrap();
+    let (model, mut map) = super::model_of(&s, orbecore_record::Vec3::ZERO).unwrap();
+    let trajectory = orbe_dynamics::simulate(&model, &orbe_dynamics::Settings::rk4(0.001, 0.001, 0.001)).unwrap();
     let first = &trajectory.samples[0];
     // The reusable inverse can return finite radians whose degree representation overflows.
     // Inject that internal branch directly; public joint commands already bound their values.
@@ -170,7 +170,7 @@ fn simulation_keeps_the_joint_lateral_offsets_and_mate_transform() {
     assert_eq!(listed["frame_a"]["origin"], json!([12.0, -7.0, 0.0]));
     let (doc, model, pending, undo) = (s.doc.clone(), s.model.state(), s.pending_moves.clone(), s.undo.len());
     let occurrence = s.doc.occurrences.iter().find(|o| !o.grounded).unwrap().id;
-    let placed = solidcraft_doc::joints::occurrence_world(&s.doc, occurrence);
+    let placed = orbe_doc::joints::occurrence_world(&s.doc, occurrence);
     let (sin, cos) = 30.0_f64.to_radians().sin_cos();
     let expected = [[cos, sin, 0.0], [-sin, cos, 0.0], [0.0, 0.0, 1.0], [12.0, -7.0, 5.0]];
     for (col, want) in expected.iter().enumerate() {

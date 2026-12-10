@@ -1,7 +1,7 @@
-//! meshbake FILE.nb [--mode display|export] [--no-dev] : mesh one body with SolidCraft's mesher (`Body::mesh_plan`) and
-//! solidcore-tess's (`solidcraft_kernel::services::tess::plan`), grade each, print JSON lines. `MB_ONLY=solidcraft|solidcore-tess` runs one.
-use solidcraft_kernel::services::face_surface::FaceSurface;
-use solidcore_record::brep::Brep;
+//! meshbake FILE.nb [--mode display|export] [--no-dev] : mesh one body with OrbeCad's mesher (`Body::mesh_plan`) and
+//! orbecore-tess's (`orbe_kernel::services::tess::plan`), grade each, print JSON lines. `MB_ONLY=orbe|orbecore-tess` runs one.
+use orbe_kernel::services::face_surface::FaceSurface;
+use orbecore_record::brep::Brep;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -189,7 +189,7 @@ fn grade(m: &M, rec: &Brep, size: f64, chord: f64, dev: bool) -> serde_json::Val
             if rec.faces.get(fi as usize).is_none() {
                 continue;
             }
-            // The face's exact surface through solidcore-ops (the app side calls solidcore only
+            // The face's exact surface through orbecore-ops (the app side calls orbecore only
             // through its public crates). A face it cannot evaluate is skipped, as one the
             // conversion refused was.
             let Ok(fs) = FaceSurface::of(rec, fi as usize) else { continue };
@@ -249,7 +249,7 @@ fn main() {
     let dev = !args.iter().any(|a| a == "--no-dev");
     let bytes = std::fs::read(path).expect("read");
     let name = std::path::Path::new(path).file_stem().unwrap().to_string_lossy().to_string();
-    let load = || solidcraft_kernel::decode_native_body(&bytes);
+    let load = || orbe_kernel::decode_native_body(&bytes);
     let body = match load() {
         Ok(b) => b,
         Err(e) => {
@@ -260,11 +260,11 @@ fn main() {
     let rec: Brep = body.record().clone();
     let size = body.size();
     let (sc_tol, core_tol, chord) = if mode == "display" {
-        let t = solidcraft_kernel::MeshTolerance::display_of(size);
-        (t, solidcraft_kernel::services::tess::MeshTolerance::display_of(size), t.chord)
+        let t = orbe_kernel::MeshTolerance::display_of(size);
+        (t, orbe_kernel::services::tess::MeshTolerance::display_of(size), t.chord)
     } else {
-        let t = solidcraft_kernel::MeshTolerance::export_of(size);
-        (t, solidcraft_kernel::services::tess::MeshTolerance::export_of(size), t.chord)
+        let t = orbe_kernel::MeshTolerance::export_of(size);
+        (t, orbe_kernel::services::tess::MeshTolerance::export_of(size), t.chord)
     };
     let _ = bbox_diag(&rec);
     let head = serde_json::json!({"body": name, "mode": mode, "size": size, "chord": chord, "faces": rec.faces.len(), "angle_deg": sc_tol.angle.map(|a| a.to_degrees())});
@@ -274,19 +274,19 @@ fn main() {
     surf_kinds.dedup();
     println!("{}", serde_json::json!({"kind": "kinds", "body": name, "kinds": surf_kinds}));
 
-    // --- mesher: SolidCraft kernel
+    // --- mesher: OrbeCad kernel
     let only = std::env::var("MB_ONLY").ok().filter(|o| !o.is_empty());
-    for which in ["solidcraft", "solidcore-tess"] {
+    for which in ["orbe", "orbecore-tess"] {
         if only.as_deref().is_some_and(|o| o != which) {
             continue;
         }
         let run = |which: &str| -> Result<(M, f64, usize), String> {
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<(M, usize), String> {
-                if which == "solidcraft" {
+                if which == "orbe" {
                     let b = &body;
                     let plan = b.mesh_plan(&sc_tol).map_err(|e| e.to_string())?;
-                    // Before the one mesher, SolidCraft's plan evaluates to a mesh; after, it is
-                    // solidcore-tess's plan and evaluates to a mesh and its refused faces.
+                    // Before the one mesher, OrbeCad's plan evaluates to a mesh; after, it is
+                    // orbecore-tess's plan and evaluates to a mesh and its refused faces.
                     #[cfg(old_geom_tess)]
                     let mesh = plan.evaluate();
                     #[cfg(not(old_geom_tess))]
@@ -294,7 +294,7 @@ fn main() {
                     let un = b.unmeshed_faces();
                     Ok((M { pos: mesh.positions.iter().map(|p| [p.x, p.y, p.z]).collect(), tris: mesh.triangles.clone(), tri_face: mesh.tri_face.clone() }, un))
                 } else {
-                    let (plan, stats) = solidcraft_kernel::services::tess::plan(&rec, &core_tol, size).map_err(|e| e.to_string())?;
+                    let (plan, stats) = orbe_kernel::services::tess::plan(&rec, &core_tol, size).map_err(|e| e.to_string())?;
                     let (mesh, refused) = plan.evaluate();
                     let un = stats.unmeshed.len() + refused.len();
                     Ok((M { pos: mesh.positions.iter().map(|p| [p.x, p.y, p.z]).collect(), tris: mesh.triangles.clone(), tri_face: mesh.tri_face.clone() }, un))

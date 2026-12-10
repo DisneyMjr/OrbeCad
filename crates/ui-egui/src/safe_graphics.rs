@@ -58,10 +58,10 @@ pub(crate) fn line(app: &SolveApp) -> Option<Line> {
 /// The line's text and its one button (none when the host cannot restart).
 pub(crate) fn line_text(app: &SolveApp, line: Line) -> (&'static str, Option<&'static str>) {
     match line {
-        Line::Started => (solidcraft_ui_text::tr("graphics.safe_mode_started"), Some(solidcraft_ui_text::tr("graphics.safe_mode_try_full"))),
+        Line::Started => (orbe_ui_text::tr("graphics.safe_mode_started"), Some(orbe_ui_text::tr("graphics.safe_mode_try_full"))),
         Line::FullNext => (
-            solidcraft_ui_text::tr("graphics.safe_mode_full_next"),
-            app.services.graphics_restart.is_some().then(|| solidcraft_ui_text::tr("graphics.safe_mode_restart")),
+            orbe_ui_text::tr("graphics.safe_mode_full_next"),
+            app.services.graphics_restart.is_some().then(|| orbe_ui_text::tr("graphics.safe_mode_restart")),
         ),
     }
 }
@@ -111,5 +111,5 @@ fn edit(app: &SolveApp, change: impl FnOnce(&mut serde_json::Map<String, serde_j
     let mut record = object.get(KEY).and_then(serde_json::Value::as_object).cloned().unwrap_or_default();
     change(&mut record);
     object.insert(KEY.into(), serde_json::Value::Object(record));
-    solidcraft_engine::io::safe_write::write_atomic(path, graphics.to_string().as_bytes(), false).map_err(|error| error.to_string())
+    orbe_engine::io::safe_write::write_atomic(path, graphics.to_string().as_bytes(), false).map_err(|error| error.to_string())
 }

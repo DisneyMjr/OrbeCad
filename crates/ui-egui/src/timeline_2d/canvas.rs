@@ -5,9 +5,9 @@ use super::state::Timeline2DState;
 use crate::SolveApp;
 use crate::ui_kit::Menu;
 use egui::{FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use solidcraft_engine::doc::{Document, Feature, FeatureKind, Model};
-use solidcraft_engine::geom::Vec3Geom;
-use solidcraft_theme::Tokens;
+use orbe_engine::doc::{Document, Feature, FeatureKind, Model};
+use orbe_engine::geom::Vec3Geom;
+use orbe_theme::Tokens;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const HEADER_BANNER_HEIGHT: f32 = 26.0;
@@ -84,7 +84,7 @@ impl VisualColumn {
 /// Renders the 2D Timeline dock contents.
 pub fn paint_timeline_2d(app: &mut SolveApp, ui: &mut Ui, floating: bool) {
     let t = Tokens::get();
-    let accent = solidcraft_theme::TabAccent::current(ui.ctx());
+    let accent = orbe_theme::TabAccent::current(ui.ctx());
     let total_rect = ui.max_rect();
     let painter = ui.painter().clone();
 
@@ -625,12 +625,12 @@ pub fn paint_timeline_2d(app: &mut SolveApp, ui: &mut Ui, floating: bool) {
                                 };
                                 let is_adjacent = state.is_selection_adjacent(&dep_graph.features);
                                 let sel_count = state.selected_features.len();
-                                if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr_label("Edit Feature"), "edit").clicked() {
+                                if crate::ui_kit::menu::button(ui, orbe_ui_text::tr_label("Edit Feature"), "edit").clicked() {
                                     action_to_edit = Some(fid);
                                     ui.close();
                                 }
                                 if is_adjacent && sel_count >= 2 {
-                                    let label = solidcraft_ui_text::format("ui.timeline_2d_group_selection", &[("count", &sel_count.to_string())]);
+                                    let label = orbe_ui_text::format("ui.timeline_2d_group_selection", &[("count", &sel_count.to_string())]);
                                     if crate::ui_kit::menu::button(ui, &label, "folder").clicked() {
                                         let ordered_selected: Vec<u64> =
                                             dep_graph.features.iter().copied().filter(|id| state.selected_features.contains(id)).collect();
@@ -652,14 +652,14 @@ pub fn paint_timeline_2d(app: &mut SolveApp, ui: &mut Ui, floating: bool) {
                                 // 2D Timeline only: Rename is hidden when the right-clicked chip is part of a
                                 // multi-selection, because this menu then acts on the whole selection. The 1D
                                 // timeline (crates/ui-egui/src/timeline.rs) keeps its own Rename rule.
-                                if sel_count <= 1 && crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr_label("Rename"), "rename").clicked() {
+                                if sel_count <= 1 && crate::ui_kit::menu::button(ui, orbe_ui_text::tr_label("Rename"), "rename").clicked() {
                                     let f_name = app.session.doc.feature(fid).map(|f| f.name.clone()).unwrap_or_default();
                                     app.dialog = Some(crate::dialogs::Dialog::rename(fid, &f_name));
                                     ui.close();
                                 }
                                 let suppress_key = if is_suppressed { "timeline.unsuppress_features" } else { "timeline.suppress_features" };
                                 let suppress_icon = if is_suppressed { "eye" } else { "suppress" };
-                                if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr(suppress_key), suppress_icon).clicked() {
+                                if crate::ui_kit::menu::button(ui, orbe_ui_text::tr(suppress_key), suppress_icon).clicked() {
                                     let base_targets = if state.selected_features.contains(&fid) {
                                         state.selected_features.iter().copied().collect::<Vec<_>>()
                                     } else {
@@ -689,14 +689,14 @@ pub fn paint_timeline_2d(app: &mut SolveApp, ui: &mut Ui, floating: bool) {
                                     );
                                     ui.close();
                                 }
-                                if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr_label("Roll History Marker Here"), "rollback").clicked() {
+                                if crate::ui_kit::menu::button(ui, orbe_ui_text::tr_label("Roll History Marker Here"), "rollback").clicked() {
                                     let _ = app.run_heavy("timeline.roll_to", serde_json::json!({ "feature": fid }));
                                     ui.close();
                                 }
                                 ui.separator();
                                 let delete_label = match targets.len() {
-                                    1 => solidcraft_ui_text::tr_label("Delete").to_string(),
-                                    n => solidcraft_ui_text::format("timeline.delete_many", &[("count", &n.to_string())]),
+                                    1 => orbe_ui_text::tr_label("Delete").to_string(),
+                                    n => orbe_ui_text::format("timeline.delete_many", &[("count", &n.to_string())]),
                                 };
                                 if crate::ui_kit::menu::button(ui, &delete_label, "delete").clicked() {
                                     crate::timeline::delete_features(app, targets);
@@ -812,19 +812,19 @@ pub fn paint_timeline_2d(app: &mut SolveApp, ui: &mut Ui, floating: bool) {
             let gid = *group_id;
             let g_name = grp_name.clone();
             Menu::context(&resp, |ui| {
-                if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr("ui.timeline_2d_open_group"), "folder").clicked() {
+                if crate::ui_kit::menu::button(ui, orbe_ui_text::tr("ui.timeline_2d_open_group"), "folder").clicked() {
                     state.set_group_folded(gid, false);
                     ui.close();
                 }
-                if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr("ui.timeline_2d_rename_group"), "rename").clicked() {
+                if crate::ui_kit::menu::button(ui, orbe_ui_text::tr("ui.timeline_2d_rename_group"), "rename").clicked() {
                     app.dialog = Some(crate::dialogs::Dialog::rename_group(gid, &g_name));
                     ui.close();
                 }
-                if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr("ui.timeline_2d_delete_group_expand"), "folder").clicked() {
+                if crate::ui_kit::menu::button(ui, orbe_ui_text::tr("ui.timeline_2d_delete_group_expand"), "folder").clicked() {
                     let _ = app.run_heavy("timeline.ungroup", serde_json::json!({ "group": gid }));
                     ui.close();
                 }
-                if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr("ui.timeline_2d_delete_group_all"), "delete").clicked() {
+                if crate::ui_kit::menu::button(ui, orbe_ui_text::tr("ui.timeline_2d_delete_group_all"), "delete").clicked() {
                     let contents = crate::timeline_left::folder_features(app, &[gid]);
                     crate::timeline::delete_folders(app, vec![gid], contents);
                     ui.close();
@@ -1166,7 +1166,7 @@ pub fn paint_timeline_2d(app: &mut SolveApp, ui: &mut Ui, floating: bool) {
 /// 3D view and agents see it. `keep_other` keeps selected faces, edges and the like, as a Ctrl
 /// click in the 1D timeline does; otherwise the features replace the whole selection.
 fn push_feature_selection(app: &mut SolveApp, features: &BTreeSet<u64>, keep_other: bool) {
-    use solidcraft_engine::Sel;
+    use orbe_engine::Sel;
     let mut items: Vec<Sel> =
         if keep_other { app.session.selection.iter().filter(|s| !matches!(s, Sel::Feature { .. })).cloned().collect() } else { Vec::new() };
     items.extend(features.iter().map(|&id| Sel::Feature { id }));
@@ -1220,7 +1220,7 @@ fn paint_two_tier_header(
     marker_visual_col: usize,
     marker_slot: usize,
     total_features: usize,
-    accent: solidcraft_theme::TabAccent,
+    accent: orbe_theme::TabAccent,
     t: &Tokens,
     state: &mut Timeline2DState,
 ) {
@@ -1402,19 +1402,19 @@ fn paint_two_tier_header(
                 let gid = grp_id;
                 let g_name = grp_name.clone();
                 Menu::context(&resp, |ui| {
-                    if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr("ui.timeline_2d_close_group"), "folder").clicked() {
+                    if crate::ui_kit::menu::button(ui, orbe_ui_text::tr("ui.timeline_2d_close_group"), "folder").clicked() {
                         state.set_group_folded(gid, true);
                         ui.close();
                     }
-                    if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr("ui.timeline_2d_rename_group"), "rename").clicked() {
+                    if crate::ui_kit::menu::button(ui, orbe_ui_text::tr("ui.timeline_2d_rename_group"), "rename").clicked() {
                         app.dialog = Some(crate::dialogs::Dialog::rename_group(gid, &g_name));
                         ui.close();
                     }
-                    if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr("ui.timeline_2d_delete_group_expand"), "folder").clicked() {
+                    if crate::ui_kit::menu::button(ui, orbe_ui_text::tr("ui.timeline_2d_delete_group_expand"), "folder").clicked() {
                         let _ = app.run_heavy("timeline.ungroup", serde_json::json!({ "group": gid }));
                         ui.close();
                     }
-                    if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr("ui.timeline_2d_delete_group_all"), "delete").clicked() {
+                    if crate::ui_kit::menu::button(ui, orbe_ui_text::tr("ui.timeline_2d_delete_group_all"), "delete").clicked() {
                         let contents = crate::timeline_left::folder_features(app, &[gid]);
                         crate::timeline::delete_folders(app, vec![gid], contents);
                         ui.close();
@@ -1554,7 +1554,7 @@ fn paint_pinned_left(
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
 
-        let eye_tip = solidcraft_ui_text::tr(if is_visible { "ui.hide" } else { "ui.show" });
+        let eye_tip = orbe_ui_text::tr(if is_visible { "ui.hide" } else { "ui.show" });
         let _eye_resp = eye_resp.on_hover_text(eye_tip);
 
         let tip = if is_active {
@@ -1570,13 +1570,13 @@ fn paint_pinned_left(
         let menu_pos = resp.interact_pointer_pos().unwrap_or(row_rect.left_bottom());
         let can_toggle_vis = (cid != 0 && !first_path.is_empty()) || !bodies.is_empty();
         Menu::context(&resp, |ui| {
-            if crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr_label("Rename Component"), "rename").clicked() {
+            if crate::ui_kit::menu::button(ui, orbe_ui_text::tr_label("Rename Component"), "rename").clicked() {
                 crate::context_menu::start_rename(app, crate::context_menu::RenameWhat::Component(cid), menu_pos);
                 ui.close();
             }
             let vis_icon = if is_visible { "eye" } else { "suppress" };
             if ui
-                .add_enabled_ui(can_toggle_vis, |ui| crate::ui_kit::menu::button(ui, solidcraft_ui_text::tr_label("Show/Hide"), vis_icon))
+                .add_enabled_ui(can_toggle_vis, |ui| crate::ui_kit::menu::button(ui, orbe_ui_text::tr_label("Show/Hide"), vis_icon))
                 .inner
                 .clicked()
             {
@@ -1656,7 +1656,7 @@ fn paint_action_chip(
     is_suppressed: bool,
     prereq_color: egui::Color32,
     dependent_color: egui::Color32,
-    accent: solidcraft_theme::TabAccent,
+    accent: orbe_theme::TabAccent,
     t: &Tokens,
 ) {
     let stroke_color = if is_selected {
@@ -2191,7 +2191,7 @@ fn cell_is_occupied(
     visual_columns: &[VisualColumn],
     feature_components_map: &BTreeMap<u64, Vec<u64>>,
     component_ids: &[u64],
-    doc: &solidcraft_engine::doc::Document,
+    doc: &orbe_engine::doc::Document,
 ) -> bool {
     let Some(col) = visual_columns.get(col_idx) else {
         return false;

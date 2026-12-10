@@ -1,10 +1,10 @@
 //! Sketch commands: create/edit/finish sketches, draw curves, constraints and dimensions.
 
 use serde_json::{Value, json};
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_doc::{FeatureKind, PlaneRef, expr::Kind};
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{Analysis, Budget, ConstraintKind, CurveKind, Hold, PointExprs, Sketch, SolveReport, TwoCircles, solve, solve_with};
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_doc::{FeatureKind, PlaneRef, expr::Kind};
+use orbe_geom::prelude::*;
+use orbe_sketch::{Analysis, Budget, ConstraintKind, CurveKind, Hold, PointExprs, Sketch, SolveReport, TwoCircles, solve, solve_with};
 
 use super::{CommandSpec, in_sketch};
 use crate::params::{bad, bool_, expr, num, req_expr, req_vec2, str_, string_list, vec2, vec3};
@@ -472,7 +472,7 @@ pub(super) fn edit<T>(
     p: &Value,
     cmd: &str,
     strict: bool,
-    f: impl FnOnce(&mut Sketch, &mut solidcraft_doc::Document) -> Result<T>,
+    f: impl FnOnce(&mut Sketch, &mut orbe_doc::Document) -> Result<T>,
 ) -> Result<(T, Value)> {
     let (out, info) = edit_solve(s, p, cmd, strict, f)?;
     Ok((out, info.and_then(|info| serde_json::to_value(info).ok()).unwrap_or(Value::Null)))
@@ -484,7 +484,7 @@ pub(super) fn edit_solve<T>(
     p: &Value,
     cmd: &str,
     strict: bool,
-    f: impl FnOnce(&mut Sketch, &mut solidcraft_doc::Document) -> Result<T>,
+    f: impl FnOnce(&mut Sketch, &mut orbe_doc::Document) -> Result<T>,
 ) -> Result<(T, Option<SketchSolve>)> {
     if s.sheet_sketching() {
         return sketch_store::edit_sheet(s, p, cmd, f);
@@ -542,7 +542,7 @@ pub(super) fn edit_solved<T>(
     id: u64,
     strict: bool,
     analysis: Analysis,
-    f: impl FnOnce(&mut Sketch, &mut solidcraft_doc::Document) -> Result<(T, Left)>,
+    f: impl FnOnce(&mut Sketch, &mut orbe_doc::Document) -> Result<(T, Left)>,
 ) -> Result<(T, Option<SolveReport>)> {
     let mut doc = (*s.doc).clone();
     let mut sk = sketch_store::read(&doc, id)?.clone();
@@ -721,7 +721,7 @@ pub(super) struct Strict {
 /// `flung` judge planar geometry: a line or arc from longer (or wider) than 1e-3 to shorter
 /// than 1e-5, or a point thrown further than [`FLUNG`] times the 3D curves' size.
 pub(super) fn wire_collapse(before: &Sketch, after: &Sketch) -> Option<String> {
-    let size = |w: &solidcraft_sketch::Wire| match (w.arc, w.fit.as_slice()) {
+    let size = |w: &orbe_sketch::Wire| match (w.arc, w.fit.as_slice()) {
         (Some(a), _) => Some(a.radius),
         (None, [p, q]) => Some(p.dist(*q)),
         _ => None,
@@ -744,8 +744,8 @@ pub(super) fn wire_collapse(before: &Sketch, after: &Sketch) -> Option<String> {
     }
     let (lo, hi) = old.values().flat_map(|w| w.fit.iter().copied()).fold(
         (
-            solidcore_record::Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY),
-            solidcore_record::Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY),
+            orbecore_record::Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY),
+            orbecore_record::Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY),
         ),
         |(lo, hi), p| (lo.min(p), hi.max(p)),
     );
@@ -826,7 +826,7 @@ pub(super) fn counted_solve(
 /// Inside an `edit` closure: solve the sketch for the document's parameter values from its
 /// stored solved state, as the edit's own solve does, for commands that work on the current
 /// geometry.
-pub(super) fn solve_current(sk: &mut Sketch, doc: &solidcraft_doc::Document) -> Result<SolveReport> {
+pub(super) fn solve_current(sk: &mut Sketch, doc: &orbe_doc::Document) -> Result<SolveReport> {
     let stored = sk.driving_values();
     let (values, _) = doc.param_values();
     Ok(doc.solve_sketch_with_analysis(&values, sk, &stored, None, Analysis::Freedom)?)
@@ -838,7 +838,7 @@ pub(super) fn solve_current(sk: &mut Sketch, doc: &solidcraft_doc::Document) -> 
 pub(super) mod solve_counts {
     use std::cell::Cell;
 
-    use solidcraft_sketch::Analysis;
+    use orbe_sketch::Analysis;
 
     thread_local! {
         static COUNTS: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
@@ -901,7 +901,7 @@ pub(super) fn draw(
     s: &mut Session,
     p: &Value,
     cmd: &str,
-    f: impl FnOnce(&mut Sketch, &mut solidcraft_doc::Document) -> Result<(Vec<String>, Vec<String>)>,
+    f: impl FnOnce(&mut Sketch, &mut orbe_doc::Document) -> Result<(Vec<String>, Vec<String>)>,
 ) -> Result<((Vec<String>, Vec<String>), Value)> {
     edit(s, p, cmd, false, |sk, doc| {
         let first = sk.points.len();
@@ -933,7 +933,7 @@ impl PArg {
     }
 }
 
-pub(super) fn parg_in(sk: &mut Sketch, doc: &solidcraft_doc::Document, v: &Value, cmd: &str, paper: bool) -> Result<PArg> {
+pub(super) fn parg_in(sk: &mut Sketch, doc: &orbe_doc::Document, v: &Value, cmd: &str, paper: bool) -> Result<PArg> {
     if let Some(p) = vec2(v) {
         return Ok(PArg::At(p));
     }
@@ -959,11 +959,11 @@ pub(super) fn parg_in(sk: &mut Sketch, doc: &solidcraft_doc::Document, v: &Value
 }
 
 /// Model-only point parser retained for commands that do not admit sheet sketches.
-pub(super) fn req_parg(sk: &mut Sketch, doc: &solidcraft_doc::Document, p: &Value, k: &str, cmd: &str) -> Result<PArg> {
+pub(super) fn req_parg(sk: &mut Sketch, doc: &orbe_doc::Document, p: &Value, k: &str, cmd: &str) -> Result<PArg> {
     req_parg_in(sk, doc, p, k, cmd, false)
 }
 
-pub(super) fn req_parg_in(sk: &mut Sketch, doc: &solidcraft_doc::Document, p: &Value, k: &str, cmd: &str, paper: bool) -> Result<PArg> {
+pub(super) fn req_parg_in(sk: &mut Sketch, doc: &orbe_doc::Document, p: &Value, k: &str, cmd: &str, paper: bool) -> Result<PArg> {
     parg_in(sk, doc, p.get(k).ok_or_else(|| bad(cmd, format!("missing `{k}`")))?, cmd, paper)
 }
 
@@ -1008,7 +1008,7 @@ pub(crate) fn point_arg_form(v: &Value, snaps: bool) -> std::result::Result<(), 
 /// A point given as `[x, y]` with a coordinate typed as text: where it is now and, when a
 /// coordinate names a parameter or another point, the expressions that place it (none: a
 /// plain point).
-fn expr_point_in(doc: &solidcraft_doc::Document, sk: &Sketch, v: &Value, cmd: &str, paper: bool) -> Result<Option<(Vec2, Option<PointExprs>)>> {
+fn expr_point_in(doc: &orbe_doc::Document, sk: &Sketch, v: &Value, cmd: &str, paper: bool) -> Result<Option<(Vec2, Option<PointExprs>)>> {
     let Some([x, y]) = v.as_array().map(Vec::as_slice) else { return Ok(None) };
     if !x.is_string() && !y.is_string() {
         return Ok(None);
@@ -1023,7 +1023,7 @@ fn expr_point_in(doc: &solidcraft_doc::Document, sk: &Sketch, v: &Value, cmd: &s
 /// parameters and the sketch's other points (`p1.x`). The expression is kept when it names
 /// a parameter or a point, so that the point follows them.
 fn point_number_in(
-    doc: &solidcraft_doc::Document,
+    doc: &orbe_doc::Document,
     sk: &Sketch,
     v: &Value,
     cmd: &str,
@@ -1043,7 +1043,7 @@ fn point_number_in(
                     let x = crate::params::finite(x).ok_or_else(|| bad(cmd, must))?;
                     // The expression is kept when it names a parameter or a point, so the point
                     // follows them.
-                    let follows = !solidcraft_doc::expr::references(&e).is_empty() || !solidcraft_doc::expr::point_members(&e).is_empty();
+                    let follows = !orbe_doc::expr::references(&e).is_empty() || !orbe_doc::expr::point_members(&e).is_empty();
                     Ok((x, follows.then_some(e)))
                 }
                 // Say what is wrong with it (an unknown parameter, a length where an angle goes).
@@ -1127,7 +1127,7 @@ pub(crate) fn created(before: Option<&Sketch>, after: &Sketch) -> Value {
     let points: Vec<&str> = after.points.iter().map(|x| x.id.as_str()).filter(new).collect();
     let curves: Vec<&str> = after.curves.iter().map(|x| x.id.as_str()).filter(new).collect();
     let (dims, cons): (Vec<_>, Vec<_>) = after.constraints.iter().filter(|c| new(&c.id.as_str())).partition(|c| c.kind.is_dimension());
-    let ids = |v: Vec<&solidcraft_sketch::Constraint>| v.into_iter().map(|c| c.id.clone()).collect::<Vec<_>>();
+    let ids = |v: Vec<&orbe_sketch::Constraint>| v.into_iter().map(|c| c.id.clone()).collect::<Vec<_>>();
     let wires: Vec<String> = after.wires.iter().map(|x| x.id.as_str()).filter(new).map(str::to_string).collect();
     let owned = |v: Vec<&str>| v.into_iter().map(str::to_string).collect::<Vec<_>>();
     // 3D constraints (#10608) are constraints too.
@@ -1153,7 +1153,7 @@ pub(super) fn result(sk_out: (Vec<String>, Vec<String>), info: Value) -> Value {
 // ---------------------------------------------------------------------------------------------
 // Sketch lifecycle
 
-pub(crate) fn author_path_for_rebind(s: &Session, feature: &solidcraft_doc::Feature, p: &Value, cmd: &str) -> Result<Vec<u64>> {
+pub(crate) fn author_path_for_rebind(s: &Session, feature: &orbe_doc::Feature, p: &Value, cmd: &str) -> Result<Vec<u64>> {
     let mut saved = None;
     if let FeatureKind::Sketch { plane, .. } = &feature.kind {
         let mut plane = plane;
@@ -1194,7 +1194,7 @@ pub(crate) fn author_path_for_rebind(s: &Session, feature: &solidcraft_doc::Feat
     if feature.component != 0 && path.is_empty() {
         return Err(bad(cmd, "a component sketch needs an explicit complete author_path"));
     }
-    solidcraft_doc::EmbossFace::component_frame(&s.placed_document(), feature.component, &path)?;
+    orbe_doc::EmbossFace::component_frame(&s.placed_document(), feature.component, &path)?;
     Ok(path)
 }
 
@@ -1234,7 +1234,7 @@ fn expressed_plane(s: &Session, v: &Value, cmd: &str) -> Result<PlaneRef> {
     let mut numbers = v.clone();
     numbers["origin"] = json!(at);
     let plane = custom_plane_form(&numbers).map_err(|why| bad(cmd, why))?;
-    if origin.iter().all(|e| solidcraft_doc::expr::is_literal(e)) {
+    if origin.iter().all(|e| orbe_doc::expr::is_literal(e)) {
         return Ok(PlaneRef::Custom { plane });
     }
     Ok(PlaneRef::Placed { origin, x_dir: plane.x, y_dir: plane.y })
@@ -1305,15 +1305,15 @@ pub(super) fn plane_frame(p: &Value, cmd: &str) -> Result<Option<&'static str>> 
 /// The note a reply carries when a world plane went into a moved or turned component
 /// (`placement`: that component's) for an explicit plane read in `frame`, where it differs from
 /// the component's own.
-pub(super) fn frame_note(frame: Option<&str>, placement: &solidcraft_doc::Mat) -> Option<&'static str> {
-    (frame == Some("world") && !solidcraft_doc::is_identity(placement)).then_some(
+pub(super) fn frame_note(frame: Option<&str>, placement: &orbe_doc::Mat) -> Option<&'static str> {
+    (frame == Some("world") && !orbe_doc::is_identity(placement)).then_some(
         "the plane was read in world coordinates and the component is moved or turned, so it is stored at that world place in the component; frame: \"component\" reads it in the component's own coordinates",
     )
 }
 
 /// The reply's `frame` for an explicit plane, with a note when a world plane went into a moved
 /// or turned component (`placement`: that component's), where it differs from the component's own.
-fn frame_reply(out: &mut CreateResult, frame: Option<&str>, placement: &solidcraft_doc::Mat) {
+fn frame_reply(out: &mut CreateResult, frame: Option<&str>, placement: &orbe_doc::Mat) {
     let Some(frame) = frame else { return };
     out.frame = Frame::named(frame);
     out.note = frame_note(Some(frame), placement).map(str::to_string);
@@ -1422,7 +1422,7 @@ pub(super) fn sketch_on_plane(s: &mut Session, p: &Value, mut plane: PlaneRef, i
     if face::is_face(p) {
         face::capture_positions(s, &plane)?;
     }
-    solidcraft_doc::capture_sketch_plane_placement(&s.design_document(), &mut plane, s.active_component, &s.active_component_frame())?;
+    orbe_doc::capture_sketch_plane_placement(&s.design_document(), &mut plane, s.active_component, &s.active_component_frame())?;
     // Validate the plane resolves.
     let (vals, _) = s.doc.param_values();
     s.doc.resolve_plane_in(&vals, &plane, 0, s.active_component, Some(&s.model.state()))?;
@@ -1510,7 +1510,7 @@ fn edit_sketch(s: &mut Session, p: &Value) -> Result<Value> {
         _ => None,
     };
     if let Some(path) = authored_path {
-        solidcraft_doc::EmbossFace::component_frame(&s.placed_document(), component, &path)
+        orbe_doc::EmbossFace::component_frame(&s.placed_document(), component, &path)
             .map_err(|error| bad("sketch.edit", format!("{error}; explicitly rebind the author placement before editing")))?;
         s.active_component = component;
         s.active_occurrence_path = (!path.is_empty()).then_some(path);
@@ -1601,7 +1601,7 @@ fn cancel_sketch(s: &mut Session, p: &Value) -> Result<Value> {
         // payloads. Check the retained suffix too: drawing membership can change
         // and later return to its entry state. A drawing step undone out of this
         // suffix can stay in redo: the normal model commit preserves foreign redo.
-        let same_drawings = |doc: &solidcraft_doc::Document| {
+        let same_drawings = |doc: &orbe_doc::Document| {
             doc.drawings.len() == entry.doc.drawings.len() && doc.drawings.iter().zip(&entry.doc.drawings).all(|(a, b)| std::sync::Arc::ptr_eq(a, b))
         };
         same_before
@@ -1775,7 +1775,7 @@ fn finish_edit_history(s: &mut Session, entry: &SketchEntry, marker: Option<usiz
 /// them would split every name it lands in, so it is refused here (#5858).
 fn named_id(cmd: &str, id: Option<&str>) -> Result<Option<String>> {
     match id {
-        Some(i) if !solidcraft_doc::persistent_name::text_fits_name(i) => {
+        Some(i) if !orbe_doc::persistent_name::text_fits_name(i) => {
             Err(bad(cmd, format!("the id `{i}` cannot be written into a name whole; give an id without `|`, `,`, `~`, `#`, `]`, `(` or `)`")))
         }
         Some(i) => Ok(Some(i.to_string())),
@@ -2014,7 +2014,7 @@ fn rect_result(sk_out: (Vec<String>, Vec<String>), (sides, corners): (RectSides,
 /// A rectangle corner (or an ellipse's centre and major end): `[x, y]` of numbers, or with a
 /// coordinate typed as an expression (as a `sketch.line` point is): where it is now and the
 /// expressions that place it.
-pub(super) fn corner_arg(doc: &solidcraft_doc::Document, sk: &Sketch, p: &Value, k: &str, cmd: &str, paper: bool) -> Result<(Vec2, PointExprs)> {
+pub(super) fn corner_arg(doc: &orbe_doc::Document, sk: &Sketch, p: &Value, k: &str, cmd: &str, paper: bool) -> Result<(Vec2, PointExprs)> {
     let v = p.get(k).ok_or_else(|| bad(cmd, format!("`{k}` must be a point [x, y]")))?;
     match expr_point_in(doc, sk, v, cmd, paper)? {
         Some((at, exprs)) => Ok((at, exprs.unwrap_or_default())),
@@ -2333,7 +2333,7 @@ fn edge_direction(sk: &Sketch, p: &Value, cmd: &str) -> Result<Vec2> {
         }
     };
     let c = sk.curve_index(line).ok_or_else(|| bad(cmd, format!("unknown sketch curve `{line}`")))?;
-    let Some(solidcraft_sketch::Shape::Line { a, b }) = sk.shape(c) else { return Err(bad(cmd, format!("`{line}` is not a line"))) };
+    let Some(orbe_sketch::Shape::Line { a, b }) = sk.shape(c) else { return Err(bad(cmd, format!("`{line}` is not a line"))) };
     (b - a).normalized().ok_or_else(|| bad(cmd, format!("`{line}` has no length")))
 }
 
@@ -2478,7 +2478,7 @@ fn circle_size(s: &Session, p: &Value, cmd: &str) -> Result<(f64, Option<(String
 pub(super) fn length_expr(s: &Session, p: &Value, key: &str, cmd: &str) -> Result<(f64, Option<String>)> {
     let e = s.doc.with_design_unit(req_expr(cmd, p, key)?.as_str(), Kind::Length);
     let v = s.doc.eval(&e, Kind::Length).map_err(|e| bad(cmd, format!("{key}: {e}")))?;
-    let driven = !solidcraft_doc::expr::references(&e).is_empty();
+    let driven = !orbe_doc::expr::references(&e).is_empty();
     Ok((v, driven.then_some(e)))
 }
 
@@ -2492,7 +2492,7 @@ pub(super) fn slot_width(s: &Session, p: &Value, cmd: &str) -> Result<(f64, Opti
         Some(Value::String(_)) => {
             let e = s.doc.with_design_unit(req_expr(cmd, p, "width")?.as_str(), Kind::Length);
             let w = s.doc.eval(&e, Kind::Length).map_err(|e| bad(cmd, format!("width: {e}")))?;
-            let driven = !solidcraft_doc::expr::references(&e).is_empty();
+            let driven = !orbe_doc::expr::references(&e).is_empty();
             (w, driven.then_some(e))
         }
         // A value that is there but is no number is not a missing one.
@@ -2506,13 +2506,13 @@ pub(super) fn slot_width(s: &Session, p: &Value, cmd: &str) -> Result<(f64, Opti
 /// expression naming parameters) gets: the slot follows the parameters (#15857).
 pub(super) fn slot_width_dimension(
     sk: &mut Sketch,
-    doc: &mut solidcraft_doc::Document,
+    doc: &mut orbe_doc::Document,
     cap: usize,
     w: f64,
     driven: Option<&str>,
 ) -> Result<Option<String>> {
     let Some(e) = driven else { return Ok(None) };
-    let unit = solidcraft_doc::expr::length_unit_or_mm(&doc.units).to_string();
+    let unit = orbe_doc::expr::length_unit_or_mm(&doc.units).to_string();
     let pname = doc.new_model_param(e, &unit);
     Ok(Some(sk.add_constraint(ConstraintKind::Diameter { c: cap, value: w }, Some(pname))?))
 }
@@ -2524,7 +2524,7 @@ pub(super) fn slot_width_dimension(
 #[allow(clippy::too_many_arguments)]
 fn size_dimension(
     sk: &mut Sketch,
-    doc: &mut solidcraft_doc::Document,
+    doc: &mut orbe_doc::Document,
     paper: bool,
     cmd: &str,
     e: &str,
@@ -2535,14 +2535,14 @@ fn size_dimension(
     let value = if diameter { 2.0 * r } else { r };
     let mk = |v: f64| if diameter { ConstraintKind::Diameter { c, value: v } } else { ConstraintKind::Radius { c, value: v } };
     if !paper {
-        let unit = solidcraft_doc::expr::length_unit_or_mm(&doc.units).to_string();
+        let unit = orbe_doc::expr::length_unit_or_mm(&doc.units).to_string();
         let pname = doc.new_model_param(e, &unit);
         return Ok(sk.add_constraint(mk(value), Some(pname))?);
     }
     if e.len() > 4096 || e.trim().is_empty() || e.chars().any(char::is_control) {
         return Err(bad(cmd, "sheet dimension expression must be nonempty, at most 4096 bytes and contain no controls"));
     }
-    if solidcraft_doc::expr::definition(e).is_some() {
+    if orbe_doc::expr::definition(e).is_some() {
         return Err(bad(cmd, "a sheet dimension cannot define source parameters; use a paper expression or a read-only source parameter"));
     }
     let wanted = doc.eval(e, Kind::Length).map_err(|err| bad(cmd, format!("value: {err}")))?;
@@ -3019,7 +3019,7 @@ fn constrain(s: &mut Session, p: &Value, cmd: &str, f: impl FnOnce(&mut Sketch) 
         residual = residual_of(sk, &id);
         // A constraint that already holds needs nothing moved (even when both entities are
         // fully determined: it is then redundant, see `redundancy`).
-        let holds = residual.is_some_and(|r| r <= solidcraft_sketch::CONSISTENT);
+        let holds = residual.is_some_and(|r| r <= orbe_sketch::CONSISTENT);
         if let Some((first, second)) = order.filter(|_| !holds) {
             apply_in_order(sk, &rep, &[first], second, cmd, std::slice::from_ref(&id))?;
         }
@@ -3167,7 +3167,7 @@ pub(super) fn apply_in_order(sk: &mut Sketch, rep: &SolveReport, first: &[Ent], 
     const TEMP: &str = "__keep_size";
     for (h, extra) in tries {
         let mut trial = sk.clone();
-        trial.constraints.extend(extra.into_iter().map(|kind| solidcraft_sketch::Constraint {
+        trial.constraints.extend(extra.into_iter().map(|kind| orbe_sketch::Constraint {
             id: TEMP.into(),
             kind,
             param: None,
@@ -3207,7 +3207,7 @@ pub(super) fn apply_in_order(sk: &mut Sketch, rep: &SolveReport, first: &[Ent], 
         .constraints
         .iter()
         .position(|c| new.contains(&c.id))
-        .map(|ci| solidcraft_sketch::determined_by(sk, ci))
+        .map(|ci| orbe_sketch::determined_by(sk, ci))
         .unwrap_or_default()
         .into_iter()
         .filter_map(|k| sk.constraints.get(k))
@@ -3232,7 +3232,7 @@ const CONFLICT_PROBE_MAX: usize = 64;
 /// solution. Empty when the sketch is too large to probe, already solves, or fails whatever
 /// the sketch's own constraints — the new one asks the impossible of the geometry itself.
 fn conflict_probe(sk: &Sketch, new: &[String]) -> Vec<String> {
-    let is_new = |c: &solidcraft_sketch::Constraint| new.contains(&c.id);
+    let is_new = |c: &orbe_sketch::Constraint| new.contains(&c.id);
     let holds = |s: &Sketch| {
         let mut t = s.clone();
         let rep = solve_with(&mut t, &Hold::default(), None, Analysis::StatusOnly, None);
@@ -3289,7 +3289,7 @@ pub(super) fn dof_now(sk: &Sketch) -> usize {
 
 /// A constraint just added that removes no degree of freedom (`before` → the edit's `info`) is
 /// redundant or a conflict. Redundant when it held where the sketch was before it was added
-/// (`residual`, see [`solidcraft_sketch::constraint_residual`]): what it asks for is already
+/// (`residual`, see [`orbe_sketch::constraint_residual`]): what it asks for is already
 /// implied by other constraints, and the solver satisfies it with them. Returns the
 /// constraints that determine it (as "id (Name)"), or `None` when it removes a degree of
 /// freedom. A conflict is refused; the caller's edit is rolled back by returning the error.
@@ -3308,7 +3308,7 @@ pub(super) fn redundancy(
     if a < b {
         return Ok(None);
     }
-    if !residual.is_some_and(|r| r <= solidcraft_sketch::CONSISTENT) {
+    if !residual.is_some_and(|r| r <= orbe_sketch::CONSISTENT) {
         return Err(bad(cmd, "that would over-constrain the sketch (it conflicts with what the other constraints already determine)"));
     }
     Ok(Some(determined_by(s, p, cmd, cid)))
@@ -3319,7 +3319,7 @@ pub(super) fn redundancy(
 fn determined_by(s: &Session, p: &Value, cmd: &str, cid: &str) -> Vec<String> {
     let Ok(sk) = sketch_store::read_for_command(s, p, cmd) else { return Vec::new() };
     let Some(ci) = sk.constraints.iter().position(|c| c.id == cid) else { return Vec::new() };
-    solidcraft_sketch::determined_by(&sk, ci)
+    orbe_sketch::determined_by(&sk, ci)
         .into_iter()
         .filter_map(|k| sk.constraints.get(k))
         .map(|c| format!("{} ({})", c.id, c.kind.name()))
@@ -3341,9 +3341,9 @@ pub(super) fn keep_redundant(p: &Value, cmd: &str, by: &[String]) -> Result<()> 
 }
 
 /// The residual of the constraint `id` where the sketch is now (see
-/// [`solidcraft_sketch::constraint_residual`]).
+/// [`orbe_sketch::constraint_residual`]).
 pub(super) fn residual_of(sk: &Sketch, id: &str) -> Option<f64> {
-    sk.constraints.iter().position(|c| c.id == id).and_then(|ci| solidcraft_sketch::constraint_residual(sk, ci))
+    sk.constraints.iter().position(|c| c.id == id).and_then(|ci| orbe_sketch::constraint_residual(sk, ci))
 }
 
 /// The point already tied to the middle of line `l`, including one created by drawing.
@@ -3466,7 +3466,7 @@ fn point_free(sk: &Sketch, p: usize) -> bool {
 /// constraint can hold). Only the starting places change: the solve that follows still decides.
 fn turn_line(sk: &mut Sketch, a: usize, b: usize, horizontal: bool) {
     let (Some(pa), Some(pb)) = (sk.point(a), sk.point(b)) else { return };
-    let Some((new_a, new_b)) = solidcraft_sketch::turned_to_axis(pa, pb, horizontal, point_free(sk, a), point_free(sk, b)) else { return };
+    let Some((new_a, new_b)) = orbe_sketch::turned_to_axis(pa, pb, horizontal, point_free(sk, a), point_free(sk, b)) else { return };
     for (p, at) in [(a, new_a), (b, new_b)] {
         if let Some(pt) = sk.points.get_mut(p) {
             pt.pos = at;
@@ -3647,7 +3647,7 @@ fn c_tangent(s: &mut Session, p: &Value) -> Result<Value> {
 /// `y` name the axes even before their lines exist, as in [`line_or_axis_ref`].
 fn tangent_end(sk: &Sketch, p: &Value, key: &str) -> Option<usize> {
     let id = p.get(key)?.as_str()?;
-    if sk.curve_index(id).is_some() || solidcraft_sketch::sketch_axis_geom(id).is_some() {
+    if sk.curve_index(id).is_some() || orbe_sketch::sketch_axis_geom(id).is_some() {
         return None;
     }
     sk.resolve_point(id)
@@ -3732,7 +3732,7 @@ fn tangent_at_end(s: &mut Session, p: &Value, cmd: &str) -> Result<Value> {
         // As in `constrain`: what already holds needs nothing moved, and is then redundant when it
         // removes no degree of freedom (see `redundancy`).
         residual = ids.iter().try_fold(0.0_f64, |worst, id| residual_of(sk, id).map(|r| worst.max(r)));
-        if residual.is_some_and(|r| r <= solidcraft_sketch::CONSISTENT) {
+        if residual.is_some_and(|r| r <= orbe_sketch::CONSISTENT) {
             return Ok((tangent, ids));
         }
         // A line's end and a curve, in either order: only that end moves, so the line turns about
@@ -4147,7 +4147,7 @@ fn c_fix(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         // Only projections (not text): say why nothing changes rather than nothing at all.
-        let projection = |link: Option<&str>| link.and_then(|l| sk.link(l)).is_some_and(|l| l.kind != solidcraft_sketch::LinkKind::Text);
+        let projection = |link: Option<&str>| link.and_then(|l| sk.link(l)).is_some_and(|l| l.kind != orbe_sketch::LinkKind::Text);
         let only_projected = pts.iter().all(|q| projection(sk.points.get(*q).and_then(|x| x.link.as_deref())))
             && curves.iter().all(|c| projection(sk.curves.get(*c).and_then(|x| x.link.as_deref())));
         let all_fixed = pts.iter().all(|q| *q == 0 || sk.point_locked(*q)) && curves.iter().all(|c| sk.curve_locked(*c));
@@ -4255,14 +4255,14 @@ fn dimension_result(s: &mut Session, p: &Value) -> Result<DimensionResult> {
     if on_sheet && bool_(p, "scale_sketch").unwrap_or(false) {
         return Err(bad(cmd, "scaling a sheet sketch through a dimension is not supported"));
     }
-    if on_sheet && value.as_ref().is_some_and(|v| solidcraft_doc::expr::definition(v.as_str()).is_some()) {
+    if on_sheet && value.as_ref().is_some_and(|v| orbe_doc::expr::definition(v.as_str()).is_some()) {
         return Err(bad(cmd, "a sheet dimension cannot define source parameters; use a paper expression or a read-only source parameter"));
     }
     if on_sheet && !driven && str_(p, "if_redundant").is_some() {
         return Err(bad(cmd, "sheet sketch driving dimensions do not support automatic reference fallback"));
     }
     // `name = expression` defines the user parameter `name` and dimensions with it (#2916).
-    let (defines, value) = match value.as_ref().and_then(|v| solidcraft_doc::expr::definition(v.as_str())) {
+    let (defines, value) = match value.as_ref().and_then(|v| orbe_doc::expr::definition(v.as_str())) {
         Some((name, rhs)) => {
             if rhs.is_empty() {
                 return Err(bad(cmd, format!("value: `{name} =` needs a value after the `=`")));
@@ -4270,7 +4270,7 @@ fn dimension_result(s: &mut Session, p: &Value) -> Result<DimensionResult> {
             if driven {
                 return Err(bad(cmd, format!("value: a driven dimension has no value, so it cannot define `{name}`")));
             }
-            (Some((name.to_string(), rhs.to_string())), Some(solidcraft_doc::expr::Expr::new(name)))
+            (Some((name.to_string(), rhs.to_string())), Some(orbe_doc::expr::Expr::new(name)))
         }
         None => (None, value),
     };
@@ -4442,7 +4442,7 @@ fn dimension_result(s: &mut Session, p: &Value) -> Result<DimensionResult> {
                     let linked = |c: usize| sk.curves.get(c).is_some_and(|c| c.link.is_some());
                     let axis = |c: usize| {
                         sk.curves.get(c).and_then(|c| c.link.as_deref()).and_then(|l| sk.link(l)).is_some_and(|l| {
-                            matches!(l.source, solidcraft_sketch::LinkSource::Axis { .. } | solidcraft_sketch::LinkSource::SketchAxis { .. })
+                            matches!(l.source, orbe_sketch::LinkSource::Axis { .. } | orbe_sketch::LinkSource::SketchAxis { .. })
                         })
                     };
                     // A centerline comes first, then an axis, whichever was picked first.
@@ -4596,14 +4596,14 @@ fn dimension_result(s: &mut Session, p: &Value) -> Result<DimensionResult> {
         if let Some((name, rhs)) = &defines {
             // The new user parameter reads a bare number as the dimension would (the design's
             // unit for a length, degrees for an angle), and carries that unit.
-            if let Some(problem) = solidcraft_doc::Document::param_name_problem(name) {
+            if let Some(problem) = orbe_doc::Document::param_name_problem(name) {
                 return Err(bad(cmd, format!("value: {problem}")));
             }
             if doc.param(name).is_some() {
                 return Err(bad(cmd, format!("value: there is already a parameter `{name}`: type `{name}` to use it, or change it in Parameters")));
             }
             let rhs = doc.with_design_unit(rhs, kind);
-            let unit = if is_angle { "deg".to_string() } else { solidcraft_doc::expr::length_unit_or_mm(&doc.units).to_string() };
+            let unit = if is_angle { "deg".to_string() } else { orbe_doc::expr::length_unit_or_mm(&doc.units).to_string() };
             doc.add_user_param(name, &rhs, Some(&unit), None).map_err(|e| bad(cmd, format!("value: {e}")))?;
         }
         let e = value.as_ref().map(|e| doc.with_design_unit(e, kind)).unwrap_or(default_expr);
@@ -4628,7 +4628,7 @@ fn dimension_result(s: &mut Session, p: &Value) -> Result<DimensionResult> {
             && w < 0.0
             && sk.flip_for_negative_dimension(&k, -w)
         {
-            let flipped_expr = if solidcraft_doc::expr::references(&e).is_empty() { doc.design_length(-w).1 } else { format!("-({e})") };
+            let flipped_expr = if orbe_doc::expr::references(&e).is_empty() { doc.design_length(-w).1 } else { format!("-({e})") };
             doc.change_param(&pname, &flipped_expr, None, None)?;
             want = Some(-w);
         }
@@ -4643,7 +4643,7 @@ fn dimension_result(s: &mut Session, p: &Value) -> Result<DimensionResult> {
         {
             if let Some(big) = sk.scaled_for_first_dimension(factor, &k, scale_about_origin).filter(|big| {
                 sk.links.is_empty()
-                    || solidcraft_sketch::measure_dimension(big, &k).is_some_and(|v| (v - want).abs() <= solidcraft_sketch::CONSISTENT)
+                    || orbe_sketch::measure_dimension(big, &k).is_some_and(|v| (v - want).abs() <= orbe_sketch::CONSISTENT)
             }) {
                 *sk = big;
                 scaled = Some(factor);
@@ -4675,7 +4675,7 @@ fn dimension_result(s: &mut Session, p: &Value) -> Result<DimensionResult> {
         let owner = s.drawing(cmd)?;
         let sk = &owner.sheet_sketch(entry.sketch).ok_or_else(|| bad(cmd, "the edited sheet sketch no longer exists"))?.sketch;
         let latest = sk.constraints.last().ok_or_else(|| bad(cmd, "the sheet dimension was not stored"))?;
-        let value = solidcraft_sketch::measure_dimension(sk, &latest.kind).ok_or_else(|| bad(cmd, "could not measure the sheet dimension"))?;
+        let value = orbe_sketch::measure_dimension(sk, &latest.kind).ok_or_else(|| bad(cmd, "could not measure the sheet dimension"))?;
         measured(latest.kind.is_angle(), value)
     } else {
         solved_measure(s, p, cmd, &new_id).unwrap_or(current)
@@ -4823,19 +4823,19 @@ fn direction_fixed(sk: &Sketch, l: usize) -> bool {
 fn solved_measure(s: &Session, p: &Value, cmd: &str, id: &str) -> Option<(f64, &'static str)> {
     let sk = sketch_store::read(&s.doc, sketch_store::target(s, p, cmd).ok()?).ok()?;
     let k = &sk.constraints.iter().find(|c| c.id == id)?.kind;
-    Some(measured(k.is_angle(), solidcraft_sketch::measure_dimension(sk, k)?))
+    Some(measured(k.is_angle(), orbe_sketch::measure_dimension(sk, k)?))
 }
 
 /// The type of a dimension between `a` and `b` (two points or a line's ends). `auto` takes it
-/// from where the text is placed ([`solidcraft_sketch::linear_axis`], the rule a drawing's
+/// from where the text is placed ([`orbe_sketch::linear_axis`], the rule a drawing's
 /// Dimension tool shares); with no text it stays the distance between them; other types are
 /// returned unchanged.
 fn auto_orientation(ty: &str, a: Vec2, b: Vec2, text_at: Option<Vec2>) -> &str {
     let Some(t) = text_at.filter(|_| ty == "auto") else { return ty };
-    match solidcraft_sketch::linear_axis(a, b, t) {
-        solidcraft_sketch::LinearAxis::Aligned => ty,
-        solidcraft_sketch::LinearAxis::Horizontal => "horizontal",
-        solidcraft_sketch::LinearAxis::Vertical => "vertical",
+    match orbe_sketch::linear_axis(a, b, t) {
+        orbe_sketch::LinearAxis::Aligned => ty,
+        orbe_sketch::LinearAxis::Horizontal => "horizontal",
+        orbe_sketch::LinearAxis::Vertical => "vertical",
     }
 }
 
@@ -4964,8 +4964,8 @@ fn ellipse_half_axis(
 /// dimension so it follows the geometry.
 fn place_text(sk: &mut Sketch, id: &str, at: Option<Vec2>) {
     let Some(i) = sk.constraints.iter().position(|c| c.id == id) else { return };
-    let text = match (at, sk.constraints.get(i).and_then(|c| solidcraft_sketch::dim_frame(sk, &c.kind))) {
-        (Some(at), Some(f)) => Some(solidcraft_sketch::encode_text(&f, at)),
+    let text = match (at, sk.constraints.get(i).and_then(|c| orbe_sketch::dim_frame(sk, &c.kind))) {
+        (Some(at), Some(f)) => Some(orbe_sketch::encode_text(&f, at)),
         _ => None,
     };
     if let Some(c) = sk.constraints.get_mut(i) {
@@ -5001,7 +5001,7 @@ fn diameter_about(sk: &Sketch, l: usize, ty: &str) -> bool {
 
 fn arc_len(sk: &Sketch, c: usize) -> Option<f64> {
     match sk.segs(c).first()? {
-        solidcore_record::Seg2::Arc { radius, sweep, .. } if matches!(sk.curves.get(c)?.kind, CurveKind::Arc { .. }) => Some(radius * sweep),
+        orbecore_record::Seg2::Arc { radius, sweep, .. } if matches!(sk.curves.get(c)?.kind, CurveKind::Arc { .. }) => Some(radius * sweep),
         _ => None,
     }
 }
@@ -5248,7 +5248,7 @@ fn sketch_delete(s: &mut Session, p: &Value) -> Result<Value> {
                 && topology
                     .roles
                     .iter()
-                    .any(|role| !role.retired && role.kind == solidcraft_sketch::OffsetRoleKind::Arc && !removed.contains(role.output.as_str()))
+                    .any(|role| !role.retired && role.kind == orbe_sketch::OffsetRoleKind::Arc && !removed.contains(role.output.as_str()))
             {
                 return Err(bad(cmd, "break the offset association before deleting only part of its curved boundary"));
             }
@@ -5269,7 +5269,7 @@ fn sketch_delete(s: &mut Session, p: &Value) -> Result<Value> {
         let linked: Vec<(String, usize)> = sk
             .links
             .iter()
-            .filter(|l| !matches!(l.source, solidcraft_sketch::LinkSource::Text { .. }))
+            .filter(|l| !matches!(l.source, orbe_sketch::LinkSource::Text { .. }))
             .map(|l| (l.id.clone(), size(sk, &l.id)))
             .collect();
         sk.remove_curves(&curves);
@@ -5481,7 +5481,7 @@ fn drag_frame(s: &mut Session, p: &Value, live: bool) -> Result<(Value, Option<c
     // moving point that got furthest toward `to` moved (`Dragged::at`).
     let sk = sketch_store::read(&s.doc, id)?;
     let at = d.at(sk, from, to);
-    let rep = rep.or_else(|| last.map(|ss| SolveReport { status: solidcraft_sketch::SolveStatus::Solved, failing: Vec::new(), ..ss.report.clone() }));
+    let rep = rep.or_else(|| last.map(|ss| SolveReport { status: orbe_sketch::SolveStatus::Solved, failing: Vec::new(), ..ss.report.clone() }));
     let out = reply(
         cmd,
         DragResult { sketch: rep.as_ref().map(solve_info), reached: d.reached, at: [at.x, at.y], retry: d.retry, param_warnings: Vec::new() },
@@ -5522,7 +5522,7 @@ fn drag_end(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// The Sketch Palette options of a sketch, by their palette names (true = shown / on).
-fn options_of(v: &solidcraft_sketch::SketchView) -> SketchOptions {
+fn options_of(v: &orbe_sketch::SketchView) -> SketchOptions {
     SketchOptions {
         show_profile: !v.hide_profile,
         show_points: !v.hide_points,
@@ -5602,7 +5602,7 @@ fn solve_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     if s.sheet_sketching() {
         let entry = sketch_store::sheet_target(s, p, cmd)?;
         let solved = s.drawing(cmd)?.solve_sheet_sketch(&s.doc, entry.sketch)?;
-        let profiles = solidcraft_sketch::find_drawn_profiles(&solved.sketch).len();
+        let profiles = orbe_sketch::find_drawn_profiles(&solved.sketch).len();
         return Ok(json!({
             "status": solved.report.status,
             "dof": solved.report.dof,

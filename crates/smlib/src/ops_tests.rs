@@ -449,7 +449,7 @@ fn chamfer_of_a_hollow_whose_notch_touches_the_void_keeps_the_void() {
     let touching = before.chamfer_sides(&rim, 0.01, 0.3, ChamferSecond::Distance(0.15), [0.0, 0.0, 1.0]).unwrap();
     shot(&touching, "chamfer_hollow_notch_touching_void");
     let record = touching.to_native().unwrap();
-    solidcore_ops::record_check::validate(&record).unwrap();
+    orbecore_ops::record_check::validate(&record).unwrap();
     let record_before = before.to_native().unwrap();
     assert_eq!((record.regions.len(), record.shells.len()), (record_before.regions.len(), record_before.shells.len()));
     // The notched body: the hollow less the notch's lens (Ø0.36 about a point on the Ø3 rim)
@@ -495,7 +495,7 @@ fn draft_tilts_a_side_about_its_line_on_the_neutral_plane() {
     let out = c.draft(&side, 0.1, [0.0; 3], up, up, -5.0 * deg).unwrap();
     assert!((out.volume(ACC).unwrap() - (8000.0 + wedge)).abs() < 1e-6);
     // The top isn't parallel to the pull.
-    let across = Error::Refused(solidcore_ops::Error::Unsupported("a drafted plane is not parallel to the pull"));
+    let across = Error::Refused(orbecore_ops::Error::Unsupported("a drafted plane is not parallel to the pull"));
     assert_eq!(c.draft(&[[10.0, 10.0, 20.0]], 0.1, [0.0; 3], up, up, 5.0 * deg).unwrap_err(), across);
     assert_eq!(c.draft(&side, 0.1, [0.0; 3], up, up, 0.0).unwrap_err(), Error::Argument);
     assert_eq!(c.draft(&[], 0.1, [0.0; 3], up, up, 5.0 * deg).unwrap_err(), Error::Argument);
@@ -506,7 +506,7 @@ fn draft_tilts_a_side_about_its_line_on_the_neutral_plane() {
 /// box's six faces and the three rounds (9 faces, 27 edges, 19 vertices), a sheet SMLib's check
 /// passes, and one hole of nine edges, chained end to start, each bounding a different face than
 /// the patch's neighbours across it. The marked corner is the blend corner's Setback
-/// (tangency-labs/solidcore#2988), whose sections and face curves are one edge each; the N x N
+/// (tangency-labs/orbecore#2988), whose sections and face curves are one edge each; the N x N
 /// patch it replaced split each in two (12 edges, 30 and 22).
 #[test]
 fn a_setback_corner_left_open_returns_its_hole() {

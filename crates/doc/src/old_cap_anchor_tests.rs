@@ -1,5 +1,5 @@
 use crate::Document;
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 
 /// Sketch1 (a stadium) and Extrude1, Sketch2 on Extrude1's bottom cap and Extrude2 joined from it,
 /// then Sketch3 on the same cap, as 0.30.1 saved them (#13323): the attachments carry an
@@ -51,8 +51,8 @@ fn a_sketch_on_a_cap_that_a_join_left_uncertified_is_found_by_its_name() {
     let sketch = &state.sketch(5).expect("Sketch3 should be built").plane;
     // The plane the file saved: origin (0, 0, 0), x direction (-1, 0, 0), normal +Y.
     assert!(sketch.origin.len() < 1e-9, "{sketch:?}");
-    assert!((sketch.x - solidcore_record::Vec3::new(-1.0, 0.0, 0.0)).len() < 1e-9, "{sketch:?}");
-    assert!((sketch.normal() - solidcore_record::Vec3::new(0.0, 1.0, 0.0)).len() < 1e-9, "{sketch:?}");
+    assert!((sketch.x - orbecore_record::Vec3::new(-1.0, 0.0, 0.0)).len() < 1e-9, "{sketch:?}");
+    assert!((sketch.normal() - orbecore_record::Vec3::new(0.0, 1.0, 0.0)).len() < 1e-9, "{sketch:?}");
 }
 
 #[test]

@@ -16,7 +16,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::Value;
-use solidcraft_doc::{BodyName, Document, FeatureKind, Model, ModelBody};
+use orbe_doc::{BodyName, Document, FeatureKind, Model, ModelBody};
 
 use super::CommandSpec;
 use crate::params::{bad, str_};
@@ -49,9 +49,9 @@ struct Frozen {
 }
 
 fn freeze(s: &Session, body: &ModelBody) -> Result<Frozen> {
-    let exported = solidcraft_kernel::step_export_with_face_ids(&[&body.body], "SolidCraft base body")?;
+    let exported = orbe_kernel::step_export_with_face_ids(&[&body.body], "OrbeCad base body")?;
     let step: std::sync::Arc<str> = exported.text.into();
-    let imported = solidcraft_kernel::step_import_shared(&step)?;
+    let imported = orbe_kernel::step_import_shared(&step)?;
     let [read] = imported.bodies.as_slice() else {
         return Err(bad(CMD, format!("{} did not read back as one body from its B-rep ({} bodies)", body.name, imported.bodies.len())));
     };
@@ -64,7 +64,7 @@ fn freeze(s: &Session, body: &ModelBody) -> Result<Frozen> {
     let faces = (0..body.body.face_count())
         .map(|k| written.get(k).filter(|entity| **entity != 0).and_then(|entity| read_faces.get(entity)).copied().flatten())
         .collect();
-    Ok(Frozen { step, faces, names: solidcraft_doc::naming::face_names(body), component: s.doc.model_body_component(body) })
+    Ok(Frozen { step, faces, names: orbe_doc::naming::face_names(body), component: s.doc.model_body_component(body) })
 }
 
 /// One way of removing the history: the document, its model and what changed.
@@ -90,7 +90,7 @@ struct Shape {
 }
 
 fn shape(body: &ModelBody) -> Result<Shape> {
-    let m = solidcraft_kernel::measure(&body.body)?;
+    let m = orbe_kernel::measure(&body.body)?;
     Ok(Shape {
         faces: body.body.face_count(),
         edges: body.body.edge_count(),
@@ -280,7 +280,7 @@ fn trial(
     let needs_remove = creator.is_some_and(|c| !gone.contains(&c));
     let taken = |doc: &Document, n: &str| doc.features.iter().any(|f| f.name == n);
     // The name itself while it is free, else the first numbered one that is.
-    let free = |doc: &Document, n: String| if taken(doc, &n) { solidcraft_doc::copy_name(&n, |c| taken(doc, c)) } else { n };
+    let free = |doc: &Document, n: String| if taken(doc, &n) { orbe_doc::copy_name(&n, |c| taken(doc, c)) } else { n };
     let base_name = free(&doc, format!("{name} Base"));
     let base = doc.add_feature(
         FeatureKind::Import { file: name.to_string(), step: frozen.step.clone(), components: Vec::new(), skip: Vec::new(), records: None },
@@ -317,7 +317,7 @@ fn trial(
         .bodies
         .iter()
         .filter(|b| b.name != name && !b.body.is_mesh())
-        .flat_map(|b| solidcraft_doc::naming::face_names(b).iter().cloned().collect::<Vec<_>>())
+        .flat_map(|b| orbe_doc::naming::face_names(b).iter().cloned().collect::<Vec<_>>())
         .collect();
     let mut map: BTreeMap<String, Option<String>> = BTreeMap::new();
     for (k, old) in frozen.names.iter().enumerate() {
@@ -346,10 +346,10 @@ fn trial(
             return None;
         }
         // Only a name the map moves: anything else is left as it was written.
-        if solidcraft_doc::remap_topology(text, &none, &none_bodies) != text {
+        if orbe_doc::remap_topology(text, &none, &none_bodies) != text {
             return None;
         }
-        solidcraft_doc::remap_topology_faces(text, &none, &none_bodies, &map).ok().filter(|new| new != text)
+        orbe_doc::remap_topology_faces(text, &none, &none_bodies, &map).ok().filter(|new| new != text)
     };
     // Features before the base still find the faces the features kept before them made.
     let at = doc.feature_index(base).unwrap_or(usize::MAX);

@@ -1,12 +1,12 @@
 //! Hidden lines of bodies the kernel makes, through the production `prepare`, against closed forms.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::{FRAC_PI_3, PI};
 
-use solidcore_record::brep;
-use solidcore_record::{Seg2, Vec2, Vec3};
-use solidcraft_kernel::hlr::{Line, Options, Placement, Source, View, Visibility, hidden_lines, prepare};
-use solidcraft_kernel::*;
+use orbecore_record::brep;
+use orbecore_record::{Seg2, Vec2, Vec3};
+use orbe_kernel::hlr::{Line, Options, Placement, Source, View, Visibility, hidden_lines, prepare};
+use orbe_kernel::*;
 
 const TOLERANCE: f64 = 1e-3;
 

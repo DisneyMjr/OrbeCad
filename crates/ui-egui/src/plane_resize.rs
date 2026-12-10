@@ -5,10 +5,10 @@ use std::cell::RefCell;
 
 use egui::{CursorIcon, Painter, Pos2, Rect, Stroke, StrokeKind, vec2};
 use serde_json::json;
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_theme::Tokens;
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_engine::Sel;
+use orbe_engine::geom::prelude::*;
+use orbe_theme::Tokens;
 
 use crate::SolveApp;
 use crate::viewport::Proj;
@@ -61,7 +61,7 @@ fn target(app: &SolveApp) -> Option<(u64, String, Plane)> {
     if !app.session.construction_visible(name) {
         return None;
     }
-    solidcraft_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == name)
+    orbe_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == name)
 }
 
 fn handle_at(e: [f64; 4], (sx, sy): Side) -> Vec2 {

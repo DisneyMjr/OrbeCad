@@ -10,8 +10,8 @@
 use super::placing::{parent_path, placement_of};
 use super::*;
 use crate::Sel;
-use solidcraft_doc::PlaneRef;
-use solidcraft_doc::construct::GeoRef;
+use orbe_doc::PlaneRef;
+use orbe_doc::construct::GeoRef;
 
 /// `path` with its leading `from` replaced by `to`, when it starts with `from`.
 fn rebased(path: &[u64], from: &[u64], to: &[u64]) -> Option<Vec<u64>> {
@@ -87,10 +87,10 @@ pub(super) fn reparent(s: &mut Session, p: &Value) -> Result<Value> {
     let (from_path, from_frame) = placement_of(s, &doc, o.parent, moved.split_last().map(|(_, up)| up), "path", cmd)?;
     let (to_path, to_frame) = placement_of(s, &doc, to, to_given.as_deref(), "parent_path", cmd)?;
     let local = doc.occurrences.iter().find(|x| x.id == id).map(|x| x.transform).unwrap_or(o.transform);
-    let world = solidcraft_doc::mat_mul(&from_frame, &local);
-    let inverse = solidcraft_doc::mat_inverse(&to_frame).ok_or_else(|| bad(cmd, "the new parent's frame is not invertible"))?;
-    let transform = solidcraft_doc::mat_mul(&inverse, &world);
-    if !solidcraft_doc::valid_transfer_matrix(&transform) {
+    let world = orbe_doc::mat_mul(&from_frame, &local);
+    let inverse = orbe_doc::mat_inverse(&to_frame).ok_or_else(|| bad(cmd, "the new parent's frame is not invertible"))?;
+    let transform = orbe_doc::mat_mul(&inverse, &world);
+    if !orbe_doc::valid_transfer_matrix(&transform) {
         return Err(bad(cmd, "the move exceeds the supported rigid coordinate range"));
     }
     drop(doc);
@@ -118,8 +118,8 @@ pub(super) fn reparent(s: &mut Session, p: &Value) -> Result<Value> {
             x.adjust_base_for_direct_move(&prev, pending);
         }
         if let Some(base) = x.base_transform {
-            let reframed = solidcraft_doc::mat_mul(&inverse, &solidcraft_doc::mat_mul(&from_frame, &base));
-            x.base_transform = solidcraft_doc::is_placement(&reframed).then_some(reframed);
+            let reframed = orbe_doc::mat_mul(&inverse, &orbe_doc::mat_mul(&from_frame, &base));
+            x.base_transform = orbe_doc::is_placement(&reframed).then_some(reframed);
         }
         x.parent = to;
         x.transform = transform;
@@ -143,7 +143,7 @@ pub(super) fn reparent(s: &mut Session, p: &Value) -> Result<Value> {
     // Reparenting can change the common ancestor of a feature and its cross-component profile
     // sketch; rebase stored `profile_frame` matrices so bodies keep their world position.
     let new_placed = scratch.placed_document();
-    let rebased_frames: Vec<(u64, solidcraft_doc::Mat)> = scratch
+    let rebased_frames: Vec<(u64, orbe_doc::Mat)> = scratch
         .doc
         .features
         .iter()
@@ -158,9 +158,9 @@ pub(super) fn reparent(s: &mut Session, p: &Value) -> Result<Value> {
             }
             let old_owner_in_lca = old_placed.component_transform_in(owner, old_lca);
             let new_owner_in_lca = new_placed.component_transform_in(owner, new_lca);
-            let inv_old_o = solidcraft_doc::mat_inverse(&old_owner_in_lca)?;
-            let updated = solidcraft_doc::mat_mul(&new_owner_in_lca, &solidcraft_doc::mat_mul(&inv_old_o, &m));
-            solidcraft_doc::is_placement(&updated).then_some((f.id, updated))
+            let inv_old_o = orbe_doc::mat_inverse(&old_owner_in_lca)?;
+            let updated = orbe_doc::mat_mul(&new_owner_in_lca, &orbe_doc::mat_mul(&inv_old_o, &m));
+            orbe_doc::is_placement(&updated).then_some((f.id, updated))
         })
         .collect();
     for (fid, frame) in rebased_frames {
@@ -202,7 +202,7 @@ pub(super) fn reparent(s: &mut Session, p: &Value) -> Result<Value> {
     // built on it (an offset of it, a plane through one of its points).
     for joint in &mut scratch.doc_mut().assembly.joints {
         for side in [&mut joint.a, &mut joint.b] {
-            use solidcraft_doc::joints::{AxisRef, AxisTarget, Snap};
+            use orbe_doc::joints::{AxisRef, AxisTarget, Snap};
             match &mut side.snap {
                 Snap::Plane { plane, .. } => nested_too_deep |= !plane_paths(plane, &mut rebase, 0),
                 Snap::Axis { axis, .. } => match axis.as_mut() {

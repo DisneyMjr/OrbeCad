@@ -1,5 +1,5 @@
 //! A design's history as a command script (#886): `timeline.export_script` writes the steps
-//! that rebuild the design (`solidcraft-cli eval` / `run` replay them), and `timeline.add`
+//! that rebuild the design (`orbe-cli eval` / `run` replay them), and `timeline.add`
 //! appends one recorded feature, as the design file holds it, so every feature kind replays
 //! exactly: same ids, names, parameter names and stored edge and face names. Trimming the
 //! script after a step gives the design as it was at that step.
@@ -7,8 +7,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
-use solidcraft_doc::config::Column;
-use solidcraft_doc::{Document, Feature, FeatureKind, Param, expr};
+use orbe_doc::config::Column;
+use orbe_doc::{Document, Feature, FeatureKind, Param, expr};
 
 use super::CommandSpec;
 use crate::params::{bad, str_};
@@ -36,14 +36,14 @@ pub static COMMANDS: &[CommandSpec] = &[
         .contract(&EXPORT_SCRIPT_CONTRACT)
         .output(output_schema_for::<ExportScriptResult>)
         .params(
-        "path?: write the script to this file → script: {commands: [...]} that rebuilds the design (solidcraft-cli eval/run), \
+        "path?: write the script to this file → script: {commands: [...]} that rebuilds the design (orbe-cli eval/run), \
          steps, path (as given), absolute_path (with path: the file written as an absolute path, left out when it can't be worked out), bytes (with path: the size of the file written), omitted: what the script leaves out (appearances, folders, views, configurations a replay cannot rebuild, print-face assignments); components and assemblies \
          are not supported yet",
     ),
 ];
 
 /// Most model parameters one `timeline.add` step may bring (a sketch's dimensions).
-const MAX_STEP_PARAMS: usize = solidcraft_sketch::MAX_CONSTRAINTS;
+const MAX_STEP_PARAMS: usize = orbe_sketch::MAX_CONSTRAINTS;
 
 fn add(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "timeline.add";
@@ -151,7 +151,7 @@ fn recorded_feature(cmd: &str, raw: &Map<String, Value>) -> Result<Feature> {
         Some(_) => return Err(bad(cmd, "`param_names` must be a list of names")),
     };
     let design = json!({
-        "format": solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT),
+        "format": orbe_doc::format::format_string(orbe_doc::format::FORMAT),
         "name": "",
         "params": [],
         "features": [Value::Object(raw)],
@@ -192,8 +192,8 @@ fn export_script(s: &mut Session, p: &Value) -> Result<Value> {
     let script = Script {
         about: ScriptAbout {
             design: s.doc.name.clone(),
-            format: solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT),
-            replay: "solidcraft-cli eval script.json (timeline.add steps need a build that reads this design format)".into(),
+            format: orbe_doc::format::format_string(orbe_doc::format::FORMAT),
+            replay: "orbe-cli eval script.json (timeline.add steps need a build that reads this design format)".into(),
             version: env!("CARGO_PKG_VERSION").into(),
         },
         commands,
@@ -202,7 +202,7 @@ fn export_script(s: &mut Session, p: &Value) -> Result<Value> {
     let mut bytes = None;
     if let Some(path) = path {
         let text = serde_json::to_string_pretty(&script).map_err(|e| EngineError::Other(e.to_string()))?;
-        solidcraft_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        orbe_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
         bytes = Some(text.len());
     } else if p.get("path").is_some_and(|v| !v.is_null()) {
         return Err(bad(cmd, "`path` must be a file path"));
@@ -265,10 +265,10 @@ pub(crate) fn script_steps(doc: &Document, has_body: &dyn Fn(&str) -> bool, own:
     // Design properties, in one step. Keys `document.metadata.set` would refuse (a well-known
     // key holding something other than text, a key another tool wrote outside the rules) are
     // listed as left out instead of failing the replay.
-    let mut properties = solidcraft_doc::Metadata::default();
+    let mut properties = orbe_doc::Metadata::default();
     let mut odd = Vec::new();
     for (key, value) in &doc.metadata.0 {
-        if properties.set(solidcraft_doc::metadata::Owner::Design, key, value.clone()).is_err() {
+        if properties.set(orbe_doc::metadata::Owner::Design, key, value.clone()).is_err() {
             odd.push(key.as_str());
         }
     }
@@ -368,8 +368,8 @@ pub(crate) fn script_steps(doc: &Document, has_body: &dyn Fn(&str) -> bool, own:
     }
 
     enum Event<'e> {
-        Create(&'e solidcraft_doc::Component),
-        Copy(&'e solidcraft_doc::Occurrence),
+        Create(&'e orbe_doc::Component),
+        Copy(&'e orbe_doc::Occurrence),
         Feature(&'e Feature),
     }
     let mut events: Vec<(u64, Event<'_>)> = Vec::new();
@@ -472,7 +472,7 @@ pub(crate) fn script_steps(doc: &Document, has_body: &dyn Fn(&str) -> bool, own:
                     }
                     _ => return Err(not_supported(&format!("a component whose first placement is missing or another's (`{}`)", c.name))),
                 }
-                let predicted_color = solidcraft_doc::component_color::automatic_color(color_index);
+                let predicted_color = orbe_doc::component_color::automatic_color(color_index);
                 color_index = color_index.saturating_add(1);
                 if doc.component_identification_color(c.id) != predicted_color {
                     omitted.push(format!("identification colour of `{}`", c.name));
@@ -595,19 +595,19 @@ pub(crate) fn script_steps(doc: &Document, has_body: &dyn Fn(&str) -> bool, own:
             return Err(not_supported(&format!("a joint made as an assembly constraint (`{}`)", j.name)));
         }
         let kind = match j.kind {
-            solidcraft_doc::joints::JointKind::Rigid => "rigid",
-            solidcraft_doc::joints::JointKind::Revolute => "revolute",
-            solidcraft_doc::joints::JointKind::Slider => "slider",
-            solidcraft_doc::joints::JointKind::Cylindrical => "cylindrical",
-            solidcraft_doc::joints::JointKind::PinSlot => "pin_slot",
-            solidcraft_doc::joints::JointKind::Planar => "planar",
-            solidcraft_doc::joints::JointKind::Ball => "ball",
-            solidcraft_doc::joints::JointKind::Parallel => "parallel",
-            solidcraft_doc::joints::JointKind::Perpendicular => "perpendicular",
-            solidcraft_doc::joints::JointKind::Angle => "angle",
-            solidcraft_doc::joints::JointKind::PointOnPlane => "point_on_plane",
-            solidcraft_doc::joints::JointKind::PointOnLine => "point_on_line",
-            solidcraft_doc::joints::JointKind::LineOnPlane => "line_on_plane",
+            orbe_doc::joints::JointKind::Rigid => "rigid",
+            orbe_doc::joints::JointKind::Revolute => "revolute",
+            orbe_doc::joints::JointKind::Slider => "slider",
+            orbe_doc::joints::JointKind::Cylindrical => "cylindrical",
+            orbe_doc::joints::JointKind::PinSlot => "pin_slot",
+            orbe_doc::joints::JointKind::Planar => "planar",
+            orbe_doc::joints::JointKind::Ball => "ball",
+            orbe_doc::joints::JointKind::Parallel => "parallel",
+            orbe_doc::joints::JointKind::Perpendicular => "perpendicular",
+            orbe_doc::joints::JointKind::Angle => "angle",
+            orbe_doc::joints::JointKind::PointOnPlane => "point_on_plane",
+            orbe_doc::joints::JointKind::PointOnLine => "point_on_line",
+            orbe_doc::joints::JointKind::LineOnPlane => "line_on_plane",
         };
         let a = joint_origin_arg(&j.a, doc)?;
         let b = joint_origin_arg(&j.b, doc)?;
@@ -761,7 +761,7 @@ pub(crate) fn script_steps(doc: &Document, has_body: &dyn Fn(&str) -> bool, own:
     // comes back with whatever inherited it, so it travels as nothing.
     let mut by_material: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for (body, material) in &doc.materials {
-        if *material == solidcraft_doc::DEFAULT_MATERIAL {
+        if *material == orbe_doc::DEFAULT_MATERIAL {
             continue;
         }
         by_material.entry(material.as_str()).or_default().push(body.as_str());
@@ -904,7 +904,7 @@ pub(crate) fn remap_replay_refs(value: &mut Value, components: &BTreeMap<u64, u6
         Ok(())
     }
     fn datum(s: &mut String, occurrences: &BTreeMap<u64, u64>) -> Result<()> {
-        let Some(mut d) = solidcraft_doc::construct::DatumRef::parse_key(s) else {
+        let Some(mut d) = orbe_doc::construct::DatumRef::parse_key(s) else {
             return Ok(());
         };
         if d.path.len() > 1 {
@@ -945,8 +945,8 @@ pub(crate) fn remap_replay_refs(value: &mut Value, components: &BTreeMap<u64, u6
 /// A joint snap as the joint commands take it: world coordinates (flat
 /// assemblies make the occurrence transform the world placement), converted
 /// from the component-local snap. `None` when the snap is outside this export.
-fn joint_origin_arg(origin: &solidcraft_doc::joints::JointOrigin, doc: &Document) -> Result<Option<Value>> {
-    use solidcraft_doc::joints::Snap;
+fn joint_origin_arg(origin: &orbe_doc::joints::JointOrigin, doc: &Document) -> Result<Option<Value>> {
+    use orbe_doc::joints::Snap;
     if !origin.inside.is_empty() {
         return Err(not_supported("a nested occurrence path (an origin on another copy of a sub-assembly)"));
     }
@@ -960,12 +960,12 @@ fn joint_origin_arg(origin: &solidcraft_doc::joints::JointOrigin, doc: &Document
         [0.0, 0.0, 1.0, 0.0],
         [0.0, 0.0, 0.0, 1.0],
     ]);
-    let world = |p: solidcore_record::Vec3| -> [f64; 3] {
-        let p = solidcraft_doc::apply_point(&m, p);
+    let world = |p: orbecore_record::Vec3| -> [f64; 3] {
+        let p = orbe_doc::apply_point(&m, p);
         [p.x, p.y, p.z]
     };
-    let dir = |d: solidcore_record::Vec3| -> [f64; 3] {
-        let d = solidcraft_doc::apply_vector(&m, d);
+    let dir = |d: orbecore_record::Vec3| -> [f64; 3] {
+        let d = orbe_doc::apply_vector(&m, d);
         [d.x, d.y, d.z]
     };
     let mut arg = Map::new();
@@ -974,8 +974,8 @@ fn joint_origin_arg(origin: &solidcraft_doc::joints::JointOrigin, doc: &Document
     // direction or a face pick in world coordinates. A named face with no pick
     // travels as its name; one with a pick travels as the pick alone, which
     // names the face again at replay and keeps the pick.
-    let xref = |x: &solidcraft_doc::joints::XRef| -> Value {
-        use solidcraft_doc::joints::XRef;
+    let xref = |x: &orbe_doc::joints::XRef| -> Value {
+        use orbe_doc::joints::XRef;
         match x {
             XRef::Dir(d) => json!(dir(*d)),
             XRef::Face { face, pick: None } => json!(face),
@@ -1031,8 +1031,8 @@ fn joint_origin_arg(origin: &solidcraft_doc::joints::JointOrigin, doc: &Document
 }
 
 /// The coupling kind name, for the refusal message.
-fn coupling_kind(coupling: &solidcraft_doc::joints::Coupling) -> &'static str {
-    use solidcraft_doc::joints::Coupling;
+fn coupling_kind(coupling: &orbe_doc::joints::Coupling) -> &'static str {
+    use orbe_doc::joints::Coupling;
     match coupling {
         Coupling::Gear { .. } => "gear",
         Coupling::RackPinion { .. } => "rack-and-pinion",
@@ -1069,7 +1069,7 @@ fn place_occurrence(doc: &Document, id: u64, name: &str, out: &mut Vec<Value>) {
 /// silently replace with the library's, so the export refuses it instead. The
 /// features the builder made are returned: the timeline loop skips them and
 /// the part's step rebuilds them.
-fn rebuilt_part(doc: &Document, comp: u64, part: &solidcraft_doc::StandardPart, brings: &BTreeMap<u64, Vec<&Param>>) -> Result<Vec<Feature>> {
+fn rebuilt_part(doc: &Document, comp: u64, part: &orbe_doc::StandardPart, brings: &BTreeMap<u64, Vec<&Param>>) -> Result<Vec<Feature>> {
     let name = doc.components.iter().find(|c| c.id == comp).map(|c| c.name.clone()).unwrap_or_default();
     let what = |why: &str| not_supported(&format!("a standard part whose builder output was {why} (`{name}`)"));
     let mut scratch = Session::default();
@@ -1111,12 +1111,12 @@ fn rebuilt_part(doc: &Document, comp: u64, part: &solidcraft_doc::StandardPart, 
 /// `component.metadata.set` step (the constructors seed defaults the design
 /// may have edited), with the keys the command would refuse listed out. The
 /// well-known keys the constructors seed and the design dropped are cleared.
-fn component_metadata_step(c: &solidcraft_doc::Component) -> Result<(Option<Value>, Vec<String>)> {
-    use solidcraft_doc::metadata::{BOM_KEYS, BOM_TYPE, Owner};
+fn component_metadata_step(c: &orbe_doc::Component) -> Result<(Option<Value>, Vec<String>)> {
+    use orbe_doc::metadata::{BOM_KEYS, BOM_TYPE, Owner};
     let mut values = Map::new();
     let mut odd = Vec::new();
     for (key, value) in &c.metadata.0 {
-        let mut probe = solidcraft_doc::Metadata::default();
+        let mut probe = orbe_doc::Metadata::default();
         if probe.set(Owner::Component, key, value.clone()).is_err() {
             odd.push(key.clone());
         } else {

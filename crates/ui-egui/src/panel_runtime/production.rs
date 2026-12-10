@@ -5,19 +5,19 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_engine::panels::*;
+use orbe_engine::Session;
+use orbe_engine::panels::*;
 
 use super::*;
 
-const VIEWPORT: &str = "solidcraft.panels";
+const VIEWPORT: &str = "orbe.panels";
 const MAX_ACTIONS: usize = 16;
 const WORKSPACES: [(&str, &str, &str); 5] = [
-    ("solidcraft.classic", "Classic", "classic"),
-    ("solidcraft.modelling", "Modelling", "modelling"),
-    ("solidcraft.sketch", "Sketch", "sketch"),
-    ("solidcraft.render", "Render", "render"),
-    ("solidcraft.review", "Review", "review"),
+    ("orbe.classic", "Classic", "classic"),
+    ("orbe.modelling", "Modelling", "modelling"),
+    ("orbe.sketch", "Sketch", "sketch"),
+    ("orbe.render", "Render", "render"),
+    ("orbe.review", "Review", "review"),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -136,19 +136,19 @@ impl Product {
     }
     fn kind(self) -> &'static str {
         match self {
-            Self::Browser => "solidcraft.browser",
-            Self::History => "solidcraft.history",
-            Self::Assistant => "solidcraft.assistant",
-            Self::RenderBrowser => "solidcraft.render_browser",
-            Self::RenderLibrary => "solidcraft.render_library",
-            Self::RenderInspector => "solidcraft.render_inspector",
-            Self::RenderShots => "solidcraft.render_shots",
-            Self::SketchOptions => "solidcraft.sketch_options",
-            Self::Bom => "solidcraft.bom",
-            Self::DrawingSheets => "solidcraft.drawing_sheets",
-            Self::DrawingInspector => "solidcraft.drawing_inspector",
-            Self::Timeline2d => "solidcraft.timeline_2d",
-            Self::PartsLibrary => "solidcraft.parts_library",
+            Self::Browser => "orbe.browser",
+            Self::History => "orbe.history",
+            Self::Assistant => "orbe.assistant",
+            Self::RenderBrowser => "orbe.render_browser",
+            Self::RenderLibrary => "orbe.render_library",
+            Self::RenderInspector => "orbe.render_inspector",
+            Self::RenderShots => "orbe.render_shots",
+            Self::SketchOptions => "orbe.sketch_options",
+            Self::Bom => "orbe.bom",
+            Self::DrawingSheets => "orbe.drawing_sheets",
+            Self::DrawingInspector => "orbe.drawing_inspector",
+            Self::Timeline2d => "orbe.timeline_2d",
+            Self::PartsLibrary => "orbe.parts_library",
         }
     }
     fn title_key(self) -> &'static str {
@@ -272,7 +272,7 @@ impl Product {
             let waiting = app.agent_chat.waiting();
             let state = app.agent_chat.state();
             presentation.status = Some(if waiting > 0 {
-                solidcraft_ui_text::format("ui.assistant_waiting", &[("count", &waiting.to_string())])
+                orbe_ui_text::format("ui.assistant_waiting", &[("count", &waiting.to_string())])
             } else {
                 state.label().into()
             });
@@ -301,7 +301,7 @@ impl Product {
                 .chain(self.header_actions().into_iter().filter(|spec| [TIMELINE_SETTINGS, TIMELINE_VIEW].contains(&spec.id.0.as_str())).map(
                     |spec| RuntimeAction {
                         id: spec.id,
-                        label: solidcraft_ui_text::tr(&spec.label_key).into(),
+                        label: orbe_ui_text::tr(&spec.label_key).into(),
                         enabled: true,
                         disabled_reason: None,
                         pressed: None,
@@ -310,7 +310,7 @@ impl Product {
                 .collect(),
             Self::Assistant => vec![RuntimeAction {
                 id: ControlId("new-chat".into()),
-                label: solidcraft_ui_text::tr("ui.agent_chat_new").into(),
+                label: orbe_ui_text::tr("ui.agent_chat_new").into(),
                 enabled: true,
                 disabled_reason: None,
                 pressed: None,
@@ -323,7 +323,7 @@ impl Product {
             .into_iter()
             .map(|(id, key, pressed)| RuntimeAction {
                 id: ControlId(id.into()),
-                label: solidcraft_ui_text::tr(key).into(),
+                label: orbe_ui_text::tr(key).into(),
                 enabled: true,
                 disabled_reason: None,
                 pressed: Some(pressed),
@@ -337,7 +337,7 @@ impl Product {
                         .enumerate()
                         .map(|(index, action)| RuntimeAction {
                             id: action.id,
-                            label: solidcraft_ui_text::tr(&action.label_key).into(),
+                            label: orbe_ui_text::tr(&action.label_key).into(),
                             enabled: true,
                             disabled_reason: None,
                             pressed: Some(mode == index),
@@ -354,7 +354,7 @@ impl Product {
                 inspector::shared_remove_available(app)
                     .then(|| RuntimeAction {
                         id: ControlId("remove".into()),
-                        label: solidcraft_ui_text::tr("render.inspector_remove").into(),
+                        label: orbe_ui_text::tr("render.inspector_remove").into(),
                         enabled: true,
                         disabled_reason: None,
                         pressed: None,
@@ -368,7 +368,7 @@ impl Product {
                     .into_iter()
                     .map(|action| RuntimeAction {
                         id: action.id,
-                        label: solidcraft_ui_text::tr(&action.label_key).into(),
+                        label: orbe_ui_text::tr(&action.label_key).into(),
                         enabled: true,
                         disabled_reason: None,
                         pressed: None,
@@ -379,7 +379,7 @@ impl Product {
                 presentation.status = Some(crate::browser_search::body_count(app));
                 vec![RuntimeAction {
                     id: ControlId("magnifier".into()),
-                    label: solidcraft_ui_text::tr("ui.browser_search_hint").into(),
+                    label: orbe_ui_text::tr("ui.browser_search_hint").into(),
                     enabled: true,
                     disabled_reason: None,
                     pressed: Some(crate::browser_search::bar_shown(app)),
@@ -393,9 +393,9 @@ impl Product {
                         let enabled = action.id.0 != "design-folder" || app.session.path.is_some();
                         RuntimeAction {
                             id: action.id,
-                            label: solidcraft_ui_text::tr(&action.label_key).into(),
+                            label: orbe_ui_text::tr(&action.label_key).into(),
                             enabled,
-                            disabled_reason: (!enabled).then(|| solidcraft_ui_text::tr("parts_library.design_folder").into()),
+                            disabled_reason: (!enabled).then(|| orbe_ui_text::tr("parts_library.design_folder").into()),
                             pressed: None,
                         }
                     })
@@ -407,7 +407,7 @@ impl Product {
     }
     fn empty_presentation(self) -> PanelPresentation {
         PanelPresentation {
-            title: solidcraft_ui_text::tr(self.title_key()).into(),
+            title: orbe_ui_text::tr(self.title_key()).into(),
             icon: self.icon().into(),
             status: None,
             attention: false,
@@ -525,7 +525,7 @@ fn enable_production_for(app: &mut crate::SolveApp, window: &str, pop_out: Optio
     // Register inert plugin declarations before decoding saved workspace layouts.
     // Otherwise their placements would be quarantined as unknown at every startup.
     crate::plugins::sync_policy(app);
-    solidcraft_engine::plugin::sync_panels(&mut app.session);
+    orbe_engine::plugin::sync_panels(&mut app.session);
     let plugins = super::plugin::PluginState::initial(&app.session)?;
     let state = ProductionState::new(app)?;
     let mut registry = registry()?;
@@ -1130,7 +1130,7 @@ fn timeline_2d(app: &crate::SolveApp) -> bool {
 fn registry() -> PanelResult<PanelRegistry> {
     use crate::timeline_2d::canvas::{DOCK_TOTAL_HEIGHT, MIN_DOCK_HEIGHT};
     let mut registry = PanelRegistry::default();
-    let tokens = solidcraft_theme::Tokens::get();
+    let tokens = orbe_theme::Tokens::get();
     // The 2D Timeline's grid heights plus the host's header and content inset above and below it.
     let chrome_2d = super::HostMetrics::default().header_height + 2.0 * tokens.space_2;
     // The existing strip has a 28-point chip and six-point inset on each side;
@@ -1351,7 +1351,7 @@ impl PanelController for ProductionController {
         }) {
             Availability::Available
         } else {
-            Availability::Unavailable { reason: solidcraft_ui_text::tr("ui.panel_host.rule.availability").into() }
+            Availability::Unavailable { reason: orbe_ui_text::tr("ui.panel_host.rule.availability").into() }
         }
     }
     fn update(&mut self, _owner: &ContentOwner, _services: &mut ContentServices<'_>) -> PanelResult<()> {
@@ -1371,7 +1371,7 @@ impl PanelController for ProductionController {
         Ok(Arc::new(ProductionMetrics {
             extent: panel.and_then(|panel| panel.extent),
             strip_width: (self.product == Product::History).then(|| crate::ui_kit::history_width(false)),
-            inset: solidcraft_theme::Tokens::get().space_2 * 2.0,
+            inset: orbe_theme::Tokens::get().space_2 * 2.0,
             policy: if panel.is_some_and(|panel| panel.fills) { SideHeightPolicy::Fill } else { spec.side_height_policy },
         }))
     }
@@ -1640,7 +1640,7 @@ impl FramePanelContent for ProductionFrame<'_> {
         if !matches!(slot, ContentSlot::Body | ContentSlot::Inline) {
             return Ok(());
         }
-        let _catalog_labels = solidcraft_ui_text::catalog_labels();
+        let _catalog_labels = orbe_ui_text::catalog_labels();
         context.validate()?;
         let product = Product::from_instance(&context.instance)?;
         let owner = ContentOwner::Document(DocumentId::new(self.app.session.document_id.clone())?);

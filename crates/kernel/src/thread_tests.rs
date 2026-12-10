@@ -2,8 +2,8 @@
 
 use std::f64::consts::PI;
 
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_geom::MeshGeom;
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_geom::MeshGeom;
 
 use crate::{BoolOp, cylinder, faceted_boolean, sweep_helix_mesh};
 

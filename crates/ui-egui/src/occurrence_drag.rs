@@ -9,13 +9,13 @@
 //! own bodies are left to the selection box. Both drags grab the part [`grabbed_face`] finds: a
 //! selected part under the pointer comes first, even behind another part (#15648).
 
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::sync::Arc;
 
 use egui::Pos2;
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::doc::{Document, apply_point, mat_inverse};
+use orbecore_record::Vec3;
+use orbe_engine::doc::{Document, apply_point, mat_inverse};
 
 use crate::SolveApp;
 use crate::viewport::{Hit, Proj};

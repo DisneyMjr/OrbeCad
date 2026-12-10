@@ -98,7 +98,7 @@ fn the_published_schemas_describe_what_the_readers_keep() {
     let import = import.as_value();
     let profile = &import["properties"]["profile"];
     assert_eq!(resolved(import, "profile")["type"], json!(["object", "null"]), "{profile}");
-    assert!(conforms(import, profile, &json!({ "format": "solidcraft-profile/1" })));
+    assert!(conforms(import, profile, &json!({ "format": "orbe-profile/1" })));
     assert!(conforms(import, profile, &Value::Null));
     assert!(!conforms(import, profile, &json!("text")));
     // Import reads a null `path` or `name` as left out too, and its `name` is never needed.
@@ -134,7 +134,7 @@ fn strict_keeps_todays_errors() {
         ("settings.profile.export", json!({"name": "A", "path": "  "})),
         ("settings.profile.import", json!({})),
         ("settings.profile.import", json!({"profile": "text"})),
-        ("settings.profile.import", json!({"path": "/tmp/p.json", "profile": {"format": "solidcraft-profile/1"}})),
+        ("settings.profile.import", json!({"path": "/tmp/p.json", "profile": {"format": "orbe-profile/1"}})),
         ("settings.profile.import", json!({"path": "", "name": "A"})),
         ("settings.profile.import", json!({"path": "/tmp/p.json", "name": ""})),
     ]);
@@ -144,7 +144,7 @@ fn strict_keeps_todays_errors() {
 /// schema now says: a call the handler takes must not be refused by the check.
 #[test]
 fn strict_takes_the_nulls_the_handler_takes() {
-    let doc = json!({ "format": "solidcraft-profile/1", "name": "Laptop" });
+    let doc = json!({ "format": "orbe-profile/1", "name": "Laptop" });
     let mut s = Session { param_check: ParamCheck::Strict, ..Session::default() };
     for (id, p) in [
         ("settings.profile.export", json!({"name": "A", "path": null})),
@@ -157,7 +157,7 @@ fn strict_takes_the_nulls_the_handler_takes() {
 
 #[test]
 fn replies_match_the_output_schemas() {
-    let doc = json!({ "format": "solidcraft-profile/1", "name": "Laptop" });
+    let doc = json!({ "format": "orbe-profile/1", "name": "Laptop" });
     let cases: Vec<(&str, Value, Vec<Value>)> = vec![
         ("settings.profile.list", output_for::<ProfileListResult>(), vec![json!({})]),
         ("settings.profile.save", output_for::<ProfileSaveResult>(), vec![json!({"name": "  Laptop "})]),

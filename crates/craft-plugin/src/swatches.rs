@@ -5,13 +5,13 @@ use std::path::Path;
 
 use serde_json::Value;
 
-pub const KEY: &str = "x-solidcraft-swatch";
+pub const KEY: &str = "x-orbe-swatch";
 pub const MAX_BYTES: usize = 64 * 1024;
 const MAX_IMAGES: usize = 256;
 
 /// The annotation for a larger picture of an option (a part, say) that the choice list shows as a
 /// thumbnail and bigger for the highlighted option. Same package rules as a swatch, bigger limits.
-pub const IMAGE_KEY: &str = "x-solidcraft-image";
+pub const IMAGE_KEY: &str = "x-orbe-image";
 /// The largest picture file, in bytes.
 pub const IMAGE_MAX_BYTES: usize = 512 * 1024;
 /// The largest picture, in pixels on each side, as decoded.
@@ -41,9 +41,9 @@ pub struct Swatch {
 
 #[derive(Debug, Default)]
 pub struct Report {
-    /// Accepted `x-solidcraft-swatch` artwork, by package path.
+    /// Accepted `x-orbe-swatch` artwork, by package path.
     pub images: BTreeMap<String, Swatch>,
-    /// Accepted `x-solidcraft-image` pictures, by package path. Kept apart from the swatches: one
+    /// Accepted `x-orbe-image` pictures, by package path. Kept apart from the swatches: one
     /// file may pass the picture limits and fail the swatch ones.
     pub pictures: BTreeMap<String, Swatch>,
     pub warnings: Vec<String>,
@@ -112,7 +112,7 @@ pub fn decode(path: &str, bytes: &[u8]) -> Result<Swatch, String> {
     decode_limited(path, bytes, &SWATCH_LIMITS)
 }
 
-/// The same bounded decoding for an `x-solidcraft-image` picture: up to 512 KiB and
+/// The same bounded decoding for an `x-orbe-image` picture: up to 512 KiB and
 /// 1024 × 1024 pixels, kept at most 512 pixels on a side.
 pub fn decode_image(path: &str, bytes: &[u8]) -> Result<Swatch, String> {
     decode_limited(path, bytes, &IMAGE_LIMITS)

@@ -1,13 +1,13 @@
 # Design containers, version 1
 
-New designs use `.sc`; `.solidcraft` remains a supported legacy extension. Opening detects the ZIP
+New designs use `.sc`; `.orbe` remains a supported legacy extension. Opening detects the ZIP
 local-header signature (`50 4b 03 04`) independently of the name; otherwise it uses
 the existing JSON design reader and migrations. Plain JSON remains a fully supported,
 self-contained input/output format. `io::write_design` keeps its JSON contract;
 `io::write_design_container` is the fallible container writer.
 
-Packages have `container.json` with `{"format":"solidcraft-container/1"}` and
-`document.json` with the versioned parametric document (`solidcraft/N`, the format in `crates/doc/src/format.rs`).
+Packages have `container.json` with `{"format":"orbe-container/1"}` and
+`document.json` with the versioned parametric document (`orbe/N`, the format in `crates/doc/src/format.rs`).
 The independent versions let document migrations evolve without changing blob encodings.
 Existing serialized document fields are retained automatically, without a second copy
 of the document schema or a deep clone of embedded payloads.
@@ -74,7 +74,7 @@ use the same lossless encoding as imported meshes. Extra cache size is optional;
 it is omitted if it would put the container near the file-size cap.
 
 The manifest includes SHA-256 of the exact document metadata (whose blob references
-contain content hashes), the preview payload, `solidcraft-preview/1` and the application
+contain content hashes), the preview payload, `orbe-preview/1` and the application
 package version. A version mismatch invalidates the display cache. Development builds
 with the same package version may briefly show an older picture before the authoritative
 rebuild replaces it; previews never supply model state. Earlier draft containers using
@@ -155,7 +155,7 @@ encoded bodies shrink about fourfold (an imported assembly) to tenfold (modelled
 for a few tens of milliseconds.
 
 `cache/bodies.bin` holds every distinct body once, in
-[SolidCraft's native B-rep encoding](native-brep.md), as contiguous slices. The
+[OrbeCad's native B-rep encoding](native-brep.md), as contiguous slices. The
 encoding is exact: a decoded body is the body that was saved, number for number
 (procedural intersection curves, placed revolutions and planes are stored as the
 kernel holds them, never refitted). Identical bodies share one slice (keyed by the
@@ -171,20 +171,20 @@ Before #9170 one mesh body left the cache out for the whole model. As for a B-re
 mesh body is kept only when its slice reads back as the same vertices, bit for bit, the
 same triangles, colour and paint; the picture shown while opening draws its triangles.
 
-`cache/model.json` records `solidcraft-model-cache/10`, the producer revision
-`solidcraft-truck-adapter/4`, the application version, the build (source commit,
+`cache/model.json` records `orbe-model-cache/10`, the producer revision
+`orbe-truck-adapter/4`, the application version, the build (source commit,
 CPU architecture and OS), the evaluation source (below, with the CPU architecture
-and OS), the geometry kernel that computed it (`solidcore`; earlier builds could write `smlib`, a cache this build evaluates again), the SHA-256 of the exact `document.json` (whose blob references pin every
+and OS), the geometry kernel that computed it (`orbecore`; earlier builds could write `smlib`, a cache this build evaluates again), the SHA-256 of the exact `document.json` (whose blob references pin every
 STEP, mesh and image payload) and of `cache/bodies.bin`, the slices, each kernel
 body's slice and display share, and the model's records. A cache is read back only
 when the format, the producer, the evaluation source, the platform, the kernel and both
 digests match: the same source compiled for the same platform computes the same
 numbers on the same kernel; a design opened on the other kernel is evaluated on it. The application version and the commit are recorded, not compared.
 
-The evaluation source (`SOLIDCRAFT_EVALUATION_SOURCE`, `crates/io/build.rs`) is a
+The evaluation source (`ORBE_EVALUATION_SOURCE`, `crates/io/build.rs`) is a
 digest of the committed source a model is computed from: the `doc` crate and every
 workspace crate it is built from (a test checks the list against their manifests),
-the vendored kernel in `solidcore/` and the patched dependencies in `vendor/` (not the
+the vendored kernel in `orbecore/` and the patched dependencies in `vendor/` (not the
 interface's renderer), the locked versions of every other dependency, the workspace `Cargo.toml`
 without the application's version, `.cargo/config.toml`, and the cache's own reader. An update
 that changed none of it (the interface, the commands, other file formats, a new
@@ -239,7 +239,7 @@ resolved and hashed, never parsed. Every feature is up to date, so an edit
 evaluates from the first feature it changes, as after any evaluation: a feature
 appended or edited at the end evaluates from the saved final state, an edit to
 feature k from the saved state before k. Moving the timeline marker, undo and redo
-reuse the saved results whose fingerprints come back. `SOLIDCRAFT_NO_MODEL_CACHE`
+reuse the saved results whose fingerprints come back. `ORBE_NO_MODEL_CACHE`
 set evaluates anyway.
 
 A thinned cache is taken the same way, and the features whose state it left out
@@ -274,11 +274,11 @@ The implementation is split into the following review increments after the
 phase-one container PR (#327):
 
 1. Seekable IO and its read-volume/hostile-input tests (the API above).
-2. A versioned SolidCraft-owned B-rep schema and bounded binary codec, tested without
+2. A versioned OrbeCad-owned B-rep schema and bounded binary codec, tested without
    constructing a kernel body. Topology references, oriented edge uses and face
    loops, geometric domains, analytic/spline curve and surface definitions, units,
    tolerances and orientation must have explicit semantics. Preserve face-source
-   certificates, persistent names and history using SolidCraft-owned identities.
+   certificates, persistent names and history using OrbeCad-owned identities.
    No kernel serialized structs, memory layouts, pointers or opaque kernel blobs
    form part of the persisted contract. No evaluated STEP round trip is a substitute.
 3. Separate adapters between the neutral schema and supported kernels. Unsupported
@@ -308,7 +308,7 @@ run standalone wasm validation on each published code revision.
 
 A warm save (with `cache`, the default) may add `cache/thumbnail.png` and its small
 `cache/thumbnail.json` key. The picture is a 240 x 150 PNG, bounded to 256 KiB,
-keyed by `solidcraft-thumbnail/1`, application version, exact document SHA-256 and
+keyed by `orbe-thumbnail/1`, application version, exact document SHA-256 and
 PNG SHA-256. It contains an isometric view of visible solid bodies with their
 appearances. It is display-only and independent of the producing geometry kernel.
 
@@ -328,7 +328,7 @@ background reconstruction. PNG decoding also has dimension and allocation limits
 Missing, mismatched, truncated or malformed pictures are misses and never prevent
 authoritative document opening.
 
-On macOS, SolidCraft.app carries two Quick Look extensions (`apps/solidcraft-quicklook`): Finder
+On macOS, OrbeCad.app carries two Quick Look extensions (`apps/orbe-quicklook`): Finder
 shows this picture as the design's icon, and Space shows the design's saved display meshes
 (see "Provisional saved display") in a 3D view turned by dragging and zoomed by scrolling or
 pinching, or this picture when the design has none. They read the container with

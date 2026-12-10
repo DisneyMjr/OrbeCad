@@ -1,9 +1,9 @@
 //! Equation curves (#8352): a fit point spline from formulas over the design's parameters.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{CurveKind, VariableUnit};
+use orbecore_record::Vec2;
+use orbe_geom::prelude::*;
+use orbe_sketch::{CurveKind, VariableUnit};
 
 use crate::Session;
 
@@ -29,7 +29,7 @@ fn near(got: f64, want: f64, rel: f64) {
 }
 
 /// The evaluated sketch `S`.
-fn solved(s: &Session) -> solidcraft_sketch::Sketch {
+fn solved(s: &Session) -> orbe_sketch::Sketch {
     let f = s.doc.find_feature("S").unwrap().id;
     s.model.state().sketch(f).unwrap().sketch.clone()
 }
@@ -81,7 +81,7 @@ fn a_wave_from_a_formula_extrudes_and_follows_its_parameter() {
     near(volume(&mut s), 100.0 * 20.0 * 10.0, 1e-4);
     // The design file keeps the formulas, and a reopened design follows them.
     assert!(s.doc.to_json().contains("\"equations\""));
-    let mut r = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut r = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     no_trouble(&r);
     near(volume(&mut r), 100.0 * 20.0 * 10.0, 1e-4);
 }
@@ -146,7 +146,7 @@ fn an_edit_changes_the_formulas_and_keeps_the_joined_ends() {
     run(&mut s, "sketch.edit", json!({"sketch": "S"}));
     let f = s.doc.find_feature("S").unwrap().id;
     let before = s.doc.sketch(f).unwrap().clone();
-    let ends = |sk: &solidcraft_sketch::Sketch| {
+    let ends = |sk: &orbe_sketch::Sketch| {
         let c = sk.curves.iter().find(|c| c.id == id).unwrap();
         let (a, b) = c.kind.ends().unwrap();
         (sk.points[a].id.clone(), sk.points[b].id.clone())
@@ -156,7 +156,7 @@ fn an_edit_changes_the_formulas_and_keeps_the_joined_ends() {
     assert!(r["deviation"].as_f64().unwrap() <= 0.002, "{r}");
     let after = s.doc.sketch(f).unwrap().clone();
     assert_eq!(ends(&before), ends(&after));
-    let count = |sk: &solidcraft_sketch::Sketch| sk.curves.iter().find(|c| c.id == id).unwrap().kind.point_ids().len();
+    let count = |sk: &orbe_sketch::Sketch| sk.curves.iter().find(|c| c.id == id).unwrap().kind.point_ids().len();
     assert!(count(&after) > count(&before), "{} vs {}", count(&after), count(&before));
     assert_eq!(r["points"].as_u64(), Some(count(&after) as u64));
     let eq = after.equation_of(&id).unwrap();
@@ -363,10 +363,10 @@ fn a_hostile_saved_flag_or_range_is_an_error_not_a_crash() {
     let saved = s.doc.to_json();
     assert!(saved.contains("3 * a") && saved.contains("\"range\""), "{saved}");
     let angle = saved.replace("3 * a", "90 deg");
-    let r = Session::new(solidcraft_doc::Document::from_json(&angle).unwrap());
+    let r = Session::new(orbe_doc::Document::from_json(&angle).unwrap());
     let res = r.model.results.iter().find(|r| r.name == "S").unwrap();
     assert!(res.error.as_deref().is_some_and(|e| e.contains("equation curve") && e.contains("must both be lengths")), "{:?}", res.error);
-    assert!(solidcraft_doc::Document::from_json(&saved.replace("\"range\"", "\"furlong\"")).is_err());
+    assert!(orbe_doc::Document::from_json(&saved.replace("\"range\"", "\"furlong\"")).is_err());
 }
 
 #[test]
@@ -377,7 +377,7 @@ fn an_edit_keeps_the_flag_until_told_and_a_saved_design_keeps_it() {
     // The file says it, and reopening follows it.
     let saved = s.doc.to_json();
     assert!(saved.contains("variable_unit"), "not saved");
-    let mut r = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut r = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     no_trouble(&r);
     assert_eq!(r.doc.sketch(f).unwrap().equation_of(&id).unwrap().variable_unit, VariableUnit::Range);
     assert_parabola(&r, &id, 10.0);
@@ -410,11 +410,11 @@ fn a_design_saved_without_the_flag_reopens_the_same() {
     assert!((*want.last().unwrap() - Vec2::new(40.0, 80.0)).len() < 1e-9);
     // An old file used a flat equation record without a variable-unit flag.
     let mut old: Value = serde_json::from_str(&saved).unwrap();
-    old["format"] = json!("solidcraft/66");
+    old["format"] = json!("orbe/66");
     old.as_object_mut().unwrap().remove("format_pending");
     let record = &mut old["features"][0]["sketch"]["equations"][0];
     *record = record.as_object_mut().unwrap().remove("degrees").unwrap();
-    let r = Session::new(solidcraft_doc::Document::from_json(&old.to_string()).unwrap());
+    let r = Session::new(orbe_doc::Document::from_json(&old.to_string()).unwrap());
     no_trouble(&r);
     let eq = r.doc.sketch(1).unwrap().equation_of(&id).unwrap();
     assert_eq!(eq.variable_unit, VariableUnit::Number);
@@ -434,7 +434,7 @@ fn new_and_migrated_equation_curves_keep_their_own_angle_convention() {
     let original = curve_points(&before, legacy);
     let mut saved: Value = serde_json::from_str(&before.doc.to_json()).unwrap();
     // Format 66 predates the change, including after pending changes are folded.
-    saved["format"] = json!("solidcraft/66");
+    saved["format"] = json!("orbe/66");
     saved.as_object_mut().unwrap().remove("format_pending");
     let sketch = &mut saved["features"][0]["sketch"];
     let mut flat = sketch["equations"][0].as_object_mut().unwrap().remove("degrees").expect("new curves have a degrees record");
@@ -445,7 +445,7 @@ fn new_and_migrated_equation_curves_keep_their_own_angle_convention() {
         point["pos"][1] = json!(0.0);
     }
     let open = |file: &Value| {
-        let session = Session::new(solidcraft_doc::Document::from_json(&file.to_string()).unwrap());
+        let session = Session::new(orbe_doc::Document::from_json(&file.to_string()).unwrap());
         no_trouble(&session);
         assert!(session.doc.sketch(1).unwrap().equation_of(legacy).unwrap().radians_trig);
         assert_eq!(curve_points(&session, legacy), original);
@@ -453,7 +453,7 @@ fn new_and_migrated_equation_curves_keep_their_own_angle_convention() {
     };
     let mut opened = open(&saved);
     // Nightlies already used 67, but had not applied the degree convention.
-    saved["format"] = json!("solidcraft/67");
+    saved["format"] = json!("orbe/67");
     saved["format_pending"] = json!([
         "body-collision-shape",
         "component-pattern-history",
@@ -480,7 +480,7 @@ fn new_and_migrated_equation_curves_keep_their_own_angle_convention() {
     assert_eq!(records[0]["curve"], legacy);
     assert_eq!(records[1]["degrees"]["curve"], new);
     assert!(records[1].get("curve").is_none(), "an old reader must not interpret this as its flat record");
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
     no_trouble(&reopened);
     assert!(curve_points(&reopened, legacy).iter().all(|p| (p.y - (1.0 + 90.0_f64.sin())).abs() < 1e-12));
     assert!(curve_points(&reopened, new).iter().all(|p| (p.y - 1.0).abs() < 1e-12));

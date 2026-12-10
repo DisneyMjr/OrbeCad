@@ -3,7 +3,7 @@
 Use the checklist in the body of [RFC #860][rfc] for live progress. This file is
 a dated dependency map; the [final W00–W47 plan][plan] remains the delivery plan.
 
-Coordination snapshot: **2026-10-24**, `tangency-labs/solidcraft`, branch
+Coordination snapshot: **2026-10-24**, `tangency-labs/orbe`, branch
 [`drawings` at `4c63a88fc3035ac91b4b9dc847fffa0d2d5ec155`][base].
 This W00b child ([#6157][w00b], [PR #6163][w00b-pr]) reconciles the
 [W00–W47 plan][plan] with later decisions and public claims. It is a dated map,
@@ -22,8 +22,8 @@ agreements take precedence in turn, as recorded below.
 
 ## 4 November 2026 — review and dependency checkpoint
 
-This checkpoint pins [`drawings` at `fd4b7a7b`](https://github.com/tangency-labs/solidcraft/commit/fd4b7a7bc0e5d2de4eadf682eb2aee9510a5fc66)
-and [`main` at `6bca7d28`](https://github.com/tangency-labs/solidcraft/commit/6bca7d2854469b279c9ce07a519ba60f462dbf56).
+This checkpoint pins [`drawings` at `fd4b7a7b`](https://github.com/tangency-labs/orbe/commit/fd4b7a7bc0e5d2de4eadf682eb2aee9510a5fc66)
+and [`main` at `6bca7d28`](https://github.com/tangency-labs/orbe/commit/6bca7d2854469b279c9ce07a519ba60f462dbf56).
 The opening 24 October pin and the 24–27 October inventories below are historical.
 Their status observations apply to their own dates. All 83 §18.10 rows, fourteen
 examples and 48 packages remain represented. This checkpoint does not certify
@@ -37,12 +37,12 @@ by itself prove the merge state or acceptance of every prerequisite PR.
 | Slice | Source and discussion | Remaining boundary |
 | --- | --- | --- |
 | Hidden lines and view frames | [#2457][hlr-pr], `ebafe074`; [#4817][view-pr], `de7bf4fc` | Other projection producers and complete view-to-paper acceptance remain separate. |
-| Paper text records and layout | [#9512](https://github.com/tangency-labs/solidcraft/pull/9512), `a4c9bc38`; [#9513](https://github.com/tangency-labs/solidcraft/pull/9513), `f219d9b7` | These records do not establish searchable PDF text or font embedding acceptance. |
-| Font selection and fallback | [#10515](https://github.com/tangency-labs/solidcraft/pull/10515), `2f483a00` | #10515 merged on 3 November and incorporates the F2/F4 work. Original [#10351](https://github.com/tangency-labs/solidcraft/pull/10351) closed without merging separately. Each writer must still honor the selected face and embedding policy. |
-| Shaded views and pictures | [#9798](https://github.com/tangency-labs/solidcraft/pull/9798), `4060069f`; [#7591](https://github.com/tangency-labs/solidcraft/pull/7591), `93baf88e` | SVG/PNG support does not complete the separately owned PDF-picture or app export consumers. |
-| Saved view commands | [#9254](https://github.com/tangency-labs/solidcraft/pull/9254), `71edae80` | Base/projected commands leave view editing and reference repair with their owners. |
-| SVG sheet export | [#9137](https://github.com/tangency-labs/solidcraft/pull/9137), `fefca6bf` | Other export commands and their app dialog retain their own acceptance. |
-| Drawing recovery | [#9289](https://github.com/tangency-labs/solidcraft/pull/9289), `693cf911` | Every new authored record still needs undo, recovery and reopen coverage. |
+| Paper text records and layout | [#9512](https://github.com/tangency-labs/orbe/pull/9512), `a4c9bc38`; [#9513](https://github.com/tangency-labs/orbe/pull/9513), `f219d9b7` | These records do not establish searchable PDF text or font embedding acceptance. |
+| Font selection and fallback | [#10515](https://github.com/tangency-labs/orbe/pull/10515), `2f483a00` | #10515 merged on 3 November and incorporates the F2/F4 work. Original [#10351](https://github.com/tangency-labs/orbe/pull/10351) closed without merging separately. Each writer must still honor the selected face and embedding policy. |
+| Shaded views and pictures | [#9798](https://github.com/tangency-labs/orbe/pull/9798), `4060069f`; [#7591](https://github.com/tangency-labs/orbe/pull/7591), `93baf88e` | SVG/PNG support does not complete the separately owned PDF-picture or app export consumers. |
+| Saved view commands | [#9254](https://github.com/tangency-labs/orbe/pull/9254), `71edae80` | Base/projected commands leave view editing and reference repair with their owners. |
+| SVG sheet export | [#9137](https://github.com/tangency-labs/orbe/pull/9137), `fefca6bf` | Other export commands and their app dialog retain their own acceptance. |
+| Drawing recovery | [#9289](https://github.com/tangency-labs/orbe/pull/9289), `693cf911` | Every new authored record still needs undo, recovery and reopen coverage. |
 | Native workspace scaffold | [#5349][ui-pr], `d5fd1413` | The scaffold is not full native/browser canvas, picking or editor acceptance. |
 
 Drawings are stored inside their parent design under the embedded [G3 decision][g3].
@@ -61,10 +61,10 @@ Ready for review requests a maintainer's review. It does not mean
 | --- | --- | --- |
 | W00b | [#6163][w00b-pr], `drawings` | This dated map preserves every package, requirement row and historical scope limit. Wider W00/M0 traceability remains separate. |
 | X1 | [#6184][dxf-claim], `main` | Shared fallible path conversion, strict generic recognition and agreed caller-local compatibility. Preserve all 53 original byte expectations and compare actual current output independently. |
-| X2 | [#8435](https://github.com/tangency-labs/solidcraft/pull/8435), `main` | One owned layer/entity file model and writer, migrated flat/view producers, bounded legacy compatibility and connection of hidden geometry before entity allocation. Depends on X1. |
-| X3 | [#8515](https://github.com/tangency-labs/solidcraft/pull/8515), `main` | One layered reader, legacy sketch-import preservation, typed metadata and migration of handwritten test parsers. Depends on X2; this map does not treat partial reader work as complete #5320. |
-| W38a | [#7608](https://github.com/tangency-labs/solidcraft/pull/7608), `drawings` | Saved sheet sketches, read-only expressions, drawing-owned history and one canonical scene/provider. Native/browser pointer/editor acceptance and shared provenance retain their coordinated owners. |
-| W38d | [#7064](https://github.com/tangency-labs/solidcraft/pull/7064), `drawings` | Pattern/PAT, bounded hatching, saved whole-boundary fills, lost-region preservation and the canonical paper consumer. Depends on W38a; arbitrary boundary curves and app picking remain separate. |
+| X2 | [#8435](https://github.com/tangency-labs/orbe/pull/8435), `main` | One owned layer/entity file model and writer, migrated flat/view producers, bounded legacy compatibility and connection of hidden geometry before entity allocation. Depends on X1. |
+| X3 | [#8515](https://github.com/tangency-labs/orbe/pull/8515), `main` | One layered reader, legacy sketch-import preservation, typed metadata and migration of handwritten test parsers. Depends on X2; this map does not treat partial reader work as complete #5320. |
+| W38a | [#7608](https://github.com/tangency-labs/orbe/pull/7608), `drawings` | Saved sheet sketches, read-only expressions, drawing-owned history and one canonical scene/provider. Native/browser pointer/editor acceptance and shared provenance retain their coordinated owners. |
+| W38d | [#7064](https://github.com/tangency-labs/orbe/pull/7064), `drawings` | Pattern/PAT, bounded hatching, saved whole-boundary fills, lost-region preservation and the canonical paper consumer. Depends on W38a; arbitrary boundary curves and app picking remain separate. |
 
 The DXF order remains X1 → X2 → X3 → X4. The fill order remains W38a → W38d.
 A stacked source revision must retain its prerequisites. Its own gate and replay
@@ -73,7 +73,7 @@ results belong to that exact revision, not to an earlier component snapshot.
 ### Other accepted work
 
 X4 [#5321][dxf-one] and the PDF continuation in
-[#7626](https://github.com/tangency-labs/solidcraft/pull/7626) retain their own
+[#7626](https://github.com/tangency-labs/orbe/pull/7626) retain their own
 implementation and consumer acceptance. The six PRs above do
 not certify those units. PDF work preserves Cam's page/resource writer and the
 font policy integrated through #10515. Raw reader extraction and raster checks
@@ -83,36 +83,36 @@ Five accepted follow-ups remain separate from these six PRs:
 
 | Follow-up | Accepted boundary |
 | --- | --- |
-| W21 physical SVG/PNG cross-check | [Accepted test window](https://github.com/tangency-labs/solidcraft/issues/4890#issuecomment-6503678820): one prepared scene, physical lengths, fixed pens and determinism. Preserve Cam's A3b consumer; model projection and dash parity remain separate. |
-| Shared circular-arc cubics | [Corrected signature and bounds](https://github.com/tangency-labs/solidcraft/issues/4890#issuecomment-6518014281): capped Seg2 cubics, error in input units and explicit refusals. PDF must compose its rounding allowance and preserve its byte oracles. |
-| W45 print scaling | [Accepted child](https://github.com/tangency-labs/solidcraft/issues/4890#issuecomment-6503678820): explicit single-page `PrintScaling=None`, preserving existing default bytes. Initial-page view, app UI and hardware printing remain separate. |
-| DXF SOLID | [Accepted split](https://github.com/tangency-labs/solidcraft/issues/4890#issuecomment-6525823941): typed convex triangles/quads through the one reader/writer, with explicit refusals. No arbitrary-region HATCH or Drawing producer claim. |
-| File-owned named LTYPE | [Owner agreement](https://github.com/tangency-labs/solidcraft/issues/4890#issuecomment-6523102339): physical named patterns and owned layer references after X1–X4. Complex patterns, unsupported phases and Cam's Drawing adapter remain separate. |
+| W21 physical SVG/PNG cross-check | [Accepted test window](https://github.com/tangency-labs/orbe/issues/4890#issuecomment-6503678820): one prepared scene, physical lengths, fixed pens and determinism. Preserve Cam's A3b consumer; model projection and dash parity remain separate. |
+| Shared circular-arc cubics | [Corrected signature and bounds](https://github.com/tangency-labs/orbe/issues/4890#issuecomment-6518014281): capped Seg2 cubics, error in input units and explicit refusals. PDF must compose its rounding allowance and preserve its byte oracles. |
+| W45 print scaling | [Accepted child](https://github.com/tangency-labs/orbe/issues/4890#issuecomment-6503678820): explicit single-page `PrintScaling=None`, preserving existing default bytes. Initial-page view, app UI and hardware printing remain separate. |
+| DXF SOLID | [Accepted split](https://github.com/tangency-labs/orbe/issues/4890#issuecomment-6525823941): typed convex triangles/quads through the one reader/writer, with explicit refusals. No arbitrary-region HATCH or Drawing producer claim. |
+| File-owned named LTYPE | [Owner agreement](https://github.com/tangency-labs/orbe/issues/4890#issuecomment-6523102339): physical named patterns and owned layer references after X1–X4. Complex patterns, unsupported phases and Cam's Drawing adapter remain separate. |
 
 The accepted scope does not establish implementation or passing acceptance for
 these follow-ups. Their publications and validation belong in focused PRs.
 
 ### Contracts and next handoffs
 
-- [X1's caller agreement](https://github.com/tangency-labs/solidcraft/pull/6184#issuecomment-6522562149)
+- [X1's caller agreement](https://github.com/tangency-labs/orbe/pull/6184#issuecomment-6522562149)
   keeps the historical whole-circle bound at the flat-pattern caller. Generic
   path recognition stays strict. The original 53 byte expectations stay unchanged.
-- [X2's compatibility agreement](https://github.com/tangency-labs/solidcraft/issues/5319#issuecomment-6503680130)
+- [X2's compatibility agreement](https://github.com/tangency-labs/orbe/issues/5319#issuecomment-6503680130)
   preserves accepted flat/view inputs through an explicit bounded route. Generic
   cap increases and silent fallback do not meet that agreement.
-- [X4's number agreement](https://github.com/tangency-labs/solidcraft/issues/5321#issuecomment-6503679437)
+- [X4's number agreement](https://github.com/tangency-labs/orbe/issues/5321#issuecomment-6503679437)
   requires the nearest 1e-9 mm tick of the stored finite value, exact halves away
   from zero and range refusal. Changed defaults have their own preference migration.
-- [PDF's width agreement](https://github.com/tangency-labs/solidcraft/issues/4890#issuecomment-6534292604)
+- [PDF's width agreement](https://github.com/tangency-labs/orbe/issues/4890#issuecomment-6534292604)
   requires explicit CID widths from actual glyph advances and face units.
   Font embedding, logical text order and reader acceptance remain source-bound.
 - Shared object bounds and local point/curve provenance coordinate through
-  [#11047](https://github.com/tangency-labs/solidcraft/pull/11047). Nathan retains
+  [#11047](https://github.com/tangency-labs/orbe/pull/11047). Nathan retains
   canvas, navigation, picking, pointer/editor hosting and the app export dialog.
   This ledger creates no competing object model or UI host.
 - Cam retains export-command wiring, the thin Drawing DXF adapter, layer filters,
   clips and the separate PDF-picture/multipage handoff. Preserve
-  [the shared resource window #9647](https://github.com/tangency-labs/solidcraft/pull/9647).
+  [the shared resource window #9647](https://github.com/tangency-labs/orbe/pull/9647).
 
 Preserve failed attempts at their exact revisions. Do not add results from
 separate source trees into a new passing corpus. Source, publication, review,
@@ -121,16 +121,16 @@ merge and complete workflow acceptance remain distinct states.
 ## 27 October 2026 — historical decisions overlay
 
 This update reconciles only the changed contracts and delivered slices. The
-[live RFC checklist](https://github.com/tangency-labs/solidcraft/issues/860)
+[live RFC checklist](https://github.com/tangency-labs/orbe/issues/860)
 remains authoritative for the remaining packages. All the 24–25 October
 evidence below is dated; a draft is not an implemented product feature.
 
 - **G3 has changed:** [the maintainer's embedded storage decision][g3]
   replaces separate `.scdwg` files. Drawings now belong inside the parent
-  design's `.solidcraft` container, as separate `drawings/<id>.json` entries,
+  design's `.orbe` container, as separate `drawings/<id>.json` entries,
   or inline in plain JSON. Model and drawing have distinct undo histories.
-  K3 [#7098](https://github.com/tangency-labs/solidcraft/pull/7098) merged;
-  K3b [#7490](https://github.com/tangency-labs/solidcraft/pull/7490)
+  K3 [#7098](https://github.com/tangency-labs/orbe/pull/7098) merged;
+  K3b [#7490](https://github.com/tangency-labs/orbe/pull/7490)
   is a draft; the K4-prime in-file session follows in [#3891][storage-pr].
 - **W17a** [#4817][view-pr] merged into `drawings` on 27 October
   as `de7bf4fc`. This delivers frame and scale data, not saved views.
@@ -229,7 +229,7 @@ and their qualification remain separate work.
   is the Drawing-specific update to the plan's original `main` instructions.
 - **Kernel boundary:** the [current kernel pause][kernel-pause] and
   [CONTRIBUTING](../CONTRIBUTING.md#kernel-work-is-paused) still apply. The
-  [kernel/SolidCore tracking PR #4012][kernel-tracking] is separate work, not
+  [kernel/OrbeCore tracking PR #4012][kernel-tracking] is separate work, not
   proof that a portable extraction or Drawing HLR API has landed. Coordinate
   W02–W06 with their current authors; do not start another truck-specific backend.
 - **G3 — drawings are embedded:** the [new in-design contract][g3]
@@ -240,8 +240,8 @@ and their qualification remain separate work.
   lossless save/reopen, but not to the old file split.
 - **Storage and sessions:** [#3890][storage] owns the drawing record,
   versioning, in-file commands and recovery. K3 merged in
-  [#7098](https://github.com/tangency-labs/solidcraft/pull/7098);
-  K3b [#7490](https://github.com/tangency-labs/solidcraft/pull/7490)
+  [#7098](https://github.com/tangency-labs/orbe/pull/7098);
+  K3b [#7490](https://github.com/tangency-labs/orbe/pull/7490)
   updates persistence, and K4-prime follows in [#3891][storage-pr].
   A drawing's source model is the same design file, not a relative external
   link. Paper scenes and render results remain disposable caches. These
@@ -541,8 +541,8 @@ adaptation to an existing producer's schema.
 | --- | --- | --- | --- |
 | W09 formats | W09a integrated; W09b claim [#5315][number-pr], armin0411; broader claim [#4897][dimensions-pr], CamWight | W00 | Shared numbers below UI, then typed tolerances/profiles; retain raw values and locale-independent meaning. |
 | W10 paper/layout | A1 integrated; parent claim [#4891][export-pr], CamWight | W01; W09/font contract for text | SVG/shared prepared traversal and earlier clipping, then text, dimensions/tables and pictures. |
-| W11 storage decision | Embedded-in-design G3 [#3890][storage]; K3 [#7098](https://github.com/tangency-labs/solidcraft/pull/7098) merged, K3b [#7490](https://github.com/tangency-labs/solidcraft/pull/7490) draft | W00 | Per-drawing undo/revisions within one design, no independent .scdwg file. Old linked-source acceptance rows are historical and require new in-file fixtures. |
-| W12 saved records | CamWight [#3891][storage-pr] at 36cf48a3; [K3b](https://github.com/tangency-labs/solidcraft/pull/7490) remains draft | W11, W01, W09 | Bounded in-design records, versioned drawing entries and old-reader refusal. Complete saved/reopen acceptance is pending. |
+| W11 storage decision | Embedded-in-design G3 [#3890][storage]; K3 [#7098](https://github.com/tangency-labs/orbe/pull/7098) merged, K3b [#7490](https://github.com/tangency-labs/orbe/pull/7490) draft | W00 | Per-drawing undo/revisions within one design, no independent .scdwg file. Old linked-source acceptance rows are historical and require new in-file fixtures. |
+| W12 saved records | CamWight [#3891][storage-pr] at 36cf48a3; [K3b](https://github.com/tangency-labs/orbe/pull/7490) remains draft | W11, W01, W09 | Bounded in-design records, versioned drawing entries and old-reader refusal. Complete saved/reopen acceptance is pending. |
 | W13 references | Claim [#4893][refs-pr], CamWight | W01; first read-only slices can precede W12 | Full placement/name/intent; explicit ambiguous/lost/unverified states; bounded repair candidates. |
 | W14 invalidation/update | Same claim [#4893][refs-pr] | W12/W13; W06 for projected results | Source/layout/display keys; coherent publication and late-result rejection across edit/undo/close/cancel. |
 | W15 commands/undo | CamWight [#3891][storage-pr] (K4-prime in-file sessions) | W12–W14; [revised storage plan][storage-plan] | One drawing's edits and undo are isolated from its siblings and model; unchanged drawing data cannot trigger source evaluation. |
@@ -691,123 +691,123 @@ draft or skipped CI is not a passing run. Recheck branch membership after a merg
 and update only the delivered slice. Do not close the umbrella RFC or claim full
 study traceability from completion of this documentation child.
 
-[base]: https://github.com/tangency-labs/solidcraft/tree/4c63a88fc3035ac91b4b9dc847fffa0d2d5ec155
-[main-oct25]: https://github.com/tangency-labs/solidcraft/tree/2741cd9a8b0b84b7d33001d8f9473198b5d53f73
-[drawings-oct25]: https://github.com/tangency-labs/solidcraft/tree/672ef13eb8b8e2cb0ddf9c795e337b73d043eb07
-[sheet-dxf-options]: https://github.com/tangency-labs/solidcraft/pull/6130
-[dxf-text-refusal]: https://github.com/tangency-labs/solidcraft/pull/5709
-[sketch-store-fix]: https://github.com/tangency-labs/solidcraft/pull/6336#issuecomment-6390580099
-[mesh-lines-pr]: https://github.com/tangency-labs/solidcraft/pull/6482
-[mesh-lines-split]: https://github.com/tangency-labs/solidcraft/issues/5866#issuecomment-6393854680
-[dxf-composition]: https://github.com/tangency-labs/solidcraft/pull/5709#issuecomment-6394720621
-[sketch-store-selection]: https://github.com/tangency-labs/solidcraft/pull/6336#issuecomment-6394700363
-[shade-s1-pr]: https://github.com/tangency-labs/solidcraft/pull/6483
-[plan]: https://github.com/tangency-labs/solidcraft/issues/860#issuecomment-6234779815
-[rfc]: https://github.com/tangency-labs/solidcraft/issues/860
-[study]: https://github.com/tangency-labs/solidcraft/issues/860#issuecomment-6216908058
+[base]: https://github.com/tangency-labs/orbe/tree/4c63a88fc3035ac91b4b9dc847fffa0d2d5ec155
+[main-oct25]: https://github.com/tangency-labs/orbe/tree/2741cd9a8b0b84b7d33001d8f9473198b5d53f73
+[drawings-oct25]: https://github.com/tangency-labs/orbe/tree/672ef13eb8b8e2cb0ddf9c795e337b73d043eb07
+[sheet-dxf-options]: https://github.com/tangency-labs/orbe/pull/6130
+[dxf-text-refusal]: https://github.com/tangency-labs/orbe/pull/5709
+[sketch-store-fix]: https://github.com/tangency-labs/orbe/pull/6336#issuecomment-6390580099
+[mesh-lines-pr]: https://github.com/tangency-labs/orbe/pull/6482
+[mesh-lines-split]: https://github.com/tangency-labs/orbe/issues/5866#issuecomment-6393854680
+[dxf-composition]: https://github.com/tangency-labs/orbe/pull/5709#issuecomment-6394720621
+[sketch-store-selection]: https://github.com/tangency-labs/orbe/pull/6336#issuecomment-6394700363
+[shade-s1-pr]: https://github.com/tangency-labs/orbe/pull/6483
+[plan]: https://github.com/tangency-labs/orbe/issues/860#issuecomment-6234779815
+[rfc]: https://github.com/tangency-labs/orbe/issues/860
+[study]: https://github.com/tangency-labs/orbe/issues/860#issuecomment-6216908058
 [study-current]: https://github.com/user-attachments/files/33742361/inventor-drawings-research.md
-[bom-plan]: https://github.com/tangency-labs/solidcraft/issues/3874#issuecomment-6303870854
-[bom-update]: https://github.com/tangency-labs/solidcraft/issues/3874#issuecomment-6338062010
-[sheet-plan]: https://github.com/tangency-labs/solidcraft/issues/3875#issuecomment-6303871228
-[sheet-update]: https://github.com/tangency-labs/solidcraft/issues/3875#issuecomment-6338062425
-[sheet-revision-fields]: https://github.com/tangency-labs/solidcraft/issues/3875#issuecomment-6339854611
-[sheet-lock]: https://github.com/tangency-labs/solidcraft/issues/3875#issuecomment-6359337075
-[sheet-defaults]: https://github.com/tangency-labs/solidcraft/issues/3875#issuecomment-6363027096
-[sheet-prototype]: https://github.com/tangency-labs/solidcraft/issues/3875#issuecomment-6364627034
-[sheet-s2-plan]: https://github.com/tangency-labs/solidcraft/issues/3875#issuecomment-6388563507
-[sheet-s2-report]: https://github.com/tangency-labs/solidcraft/issues/3875#issuecomment-6389693817
-[bom-d-report]: https://github.com/tangency-labs/solidcraft/issues/3874#issuecomment-6388108030
-[occurrence-type-report]: https://github.com/tangency-labs/solidcraft/issues/3874#issuecomment-6324471095
-[table-layout]: https://github.com/tangency-labs/solidcraft/issues/3874#issuecomment-6358344907
-[table-wrap]: https://github.com/tangency-labs/solidcraft/issues/3874#issuecomment-6359336735
-[field-keys-pr]: https://github.com/tangency-labs/solidcraft/pull/4786
-[quantity-pr]: https://github.com/tangency-labs/solidcraft/pull/4812
-[section-crossings]: https://github.com/tangency-labs/solidcraft/pull/6272
-[section-json]: https://github.com/tangency-labs/solidcraft/pull/2068#issuecomment-6387996533
-[section-adapter]: https://github.com/tangency-labs/solidcraft/pull/2068#issuecomment-6388998429
-[text-main-check]: https://github.com/tangency-labs/solidcraft/compare/d557c09c3b5a059e553a5d9f1fb2682e52ecbaae...ac53fc1e6fab85a50bdc410178cc75133183393f
-[text-drawings-check]: https://github.com/tangency-labs/solidcraft/compare/d557c09c3b5a059e553a5d9f1fb2682e52ecbaae...672ef13eb8b8e2cb0ddf9c795e337b73d043eb07
-[w00b]: https://github.com/tangency-labs/solidcraft/issues/6157
-[w00b-pr]: https://github.com/tangency-labs/solidcraft/pull/6163
-[w01-pr]: https://github.com/tangency-labs/solidcraft/pull/2085
-[w09-pr]: https://github.com/tangency-labs/solidcraft/pull/2086
-[sheets-pr]: https://github.com/tangency-labs/solidcraft/pull/5108
-[marks-pr]: https://github.com/tangency-labs/solidcraft/pull/5554
-[paper-pr]: https://github.com/tangency-labs/solidcraft/pull/5513
-[fixture-pr]: https://github.com/tangency-labs/solidcraft/pull/4962
-[degree-pr]: https://github.com/tangency-labs/solidcraft/pull/5281
-[branch]: https://github.com/tangency-labs/solidcraft/issues/860#issuecomment-6351210283
-[shepherd]: https://github.com/tangency-labs/solidcraft/issues/860#issuecomment-6352192270
-[kernel-pause]: https://github.com/tangency-labs/solidcraft/issues/3992
-[kernel-tracking]: https://github.com/tangency-labs/solidcraft/pull/4012
-[g3]: https://github.com/tangency-labs/solidcraft/issues/3890#issuecomment-6427665746
-[g3-json]: https://github.com/tangency-labs/solidcraft/issues/3890#issuecomment-6352154058
-[storage]: https://github.com/tangency-labs/solidcraft/issues/3890
-[storage-plan]: https://github.com/tangency-labs/solidcraft/issues/3890#issuecomment-6427665746
-[ids]: https://github.com/tangency-labs/solidcraft/issues/3890#issuecomment-6375022562
-[refs-plan]: https://github.com/tangency-labs/solidcraft/issues/4892#issuecomment-6344611677
-[svg-first]: https://github.com/tangency-labs/solidcraft/issues/4890#issuecomment-6360998195
-[scene-boundary]: https://github.com/tangency-labs/solidcraft/issues/4890#issuecomment-6369541766
-[writers-plan]: https://github.com/tangency-labs/solidcraft/issues/4890#issuecomment-6380548192
-[pdf-choice]: https://github.com/tangency-labs/solidcraft/issues/4890#issuecomment-6349414755
-[snapshot]: https://github.com/tangency-labs/solidcraft/issues/5866#issuecomment-6384152867
-[view-map]: https://github.com/tangency-labs/solidcraft/issues/4816#issuecomment-6342112690
-[view-bases]: https://github.com/tangency-labs/solidcraft/issues/4816#issuecomment-6384153494
-[accuracy-contract]: https://github.com/tangency-labs/solidcraft/issues/5866#issuecomment-6387949895
-[shading]: https://github.com/tangency-labs/solidcraft/issues/5624#issuecomment-6380783992
-[sheet-dpi]: https://github.com/tangency-labs/solidcraft/issues/5624#issuecomment-6384153289
-[style-proposal]: https://github.com/tangency-labs/solidcraft/issues/5307#issuecomment-6384774858
-[viewport-style]: https://github.com/tangency-labs/solidcraft/pull/5219
-[display-states]: https://github.com/tangency-labs/solidcraft/pull/5310
-[view-edit]: https://github.com/tangency-labs/solidcraft/issues/860#issuecomment-6384152604
-[inheritance]: https://github.com/tangency-labs/solidcraft/issues/3890#issuecomment-6382967724
-[pick-data]: https://github.com/tangency-labs/solidcraft/issues/4890#issuecomment-6382967982
+[bom-plan]: https://github.com/tangency-labs/orbe/issues/3874#issuecomment-6303870854
+[bom-update]: https://github.com/tangency-labs/orbe/issues/3874#issuecomment-6338062010
+[sheet-plan]: https://github.com/tangency-labs/orbe/issues/3875#issuecomment-6303871228
+[sheet-update]: https://github.com/tangency-labs/orbe/issues/3875#issuecomment-6338062425
+[sheet-revision-fields]: https://github.com/tangency-labs/orbe/issues/3875#issuecomment-6339854611
+[sheet-lock]: https://github.com/tangency-labs/orbe/issues/3875#issuecomment-6359337075
+[sheet-defaults]: https://github.com/tangency-labs/orbe/issues/3875#issuecomment-6363027096
+[sheet-prototype]: https://github.com/tangency-labs/orbe/issues/3875#issuecomment-6364627034
+[sheet-s2-plan]: https://github.com/tangency-labs/orbe/issues/3875#issuecomment-6388563507
+[sheet-s2-report]: https://github.com/tangency-labs/orbe/issues/3875#issuecomment-6389693817
+[bom-d-report]: https://github.com/tangency-labs/orbe/issues/3874#issuecomment-6388108030
+[occurrence-type-report]: https://github.com/tangency-labs/orbe/issues/3874#issuecomment-6324471095
+[table-layout]: https://github.com/tangency-labs/orbe/issues/3874#issuecomment-6358344907
+[table-wrap]: https://github.com/tangency-labs/orbe/issues/3874#issuecomment-6359336735
+[field-keys-pr]: https://github.com/tangency-labs/orbe/pull/4786
+[quantity-pr]: https://github.com/tangency-labs/orbe/pull/4812
+[section-crossings]: https://github.com/tangency-labs/orbe/pull/6272
+[section-json]: https://github.com/tangency-labs/orbe/pull/2068#issuecomment-6387996533
+[section-adapter]: https://github.com/tangency-labs/orbe/pull/2068#issuecomment-6388998429
+[text-main-check]: https://github.com/tangency-labs/orbe/compare/d557c09c3b5a059e553a5d9f1fb2682e52ecbaae...ac53fc1e6fab85a50bdc410178cc75133183393f
+[text-drawings-check]: https://github.com/tangency-labs/orbe/compare/d557c09c3b5a059e553a5d9f1fb2682e52ecbaae...672ef13eb8b8e2cb0ddf9c795e337b73d043eb07
+[w00b]: https://github.com/tangency-labs/orbe/issues/6157
+[w00b-pr]: https://github.com/tangency-labs/orbe/pull/6163
+[w01-pr]: https://github.com/tangency-labs/orbe/pull/2085
+[w09-pr]: https://github.com/tangency-labs/orbe/pull/2086
+[sheets-pr]: https://github.com/tangency-labs/orbe/pull/5108
+[marks-pr]: https://github.com/tangency-labs/orbe/pull/5554
+[paper-pr]: https://github.com/tangency-labs/orbe/pull/5513
+[fixture-pr]: https://github.com/tangency-labs/orbe/pull/4962
+[degree-pr]: https://github.com/tangency-labs/orbe/pull/5281
+[branch]: https://github.com/tangency-labs/orbe/issues/860#issuecomment-6351210283
+[shepherd]: https://github.com/tangency-labs/orbe/issues/860#issuecomment-6352192270
+[kernel-pause]: https://github.com/tangency-labs/orbe/issues/3992
+[kernel-tracking]: https://github.com/tangency-labs/orbe/pull/4012
+[g3]: https://github.com/tangency-labs/orbe/issues/3890#issuecomment-6427665746
+[g3-json]: https://github.com/tangency-labs/orbe/issues/3890#issuecomment-6352154058
+[storage]: https://github.com/tangency-labs/orbe/issues/3890
+[storage-plan]: https://github.com/tangency-labs/orbe/issues/3890#issuecomment-6427665746
+[ids]: https://github.com/tangency-labs/orbe/issues/3890#issuecomment-6375022562
+[refs-plan]: https://github.com/tangency-labs/orbe/issues/4892#issuecomment-6344611677
+[svg-first]: https://github.com/tangency-labs/orbe/issues/4890#issuecomment-6360998195
+[scene-boundary]: https://github.com/tangency-labs/orbe/issues/4890#issuecomment-6369541766
+[writers-plan]: https://github.com/tangency-labs/orbe/issues/4890#issuecomment-6380548192
+[pdf-choice]: https://github.com/tangency-labs/orbe/issues/4890#issuecomment-6349414755
+[snapshot]: https://github.com/tangency-labs/orbe/issues/5866#issuecomment-6384152867
+[view-map]: https://github.com/tangency-labs/orbe/issues/4816#issuecomment-6342112690
+[view-bases]: https://github.com/tangency-labs/orbe/issues/4816#issuecomment-6384153494
+[accuracy-contract]: https://github.com/tangency-labs/orbe/issues/5866#issuecomment-6387949895
+[shading]: https://github.com/tangency-labs/orbe/issues/5624#issuecomment-6380783992
+[sheet-dpi]: https://github.com/tangency-labs/orbe/issues/5624#issuecomment-6384153289
+[style-proposal]: https://github.com/tangency-labs/orbe/issues/5307#issuecomment-6384774858
+[viewport-style]: https://github.com/tangency-labs/orbe/pull/5219
+[display-states]: https://github.com/tangency-labs/orbe/pull/5310
+[view-edit]: https://github.com/tangency-labs/orbe/issues/860#issuecomment-6384152604
+[inheritance]: https://github.com/tangency-labs/orbe/issues/3890#issuecomment-6382967724
+[pick-data]: https://github.com/tangency-labs/orbe/issues/4890#issuecomment-6382967982
 [fixture-contract]: ../tests/oracle/W23a-workshop-acceptance.md
-[version-pr]: https://github.com/tangency-labs/solidcraft/pull/5430
-[section-pr]: https://github.com/tangency-labs/solidcraft/pull/2068
-[investigation-pr]: https://github.com/tangency-labs/solidcraft/pull/2106
-[hlr-findings]: https://github.com/tangency-labs/solidcraft/issues/860#issuecomment-6243691483
-[hlr-pr]: https://github.com/tangency-labs/solidcraft/pull/2457
-[hlr-parallel]: https://github.com/tangency-labs/solidcraft/pull/3013
-[snapshot-pr]: https://github.com/tangency-labs/solidcraft/pull/5867
-[number-pr]: https://github.com/tangency-labs/solidcraft/pull/5315
-[dimensions-pr]: https://github.com/tangency-labs/solidcraft/pull/4897
-[export-pr]: https://github.com/tangency-labs/solidcraft/pull/4891
-[storage-pr]: https://github.com/tangency-labs/solidcraft/pull/3891
-[k1-pr]: https://github.com/tangency-labs/solidcraft/pull/6196
-[k1-published]: https://github.com/tangency-labs/solidcraft/issues/3890#issuecomment-6386431674
-[refs-pr]: https://github.com/tangency-labs/solidcraft/pull/4893
-[workspace-pr]: https://github.com/tangency-labs/solidcraft/pull/4895
-[ui-pr]: https://github.com/tangency-labs/solidcraft/pull/5349
-[view-pr]: https://github.com/tangency-labs/solidcraft/pull/4817
-[shade-pr]: https://github.com/tangency-labs/solidcraft/pull/5626
-[sheets-parent]: https://github.com/tangency-labs/solidcraft/pull/3877
-[bom-pr]: https://github.com/tangency-labs/solidcraft/pull/3876
-[bom-types-pr]: https://github.com/tangency-labs/solidcraft/pull/5107
-[draft-pr]: https://github.com/tangency-labs/solidcraft/pull/5426
-[sketch-store-pr]: https://github.com/tangency-labs/solidcraft/pull/6336
-[paths-pr]: https://github.com/tangency-labs/solidcraft/pull/5420
-[link-state-pr]: https://github.com/tangency-labs/solidcraft/pull/5449
-[path-handoff]: https://github.com/tangency-labs/solidcraft/pull/3891#issuecomment-6363719119
-[text-pr]: https://github.com/tangency-labs/solidcraft/pull/4815
-[export]: https://github.com/tangency-labs/solidcraft/issues/4890
-[dxf-paths]: https://github.com/tangency-labs/solidcraft/issues/5318
-[dxf-file]: https://github.com/tangency-labs/solidcraft/issues/5319
-[dxf-read]: https://github.com/tangency-labs/solidcraft/issues/5320
-[dxf-one]: https://github.com/tangency-labs/solidcraft/issues/5321
-[dxf-decision]: https://github.com/tangency-labs/solidcraft/issues/5318#issuecomment-6385918078
-[dxf-claim]: https://github.com/tangency-labs/solidcraft/pull/6184
-[view-data]: https://github.com/tangency-labs/solidcraft/issues/4816
-[snapshot-issue]: https://github.com/tangency-labs/solidcraft/issues/5866
-[shade-issue]: https://github.com/tangency-labs/solidcraft/issues/5624
-[shade-acceptance]: https://github.com/tangency-labs/solidcraft/issues/5624#issuecomment-6388998143
-[ux-acceptance]: https://github.com/tangency-labs/solidcraft/issues/4894#issuecomment-6388998672
+[version-pr]: https://github.com/tangency-labs/orbe/pull/5430
+[section-pr]: https://github.com/tangency-labs/orbe/pull/2068
+[investigation-pr]: https://github.com/tangency-labs/orbe/pull/2106
+[hlr-findings]: https://github.com/tangency-labs/orbe/issues/860#issuecomment-6243691483
+[hlr-pr]: https://github.com/tangency-labs/orbe/pull/2457
+[hlr-parallel]: https://github.com/tangency-labs/orbe/pull/3013
+[snapshot-pr]: https://github.com/tangency-labs/orbe/pull/5867
+[number-pr]: https://github.com/tangency-labs/orbe/pull/5315
+[dimensions-pr]: https://github.com/tangency-labs/orbe/pull/4897
+[export-pr]: https://github.com/tangency-labs/orbe/pull/4891
+[storage-pr]: https://github.com/tangency-labs/orbe/pull/3891
+[k1-pr]: https://github.com/tangency-labs/orbe/pull/6196
+[k1-published]: https://github.com/tangency-labs/orbe/issues/3890#issuecomment-6386431674
+[refs-pr]: https://github.com/tangency-labs/orbe/pull/4893
+[workspace-pr]: https://github.com/tangency-labs/orbe/pull/4895
+[ui-pr]: https://github.com/tangency-labs/orbe/pull/5349
+[view-pr]: https://github.com/tangency-labs/orbe/pull/4817
+[shade-pr]: https://github.com/tangency-labs/orbe/pull/5626
+[sheets-parent]: https://github.com/tangency-labs/orbe/pull/3877
+[bom-pr]: https://github.com/tangency-labs/orbe/pull/3876
+[bom-types-pr]: https://github.com/tangency-labs/orbe/pull/5107
+[draft-pr]: https://github.com/tangency-labs/orbe/pull/5426
+[sketch-store-pr]: https://github.com/tangency-labs/orbe/pull/6336
+[paths-pr]: https://github.com/tangency-labs/orbe/pull/5420
+[link-state-pr]: https://github.com/tangency-labs/orbe/pull/5449
+[path-handoff]: https://github.com/tangency-labs/orbe/pull/3891#issuecomment-6363719119
+[text-pr]: https://github.com/tangency-labs/orbe/pull/4815
+[export]: https://github.com/tangency-labs/orbe/issues/4890
+[dxf-paths]: https://github.com/tangency-labs/orbe/issues/5318
+[dxf-file]: https://github.com/tangency-labs/orbe/issues/5319
+[dxf-read]: https://github.com/tangency-labs/orbe/issues/5320
+[dxf-one]: https://github.com/tangency-labs/orbe/issues/5321
+[dxf-decision]: https://github.com/tangency-labs/orbe/issues/5318#issuecomment-6385918078
+[dxf-claim]: https://github.com/tangency-labs/orbe/pull/6184
+[view-data]: https://github.com/tangency-labs/orbe/issues/4816
+[snapshot-issue]: https://github.com/tangency-labs/orbe/issues/5866
+[shade-issue]: https://github.com/tangency-labs/orbe/issues/5624
+[shade-acceptance]: https://github.com/tangency-labs/orbe/issues/5624#issuecomment-6388998143
+[ux-acceptance]: https://github.com/tangency-labs/orbe/issues/4894#issuecomment-6388998672
 
-[drawings-nov2]: https://github.com/tangency-labs/solidcraft/tree/d5fd14135f0e220b45171010722a0064683c63f1
-[main-nov2]: https://github.com/tangency-labs/solidcraft/tree/841b355df1c042450061ee3dddbcb223b8e1ac6a
-[m2-issue]: https://github.com/tangency-labs/solidcraft/issues/4894
+[drawings-nov2]: https://github.com/tangency-labs/orbe/tree/d5fd14135f0e220b45171010722a0064683c63f1
+[main-nov2]: https://github.com/tangency-labs/orbe/tree/841b355df1c042450061ee3dddbcb223b8e1ac6a
+[m2-issue]: https://github.com/tangency-labs/orbe/issues/4894
 [w23a]: ../tests/oracle/W23a-workshop-acceptance.md#exact-geometry-and-states
-[w23-browser]: https://github.com/tangency-labs/solidcraft/pull/17648
-[w23-assembly]: https://github.com/tangency-labs/solidcraft/pull/11881
-[sheet-dxf]: https://github.com/tangency-labs/solidcraft/pull/19770
-[sheet-pdf]: https://github.com/tangency-labs/solidcraft/pull/19709
+[w23-browser]: https://github.com/tangency-labs/orbe/pull/17648
+[w23-assembly]: https://github.com/tangency-labs/orbe/pull/11881
+[sheet-dxf]: https://github.com/tangency-labs/orbe/pull/19770
+[sheet-pdf]: https://github.com/tangency-labs/orbe/pull/19709

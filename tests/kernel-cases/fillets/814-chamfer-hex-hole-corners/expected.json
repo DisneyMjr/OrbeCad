@@ -1,7 +1,7 @@
 {
  "sources": [
-  "tangency-labs/solidcraft#814",
-  "tangency-labs/solidcraft#1067"
+  "tangency-labs/orbe#814",
+  "tangency-labs/orbe#1067"
  ],
  "what": "a 2 mm chamfer on the six vertical corners of a hexagonal hole: one bevel each, not a notch",
  "source": "analytic",

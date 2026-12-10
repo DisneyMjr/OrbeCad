@@ -4,9 +4,9 @@
 //! circle, the same side or the piece of it that is left); only then do the old ones go.
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcore_record::Vec2;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec2;
+use orbe_geom::Aabb2;
+use orbe_geom::prelude::*;
 
 use super::{LCurve, Layout, curve_points, point_roles, same_shape};
 use crate::model::{ConstraintKind, Result, Sketch};
@@ -243,7 +243,7 @@ fn named_curve_identities(cur: &[LCurve], old: &[Vec2], lay: &Layout, names: &[(
             let [b0, b1] = ends(b)?;
             let old = [*old.get(a0)?, *old.get(a1)?];
             let fresh = [*lay.pts.get(b0)?, *lay.pts.get(b1)?];
-            let agrees = |points: &[Vec2]| solidcraft_kernel::curves::ordered_nearby_points(&old, points, TOL, 16).unwrap_or(false);
+            let agrees = |points: &[Vec2]| orbe_kernel::curves::ordered_nearby_points(&old, points, TOL, 16).unwrap_or(false);
             match (agrees(&fresh), agrees(&[fresh[1], fresh[0]])) {
                 (true, false) => Some((i, (j, false))),
                 (false, true) => Some((i, (j, true))),

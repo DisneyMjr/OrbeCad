@@ -2,7 +2,7 @@
 //! opens without evaluating its timeline again (docs/design-container.md, "Model cache").
 //!
 //! The records are JSON; the kernel bodies they hold are a separate list ([`SavedModel::bodies`]),
-//! which the file stores in SolidCraft's exact native B-rep encoding. A body that several states
+//! which the file stores in OrbeCad's exact native B-rep encoding. A body that several states
 //! hold (one that later features pass through unchanged) is recorded once, as are its face names
 //! and the solved sketches the states share. Face names are kept as worked out, not as the
 //! history they were worked out from: a model taken from a file names every face as the model
@@ -628,7 +628,7 @@ impl SavedModel {
         }
         let mut sketches = Vec::new();
         for s in list("sketches")? {
-            let sketch: solidcraft_sketch::Sketch = serde_json::from_value(parse(s.get("sketch"))?).map_err(|_| bad("saved model: sketch"))?;
+            let sketch: orbe_sketch::Sketch = serde_json::from_value(parse(s.get("sketch"))?).map_err(|_| bad("saved model: sketch"))?;
             let plane: Plane = serde_json::from_value(parse(s.get("plane"))?).map_err(|_| bad("saved model: sketch"))?;
             sketches.push(Arc::new(SolvedSketch {
                 feature: s.get("feature").and_then(Json::as_u64).ok_or_else(|| bad("saved model: sketch"))?,
@@ -636,8 +636,8 @@ impl SavedModel {
                 plane,
                 report: serde_json::from_value(parse(s.get("report"))?).map_err(|_| bad("saved model: sketch"))?,
                 profiles: find_profiles(&sketch),
-                profiles_3d: solidcraft_sketch::find_planar_3d_profiles(&sketch, plane),
-                ends: solidcraft_sketch::loose_ends(&sketch),
+                profiles_3d: orbe_sketch::find_planar_3d_profiles(&sketch, plane),
+                ends: orbe_sketch::loose_ends(&sketch),
                 sketch,
             }));
         }
@@ -676,7 +676,7 @@ impl SavedModel {
                 let faces: Vec<(String, [f32; 3], f32)> = serde_json::from_value(parse(look.get("faces"))?).map_err(|_| bad("saved model: look"))?;
                 let colour_name = |v: Option<&Json>| -> Result<Option<String>> {
                     let name: Option<String> = serde_json::from_value(v.cloned().unwrap_or(Json::Null)).map_err(|_| bad("saved model: look"))?;
-                    Ok(name.as_deref().and_then(solidcraft_kernel::colour_name))
+                    Ok(name.as_deref().and_then(orbe_kernel::colour_name))
                 };
                 let face_names: BTreeMap<String, String> =
                     serde_json::from_value(look.get("face_names").cloned().unwrap_or_else(|| json!({}))).map_err(|_| bad("saved model: look"))?;
@@ -685,7 +685,7 @@ impl SavedModel {
                     opacity: serde_json::from_value(parse(look.get("opacity"))?).map_err(|_| bad("saved model: look"))?,
                     faces: faces.into_iter().map(|(name, color, opacity)| (name, (color, opacity))).collect(),
                     name: colour_name(look.get("name"))?,
-                    face_names: face_names.into_iter().filter_map(|(face, name)| Some((face, solidcraft_kernel::colour_name(&name)?))).collect(),
+                    face_names: face_names.into_iter().filter_map(|(face, name)| Some((face, orbe_kernel::colour_name(&name)?))).collect(),
                 }));
             }
             if let Some(names) = r.get("paint_names")
@@ -696,9 +696,9 @@ impl SavedModel {
                 let faces: Vec<(usize, String)> =
                     serde_json::from_value(names.get("faces").cloned().unwrap_or_else(|| json!([]))).map_err(|_| bad("saved model: paint"))?;
                 let mut paint = paint.clone();
-                paint.name = body.as_deref().and_then(solidcraft_kernel::colour_name);
+                paint.name = body.as_deref().and_then(orbe_kernel::colour_name);
                 for f in &mut paint.faces {
-                    f.name = faces.iter().rfind(|(face, _)| *face == f.face).and_then(|(_, name)| solidcraft_kernel::colour_name(name));
+                    f.name = faces.iter().rfind(|(face, _)| *face == f.face).and_then(|(_, name)| orbe_kernel::colour_name(name));
                 }
                 b.body = b.body.clone().with_paint(Some(paint));
             }

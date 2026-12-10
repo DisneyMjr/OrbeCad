@@ -75,7 +75,7 @@ pub(super) fn workers() -> usize {
 pub(super) fn prepare(ex: &Exchange, job: &Job) -> Prepared {
     // On a worker thread: the span says which item of the file it reads (#22473); a part read
     // before is placed again, and the import's own span names the file's feature.
-    let span = solidcraft_profile::span("import", "step.body");
+    let span = orbe_profile::span("import", "step.body");
     let _span = match &job.source {
         Source::Item { item, .. } => span.arg("item", format_args!("#{item}")),
         Source::Oriented(_) => span,
@@ -94,7 +94,7 @@ pub(super) fn prepare(ex: &Exchange, job: &Job) -> Prepared {
             }
         }
     };
-    let body = solidcraft_profile::scope("import", "step.place", || placed(&part.body, &job.placement))
+    let body = orbe_profile::scope("import", "step.place", || placed(&part.body, &job.placement))
         .map_err(|e| Failure { read: false, msg: e.to_string() })?;
     // Counted on the part (a placement meshes the same faces). A part not moved is the body
     // itself: it keeps the display plan its check made, which its display then takes.
@@ -102,11 +102,11 @@ pub(super) fn prepare(ex: &Exchange, job: &Job) -> Prepared {
         false => (body, 0),
         true if job.placement == IDENTITY => {
             let body = body.keeping_plans();
-            let missing = solidcraft_profile::scope("import", "step.mesh_check", || body.unmeshed_display_faces());
+            let missing = orbe_profile::scope("import", "step.mesh_check", || body.unmeshed_display_faces());
             (body, missing)
         }
         true => {
-            let missing = solidcraft_profile::scope("import", "step.mesh_check", || part.body.unmeshed_faces());
+            let missing = orbe_profile::scope("import", "step.mesh_check", || part.body.unmeshed_faces());
             (body, missing)
         }
     };
@@ -163,8 +163,8 @@ pub(super) fn placed(body: &Body, m: &M4) -> crate::Result<Body> {
 /// and brought back as a body: the part SMLib made of the file. A solid the reader or SMLib
 /// refuses fails with the reason ([`surface_part`] then imports what it can of it).
 pub(super) fn smlib_part(ex: &Exchange, item: u64, units: Units) -> std::result::Result<(Part, Vec<Note>), Failure> {
-    let solid = solidcraft_profile::scope("import", "step.read_solid", || {
-        solidcore_step::topology::read_solid_with(ex, item, units, &solidcraft_smlib::pcurves::SmlibImportTrims)
+    let solid = orbe_profile::scope("import", "step.read_solid", || {
+        orbecore_step::topology::read_solid_with(ex, item, units, &orbe_smlib::pcurves::SmlibImportTrims)
     })
     .map_err(|msg| Failure { read: true, msg })?;
     let part = solid_part(&solid)?;
@@ -177,19 +177,19 @@ pub(super) fn smlib_part(ex: &Exchange, item: u64, units: Units) -> std::result:
 /// normal, so a sheet whose file uses some faces the other way is given to SMLib with those faces
 /// turned over (exactly, on the record) and they are turned back on SMLib's body: the body faces
 /// as the file does, and each of its faces is known to be the record's face it was.
-pub(super) fn solid_part(solid: &solidcore_step::topology::Solid) -> std::result::Result<Part, Failure> {
+pub(super) fn solid_part(solid: &orbecore_step::topology::Solid) -> std::result::Result<Part, Failure> {
     record_part(&solid.brep, &solid.face_origin, solid.sheet)
 }
 
 /// [`solid_part`] of a record given as plain data: the record, the file face each of its faces
 /// is, and whether it is a sheet.
-pub(super) fn record_part(record: &solidcore_record::brep::Brep, face_origin: &[u64], sheet: bool) -> std::result::Result<Part, Failure> {
+pub(super) fn record_part(record: &orbecore_record::brep::Brep, face_origin: &[u64], sheet: bool) -> std::result::Result<Part, Failure> {
     let failed = |e: KernelError| Failure { read: false, msg: e.to_string().trim_start_matches("the operation failed: ").to_string() };
     let r = record;
     let mut reversed = vec![false; r.faces.len()];
     if sheet {
         for s in &r.shells {
-            if let solidcore_record::brep::Shell::Faces { faces, .. } = s {
+            if let orbecore_record::brep::Shell::Faces { faces, .. } = s {
                 for f in faces.iter().filter(|f| !f.forward) {
                     if let Some(slot) = reversed.get_mut(f.face as usize) {
                         *slot = true;
@@ -231,7 +231,7 @@ fn renumbered() -> Failure {
 }
 
 /// The body SMLib makes of `record` as given, and the record's face each of its faces is.
-fn smlib_body(record: &solidcore_record::brep::Brep) -> std::result::Result<(Body, Vec<usize>, usize), Failure> {
+fn smlib_body(record: &orbecore_record::brep::Brep) -> std::result::Result<(Body, Vec<usize>, usize), Failure> {
     let failed = |e: KernelError| Failure { read: false, msg: e.to_string().trim_start_matches("the operation failed: ").to_string() };
     let (brep, smlib_order) = crate::native::smlib_record_ordered(record).map_err(failed)?;
     let (canonical, body_order, prepared, exported) = brep.to_native_prepared().map_err(|e| failed(KernelError::Failed(e.to_string())))?;
@@ -270,8 +270,8 @@ fn smlib_body(record: &solidcore_record::brep::Brep) -> std::result::Result<(Bod
 /// for an empty order) is the record's face `i`, face by face: the same kind of surface, the same
 /// loops of the same lengths, each loop through the same corners (within the vertices' and the
 /// records' tolerances, whichever way and from wherever SMLib walks it).
-fn faces_in_record_order(record: &solidcore_record::brep::Brep, body: &solidcore_record::brep::Brep, body_order: &[usize]) -> bool {
-    use solidcore_record::brep::{Brep, Loop};
+fn faces_in_record_order(record: &orbecore_record::brep::Brep, body: &orbecore_record::brep::Brep, body_order: &[usize]) -> bool {
+    use orbecore_record::brep::{Brep, Loop};
     if record.faces.len() != body.faces.len() || !(body_order.is_empty() || body_order.len() == body.faces.len()) {
         return false;
     }
@@ -323,7 +323,7 @@ const MAX_LEFT_OUT_ROUNDS: usize = 8;
 
 /// A solid the reader or SMLib refuses, imported as an open surface body of its exact faces, the
 /// faces that make it refused left out and named in the notes; `refused` says why the solid was.
-/// Each face is read on its own first ([`solidcore_step::topology::read_faces_with`]); then:
+/// Each face is read on its own first ([`orbecore_step::topology::read_faces_with`]); then:
 /// 1. the solid is read again without the faces that cannot be read alone and the face the
 ///    refusal names, as one sheet whose faces share their edges as the file has them, and made
 ///    by SMLib; a refusal of that naming another face of the solid leaves it out too (up to
@@ -336,9 +336,9 @@ const MAX_LEFT_OUT_ROUNDS: usize = 8;
 /// Where SMLib cannot stitch them either, or there is no face to import, the solid stays refused
 /// with the reason it was: a B-rep SMLib refuses is never kept as a mesh of its faces.
 fn surface_part(ex: &Exchange, item: u64, units: Units, refused: Failure) -> std::result::Result<(Part, Vec<Note>), Failure> {
-    let _span = solidcraft_profile::span("import", "step.refused_surfaces");
-    let trims = &solidcraft_smlib::pcurves::SmlibImportTrims;
-    let Ok(faces) = solidcore_step::topology::read_faces_with(ex, item, units, trims) else { return Err(refused) };
+    let _span = orbe_profile::span("import", "step.refused_surfaces");
+    let trims = &orbe_smlib::pcurves::SmlibImportTrims;
+    let Ok(faces) = orbecore_step::topology::read_faces_with(ex, item, units, trims) else { return Err(refused) };
     let of_solid: std::collections::HashSet<u64> = faces.iter().map(|f| f.face).collect();
     // The faces left out, each with the refusal that names it, in the order they were found.
     let mut left_out: Vec<(u64, String)> = faces.iter().filter_map(|f| f.record.as_ref().err().map(|m| (f.face, m.clone()))).collect();
@@ -361,7 +361,7 @@ fn surface_part(ex: &Exchange, item: u64, units: Units, refused: Failure) -> std
     let mut rounds = 0;
     loop {
         // The face the last refusal names, if it is one of the solid's still in, is left out too.
-        let named = solidcore_step::topology::named_face(&why).filter(|f| of_solid.contains(f) && !left_out.iter().any(|(g, _)| g == f));
+        let named = orbecore_step::topology::named_face(&why).filter(|f| of_solid.contains(f) && !left_out.iter().any(|(g, _)| g == f));
         match named {
             Some(f) => left_out.push((f, why.clone())),
             None if rounds > 0 => break,
@@ -383,11 +383,11 @@ fn surface_part(ex: &Exchange, item: u64, units: Units, refused: Failure) -> std
         }
         rounds += 1;
         let skip: std::collections::HashSet<u64> = left_out.iter().map(|(f, _)| *f).collect();
-        let read = solidcraft_profile::scope("import", "step.read_without", || {
+        let read = orbe_profile::scope("import", "step.read_without", || {
             if open_shell {
-                solidcore_step::topology::read_solid_as_sheets(ex, item, units, trims)
+                orbecore_step::topology::read_solid_as_sheets(ex, item, units, trims)
             } else {
-                solidcore_step::topology::read_solid_without(ex, item, units, trims, &skip)
+                orbecore_step::topology::read_solid_without(ex, item, units, trims, &skip)
             }
         });
         match read.map_err(|msg| Failure { read: true, msg }).and_then(|solid| {

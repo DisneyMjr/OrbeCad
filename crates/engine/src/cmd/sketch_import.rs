@@ -1,12 +1,12 @@
 //! Sketch drawing exchange: Insert DXF, Insert SVG, Insert Airfoil and sketch DXF export.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
-use solidcore_record::{Seg2, Vec2};
-use solidcraft_io::{AirfoilFormat, DxfEntity, DxfLayer, Geom2, MAX_AIRFOIL_BYTES, MAX_DRAWING_BYTES, SvgShape};
-use solidcraft_sketch::{Analysis, ConstraintKind, CurveKind, LinkKind, LinkSource, Sketch};
+use orbecore_record::{Seg2, Vec2};
+use orbe_io::{AirfoilFormat, DxfEntity, DxfLayer, Geom2, MAX_AIRFOIL_BYTES, MAX_DRAWING_BYTES, SvgShape};
+use orbe_sketch::{Analysis, ConstraintKind, CurveKind, LinkKind, LinkSource, Sketch};
 
 use super::CommandSpec;
 use super::sketch::{Left, edit_solved, ids_of};
@@ -91,9 +91,9 @@ fn source_text(p: &Value, cmd: &str, svg: bool) -> Result<String> {
         return Ok(t.to_string());
     }
     let path = str_(p, "path").filter(|x| !x.trim().is_empty() && x.len() < 4096).ok_or_else(|| bad(cmd, "give `path` or `text`"))?;
-    let bytes = solidcraft_io::vfs::read(path, MAX_DRAWING_BYTES).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let bytes = orbe_io::vfs::read(path, MAX_DRAWING_BYTES).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     if svg {
-        return solidcraft_io::decode_svg(&bytes).map_err(|e| drawing_error(p, svg, e.to_string()));
+        return orbe_io::decode_svg(&bytes).map_err(|e| drawing_error(p, svg, e.to_string()));
     }
     Ok(String::from_utf8_lossy(&bytes).to_string())
 }
@@ -116,7 +116,7 @@ pub(super) fn add_geometry(sk: &mut Sketch, geom: &[Geom2], f: &dyn Fn(Vec2) -> 
     // without searching the whole sketch, so the insert takes time in proportion to its size.
     let sk = &mut sk.batch();
     let mut map: HashMap<(i64, i64), Vec<(Vec2, usize)>> = HashMap::new();
-    let mut pt = |sk: &mut solidcraft_sketch::SketchBatch, p: Vec2| -> Result<usize> {
+    let mut pt = |sk: &mut orbe_sketch::SketchBatch, p: Vec2| -> Result<usize> {
         let p = f(p);
         let key = ((p.x / q).floor() as i64, (p.y / q).floor() as i64);
         for dx in -1..=1 {
@@ -154,7 +154,7 @@ pub(super) fn add_geometry(sk: &mut Sketch, geom: &[Geom2], f: &dyn Fn(Vec2) -> 
                 let mut idx = Vec::new();
                 // A spline past the cap keeps every n-th point and always its last, so a loop stays
                 // closed (taking the first ones only cut its tail off, #11119).
-                let cap = solidcraft_sketch::MAX_SPLINE_POINTS;
+                let cap = orbe_sketch::MAX_SPLINE_POINTS;
                 let keep: Vec<&Vec2> = if pts.len() > cap {
                     (0..cap).map(|k| &pts[(k * (pts.len() - 1) + (cap - 1) / 2) / (cap - 1)]).collect()
                 } else {
@@ -180,7 +180,7 @@ pub(super) fn add_geometry(sk: &mut Sketch, geom: &[Geom2], f: &dyn Fn(Vec2) -> 
             // even where two of them coincide. One that is no valid sketch spline (too many
             // points for one) is drawn as before, evenly spaced over a share of its points.
             Geom2::Nurbs { pts, degree, knots, weights } => {
-                let nurbs = solidcraft_sketch::Nurbs { knots: knots.clone(), weights: weights.clone() };
+                let nurbs = orbe_sketch::Nurbs { knots: knots.clone(), weights: weights.clone() };
                 match (pts.first(), pts.last()) {
                     (Some(first), Some(last)) if nurbs.check(pts.len(), *degree).is_ok() => {
                         let mut idx = Vec::with_capacity(pts.len());
@@ -192,7 +192,7 @@ pub(super) fn add_geometry(sk: &mut Sketch, geom: &[Geom2], f: &dyn Fn(Vec2) -> 
                         Some(CurveKind::Spline { pts: idx, control: true, degree: *degree, periodic: false, nurbs: Some(nurbs), handles: Vec::new() })
                     }
                     _ => {
-                        let cap = solidcraft_sketch::MAX_SPLINE_POINTS;
+                        let cap = orbe_sketch::MAX_SPLINE_POINTS;
                         let keep: Vec<&Vec2> = if pts.len() > cap {
                             (0..cap).map(|k| &pts[(k * (pts.len() - 1) + (cap - 1) / 2) / (cap - 1)]).collect()
                         } else {
@@ -269,7 +269,7 @@ pub(super) fn bounds_of(geom: &[Geom2]) -> Option<(Vec2, Vec2)> {
             // Points along the curve, not its apex, which can lie well outside it (an elliptical
             // arc of a DXF comes in as conics, #8155).
             Geom2::Conic { a, apex, b, rho } if *rho > 0.0 && *rho < 1.0 => {
-                let seg = solidcore_record::Seg2::Conic { a: *a, apex: *apex, b: *b, w: rho / (1.0 - rho) };
+                let seg = orbecore_record::Seg2::Conic { a: *a, apex: *apex, b: *b, w: rho / (1.0 - rho) };
                 pts.extend((0..=64).map(|i| seg.point_at(f64::from(i) / 64.0)));
             }
             Geom2::Conic { a, apex, b, .. } => pts.extend([*a, *apex, *b]),
@@ -290,13 +290,13 @@ type Drawing = (Vec<Geom2>, (Vec2, Vec2), String, Vec<String>);
 fn read_drawing(p: &Value, cmd: &str, svg: bool) -> Result<Drawing> {
     let text = source_text(p, cmd, svg)?;
     let (geom, warnings) = if svg {
-        solidcraft_io::read_svg_drawing(&text).map(|d| (d.geometry, d.warnings.iter().map(ToString::to_string).collect()))
+        orbe_io::read_svg_drawing(&text).map(|d| (d.geometry, d.warnings.iter().map(ToString::to_string).collect()))
     } else {
-        solidcraft_io::read_dxf(&text).map(|g| (g, Vec::new()))
+        orbe_io::read_dxf(&text).map(|g| (g, Vec::new()))
     }
     .map_err(|e| drawing_error(p, svg, e.to_string()))?;
     let Some(bounds) = bounds_of(&geom) else {
-        let why = if svg { solidcraft_io::svg_nothing_to_import(&text) } else { "the DXF has no entities SolidCraft reads".to_string() };
+        let why = if svg { orbe_io::svg_nothing_to_import(&text) } else { "the DXF has no entities OrbeCad reads".to_string() };
         return Err(drawing_error(p, svg, why));
     };
     Ok((geom, bounds, text, warnings))
@@ -317,7 +317,7 @@ fn drawing_bounds(_s: &mut Session, p: &Value) -> Result<Value> {
     };
     let (geom, bounds, text, _) = read_drawing(p, cmd, svg)?;
     // Only an SVG names a sheet, and only when it says how big its sheet is.
-    let sheet = svg.then(|| solidcraft_io::svg_sheet(&text)).flatten().map(drawing_box);
+    let sheet = svg.then(|| orbe_io::svg_sheet(&text)).flatten().map(drawing_box);
     reply(cmd, DrawingBoundsResult { drawing: drawing_box(bounds), sheet, edges: geom.len(), param_warnings: Vec::new() })
 }
 
@@ -440,7 +440,7 @@ fn insert(s: &mut Session, p: &Value, cmd: &str, svg: bool) -> Result<Value> {
     let (lo, hi) = match str_(p, "size_from") {
         None | Some("geometry") => (lo, hi),
         Some("viewbox") if !svg => return Err(bad(cmd, "`size_from: viewbox` is for SVG drawings; a DXF has no sheet")),
-        Some("viewbox") => solidcraft_io::svg_sheet(&text).ok_or_else(|| bad(cmd, "the SVG has no viewBox or width and height to size by"))?,
+        Some("viewbox") => orbe_io::svg_sheet(&text).ok_or_else(|| bad(cmd, "the SVG has no viewBox or width and height to size by"))?,
         Some(_) => return Err(bad(cmd, "`size_from` must be \"geometry\" or \"viewbox\"")),
     };
     // A size in millimetres wins over a factor; the aspect ratio is always kept.
@@ -495,14 +495,14 @@ fn insert(s: &mut Session, p: &Value, cmd: &str, svg: bool) -> Result<Value> {
     // A dense SVG/DXF (a floorplan) can yield far more entities than a sketch takes; refuse
     // before adding so the message names the cap and what reduces it (#10874). Scale alone does
     // not shrink the count; `simplify` does.
-    let limit = solidcraft_sketch::limits::max_points();
+    let limit = orbe_sketch::limits::max_points();
     if geom.len() > limit {
         // Not a parameter's fault: the drawing itself is too dense (and `simplify`, a parameter,
         // is what brings it under the cap), so the message stands on its own.
         return Err(EngineError::Other(format!(
             "the drawing has {} curves, and a sketch takes at most {limit} points or curves: insert it with `simplify` (mm, the Simplify field) so the drawing is followed with fewer edges, split it across sketches or raise Preferences > Sketch > Largest sketch (up to {}); changing scale does not reduce how many curves it has",
             geom.len(),
-            solidcraft_sketch::limits::CEILING_POINTS
+            orbe_sketch::limits::CEILING_POINTS
         )));
     }
     let fixed = bool_(p, "fixed").unwrap_or(false);
@@ -515,7 +515,7 @@ fn insert(s: &mut Session, p: &Value, cmd: &str, svg: bool) -> Result<Value> {
         // or ellipse's radius stays free). Refused as a whole when the constraints would not fit.
         let mut n_fixed = 0;
         if fixed {
-            let limit = solidcraft_sketch::limits::max_constraints();
+            let limit = orbe_sketch::limits::max_constraints();
             if sk.constraints.len() + (sk.points.len() - first) > limit {
                 return Err(bad(cmd, format!("fixing the drawing's points needs more than the sketch's {limit} constraints")));
             }
@@ -585,7 +585,7 @@ fn airfoil_text(p: &Value, cmd: &str) -> Result<String> {
         return Ok(t.to_string());
     }
     let path = str_(p, "path").filter(|x| !x.trim().is_empty() && x.len() < 4096).ok_or_else(|| bad(cmd, "give `path` or `text`"))?;
-    let bytes = solidcraft_io::vfs::read(path, MAX_AIRFOIL_BYTES).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let bytes = orbe_io::vfs::read(path, MAX_AIRFOIL_BYTES).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     Ok(String::from_utf8_lossy(&bytes).to_string())
 }
 
@@ -638,9 +638,9 @@ fn insert_airfoil(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let tol = num(p, "tolerance").filter(|t| t.is_finite() && *t > 0.0).unwrap_or(1e-4).clamp(1e-9, 10.0);
     let off = p.get("at").and_then(vec2).unwrap_or(Vec2::ZERO);
-    let airfoil = solidcraft_io::read_airfoil(&text, format).map_err(|e| airfoil_error(p, e.to_string()))?;
-    if airfoil.points.len() > solidcraft_sketch::MAX_SPLINE_POINTS {
-        return Err(airfoil_error(p, format!("{} points; a spline takes at most {}", airfoil.points.len(), solidcraft_sketch::MAX_SPLINE_POINTS)));
+    let airfoil = orbe_io::read_airfoil(&text, format).map_err(|e| airfoil_error(p, e.to_string()))?;
+    if airfoil.points.len() > orbe_sketch::MAX_SPLINE_POINTS {
+        return Err(airfoil_error(p, format!("{} points; a spline takes at most {}", airfoil.points.len(), orbe_sketch::MAX_SPLINE_POINTS)));
     }
     // Chord units to the sketch: scaled to the chord, mirrored when asked, turned about the pivot
     // and placed.
@@ -681,8 +681,8 @@ fn insert_airfoil(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // The merged points against the spline points that stand for them, and the spline against
     // the straight lines between its points: the kernel bounds both.
-    let pieces: Vec<[[f64; 3]; 4]> = solidcraft_sketch::fit_beziers(&spline).iter().map(|piece| piece.map(|c| [c.x, c.y, 0.0])).collect();
-    let fit = solidcraft_kernel::curves::fit_spline_bounds(&pieces, &near).map_err(|e| airfoil_error(p, e.to_string()))?;
+    let pieces: Vec<[[f64; 3]; 4]> = orbe_sketch::fit_beziers(&spline).iter().map(|piece| piece.map(|c| [c.x, c.y, 0.0])).collect();
+    let fit = orbe_kernel::curves::fit_spline_bounds(&pieces, &near).map_err(|e| airfoil_error(p, e.to_string()))?;
 
     let mut created = None;
     if s.active_sketch.is_none() {
@@ -743,7 +743,7 @@ fn export_dxf(s: &mut Session, p: &Value) -> Result<Value> {
     let (insunits, scale) = match units_param.as_deref() {
         None => (4, 1.0),
         Some("design") => {
-            let doc_units = solidcraft_doc::expr::length_unit_or_mm(&s.doc.units);
+            let doc_units = orbe_doc::expr::length_unit_or_mm(&s.doc.units);
             match doc_units.to_ascii_lowercase().as_str() {
                 "in" | "inch" => (1, 1.0 / 25.4),
                 "ft" => (2, 1.0 / 304.8),
@@ -815,7 +815,7 @@ fn export_dxf(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         let count = geom.len();
-        (solidcraft_io::write_dxf(&geom), count)
+        (orbe_io::write_dxf(&geom), count)
     } else if !join {
         let hole_keys: std::collections::HashSet<Vec<&str>> =
             ss.profiles.iter().flat_map(|p| p.hole_curves.iter().map(|h| sorted_curve_ids(h))).collect();
@@ -867,7 +867,7 @@ fn export_dxf(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         let count = entities.len();
-        (solidcraft_io::write_dxf_entities(&entities, insunits), count)
+        (orbe_io::write_dxf_entities(&entities, insunits), count)
     } else {
         // join: true -> emit closed loops as LWPOLYLINE with bulges for arcs
         let hole_keys: std::collections::HashSet<Vec<&str>> =
@@ -892,12 +892,12 @@ fn export_dxf(s: &mut Session, p: &Value) -> Result<Value> {
                 continue;
             }
             let outer_layer = if roles_layers { "OUTLINE" } else { base_layer };
-            let shape = solidcraft_io::loop_lwpolyline_scaled(&prof.region.outer, scale);
+            let shape = orbe_io::loop_lwpolyline_scaled(&prof.region.outer, scale);
             entities.push(DxfEntity { layer: outer_layer.into(), shape });
 
             for hole in &prof.region.holes {
                 let hole_layer = if roles_layers { "CUT" } else { base_layer };
-                let shape = solidcraft_io::loop_lwpolyline_scaled(hole, scale);
+                let shape = orbe_io::loop_lwpolyline_scaled(hole, scale);
                 entities.push(DxfEntity { layer: hole_layer.into(), shape });
             }
         }
@@ -909,10 +909,10 @@ fn export_dxf(s: &mut Session, p: &Value) -> Result<Value> {
             let pt = |k: usize| sk.point(k).unwrap_or_default() * scale;
             match &c.kind {
                 CurveKind::Line { a, b } => {
-                    entities.push(DxfEntity { layer: base_layer.into(), shape: solidcraft_io::DxfShape::Line(pt(*a), pt(*b)) })
+                    entities.push(DxfEntity { layer: base_layer.into(), shape: orbe_io::DxfShape::Line(pt(*a), pt(*b)) })
                 }
                 CurveKind::Circle { c, r } => {
-                    entities.push(DxfEntity { layer: base_layer.into(), shape: solidcraft_io::DxfShape::Circle { c: pt(*c), r: *r * scale } })
+                    entities.push(DxfEntity { layer: base_layer.into(), shape: orbe_io::DxfShape::Circle { c: pt(*c), r: *r * scale } })
                 }
                 CurveKind::Arc { c, a, b } => {
                     let center = pt(*c);
@@ -921,12 +921,12 @@ fn export_dxf(s: &mut Session, p: &Value) -> Result<Value> {
                     let r = center.dist(pa);
                     let a0 = (pa - center).angle().to_degrees().rem_euclid(360.0);
                     let a1 = (pb - center).angle().to_degrees().rem_euclid(360.0);
-                    entities.push(DxfEntity { layer: base_layer.into(), shape: solidcraft_io::DxfShape::Arc { c: center, r, a0, a1 } });
+                    entities.push(DxfEntity { layer: base_layer.into(), shape: orbe_io::DxfShape::Arc { c: center, r, a0, a1 } });
                 }
                 _ => {
                     let poly = sk.polyline(i);
                     let points: Vec<Vec2> = poly.into_iter().map(|p| p * scale).collect();
-                    entities.push(DxfEntity { layer: base_layer.into(), shape: solidcraft_io::DxfShape::Polyline { points } });
+                    entities.push(DxfEntity { layer: base_layer.into(), shape: orbe_io::DxfShape::Polyline { points } });
                 }
             }
         }
@@ -947,11 +947,11 @@ fn export_dxf(s: &mut Session, p: &Value) -> Result<Value> {
             })
             .collect();
         let count = entities.len();
-        (solidcraft_io::write_dxf_drawing_units(&layers, &entities, insunits)?, count)
+        (orbe_io::write_dxf_drawing_units(&layers, &entities, insunits)?, count)
     };
 
     if let Some(path) = str_(p, "path").filter(|x| !x.trim().is_empty()) {
-        solidcraft_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        orbe_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
         let exported = DxfExported::Written { path: path.to_string(), entities: entity_count };
         return reply(cmd, ExportDxfResult { exported, param_warnings: Vec::new() });
     }
@@ -972,7 +972,7 @@ fn export_svg(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let (unit, per_mm) = match str_(p, "units") {
         None => ("mm", 1.0),
-        Some(name) => solidcraft_io::svg_unit(name).ok_or_else(|| bad(cmd, format!("unsupported unit `{name}` (use \"mm\", \"cm\" or \"in\")")))?,
+        Some(name) => orbe_io::svg_unit(name).ok_or_else(|| bad(cmd, format!("unsupported unit `{name}` (use \"mm\", \"cm\" or \"in\")")))?,
     };
     if let Some(v) = p.get("path").filter(|v| !v.is_null())
         && !v.is_string()
@@ -1008,10 +1008,10 @@ fn export_svg(s: &mut Session, p: &Value) -> Result<Value> {
         });
     }
     let elements = shapes.len();
-    let text = solidcraft_io::write_svg(&shapes, unit, per_mm).map_err(|e| bad(cmd, e.to_string()))?;
+    let text = orbe_io::write_svg(&shapes, unit, per_mm).map_err(|e| bad(cmd, e.to_string()))?;
 
     if let Some(path) = str_(p, "path").filter(|x| !x.trim().is_empty()) {
-        solidcraft_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        orbe_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
         let exported = SvgExported::Written { path: path.to_string(), elements };
         return reply(cmd, ExportSvgResult { exported, param_warnings: Vec::new() });
     }
@@ -1021,9 +1021,9 @@ fn export_svg(s: &mut Session, p: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use solidcore_record::Vec2;
-    use solidcraft_geom::prelude::*;
-    use solidcraft_io::Geom2;
+    use orbecore_record::Vec2;
+    use orbe_geom::prelude::*;
+    use orbe_io::Geom2;
 
     use crate::Session;
 
@@ -1087,7 +1087,7 @@ mod tests {
         assert!((volume - area * 2.0).abs() < 1e-6, "volume {volume}");
     }
 
-    /// A degree-9 SPLINE (solidcraft#5269) with fewer control points than its degree needs still
+    /// A degree-9 SPLINE (orbe#5269) with fewer control points than its degree needs still
     /// comes in as one spline over all its points, which the sketch draws at the degree they allow.
     #[test]
     fn a_degree_nine_spline_with_few_control_points_comes_in_whole() {
@@ -1106,7 +1106,7 @@ mod tests {
     /// left an outline of open splines that cannot be extruded.
     #[test]
     fn a_closed_spline_with_too_many_control_points_still_closes() {
-        let n = solidcraft_sketch::MAX_SPLINE_POINTS * 3;
+        let n = orbe_sketch::MAX_SPLINE_POINTS * 3;
         let mut points = String::new();
         for i in 0..=n {
             let a = std::f64::consts::TAU * (i % n) as f64 / n as f64;
@@ -1161,7 +1161,7 @@ EOF
     }
 
     /// The splines `sketch.insert_dxf` makes of `entities`: points, degree and knots and weights.
-    fn imported_splines(entities: &str) -> Vec<(Vec<Vec2>, u8, Option<solidcraft_sketch::Nurbs>)> {
+    fn imported_splines(entities: &str) -> Vec<(Vec<Vec2>, u8, Option<orbe_sketch::Nurbs>)> {
         let mut s = Session::default();
         let dxf = format!("0\nSECTION\n2\nENTITIES\n{entities}0\nENDSEC\n0\nEOF\n");
         let r = s.execute("sketch.insert_dxf", &json!({"text": dxf})).unwrap();
@@ -1170,7 +1170,7 @@ EOF
             .curves
             .iter()
             .filter_map(|c| match &c.kind {
-                solidcraft_sketch::CurveKind::Spline { pts, control: true, degree, nurbs, .. } => {
+                orbe_sketch::CurveKind::Spline { pts, control: true, degree, nurbs, .. } => {
                     Some((pts.iter().map(|i| sk.sketch.point(*i).unwrap()).collect(), *degree, nurbs.clone()))
                 }
                 _ => None,
@@ -1179,8 +1179,8 @@ EOF
     }
 
     /// The point at `t` in [0, 1] of an imported spline, as the sketch draws it.
-    fn at(spline: &(Vec<Vec2>, u8, Option<solidcraft_sketch::Nurbs>), t: f64) -> Vec2 {
-        solidcraft_sketch::spline_point_mode(&spline.0, true, spline.1, false, spline.2.as_ref(), t)
+    fn at(spline: &(Vec<Vec2>, u8, Option<orbe_sketch::Nurbs>), t: f64) -> Vec2 {
+        orbe_sketch::spline_point_mode(&spline.0, true, spline.1, false, spline.2.as_ref(), t)
     }
 
     /// #9355: a SPLINE keeps its own knots and weights, so it comes in as the file's curve, not
@@ -1262,7 +1262,7 @@ EOF
     #[test]
     fn a_drawing_with_too_many_entities_names_the_sketch_cap() {
         let _turn = SKETCH_LIMIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let n = solidcraft_sketch::MAX_POINTS + 1;
+        let n = orbe_sketch::MAX_POINTS + 1;
         let mut dxf = String::from("0\nSECTION\n2\nENTITIES\n");
         for i in 0..n {
             dxf.push_str(&format!("0\nLINE\n10\n{i}\n20\n0\n11\n{}\n21\n1\n", i + 1));
@@ -1278,7 +1278,7 @@ EOF
     /// limit goes into one sketch; back at the default it is refused again.
     #[test]
     fn a_raised_sketch_limit_takes_a_denser_drawing() {
-        use solidcraft_sketch::limits;
+        use orbe_sketch::limits;
         let _turn = SKETCH_LIMIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let n = limits::DEFAULT_POINTS + 1;
         let mut dxf = String::from("0\nSECTION\n2\nENTITIES\n");
@@ -1323,7 +1323,7 @@ EOF
         let sk = super::sketch_store::read(&s.doc, id).unwrap();
         let lines: Vec<(Vec2, Vec2)> = (0..sk.curves.len())
             .filter_map(|i| match sk.shape(i)? {
-                solidcraft_sketch::Shape::Line { a, b } => Some((a, b)),
+                orbe_sketch::Shape::Line { a, b } => Some((a, b)),
                 _ => None,
             })
             .collect();
@@ -1381,7 +1381,7 @@ EOF
             let sk = super::sketch_store::read(&s.doc, id).unwrap();
             let (mut lo, mut hi, mut first) = (Vec2::new(f64::MAX, f64::MAX), Vec2::new(f64::MIN, f64::MIN), None);
             for i in 0..sk.curves.len() {
-                if let Some(solidcraft_sketch::Shape::Line { a, b }) = sk.shape(i) {
+                if let Some(orbe_sketch::Shape::Line { a, b }) = sk.shape(i) {
                     for q in [a, b] {
                         lo = Vec2::new(lo.x.min(q.x), lo.y.min(q.y));
                         hi = Vec2::new(hi.x.max(q.x), hi.y.max(q.y));
@@ -1475,12 +1475,12 @@ EOF
         assert_eq!(kept, &points[..2], "a two-point run keeps both ends");
     }
 
-    /// #9641: an SVG with nothing SolidCraft can draw (here only an embedded picture) is refused
+    /// #9641: an SVG with nothing OrbeCad can draw (here only an embedded picture) is refused
     /// with a message naming the file and saying why, not "invalid parameters … no geometry"; a
     /// UTF-16 SVG file inserts.
     #[test]
     fn an_svg_with_nothing_to_import_says_why() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-9641-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-9641-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let picture = dir.join("logo.svg");
         std::fs::write(
@@ -1522,7 +1522,7 @@ EOF
         assert_eq!(r["curves"], 1, "{r}");
         let st = s.model.state();
         let sk = &st.sketch(r["sketch"].as_u64().unwrap()).unwrap().sketch;
-        assert!(matches!(sk.curves[0].kind, solidcraft_sketch::CurveKind::Conic { .. }), "{:?}", sk.curves[0].kind);
+        assert!(matches!(sk.curves[0].kind, orbe_sketch::CurveKind::Conic { .. }), "{:?}", sk.curves[0].kind);
         // Every point the sketch draws it with lies on the ellipse.
         let worst = sk.polyline(0).iter().map(|p| ((p.x / 10.0).powi(2) + (p.y / 5.0).powi(2) - 1.0).abs()).fold(0.0, f64::max);
         assert!(worst < 1e-9, "{worst}");
@@ -1664,7 +1664,7 @@ EOF
     }
 
     fn total_volume(s: &Session) -> f64 {
-        s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum()
+        s.model.state().bodies.iter().map(|b| orbe_kernel::measure(&b.body).unwrap().volume).sum()
     }
 
     fn profile_areas(s: &Session, id: u64) -> Vec<f64> {
@@ -1775,7 +1775,7 @@ EOF
     /// than a spline takes is said with both numbers, and a refused insert leaves no sketch.
     #[test]
     fn airfoil_errors_name_the_file_and_the_line() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-14202-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-14202-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let junk = dir.join("junk.dat");
         std::fs::write(&junk, "NACA 23015\n  ......\n0.5 0.1\n").unwrap();
@@ -1851,16 +1851,16 @@ EOF
             }
             let pt = |k: usize| sk.point(k).unwrap_or_default();
             match &c.kind {
-                solidcraft_sketch::CurveKind::Line { a, b } => geom.push(Geom2::Line(pt(*a), pt(*b))),
-                solidcraft_sketch::CurveKind::Circle { c, r } => geom.push(Geom2::Circle(pt(*c), *r)),
-                solidcraft_sketch::CurveKind::Arc { c, a, b } => geom.push(Geom2::Arc { c: pt(*c), a: pt(*a), b: pt(*b) }),
+                orbe_sketch::CurveKind::Line { a, b } => geom.push(Geom2::Line(pt(*a), pt(*b))),
+                orbe_sketch::CurveKind::Circle { c, r } => geom.push(Geom2::Circle(pt(*c), *r)),
+                orbe_sketch::CurveKind::Arc { c, a, b } => geom.push(Geom2::Arc { c: pt(*c), a: pt(*a), b: pt(*b) }),
                 _ => {
                     let poly = sk.polyline(i);
                     geom.extend(poly.windows(2).map(|w| Geom2::Line(w[0], w[1])));
                 }
             }
         }
-        let expected = solidcraft_io::write_dxf(&geom);
+        let expected = orbe_io::write_dxf(&geom);
         assert_eq!(text, expected, "default output must be byte-identical to previous write_dxf output");
 
         // Null options must be treated as omitted (default behavior)
@@ -1985,7 +1985,7 @@ EOF
         assert!(dxf.contains("3.000000000"));
 
         // Round-trip through read_dxf: reads $INSUNITS=1, scales by 25.4 to mm
-        let geom = solidcraft_io::read_dxf(dxf).unwrap();
+        let geom = orbe_io::read_dxf(dxf).unwrap();
         let mut widths = Vec::new();
         let mut heights = Vec::new();
         for g in &geom {
@@ -2013,7 +2013,7 @@ EOF
         assert!(dxf_join.contains("LWPOLYLINE"));
         assert!(dxf_join.contains("\n$INSUNITS\n 70\n1\n") || dxf_join.contains("\n$INSUNITS\n70\n1\n"));
 
-        let geom_join = solidcraft_io::read_dxf(dxf_join).unwrap();
+        let geom_join = orbe_io::read_dxf(dxf_join).unwrap();
         assert_eq!(geom_join.len(), 4);
         for g in &geom_join {
             if let Geom2::Line(a, b) = g {
@@ -2088,7 +2088,7 @@ EOF
         s.execute("sketch.create", &json!({"plane": "XY"})).unwrap();
         assert!(s.execute("sketch.export_svg", &json!({})).is_err());
         s.execute("sketch.rectangle.two_point", &json!({"p0": [0, 0], "p1": [12, 8]})).unwrap();
-        let file = std::env::temp_dir().join(format!("solidcraft-export-svg-{}.svg", std::process::id()));
+        let file = std::env::temp_dir().join(format!("orbe-export-svg-{}.svg", std::process::id()));
         let out = s.execute("sketch.export_svg", &json!({"path": file.to_str().unwrap()})).unwrap();
         assert_eq!(out["elements"], 1, "{out}");
         let written = std::fs::read_to_string(&file).unwrap();

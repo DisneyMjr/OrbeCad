@@ -1,5 +1,5 @@
 # Writes shelled.FCStd: a PartDesign body called "Housing" whose history ends in a Thickness
-# (shell), which SolidCraft does not rebuild, so the file's solids come in with its sketches
+# (shell), which OrbeCad does not rebuild, so the file's solids come in with its sketches
 # beside them. A fully constrained 40 x 20 mm rectangle on the XY plane is padded 10 mm; a
 # datum plane 10 mm up holds a 6 mm circle centred at (20, 10) pocketed 4 mm; a 5 x 5 mm
 # rectangle on the XZ plane is used by nothing; the shell takes the top face off, 1 mm thick.

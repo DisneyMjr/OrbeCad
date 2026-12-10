@@ -10,9 +10,9 @@
 //! geometry it had.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{LinkGeom, LinkKind, Sketch};
+use orbecore_record::Vec2;
+use orbe_geom::prelude::*;
+use orbe_sketch::{LinkGeom, LinkKind, Sketch};
 
 use super::sketch::edit;
 use super::sketch_store;
@@ -160,7 +160,7 @@ fn moved(a: &[(String, Vec2)], b: &[(String, Vec2)]) -> bool {
 }
 
 fn placement_info(s: &Session, path: &[u64]) -> PlacementInfo {
-    PlacementInfo { path: path.to_vec(), name: solidcraft_doc::project::path_label(&s.doc, path) }
+    PlacementInfo { path: path.to_vec(), name: orbe_doc::project::path_label(&s.doc, path) }
 }
 
 /// The solve report `edit` returns (`null` when the sketch wasn't solved), typed.
@@ -199,7 +199,7 @@ pub(super) fn touched_links(sk: &Sketch, ids: &[String]) -> Vec<String> {
 
 /// Distance from `p` to the segment `a`–`b`.
 fn seg_dist(p: Vec2, a: Vec2, b: Vec2) -> f64 {
-    solidcraft_kernel::points::polyline_2d_closest_point([p.x, p.y], &[[a.x, a.y], [b.x, b.y]])
+    orbe_kernel::points::polyline_2d_closest_point([p.x, p.y], &[[a.x, a.y], [b.x, b.y]])
         .ok()
         .flatten()
         .map_or(f64::INFINITY, |(distance, _)| distance)
@@ -239,11 +239,11 @@ fn piece_on(sk: &Sketch, ci: usize, g: &LinkGeom, tol: f64) -> bool {
     let probe = match g {
         LinkGeom::Point(p) => vec![*p],
         LinkGeom::Line(a, b) | LinkGeom::Arc { a, b, .. } => vec![g.spot(), *a, *b],
-        LinkGeom::Conic { a, apex, b, rho } => vec![solidcraft_sketch::conic_point(*a, *apex, *b, *rho, 0.5), *a, *b],
+        LinkGeom::Conic { a, apex, b, rho } => vec![orbe_sketch::conic_point(*a, *apex, *b, *rho, 0.5), *a, *b],
         LinkGeom::Circle(c, r) => vec![g.spot(), *c - Vec2::X * *r, *c + Vec2::Y * *r],
         LinkGeom::Ellipse { major, .. } => vec![*major],
         LinkGeom::Spline { pts, control, degree, periodic, nurbs } => {
-            [0.0, 0.5, 1.0].map(|t| solidcraft_sketch::spline_point_mode(pts, *control, *degree, *periodic, nurbs.as_ref(), t)).to_vec()
+            [0.0, 0.5, 1.0].map(|t| orbe_sketch::spline_point_mode(pts, *control, *degree, *periodic, nurbs.as_ref(), t)).to_vec()
         }
     };
     probe.iter().all(|p| on_curve(sk, ci, *p, tol))
@@ -306,7 +306,7 @@ fn covers_turn(spans: &[(f64, f64)], slack: f64) -> bool {
 }
 
 /// Before curves and points of a sketch are deleted: each link that keeps some of its members
-/// records the source edges of the members going ([`solidcraft_sketch::Link::omit_edges`], by
+/// records the source edges of the members going ([`orbe_sketch::Link::omit_edges`], by
 /// their persistent names), so exactly those stay deleted when it is next updated, however
 /// its source moves or is resized. A curve on a point that goes, goes too. Returns the links
 /// that stay linked that way.
@@ -318,7 +318,7 @@ fn covers_turn(spans: &[(f64, f64)], slack: f64) -> bool {
 /// what remains of it where it is (#5098).
 pub(super) fn omit_removed(
     sk: &mut Sketch,
-    pieces: &std::collections::BTreeMap<String, std::result::Result<Vec<solidcraft_doc::project::EdgePieces>, String>>,
+    pieces: &std::collections::BTreeMap<String, std::result::Result<Vec<orbe_doc::project::EdgePieces>, String>>,
     curves: &[usize],
     points: &[usize],
     cmd: &str,
@@ -385,11 +385,11 @@ pub(super) fn omit_removed(
                 if !e.exact {
                     return Err("its source edge's name is not exact".into());
                 }
-                let family = solidcraft_doc::project::omit_name(&e.name);
+                let family = orbe_doc::project::omit_name(&e.name);
                 // One of a family of edges told apart only by numbers (several edges between the
                 // same two faces, or the pieces of a split face, such as a hole's two halves): the
                 // numbers may pass between them, so only the whole family is kept out.
-                if edges.iter().enumerate().any(|(j, other)| j != i && solidcraft_doc::project::omit_name(&other.name) == family && !covered(j)) {
+                if edges.iter().enumerate().any(|(j, other)| j != i && orbe_doc::project::omit_name(&other.name) == family && !covered(j)) {
                     return Err("its source edge is one of several told apart only by number".into());
                 }
                 out.push(family);
@@ -408,7 +408,7 @@ pub(super) fn omit_removed(
             if l.omit_edges.contains(&name) {
                 continue;
             }
-            if l.omit_edges.len() >= solidcraft_sketch::MAX_LINK_OMIT {
+            if l.omit_edges.len() >= orbe_sketch::MAX_LINK_OMIT {
                 return Err(bad(cmd, "too many deleted members of one projection"));
             }
             l.omit_edges.push(name);
@@ -520,7 +520,7 @@ fn update_references(s: &mut Session, p: &Value) -> Result<Value> {
             .flat_map(|p| p.source.into_iter().chain(p.author))
             .collect();
         // The exploded view is shown, never captured (as component.capture_position does).
-        let moves: Vec<(u64, solidcraft_doc::Mat)> = s.uncaptured_moves().iter().filter(|(o, _)| read.contains(o)).map(|(o, m)| (*o, *m)).collect();
+        let moves: Vec<(u64, orbe_doc::Mat)> = s.uncaptured_moves().iter().filter(|(o, _)| read.contains(o)).map(|(o, m)| (*o, *m)).collect();
         for (o, _) in &moves {
             s.clear_pending_move(*o);
         }
@@ -633,7 +633,7 @@ fn repair_link(s: &mut Session, p: &Value) -> Result<Value> {
     let used: std::collections::BTreeSet<usize> = curves.iter().filter_map(|c| scratch.curves.get(*c)).flat_map(|c| c.kind.point_ids()).collect();
     let mut geom: Vec<LinkGeom> = curves.iter().filter_map(|c| scratch.curve_link_geom(*c)).collect();
     geom.extend(scratch.link_points(&fresh).into_iter().filter(|q| !used.contains(q)).filter_map(|q| scratch.point(q)).map(LinkGeom::Point));
-    let wires: Vec<Vec<solidcore_record::Vec3>> =
+    let wires: Vec<Vec<orbecore_record::Vec3>> =
         scratch.link_wires(&fresh).iter().filter_map(|w| scratch.wires.get(*w).map(|w| w.pts.clone())).collect();
     if let Some(l) = sk.links.iter_mut().find(|l| l.id == link) {
         l.source = new.source;

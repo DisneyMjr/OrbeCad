@@ -1,15 +1,15 @@
-//! Booleans: solidcore-ops' ([`solidcore_ops::boolean`]), on copies of the operands.
+//! Booleans: orbecore-ops' ([`orbecore_ops::boolean`]), on copies of the operands.
 //!
-//! solidcore-ops' booleans take their operands by value, as the kernel does: it edits the first
-//! and consumes the second. A SolidCraft body never changes, so every operation here copies its
+//! orbecore-ops' booleans take their operands by value, as the kernel does: it edits the first
+//! and consumes the second. A OrbeCad body never changes, so every operation here copies its
 //! operands first ([`Body::copy`], `SmApiBrepCopy`).
 
-use solidcore::Result as SolidResult;
-use solidcore::boolean::api_brep as sm;
-use solidcore::geom::a_object::BooleanOperation;
-use solidcore::kernel::Kernel;
-use solidcore::topology::Brep;
-use solidcore_ops::boolean as ops;
+use orbecore::Result as SolidResult;
+use orbecore::boolean::api_brep as sm;
+use orbecore::geom::a_object::BooleanOperation;
+use orbecore::kernel::Kernel;
+use orbecore::topology::Brep;
+use orbecore_ops::boolean as ops;
 
 use super::Body;
 use super::call;
@@ -58,7 +58,7 @@ pub(crate) fn boolean(a: &Body, b: &Body, op: BooleanOp) -> Result<Option<Body>>
 /// [`boolean`] of `a` and `b` tagged as operands 0 and 1 ([`super::history::tag`]): the tagged
 /// copies are the operation's to consume, so they are not copied again. A boolean of tagged
 /// copies made them and then copied them both, the larger operand's copy as dear as the
-/// boolean on a body of many faces (solidcore#3359). On a union radial-sector failure, retries
+/// boolean on a body of many faces (orbecore#3359). On a union radial-sector failure, retries
 /// via [`ops::union_copies`] on fresh tagged copies so tagged unions keep the same recovery as
 /// [`boolean`] (#21114) without copying on the fast path. A failure's dump gets `a` and `b`.
 pub(crate) fn boolean_tagged(a: &Body, b: &Body, op: BooleanOp) -> Result<Option<Body>> {
@@ -72,7 +72,7 @@ pub(crate) fn boolean_tagged(a: &Body, b: &Body, op: BooleanOp) -> Result<Option
     let Err(ref err) = first else {
         return first;
     };
-    if !matches!(err, Error::Solidcore(msg) if msg.contains("boolean::merge::p2::make_faceuse") && msg.contains("no radial edge use")) {
+    if !matches!(err, Error::Orbecore(msg) if msg.contains("boolean::merge::p2::make_faceuse") && msg.contains("no radial edge use")) {
         return first;
     }
     let ta = super::history::tag(a, 0)?;
@@ -128,11 +128,11 @@ pub(crate) fn merged(k: &mut Kernel, a: Brep, b: Brep, op: BooleanOp) -> SolidRe
     let mut r = sm::boolean(k, a, b, kernel_operation(op))?;
     // Grow the result's tolerances to cover marginal edge/vertex, vertex/face and
     // edge/face gaps, so an otherwise-sound union is not refused as "Bad Gap" for a
-    // sub-micron gap (SolidCraft issue #10, fuzzer seed 73). Tolerances only grow:
+    // sub-micron gap (OrbeCad issue #10, fuzzer seed 73). Tolerances only grow:
     // a body that already passes is unchanged; a marginal failure becomes sound.
     // Offset and shell already grow their results' tolerances this way. First, a vertex
     // a grazing cut left wider than the check allows is centred on its edges' ends.
-    solidcore::topology::brep::validation::update_tolerances_after_boolean(k, &mut r.result)?;
+    orbecore::topology::brep::validation::update_tolerances_after_boolean(k, &mut r.result)?;
     Ok(r.result)
 }
 
@@ -145,7 +145,7 @@ pub(crate) fn merged(k: &mut Kernel, a: Brep, b: Brep, op: BooleanOp) -> SolidRe
 /// against the result so far ([`union_one_by_one`]). The union of solids is the same set
 /// whichever pairing computes it, and a pair the level scheme cannot classify may classify fine
 /// against the accumulated body, so a join of many bodies that fails one pairing is built
-/// instead of refused (SolidCraft issue #16552). Any other failure — a deliberate refusal such
+/// instead of refused (OrbeCad issue #16552). Any other failure — a deliberate refusal such
 /// as the solid leak, an unported step, a cancellation — keeps its own error; so does a failure
 /// of the retry.
 pub(crate) fn union_all(bodies: &[&Body]) -> Result<Body> {

@@ -12,16 +12,16 @@
 //! `pixels_per_point`, offset by the viewport rect); `model` pixels are pixels of a
 //! `ui.render` of the same size, so an agent can render, look, and pick without a window.
 
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::collections::HashMap;
 
 use egui::{Pos2, Rect, pos2, vec2};
 use serde_json::{Value, json};
 
-use solidcore_record::Vec3;
-use solidcraft_engine::SectionPlane;
-use solidcraft_engine::doc::{apply_point, is_identity};
-use solidcraft_engine::geom::Mesh;
+use orbecore_record::Vec3;
+use orbe_engine::SectionPlane;
+use orbe_engine::doc::{apply_point, is_identity};
+use orbe_engine::geom::Mesh;
 
 use crate::SolveApp;
 
@@ -85,12 +85,12 @@ pub fn pick_command(app: &mut SolveApp, p: &Value) -> Result<Value, String> {
                 .ok_or("view.pick: `point_px` must be a number from 0 to 1024".to_string())? as f32,
         ),
     };
-    let clouds_on = solidcraft_engine::point_cloud_pick::clouds_requested(p)?;
+    let clouds_on = orbe_engine::point_cloud_pick::clouds_requested(p)?;
     let cloud_radius = match p.get("cloud_radius") {
-        None | Some(Value::Null) => solidcraft_engine::point_cloud_pick::DEFAULT_CLOUD_RADIUS_MM,
+        None | Some(Value::Null) => orbe_engine::point_cloud_pick::DEFAULT_CLOUD_RADIUS_MM,
         Some(v) => {
-            v.as_f64().filter(|x| x.is_finite() && (0.0..=solidcraft_engine::point_cloud_pick::MAX_CLOUD_RADIUS_MM).contains(x)).ok_or_else(|| {
-                format!("view.pick: `cloud_radius` must be a number from 0 to {}", solidcraft_engine::point_cloud_pick::MAX_CLOUD_RADIUS_MM)
+            v.as_f64().filter(|x| x.is_finite() && (0.0..=orbe_engine::point_cloud_pick::MAX_CLOUD_RADIUS_MM).contains(x)).ok_or_else(|| {
+                format!("view.pick: `cloud_radius` must be a number from 0 to {}", orbe_engine::point_cloud_pick::MAX_CLOUD_RADIUS_MM)
             })?
         }
     };
@@ -240,8 +240,8 @@ pub fn pick_command(app: &mut SolveApp, p: &Value) -> Result<Value, String> {
 /// exactly as the mouse picker skips them.
 fn face_candidates(
     app: &SolveApp,
-    st: &solidcraft_engine::doc::ModelState,
-    bounds: &[(String, solidcraft_engine::geom::Aabb3)],
+    st: &orbe_engine::doc::ModelState,
+    bounds: &[(String, orbe_engine::geom::Aabb3)],
     input: &Input,
     active_bodies: &Option<crate::viewport::ActiveBodyNames>,
     replaced: &[String],
@@ -279,7 +279,7 @@ fn face_candidates(
 /// normals) is solved exactly against its plane, so a box picks to the last digit; a curved
 /// face keeps the mesh hit (within the display tolerance) and takes its normal interpolated
 /// from the mesh's per-vertex surface normals.
-fn refine(m: &Mesh, ti: usize, t: f64, lo: Vec3, ld: Vec3, place: &solidcraft_engine::doc::Mat) -> Option<(Vec3, Vec3)> {
+fn refine(m: &Mesh, ti: usize, t: f64, lo: Vec3, ld: Vec3, place: &orbe_engine::doc::Mat) -> Option<(Vec3, Vec3)> {
     let [a, b, c] = *m.triangles.get(ti)?;
     let (p0, p1, p2) = (m.positions.get(a as usize)?, m.positions.get(b as usize)?, m.positions.get(c as usize)?);
     let lp = lo + ld * t;
@@ -307,7 +307,7 @@ fn refine(m: &Mesh, ti: usize, t: f64, lo: Vec3, ld: Vec3, place: &solidcraft_en
 }
 
 /// A placement is rigid, so a direction rides along it as a point difference.
-fn apply_dir(place: &solidcraft_engine::doc::Mat, at: Vec3, n: Vec3) -> Vec3 {
+fn apply_dir(place: &orbe_engine::doc::Mat, at: Vec3, n: Vec3) -> Vec3 {
     if is_identity(place) {
         return n;
     }
@@ -368,8 +368,8 @@ pub(crate) struct CapHit {
 #[allow(clippy::too_many_arguments)]
 fn section_cap(
     app: &SolveApp,
-    st: &solidcraft_engine::doc::ModelState,
-    bounds: &[(String, solidcraft_engine::geom::Aabb3)],
+    st: &orbe_engine::doc::ModelState,
+    bounds: &[(String, orbe_engine::geom::Aabb3)],
     input: &Input,
     planes: &[SectionPlane],
     first_kept: Option<f64>,
@@ -413,8 +413,8 @@ pub(crate) fn section_plane_at(app: &SolveApp, pos: Pos2) -> Option<SectionPlane
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn body_cut_at(
     app: &SolveApp,
-    st: &solidcraft_engine::doc::ModelState,
-    bounds: &[(String, solidcraft_engine::geom::Aabb3)],
+    st: &orbe_engine::doc::ModelState,
+    bounds: &[(String, orbe_engine::geom::Aabb3)],
     o: Vec3,
     d: Vec3,
     t_cap: f64,
@@ -475,8 +475,8 @@ pub(crate) fn body_cut_at(
 #[allow(clippy::too_many_arguments)]
 fn near_edges(
     app: &SolveApp,
-    st: &solidcraft_engine::doc::ModelState,
-    bounds: &[(String, solidcraft_engine::geom::Aabb3)],
+    st: &orbe_engine::doc::ModelState,
+    bounds: &[(String, orbe_engine::geom::Aabb3)],
     proj: &crate::viewport::Proj,
     input: &Input,
     pos: Pos2,
@@ -663,7 +663,7 @@ fn vertex_json(v: &VertexHit) -> Value {
     json!({ "point": v3(v.point), "distance_px": v.dist_px })
 }
 
-fn cloud_json(input: &Input, h: &solidcraft_engine::point_cloud_pick::CloudPickHit, dist_px: Option<f32>) -> Value {
+fn cloud_json(input: &Input, h: &orbe_engine::point_cloud_pick::CloudPickHit, dist_px: Option<f32>) -> Value {
     let mut j = json!({
         "pixel": input.raw,
         "body": null,
@@ -695,7 +695,7 @@ fn cloud_candidates(
     cloud_radius: f64,
     section: &[SectionPlane],
     all: bool,
-) -> Vec<(solidcraft_engine::point_cloud_pick::CloudPickHit, Option<f32>)> {
+) -> Vec<(orbe_engine::point_cloud_pick::CloudPickHit, Option<f32>)> {
     if input.pixel.is_some() && point_px.is_some_and(|p| p <= 0.0) {
         return Vec::new();
     }
@@ -704,7 +704,7 @@ fn cloud_candidates(
     }
     let mut out = Vec::new();
     // Every cloud is searched to the same depth: the nearest across clouds is chosen after.
-    for raw_cloud in solidcraft_engine::view::shown_point_clouds(&app.session) {
+    for raw_cloud in orbe_engine::view::shown_point_clouds(&app.session) {
         if raw_cloud.is_empty() {
             continue;
         }
@@ -715,13 +715,13 @@ fn cloud_candidates(
             Some(pos) => {
                 let px = point_px.unwrap_or_else(|| ((cloud.point_size as f32) * 0.5 + 2.0).max(6.0));
                 let (a, b) = crate::pick_index::reach(proj, pos, px);
-                solidcraft_engine::point_cloud_pick::pick_cloud_screen(&cloud, index.as_deref(), input.o, input.d, a, b, max_depth, section, |w| {
+                orbe_engine::point_cloud_pick::pick_cloud_screen(&cloud, index.as_deref(), input.o, input.d, a, b, max_depth, section, |w| {
                     proj.to_screen(w).map(|sp| sp.distance(pos)).filter(|d| *d <= px)
                 })
                 .map(|(h, dpx)| (h, Some(dpx)))
             }
             None => {
-                solidcraft_engine::point_cloud_pick::pick_cloud_ray(&cloud, index.as_deref(), input.o, input.d, cloud_radius, 0.0, max_depth, section)
+                orbe_engine::point_cloud_pick::pick_cloud_ray(&cloud, index.as_deref(), input.o, input.d, cloud_radius, 0.0, max_depth, section)
                     .map(|h| (h, None))
             }
         };

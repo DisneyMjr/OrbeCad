@@ -2,8 +2,8 @@
 use crate::dialogs::Kind;
 use crate::scenario::Harness;
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::Sel;
+use orbe_engine::geom::prelude::*;
 
 fn result(h: &Harness) -> &Value {
     match &h.app.dialog.as_ref().unwrap().kind {
@@ -34,7 +34,7 @@ fn measure_starts_with_selected_vertices_edges_and_faces() {
                     _ => {
                         let st = crate::open_meshing::session_world(&h.app.session);
                         let mesh = st.body("Box").unwrap().mesh();
-                        let point = solidcore_record::Vec3::from(point);
+                        let point = orbecore_record::Vec3::from(point);
                         let index = if kind == "edge" {
                             mesh.edges.iter().position(|e| e.windows(2).any(|w| point.dist_to_segment(w[0], w[1]) < 1e-6)).unwrap()
                         } else {
@@ -66,7 +66,7 @@ fn measure_starts_with_selected_vertices_edges_and_faces() {
             }
             if kind == "vertex"
                 && count == 2
-                && let Ok(dir) = std::env::var("SOLIDCRAFT_MEASURE_EVIDENCE")
+                && let Ok(dir) = std::env::var("ORBE_MEASURE_EVIDENCE")
             {
                 h.ctx = egui::Context::default();
                 crate::fonts::setup_bundled_fonts(&h.ctx);
@@ -154,7 +154,7 @@ fn point_coordinates_are_not_truncated_in_the_measure_panel() {
                 last = Some(output);
             }
             let output = last.unwrap();
-            if let Ok(dir) = std::env::var("SOLIDCRAFT_MEASURE_EVIDENCE") {
+            if let Ok(dir) = std::env::var("ORBE_MEASURE_EVIDENCE") {
                 let bounds = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
                 let image = crate::ui_kit::test_raster(&h.ctx, output.shapes.clone(), output.pixels_per_point, bounds, &textures);
                 std::fs::create_dir_all(&dir).unwrap();
@@ -554,7 +554,7 @@ fn measure_takes_a_spheres_woken_centre_through_its_face() {
     h.settle();
     h.app.start("inspect.measure");
     h.step(&json!({ "move": { "world": [35.774, 35.774, 35.774] } })).unwrap();
-    let centre = solidcore_record::Vec3::new(30.0, 30.0, 30.0);
+    let centre = orbecore_record::Vec3::new(30.0, 30.0, 30.0);
     assert!(
         h.app.viewport.woken.points.iter().any(|p| p.at.dist(centre) < 1e-6),
         "hover {:?} woken {:?}",
@@ -602,7 +602,7 @@ fn measure_takes_a_sketch_lines_woken_middle() {
     h.settle();
     h.app.start("inspect.measure");
     h.step(&json!({ "move": { "sketch": [10, 2.5] } })).unwrap();
-    let middle = solidcore_record::Vec3::new(20.0, 5.0, 0.0);
+    let middle = orbecore_record::Vec3::new(20.0, 5.0, 0.0);
     assert!(h.app.viewport.woken.points.iter().any(|p| p.at.dist(middle) < 1e-9), "{:?}", h.app.viewport.woken);
     h.step(&json!({ "click": { "sketch": [20, 5] } })).unwrap();
     let picked = &h.app.dialog.as_ref().unwrap().inputs[0].items;
@@ -659,7 +659,7 @@ fn dual_measure_toggle_updates_panel_and_viewport_and_can_be_turned_off() {
 
 /// Optional full-size UI evidence from the same rendered controls exercised by the test.
 fn dual_measure_evidence(h: &mut Harness, name: &str) {
-    let Ok(dir) = std::env::var("SOLIDCRAFT_DUAL_MEASURE_EVIDENCE") else { return };
+    let Ok(dir) = std::env::var("ORBE_DUAL_MEASURE_EVIDENCE") else { return };
     h.ctx = egui::Context::default();
     crate::fonts::setup_bundled_fonts(&h.ctx);
     let bounds = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280., 720.));
@@ -683,7 +683,7 @@ fn dual_measure_shows_a_selected_edges_length_in_both_units() {
     h.app.home.open = false;
     h.app.preferences.length_decimals = 2;
     h.app.run("solid.box", json!({"length":6.5,"width":10,"height":5,"body_name":"Box"})).unwrap();
-    let point = solidcore_record::Vec3::new(3.25, 0., 0.);
+    let point = orbecore_record::Vec3::new(3.25, 0., 0.);
     let index = {
         let st = crate::open_meshing::session_world(&h.app.session);
         let mesh = st.body("Box").unwrap().mesh();

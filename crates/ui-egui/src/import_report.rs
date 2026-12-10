@@ -8,8 +8,8 @@
 //! be copied or saved, and the last one stays open from Plugins › Last import report… after OK.
 
 use serde_json::Value;
-use solidcraft_engine::plugin::{LossReport, LossSeverity};
-use solidcraft_ui_text::{format, tr};
+use orbe_engine::plugin::{LossReport, LossSeverity};
+use orbe_ui_text::{format, tr};
 
 use crate::{SolveApp, ui_kit};
 
@@ -251,7 +251,7 @@ fn save(app: &mut SolveApp) {
         let as_json = std::path::Path::new(&path).extension().is_some_and(|e| e.eq_ignore_ascii_case("json"));
         // Through `vfs`, like every other save: the web app hands it out as a download.
         let written = if as_json { json } else { Ok(text) }
-            .and_then(|body| solidcraft_engine::io::vfs::write(&path, body.as_bytes()).map_err(|e| e.to_string()));
+            .and_then(|body| orbe_engine::io::vfs::write(&path, body.as_bytes()).map_err(|e| e.to_string()));
         match written {
             Ok(()) => app.set_status(format("import_report.saved", &[("path", &path)]), false),
             Err(error) => app.set_status(format("import_report.save_failed", &[("error", &error)]), true),
@@ -338,7 +338,7 @@ pub(crate) fn detail_lines(report: &LossReport) -> Vec<String> {
 /// The window, while a report is open.
 pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(shown) = app.import_report.as_ref().filter(|shown| shown.open) else { return };
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = orbe_ui_text::scope(&app.preferences.language);
     let title = tr("import_report.title").to_string();
     let ok = tr("import_report.ok").to_string();
     let heading = format("import_report.heading", &[("name", &shown.design), ("plugin", &shown.plugin)]);
@@ -522,7 +522,7 @@ mod tests {
     #[test]
     fn import_report_stays_after_ok_and_the_plugins_menu_shows_it_again() {
         crate::i18n::install();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let reply = serde_json::json!({"name":"Bracket","plugin":"Sample","loss_report":{"summary":"done","items":[],"details":details()}});
         offer(&mut app, &reply);
         let shown = app.import_report.as_mut().expect("a report");

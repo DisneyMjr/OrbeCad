@@ -1,6 +1,6 @@
-use solidcore_record::{Loop2, Region2, Seg2, Vec2};
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::paper::{Clip, Dashes, Group, Item, NoPictures, ObjectKind, Picture, Scene};
+use orbecore_record::{Loop2, Region2, Seg2, Vec2};
+use orbe_geom::Aabb2;
+use orbe_geom::paper::{Clip, Dashes, Group, Item, NoPictures, ObjectKind, Picture, Scene};
 
 use super::png::tests::{Image, Provider, read};
 use super::*;
@@ -11,7 +11,7 @@ const BLUES: [PaperColour; 2] = [PaperColour::Blueprint, PaperColour::PrussianBl
 /// writer's number text ends on its grid's step.
 #[test]
 fn the_writers_grids_are_listed_with_their_number_text() {
-    use solidcraft_geom::paper::Grid;
+    use orbe_geom::paper::Grid;
     assert_eq!(writer_grids().unwrap(), [Grid::NANOMETRE, Grid::new(1e5).unwrap()]);
     for (decimals, step) in [(NANOMETRES, "0.000001"), (TEN_NANOMETRES, "0.00001")] {
         let mut text = String::new();
@@ -40,7 +40,7 @@ fn picture(source: u64, opacity: f64) -> Item {
 
 /// [`sheet`] with text in the drawing font, a dashed line, and a picture its object's clip cuts.
 fn everything() -> Scene {
-    use solidcraft_sketch::{TextStyle, paper_text};
+    use orbe_sketch::{TextStyle, paper_text};
     let (runs, fonts) = paper_text("Ø12 ±0.1", None, "", p(3.0, 7.5), 1.5, 0.0, &TextStyle::default()).unwrap().unwrap();
     let mut items: Vec<Item> = runs.into_iter().map(Item::Text).collect();
     let pattern = Some(Dashes { lengths_mm: vec![1.0, 0.5], phase_mm: 0.0 });

@@ -13,7 +13,7 @@ macro_rules! appearance_preferences {
             /// A picture behind the model in place of the view's background; empty for none.
             background_image: String = String::new(), PAGE_APPEARANCE;
             /// Colour vision mode (#778): `off`, `protan`, `deutan` or `tritan`.
-            color_vision: solidcraft_theme::ColorVision = solidcraft_theme::ColorVision::Off, PAGE_APPEARANCE;
+            color_vision: orbe_theme::ColorVision = orbe_theme::ColorVision::Off, PAGE_APPEARANCE;
             /// The application bar's logo in the theme's accent instead of the theme's logo colours.
             logo_accent: bool = false, PAGE_APPEARANCE;
             /// `dark`, `light` or `system` (follow the operating system), or a theme file's id: a
@@ -21,7 +21,7 @@ macro_rules! appearance_preferences {
             theme: String = "dark".into(), PAGE_APPEARANCE;
             /// Theme used when the operating system is light; unknown ids resolve to Light.
             theme_day: String = "light".into(), PAGE_APPEARANCE;
-            /// Desktop: a `solidcraft-theme/1` file another tool writes, followed as the theme and
+            /// Desktop: a `orbe-theme/1` file another tool writes, followed as the theme and
             /// reloaded when it changes (#7573). Empty (the default): no file is followed.
             theme_follow: String = String::new(), PAGE_APPEARANCE;
             /// Theme used when the operating system is dark; unknown ids resolve to Dark.

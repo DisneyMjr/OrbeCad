@@ -1,4 +1,4 @@
-//! SMLib B-reps out to SolidCraft's schema 4 B-rep (`solidcraft_geom::brep`, docs/native-brep.md),
+//! SMLib B-reps out to OrbeCad's schema 4 B-rep (`orbe_geom::brep`, docs/native-brep.md),
 //! and the primitive solids beyond the box.
 //!
 //! The C API hands out SMLib's B-rep as flat arrays (`smlib_brep_export`, laid out like USD's
@@ -29,19 +29,19 @@
 //!   on the surface's internal rational B-spline, whose angular parameter is not the angle
 //!   (SmCylinder.h: "the map from one to the other is not linear"), and a circle's or ellipse's
 //!   on its NURBS parameter, not its angle; those pcurves are computed from the edge record on
-//!   the face's surface record (`solidcore_ops::pcurve`). Every loop is moved by whole
+//!   the face's surface record (`orbecore_ops::pcurve`). Every loop is moved by whole
 //!   periods into the face's domain.
 //! - **Tolerances:** each edge's and vertex's own as SMLib reports it (`EDGE_TOLERANCE`,
 //!   `VERTEX_TOLERANCE`), never below a floor of 10⁻⁶ of the body's size (at least 10⁻⁵ mm),
 //!   which is the body's; from a library without them, SMLib's intersection tolerance (or the
 //!   floor where larger) for the body, every edge and every vertex.
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::TAU;
 
 use std::collections::{HashMap, HashSet};
 
-use solidcore_record::Vec3;
-use solidcore_record::brep as b;
+use orbecore_record::Vec3;
+use orbecore_record::brep as b;
 
 use crate::flat::{self, *};
 use crate::history::{Order, Piece};
@@ -135,7 +135,7 @@ impl Brep {
     /// [`Brep::to_native_ordered`] of a sheet made only to read a file's trims from
     /// ([`crate::pcurves`]): the trims SMLib builds for it raise their edges by upstream's
     /// sampled distance, not a proved one (see [`crate::core::to_arrays_sampled_trims`] and
-    /// [`solidcore::Kernel::with_sampled_trim_raise`]).
+    /// [`orbecore::Kernel::with_sampled_trim_raise`]).
     pub(crate) fn to_native_ordered_sampled_trims(&self) -> std::result::Result<(b::Brep, Order), ExportError> {
         let arrays = crate::core::to_arrays_sampled_trims(self.core()).map_err(ExportError::Smlib)?;
         native_ordered(&arrays).and_then(|(mut brep, _, order)| {
@@ -436,7 +436,7 @@ fn surfaces(flat: View, n_faces: usize) -> Res<Vec<(b::Surface, Option<b::Surfac
 /// `form`, the NURBS the edge runs on over `range`: what [`b::Edge::curve_interval`] reads (an
 /// ellipse's radii scale its axes, not the way its angle turns).
 fn along(f: b::Frame, form: &b::Curve, range: [f64; 2]) -> Res<b::Frame> {
-    let eval = solidcraft_geom::brep::eval::CurveEval::new(form).map_err(|e| invalid(format!("circle NURBS form: {e}")))?;
+    let eval = orbe_geom::brep::eval::CurveEval::new(form).map_err(|e| invalid(format!("circle NURBS form: {e}")))?;
     let [t0, t1] = range;
     let (p, q) = (eval.point(t0), eval.point(t0 + 1e-3 * (t1 - t0)));
     let (Some(p), Some(q)) = (p, q) else { return Err(invalid("circle NURBS form")) };
@@ -692,7 +692,7 @@ fn mapped(
     // dropped with their control points (on an edgeuse against its edge the trim is reversed
     // first, so the issue's dead span sits inside the start as a run a rounding after it). SMLib can hand over a trim whose domain runs a rounding
     // past the edge's interval with a dead span there (knots `5 x4, 5.00000000003 x5` on an edge
-    // ending at 5: the slot of a sloped bar, solidcraft#12365), or whose last interior knots lie
+    // ending at 5: the slot of a sloped bar, orbe#12365), or whose last interior knots lie
     // one ulp past its end knots. Moving the ends alone left a run of 9 knots at 5, or an
     // unordered vector, which the record refuses, and the body was lost. A basis function whose
     // support has no length is zero on the domain, so dropping its knot and point leaves the
@@ -804,10 +804,10 @@ fn mapped(
 fn along_edge(trim: &b::Curve2, surface: &b::Surface, curve: &b::Curve, [t0, t1]: [f64; 2], reach: f64) -> bool {
     const STEPS: u8 = 5;
     let ts: Vec<f64> = (0..=STEPS).map(|i| if i == STEPS { t1 } else { t0 + (t1 - t0) * f64::from(i) / f64::from(STEPS) }).collect();
-    let Some(uvs) = ts.iter().map(|t| solidcore_ops::pcurve::eval(trim, *t)).collect::<Option<Vec<_>>>() else {
+    let Some(uvs) = ts.iter().map(|t| orbecore_ops::pcurve::eval(trim, *t)).collect::<Option<Vec<_>>>() else {
         return false;
     };
-    let Some(on_face) = solidcore_ops::pcurve::surface_points(surface, &uvs) else {
+    let Some(on_face) = orbecore_ops::pcurve::surface_points(surface, &uvs) else {
         return false;
     };
     ts.iter().zip(&on_face).all(|(t, p)| match point3(curve, *t) {
@@ -977,7 +977,7 @@ fn native_ordered(arrays: &Arrays) -> Res<(b::Brep, Report, Order)> {
         let r = range.get(4 * f..4 * f + 4).ok_or_else(|| invalid("face range"))?;
         // A face with a NURBS form is parameterised on it: its range and trims are that NURBS's.
         let params = nurbs.as_ref().unwrap_or(&surface);
-        let natural = solidcore_ops::label::surface_natural(params);
+        let natural = orbecore_ops::label::surface_natural(params);
         let domain = [onto([r[0], r[2]], natural[0]), onto([r[1], r[3]], natural[1])];
         // SMLib's own trims are taken where the arrays carry them: B-spline faces, NURBS forms, and
         // planes (mapped onto the plane's own (u, v) by the export).
@@ -1563,7 +1563,7 @@ fn canonical(parts: Parts, n_vertices: usize, flat: View, tolerances: &Tolerance
         })
         .collect::<Res<Vec<_>>>()?;
     let brep = b::Brep { version: b::VERSION, tolerance, regions, shells, faces: face_records, edges: edge_records, vertices };
-    solidcore_ops::record_check::validate_built(&brep).map_err(|e| invalid(format!("the mapped B-rep does not validate: {e}")))?;
+    orbecore_ops::record_check::validate_built(&brep).map_err(|e| invalid(format!("the mapped B-rep does not validate: {e}")))?;
     let placed_faces = |new: &[Option<u32>]| -> Res<Vec<usize>> {
         new.iter()
             .enumerate()
@@ -1874,7 +1874,7 @@ fn pcurves<'a>(
         let mut loop_uses = Vec::with_capacity(l.len());
         for (&(e, forward), given) in l.iter().zip(g) {
             let geometry = edge(e).ok_or_else(|| invalid("edge"))?;
-            loop_uses.push(solidcore_ops::pcurve::EdgeUse {
+            loop_uses.push(orbecore_ops::pcurve::EdgeUse {
                 edge: e,
                 curve: geometry.curve,
                 interval: geometry.interval,
@@ -1885,7 +1885,7 @@ fn pcurves<'a>(
         }
         uses.push(loop_uses);
     }
-    let mut curves = solidcore_ops::pcurve::pcurves_within(surface, &uses, tolerance, Some(domain)).map_err(|e| invalid(format!("pcurve: {e}")))?;
+    let mut curves = orbecore_ops::pcurve::pcurves_within(surface, &uses, tolerance, Some(domain)).map_err(|e| invalid(format!("pcurve: {e}")))?;
     into_domain(surface, domain, &mut curves);
     Ok(curves)
 }
@@ -2000,7 +2000,7 @@ fn point2(c: &b::Curve2, t: f64) -> Option<[f64; 2]> {
 
 /// Moves each loop's pcurves by whole periods so the loop's middle is nearest the domain's.
 fn into_domain(surface: &b::Surface, domain: [[f64; 2]; 2], curves: &mut [Vec<b::Curve2>]) {
-    for (d, natural) in solidcore_ops::label::surface_natural(surface).into_iter().enumerate() {
+    for (d, natural) in orbecore_ops::label::surface_natural(surface).into_iter().enumerate() {
         if natural != b::Natural::Periodic {
             continue;
         }

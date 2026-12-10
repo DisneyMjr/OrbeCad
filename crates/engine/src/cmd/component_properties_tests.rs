@@ -1,7 +1,7 @@
 use crate::Session;
 use serde_json::{Value, json};
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Vec2, Vec3};
+use orbe_geom::prelude::*;
 
 fn run(s: &mut Session, cmd: &str, params: Value) -> Value {
     s.execute(cmd, &params).unwrap()
@@ -319,19 +319,19 @@ fn perforated_sheet_correction_rejects_invalid_metadata_without_partial_changes(
     let mut s = Session::default();
     perforated_panel(&mut s);
     let state = s.model.state();
-    let measured = solidcraft_kernel::measure(&state.bodies[0].body).unwrap();
+    let measured = orbe_kernel::measure(&state.bodies[0].body).unwrap();
     for pitch in [0.0, -1.0, f64::NAN, f64::INFINITY] {
         let mut sheet = state.surface_sheets[0].clone();
         sheet.perforations[0].pitch = pitch;
         let mut actual = measured.clone();
-        assert!(sheet.correct_perforation_properties(&mut actual, &solidcraft_doc::IDENTITY).is_err());
+        assert!(sheet.correct_perforation_properties(&mut actual, &orbe_doc::IDENTITY).is_err());
         assert_eq!(actual.volume, measured.volume);
         assert_eq!(actual.area, measured.area);
         assert_eq!(actual.centroid, measured.centroid);
     }
-    let mut scaled = solidcraft_doc::IDENTITY;
+    let mut scaled = orbe_doc::IDENTITY;
     scaled[0][0] = 2.0;
-    let mut sheared = solidcraft_doc::IDENTITY;
+    let mut sheared = orbe_doc::IDENTITY;
     sheared[0][1] = 0.5;
     for placement in [scaled, sheared] {
         let mut actual = measured.clone();
@@ -409,7 +409,7 @@ fn perforated_sheet_inertia_removes_analytic_hole_cylinders_and_turns_with_the_s
     );
     let turned = run(&mut s, "component.properties", json!({}));
     let rotation = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
-    let rotated = solidcraft_geom::inertia::transformed(&expected, &rotation);
+    let rotated = orbe_geom::inertia::transformed(&expected, &rotation);
     tensor_close(&turned["total"]["inertia_g_mm2"], rotated, 1e-9);
     verify_assembly(&mut s, rotated, [100.0 - center[1], 40.0 + center[0], 10.0 + center[2]]);
 }
@@ -475,9 +475,9 @@ fn perforated_sheet_hole_a_later_fold_runs_through_weighs_as_the_same_hole_cut_a
         // (SMLib integrates each body to 1e-8 of its own).
         let (plate, want) = (exact_mass(&perforated), exact_mass(&cut));
         let mut got = plate;
-        perforated.model.state().surface_sheets[0].correct_perforation_mass_properties(&mut got, &solidcraft_doc::IDENTITY).unwrap();
+        perforated.model.state().surface_sheets[0].correct_perforation_mass_properties(&mut got, &orbe_doc::IDENTITY).unwrap();
         // The hole: what the plate loses, taken about the hole's own centre.
-        let shifted = solidcraft_geom::inertia::shifted;
+        let shifted = orbe_geom::inertia::shifted;
         let v = plate.volume - got.volume;
         let at = (plate.centroid * plate.volume - got.centroid * got.volume) / v;
         let mut lost = shifted(&plate.inertia, plate.volume, got.centroid - plate.centroid);
@@ -496,12 +496,12 @@ fn perforated_sheet_hole_a_later_fold_runs_through_weighs_as_the_same_hole_cut_a
 }
 
 /// The session's first body's volume, centre and inertia at unit density, integrated by SMLib on
-/// its exact faces (at `solidcraft_smlib::MEASURE_ACCURACY`, 1e-8).
-fn exact_mass(s: &Session) -> solidcraft_geom::MassProperties {
+/// its exact faces (at `orbe_smlib::MEASURE_ACCURACY`, 1e-8).
+fn exact_mass(s: &Session) -> orbe_geom::MassProperties {
     let state = s.model.state();
     let m = state.bodies[0].body.smlib().unwrap().mass_properties(1e-8).unwrap();
     let [x, y, z] = m.centroid;
-    solidcraft_geom::MassProperties { volume: m.volume, centroid: Vec3::new(x, y, z), inertia: m.inertia_tensor() }
+    orbe_geom::MassProperties { volume: m.volume, centroid: Vec3::new(x, y, z), inertia: m.inertia_tensor() }
 }
 
 /// A U plate folded across one arm, with a field on the other arm at the fold's height: its holes
@@ -745,7 +745,7 @@ fn compact_exponentially_instanced_assembly_refuses_partial_totals() {
     for _ in 0..17 {
         let parent = s.active_component;
         let component = s.doc_mut().add_component(None, parent).unwrap();
-        last_occurrence = s.doc_mut().add_occurrence(component, parent, solidcraft_doc::IDENTITY).unwrap();
+        last_occurrence = s.doc_mut().add_occurrence(component, parent, orbe_doc::IDENTITY).unwrap();
         s.active_component = component;
     }
     for command in ["component.properties", "occurrence.properties"] {
@@ -782,10 +782,10 @@ fn user_defined_material_sets_the_body_mass() {
 
 /// A design file path in a fresh temporary folder (removed by the caller).
 fn temp_design(tag: &str) -> (std::path::PathBuf, String) {
-    let dir = std::env::temp_dir().join(format!("solidcraft-user-material-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-user-material-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("design.solidcraft").to_string_lossy().to_string();
+    let path = dir.join("design.orbe").to_string_lossy().to_string();
     (dir, path)
 }
 
@@ -804,7 +804,7 @@ fn user_defined_material_is_edited_renamed_and_deleted() {
     assert_eq!(created["appearance"]["color"], "#1c1c1c", "{created}");
     let list = run(&mut s, "material.list", json!({}));
     let materials = list["materials"].as_array().unwrap();
-    assert_eq!(materials.len(), solidcraft_doc::MATERIALS.len() + 1);
+    assert_eq!(materials.len(), orbe_doc::MATERIALS.len() + 1);
     let rubber = materials.last().unwrap();
     assert_eq!((rubber["name"].as_str(), rubber["user"].as_bool()), (Some("Rubber"), Some(true)));
 
@@ -878,7 +878,7 @@ fn user_defined_material_survives_save_and_reopen() {
     run(&mut s, "material.create", json!({"name": "Leather", "density_g_cm3": 0.86, "appearance": "Rubber - Black"}));
     run(&mut s, "material.assign", json!({"bodies": ["Tab"], "material": "Leather"}));
     run(&mut s, "file.save", json!({"path": path}));
-    assert!(s.doc.to_json().contains(&format!("\"{}\"", solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT))));
+    assert!(s.doc.to_json().contains(&format!("\"{}\"", orbe_doc::format::format_string(orbe_doc::format::FORMAT))));
 
     run(&mut s, "file.new", json!({}));
     run(&mut s, "doc.open", json!({"path": path}));
@@ -903,7 +903,7 @@ fn designs_without_user_materials_open_unchanged() {
     run(&mut s, "material.assign", json!({"bodies": ["Plate"], "material": "Steel"}));
     let mut legacy: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     assert!(legacy.get("user_materials").is_none());
-    legacy["format"] = json!("solidcraft/16");
+    legacy["format"] = json!("orbe/16");
     std::fs::write(&path, serde_json::to_vec(&legacy).unwrap()).unwrap();
     run(&mut s, "file.new", json!({}));
     run(&mut s, "doc.open", json!({"path": path}));
@@ -915,13 +915,13 @@ fn designs_without_user_materials_open_unchanged() {
     legacy["materials"] = json!({"Plate": "Broken"});
     std::fs::write(&path, serde_json::to_vec(&legacy).unwrap()).unwrap();
     run(&mut s, "doc.open", json!({"path": path}));
-    close(&mass(&mut s), solidcraft_doc::DEFAULT_DENSITY);
+    close(&mass(&mut s), orbe_doc::DEFAULT_DENSITY);
     // #4783: it reads as the material it weighs; the file's assignment is kept as it is.
     let props = run(&mut s, "component.properties", json!({"component": "root"}));
     assert_eq!(props["bodies"][0]["material"], "Default", "{props}");
     let measured = run(&mut s, "inspect.measure", json!({}));
     assert_eq!(measured["bodies"][0]["material"], "Default", "{measured}");
-    close(&measured["bodies"][0]["density_g_cm3"], solidcraft_doc::DEFAULT_DENSITY);
+    close(&measured["bodies"][0]["density_g_cm3"], orbe_doc::DEFAULT_DENSITY);
     assert_eq!(s.doc.materials.get("Plate").map(String::as_str), Some("Broken"));
     assert_eq!(s.doc.material_look("Broken").map(|l| l.opacity), Some(1.0));
     // Assigning the default material, in any case, clears the damaged assignment.
@@ -985,21 +985,21 @@ fn repeated_placements_reuse_one_measurement_of_their_body() {
 /// the meshes it is taken from) also when the placement turns it off the axes.
 #[test]
 fn a_placed_body_measures_as_its_placed_copy() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     run(&mut s, "solid.cylinder", json!({"diameter": 4, "height": 30}));
     run(&mut s, "solid.box", json!({"length": 10, "width": 20, "height": 5}));
     let state = s.model.state();
     let placements = [
-        solidcraft_doc::IDENTITY,
-        solidcraft_doc::rigid(Vec3::new(5.0, -3.0, 7.0), Vec3::ZERO, Vec3::Z, std::f64::consts::FRAC_PI_2),
-        solidcraft_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::new(1.0, 2.0, 3.0), Vec3::new(1.0, 1.0, 1.0), 0.5),
+        orbe_doc::IDENTITY,
+        orbe_doc::rigid(Vec3::new(5.0, -3.0, 7.0), Vec3::ZERO, Vec3::Z, std::f64::consts::FRAC_PI_2),
+        orbe_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::new(1.0, 2.0, 3.0), Vec3::new(1.0, 1.0, 1.0), 0.5),
     ];
     for body in &state.bodies {
         for m in placements {
             let fast = super::measure_placed(body, m).unwrap();
-            let placed = solidcraft_kernel::transform_matrix(&body.body, m).unwrap();
-            let slow = solidcraft_kernel::measure(&placed).unwrap();
+            let placed = orbe_kernel::transform_matrix(&body.body, m).unwrap();
+            let slow = orbe_kernel::measure(&placed).unwrap();
             let near = |a: f64, b: f64, tol: f64| assert!((a - b).abs() <= tol * b.abs().max(1.0), "{} {a} != {b}", body.name);
             near(fast.volume, slow.volume, 1e-4);
             near(fast.area, slow.area, 1e-4);
@@ -1022,12 +1022,12 @@ fn a_watcher_sees_the_bodies_measured_and_can_stop_them() {
     for i in 1..4 {
         run(&mut s, "occurrence.copy", json!({"component": component, "translate": [20 * i, 0, 0]}));
     }
-    let progress = Arc::new(solidcraft_doc::progress::Progress::default());
-    let r = solidcraft_doc::progress::watch(progress.clone(), || s.execute("component.properties", &json!({"component": "root"})));
+    let progress = Arc::new(orbe_doc::progress::Progress::default());
+    let r = orbe_doc::progress::watch(progress.clone(), || s.execute("component.properties", &json!({"component": "root"})));
     assert_eq!(r.unwrap()["body_count"], 4);
     assert_eq!(progress.work(), Some(("measuring", 4, 4)));
     progress.cancel();
-    let stopped = solidcraft_doc::progress::watch(progress, || s.execute("component.properties", &json!({"component": "root"})));
+    let stopped = orbe_doc::progress::watch(progress, || s.execute("component.properties", &json!({"component": "root"})));
     assert!(stopped.unwrap_err().to_string().contains("cancelled"));
 }
 

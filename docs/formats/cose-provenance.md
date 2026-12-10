@@ -17,8 +17,8 @@ is gone. The next build to sign it starts a new log.
 
 | Part | Content |
 |---|---|
-| `container.json` | unchanged (`solidcraft-container/1`) |
-| `document.json` | unchanged (`solidcraft/N`); provenance adds no field to it |
+| `container.json` | unchanged (`orbe-container/1`) |
+| `document.json` | unchanged (`orbe/N`); provenance adds no field to it |
 | `provenance/log.cbor` | this format's envelope |
 
 The envelope has its own version. A build that asks the version first (ignoring any newer
@@ -46,7 +46,7 @@ CBOR map, no unknown keys:
 ```cddl
 envelope = {
   "v": 1,                       ; this format's version
-  "kind": "solidcraft-provenance",
+  "kind": "orbe-provenance",
   "records": [* bstr],          ; exact tagged COSE_Sign1 messages, oldest first
 }
 ```
@@ -78,7 +78,7 @@ COSE_Sign1 = [
 - `kid` is the SHA-256 of the 32-byte public key. The key itself is in the signed manifest, so a
   file can be verified without a separate key distribution; deciding whether the key belongs to
   the person it names is the reader's policy, not the format's.
-- Content type: `application/vnd.solidcraft.provenance-manifest+cbor`.
+- Content type: `application/vnd.orbe.provenance-manifest+cbor`.
 - The signature covers COSE's `Sig_structure` (`["Signature1", protected, external_aad, payload]`).
   The payload is stored, so a verifier never re-encodes or canonicalises it.
 - No unprotected, critical, counter-signature or unknown protected headers are accepted in
@@ -102,7 +102,7 @@ openpgp-record = {
   signing subkey (the usual YubiKey slot); no keyring and no GnuPG are needed. The OpenPGP key's
   bindings, revocations and expiry are not evaluated here: the record proves which key signed, and
   trusting that key is the reader's decision.
-- The private key never enters the file, SolidCraft or a temporary file: GnuPG signs the manifest
+- The private key never enters the file, OrbeCad or a temporary file: GnuPG signs the manifest
   where the key lives, and only the signature and the public key are copied out.
 - The key's fingerprint and user id are derived from the embedded key when the record is read;
   Neither the fingerprint nor the user id is stored in the record: both are read from the key.
@@ -122,12 +122,12 @@ manifest = {
   "document": bstr .size 32,    ; SHA-256 of the exact document.json bytes
   "container": bstr .size 32,   ; SHA-256 of the exact container.json bytes
   "parts": [* part],
-  "format": text,               ; the document's format tag, e.g. "solidcraft/52"
+  "format": text,               ; the document's format tag, e.g. "orbe/52"
   "pending": [* text],          ; the document's format_pending, if any
   "prev": bstr .size 32 / absent, ; SHA-256 of the previous record's exact bytes
   "oldest": bstr .size 32 / absent, ; SHA-256 of the file's first record, when this one is not it
   "created": uint / absent,     ; Unix seconds from the signer's clock; unauthenticated
-  "app": text,                  ; the SolidCraft version that wrote the record
+  "app": text,                  ; the OrbeCad version that wrote the record
   "author": text / absent,      ; a display name; the key, not this text, is proven
   "tool": text / absent,        ; desktop, cli, mcp, ...
   "note": text / absent,
@@ -156,7 +156,7 @@ Not covered, by design:
 - `cache/…` — the evaluated model cache, provisional display meshes and thumbnails. They are
   derived and rebuilt from the document; a signature should not pretend to authenticate a
   shortcut. A recipient that trusts a signature should evaluate from the timeline rather than
-  adopt a cache from the file. SolidCraft itself does not adopt a model cache from a file that
+  adopt a cache from the file. OrbeCad itself does not adopt a model cache from a file that
   carries provenance, even when opening it without asking for a check: the displayed and exported
   geometry is then evaluated from the signed timeline.
 - `provenance/…` itself. The record chain is the signature; earlier records are bound by `prev`,
@@ -249,7 +249,7 @@ and small parts are hashed while writing.
   linked files it references.
 - **YubiKey / OpenPGP smartcard**: put the signing key in GnuPG's signing slot (the usual
   `gpg --card-status` setup) and leave the signing key empty or name its fingerprint. GnuPG, not
-  SolidCraft, talks to the card and asks for the PIN through its pinentry; the save runs on a
+  OrbeCad, talks to the card and asks for the PIN through its pinentry; the save runs on a
   worker thread so the window keeps drawing, and the PIN prompt appears as GnuPG's own window.
   The secret key never leaves GnuPG or the card.
 - **Browser**: signing needs the desktop app and GnuPG; verification runs in the browser too

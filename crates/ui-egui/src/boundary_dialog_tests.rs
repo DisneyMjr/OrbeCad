@@ -5,9 +5,9 @@ use crate::dialogs::Kind;
 use crate::dialogs_surface::Surf;
 use crate::scenario::Harness;
 use serde_json::{Map, json};
-use solidcore_record::Vec3;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::{FeatureKind, Operation, kernel::Continuity};
+use orbecore_record::Vec3;
+use orbe_engine::Sel;
+use orbe_engine::doc::{FeatureKind, Operation, kernel::Continuity};
 
 fn ok(h: &mut Harness) {
     h.frames(2);

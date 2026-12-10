@@ -3,8 +3,8 @@
 //! where it was put and says so instead of sliding to the face's nearest point.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_geom::Vec3Geom;
+use orbecore_record::Vec3;
+use orbe_geom::Vec3Geom;
 
 use crate::Session;
 
@@ -25,7 +25,7 @@ fn volume(s: &mut Session) -> f64 {
 
 /// Whether the model holds material at (x, y, z).
 fn solid_at(s: &Session, x: f64, y: f64, z: f64) -> bool {
-    s.model.state().bodies.iter().any(|b| b.body.classify_point(Vec3::new(x, y, z)).unwrap() == solidcraft_kernel::PointClass::Inside)
+    s.model.state().bodies.iter().any(|b| b.body.classify_point(Vec3::new(x, y, z)).unwrap() == orbe_kernel::PointClass::Inside)
 }
 
 /// What the hole feature says (its error and its warning); empty when it is silent.
@@ -264,7 +264,7 @@ fn a_hole_placed_on_a_curved_faces_display_facet_starts_on_the_exact_surface() {
             // before the hole is cut.
             run(&mut s, "timeline.suppress", json!({"feature": "Hole"}));
             let f = s.doc.find_feature("Hole").unwrap().clone();
-            let start_at = solidcraft_doc::hole_start(&s.model.state(), &f, placed, dir);
+            let start_at = orbe_doc::hole_start(&s.model.state(), &f, placed, dir);
             assert!(start_at.dist(start) < 1e-6, "placed {inside} inside at {a}°: hole_start is {start_at:?}, not {start:?}");
         }
     }
@@ -287,7 +287,7 @@ fn an_oblique_axis_from_a_place_inside_a_curved_face_starts_on_the_exact_surface
     );
     run(&mut s, "timeline.suppress", json!({"feature": "Hole"}));
     let f = s.doc.find_feature("Hole").unwrap().clone();
-    let start = solidcraft_doc::hole_start(&s.model.state(), &f, placed, dir);
+    let start = orbe_doc::hole_start(&s.model.state(), &f, placed, dir);
     // The axis meets the cylinder where |(placed - axis) + t dir| = 20, the nearer root.
     let rel = placed - Vec3::new(0.0, 0.0, 20.0);
     let (b, c) = (rel.dot(dir), rel.dot(rel) - 400.0);
@@ -321,7 +321,7 @@ fn a_hole_whose_axis_runs_along_its_face_starts_where_it_was_placed_silently() {
         assert!(solid_at(&s, x, y, z - 10.0), "placed at z = {z}: solid below the bore's bottom");
         run(&mut s, "timeline.suppress", json!({"feature": "Hole"}));
         let f = s.doc.find_feature("Hole").unwrap().clone();
-        let start_at = solidcraft_doc::hole_start(&s.model.state(), &f, placed, dir);
+        let start_at = orbe_doc::hole_start(&s.model.state(), &f, placed, dir);
         assert!(start_at.dist(placed) < 1e-9, "placed at z = {z}: hole_start is {start_at:?}, not {placed:?}");
     }
 }
@@ -545,7 +545,7 @@ fn pattern_of_a_flipped_hole_and_round_trip() {
     run(&mut s, "solid.pattern.rectangular", json!({"features": ["H"], "dir1": [1, 0, 0], "count1": 3, "spacing1": 12, "name": "Row"}));
     near(removed(&mut s), 3.0 * 628.3);
     let before = volume(&mut s);
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let mut again = Session::new(doc);
     near(volume(&mut again), before);
 }
@@ -671,7 +671,7 @@ fn drilled_sketch_points_break_through_a_sloping_back_face() {
     run(&mut s, "edit.redo", json!({}));
     assert_eq!(s.doc.to_json(), saved);
     near(volume(&mut s), left);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     assert!(reopened.model.result(id).unwrap().error.is_none());
     near(volume(&mut reopened), left);
 }
@@ -701,7 +701,7 @@ fn holes_from_a_sketch_on_a_face_drill_that_body_only() {
     for (x, y) in [(5.0, 5.0), (35.0, 35.0), (20.0, 20.0)] {
         assert!(solid_at(&s, x, y, 5.5) && solid_at(&s, x, y, 3.0), "Back is not drilled at ({x}, {y})");
     }
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     near(base - volume(&mut reopened), pi() * 6.25 * 4.0);
 }
 
@@ -862,7 +862,7 @@ fn a_saved_hole_turned_towards_a_touching_part_drills_its_own_part_when_opened()
     let mut saved: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     let hole = saved["features"].as_array_mut().unwrap().iter_mut().find(|f| f["name"] == "H").unwrap();
     hole["direction"] = json!([1.0, 0.0, 0.0]);
-    let mut opened = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+    let mut opened = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
     assert!((hole_direction(&opened, "H").x - 1.0).abs() < 1e-9, "the design keeps the direction it was saved with");
     assert_eq!(said(&opened, "H"), "");
     plate_drilled_through(&mut opened);
@@ -870,7 +870,7 @@ fn a_saved_hole_turned_towards_a_touching_part_drills_its_own_part_when_opened()
 
 fn hole_direction(s: &Session, name: &str) -> Vec3 {
     match &s.doc.find_feature(name).unwrap().kind {
-        solidcraft_doc::FeatureKind::Hole { direction, .. } => solidcraft_doc::literal_dir(direction).unwrap(),
+        orbe_doc::FeatureKind::Hole { direction, .. } => orbe_doc::literal_dir(direction).unwrap(),
         other => panic!("{name} is not a hole: {}", other.type_name()),
     }
 }
@@ -894,7 +894,7 @@ fn a_hole_placed_on_another_parts_face_drills_its_own_part_behind_it() {
     let mut saved: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     let hole = saved["features"].as_array_mut().unwrap().iter_mut().find(|f| f["name"] == "H").unwrap();
     hole["direction"] = json!([0.0, 0.0, 1.0]);
-    let mut opened = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+    let mut opened = Session::new(orbe_doc::Document::from_json(&saved.to_string()).unwrap());
     assert!(hole_direction(&opened, "H").z > 0.999);
     drilled_base_only(&mut opened);
 }
@@ -972,9 +972,9 @@ fn a_saved_offset_plane_hole_keeps_starting_at_the_surface() {
     drill(&mut s, &["p1".to_string()], json!({"depth": 5}));
     // As the release before saved it: the last folded format, none of today's pending changes.
     let mut v: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
-    v["format"] = json!("solidcraft/50");
+    v["format"] = json!("orbe/50");
     v.as_object_mut().unwrap().remove("format_pending");
-    let mut opened = Session::new(solidcraft_doc::Document::from_json(&v.to_string()).unwrap());
+    let mut opened = Session::new(orbe_doc::Document::from_json(&v.to_string()).unwrap());
     let from_surface = |s: &Session| {
         !solid_at(s, 20.0, 20.0, 19.0) && !solid_at(s, 20.0, 20.0, 15.5) && solid_at(s, 20.0, 20.0, 14.0) && solid_at(s, 20.0, 20.0, 11.5)
     };
@@ -1061,9 +1061,9 @@ fn a_construction_point_is_not_a_hole_site_and_the_flag_is_saved() {
     assert_eq!((marked["changed"].as_u64(), marked["construction"].as_bool()), (Some(1), Some(true)), "{marked}");
     run(&mut s, "sketch.finish", json!({}));
     let saved = s.doc.to_json();
-    let reopened = solidcraft_doc::Document::from_json(&saved).unwrap();
+    let reopened = orbe_doc::Document::from_json(&saved).unwrap();
     let sketch_id = s.model.state().sketches.first().map(|k| k.feature).expect("the sketch");
-    let flags = |d: &solidcraft_doc::Document| d.sketch(sketch_id).unwrap().points.iter().map(|p| (p.id.clone(), p.construction)).collect::<Vec<_>>();
+    let flags = |d: &orbe_doc::Document| d.sketch(sketch_id).unwrap().points.iter().map(|p| (p.id.clone(), p.construction)).collect::<Vec<_>>();
     assert!(flags(&reopened).contains(&("guide".into(), true)) && flags(&reopened).contains(&("mine".into(), false)), "{:?}", flags(&reopened));
     run(&mut s, "solid.hole", json!({"sketch": "Pts", "diameter": 10, "depth": 8, "name": "H"}));
     near(removed(&mut s), 628.3);

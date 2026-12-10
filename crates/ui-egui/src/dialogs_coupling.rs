@@ -8,15 +8,15 @@ use crate::ui_kit::BackingTooltipExt as _;
 use crate::ui_kit::{StatusTone, choice_row, expr_row, status_line};
 use egui::RichText;
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::Sel;
+use orbe_engine::Session;
+use orbe_engine::doc::expr::Kind as ValueKind;
 
 use crate::SolveApp;
 use crate::dialogs::{field, form_row};
 use crate::dialogs_assembly::Asm;
 use crate::selection::{EDGES, FACES, SelInput};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// What a round-face input takes: a face, or an edge of one.
 const ROUND: crate::selection::Accept = FACES | EDGES;
@@ -100,7 +100,7 @@ fn occurrence(s: &Session, body: &str) -> Option<u64> {
     s.doc.body_frames(&s.model.state()).into_iter().find(|f| f.0 == body).map(|(_, _, path, _)| path.last().copied().unwrap_or(0))
 }
 
-fn pick(inputs: &[SelInput], i: usize) -> Option<(&str, solidcore_record::Vec3)> {
+fn pick(inputs: &[SelInput], i: usize) -> Option<(&str, orbecore_record::Vec3)> {
     match inputs.get(i)?.items.first()? {
         Sel::Face { body, point, .. } | Sel::Edge { body, point, .. } => Some((body.as_str(), *point)),
         _ => None,
@@ -111,7 +111,7 @@ fn pick(inputs: &[SelInput], i: usize) -> Option<(&str, solidcore_record::Vec3)>
 fn picked_radius(s: &Session, inputs: &[SelInput], i: usize) -> Option<f64> {
     let (body, point) = pick(inputs, i)?;
     let st = crate::open_meshing::session_world(s);
-    solidcraft_engine::kernel::cylinder_face_at(&st.body(body)?.body, point).map(|c| c.radius)
+    orbe_engine::kernel::cylinder_face_at(&st.body(body)?.body, point).map(|c| c.radius)
 }
 
 /// Size `i` in mm: the picked face's radius, or the typed one.
@@ -162,11 +162,11 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, f: &mut CouplingForm, inputs:
         form_row(ui, label, |ui| {
             match (pick(inputs, i), picked_radius(s, inputs, i)) {
                 (_, Some(r)) => {
-                    ui.label(format!("{} mm  ({})", trim(r), solidcraft_ui_text::tr_label("picked")));
+                    ui.label(format!("{} mm  ({})", trim(r), orbe_ui_text::tr_label("picked")));
                 }
                 // A pick on a flat face or a straight edge has no radius: say so rather than fail on OK.
                 (Some(_), None) => {
-                    ui.label(RichText::new(solidcraft_ui_text::tr_label("not a round face")).color(t.warning));
+                    ui.label(RichText::new(orbe_ui_text::tr_label("not a round face")).color(t.warning));
                 }
                 (None, None) => *enter |= field(ui, text),
             }
@@ -207,9 +207,9 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, f: &mut CouplingForm, inputs:
         ui.label(RichText::new(shown.unwrap_or_else(|| "-".into())).color(t.text_dim));
     });
     form_row(ui, "Animate", |ui| {
-        let label = solidcraft_ui_text::tr(if f.animate { "ui.joint_stop" } else { "ui.joint_play" });
+        let label = orbe_ui_text::tr(if f.animate { "ui.joint_stop" } else { "ui.joint_play" });
         let r = crate::ui_kit::button(ui, label, crate::ui_kit::Button::Normal)
-            .backing_on_hover_text(solidcraft_ui_text::tr_label("Play the joint's motion in the view"));
+            .backing_on_hover_text(orbe_ui_text::tr_label("Play the joint's motion in the view"));
         crate::scenario::publish_handle("dialog:Animate", r.rect.center());
         if r.clicked() {
             f.animate = !f.animate;

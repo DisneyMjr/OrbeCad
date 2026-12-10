@@ -4,8 +4,8 @@
 
 use crate::ui_kit::BackingTooltipExt as _;
 use serde_json::{Value, json};
-use solidcore_record::{Seg2, Vec2};
-use solidcraft_engine::geom::{Seg2Geom as _, Similarity2};
+use orbecore_record::{Seg2, Vec2};
+use orbe_engine::geom::{Seg2Geom as _, Similarity2};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 use crate::SolveApp;
@@ -80,7 +80,7 @@ pub struct InsertRead {
     done: Receiver<Result<Value, String>>,
     /// Cancelled from the operations panel: the answer is dropped and no window opens.
     pub cancelled: bool,
-    progress: std::sync::Arc<solidcraft_engine::doc::progress::Progress>,
+    progress: std::sync::Arc<orbe_engine::doc::progress::Progress>,
 }
 
 impl InsertRead {
@@ -94,7 +94,7 @@ impl InsertRead {
 
 /// The name the operations panel shows for a drawing being read.
 pub fn reading_label(name: &str) -> String {
-    solidcraft_ui_text::format("operations.reading_drawing", &[("name", name)])
+    orbe_ui_text::format("operations.reading_drawing", &[("name", name)])
 }
 
 /// Open the placement for `path`, picking it for `command` (`sketch.insert_svg` / `_dxf`), with
@@ -106,10 +106,10 @@ pub fn start(app: &mut SolveApp, command: &str, path: String) {
         let mut copy = app.session.scratch();
         let given = json!({"path": path.clone(), "format": if command.ends_with("dxf") { "dxf" } else { "svg" }});
         let (tx, done) = std::sync::mpsc::channel();
-        let progress = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
+        let progress = std::sync::Arc::new(orbe_engine::doc::progress::Progress::default());
         let watching = progress.clone();
         let worker = std::thread::Builder::new().name("drawing bounds".into()).spawn(move || {
-            let r = solidcraft_engine::doc::progress::watch(watching, || copy.execute("sketch.drawing_bounds", &given));
+            let r = orbe_engine::doc::progress::watch(watching, || copy.execute("sketch.drawing_bounds", &given));
             let _ = tx.send(r.map_err(|e| e.to_string()));
         });
         if worker.is_ok() {
@@ -159,7 +159,7 @@ fn open_with_bounds(app: &mut SolveApp, command: &str, path: String, bounds: Opt
         .and_then(|b| Some((b.get("width")?.as_f64()?, b.get("height")?.as_f64()?)))
         .filter(|(w, h)| w.is_finite() && h.is_finite() && *w > 1e-9 && *h > 1e-9);
     let edges = bounds.and_then(|b| b.get("edges")?.as_u64()).unwrap_or(0);
-    let simplify = suggested_simplify(edges, solidcraft_engine::sketch::limits::max_points(), natural);
+    let simplify = suggested_simplify(edges, orbe_engine::sketch::limits::max_points(), natural);
     let corner = |b: &Value, key: &str| -> Option<(f64, f64)> { Some((b.get(key)?.get(0)?.as_f64()?, b.get(key)?.get(1)?.as_f64()?)) };
     let middle = bounds
         .and_then(|b| Some((corner(b, "min")?, corner(b, "max")?)))
@@ -196,9 +196,9 @@ pub fn rows(ui: &mut egui::Ui, p: &mut Place) {
     });
     // What X and Y place: the drawing's middle, or the file's own origin so the drawing keeps the
     // coordinates it was drawn at (#22057).
-    form_row(ui, solidcraft_ui_text::tr("ui.insert_drawing.place_by"), |ui| {
+    form_row(ui, orbe_ui_text::tr("ui.insert_drawing.place_by"), |ui| {
         let mut selected = usize::from(p.align == Align::Origin);
-        let labels = [solidcraft_ui_text::tr("ui.insert_drawing.middle"), solidcraft_ui_text::tr("ui.insert_drawing.file_origin")];
+        let labels = [orbe_ui_text::tr("ui.insert_drawing.middle"), orbe_ui_text::tr("ui.insert_drawing.file_origin")];
         let targets = ["dialog:insert:middle", "dialog:insert:origin"];
         if crate::ui_kit::segmented(ui, &mut selected, &labels, crate::ui_kit::Segments { targets: &targets, ..Default::default() }) {
             p.align = if selected == 1 { Align::Origin } else { Align::Middle };
@@ -231,8 +231,8 @@ pub fn rows(ui: &mut egui::Ui, p: &mut Place) {
         let r = crate::ui_kit::number_field(ui, &mut p.angle, -360.0..=360.0, 1.0, "\u{b0}");
         crate::scenario::publish_handle("dialog:insert:angle", r.rect.center());
     });
-    crate::ui_kit::with_row_label_tooltip(ui, solidcraft_ui_text::tr("ui.insert_simplify_tip"), |ui| {
-        form_row(ui, solidcraft_ui_text::tr("ui.insert_simplify"), |ui| {
+    crate::ui_kit::with_row_label_tooltip(ui, orbe_ui_text::tr("ui.insert_simplify_tip"), |ui| {
+        form_row(ui, orbe_ui_text::tr("ui.insert_simplify"), |ui| {
             let r = crate::ui_kit::number_field(ui, &mut p.simplify, 0.0..=MAX_SIMPLIFY_MM, 0.01, " mm");
             crate::scenario::publish_handle("dialog:insert:simplify", r.rect.center());
         });
@@ -308,7 +308,7 @@ mod tests {
     }
 
     fn svg_text_file(name: &str, text: &str) -> String {
-        let dir = std::env::temp_dir().join(format!("solidcraft-insert-place-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-insert-place-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join(name);
         std::fs::write(&path, text).unwrap();
@@ -329,12 +329,12 @@ mod tests {
         )
     }
 
-    fn lines(h: &Harness) -> Vec<(solidcore_record::Vec2, solidcore_record::Vec2)> {
+    fn lines(h: &Harness) -> Vec<(orbecore_record::Vec2, orbecore_record::Vec2)> {
         let st = h.app.session.world_state().unwrap();
         let sk = &st.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
         (0..sk.curves.len())
             .filter_map(|i| match sk.shape(i) {
-                Some(solidcraft_engine::sketch::Shape::Line { a, b }) => Some((a, b)),
+                Some(orbe_engine::sketch::Shape::Line { a, b }) => Some((a, b)),
                 _ => None,
             })
             .collect()
@@ -460,7 +460,7 @@ mod tests {
     /// piece keeps its kind (an arc's sweep, a conic's weight).
     #[test]
     fn the_placement_moves_a_point_and_a_piece_as_the_import_does() {
-        use solidcore_record::Seg2;
+        use orbecore_record::Seg2;
         let p = Place {
             command: "sketch.insert_svg".into(),
             path: "x.svg".into(),
@@ -473,9 +473,9 @@ mod tests {
             align: Align::Middle,
             simplify: 0.0,
         };
-        let q = placed(solidcore_record::Vec2::new(10.0, 5.0), &p);
+        let q = placed(orbecore_record::Vec2::new(10.0, 5.0), &p);
         assert!((q.x + 5.0).abs() < 1e-9 && (q.y - 17.0).abs() < 1e-9, "twice, a quarter turn, then moved: {q:?}");
-        let arc = Seg2::Arc { center: solidcore_record::Vec2::new(0.0, 0.0), radius: 3.0, start: 0.0, sweep: 1.5 };
+        let arc = Seg2::Arc { center: orbecore_record::Vec2::new(0.0, 0.0), radius: 3.0, start: 0.0, sweep: 1.5 };
         match placed_seg(arc, &p) {
             Seg2::Arc { center, radius, start, sweep } => {
                 assert!((center.x - 5.0).abs() < 1e-9 && (center.y + 3.0).abs() < 1e-9);
@@ -484,9 +484,9 @@ mod tests {
             other => panic!("an arc stays an arc: {other:?}"),
         }
         let conic = Seg2::Conic {
-            a: solidcore_record::Vec2::ZERO,
-            apex: solidcore_record::Vec2::new(1.0, 1.0),
-            b: solidcore_record::Vec2::new(2.0, 0.0),
+            a: orbecore_record::Vec2::ZERO,
+            apex: orbecore_record::Vec2::new(1.0, 1.0),
+            b: orbecore_record::Vec2::new(2.0, 0.0),
             w: 0.5,
         };
         match placed_seg(conic, &p) {
@@ -554,7 +554,7 @@ mod tests {
         h.settle();
         assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
         let n = lines(&h).len();
-        assert!(n > 0 && n <= solidcraft_engine::sketch::limits::DEFAULT_POINTS, "the drawing comes in: {n}");
+        assert!(n > 0 && n <= orbe_engine::sketch::limits::DEFAULT_POINTS, "the drawing comes in: {n}");
     }
 
     /// The Simplify distance starts at 0 for a drawing the sketch takes as drawn, is drawn as a
@@ -587,7 +587,7 @@ mod tests {
     /// rectangle drawn at x 30 to 50 lands at x 30 to 50, not centred on the sketch origin.
     #[test]
     fn placed_by_the_file_origin_a_drawing_keeps_its_coordinates() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-insert-origin-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-insert-origin-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("offset.svg");
         std::fs::write(&path, r#"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100"><rect x="30" y="20" width="20" height="10"/></svg>"#)

@@ -1,26 +1,26 @@
-//! SolidCraft's kernel interface (`docs/design/kernel-layer.md`).
+//! OrbeCad's kernel interface (`docs/design/kernel-layer.md`).
 //!
-//! SolidCraft asks a kernel for bodies through one trait, [`Backend`]. A kernel joins SolidCraft
-//! through an adapter that implements it; `solidcraft-kernel` is the router that picks which
+//! OrbeCad asks a kernel for bodies through one trait, [`Backend`]. A kernel joins OrbeCad
+//! through an adapter that implements it; `orbe-kernel` is the router that picks which
 //! adapter runs each operation, and the rest of the application calls only the router.
 //!
-//! solidcore's adapter, over `solidcore-ops`, is the one SolidCraft maintains, and the default.
-//! Which kernels a build holds is decided at compile time, by features of `solidcraft-kernel`.
+//! orbecore's adapter, over `orbecore-ops`, is the one OrbeCad maintains, and the default.
+//! Which kernels a build holds is decided at compile time, by features of `orbe-kernel`.
 //!
 //! This crate holds the contract only: the trait, the operations it covers ([`OpKind`]), their
 //! inputs, and the typed error every adapter maps its kernel's failures into ([`BackendError`]).
 //! The trait comes in families, one module each ([`modelling`]): a family brings its trait over
-//! [`Backend`], its inputs and its [`OpKind`]s, solidcore's adapter for it in
+//! [`Backend`], its inputs and its [`OpKind`]s, orbecore's adapter for it in
 //! `crates/kernel/src/backend/<family>.rs`, and the router's entry points in
 //! `crates/kernel/src/route/<family>.rs`.
-//! It computes nothing. Bodies cross it as the record (`solidcore_record::brep::Brep`), the body
+//! It computes nothing. Bodies cross it as the record (`orbecore_record::brep::Brep`), the body
 //! format, with the operation's history in the record's indices.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::brep::Brep;
-use solidcore_record::brep::history::History;
+use orbecore_record::brep::Brep;
+use orbecore_record::brep::history::History;
 
 pub mod affine;
 pub mod cell_grid;
@@ -58,7 +58,7 @@ impl std::fmt::Display for BackendId {
 /// The operations the router sends to a kernel, by family: the body-making calls ([`Modelling`]).
 /// The services that read records (queries, meshing, the validity check, import and export)
 /// join as families of their own (`docs/design/kernel-layer.md` §2); until then they run on
-/// solidcore whichever kernel made the body.
+/// orbecore whichever kernel made the body.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OpKind {
@@ -246,9 +246,9 @@ pub enum BackendError {
     Exchange(String),
 }
 
-/// One kernel, as SolidCraft uses it, implemented by its adapter.
+/// One kernel, as OrbeCad uses it, implemented by its adapter.
 ///
-/// The router holds each compiled-in adapter in a closed enum, so a build with solidcore only
+/// The router holds each compiled-in adapter in a closed enum, so a build with orbecore only
 /// makes exactly the call it would make without the router.
 ///
 /// A body is the kernel's own form ([`Backend::Form`]); it enters as the record
@@ -281,7 +281,7 @@ pub trait Backend: Send + Sync + 'static {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
 
     #[test]
     fn every_operation_has_its_own_name() {

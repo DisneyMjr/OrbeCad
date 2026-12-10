@@ -15,11 +15,11 @@ const MAX_TEXT = 20000;
 const PATH_AREAS = [
   [/^crates\/sketch\//, 'area:sketch'],
   [/^crates\/(kernel|geom)\//, 'area:kernel'],
-  [/^solidcore\//, 'area:kernel'],
+  [/^orbecore\//, 'area:kernel'],
   [/^crates\/doc\//, 'area:doc'],
   [/^crates\/io\//, 'area:io'],
   [/^crates\/(render|gpu)\//, 'area:render'],
-  [/^(crates\/(ui-egui|space-mouse|threedx-client)|apps\/(solidcraft|solidcraft-web))\//, 'area:ui'],
+  [/^(crates\/(ui-egui|space-mouse|threedx-client)|apps\/(orbe|orbe-web))\//, 'area:ui'],
   [/^(\.github\/|xtask\/|scripts\/|tools\/|docs\/|packaging\/|[^/]+\.md$)/, 'area:infra'],
 ];
 

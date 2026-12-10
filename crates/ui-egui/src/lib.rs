@@ -1,6 +1,6 @@
 //! The OrbeCad egui front end.
 //!
-//! A thin shell over [`solidcraft_engine::Session`]: panels read engine state and act through
+//! A thin shell over [`orbe_engine::Session`]: panels read engine state and act through
 //! commands ([`SolveApp::run`]). Nothing here owns design data. The layout follows the familiar
 //! parametric-CAD desktop: application bar, a toolbar of workspace tabs and panels, the browser
 //! on the left, the 3D viewport with an axis view and navigation bar, the command dialog on the
@@ -14,8 +14,8 @@ pub mod agent_chat;
 pub mod agent_cursor;
 pub mod agent_label;
 pub mod ai_connect;
-pub use solidcraft_ui_kit::app_bar;
-pub use solidcraft_ui_kit::blur;
+pub use orbe_ui_kit::app_bar;
+pub use orbe_ui_kit::blur;
 pub mod bom_panel;
 pub mod broken_view_preview;
 pub mod browser;
@@ -99,12 +99,12 @@ mod finish_field;
 #[cfg(test)]
 mod font_literals_tests;
 pub mod fonts;
-pub use solidcraft_ui_kit::frame;
+pub use orbe_ui_kit::frame;
 pub mod frame_rate;
 pub mod gizmo;
 pub mod gpu;
 pub mod help;
-pub use solidcraft_ui_kit::history_bar;
+pub use orbe_ui_kit::history_bar;
 mod history_folds;
 pub(crate) mod history_rows;
 #[cfg(test)]
@@ -192,7 +192,7 @@ mod status_tests {
         assert_eq!(super::friendly_error("edit.undo", "nothing to undo"), "Undo: nothing to undo");
         {
             // The label follows the interface language; the engine's words stay English.
-            let _polish = solidcraft_ui_text::scope("pl");
+            let _polish = orbe_ui_text::scope("pl");
             assert_eq!(super::friendly_error("edit.undo", "nothing to undo"), "Cofnij: nothing to undo");
             assert_eq!(
                 super::friendly_error("sketch.dimension", "invalid parameters for `sketch.dimension`: value: `mm` is a unit name"),
@@ -203,13 +203,13 @@ mod status_tests {
         {
             // The label is the command's own: "Export" is also the caption of the settings
             // profile's button, "Exportar perfil" in Spanish (#20610).
-            let _spanish = solidcraft_ui_text::scope("es");
+            let _spanish = orbe_ui_text::scope("es");
             assert_eq!(
                 super::friendly_error("file.export", "nothing to export: the design has no bodies"),
                 "Exportar: nothing to export: the design has no bodies"
             );
         }
-        let mut app = super::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = super::SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.run("solid.box", serde_json::json!({"length": 5, "width": 5, "height": 5})).unwrap();
         assert_eq!(app.session.log.last().map(String::as_str), Some("Box done"));
         let _ = app.run("edit.redo", serde_json::json!({}));
@@ -254,9 +254,9 @@ mod file_load_ui_tests;
 mod fillet_spline_handle_tests;
 pub(crate) mod import_report;
 pub mod mouse_gesture;
-use solidcraft_ui_kit::nav_bar;
+use orbe_ui_kit::nav_bar;
 pub(crate) mod navigation;
-pub use solidcraft_ui_kit::navigation_bar;
+pub use orbe_ui_kit::navigation_bar;
 #[cfg(test)]
 mod navigation_bar_tests;
 mod navigation_bar_view;
@@ -299,7 +299,7 @@ pub mod prefs;
 pub mod prefs_notice;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod ui_surfaces;
-pub use solidcraft_ui_kit::prefs_window;
+pub use orbe_ui_kit::prefs_window;
 #[cfg(test)]
 mod preselect_tests;
 pub mod preview;
@@ -323,7 +323,7 @@ pub mod resume_ui;
 mod revolve_edit_tests;
 #[cfg(test)]
 mod revolve_manipulator_tests;
-pub use solidcraft_ui_kit::ribbon;
+pub use orbe_ui_kit::ribbon;
 #[cfg(test)]
 mod round_pick_tests;
 mod rule_editor;
@@ -396,17 +396,17 @@ pub mod space_mouse_model;
 pub mod space_mouse_offer;
 pub mod stand_up;
 pub(crate) mod verify_job;
-pub use solidcraft_ui_kit::start_page;
+pub use orbe_ui_kit::start_page;
 pub mod starting;
 mod status_bar;
 #[cfg(test)]
 mod sweep_dialog_tests;
 pub(crate) mod test_boat;
 pub mod theme;
-pub use solidcraft_ui_kit::theme_files;
+pub use orbe_ui_kit::theme_files;
 #[cfg(test)]
 mod theme_files_tests;
-use solidcraft_ui_kit::theme_options;
+use orbe_ui_kit::theme_options;
 #[cfg(test)]
 mod test_pictures;
 #[cfg(test)]
@@ -424,7 +424,7 @@ pub mod tool_modifiers;
 pub mod toolbar;
 pub mod toolbar_custom;
 pub mod tools;
-pub use solidcraft_ui_kit as ui_kit;
+pub use orbe_ui_kit as ui_kit;
 #[cfg(test)]
 mod ui_kit_guard_tests;
 pub mod update;
@@ -432,7 +432,7 @@ pub mod update;
 pub mod usage_stats;
 mod value_step;
 pub(crate) mod view_angles;
-pub use solidcraft_ui_kit::view_compass;
+pub use orbe_ui_kit::view_compass;
 mod view_confirm;
 pub mod view_gizmo;
 mod view_memory;
@@ -451,7 +451,7 @@ mod viewport_layout;
 mod viewport_status;
 mod viewport_status_fixture;
 pub mod wheel_hint;
-pub use solidcraft_ui_kit::window_chrome;
+pub use orbe_ui_kit::window_chrome;
 mod wireframe_silhouettes;
 pub mod workspace;
 
@@ -459,8 +459,8 @@ use std::sync::mpsc::Receiver;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_viewport::{Camera, CameraAnim, StandardView};
+use orbe_engine::Session;
+use orbe_viewport::{Camera, CameraAnim, StandardView};
 
 pub(crate) use control::ControlRequest;
 
@@ -514,7 +514,7 @@ pub struct UiState {
     /// wholly inside it, instead of the window/crossing rectangle. Off by default.
     pub lasso_select: bool,
     /// What a click on the model picks (#4255, `select.mode`).
-    pub pick_mode: solidcraft_engine::PickMode,
+    pub pick_mode: orbe_engine::PickMode,
     /// Project's session-only opt-in for projection actions and occurrence-aware picking.
     /// Off keeps the existing menus and picking. Never exported in preferences.
     pub project_link_tools: bool,
@@ -523,7 +523,7 @@ pub struct UiState {
     /// A soft shadow on the ground under the model (seen from above).
     pub ground_shadow: bool,
     /// The world's up axis (Z or Y; #3): the camera, axis view, home view and ground follow it.
-    pub up_axis: solidcraft_viewport::UpAxis,
+    pub up_axis: orbe_viewport::UpAxis,
     /// The agent cursor: shown, speed, follow camera (#35).
     pub agent_cursor: agent_cursor::Settings,
     /// The running tool's icon rides beside the pointer in the viewport (View settings; off by
@@ -688,7 +688,7 @@ pub(crate) enum EscapeOwner {
 /// The viewport's pipelines, compiled off the window's thread ([`SolveApp::build_wgpu_split`]) and
 /// waiting for [`SolveApp::adopt_wgpu`].
 pub struct WgpuBuilt {
-    built: solidcraft_viewport_egui::Built,
+    built: orbe_viewport_egui::Built,
     /// Whether the scene is drawn offscreen (the view's blur reads it then).
     blur: bool,
     /// The anti-aliasing check failed at the asked samples and passed at 1x.
@@ -851,7 +851,7 @@ pub struct SolveApp {
     pub edit_in_place: edit_in_place::EditInPlace,
     pub(crate) pending_feature_edit: Option<feature_edit::PendingFeatureEdit>,
     /// The feature being reopened from a click and where, until its dialog opens (UI state only).
-    edit_anchor_hint: Option<(u64, solidcore_record::Vec3)>,
+    edit_anchor_hint: Option<(u64, orbecore_record::Vec3)>,
     /// The open feature window's check of what its material does (#6901).
     pub op_check: op_auto::OpCheck,
     /// A command recomputing the history (the marker moved, undo) computing off the window
@@ -899,10 +899,10 @@ pub struct SolveApp {
     pub own_clipboard_stamp: u64,
     /// The bodies (or components) the last copy or cut took, with the design they were in, to
     /// paste into another design (`component.paste_from_design`).
-    pub foreign_copy: Option<std::sync::Arc<solidcraft_engine::ForeignCopy>>,
+    pub foreign_copy: Option<std::sync::Arc<orbe_engine::ForeignCopy>>,
     /// The sketch geometry the last copy or cut took, when it was sketch geometry: a sketch of
     /// another design pastes it (#9258).
-    pub foreign_sketch_clip: Option<solidcraft_engine::cmd::sketch_clipboard::SketchClip>,
+    pub foreign_sketch_clip: Option<orbe_engine::cmd::sketch_clipboard::SketchClip>,
     /// Esc was already acted on this frame (by the shortcuts), so later handlers skip it.
     pub esc_handled: bool,
     pub(crate) escape_owner: Option<EscapeOwner>,
@@ -933,11 +933,11 @@ pub struct SolveApp {
     /// Designs just opened whose out-of-date links are in other folders, asking whether to load
     /// them: one question per design, shown while its tab is.
     pub link_folders_prompt: Vec<link_folders_prompt::LinkFoldersPrompt>,
-    /// Links held back by Not now, by design ([`solidcraft_engine::Session::uid`]) and component:
+    /// Links held back by Not now, by design ([`orbe_engine::Session::uid`]) and component:
     /// not read by themselves, nor asked about again, until their folder is allowed.
     pub link_folders_held: Vec<(u64, u64)>,
     /// Designs left by crashed apps, offered for recovery.
-    pub recoverable: Vec<solidcraft_engine::recovery::Entry>,
+    pub recoverable: Vec<orbe_engine::recovery::Entry>,
     /// The recovery folder holding this launch's reopen-guard marker (#5064); `None` when
     /// there is no recovery folder. A reopened design that finishes opening is taken off it.
     pub reopen_guard_dir: Option<std::path::PathBuf>,
@@ -1060,12 +1060,12 @@ pub struct SolveApp {
     /// Making OrbeCad available to the AI apps installed here ([`ai_connect`]).
     pub ai_connect: ai_connect::State,
     /// The window's screenshots in flight: control requests' and the issue report's.
-    shots: solidcraft_control_egui::screenshot::Shots,
+    shots: orbe_control_egui::screenshot::Shots,
     styled: bool,
     fitted: bool,
     /// A framing to settle once the viewport's layout is known: the camera to frame from, the
     /// bounds, whether to glide there, and whether it is the navigators' shared-zoom framing.
-    pending_fit: Option<(Camera, solidcraft_engine::geom::Aabb3, bool, bool)>,
+    pending_fit: Option<(Camera, orbe_engine::geom::Aabb3, bool, bool)>,
     /// Frames a pending fit has waited for a layout that can frame it (`resolve_fit`).
     fit_waits: u32,
     /// The sheet metal flat pattern's own pan and zoom.
@@ -1146,24 +1146,24 @@ impl SolveApp {
         // The app's catalogs, once per process; later calls find them installed.
         i18n::install();
         // The app's look (icons, glyphs and built-in theme files), likewise, before the first frame.
-        solidcraft_look::install_tables();
+        orbe_look::install_tables();
         // The tab table theme files are read against, likewise.
         workspace::install_tabs();
         // The navigation slots stored bars are read against, likewise.
         navigation_slots::install();
         #[cfg(test)]
-        solidcraft_engine::use_import_cache_dir(std::env::temp_dir().join(format!("solidcraft-ui-test-imports-{}", std::process::id())));
+        orbe_engine::use_import_cache_dir(std::env::temp_dir().join(format!("orbe-ui-test-imports-{}", std::process::id())));
         #[cfg(test)]
-        let image_host = Some(solidcraft_engine::render::job::CpuHost::cooperative());
+        let image_host = Some(orbe_engine::render::job::CpuHost::cooperative());
         #[cfg(not(test))]
-        let image_host = solidcraft_engine::render::job::CpuHost::for_platform().map_err(|e| log::error!("render image host: {e}")).ok();
+        let image_host = orbe_engine::render::job::CpuHost::for_platform().map_err(|e| log::error!("render image host: {e}")).ok();
         if let Err(e) = session.set_render_job_host(image_host.clone()) {
             log::error!("render image host: {e}");
         }
         let mut render_workspace = render_workspace::State::default();
         render_workspace.image_host = image_host;
         #[cfg(not(target_arch = "wasm32"))]
-        solidcraft_engine::slicer_files::clean_old();
+        orbe_engine::slicer_files::clean_old();
         let tree = browser::TreeState::for_session(session.uid);
         let mut app = SolveApp {
             panel_runtime: None,
@@ -1346,7 +1346,7 @@ impl SolveApp {
             plugins: Default::default(),
             plugin_slots: Default::default(),
             agent: Default::default(),
-            shots: solidcraft_control_egui::screenshot::Shots::new("no frame was presented (window hidden?); use ui.render"),
+            shots: orbe_control_egui::screenshot::Shots::new("no frame was presented (window hidden?); use ui.render"),
             styled: false,
             fitted: false,
             pending_fit: None,
@@ -1378,19 +1378,19 @@ impl SolveApp {
 
     /// Translate text using the active language preference.
     pub fn tr<'a>(&self, text: &'a str) -> &'a str {
-        solidcraft_ui_text::Locale::for_language(&self.preferences.language).text(text)
+        orbe_ui_text::Locale::for_language(&self.preferences.language).text(text)
     }
 
     /// Translate a display label supplied by the engine, without changing its identifier.
     pub fn tr_label<'a>(&self, text: &'a str) -> &'a str {
-        solidcraft_ui_text::Locale::for_language(&self.preferences.language).label(text)
+        orbe_ui_text::Locale::for_language(&self.preferences.language).label(text)
     }
 
     /// The label of the command `id`, from the command's own catalog entry
-    /// (`solidcraft_ui_text::Locale::command`): `label` is its English label, or what it
+    /// (`orbe_ui_text::Locale::command`): `label` is its English label, or what it
     /// shows in its place.
     pub fn tr_command<'a>(&self, id: &str, label: &'a str) -> &'a str {
-        solidcraft_ui_text::Locale::for_language(&self.preferences.language).command(id, label)
+        orbe_ui_text::Locale::for_language(&self.preferences.language).command(id, label)
     }
 
     /// Draw the viewport on the GPU (eframe's wgpu render state, with the app's depth and
@@ -1440,29 +1440,29 @@ impl SolveApp {
     /// anti-aliasing check that falls back to 1x where multisampling draws nothing.
     fn build_wgpu(rs: &egui_wgpu::RenderState, scene: crate::gpu::GpuTarget, window: crate::gpu::GpuTarget, gpu_meshing: bool) -> WgpuBuilt {
         #[cfg(not(target_arch = "wasm32"))]
-        let force_cpu = solidcraft_gpu::env::force_cpu_tessellation();
+        let force_cpu = orbe_gpu::env::force_cpu_tessellation();
         #[cfg(target_arch = "wasm32")]
         let force_cpu = false;
         #[allow(unused_mut)] // Only native hosts can wait for the startup readback.
-        let mut built = solidcraft_viewport_egui::build(rs, scene, window, gpu_meshing, force_cpu, gpu::report_gpu_error);
+        let mut built = orbe_viewport_egui::build(rs, scene, window, gpu_meshing, force_cpu, gpu::report_gpu_error);
         #[allow(unused_mut)]
         let mut msaa_fallback = false;
         #[cfg(not(target_arch = "wasm32"))]
         if scene.depth.is_some() && window.depth.is_none() && window.samples == 1 {
             match built.renderer.check_msaa(&rs.device, &rs.queue) {
-                Ok(solidcraft_viewport_gpu::view::MsaaCheck::Passed) => {}
-                Ok(solidcraft_viewport_gpu::view::MsaaCheck::Fallback) => {
+                Ok(orbe_viewport_gpu::view::MsaaCheck::Passed) => {}
+                Ok(orbe_viewport_gpu::view::MsaaCheck::Fallback) => {
                     built.target.samples = 1;
                     msaa_fallback = true;
-                    solidcraft_engine::note!(
+                    orbe_engine::note!(
                         "OrbeCad graphics: anti-aliasing check failed at {}x and passed at 1x; using 1x for this session",
                         scene.samples
                     );
                 }
-                Ok(solidcraft_viewport_gpu::view::MsaaCheck::FailedAtOne) => {
-                    solidcraft_engine::note!("OrbeCad graphics: anti-aliasing check also failed at 1x; keeping {}x", scene.samples);
+                Ok(orbe_viewport_gpu::view::MsaaCheck::FailedAtOne) => {
+                    orbe_engine::note!("OrbeCad graphics: anti-aliasing check also failed at 1x; keeping {}x", scene.samples);
                 }
-                Err(error) => solidcraft_engine::note!("OrbeCad graphics: anti-aliasing check error; keeping {}x: {error}", scene.samples),
+                Err(error) => orbe_engine::note!("OrbeCad graphics: anti-aliasing check error; keeping {}x: {error}", scene.samples),
             }
         }
         WgpuBuilt { built, blur: scene.depth.is_some() && window.depth.is_none() && window.samples == 1, msaa_fallback }
@@ -1492,7 +1492,7 @@ impl SolveApp {
         if built.msaa_fallback {
             self.msaa_compatibility = true;
         }
-        let (installed, stats, tess_ready) = solidcraft_viewport_egui::adopt(rs, built.built);
+        let (installed, stats, tess_ready) = orbe_viewport_egui::adopt(rs, built.built);
         self.viewport.gpu = Some(installed);
         self.viewport.gpu_preparing = false;
         self.viewport.tess_ready = tess_ready;
@@ -1518,7 +1518,7 @@ impl SolveApp {
             self.render_workspace.watch_setup(marker);
             // Safe graphics mode never sets up the GPU path tracer.
             if safe_graphics::path_tracer(self) {
-                self.render_workspace.defer_path_host(key, move || solidcraft_gpu::path::host_on_adapter(&adapter).map_err(|e| e.to_string()));
+                self.render_workspace.defer_path_host(key, move || orbe_gpu::path::host_on_adapter(&adapter).map_err(|e| e.to_string()));
             }
         }
         render_workspace::sync_backend(self);
@@ -1565,7 +1565,7 @@ impl SolveApp {
             Some(c) => c.portable.clone(),
             None => {
                 let portable =
-                    panel_runtime::portable_preferences_value(self, layout.clone()).map_err(solidcraft_engine::panels::commands::error_text)?;
+                    panel_runtime::portable_preferences_value(self, layout.clone()).map_err(orbe_engine::panels::commands::error_text)?;
                 let builds = cache.as_ref().map_or(0, |c| c.builds) + 1;
                 *cache = Some(PortablePrefs { layout, inputs, portable: portable.clone(), builds });
                 portable
@@ -1779,7 +1779,7 @@ impl SolveApp {
     pub fn run(&mut self, id: &str, mut params: Value) -> Result<Value, String> {
         // The rules below name registered ids; a command spelled in another case is the same
         // command (the engine runs it), so it meets the same rules.
-        let id = solidcraft_engine::find_command(id).map_or(id, |spec| spec.id);
+        let id = orbe_engine::find_command(id).map_or(id, |spec| spec.id);
         crate::sketch_view::sync(self)?;
         self.sketch_view_named = params.get("view").is_some_and(|view| !view.is_null());
         let finished_sketch = crate::sketch_view::prepare_edit(self, id, &params)?;
@@ -1802,13 +1802,13 @@ impl SolveApp {
             return Err(plugins::busy_message(self));
         }
         if id.eq_ignore_ascii_case("plugin.run")
-            || solidcraft_engine::plugin::resolve_call(&self.session, id, &params).map_err(|e| e.to_string())?.is_some()
+            || orbe_engine::plugin::resolve_call(&self.session, id, &params).map_err(|e| e.to_string())?.is_some()
         {
             let key = if cfg!(target_arch = "wasm32") { "ui.plugins_desktop" } else { "ui.plugin_standalone" };
             return Err(self.tr(key).into());
         }
-        if solidcraft_engine::panels::commands::is_command(id) {
-            return self.run_panel_command(id, &params).map_err(solidcraft_engine::panels::commands::error_text);
+        if orbe_engine::panels::commands::is_command(id) {
+            return self.run_panel_command(id, &params).map_err(orbe_engine::panels::commands::error_text);
         }
         // Reading which designs are open is no file operation: it answers while one runs.
         if id == "document.list" {
@@ -1836,7 +1836,7 @@ impl SolveApp {
         }
         // Commands may start only detected slicers and the programs the user added under Custom….
         if matches!(id, "file.save_mesh" | "file.send_to_slicer") {
-            solidcraft_engine::slicers::set_chosen_programs(&self.preferences.custom_slicers);
+            orbe_engine::slicers::set_chosen_programs(&self.preferences.custom_slicers);
         }
         self.session.set_validation(self.preferences.validation);
         workspace::command_receiver(self, id, &params)?;
@@ -1865,7 +1865,7 @@ impl SolveApp {
             Err("Close designs using this file before renaming, moving, or trashing it".into())
         } else {
             self.session.execute(id, &params).map_err(|e| e.to_string()).and_then(|reply| {
-                panel_runtime::apply_placement_command(self, id, &reply).map_err(solidcraft_engine::panels::commands::error_text)?;
+                panel_runtime::apply_placement_command(self, id, &reply).map_err(orbe_engine::panels::commands::error_text)?;
                 render_workspace::apply_command(self, id, &reply)?;
                 Ok(reply)
             })
@@ -1908,7 +1908,7 @@ impl SolveApp {
         id: &str,
         params: &Value,
         revision: u64,
-        selected_before: Vec<solidcraft_engine::Sel>,
+        selected_before: Vec<orbe_engine::Sel>,
         r: Result<Value, String>,
     ) -> Result<Value, String> {
         // An Undo offered by the last toast is stale once another command changed the design.
@@ -1965,7 +1965,7 @@ impl SolveApp {
         }
         crate::sketch_view::consume_finishes(self);
         // The engine has no edit in place to start or finish; the window does, and says when it can't.
-        let r = match solidcraft_engine::find_command(id).map(|spec| spec.id) {
+        let r = match orbe_engine::find_command(id).map(|spec| spec.id) {
             // `queued`: it waits for the end of the agent's turn.
             Some("component.edit_in_place") => r.and_then(|v| edit_in_place::command_ran(self, &v).map(|queued| with_queued(v, queued))),
             Some("component.finish_edit") => r.and_then(|v| edit_in_place::finish_command(self).map(|queued| with_queued(v, queued))),
@@ -2031,7 +2031,7 @@ impl SolveApp {
                     ) {
                         let key = if achieved > target { "ui.mesh_reduce_shortfall" } else { "ui.mesh_reduce_result" };
                         self.set_status(
-                            solidcraft_ui_text::Locale::for_language(&self.preferences.language).format(
+                            orbe_ui_text::Locale::for_language(&self.preferences.language).format(
                                 key,
                                 &[("original", &original.to_string()), ("target", &target.to_string()), ("achieved", &achieved.to_string())],
                             ),
@@ -2111,7 +2111,7 @@ impl SolveApp {
                 "timeline.redefine" if v.get("rolled_back").and_then(Value::as_bool) == Some(true) => {
                     let feature = v.get("feature").and_then(Value::as_u64).and_then(|f| self.session.doc.feature(f));
                     let name = feature.map(|f| f.name.clone()).unwrap_or_default();
-                    self.set_status(solidcraft_ui_text::format("timeline.edited_rolled_back", &[("name", &name)]), false);
+                    self.set_status(orbe_ui_text::format("timeline.edited_rolled_back", &[("name", &name)]), false);
                 }
                 _ => {}
             }
@@ -2308,7 +2308,7 @@ impl SolveApp {
     /// What follows a command's run, whether it ran here or on a worker (a save): its echo,
     /// the status line when it failed, what opening and saving update, and the toolbar tab.
     pub(crate) fn finish_command(&mut self, id: &str, r: &Result<Value, String>) {
-        let id = solidcraft_engine::find_command(id).map_or(id, |spec| spec.id);
+        let id = orbe_engine::find_command(id).map_or(id, |spec| spec.id);
         issue_report::ticket::record_step(self, id, r);
         match r {
             Ok(v) => {
@@ -2316,7 +2316,7 @@ impl SolveApp {
                 // language scope, so resolve the echo from the saved preference instead of the
                 // thread-local scope. The command's own label is translated too, so the echo
                 // reads the same way the toolbar button it came from does.
-                let language = solidcraft_ui_text::Locale::for_language(&self.preferences.language);
+                let language = orbe_ui_text::Locale::for_language(&self.preferences.language);
                 let label = &crate::agent_label::name_in(language, id);
                 // Frames of a gesture (a continuous view move, a part dragged by its joints) are
                 // not echoed one by one.
@@ -2404,7 +2404,7 @@ impl SolveApp {
             Err(e) => {
                 // The native menu runs Undo and Redo before `logic` installs the frame scope, so
                 // the error would be translated with the thread default.
-                let _language = solidcraft_ui_text::scope(&self.preferences.language);
+                let _language = orbe_ui_text::scope(&self.preferences.language);
                 let msg = friendly_error(id, e);
                 self.session.echo(msg.clone());
                 self.set_status(msg, true);
@@ -2449,7 +2449,7 @@ impl SolveApp {
     pub(crate) fn pick_design_to_insert(&mut self) {
         self.pick_open(|app, path| {
             let Some(path) = path else { return };
-            if solidcraft_engine::io::is_design_path(&path) {
+            if orbe_engine::io::is_design_path(&path) {
                 app.insert_design_async(&path, None);
             } else {
                 app.insert_path_async(&path);
@@ -2463,7 +2463,7 @@ impl SolveApp {
     /// status line once it is in.
     pub(crate) fn insert_design_async(&mut self, path: &str, note: Option<String>) {
         let mut request = file_load::Request::new(path, file_load::Kind::InsertDesign);
-        request.allow_hosts = solidcraft_engine::io::vfs::network_host(path).into_iter().collect();
+        request.allow_hosts = orbe_engine::io::vfs::network_host(path).into_iter().collect();
         request.note = note;
         // A request that could not be queued has said why in the status line.
         let _ = file_load::begin_request(self, request);
@@ -2501,7 +2501,7 @@ impl SolveApp {
         let frames = self.session.doc.body_frames(&self.session.model.state());
         let mut components: Vec<u64> = Vec::new();
         for sel in &self.session.selection {
-            use solidcraft_engine::Sel;
+            use orbe_engine::Sel;
             let path = match sel {
                 Sel::Occurrence { path } => Some(path.clone()),
                 Sel::Body { name: body } | Sel::Face { body, .. } | Sel::Edge { body, .. } | Sel::Vertex { body, .. } => {
@@ -2527,7 +2527,7 @@ impl SolveApp {
             }
             broken.push(name);
         }
-        self.set_status(solidcraft_ui_text::format("ui.break_link_done", &[("name", &broken.join(", "))]), false);
+        self.set_status(orbe_ui_text::format("ui.break_link_done", &[("name", &broken.join(", "))]), false);
     }
 
     /// Ground (or, when every one is already grounded, unground) the selected placements, the
@@ -2538,7 +2538,7 @@ impl SolveApp {
         let mut targets: Vec<(u64, bool)> = Vec::new();
         // Select All grounds the placements of every shown body.
         for sel in &self.session.selected_items().unwrap_or_default() {
-            use solidcraft_engine::Sel;
+            use orbe_engine::Sel;
             // A body, face, edge or vertex picked in the view stands for the placement that owns
             // it, the one a drag on it would move (the outermost inside the active component).
             let path = match sel {
@@ -2591,9 +2591,9 @@ impl SolveApp {
     fn start_with_variant_memory(&mut self, id: &str, remember_variant: bool, opener: Option<egui::Rect>, section_edit: bool) {
         // A tool can be started outside the frame's scope (a direct `start`, a shortcut in
         // `logic`): build its hint in the user's language, not the thread default.
-        let _language = solidcraft_ui_text::scope(&self.preferences.language);
+        let _language = orbe_ui_text::scope(&self.preferences.language);
         self.viewport.edit_dimensions = None;
-        if solidcraft_engine::panels::commands::is_command(id) {
+        if orbe_engine::panels::commands::is_command(id) {
             if let Err(why) = self.run(id, json!({})) {
                 self.set_status(why, true);
             }
@@ -2618,9 +2618,9 @@ impl SolveApp {
         // A tool or dialog started, for usage statistics (`usage_stats`), even if it is cancelled.
         #[cfg(feature = "usage-stats")]
         if self.session.count_usage
-            && let Some(spec) = solidcraft_engine::find_command(id)
+            && let Some(spec) = orbe_engine::find_command(id)
         {
-            solidcraft_engine::usage::note(solidcraft_engine::usage::Bucket::Tools, spec.id);
+            orbe_engine::usage::note(orbe_engine::usage::Bucket::Tools, spec.id);
             // Timed from here until it is applied or cancelled (`usage_stats::tick`).
             self.usage.started_tool = Some(spec.id);
         }
@@ -2673,7 +2673,7 @@ impl SolveApp {
             return;
         }
         if matches!(id, "drawing.sheet_sketch" | "drawing.sketch.create")
-            || (id == "sketch.create" && self.docs.views.active().kind == solidcraft_views::ViewKind::Sheet)
+            || (id == "sketch.create" && self.docs.views.active().kind == orbe_views::ViewKind::Sheet)
         {
             if let Err(error) = crate::sketch_view::start_sheet(self) {
                 self.set_status(error, true);
@@ -2740,7 +2740,7 @@ impl SolveApp {
                 .selection
                 .iter()
                 .filter_map(|s| match s {
-                    solidcraft_engine::Sel::SketchConstraint { id } => Some(id.clone()),
+                    orbe_engine::Sel::SketchConstraint { id } => Some(id.clone()),
                     _ => None,
                 })
                 .collect();
@@ -2757,7 +2757,7 @@ impl SolveApp {
         }
         // Front … Isometric (Ctrl+1…7 by default) turn the view as the navigator's faces do. The
         // flat pattern is a 2D page: it has no other side to turn to.
-        if solidcraft_engine::standard_view(id).is_some() {
+        if orbe_engine::standard_view(id).is_some() {
             if !dialogs_sheet::flat_active(self) {
                 // `view.isometric` → "isometric", which `StandardView::parse` reads as Iso.
                 self.animate_view(id.trim_start_matches("view."));
@@ -2797,7 +2797,7 @@ impl SolveApp {
         // Sketch, on the selected plane or planar face or else on the plane picked next, and then
         // the tool, as the tool's shortcut does outside a sketch (`keymap::press`).
         if workspace::starts_a_sketch(self, id)
-            && let Some(then) = solidcraft_engine::find_command(id).map(|c| c.id)
+            && let Some(then) = orbe_engine::find_command(id).map(|c| c.id)
         {
             self.start("sketch.create");
             if let Some(d) = self.dialog.as_mut().filter(|d| matches!(d.kind, dialogs::Kind::Sketch)) {
@@ -2814,7 +2814,7 @@ impl SolveApp {
         // A disabled command starts nothing, however it was reached. The toolbar greys its
         // button, but a shortcut, the command palette and the control channel all land here.
         // Its reason goes to the status line, so the refusal is never silent.
-        if let Some(info) = solidcraft_engine::find_command(id).map(|c| c.info(&self.session))
+        if let Some(info) = orbe_engine::find_command(id).map(|c| c.info(&self.session))
             && let Some(why) = info.disabled_reason
         {
             let label = self.tr_command(id, info.label).to_string();
@@ -2904,7 +2904,7 @@ impl SolveApp {
         // rigid-group restrictions, and asking nothing about its pending move first. Selected
         // bodies, or a component picked in the tree, open Move/Copy on those.
         if id == "solid.move"
-            && let [solidcraft_engine::Sel::Occurrence { path }] = self.session.selection.as_slice()
+            && let [orbe_engine::Sel::Occurrence { path }] = self.session.selection.as_slice()
         {
             let target = context_menu::Target::Occurrence { path: path.clone() };
             if let Some(item) = context_menu::items(self, &target).into_iter().find(|item| item.id == "ui.moveOccurrence") {
@@ -3012,7 +3012,7 @@ impl SolveApp {
         }
         // The picked section is placed (chord, pivot, position, angle, previewed) before OK adds it.
         if id == "sketch.insert_airfoil" {
-            self.pick_file(solidcraft_ui_text::tr("insert_airfoil.filter"), &["dat"], |app, path| {
+            self.pick_file(orbe_ui_text::tr("insert_airfoil.filter"), &["dat"], |app, path| {
                 if let Some(path) = path {
                     dialogs_insert_airfoil::open(app, path);
                 }
@@ -3033,7 +3033,7 @@ impl SolveApp {
             // Like Insert STEP: the board's zip, or any file in its folder, is picked and the
             // board goes in beside the window, each file's layer found from what it says.
             // On the web only the chosen file is uploaded, not its folder: there the board's zip.
-            let extensions: &[&str] = if cfg!(target_arch = "wasm32") { &["zip"] } else { &solidcraft_engine::io::BOARD_EXTENSIONS };
+            let extensions: &[&str] = if cfg!(target_arch = "wasm32") { &["zip"] } else { &orbe_engine::io::BOARD_EXTENSIONS };
             self.pick_open_for(extensions, |app, path| {
                 if let Some(path) = path {
                     file_load::insert_board(app, &path, cfg!(target_arch = "wasm32"));
@@ -3105,7 +3105,7 @@ impl SolveApp {
         if !section_edit && !sketch_tools::start_hook(self, id) {
             return;
         }
-        if remember_variant && solidcraft_engine::find_command(id).is_some_and(|c| c.info(&self.session).enabled) {
+        if remember_variant && orbe_engine::find_command(id).is_some_and(|c| c.info(&self.session).enabled) {
             self.preferences.sketch_variants.remember(id);
         }
         if id == "document.units" {
@@ -3162,12 +3162,12 @@ impl SolveApp {
                 pending.then_start(id);
                 return;
             }
-            if self.session.selection.iter().any(|s| matches!(s, solidcraft_engine::Sel::Edge { .. })) {
+            if self.session.selection.iter().any(|s| matches!(s, orbe_engine::Sel::Edge { .. })) {
                 return self.start("solid.fillet");
             }
             let sel = &self.session.selection;
             let blend = sel.iter().find_map(|s| match s {
-                solidcraft_engine::Sel::Face { body, index, point } => dialogs::blend_feature(&self.session, body, *index).map(|id| (id, *point)),
+                orbe_engine::Sel::Face { body, index, point } => dialogs::blend_feature(&self.session, body, *index).map(|id| (id, *point)),
                 _ => None,
             });
             // Its arrow sits on the edge of the face clicked.
@@ -3175,7 +3175,7 @@ impl SolveApp {
                 return self.edit_feature_at(blend, Some(point));
             }
             let curved = sel.iter().any(
-                |s| matches!(s, solidcraft_engine::Sel::Face { body, index, .. } if dialogs::planar_face(&self.session, body, *index).is_none()),
+                |s| matches!(s, orbe_engine::Sel::Face { body, index, .. } if dialogs::planar_face(&self.session, body, *index).is_none()),
             );
             if curved {
                 return self.start("solid.offset_face");
@@ -3193,7 +3193,7 @@ impl SolveApp {
             }
             // The panel is the Extrude one, but Press Pull is the command that runs: the ribbon
             // shows Press Pull as the running command, and Repeat repeats it (#14359).
-            if press_pull_panel && let Some(spec) = solidcraft_engine::find_command("solid.press_pull") {
+            if press_pull_panel && let Some(spec) = orbe_engine::find_command("solid.press_pull") {
                 self.last_command = Some((spec.id.to_string(), spec.label.to_string()));
             }
             return;
@@ -3207,13 +3207,13 @@ impl SolveApp {
         if interactive && (self.editing_state.is_some() || self.applying.is_some()) {
             dialogs::cancel(self);
         }
-        let starts_edit = solidcraft_engine::find_command(id).is_some_and(|spec| self.session.command_starts_edit(spec, &Value::Null));
+        let starts_edit = orbe_engine::find_command(id).is_some_and(|spec| self.session.command_starts_edit(spec, &Value::Null));
         let previous_sketch = self.session.active_sketch.filter(|_| starts_edit);
         self.pre_command_cam = previous_sketch.is_some().then(|| self.settled_cam());
         if let (Some(sketch), "solid.box" | "solid.sphere" | "solid.torus") = (previous_sketch, id) {
             for sel in &mut self.session.selection {
-                if let solidcraft_engine::Sel::SketchPoint { id } = sel {
-                    *sel = solidcraft_engine::Sel::ExternalSketchPoint { sketch, id: id.clone() };
+                if let orbe_engine::Sel::SketchPoint { id } = sel {
+                    *sel = orbe_engine::Sel::ExternalSketchPoint { sketch, id: id.clone() };
                 }
             }
         }
@@ -3225,7 +3225,7 @@ impl SolveApp {
                 return;
             }
         };
-        let finished_sketch = finished.filter(|event| matches!(event.domain, solidcraft_engine::SketchDomain::Model)).map(|event| event.sketch);
+        let finished_sketch = finished.filter(|event| matches!(event.domain, orbe_engine::SketchDomain::Model)).map(|event| event.sketch);
         if starts_edit {
             self.prepared_edit_starts.insert(self.session.uid, id.into());
         }
@@ -3240,7 +3240,7 @@ impl SolveApp {
 
     /// The rest of [`SolveApp::start`], once any sketch `id` ends is finished.
     pub(crate) fn start_interactive(&mut self, id: &str, finished_sketch: Option<u64>) {
-        if let Some(spec) = solidcraft_engine::find_command(id)
+        if let Some(spec) = orbe_engine::find_command(id)
             && self.interactive(id)
             && id != "sketch.create"
         {
@@ -3279,12 +3279,12 @@ impl SolveApp {
         if let Some(mut t) = tools::Tool::for_command(id) {
             t.classic = self.preferences.construction_line_classic;
             t.arc_modes = self.preferences.sketch_arc_tangent_snap;
-            if t.classic && solidcraft_engine::cmd::construction_line_mode(id).is_some() {
+            if t.classic && orbe_engine::cmd::construction_line_mode(id).is_some() {
                 // The classic switch starts at Construction, whatever the palette chose last.
                 t.line_type = 3;
             }
             // A selection the constraint takes whole runs it at once (`CommandSpec::for_selection`).
-            if let Some(params) = solidcraft_engine::find_command(id).and_then(|c| c.for_selection(&self.session)) {
+            if let Some(params) = orbe_engine::find_command(id).and_then(|c| c.for_selection(&self.session)) {
                 if self.run(id, params).is_ok() {
                     let _ = self.session.execute("select.clear", &json!({}));
                     self.set_status("Constraint applied", false);
@@ -3307,8 +3307,8 @@ impl SolveApp {
             if tools::takes_axis_curve(id)
                 && let [first, second] = self.session.selection.as_slice()
                 && let Some((curve, s, axis, curve_first)) = match (first, second) {
-                    (solidcraft_engine::Sel::SketchCurve { id: c, sketch: s }, solidcraft_engine::Sel::Axis { name }) => Some((c, s, name, true)),
-                    (solidcraft_engine::Sel::Axis { name }, solidcraft_engine::Sel::SketchCurve { id: c, sketch: s }) => Some((c, s, name, false)),
+                    (orbe_engine::Sel::SketchCurve { id: c, sketch: s }, orbe_engine::Sel::Axis { name }) => Some((c, s, name, true)),
+                    (orbe_engine::Sel::Axis { name }, orbe_engine::Sel::SketchCurve { id: c, sketch: s }) => Some((c, s, name, false)),
                     _ => None,
                 }
                 && s.is_none_or(|sid| Some(sid) == active)
@@ -3414,7 +3414,7 @@ impl SolveApp {
 
     /// The ribbon has no sketch argument: use one unambiguous sketch pick, otherwise ask.
     fn start_sketch_edit(&mut self, opener: Option<egui::Rect>) {
-        use solidcraft_engine::{Sel, doc::FeatureKind};
+        use orbe_engine::{Sel, doc::FeatureKind};
         let mut sketches: Vec<u64> = self
             .session
             .selection
@@ -3493,8 +3493,8 @@ impl SolveApp {
 
     /// [`Self::edit_feature`] opened from a click at `at` on what the feature made: the dialog's
     /// arrow sits by that point (a fillet's or chamfer's edge nearest it).
-    pub(crate) fn edit_feature_at(&mut self, id: u64, at: Option<solidcore_record::Vec3>) {
-        use solidcraft_engine::doc::FeatureKind;
+    pub(crate) fn edit_feature_at(&mut self, id: u64, at: Option<orbecore_record::Vec3>) {
+        use orbe_engine::doc::FeatureKind;
         // A non-finite point (over the control channel) keeps the first edge.
         self.edit_anchor_hint = at.filter(|p| p.is_finite()).map(|p| (id, p));
         dialogs::cancel(self);
@@ -3538,7 +3538,7 @@ impl SolveApp {
     /// they wait for it.
     pub(crate) fn close_editor_for_history(&mut self) -> Result<(), String> {
         if self.pending_feature_edit.is_some() {
-            let why = solidcraft_ui_text::tr("ui.history_waits_for_editor").to_string();
+            let why = orbe_ui_text::tr("ui.history_waits_for_editor").to_string();
             self.set_status(why.clone(), true);
             return Err(why);
         }
@@ -3564,8 +3564,8 @@ impl SolveApp {
             None => {
                 dialogs::restore_editing(self, marker);
                 if let Some(f) = self.session.doc.feature(id) {
-                    use solidcraft_engine::doc::FeatureKind;
-                    let language = solidcraft_ui_text::Locale::for_language(&self.preferences.language);
+                    use orbe_engine::doc::FeatureKind;
+                    let language = orbe_ui_text::Locale::for_language(&self.preferences.language);
                     let kind = match &f.kind {
                         FeatureKind::Import { .. } => language.text("ui.feature_kind.import"),
                         FeatureKind::MeshImport { .. } => language.text("ui.feature_kind.mesh_import"),
@@ -3606,7 +3606,7 @@ impl SolveApp {
                 let _ = app.run("component.activate", json!({"component": component, "occurrence": path.last(), "path": path}));
             }
         };
-        if let solidcraft_engine::doc::FaceAttachmentStatus::Lost { message, .. } =
+        if let orbe_engine::doc::FaceAttachmentStatus::Lost { message, .. } =
             self.session.placed_document().sketch_face_attachment(id, &self.session.model)
         {
             activate(self);
@@ -3771,14 +3771,14 @@ impl SolveApp {
         // A dialog whose command works only in a sketch (Offset, Mirror, Project...) has nothing
         // left to work on: it closes instead of staying open with a refused OK (#7424). Its picks
         // are in the sketch that closed, so it closes too when a plugin run opened another one.
-        let sketch_only = |spec: &solidcraft_engine::cmd::CommandSpec| {
-            std::ptr::fn_addr_eq(spec.enabled, solidcraft_engine::cmd::in_sketch as solidcraft_engine::cmd::Enabled)
+        let sketch_only = |spec: &orbe_engine::cmd::CommandSpec| {
+            std::ptr::fn_addr_eq(spec.enabled, orbe_engine::cmd::in_sketch as orbe_engine::cmd::Enabled)
         };
         if self
             .dialog
             .as_ref()
             .and_then(|d| d.command())
-            .and_then(solidcraft_engine::find_command)
+            .and_then(orbe_engine::find_command)
             .is_some_and(|spec| spec.disabled_refusal(&self.session).is_some() || (sketch_only(spec) && self.session.active_sketch != open))
         {
             dialogs::cancel(self);
@@ -3806,7 +3806,7 @@ impl SolveApp {
     }
 
     /// Everything shown as selected: the selection plus the open dialog's inputs.
-    pub fn highlighted(&self) -> Vec<solidcraft_engine::Sel> {
+    pub fn highlighted(&self) -> Vec<orbe_engine::Sel> {
         let mut v = self.session.selection.clone();
         if let Some(d) = &self.dialog {
             v.extend(d.highlighted(&self.session));
@@ -3922,19 +3922,19 @@ impl SolveApp {
             let change = changes.first().filter(|_| format <= reads);
             let format = format.to_string();
             match (drawing, change) {
-                (None, Some(change)) => solidcraft_ui_text::format("document.newer_file_change", &[("format", &format), ("change", change)]),
-                (None, None) => solidcraft_ui_text::format("document.newer_file", &[("format", &format), ("reads", &reads.to_string())]),
+                (None, Some(change)) => orbe_ui_text::format("document.newer_file_change", &[("format", &format), ("change", change)]),
+                (None, None) => orbe_ui_text::format("document.newer_file", &[("format", &format), ("reads", &reads.to_string())]),
                 (Some(name), Some(change)) => {
-                    solidcraft_ui_text::format("document.newer_drawing_change", &[("drawing", name), ("format", &format), ("change", change)])
+                    orbe_ui_text::format("document.newer_drawing_change", &[("drawing", name), ("format", &format), ("change", change)])
                 }
                 (Some(name), None) => {
-                    solidcraft_ui_text::format("document.newer_drawing", &[("drawing", name), ("format", &format), ("reads", &reads.to_string())])
+                    orbe_ui_text::format("document.newer_drawing", &[("drawing", name), ("format", &format), ("reads", &reads.to_string())])
                 }
             }
         };
         let mut status = self.session.doc.newer_file.as_ref().map(|file| {
             for what in &file.not_understood {
-                let text = solidcraft_ui_text::format("document.newer_file_not_read", &[("what", what)]);
+                let text = orbe_ui_text::format("document.newer_file_not_read", &[("what", what)]);
                 self.messages.push(&text, false, now_ms());
             }
             notice(file.format, file.reads_up_to, &file.unknown_changes, None)
@@ -3942,7 +3942,7 @@ impl SolveApp {
         for drawing in &self.session.doc.drawings {
             let Some(file) = &drawing.newer_file else { continue };
             for what in &file.not_understood {
-                let text = solidcraft_ui_text::format("document.newer_drawing_not_read", &[("drawing", &drawing.name), ("what", what)]);
+                let text = orbe_ui_text::format("document.newer_drawing_not_read", &[("drawing", &drawing.name), ("what", what)]);
                 self.messages.push(&text, false, now_ms());
             }
             let text = notice(file.format, file.reads_up_to, &file.unknown_changes, Some(&drawing.name));
@@ -3974,7 +3974,7 @@ impl SolveApp {
                 ("older", _) => "plugin_data.older",
                 _ => continue,
             };
-            let message = solidcraft_ui_text::format(key, &[("name", text("name")), ("version", text("plugin_version"))]);
+            let message = orbe_ui_text::format(key, &[("name", text("name")), ("version", text("plugin_version"))]);
             self.messages.push(&message, false, now_ms());
             self.set_status(message, false);
         }
@@ -4013,17 +4013,17 @@ impl SolveApp {
                     .filter(|entry| !entry.is_empty())
                     .any(|entry| entry.eq_ignore_ascii_case(fingerprint));
                 if trusted {
-                    solidcraft_ui_text::format("ui.open_signature_valid", &[("key", &key)])
+                    orbe_ui_text::format("ui.open_signature_valid", &[("key", &key)])
                 } else {
-                    solidcraft_ui_text::format("ui.open_signature_valid_untrusted", &[("key", fingerprint)])
+                    orbe_ui_text::format("ui.open_signature_valid_untrusted", &[("key", fingerprint)])
                 }
             }
-            "not_covered" => solidcraft_ui_text::tr("ui.open_signature_not_covered").to_string(),
+            "not_covered" => orbe_ui_text::tr("ui.open_signature_not_covered").to_string(),
             "invalid" => {
                 let reason = signature.get("reason").and_then(serde_json::Value::as_str).unwrap_or("");
-                solidcraft_ui_text::format("ui.open_signature_invalid", &[("reason", reason)])
+                orbe_ui_text::format("ui.open_signature_invalid", &[("reason", reason)])
             }
-            "unsupported" => solidcraft_ui_text::tr("ui.open_signature_unsupported").to_string(),
+            "unsupported" => orbe_ui_text::tr("ui.open_signature_unsupported").to_string(),
             _ => return,
         };
         self.set_status(text, status == "invalid");
@@ -4113,13 +4113,13 @@ impl SolveApp {
         self.open_path_async(path);
     }
 
-    /// Open a chosen file read-only (`solidcraft --read-only`): a design's Save then asks for a new
+    /// Open a chosen file read-only (`orbe --read-only`): a design's Save then asks for a new
     /// file. A file the format registry imports (STEP, mesh, KiCad, DXF, ...) opens as
     /// [`Self::open_chosen_file`] opens it: it becomes a new, unsaved design, with no file of its own
     /// to protect. Any other file is read as a design, whatever its name (`part.sc.bak`), so it opens
     /// read-only too.
     pub fn open_chosen_file_read_only(&mut self, path: &str) {
-        use solidcraft_engine::io::formats::{ImportTarget, import_for_path};
+        use orbe_engine::io::formats::{ImportTarget, import_for_path};
         let import = import_for_path(path).and_then(|f| f.import.as_ref()).map(|i| i.target);
         if import.is_none_or(|target| target == ImportTarget::Design) {
             self.open_path_async_with_options(path, json!({"read_only": true}));
@@ -4141,7 +4141,7 @@ impl SolveApp {
             params.entry(k).or_insert(v);
         }
         file_load::step_folder_option(self, path, &mut params);
-        if self.preferences.verify_opened_designs && solidcraft_engine::io::is_design_path(path) {
+        if self.preferences.verify_opened_designs && orbe_engine::io::is_design_path(path) {
             params.insert("verify".into(), json!(true));
         }
         Value::Object(params)
@@ -4158,7 +4158,7 @@ impl SolveApp {
     pub fn insert_path_with(&mut self, path: &str, options: &serde_json::Map<String, Value>, mesh: bool) -> Result<(), String> {
         let cmd = if mesh {
             "file.insert_mesh"
-        } else if solidcraft_engine::io::is_point_cloud_path(path) {
+        } else if orbe_engine::io::is_point_cloud_path(path) {
             "pointcloud.insert"
         } else {
             file_load::insert_command(path)
@@ -4190,10 +4190,10 @@ impl SolveApp {
             sketch_tools::start_image_placement(self, "canvas.insert", path.to_string());
             return;
         }
-        let import = solidcraft_engine::io::is_step_path(path)
-            || solidcraft_engine::io::is_mesh_path(path)
-            || solidcraft_engine::io::is_point_cloud_path(path)
-            || solidcraft_engine::cmd::drawing_import_command(path).is_some();
+        let import = orbe_engine::io::is_step_path(path)
+            || orbe_engine::io::is_mesh_path(path)
+            || orbe_engine::io::is_point_cloud_path(path)
+            || orbe_engine::cmd::drawing_import_command(path).is_some();
         if import && (!self.session.doc.features.is_empty() || !self.session.doc.point_clouds.is_empty()) {
             self.insert_path_async(path);
         } else {
@@ -4204,7 +4204,7 @@ impl SolveApp {
     /// Frame the model at once (programmatic use; the toolbar animates).
     /// Make `up` the world's up axis: the camera turns to the same standard view in that world
     /// (home) and frames the model.
-    pub fn set_up_axis(&mut self, up: solidcraft_viewport::UpAxis) {
+    pub fn set_up_axis(&mut self, up: orbe_viewport::UpAxis) {
         self.ui.up_axis = up;
         self.cam_anim = None;
         self.cam.up = up;
@@ -4231,7 +4231,7 @@ impl SolveApp {
         }
         if render_workspace::active(self) {
             self.cancel_view_animation();
-            match solidcraft_engine::product_scene::extract(&self.session) {
+            match orbe_engine::product_scene::extract(&self.session) {
                 Ok(scene) if !scene.bounds.is_empty() => self.fit_bounds(scene.bounds),
                 Err(e) => self.set_status(e.to_string(), true),
                 _ => {}
@@ -4250,7 +4250,7 @@ impl SolveApp {
     }
 
     /// Frame `bounds` at once, keeping the view direction (programmatic use).
-    pub fn fit_bounds(&mut self, bounds: solidcraft_engine::geom::Aabb3) {
+    pub fn fit_bounds(&mut self, bounds: orbe_engine::geom::Aabb3) {
         self.cancel_view_animation();
         self.viewport.orbit_free = None;
         self.pending_fit = Some((self.cam, bounds, false, false));
@@ -4262,7 +4262,7 @@ impl SolveApp {
     pub fn fitted(&self, mut cam: Camera) -> Camera {
         let b = viewport::view_bounds(self);
         if b.is_empty() {
-            cam.target = solidcore_record::Vec3::ZERO;
+            cam.target = orbecore_record::Vec3::ZERO;
             cam.distance = 150.0;
         } else {
             cam = self.fitted_bounds(cam, &b);
@@ -4273,7 +4273,7 @@ impl SolveApp {
     /// `cam` framing `bounds` in the viewport as it is laid out now, or `None` when this layout
     /// can't frame it: the viewport has not been drawn since the fit was asked for, so the
     /// rectangle to frame into is the one from before the Home screen or a dialog covered it.
-    fn try_fitted_bounds(&self, cam: Camera, bounds: &solidcraft_engine::geom::Aabb3) -> Option<Camera> {
+    fn try_fitted_bounds(&self, cam: Camera, bounds: &orbe_engine::geom::Aabb3) -> Option<Camera> {
         let layout = self.viewport.layout.as_ref()?;
         if self.universal_panel_frame().is_some() {
             let usable = shell::host_usable(self).ok()?;
@@ -4299,8 +4299,8 @@ impl SolveApp {
     }
 
     /// [`Self::navigator_fitted`] for `bounds`, or `None` when the layout can't frame it yet.
-    fn navigator_fitted_bounds(&self, mut cam: Camera, bounds: &solidcraft_engine::geom::Aabb3) -> Option<Camera> {
-        use solidcraft_engine::geom::Vec3Geom as _;
+    fn navigator_fitted_bounds(&self, mut cam: Camera, bounds: &orbe_engine::geom::Aabb3) -> Option<Camera> {
+        use orbe_engine::geom::Vec3Geom as _;
 
         if bounds.is_empty() || !bounds.min.is_finite() || !bounds.max.is_finite() {
             return None;
@@ -4309,8 +4309,8 @@ impl SolveApp {
         let radius = (bounds.diagonal() * 0.5).max(0.5);
         // A cube around the sphere, seen square-on from any axis, projects to the sphere's own
         // square, so the layout fit of that cube is the sphere's.
-        let offset = solidcore_record::Vec3::new(radius, radius, radius);
-        let sphere = solidcraft_engine::geom::Aabb3 { min: centre - offset, max: centre + offset };
+        let offset = orbecore_record::Vec3::new(radius, radius, radius);
+        let sphere = orbe_engine::geom::Aabb3 { min: centre - offset, max: centre + offset };
         let mut probe = cam;
         probe.set_view(StandardView::Front);
         let framed = self.try_fitted_bounds(probe, &sphere)?;
@@ -4327,14 +4327,14 @@ impl SolveApp {
         cam.is_valid().then_some(cam)
     }
 
-    fn fitted_bounds(&self, mut cam: Camera, bounds: &solidcraft_engine::geom::Aabb3) -> Camera {
+    fn fitted_bounds(&self, mut cam: Camera, bounds: &orbe_engine::geom::Aabb3) -> Camera {
         if self.viewport.layout.is_some() {
             return self.try_fitted_bounds(cam, bounds).unwrap_or(cam);
         }
         // Framed at the angle the view draws with, keeping the camera's own.
         let previous = cam;
         cam.fov = self.view_fov();
-        cam.fit(&solidcraft_engine::render::view_bounds(bounds));
+        cam.fit(&orbe_engine::render::view_bounds(bounds));
         cam.fov = previous.fov;
         if cam.is_valid() { cam } else { previous }
     }
@@ -4404,10 +4404,10 @@ impl SolveApp {
         }
         let (_, up, back) = animation.from.basis();
         let (_, to_up, to_back) = animation.to.basis();
-        if !matches!(solidcraft_kernel::points::points_meet(up.into(), to_up.into(), 1e-9), Ok(true)) {
+        if !matches!(orbe_kernel::points::points_meet(up.into(), to_up.into(), 1e-9), Ok(true)) {
             return animation.around_screen_up(None);
         }
-        let angle = solidcraft_kernel::affine::signed_unit_angle(up.into(), back.into(), to_back.into()).ok();
+        let angle = orbe_kernel::affine::signed_unit_angle(up.into(), back.into(), to_back.into()).ok();
         animation.around_screen_up(angle)
     }
 
@@ -4457,7 +4457,7 @@ impl SolveApp {
     /// Move to `to` and frame the whole model from there at Home's zoom (animated): the
     /// navigators' Home, faces, corners, arrows and axes (`navigator_fitted`).
     pub fn animate_to_fitted(&mut self, to: Camera) {
-        let Ok(bounds) = solidcraft_engine::view::bounds(&self.session) else { return };
+        let Ok(bounds) = orbe_engine::view::bounds(&self.session) else { return };
         let shared = self.preferences.navigator_fit;
         let framed = if shared { self.navigator_fitted(to) } else { self.fitted(to) };
         self.animate_to(framed);
@@ -4489,7 +4489,7 @@ impl SolveApp {
     }
 
     /// Frame a preview's result through the same path, using its bounds before it is committed.
-    fn frame_view_bounds(&mut self, home: bool, preview_bounds: Option<solidcraft_engine::geom::Aabb3>) {
+    fn frame_view_bounds(&mut self, home: bool, preview_bounds: Option<orbe_engine::geom::Aabb3>) {
         if render_workspace::result_active(self) {
             render_workspace::fit_result(self);
             return;
@@ -4505,7 +4505,7 @@ impl SolveApp {
             return;
         }
         // The design's own Home view: its camera as it was set, not fitted again (#19972).
-        if home && let Some(to) = solidcraft_engine::view::home_view(&self.session) {
+        if home && let Some(to) = orbe_engine::view::home_view(&self.session) {
             self.pending_fit = None;
             self.animate_to(to);
             return;
@@ -4555,7 +4555,7 @@ impl SolveApp {
     }
 
     /// Frame `bounds` as Fit frames the selection, leaving the selection as it is.
-    pub(crate) fn frame_bounds(&mut self, bounds: solidcraft_engine::geom::Aabb3) {
+    pub(crate) fn frame_bounds(&mut self, bounds: orbe_engine::geom::Aabb3) {
         let from = self.cam;
         let to = self.fitted_bounds(from, &bounds);
         self.pending_fit = None;
@@ -4623,7 +4623,7 @@ impl SolveApp {
         policy::enforce(self);
         // Shortcuts run here, before `ui` installs the language scope: a tool started by its
         // key must build its translated hint in the user's language, not in English.
-        let _language = solidcraft_ui_text::scope(&self.preferences.language);
+        let _language = orbe_ui_text::scope(&self.preferences.language);
         panel_runtime::tick_app(self, ctx);
         render_ui::focus_shortcut(self, ctx);
         // Sleep/wake often skips frames without a device-lost signal; refresh egui GPU textures
@@ -4740,7 +4740,7 @@ impl SolveApp {
 
     /// Input for another viewport of the same app. Shared jobs are serviced by the root window.
     pub(crate) fn view_window_logic(&mut self, ctx: &egui::Context) {
-        let _language = solidcraft_ui_text::scope(&self.preferences.language);
+        let _language = orbe_ui_text::scope(&self.preferences.language);
         self.now = ctx.input(|i| i.time);
         self.escape_owner = None;
         self.esc_handled = false;
@@ -4855,7 +4855,7 @@ impl SolveApp {
     /// when they change, and again once the system's CJK, Hangul and Thai faces (read on a thread)
     /// are there. Returns the frame's language; text drawn while it lives is in that language.
     /// The starting page uses it too, before the app's own frames (#1210).
-    pub fn prepare_text(&mut self, ctx: &egui::Context) -> solidcraft_ui_text::LanguageScope {
+    pub fn prepare_text(&mut self, ctx: &egui::Context) -> orbe_ui_text::LanguageScope {
         // The first frames draw with the bundled faces while the system's CJK, Hangul and Thai
         // faces are read on a thread; the fonts are installed again once they are there.
         crate::fonts::load_system_fonts_in_background(ctx);
@@ -4869,23 +4869,23 @@ impl SolveApp {
             self.applied_system_fonts = system_fonts;
             crate::fonts::setup_fonts_without_waiting(
                 ctx,
-                solidcraft_ui_text::effective_language(&self.preferences.language),
+                orbe_ui_text::effective_language(&self.preferences.language),
                 &self.preferences.ui_font,
             );
         }
-        solidcraft_ui_text::scope(&self.preferences.language)
+        orbe_ui_text::scope(&self.preferences.language)
     }
 
     /// The light or dark theme, colour-vision mode and view background the preferences ask for,
     /// once they change.
     fn apply_look(&mut self, ctx: &egui::Context) {
         // The view's own dark or light only changes tokens, not egui's visuals: no restyle.
-        solidcraft_theme::set_viewport_dark(self.preferences.viewport_theme.dark());
-        solidcraft_theme::set_viewport_background(self.preferences.viewport_background_colours());
-        if !self.styled || solidcraft_theme::is_dark() != self.ui.dark || solidcraft_theme::vision() != self.preferences.color_vision {
-            solidcraft_theme::set_dark(self.ui.dark);
-            solidcraft_theme::set_vision(self.preferences.color_vision);
-            solidcraft_theme::apply(ctx);
+        orbe_theme::set_viewport_dark(self.preferences.viewport_theme.dark());
+        orbe_theme::set_viewport_background(self.preferences.viewport_background_colours());
+        if !self.styled || orbe_theme::is_dark() != self.ui.dark || orbe_theme::vision() != self.preferences.color_vision {
+            orbe_theme::set_dark(self.ui.dark);
+            orbe_theme::set_vision(self.preferences.color_vision);
+            orbe_theme::apply(ctx);
             self.styled = true;
         }
     }
@@ -4907,7 +4907,7 @@ impl SolveApp {
         let mut slots = documents::live_view_picture_slots(self);
         slots.extend(view_windows::retain_picture_slots(self));
         if let Some(state) = state
-            && let Some(renderer) = state.renderer.write().callback_resources.get_mut::<solidcraft_viewport_gpu::view::Renderer>()
+            && let Some(renderer) = state.renderer.write().callback_resources.get_mut::<orbe_viewport_gpu::view::Renderer>()
         {
             renderer.retain_views(&slots);
         }
@@ -5138,7 +5138,7 @@ impl SolveApp {
     fn show_workspace(&mut self, ui: &mut egui::Ui) {
         if view_tiles::shown(self) && (self.preferences.workspace_follows_view || !drawing_workspace::active(self)) {
             view_tiles::show(self, ui);
-        } else if self.docs.views.active().kind == solidcraft_views::ViewKind::Sheet && !dialogs_sheet::flat_active(self) {
+        } else if self.docs.views.active().kind == orbe_views::ViewKind::Sheet && !dialogs_sheet::flat_active(self) {
             dim_view::set_model_drawn(Vec::new());
             let id = self.docs.views.active().id;
             drawing_sheet_page::show_view(self, ui, id);
@@ -5151,8 +5151,8 @@ impl SolveApp {
             }
         } else if view_window_drag::unanchored(self, ui.ctx(), self.docs.views.active().id) {
             self.viewport.rect = Some(ui.max_rect());
-            let t = solidcraft_theme::Tokens::get();
-            solidcraft_viewport_egui::paint_background(ui.painter(), ui.max_rect(), t.viewport_top, t.viewport_middle, t.viewport_bottom);
+            let t = orbe_theme::Tokens::get();
+            orbe_viewport_egui::paint_background(ui.painter(), ui.max_rect(), t.viewport_top, t.viewport_middle, t.viewport_bottom);
         } else if render_workspace::active(self) {
             // The model view is not drawn, so no shown dimension can be double-clicked.
             dim_view::set_model_drawn(Vec::new());
@@ -5167,7 +5167,7 @@ impl SolveApp {
                 self.viewport.cards.iter().find(|(id, _)| *id == view).map(|(_, rect)| *rect)
             };
             if let Some(rect) = rect.filter(|rect| rect.is_positive()) {
-                let t = solidcraft_theme::Tokens::get();
+                let t = orbe_theme::Tokens::get();
                 ui.painter().rect_filled(rect.shrink(2.0), 6, t.accent.gamma_multiply(0.035));
                 ui.painter().rect_stroke(rect.shrink(2.0), 6, egui::Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
             }
@@ -5324,7 +5324,7 @@ fn finite_input(raw: &mut egui::RawInput) {
 
 /// After a sketch Move that let go of constraints tying the moved geometry to what stays (a
 /// corner on the origin; #2980): the status line names them, and its Undo button undoes the move.
-fn released_status(app: &mut SolveApp, language: solidcraft_ui_text::Locale, v: &Value) {
+fn released_status(app: &mut SolveApp, language: orbe_ui_text::Locale, v: &Value) {
     let Some(released) = v.get("released").and_then(Value::as_array).filter(|r| !r.is_empty()) else { return };
     let mut names: Vec<&str> = Vec::new();
     for kind in released.iter().filter_map(|c| c.get("kind").and_then(Value::as_str)).take(64) {
@@ -5342,7 +5342,7 @@ fn released_status(app: &mut SolveApp, language: solidcraft_ui_text::Locale, v: 
 
 /// Grounding succeeds even when a joint has lost its origin or conflicts with another joint.
 /// Keep every reported issue in Messages without treating an unchanged placement as a failure.
-fn unground_joint_status(app: &mut SolveApp, language: solidcraft_ui_text::Locale, v: &Value) {
+fn unground_joint_status(app: &mut SolveApp, language: orbe_ui_text::Locale, v: &Value) {
     use i18n::LocaleNames;
 
     if v.get("grounded").and_then(Value::as_bool) != Some(false) {
@@ -5367,7 +5367,7 @@ fn unground_joint_status(app: &mut SolveApp, language: solidcraft_ui_text::Local
 /// A joint just made or changed that doesn't hold says why in Messages, as an error: the joint
 /// is kept, but nothing moved (#12867). Between two grounded parts, or a grounded part and the
 /// root, it says so, and how to let it place one; any other conflict gives the solver's reason.
-fn joint_conflict_status(app: &mut SolveApp, language: solidcraft_ui_text::Locale, v: &Value) {
+fn joint_conflict_status(app: &mut SolveApp, language: orbe_ui_text::Locale, v: &Value) {
     use i18n::LocaleNames;
 
     let Some(id) = v.get("joint").and_then(Value::as_u64) else { return };
@@ -5403,16 +5403,16 @@ fn with_queued(mut result: Value, queued: bool) -> Value {
 
 /// A command's name as people see it (its label), for the status bar.
 pub fn command_label(id: &str) -> &str {
-    solidcraft_engine::find_command(id).map_or(id, |c| c.label)
+    orbe_engine::find_command(id).map_or(id, |c| c.label)
 }
 
 /// An engine error with the command's label instead of its id: "Shell: offset must be …".
 /// The command label and catalogued engine messages follow the interface language.
 pub fn friendly_error(id: &str, e: &str) -> String {
-    let label = solidcraft_ui_text::tr_command(id, command_label(id));
+    let label = orbe_ui_text::tr_command(id, command_label(id));
     let msg = e.replace(&format!("invalid parameters for `{id}`: "), "").replace(&format!("{id}: "), "").replace(&format!("`{id}`"), label);
     let msg = i18n::tr_engine_error(&msg);
-    let msg = solidcraft_ui_text::tr_label(&msg);
+    let msg = orbe_ui_text::tr_label(&msg);
     if msg.starts_with(label) { msg.to_string() } else { format!("{label}: {msg}") }
 }
 

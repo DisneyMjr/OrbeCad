@@ -1,10 +1,10 @@
-//! Colour and shape themes as files (#2255): a `solidcraft-theme/1` JSON file names a base palette (the
+//! Colour and shape themes as files (#2255): a `orbe-theme/1` JSON file names a base palette (the
 //! built-in Dark or Light) and sets any of its [`Tokens`] by name, so a theme can be a handful of
 //! lines. Built-in themes are such files a host ships and installs ([`install_builtin`]);
 //! imported ones a host keeps in its preferences, so they also work in the browser. Colour vision modes still apply on top of a theme (`Tokens::with_vision`).
 //!
 //! ```json
-//! {"format": "solidcraft-theme/1", "name": "Mine", "base": "dark",
+//! {"format": "orbe-theme/1", "name": "Mine", "base": "dark",
 //!  "colors": {"panel": "#282828", "axis_x": "#fb4934", "axis_y": "#b8bb26", "axis_z": "#83a598"}}
 //! ```
 
@@ -16,10 +16,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::icons::Palette;
-use solidcraft_theme::{IconColors, Tokens};
+use orbe_theme::{IconColors, Tokens};
 
 /// The `format` tag of a theme file.
-pub const FORMAT: &str = "solidcraft-theme/1";
+pub const FORMAT: &str = "orbe-theme/1";
 /// Hostile-input caps: file size, colours per file, name length, imported themes kept.
 pub const MAX_BYTES: usize = 256 * 1024;
 pub const MAX_COLORS: usize = 512;
@@ -315,8 +315,8 @@ impl ThemeFile {
 }
 
 /// Strictly bounded strokes shared by file imports and direct preference updates.
-pub fn parse_borders(values: &BTreeMap<String, Value>) -> Result<solidcraft_theme::Borders, String> {
-    use solidcraft_theme::{Bevel, Borders, InsetBorder};
+pub fn parse_borders(values: &BTreeMap<String, Value>) -> Result<orbe_theme::Borders, String> {
+    use orbe_theme::{Bevel, Borders, InsetBorder};
     if values.len() > 7 {
         return Err("`borders` has more than seven roles".into());
     }
@@ -425,12 +425,12 @@ pub fn export_icon_palette(palette: Option<Palette>) -> BTreeMap<String, Value> 
     let data = crate::icons::installed().data();
     for (name, color) in data.role_names.iter().zip(palette.roles) {
         if let Some(rgb) = color {
-            out.insert((*name).into(), json!(solidcraft_color::hex::format(rgb)));
+            out.insert((*name).into(), json!(orbe_color::hex::format(rgb)));
         }
     }
     for (name, ramp) in std::iter::once("solid").chain(data.accent_names.iter().copied()).zip(palette.accents) {
         if let Some(colors) = ramp {
-            out.insert(name.into(), json!(colors.map(solidcraft_color::hex::format)));
+            out.insert(name.into(), json!(colors.map(orbe_color::hex::format)));
         }
     }
     out
@@ -532,13 +532,13 @@ const RENAMED_COLORS: [(&str, &str); 4] =
 
 /// `#rrggbb` or `#rrggbbaa` (alpha not premultiplied).
 pub fn parse_color(s: &str) -> Option<Color32> {
-    let ([r, g, b], a) = solidcraft_color::hex::parse(s.trim())?;
+    let ([r, g, b], a) = orbe_color::hex::parse(s.trim())?;
     Some(Color32::from_rgba_unmultiplied(r, g, b, a.unwrap_or(255)))
 }
 
 fn format_color(c: Color32) -> String {
     let [r, g, b, a] = c.to_srgba_unmultiplied();
-    if a == 255 { solidcraft_color::hex::format([r, g, b]) } else { solidcraft_color::hex::format_alpha([r, g, b], a) }
+    if a == 255 { orbe_color::hex::format([r, g, b]) } else { orbe_color::hex::format_alpha([r, g, b], a) }
 }
 
 /// The colours a value gives for a slot of `len` colours, or why not.
@@ -640,7 +640,7 @@ fn read_value(v: &Value, unknown: UnknownTabs) -> Result<ThemeFile, String> {
 fn parse_tabs(v: Option<&Value>, unknown: UnknownTabs) -> Result<BTreeMap<String, BTreeMap<String, Value>>, String> {
     let Some(v) = v else { return Ok(BTreeMap::new()) };
     let tabs = v.as_object().ok_or("`tabs` must be an object")?;
-    let known = solidcraft_theme::installed_tabs();
+    let known = orbe_theme::installed_tabs();
     if unknown == UnknownTabs::Refuse && tabs.len() > known.names().len() {
         return Err("`tabs` has too many entries".into());
     }
@@ -1238,7 +1238,7 @@ pub fn resolve_base(theme: &ThemeFile) -> Tokens {
     }
     // A file that sets no colours is its base palette, exactly.
     if !theme.colors.is_empty() {
-        solidcraft_theme::file_view_from_theme(&mut t, theme.base.is_dark(), |k| theme.colors.contains_key(k));
+        orbe_theme::file_view_from_theme(&mut t, theme.base.is_dark(), |k| theme.colors.contains_key(k));
     }
     t
 }
@@ -1884,7 +1884,7 @@ mod tests {
 
     #[test]
     fn theme_options_opacity_contrast_protects_text_at_40_over_viewport_extremes() {
-        use solidcraft_theme::{composite, contrast_ratio};
+        use orbe_theme::{composite, contrast_ratio};
         for base in ["light", "dark"] {
             let file = from_value(&json!({"format":FORMAT,"name":"Contrast","base":base,
                 "options":[{"id":"opacity","type":"range","default":40}]}))
@@ -1996,7 +1996,7 @@ mod tests {
 
     #[test]
     fn border_roles_roundtrip_on_either_base_and_preserve_legacy_defaults() {
-        use solidcraft_theme::{BorderRole, Borders};
+        use orbe_theme::{BorderRole, Borders};
         let settings = json!({
             "primary":{"width":4,"color":"#ffffff"}, "secondary":{"width":1.5,"color":"#aabbcc","pattern":"dotted"},
             "container":{"width":1,"color":"#a8c8ed"},
@@ -2215,7 +2215,7 @@ mod tests {
 
     #[test]
     fn a_short_file_sets_only_its_colours() {
-        let t = parse(r##"{"format":"solidcraft-theme/1","name":"My Theme!","base":"light","colors":{"panel":"#102030","axis_z":"#0000ff80"}}"##)
+        let t = parse(r##"{"format":"orbe-theme/1","name":"My Theme!","base":"light","colors":{"panel":"#102030","axis_z":"#0000ff80"}}"##)
             .unwrap();
         assert_eq!((t.id.as_str(), t.name.as_str(), t.base), ("my-theme", "My Theme!", Base::Light));
         let p = resolve(&t);
@@ -2229,7 +2229,7 @@ mod tests {
     #[test]
     fn older_triad_and_gizmo_keys_colour_every_axis() {
         let file = |colors: &str| {
-            resolve(&parse(&format!(r#"{{"format":"solidcraft-theme/1","name":"Old","base":"dark","colors":{{{colors}}}}}"#)).unwrap())
+            resolve(&parse(&format!(r#"{{"format":"orbe-theme/1","name":"Old","base":"dark","colors":{{{colors}}}}}"#)).unwrap())
         };
         let (r, g, b, w) =
             (Color32::from_rgb(0xfb, 0x49, 0x34), Color32::from_rgb(0xb8, 0xbb, 0x26), Color32::from_rgb(0x83, 0xa5, 0x98), Color32::WHITE);
@@ -2240,14 +2240,14 @@ mod tests {
         assert_eq!(file(&format!("{gizmo},{triad}")).axes(), [r, g, b], "the triad over the gizmo");
         assert_eq!(file(&format!(r##"{triad},"axis_y":"#ffffff""##)).axes(), [r, w, b], "a file's own axis key wins");
         assert!(!keys().iter().any(|k| LEGACY_AXES.contains(k)), "an export writes axis_x, axis_y and axis_z only");
-        let e = parse(r##"{"format":"solidcraft-theme/1","name":"x","base":"dark","colors":{"gizmo":["#000000"]}}"##).unwrap_err();
+        let e = parse(r##"{"format":"orbe-theme/1","name":"x","base":"dark","colors":{"gizmo":["#000000"]}}"##).unwrap_err();
         assert!(e.contains("`gizmo` must be a list of 3 colours"), "{e}");
     }
 
     #[test]
     fn older_navigator_colour_keys_read_as_the_new_names() {
         let file = |colors: &str| {
-            resolve(&parse(&format!(r#"{{"format":"solidcraft-theme/1","name":"Old","base":"dark","colors":{{{colors}}}}}"#)).unwrap())
+            resolve(&parse(&format!(r#"{{"format":"orbe-theme/1","name":"Old","base":"dark","colors":{{{colors}}}}}"#)).unwrap())
         };
         let old = file(r##""cube_face":"#102030","cube_border":"#112233","cube_text":"#223344","cube_hover":"#334455""##);
         assert_eq!(old.navigator_face, Color32::from_rgb(0x10, 0x20, 0x30));
@@ -2282,12 +2282,12 @@ mod tests {
 
     #[test]
     fn bad_files_are_refused_naming_every_bad_key() {
-        let ok = r#""format":"solidcraft-theme/1","name":"x","base":"dark""#;
+        let ok = r#""format":"orbe-theme/1","name":"x","base":"dark""#;
         for (text, want) in [
             ("[]".to_string(), "format"),
-            (r#"{"format":"solidcraft-theme/2","name":"x","base":"dark"}"#.into(), "format"),
-            (r#"{"format":"solidcraft-theme/1","name":" ","base":"dark"}"#.into(), "name"),
-            (r#"{"format":"solidcraft-theme/1","name":"x","base":"blue"}"#.into(), "base"),
+            (r#"{"format":"orbe-theme/2","name":"x","base":"dark"}"#.into(), "format"),
+            (r#"{"format":"orbe-theme/1","name":" ","base":"dark"}"#.into(), "name"),
+            (r#"{"format":"orbe-theme/1","name":"x","base":"blue"}"#.into(), "base"),
             (format!(r#"{{{ok},"colors":[]}}"#), "colors"),
             (format!(r##"{{{ok},"colors":{{"panle":"#000000","text":"red","triad":["#000000"],"icons.axes":"#000000"}}}}"##), "panle"),
             ("x".repeat(MAX_BYTES + 1), "KiB"),
@@ -2390,7 +2390,7 @@ mod tests {
 
     #[test]
     fn a_followed_file_reloads_when_rewritten_and_keeps_the_last_good_theme() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-theme-follow-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-theme-follow-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("live.json");
         let path = file.to_string_lossy().to_string();
@@ -2419,7 +2419,7 @@ mod tests {
         assert_eq!(panel(&follow), Some(Color32::from_rgb(0x40, 0x50, 0x60)));
 
         // Half written, broken, missing or too big: the last good theme stays, the reason once.
-        std::fs::write(&file, r#"{"format":"solidcraft-theme/1","name":"Li"#).unwrap();
+        std::fs::write(&file, r#"{"format":"orbe-theme/1","name":"Li"#).unwrap();
         assert!(matches!(follow.poll(&path, 4.0, false), FollowChange::Failed(e) if e.contains("not a theme file")));
         assert_eq!(follow.poll(&path, 5.0, true), FollowChange::None, "the same reason is reported once");
         assert_eq!(panel(&follow), Some(Color32::from_rgb(0x40, 0x50, 0x60)));
@@ -2450,7 +2450,7 @@ mod tests {
     #[test]
     fn a_plugin_theme_turned_off_and_on_again_is_not_leaked_again() {
         let id = "plugin:tints/night".to_owned();
-        let text = r##"{"format":"solidcraft-theme/1","name":"Night","base":"dark","colors":{"accent":"#44d62c"}}"##.to_owned();
+        let text = r##"{"format":"orbe-theme/1","name":"Night","base":"dark","colors":{"accent":"#44d62c"}}"##.to_owned();
         assert!(set_plugin_themes(vec![(id.clone(), text.clone())]).is_empty());
         let custom: Vec<ThemeFile> = Vec::new();
         let first = find(&id, &custom).unwrap();

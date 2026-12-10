@@ -1,5 +1,5 @@
-//! Copies and affine transforms on solidcore: the C API's `smlib_brep_copy` and
-//! `smlib_brep_transform`, ported from the fork's `capi/src/smlib_c.cpp`, through solidcore-ops'
+//! Copies and affine transforms on orbecore: the C API's `smlib_brep_copy` and
+//! `smlib_brep_transform`, ported from the fork's `capi/src/smlib_c.cpp`, through orbecore-ops'
 //! own copy and transform ([`Body::copy`], [`Body::transform`]).
 //!
 //! As there, a transform works on a copy of its body (`SmApiBrepCopy`), which
@@ -19,7 +19,7 @@ pub(crate) fn copy(body: &Body) -> Result<Body> {
 
 /// `smlib_brep_transform`: `SmBrep::Transform(matrix, TRUE)` on a copy of `body`. Every entry of
 /// the matrix must be finite (`SMLIB_ERR_ARG`); so is a matrix that flattens the body
-/// (solidcore-ops' regularity check: its smallest scale proved above 1e-9 of its largest).
+/// (orbecore-ops' regularity check: its smallest scale proved above 1e-9 of its largest).
 pub(crate) fn transform(body: &Body, matrix: &[[f64; 4]; 4]) -> Result<Body> {
     if !matrix.iter().flatten().all(|x| x.is_finite()) {
         return Err(Error::Argument);

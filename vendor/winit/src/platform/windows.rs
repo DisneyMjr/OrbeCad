@@ -766,7 +766,7 @@ impl IconExtWindows for Icon {
     }
 }
 
-/// SolidCraft: whether dragging a window by its title bar is quiet, for every window of the
+/// OrbeCad: whether dragging a window by its title bar is quiet, for every window of the
 /// process.
 ///
 /// While a window is inside Windows' modal move loop (`WM_ENTERSIZEMOVE` … `WM_EXITSIZEMOVE`) and
@@ -782,7 +782,7 @@ pub fn set_quiet_window_move(on: bool) {
     crate::platform_impl::set_quiet_window_move(on);
 }
 
-/// SolidCraft (#15353): with `true`, a touchpad's wheel messages are reported as
+/// OrbeCad (#15353): with `true`, a touchpad's wheel messages are reported as
 /// [`MouseScrollDelta::PixelDelta`](crate::event::MouseScrollDelta::PixelDelta), as on macOS.
 /// Call it before the [`EventLoop`](crate::event_loop::EventLoop) is built.
 pub fn set_touchpad_wheels(on: bool) {

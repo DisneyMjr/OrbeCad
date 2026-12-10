@@ -7,7 +7,7 @@
 
 use super::{DxfExportProfile, DxfFile, DxfLinetype, DxfShape, EntityView, LayerView, extend_extents, path, shape_work, write_drawing_views};
 use crate::{IoError, Result};
-use solidcore_record::Vec2;
+use orbecore_record::Vec2;
 use std::collections::{HashMap, hash_map::Entry};
 
 #[derive(Clone, Copy, Debug)]

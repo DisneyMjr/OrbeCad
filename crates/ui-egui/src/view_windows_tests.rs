@@ -4,8 +4,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::Sel;
+use orbecore_record::Vec3;
+use orbe_engine::Sel;
 
 use crate::dialogs::{Kind, face_sel};
 use crate::scenario::Harness;

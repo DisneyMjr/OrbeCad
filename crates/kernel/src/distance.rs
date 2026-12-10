@@ -10,15 +10,15 @@
 //! the record curve's own points. A point that settles off its face (past the
 //! face's boundary) is dropped: the face's edges, offered too, then carry the minimum.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use solidcore_record::Vec3;
-use solidcore_record::brep::Curve;
-use solidcraft_geom::brep::eval::{CurveEval, SurfaceEval};
-use solidcraft_geom::mesh_distance::{MeshClosest, TriangleSet};
-use solidcraft_geom::{Aabb3, Mesh};
+use orbecore_record::Vec3;
+use orbecore_record::brep::Curve;
+use orbe_geom::brep::eval::{CurveEval, SurfaceEval};
+use orbe_geom::mesh_distance::{MeshClosest, TriangleSet};
+use orbe_geom::{Aabb3, Mesh};
 
 use crate::body::{Body, PointClass};
 use crate::surface_kind::{FaceSurface, surface_of};
@@ -552,6 +552,6 @@ fn members<'a>(to: Members<'a>) -> (&'a [usize], &'a [usize]) {
     }
 }
 
-fn failed(e: &solidcore_ops::Error) -> KernelError {
+fn failed(e: &orbecore_ops::Error) -> KernelError {
     KernelError::Failed(format!("measure: {e}"))
 }

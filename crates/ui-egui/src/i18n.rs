@@ -1,8 +1,8 @@
 //! OrbeCad's message catalogs and the adapters that read its own names and engine messages.
 //! The message machinery (lookup, labels, substitution, the language choice) is the shared
-//! `solidcraft_ui_text` crate; [`install`] hands it these catalogs at startup.
+//! `orbe_ui_text` crate; [`install`] hands it these catalogs at startup.
 
-use solidcraft_ui_text::{Catalog, Locale};
+use orbe_ui_text::{Catalog, Locale};
 
 static ENGLISH: Catalog = Catalog::packed("en", "English", include_bytes!(concat!(env!("OUT_DIR"), "/locales/en.json.z")));
 static ARABIC: Catalog = Catalog::packed("ar", "العربية", include_bytes!(concat!(env!("OUT_DIR"), "/locales/ar.json.z")));
@@ -99,8 +99,8 @@ pub fn install() {
     // only sees `cfg!(test)` in its own tests. Pinned before installing, so no test thread reads
     // the OS language in between.
     #[cfg(test)]
-    solidcraft_ui_text::pin_system_language();
-    solidcraft_ui_text::install(LOCALES);
+    orbe_ui_text::pin_system_language();
+    orbe_ui_text::install(LOCALES);
     crate::ui_kit::install_row_names(row_name);
 }
 
@@ -113,7 +113,7 @@ fn row_name(label: &str, name: bool) -> String {
 pub trait LocaleNames {
     /// A name someone gave (a body, sketch, component, …): shown as typed, even when it matches
     /// a UI label ("Fillet", "Boss"); only the default names are translated. A right-to-left name
-    /// is given in display order like a catalog message (see [`solidcraft_ui_text::bidi`]), so a
+    /// is given in display order like a catalog message (see [`orbe_ui_text::bidi`]), so a
     /// multi-word Hebrew or Arabic name reads from the right like the interface's own labels (#10471).
     fn given_name(self, text: &str) -> String;
     /// Evaluation errors stay English for scripts; the empty Cut/Intersect hint that names
@@ -144,14 +144,14 @@ fn default_name(locale: Locale, text: &str) -> Option<String> {
 
 impl LocaleNames for Locale {
     fn given_name(self, text: &str) -> String {
-        default_name(self, text).unwrap_or_else(|| solidcraft_ui_text::bidi::visual(text).into_owned())
+        default_name(self, text).unwrap_or_else(|| orbe_ui_text::bidi::visual(text).into_owned())
     }
 
     fn diagnostic(self, text: &str) -> String {
-        if let Some((feature, reference)) = solidcraft_engine::doc::reselect_parts(text) {
+        if let Some((feature, reference)) = orbe_engine::doc::reselect_parts(text) {
             return self.format("diagnostic.reselect_reference", &[("feature", &self.given_name(feature)), ("reference", reference)]);
         }
-        if let Some(lost) = solidcraft_engine::doc::lost_projection_parts(text) {
+        if let Some(lost) = orbe_engine::doc::lost_projection_parts(text) {
             let feature = self.given_name(lost.feature);
             let (count, more) = (lost.count.to_string(), lost.more.to_string());
             let args = [("feature", feature.as_str()), ("count", &count), ("projections", lost.listed), ("projection", lost.listed), ("more", &more)];
@@ -175,7 +175,7 @@ impl LocaleNames for Locale {
         }
         // A profile pick with more curves than a design keeps track of, after anything naming
         // the feature or command in front.
-        if let Some(before) = text.strip_suffix(solidcraft_engine::doc::WHOLE_PROFILE_TOO_MANY_CURVES) {
+        if let Some(before) = text.strip_suffix(orbe_engine::doc::WHOLE_PROFILE_TOO_MANY_CURVES) {
             return format!("{before}{}", self.text("diagnostic.whole_profile_too_many_curves"));
         }
         const PREFIX: &str = "there is no body to cut or intersect in component '";
@@ -217,13 +217,13 @@ impl LocaleNames for Locale {
 }
 
 pub fn tr_dyn(text: &str) -> String {
-    solidcraft_ui_text::locale().dynamic(text)
+    orbe_ui_text::locale().dynamic(text)
 }
 pub fn tr_name(text: &str) -> String {
-    solidcraft_ui_text::locale().given_name(text)
+    orbe_ui_text::locale().given_name(text)
 }
 pub fn tr_diagnostic(text: &str) -> String {
-    solidcraft_ui_text::locale().diagnostic(text)
+    orbe_ui_text::locale().diagnostic(text)
 }
 
 /// The id of an offset curve an engine error names at the start, `` `{id}` ``.
@@ -246,7 +246,7 @@ fn point_error_id<'a>(text: &'a str, reason: &str) -> Option<&'a str> {
 /// Translate known engine error messages using i18n keys.
 /// If the error message is not recognized, returns it unchanged.
 pub fn tr_engine_error(error: &str) -> String {
-    use solidcraft_ui_text::{format, tr};
+    use orbe_ui_text::{format, tr};
     // `EngineError::BadParams` carries `invalid parameters for `<command>`: ` in front.
     let text = error.strip_prefix("invalid parameters for `").and_then(|rest| rest.split_once("`: ")).map_or(error, |(_, text)| text);
     for (english, id) in [
@@ -316,9 +316,9 @@ pub fn tr_engine_error(error: &str) -> String {
 
 /// Interface direction follows the selected catalog, including English fallback.
 /// Message contents and document coordinates never determine workspace direction.
-pub(crate) fn panel_direction(preference: &str) -> solidcraft_engine::panels::Direction {
-    use solidcraft_engine::panels::Direction;
-    match solidcraft_ui_text::effective_language(preference) {
+pub(crate) fn panel_direction(preference: &str) -> orbe_engine::panels::Direction {
+    use orbe_engine::panels::Direction;
+    match orbe_ui_text::effective_language(preference) {
         "ar" | "he" => Direction::Rtl,
         _ => Direction::Ltr,
     }
@@ -327,13 +327,13 @@ pub(crate) fn panel_direction(preference: &str) -> solidcraft_engine::panels::Di
 #[cfg(test)]
 mod tests {
     use super::install;
-    use solidcraft_ui_text::*;
+    use orbe_ui_text::*;
     use std::collections::BTreeMap;
 
     /// The system's locale tags pick a catalog: exact tag, then base language, then English (#10138).
     #[test]
     fn panel_direction_follows_effective_catalog_including_missing_message_fallback() {
-        use solidcraft_engine::panels::Direction;
+        use orbe_engine::panels::Direction;
         install();
         for language in ["ar", "he"] {
             assert_eq!(super::panel_direction(language), Direction::Rtl);
@@ -347,7 +347,7 @@ mod tests {
 
     #[test]
     fn a_plugin_failure_is_worded_from_the_catalog_and_the_cli_english_matches_it() {
-        use solidcraft_engine::plugin::{PluginFailure, messages::MESSAGES};
+        use orbe_engine::plugin::{PluginFailure, messages::MESSAGES};
         install();
         for (id, english) in MESSAGES {
             assert_eq!(Locale::for_language("en").text(id), *english, "{id}: the engine's English is the catalog's");
@@ -356,7 +356,7 @@ mod tests {
             plugin: "Dutchman".into(),
             file: Some("cube.f3d".into()),
             exporting: false,
-            error: solidcraft_engine::plugin::HostError::OverCeiling { limit: "memory_mib".into(), requested: 2048, allowed: 128 },
+            error: orbe_engine::plugin::HostError::OverCeiling { limit: "memory_mib".into(), requested: 2048, allowed: 128 },
         };
         let _scope = scope("de");
         assert!(failure.text().starts_with("Dutchman konnte cube.f3d nicht öffnen: Es verlangt 2048 MiB Arbeitsspeicher, Plugins dürfen 128 MiB"));
@@ -544,9 +544,9 @@ mod tests {
             let pending: BTreeMap<String, Messages> = serde_json::from_str(&std::fs::read_to_string(entry.path()).unwrap()).unwrap();
             for (locale, messages) in pending {
                 for (id, text) in messages {
-                    // The catalogs hand right-to-left text out in display order (`solidcraft_ui_text::bidi`);
+                    // The catalogs hand right-to-left text out in display order (`orbe_ui_text::bidi`);
                     // pending files hold it in reading order, as the catalogs do (#7527).
-                    assert_eq!(Locale::for_language(&locale).text(&id), solidcraft_ui_text::bidi::visual_template(&text), "{locale}: {id}");
+                    assert_eq!(Locale::for_language(&locale).text(&id), orbe_ui_text::bidi::visual_template(&text), "{locale}: {id}");
                 }
             }
         }
@@ -631,7 +631,7 @@ mod tests {
     #[test]
     fn reselect_reference_diagnostic_translates_with_the_feature_and_reference_as_given() {
         install();
-        let message = solidcraft_engine::doc::DocError::reselect("F4:side:c1#1|F4:top").in_feature("Fillet {2}").to_string();
+        let message = orbe_engine::doc::DocError::reselect("F4:side:c1#1|F4:top").in_feature("Fillet {2}").to_string();
         assert_eq!(Locale::for_language("en").diagnostic(&message), message);
         for language in ["ar", "de", "he", "ja", "ko", "zh"] {
             let translated = Locale::for_language(language).diagnostic(&message);
@@ -677,7 +677,7 @@ mod tests {
     #[test]
     fn lost_projections_diagnostic_translates_with_the_sketch_and_projections_as_given() {
         install();
-        let lost = |link: &str, body: &str, curve: &str| solidcraft_engine::doc::LostProjection {
+        let lost = |link: &str, body: &str, curve: &str| orbe_engine::doc::LostProjection {
             link: link.into(),
             what: format!("projected face of {body}"),
             curves: vec![curve.into()],
@@ -688,7 +688,7 @@ mod tests {
         let lost_error = |n: usize| {
             let links = [("j1", "Tray", "l1"), ("j2", "Cover", "l2"), ("j3", "Tray", "l3"), ("j4", "Tray", "l4")];
             let links = links.into_iter().take(n).map(|(link, body, curve)| lost(link, body, curve)).collect();
-            solidcraft_engine::doc::DocError::LostProjections { feature: String::new(), links }
+            orbe_engine::doc::DocError::LostProjections { feature: String::new(), links }
         };
         // One, three named, four with the last counted; under a plain name, one holding ": ", and in
         // the error of a feature built from the sketch.
@@ -716,7 +716,7 @@ mod tests {
     #[test]
     fn a_profile_pick_with_too_many_curves_reads_in_the_interface_language() {
         install();
-        let message = format!("solid.extrude: {}", solidcraft_engine::doc::WHOLE_PROFILE_TOO_MANY_CURVES);
+        let message = format!("solid.extrude: {}", orbe_engine::doc::WHOLE_PROFILE_TOO_MANY_CURVES);
         let english = Locale::for_language("en").diagnostic(&message);
         assert_eq!(english, format!("solid.extrude: {}", Locale::for_language("en").text("diagnostic.whole_profile_too_many_curves")));
         assert!(english.contains("Pick fewer profiles"), "{english}");
@@ -782,7 +782,7 @@ mod tests {
             "cancellable",
         ];
         let mut found = Vec::new();
-        solidcraft_ui_text::each_english_message(|id, text| {
+        orbe_ui_text::each_english_message(|id, text| {
             let mut rest = text.to_string();
             for name in names {
                 rest = rest.replace(name, "");
@@ -873,7 +873,7 @@ mod tests {
             wanted.push(section.tab);
             wanted.push(section.panel);
         }
-        for spec in solidcraft_engine::command_specs() {
+        for spec in orbe_engine::command_specs() {
             wanted.push(spec.tab);
             wanted.push(spec.panel);
         }
@@ -894,7 +894,7 @@ mod tests {
     fn every_command_label_is_in_the_english_catalog() {
         install();
         let texts = english_texts();
-        let mut untranslated: Vec<&str> = solidcraft_engine::command_specs().iter().map(|c| c.label).filter(|label| !texts.contains(label)).collect();
+        let mut untranslated: Vec<&str> = orbe_engine::command_specs().iter().map(|c| c.label).filter(|label| !texts.contains(label)).collect();
         untranslated.sort_unstable();
         untranslated.dedup();
         assert!(
@@ -910,7 +910,7 @@ mod tests {
     fn every_sample_name_and_description_is_in_the_english_catalog() {
         install();
         let texts = english_texts();
-        let samples = solidcraft_engine::sample::samples();
+        let samples = orbe_engine::sample::samples();
         let missing: Vec<&str> = samples.iter().flat_map(|s| [s.name, s.about]).filter(|text| !texts.contains(text)).collect();
         assert!(missing.is_empty(), "sample texts absent from en.json: {missing:?}");
         assert_eq!(Locale::for_language("ja").label("Sample Plate"), "サンプル プレート");
@@ -1008,7 +1008,7 @@ mod tests {
         let own_entry = |id: &str, label: &str| {
             [format!("cmd.{id}"), format!("cmd.{}", id.replace('.', "_"))].into_iter().find(|key| english.get(key).is_some_and(|text| text == label))
         };
-        let commands = solidcraft_engine::command_specs();
+        let commands = orbe_engine::command_specs();
         let mut told_apart = Vec::new();
         for catalog in LOCALES {
             let locale = Locale::new(catalog);
@@ -1033,7 +1033,7 @@ mod tests {
         assert_eq!(spanish.command("file.export", "Preferences"), spanish.label("Preferences"));
         assert_eq!(spanish.command("no.such_command", "Export"), spanish.label("Export"));
         let _spanish = scope("es");
-        assert_eq!(solidcraft_ui_text::tr_command("file.export", "Export"), "Exportar");
+        assert_eq!(orbe_ui_text::tr_command("file.export", "Export"), "Exportar");
     }
 
     #[test]
@@ -1179,8 +1179,8 @@ mod tests {
             ] {
                 assert_ne!(locale.text(id), Locale::for_language("en").text(id), "{language}: {id}");
             }
-            let session = solidcraft_engine::Session::default();
-            for command in solidcraft_engine::command_specs().into_iter().filter(|c| c.planned.is_some() && crate::workspace::render_tab(c.tab)) {
+            let session = orbe_engine::Session::default();
+            for command in orbe_engine::command_specs().into_iter().filter(|c| c.planned.is_some() && crate::workspace::render_tab(c.tab)) {
                 assert_ne!(locale.label(command.label), command.label, "{language}: {}", command.id);
                 let reason = command.info(&session).disabled_reason.unwrap();
                 assert_ne!(locale.label(&reason), reason, "{language}: {} reason", command.id);
@@ -1975,7 +1975,7 @@ mod tests {
                 out
             }
             Some("crate") => path.to_vec(),
-            Some("solidcraft_ui_kit") => {
+            Some("orbe_ui_kit") => {
                 let mut out = vec!["crate".to_string(), "ui_kit".to_string()];
                 out.extend_from_slice(&path[1..]);
                 out
@@ -2045,8 +2045,8 @@ mod tests {
         let code: String = tokens.to_string().split_whitespace().collect();
         let label_file = code.contains("fntr(text:&str)->&str")
             || code.contains("lettr=crate::i18n::tr_label;")
-            || code.contains("lettr=solidcraft_ui_text::tr_label;");
-        let id_file = ["usecrate::i18n::tr;", "lettr=crate::i18n::tr;", "usesolidcraft_ui_text::tr;", "lettr=solidcraft_ui_text::tr;"]
+            || code.contains("lettr=orbe_ui_text::tr_label;");
+        let id_file = ["usecrate::i18n::tr;", "lettr=crate::i18n::tr;", "useorbe_ui_text::tr;", "lettr=orbe_ui_text::tr;"]
             .iter()
             .any(|pattern| code.contains(pattern))
             || imports_i18n_tr(&code);
@@ -2091,7 +2091,7 @@ mod tests {
                             "tr" if !qualified => push(&tokens, i + 1, &[0], id_file && !label_file, &[], out),
                             "tr_label" => push(&tokens, i + 1, &[0], false, &[], out),
                             "SelInput" if is_path(&tokens, i, "new") => push(&tokens, i + 4, &[0], false, &[], out),
-                            "i18n" | "solidcraft_ui_text" if is_path(&tokens, i, "tr") => push(&tokens, i + 4, &[0], true, &[], out),
+                            "i18n" | "orbe_ui_text" if is_path(&tokens, i, "tr") => push(&tokens, i + 4, &[0], true, &[], out),
                             _ => {
                                 // `Column::new`, `Menu::heading`, …: a type path, read by name (the
                                 // same known limit as the methods).
@@ -2455,10 +2455,10 @@ mod tests {
         (i + 1).min(tokens.len())
     }
 
-    /// Whether the file imports `tr` from `crate::i18n` or `solidcraft_ui_text` inside a use list,
+    /// Whether the file imports `tr` from `crate::i18n` or `orbe_ui_text` inside a use list,
     /// from the use list in `code` (spacing removed) under its own name.
     fn imports_i18n_tr(code: &str) -> bool {
-        ["usecrate::i18n::{", "usesolidcraft_ui_text::{"].iter().any(|import| {
+        ["usecrate::i18n::{", "useorbe_ui_text::{"].iter().any(|import| {
             code.split_once(import).is_some_and(|(_, rest)| rest.split_once('}').is_some_and(|(list, _)| list.split(',').any(|name| name == "tr")))
         })
     }

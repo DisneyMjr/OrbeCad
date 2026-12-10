@@ -9,11 +9,11 @@
 //! evaluated on the GPU into the vertex buffer the pass draws (see [`PlannedBody`]), with nothing
 //! built or read back on the CPU.
 
-use solidcraft_viewport::vec::Vec3Ops;
+use orbe_viewport::vec::Vec3Ops;
 use std::sync::{Arc, Mutex};
 
-use solidcore_record::Vec3;
-pub use solidcraft_viewport::MAX_SECTION_PLANES;
+use orbecore_record::Vec3;
+pub use orbe_viewport::MAX_SECTION_PLANES;
 
 use crate::environment::Environment;
 use crate::pbr;
@@ -41,7 +41,7 @@ pub use msaa_check::MsaaCheck;
 
 /// Triangle vertex: position (3 × f32), normal (3 × f32), palette index (u32) at
 /// [`TRI_COLOR_AT`], and a value at [`TRI_VALUE_AT`] (an `f32`'s bits, or [`NO_VALUE`]) that
-/// [`solidcraft_viewport::AnalysisMode::Values`] colours by.
+/// [`orbe_viewport::AnalysisMode::Values`] colours by.
 pub const TRI_SIZE: usize = 32;
 /// Where a triangle vertex keeps its palette index.
 pub const TRI_COLOR_AT: usize = 24;
@@ -91,7 +91,7 @@ pub const HOVER_FLAG: u32 = 1 << 31;
 /// interned per build for ephemeral geometry (grids, highlights, sketch, previews).
 ///
 /// A stable entry also carries the section hatch of the body it colours
-/// (`solidcraft_viewport::hatch`): none, the cap's own hatch, unless the scene hatches by part.
+/// (`orbe_viewport::hatch`): none, the cap's own hatch, unless the scene hatches by part.
 #[derive(Clone, Debug, Default)]
 pub struct Palette {
     entries: Vec<[u8; 4]>,
@@ -124,7 +124,7 @@ pub struct Material {
 
 impl Material {
     /// The surface `s` as the shader takes it.
-    pub fn of(s: &solidcraft_viewport::surface::OpaqueSurface) -> Material {
+    pub fn of(s: &orbe_viewport::surface::OpaqueSurface) -> Material {
         let base = s.base_color().to_f32();
         Material { base, metallic: s.metallic() as f32, roughness: s.roughness() as f32, ior: s.dielectric_ior() as f32, pbr: true, two_sided: false }
     }
@@ -270,7 +270,7 @@ impl Palette {
 
     /// Give stable entry `i` (a body's colour) that body's section hatch; `false` when `i` is not
     /// a stable entry.
-    pub fn set_hatch(&mut self, i: PaletteIndex, hatch: solidcraft_viewport::hatch::Hatch) -> bool {
+    pub fn set_hatch(&mut self, i: PaletteIndex, hatch: orbe_viewport::hatch::Hatch) -> bool {
         let at = i.0 as usize;
         if at >= self.stable_len {
             return false;
@@ -288,8 +288,8 @@ impl Palette {
     }
 
     /// The section hatch entry `i` was given ([`Palette::set_hatch`]), if any.
-    pub fn hatch(&self, i: PaletteIndex) -> Option<solidcraft_viewport::hatch::Hatch> {
-        self.hatches.get(i.0 as usize).and_then(|h| h.checked_sub(1)).map(solidcraft_viewport::hatch::Hatch)
+    pub fn hatch(&self, i: PaletteIndex) -> Option<orbe_viewport::hatch::Hatch> {
+        self.hatches.get(i.0 as usize).and_then(|h| h.checked_sub(1)).map(orbe_viewport::hatch::Hatch)
     }
 
     /// Entry `i` as the shader's `Rg32Uint` texel: the rgba bytes packed little-endian, then
@@ -335,7 +335,7 @@ fn octahedral6(n: [f32; 3]) -> u32 {
 /// count, then 21 lights of 4 `vec4`s), the inverse of the view-projection matrix, each section
 /// plane's hatch and the sky (`uniform_bytes`).
 const UNIFORM_SIZE: u64 =
-    480 + 16 * (2 * MAX_SECTION_PLANES as u64 - 1) + 16 * solidcraft_viewport::hatch::HATCH_COLOURS as u64 + 16 + 21 * 64 + 16 + 64;
+    480 + 16 * (2 * MAX_SECTION_PLANES as u64 - 1) + 16 * orbe_viewport::hatch::HATCH_COLOURS as u64 + 16 + 21 * 64 + 16 + 64;
 
 /// The identity, column-major: a scene drawn where it was built.
 const IDENTITY: [[f32; 4]; 4] = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
@@ -344,7 +344,7 @@ const IDENTITY: [[f32; 4]; 4] = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.
 /// face (the plan's face numbering; faces past the end take the last index).
 #[derive(Clone)]
 pub struct PlannedBody {
-    pub plan: Arc<solidcore_tess::TessPlan>,
+    pub plan: Arc<orbecore_tess::TessPlan>,
     pub face_colors: Vec<PaletteIndex>,
     /// How the whole body is drawn: opaque with the model, or faded or see-through blended
     /// order-independently (only on a renderer that does that: [`GpuTarget::oit`]).
@@ -516,7 +516,7 @@ pub struct SharedTris {
 impl SharedTris {
     /// `mesh`'s triangles with their vertices shared: by position and normal, or by position
     /// alone when every triangle is flat.
-    pub fn new(mesh: &solidcore_tess::Mesh) -> SharedTris {
+    pub fn new(mesh: &orbecore_tess::Mesh) -> SharedTris {
         let corner = |i: u32| Some((mesh.positions.get(i as usize)?.to_f32(), mesh.normals.get(i as usize)?.to_f32()));
         let bits = |v: [f32; 3]| v.map(|x| (x + 0.0).to_bits());
         let flat = mesh.triangles.iter().all(|t| {
@@ -597,9 +597,9 @@ impl SharedTris {
         Some(out)
     }
 
-    /// A simplified copy of a mesh ([`solidcore_tess::simplify::Level`]): its vertices already
+    /// A simplified copy of a mesh ([`orbecore_tess::simplify::Level`]): its vertices already
     /// shared, its triangles lit flat (each fragment with its triangle's own normal).
-    pub fn from_level(level: &solidcore_tess::simplify::Level) -> SharedTris {
+    pub fn from_level(level: &orbecore_tess::simplify::Level) -> SharedTris {
         let mut out = SharedTris { flat: true, ..Default::default() };
         out.vertices.reserve_exact(level.positions.len() * SHARED_SIZE);
         let mut lo = [f32::INFINITY; 3];
@@ -822,7 +822,7 @@ impl SharedEdges {
     /// The edges of `mesh` (`shown`: which of its `edges` are drawn), each polyline's segments
     /// with the B-rep edge they are on, and `levels` coarser copies: `(tolerance, simplified
     /// polylines)` from a caller that knows how it simplifies.
-    pub fn new(mesh: &solidcore_tess::Mesh, shown: impl Fn(usize) -> bool, levels: Vec<(f32, Vec<Vec<[f32; 3]>>)>) -> SharedEdges {
+    pub fn new(mesh: &orbecore_tess::Mesh, shown: impl Fn(usize) -> bool, levels: Vec<(f32, Vec<Vec<[f32; 3]>>)>) -> SharedEdges {
         let mut full = Vec::new();
         for (i, polyline) in mesh.edges.iter().enumerate().filter(|(i, _)| shown(*i)) {
             for w in polyline.windows(2) {
@@ -913,9 +913,9 @@ pub struct GpuScene {
     /// Whole hovered bodies the model draws from their plans on the GPU: lit again over the
     /// model in the hover colour from the model's own evaluated triangles, so a whole assembly
     /// under the pointer costs a draw per body, not a copy of every triangle on the CPU.
-    pub hover_planned: Vec<Arc<solidcore_tess::TessPlan>>,
+    pub hover_planned: Vec<Arc<orbecore_tess::TessPlan>>,
     /// Whole selected bodies, as `hover_planned`, in the selection colour.
-    pub selected_planned: Vec<Arc<solidcore_tess::TessPlan>>,
+    pub selected_planned: Vec<Arc<orbecore_tess::TessPlan>>,
     /// Whole hovered bodies the model builds on the CPU (no display plan): their triangles in
     /// the model scene's own blocks, drawn again tinted.
     pub hover_blocks: Vec<BlockTris>,
@@ -1272,7 +1272,7 @@ impl BlockBuilder {
     }
 
     /// [`BlockBuilder::triangle`] with a value at each vertex, interpolated across it: what
-    /// [`solidcraft_viewport::AnalysisMode::Values`] colours by.
+    /// [`orbe_viewport::AnalysisMode::Values`] colours by.
     pub fn triangle_values(&mut self, p: [[f32; 3]; 3], n: [[f32; 3]; 3], values: [f32; 3], c: PaletteIndex, class: TriClass) {
         self.triangle_words(p, n, values.map(f32::to_bits), c, class);
     }
@@ -1365,7 +1365,7 @@ impl BlockBuilder {
 }
 
 impl GpuScene {
-    pub fn pbr_tri(&mut self, p: [f32; 3], n: [f32; 3], surface: solidcraft_viewport::surface::OpaqueSurface) {
+    pub fn pbr_tri(&mut self, p: [f32; 3], n: [f32; 3], surface: orbe_viewport::surface::OpaqueSurface) {
         let base = surface.base_color().to_f32();
         let parameters = [surface.metallic() as f32, surface.roughness() as f32, surface.dielectric_ior() as f32];
         for value in p.into_iter().chain(n).chain(base).chain(parameters) {
@@ -1555,7 +1555,7 @@ pub struct Frame {
     pub pv_hide: bool,
     /// World bounds of the active preview. Ground effects update their small receiver without
     /// changing the model scene's key or re-uploading model geometry/colours.
-    pub preview_bounds: Option<solidcraft_viewport::vec::Bounds>,
+    pub preview_bounds: Option<orbe_viewport::vec::Bounds>,
     /// Column-major view-projection.
     pub view_proj: [[f32; 4]; 4],
     /// Each column's depth turned round (w - z) for a reversed depth buffer, worked out in f64
@@ -1569,7 +1569,7 @@ pub struct Frame {
     /// Section cut: up to [`MAX_SECTION_PLANES`] planes (normal, d), the first ones; fragments
     /// with normal·p > d for any one are hidden. A zero normal: no plane (the first: no section).
     pub clip: [[f32; 4]; MAX_SECTION_PLANES],
-    /// Each clip plane's hatch, an index into `solidcraft_viewport::SECTION_HATCH_ANGLES`.
+    /// Each clip plane's hatch, an index into `orbe_viewport::SECTION_HATCH_ANGLES`.
     pub clip_hatch: [usize; MAX_SECTION_PLANES],
     /// Every shown body is selected (a whole-body `select.all`): `fs_solid` colours each body
     /// with [`Frame::selection_tint`] instead of its own, so one uniform covers the whole model
@@ -1623,7 +1623,7 @@ pub struct Frame {
     pub selection_tint: [f32; 3],
     /// The section hatch colours by part (straight sRGB, 0..1; the first the cap's own): what a
     /// cut body whose palette entries carry a hatch ([`Palette::set_hatch`]) is tinted toward.
-    pub hatch: [[f32; 3]; solidcraft_viewport::hatch::HATCH_COLOURS],
+    pub hatch: [[f32; 3]; orbe_viewport::hatch::HATCH_COLOURS],
     /// The world's up direction and 1 to shade in linear light with a sky fill that follows it
     /// (#7974); 0 shades as before. Plus 2: opaque faces get their material finish (a palette
     /// entry's PBR material, else a satin one) in a studio around that up direction. Zero (the
@@ -1671,7 +1671,7 @@ pub const ACCESS_SIZE: u32 = 1024;
 impl AccessMap {
     /// The depth map of `meshes` seen along `dir` (`version`: what the GPU uploads it by):
     /// rasterise the triangles seen along `dir` (orthographic), keeping the highest point per pixel.
-    pub fn build(meshes: &[&solidcore_tess::Mesh], dir: Vec3, version: u64) -> Option<AccessMap> {
+    pub fn build(meshes: &[&orbecore_tess::Mesh], dir: Vec3, version: u64) -> Option<AccessMap> {
         let d = dir.normalized()?;
         let u = d.cross(if d.x.abs() < 0.9 { Vec3::X } else { Vec3::Y }).normalized()?;
         let v = d.cross(u);
@@ -1743,8 +1743,8 @@ impl AccessMap {
 
 /// The shader's surface analysis uniform (see [`Frame::analysis`]) for `mode`; Accessibility
 /// reads its depth map's scale and size from `access`.
-pub fn analysis_uniform(mode: Option<solidcraft_viewport::AnalysisMode>, access: Option<&AccessMap>) -> [f32; 8] {
-    use solidcraft_viewport::AnalysisMode as A;
+pub fn analysis_uniform(mode: Option<orbe_viewport::AnalysisMode>, access: Option<&AccessMap>) -> [f32; 8] {
+    use orbe_viewport::AnalysisMode as A;
     match mode {
         Some(A::Zebra { stripes, direction, width }) => {
             [1.0, stripes as f32, width.clamp(0.05, 0.95) as f32, 0.0, direction.x as f32, direction.y as f32, direction.z as f32, 0.0]
@@ -2558,8 +2558,8 @@ struct Batches {
     lit_shared_edges: Option<edges::Edges>,
     lit_shared_hidden: Option<edges::Edges>,
     /// Whole highlighted bodies redrawn from `planned` (the scene's own plans are not used).
-    hover_planned: Vec<Arc<solidcore_tess::TessPlan>>,
-    selected_planned: Vec<Arc<solidcore_tess::TessPlan>>,
+    hover_planned: Vec<Arc<orbecore_tess::TessPlan>>,
+    selected_planned: Vec<Arc<orbecore_tess::TessPlan>>,
     /// Whole highlighted bodies redrawn from the scene's blocks, by block key and vertex range.
     hover_blocks: Vec<BlockTris>,
     selected_blocks: Vec<BlockTris>,
@@ -2575,7 +2575,7 @@ struct Batches {
     instanced_tris: std::collections::HashMap<usize, (Arc<SharedTris>, Arc<SharedGpu>)>,
     /// Evaluated chunks by their plans' addresses, holding the plans so the addresses stay
     /// theirs: a chunk whose plans are unchanged is not evaluated again when the scene is rebuilt.
-    resident: std::collections::HashMap<Vec<usize>, (Vec<Arc<solidcore_tess::TessPlan>>, Arc<crate::GpuMesh>)>,
+    resident: std::collections::HashMap<Vec<usize>, (Vec<Arc<orbecore_tess::TessPlan>>, Arc<crate::GpuMesh>)>,
     /// Each resident chunk's colour buffer by the same key, with what it was built from (the
     /// chunk's mesh and its bodies' face colours): a scene rebuilt for a change that leaves the
     /// colours alone keeps it, instead of filling a colour for every vertex of every chunk again.
@@ -3217,7 +3217,7 @@ impl Batches {
             let mesh = match self.resident.get(&key(chunk)) {
                 Some((_, m)) => m.clone(),
                 None => {
-                    let plans: Vec<&solidcore_tess::TessPlan> = chunk.iter().map(|b| &*b.plan).collect();
+                    let plans: Vec<&orbecore_tess::TessPlan> = chunk.iter().map(|b| &*b.plan).collect();
                     match tess.prepare_many(&plans) {
                         Ok(m) => {
                             self.uploads.evaluated += plans.iter().map(|p| p.vertex_count() as u64).sum::<u64>();
@@ -5616,7 +5616,7 @@ impl Renderer {
             };
         // Whole highlighted bodies: the model's own evaluated plan triangles, drawn again in a
         // highlight colour (the pipeline adds or replaces the vertex colour).
-        let tinted = |pass: &mut wgpu::RenderPass<'static>, p: &wgpu::RenderPipeline, plans: &[Arc<solidcore_tess::TessPlan>]| {
+        let tinted = |pass: &mut wgpu::RenderPass<'static>, p: &wgpu::RenderPipeline, plans: &[Arc<orbecore_tess::TessPlan>]| {
             for plan in plans {
                 let address = Arc::as_ptr(plan) as usize;
                 for d in &m.planned {
@@ -6452,10 +6452,10 @@ fn uniform_bytes_placing(cb: &Frame, w: f32, h: f32, linear: bool, reversed: boo
     // The view-projection's inverse, to find a pixel's point in the world from its depth
     // (`fs_ao_term_screen`).
     v.extend(inverse(gpu_vp).iter().flatten());
-    let vp = solidcraft_viewport::Mat4(cb.view_proj.map(|c| c.map(f64::from)));
+    let vp = orbe_viewport::Mat4(cb.view_proj.map(|c| c.map(f64::from)));
     for (c, hatch) in cb.clip.iter().zip(cb.clip_hatch) {
         let n = Vec3::new(f64::from(c[0]), f64::from(c[1]), f64::from(c[2]));
-        let [x, y] = solidcraft_viewport::section_hatch(&vp, n, hatch, f64::from(w.max(1.0)), f64::from(h.max(1.0)));
+        let [x, y] = orbe_viewport::section_hatch(&vp, n, hatch, f64::from(w.max(1.0)), f64::from(h.max(1.0)));
         v.extend([x as f32, y as f32, 0.0, 0.0]);
     }
     v.extend(cb.sky.map(|value| if value.is_finite() { value } else { 0.0 }));
@@ -6497,7 +6497,7 @@ fn inverse(m: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
 /// The shader's analysis colours (`ana_c`: draft positive, between, negative; reachable,
 /// blocked; curvature flat, middle, tight; alpha 1) and flags (`ana_f.x`: 1 to stripe the bad
 /// faces).
-pub fn analysis_colors(c: &solidcraft_color::AnalysisColors) -> [f32; 36] {
+pub fn analysis_colors(c: &orbe_color::AnalysisColors) -> [f32; 36] {
     let mut v = [0.0; 36];
     let colors = c.draft.iter().chain(&c.access).chain(&c.curvature).flat_map(|rgb| [rgb[0], rgb[1], rgb[2], 1.0]);
     for (slot, x) in v.iter_mut().zip(colors) {
@@ -6511,7 +6511,7 @@ pub fn analysis_colors(c: &solidcraft_color::AnalysisColors) -> [f32; 36] {
 mod tests {
     /// The (colour, slot) -> index lookups of a fixed pseudo-random stream: the new hasher must
     /// intern exactly what the standard one does. Also the timing the PR quotes
-    /// (`cargo test -p solidcraft-viewport-gpu --release palette_hasher -- --nocapture --ignored`).
+    /// (`cargo test -p orbe-viewport-gpu --release palette_hasher -- --nocapture --ignored`).
     fn stream() -> Vec<([u8; 4], u32)> {
         let mut x = 0x2545_f491_4f6c_dd1du64;
         (0..400_000)
@@ -6876,8 +6876,8 @@ mod tests {
     #[test]
     fn shared_tris_share_each_vertex_once() {
         use super::{SHARED_SIZE, SharedTris};
-        use solidcore_record::Vec3;
-        use solidcore_tess::Mesh;
+        use orbecore_record::Vec3;
+        use orbecore_tess::Mesh;
         let p = [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(1.0, 1.0, 0.0), Vec3::new(0.0, 1.0, 0.0)];
         // Two triangles of a square, each corner its own vertex (as an STL is read).
         let mut flat = Mesh::default();
@@ -7054,7 +7054,7 @@ mod tests {
     #[test]
     fn the_uniform_carries_the_inverse_of_its_view_projection() {
         let mut f = cached_frame();
-        f.view_proj = solidcraft_viewport::Camera::default().view_proj(1.5, 40.0).to_f32();
+        f.view_proj = orbe_viewport::Camera::default().view_proj(1.5, 40.0).to_f32();
         for reversed in [false, true] {
             let bytes = super::uniform_bytes(&f, 64.0, 64.0, false, reversed);
             let v: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect();
@@ -7081,7 +7081,7 @@ mod tests {
         f.clip = super::clip_planes(&[(super::Vec3::X, 1.0); super::MAX_SECTION_PLANES]);
         f.clip[super::MAX_SECTION_PLANES - 1] = [0.0, 0.0, 1.0, 7.25];
         f.clip_hatch = super::clip_hatches(&[0, 1, 2, 3, 4, 5]);
-        f.view_proj = solidcraft_viewport::Camera::default().view_proj(1.0, 40.0).to_f32();
+        f.view_proj = orbe_viewport::Camera::default().view_proj(1.0, 40.0).to_f32();
         let bytes = super::uniform_bytes(&f, 64.0, 64.0, false, false);
         assert_eq!(bytes.len() as u64, super::UNIFORM_SIZE);
         let v: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect();
@@ -7089,12 +7089,12 @@ mod tests {
         let last = 16 + 8 + 4 * super::MAX_SECTION_PLANES;
         assert_eq!(v[last - 2..last], [1.0, 7.25], "the last plane sits before the cap colour");
         // Each plane's hatch comes just before the sky, as the shared `section_hatch` has it.
-        let vp = solidcraft_viewport::Mat4(f.view_proj.map(|c| c.map(f64::from)));
+        let vp = orbe_viewport::Mat4(f.view_proj.map(|c| c.map(f64::from)));
         let hatches = |v: &[f32]| v[v.len() - 4 - 4 * super::MAX_SECTION_PLANES..v.len() - 4].to_vec();
         let hatch = &hatches(&v);
         for (k, (h, c)) in hatch.as_chunks::<4>().0.iter().zip(&f.clip).enumerate() {
             let n = super::Vec3::new(f64::from(c[0]), f64::from(c[1]), f64::from(c[2]));
-            let [x, y] = solidcraft_viewport::section_hatch(&vp, n, k, 64.0, 64.0);
+            let [x, y] = orbe_viewport::section_hatch(&vp, n, k, 64.0, 64.0);
             assert_eq!(h, &[x as f32, y as f32, 0.0, 0.0], "plane {k}'s hatch");
         }
         assert_ne!(hatch[..2], hatch[4..6], "the first two planes, alike but for their hatch, hatch differently");
@@ -7102,7 +7102,7 @@ mod tests {
         f.clip_hatch = super::clip_hatches(&[1]);
         let bytes = super::uniform_bytes(&f, 64.0, 64.0, false, false);
         let v: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect();
-        let [x, y] = solidcraft_viewport::section_hatch(&vp, super::Vec3::X, 1, 64.0, 64.0);
+        let [x, y] = orbe_viewport::section_hatch(&vp, super::Vec3::X, 1, 64.0, 64.0);
         assert_eq!(hatches(&v)[..2], [x as f32, y as f32]);
     }
 
@@ -7218,7 +7218,7 @@ mod tests {
         use super::{MAX_MOTIONS, Palette, PaletteIndex, UNMOVED_SLOT};
         let mut p = Palette::with_stable(vec![[1, 2, 3, 255], [4, 5, 6, 255]]).with_motions(vec![0, 9, 77]);
         assert_eq!((p.motion(PaletteIndex(0)), p.motion(PaletteIndex(1)), p.motion(PaletteIndex(2))), (UNMOVED_SLOT, 9, UNMOVED_SLOT));
-        assert!(p.set_hatch(PaletteIndex(1), solidcraft_viewport::hatch::Hatch(2)));
+        assert!(p.set_hatch(PaletteIndex(1), orbe_viewport::hatch::Hatch(2)));
         assert_eq!(p.texel(1)[1], 3 | (9 << 8), "the hatch byte, the slot above it");
         assert_eq!(p.texel(0)[1], 0);
         let plain = p.intern([9, 9, 9, 255]);
@@ -8129,7 +8129,7 @@ mod glass_tests {
         };
         let mut renderer = Renderer::new(&device, target, None);
         for flat in [false, true] {
-            let mesh = solidcore_tess::Mesh {
+            let mesh = orbecore_tess::Mesh {
                 positions: vec![Vec3::new(-8.0, -8.0, 0.0), Vec3::new(8.0, -8.0, 0.0), Vec3::new(0.0, 8.0, 0.0)],
                 normals: if flat { vec![Vec3::Z; 3] } else { vec![Vec3::Z, Vec3::new(0.6, 0.0, 0.8), Vec3::new(-0.6, 0.0, 0.8)] },
                 triangles: vec![[0, 1, 2]],
@@ -8189,7 +8189,7 @@ mod glass_tests {
         };
         let format = wgpu::TextureFormat::Rgba8Unorm;
         let background = wgpu::Color { r: 17.0 / 255.0, g: 33.0 / 255.0, b: 65.0 / 255.0, a: 1.0 };
-        let surface = solidcraft_viewport::surface::OpaqueSurface::new(Vec3::new(0.8, 0.1, 0.1), 0.0, 0.6, 1.5).unwrap();
+        let surface = orbe_viewport::surface::OpaqueSurface::new(Vec3::new(0.8, 0.1, 0.1), 0.0, 0.6, 1.5).unwrap();
         for depth in [wgpu::TextureFormat::Depth24PlusStencil8, crate::depth_format(&device, true)] {
             for samples in [1, 4] {
                 let target = GpuTarget { format, depth: Some(depth), samples, tess: false, oit: false, edges: false };
@@ -8276,7 +8276,7 @@ mod glass_tests {
                         {
                             scene.tri(p, [0.0; 3], product_color);
                         }
-                        let mesh = solidcore_tess::Mesh {
+                        let mesh = orbecore_tess::Mesh {
                             positions: vec![Vec3::new(-3.5, -4.0, 0.0), Vec3::new(3.5, -4.0, 0.0), Vec3::new(0.0, 4.0, 0.0)],
                             normals: if flat { vec![Vec3::Z; 3] } else { vec![Vec3::Z, Vec3::new(0.6, 0.0, 0.8), Vec3::new(-0.6, 0.0, 0.8)] },
                             triangles: vec![[0, 1, 2]],
@@ -8513,7 +8513,7 @@ mod glass_tests {
         // it when the model reaches past the eye.
         let (near, far) = (0.001f32, 1000.0f32);
         let (a, b) = (-far / (far - near), -far * near / (far - near));
-        let green_surface = solidcraft_viewport::surface::OpaqueSurface::new(Vec3::new(0.1, 0.8, 0.1), 0.0, 0.6, 1.5).unwrap();
+        let green_surface = orbe_viewport::surface::OpaqueSurface::new(Vec3::new(0.1, 0.8, 0.1), 0.0, 0.6, 1.5).unwrap();
         // The near floor drawn as a plain triangle and as a material (PBR) one: each kind of
         // opaque face takes the push in its own vertex shader.
         for pbr in [false, true] {
@@ -8739,7 +8739,7 @@ mod glass_tests {
     #[test]
     fn a_frame_drawn_straight_into_the_window_binds_no_depth_pyramid() {
         use super::*;
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
         use std::sync::Arc;
         let Ok((_, device, queue)) = crate::open_headless(crate::test_env::policy()) else { return };
         if !gpu_cull::supported(&device) || hiz::Kernel::new(&device, 1).is_none() {
@@ -8749,7 +8749,7 @@ mod glass_tests {
         let target = GpuTarget { format: wgpu::TextureFormat::Rgba8Unorm, depth: Some(depth), samples: 1, tess: false, oit: false, edges: false };
         let mut r = Renderer::new(&device, target, None);
         let scene = || {
-            let mesh = solidcore_tess::Mesh {
+            let mesh = orbecore_tess::Mesh {
                 positions: vec![Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0), Vec3::new(0.0, 10.0, 0.0), Vec3::new(0.0, 0.0, 10.0)],
                 normals: vec![Vec3::Z; 4],
                 triangles: vec![[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]],
@@ -9186,7 +9186,7 @@ mod glass_tests {
     /// it is on, one record per segment of each edge drawn.
     #[test]
     fn an_edge_segment_records_its_ends_and_its_edge() {
-        let mesh = solidcore_tess::Mesh {
+        let mesh = orbecore_tess::Mesh {
             positions: vec![Vec3::ZERO, Vec3::X, Vec3::new(0.0, 2.0, 0.0), Vec3::new(0.0, 0.0, 3.0)],
             normals: vec![Vec3::Z; 4],
             triangles: vec![[0, 1, 2], [0, 3, 1]],
@@ -9215,7 +9215,7 @@ mod glass_tests {
         let mut b = BlockBuilder::default();
         b.triangle([[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], [[0.0, 0.0, 1.0]; 3], PaletteIndex(0), TriClass::Opaque);
         b.triangle([[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], [[0.0, 0.0, 1.0]; 3], PaletteIndex(0), TriClass::Pbr);
-        let mesh = Arc::new(solidcore_tess::Mesh {
+        let mesh = Arc::new(orbecore_tess::Mesh {
             positions: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
             normals: vec![Vec3::Z; 3],
             triangles: vec![[0, 1, 2]],
@@ -9240,7 +9240,7 @@ mod glass_tests {
     /// A part with one edge segment (0,0,0)-(1,0,0), placed at x = 0 and x = 10 with edge and
     /// hidden edge indices `a` and `b`.
     fn two_placed_edges(a: u32, b: u32) -> InstancedMesh {
-        let mesh = solidcore_tess::Mesh {
+        let mesh = orbecore_tess::Mesh {
             positions: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
             normals: vec![Vec3::Z; 3],
             triangles: vec![[0, 1, 2]],

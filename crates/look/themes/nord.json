@@ -1,6 +1,6 @@
 {
   "order": 160,
-  "provenance": "Original SolidCraft mapping of Nord (MIT palette)",
+  "provenance": "Original OrbeCad mapping of Nord (MIT palette)",
   "base": "dark",
   "accepts_accent": true,
   "colors": {
@@ -192,7 +192,7 @@
     "viewport_top": "#242f40",
     "warning": "#ebcb8b"
   },
-  "format": "solidcraft-theme/1",
+  "format": "orbe-theme/1",
   "name": "Nord",
   "icon_palette": {
     "ink": "#242933",

@@ -1,9 +1,9 @@
 //! The browser's search (#1413): the field, the filtered tree, the kind list and the actions.
 
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::browser_find::{Kind, Pattern, find};
-use solidcraft_engine::doc::FeatureKind;
+use orbe_engine::Sel;
+use orbe_engine::browser_find::{Kind, Pattern, find};
+use orbe_engine::doc::FeatureKind;
 
 use crate::scenario::{Harness, handle_at};
 
@@ -471,14 +471,14 @@ fn starting_to_edit_a_sketch_updates_the_search() {
 
 /// Whether the Browser's panel is folded to its header.
 fn browser_folded(h: &Harness) -> bool {
-    let id = solidcraft_engine::panels::InstanceId::new("browser").unwrap();
+    let id = orbe_engine::panels::InstanceId::new("browser").unwrap();
     h.app.panel_runtime().unwrap().layout().layout().containing(&id).unwrap().collapsed
 }
 
 /// Folds or unfolds the Browser's panel, as its header's chevron does.
 fn fold_browser(h: &mut Harness, collapsed: bool) {
-    use solidcraft_engine::panels::{LayoutAction, Mutation};
-    let id = solidcraft_engine::panels::InstanceId::new("browser").unwrap();
+    use orbe_engine::panels::{LayoutAction, Mutation};
+    let id = orbe_engine::panels::InstanceId::new("browser").unwrap();
     let section = h.app.panel_runtime().unwrap().layout().layout().containing(&id).unwrap().id.clone();
     let mutations = vec![Mutation::Collapse { section, collapsed }];
     h.app.dispatch_panel_layout(LayoutAction::Apply { expected_revision: None, mutations }).unwrap();
@@ -486,7 +486,7 @@ fn fold_browser(h: &mut Harness, collapsed: bool) {
 
 /// The header's action as assistive technology reports it: on or off.
 fn header_action_on(h: &Harness) -> Option<bool> {
-    let label = solidcraft_ui_text::tr("ui.browser_search_hint");
+    let label = orbe_ui_text::tr("ui.browser_search_hint");
     let nodes = &h.output.accesskit_update.as_ref()?.nodes;
     let (_, node) = nodes.iter().find(|(_, n)| n.role() == egui::accesskit::Role::Button && n.label() == Some(label))?;
     node.toggled().map(|on| on == egui::accesskit::Toggled::True)
@@ -711,7 +711,7 @@ fn names_in_any_script_are_found() {
     h.app.tree.search.text.clear();
     h.call("ui.text", json!({"text": "ב".repeat(300)}));
     h.frames(2);
-    assert_eq!(h.app.tree.search.text.chars().count(), solidcraft_engine::browser_find::MAX_PATTERN_CHARS);
+    assert_eq!(h.app.tree.search.text.chars().count(), orbe_engine::browser_find::MAX_PATTERN_CHARS);
 }
 
 #[test]
@@ -816,7 +816,7 @@ fn find_in_browser_on_a_face_ends_the_search_and_a_search_leaves_out_the_feature
     search(&mut h, "m20");
     assert_eq!(count("Features"), 0);
     let made_by =
-        |f: &&solidcraft_engine::doc::Feature| f.component == 0 && !matches!(f.kind, FeatureKind::Sketch { .. }) && !f.kind.is_construction();
+        |f: &&orbe_engine::doc::Feature| f.component == 0 && !matches!(f.kind, FeatureKind::Sketch { .. }) && !f.kind.is_construction();
     let feature = h.app.session.doc.features.iter().find(made_by).map(|f| f.id).unwrap();
     crate::browser::reveal_feature(&mut h.app, feature, "Base plate");
     h.frames(3);
@@ -887,7 +887,7 @@ fn hostile_text_in_the_field_never_panics() {
     h.app.tree.search.text.clear();
     h.call("ui.text", json!({"text": "b".repeat(300)}));
     h.frames(2);
-    assert!(h.app.tree.search.text.chars().count() <= solidcraft_engine::browser_find::MAX_PATTERN_CHARS);
+    assert!(h.app.tree.search.text.chars().count() <= orbe_engine::browser_find::MAX_PATTERN_CHARS);
     let _: Value = h.call("ui.key", json!({"key": "Escape"}));
 }
 
@@ -897,7 +897,7 @@ fn hostile_text_in_the_field_never_panics() {
 fn rows_do_not_drag_during_a_search() {
     let mut h = Harness::new();
     h.app.home.open = false;
-    h.app.session.run_script(&solidcraft_engine::sample::script()).unwrap();
+    h.app.session.run_script(&orbe_engine::sample::script()).unwrap();
     h.frames(3);
     search(&mut h, "bo");
     assert_eq!((count("Boss"), count("Bore"), count("Base")), (1, 1, 0));
@@ -992,7 +992,7 @@ fn the_search_bar_fits_the_browser_in_every_language() {
 fn the_header_says_how_many_bodies_there_are() {
     let h = assembly();
     let status = |h: &Harness| {
-        let id = solidcraft_engine::panels::InstanceId::new("browser").unwrap();
+        let id = orbe_engine::panels::InstanceId::new("browser").unwrap();
         h.app.panel_runtime().unwrap().instance_presentation(&id).unwrap().status
     };
     assert_eq!(status(&h).as_deref(), Some("10 bodies"));
@@ -1020,7 +1020,7 @@ fn the_field_takes_the_titles_place_in_the_header() {
 /// as tall as a close button, inset from the panel's edge; the magnifier in it ends the search.
 #[test]
 fn the_icons_sit_inside_the_search_box() {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let mut h = assembly();
     open(&mut h);
     let frame = crate::scenario::rect_of("browser:search:frame").unwrap();
@@ -1057,7 +1057,7 @@ fn no_match_offers_to_end_the_search() {
     search(&mut h, "washer");
     pick_kind(&mut h, "sketch");
     assert_eq!(total(&h), 0);
-    assert!(h.widget(solidcraft_ui_text::tr("ui.browser_search_none")).is_some(), "it says no matches");
+    assert!(h.widget(orbe_ui_text::tr("ui.browser_search_none")).is_some(), "it says no matches");
     assert!(h.widget("Nothing named “washer”").is_none());
 }
 

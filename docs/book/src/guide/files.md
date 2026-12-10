@@ -11,7 +11,7 @@ design · **3** Save · **4** Export: meshes, STEP, a DXF of the view, URDF, JSO
 
 | Format | Read | Write |
 |---|---|---|
-| `.sc` (versioned container or JSON design; `.solidcraft` files from earlier releases still open) | yes | yes |
+| `.sc` (versioned container or JSON design; `.orbe` files from earlier releases still open) | yes | yes |
 | `.json` (self-contained plain JSON design) | yes | yes |
 | STEP (AP203, AP214, AP242) | solids, assemblies, units, names, colours | AP242 with names, colours and the component tree |
 | IGES 5.3 | manifold solids, or trimmed surfaces sewn into solids | manifold solids with names and colours |
@@ -42,7 +42,7 @@ no bodies chosen, each component placement is an `Xform` prim named after the oc
 component's bodies; a component placed more than once is written once, under the abstract `Prototypes`
 prim, and referenced at each placement. Chosen bodies are written where the design shows them, under one
 prim named after the design. Each body is a prim named after it, holding its exact B-rep (a `BrepArray`
-prim) and the mesh SolidCraft draws it with, made at the export's Mesh quality (`quality`: standard, fine
+prim) and the mesh OrbeCad draws it with, made at the export's Mesh quality (`quality`: standard, fine
 or finest, as for STL). A mesh body has its mesh alone, and so has a body whose shape cadmpeg's model
 cannot hold exactly yet, with a warning naming it. Looks become `UsdPreviewSurface` materials named after them, with their colour,
 opacity (a transparent look stays transparent), metallic, roughness and index of refraction; a face with a
@@ -77,10 +77,10 @@ colour. A face's own colour is not written. The reply's warnings name each body 
 FreeCAD files cannot be exported yet: cadmpeg only writes back a FreeCAD file it read. Rhino export is
 not available in the browser yet.
 
-STEP and IGES are written by SolidCraft's own writers. To compare them with cadmpeg's, turn on
+STEP and IGES are written by OrbeCad's own writers. To compare them with cadmpeg's, turn on
 Preferences › General › Export STEP and IGES with cadmpeg (off by default), or pass `writer: "cadmpeg"`
 to `file.export` (`writer` applies to STEP and IGES only). cadmpeg then writes the file from the design:
-STEP AP242 (edition 1, as SolidCraft's writer declares) with the components and placements, each
+STEP AP242 (edition 1, as OrbeCad's writer declares) with the components and placements, each
 body's colour and each face's own colour, but without the bodies' names, and IGES 5.3 with each body where the design shows it,
 named and in its colour, as cadmpeg's IGES writer writes no assemblies. The reply's warnings say what
 the file leaves out.
@@ -91,17 +91,17 @@ in the **Browser** and choose **Export DXF…** (`sketch.export_dxf`). These bec
 splines, are written as short straight `LINE` segments, and construction curves are left out.
 **File → Export Current View as DXF…** instead writes a projected drawing made of straight
 segments, so circles and arcs become segmented curves. See
-[view DXF export](https://github.com/tangency-labs/solidcraft/blob/main/docs/view-dxf.md)
+[view DXF export](https://github.com/tangency-labs/orbe/blob/main/docs/view-dxf.md)
 for projection and tolerance settings.
 
 Opening a STEP, IGES, FreeCAD or Rhino file creates a design with the file's bodies as a base feature, and
 inserting one adds them to the current design. Later features build on them. A FreeCAD file's
-sketches and features are rebuilt as SolidCraft features instead, so its dimensions can be edited;
+sketches and features are rebuilt as OrbeCad features instead, so its dimensions can be edited;
 when one cannot be, its bodies come in as a base feature with its sketches beside them, and a
 warning says why (Preferences ›
 General › FreeCAD files turns the rebuild off). Preferences › General › Import with cadmpeg (off
 by default) reads STEP, IGES, FreeCAD and Rhino files with cadmpeg straight into B-rep instead of
-through SolidCraft's own STEP and IGES readers, to compare the two. Mesh bodies render,
+through OrbeCad's own STEP and IGES readers, to compare the two. Mesh bodies render,
 measure, move and export, but solid features need B-rep bodies.
 
 The stand-up offer for STEP and IGES files remembers your answer for unchanged files; Preferences › Design lets you turn this memory off or forget all remembered answers.
@@ -111,7 +111,7 @@ keyed by the file's SHA-256, import options and application build. It uses the s
 validated model cache as saved designs; a missing, damaged or incompatible entry imports
 again. Later edits and stand-up rotations are never stored in it, and your remembered
 stand-up answer still applies when you reopen. The cache keeps at most 512 MiB and 500 entries,
-removing the oldest first, in SolidCraft's data folder across updates. Preferences › Design ›
+removing the oldest first, in OrbeCad's data folder across updates. Preferences › Design ›
 **Reuse imports I've opened before** is on by default; turn it off to import every time,
 or use **Clear** beside it to remove cached imports without forgetting stand-up answers.
 
@@ -144,7 +144,7 @@ and references to other files are left out with a warning.
 With the `geometry: "exact"` parameter (on the `doc.open` and `file.insert_mesh` commands, and the
 MCP tools that call them), an OpenUSD file comes in by its exact geometry instead, as a FreeCAD or
 Rhino file read with cadmpeg does: each B-rep (a `BrepArray` prim's solids and shells, such as
-SolidCraft's own exports carry) becomes a B-rep body of one Import feature, with exact faces and edges
+OrbeCad's own exports carry) becomes a B-rep body of one Import feature, with exact faces and edges
 to pick, fillet and measure, and only a mesh with no B-rep beside it becomes a mesh body of that
 feature. A mesh that only shows a B-rep (its fallback mesh) is not read a second time, unless that
 B-rep cannot be built: the body then comes in as its fallback mesh, with a warning saying why. A
@@ -185,7 +185,7 @@ and sends it to a slicer. It always asks which one and pre-selects the slicer yo
 so the usual case is one click or Enter. The list shows the slicers found on the computer with their
 icons; **Custom…** adds any other program to the top of the list (kept between runs; hover an entry
 you added and press Delete to remove it). On Linux only, a program whose desktop entry says it opens
-3MF or STL files is listed even if SolidCraft doesn't know it by name. Windows and macOS list the
+3MF or STL files is listed even if OrbeCad doesn't know it by name. Windows and macOS list the
 known slicers only, found in the usual program folders and on `PATH`. It falls back to an STL if the
 3MF can't be written. Scripts and the control channel use `file.send_to_slicer`
 with a `slicer`, which sends without a dialog. They can start only the slicers in the
@@ -205,29 +205,29 @@ Scripts and agents can write the same laid-down copies to an STL or 3MF file wit
 `file.export_stl`, `file.export_3mf`, `file.export` and `file.save_mesh` take
 `lay_on_print_faces: true`, and the reply names the bodies that were laid on their print face.
 Known limitation: after a shell of a body that is already shelled, no face of that body can be
-marked, as no sketch can be attached to one either; this needs kernel work in solidcore.
+marked, as no sketch can be attached to one either; this needs kernel work in orbecore.
 
 The list also has a plain **EasyPrint (Printables, in the browser)** row, and it is the one entry
 that works in the browser build too. EasyPrint is Printables' slicer, so choosing it uploads the
 selected bodies (a 3MF, 100 MB at most) to Printables' servers and opens the model there in your
-browser. The link expires after 30 minutes, and you need to be signed in to Printables. SolidCraft
+browser. The link expires after 30 minutes, and you need to be signed in to Printables. OrbeCad
 asks once before the first upload and remembers that you agreed. Nothing is uploaded unless you pick
-this row. SolidCraft isn't affiliated with Printables. Scripts use `file.open_in_easyprint`, which refuses unless it gets `consent: true`,
+this row. OrbeCad isn't affiliated with Printables. Scripts use `file.open_in_easyprint`, which refuses unless it gets `consent: true`,
 and an AI agent's request to use it asks first.
 
 Files sent to a slicer go to a folder only you can
-read: `~/.cache/solidcraft/slicer` on Linux, `~/Library/Caches/SolidCraft/slicer` on macOS and
-`%LOCALAPPDATA%\SolidCraft\slicer` on Windows. The name stays the same for the same design and
+read: `~/.cache/orbe/slicer` on Linux, `~/Library/Caches/OrbeCad/slicer` on macOS and
+`%LOCALAPPDATA%\OrbeCad\slicer` on Windows. The name stays the same for the same design and
 the same bodies, so sending again **replaces the file the slicer has open**: use the slicer's
 Reload from disk to pick it up. If Windows won't let the file be replaced because the slicer holds
 it, the new copy gets a number (`name-2.3mf`) and the status line says so. Files older than seven days are
-deleted the next time SolidCraft starts.
+deleted the next time OrbeCad starts.
 
 To keep the file with your other parts instead, tick **Keep in a folder** in the Send
 window (the desktop app only) and **Choose…** a folder. The file is then saved there, named after the
 design with the next free version (`Mount plate-v1.3mf`, `Mount plate-v2.3mf`, …), and the slicer
 opens that file. Tick **Replace file** to keep one file (`Mount plate.3mf`)
-instead. SolidCraft remembers the folder for each saved design (a design that was never saved asks again), so the next send of it starts with
+instead. OrbeCad remembers the folder for each saved design (a design that was never saved asks again), so the next send of it starts with
 the folder already chosen; untick the box to go back to the slicer folder. Scripts pass `copy_to`
 (the folder) and, to replace the file, `copy_overwrite: true` to `file.send_to_slicer`; the reply has
 `copy: true` and the `version`.
@@ -239,10 +239,10 @@ second window. You can turn this off in
 Preferences → General, except for PrusaSlicer 3.0, whose launcher can't hand a file to a running
 window without it. Scripts pass `single_instance: false` to `file.send_to_slicer` or `file.save_mesh`.
 
-PrusaSlicer 2 and 3 behave differently, so SolidCraft reads which one an install is from the
+PrusaSlicer 2 and 3 behave differently, so OrbeCad reads which one an install is from the
 version in its installed metadata (a Flatpak's own files, or the `metainfo` file of a package); it
 never runs the program to ask. PrusaSlicer 2 is sent the file with `--single-instance`. PrusaSlicer 3
-is started on its own first, SolidCraft waits up to ten seconds for it to be ready, and then sends the
+is started on its own first, OrbeCad waits up to ten seconds for it to be ready, and then sends the
 file. If the version can't be read, the command decides: the `slic3r-app-launcher` launcher is
 treated as PrusaSlicer 3, and any other entry is left as it is.
 
@@ -277,17 +277,17 @@ Mesh panel customizations are kept but hidden while the legacy toolbar is enable
 ordinary 3MF in which every triangle also names the B-rep face it lies on and every coordinate
 is the tessellation's own double-precision value. Meshing and analysis tools can use the tags to
 keep a model's faces (for loads, boundary conditions or feature edges); other 3MF readers ignore
-them. The format is specified in [`docs/formats/3mf-face-tags.md`](https://github.com/tangency-labs/solidcraft/blob/main/docs/formats/3mf-face-tags.md).
+them. The format is specified in [`docs/formats/3mf-face-tags.md`](https://github.com/tangency-labs/orbe/blob/main/docs/formats/3mf-face-tags.md).
 
 `file.export` with `format: "stla"` (or `file.export_stl` with `ascii: true`) and `solids: "face"` writes an ASCII STL with
 one named `solid` block per B-rep face, named by the face's persistent name, so CFD meshers such as snappyHexMesh and
 cfMesh make a boundary patch of each. It is command-only for now. The naming rule is in
-[`docs/formats/stl-face-solids.md`](https://github.com/tangency-labs/solidcraft/blob/main/docs/formats/stl-face-solids.md).
+[`docs/formats/stl-face-solids.md`](https://github.com/tangency-labs/orbe/blob/main/docs/formats/stl-face-solids.md).
 
 **File → Export URDF…** (`file.export` with a `.urdf` path) writes the assembly for robot
 simulators and ROS: a link per component placement with its mesh, mass and inertia, and the
-assembly's joints, so the parts move in the simulator as they do in SolidCraft. The meshes are
-written as STL files next to the `.urdf`. See [`docs/urdf.md`](https://github.com/tangency-labs/solidcraft/blob/main/docs/urdf.md).
+assembly's joints, so the parts move in the simulator as they do in OrbeCad. The meshes are
+written as STL files next to the `.urdf`. See [`docs/urdf.md`](https://github.com/tangency-labs/orbe/blob/main/docs/urdf.md).
 
 Saves are atomic: a crash at any moment leaves either the old file or the new one, and the
 replaced version is kept as `<file>.bak`. A save keeps the file's permissions, and a design
@@ -324,7 +324,7 @@ is available. Missing or incompatible pictures use the usual thumbnail generatio
 The default `cache: false` omits the portable thumbnail too.
 The repository's `docs/design-container.md` describes limits and encoding details.
 
-Designs are saved in the newest format this version of SolidCraft knows (`"format": "solidcraft/N"`
+Designs are saved in the newest format this version of OrbeCad knows (`"format": "orbe/N"`
 in the file). It opens designs of every older format and upgrades them as they open. A design
 from a newer version opens too, with a notice saying so: what this version can read is read, and
 a feature it can't read stays on the timeline with an error saying so, so you can see what is
@@ -377,26 +377,26 @@ points up (+Z), a positive angle lowers the leading edge: the usual washout at t
 ]}
 ```
 
-## Opening a file while SolidCraft runs
+## Opening a file while OrbeCad runs
 
-Opening a design from your file manager, or with `solidcraft part.sc`, while SolidCraft is already
+Opening a design from your file manager, or with `orbe part.sc`, while OrbeCad is already
 running opens it in that window, as File > Open does, and no second app starts. The two launches
 talk through a socket in your settings folder (a named pipe on Windows) that only you can reach;
 nothing listens on the network, and only file paths are sent, with whether they open read-only.
 If the running window does not answer within a moment, the new launch starts normally.
-`solidcraft --new-instance part.sc` always starts a separate app.
+`orbe --new-instance part.sc` always starts a separate app.
 
-`solidcraft --read-only part.sc` opens the design read-only, as **Open Read-Only** does (see
+`orbe --read-only part.sc` opens the design read-only, as **Open Read-Only** does (see
 [Designs in shared or synced folders](#designs-in-shared-or-synced-folders)): you can change it,
 and Save asks for a new file. It covers every file named on that command line, in a new window or
-in the running one. A design that another SolidCraft has open opens without asking. A SolidCraft
+in the running one. A design that another OrbeCad has open opens without asking. A OrbeCad
 from before this option doesn't take read-only files from a new launch; that launch opens them in
 a window of its own. STEP, mesh and other imported files always open as new, unsaved designs, so
 the option changes nothing for them. Without a file it does nothing.
 
 ## Large files
 
-SolidCraft opens STEP, IGES and the other CAD files it imports up to **512 MB**, and design files
+OrbeCad opens STEP, IGES and the other CAD files it imports up to **512 MB**, and design files
 up to **256 MB**. Mesh files (3MF, STL, OBJ, PLY) and point cloud files (PLY, PCD, E57, XYZ, PTS,
 ASC) follow the limit for import files: a point cloud file is read up to 1 GB, and more when that
 limit is raised.
@@ -406,11 +406,11 @@ desktop app you can raise both:
 - **Preferences › General › Largest file to open** sets each limit in MB, from its default up to
   16 GB (16384 MB). It is kept between runs; Restore page defaults on the General page puts back 512 MB
   and 256 MB.
-- **`--max-file-size SIZE`** at launch (`solidcraft --max-file-size 2GB big-assembly.step`) raises
+- **`--max-file-size SIZE`** at launch (`orbe --max-file-size 2GB big-assembly.step`) raises
   both limits for that run only, over the preference, without saving anything. SIZE is a number
   with MB or GB (`2GB`, `1.5GB`, `1500MB`; 1 GB is 1024 MB), at most 16GB. A size below a default
   leaves that limit at its default. A size the app can't read stops it from starting, with the
-  reason. `solidcraft-cli` takes the same flag with any command.
+  reason. `orbe-cli` takes the same flag with any command.
 
 Before you raise them:
 
@@ -461,7 +461,7 @@ in the folder of the open design.
 
 - **Designs folder**: **Save** and **Save As** open here for a design that has never been saved.
   **Save As** for a design that is already saved still opens in that design's folder.
-- **Exports folder**: **File → Export**, **Save As Mesh**, drawings and the other files SolidCraft
+- **Exports folder**: **File → Export**, **Save As Mesh**, drawings and the other files OrbeCad
   saves open here. When you choose another folder in one of these dialogs, the next one opens in
   that folder until you quit or change the setting.
 
@@ -508,12 +508,12 @@ none, and is saved exactly as before:
 }
 ```
 
-- **SolidCraft's keys are unprefixed** and hold text. Every other unprefixed key is reserved for
-  later SolidCraft versions.
+- **OrbeCad's keys are unprefixed** and hold text. Every other unprefixed key is reserved for
+  later OrbeCad versions.
 - **Other tools keep their data under one reverse-DNS key** of their own (`com.example.tool`:
   two or more dot-separated labels of letters, digits, `-` and `_`), holding an object. A tool
   writes only under its own key and leaves the others alone.
-- **SolidCraft keeps every key as it is** through open, edit and save, in both the container
+- **OrbeCad keeps every key as it is** through open, edit and save, in both the container
   and plain JSON, and never checks what another tool wrote: a well-known key holding something
   other than text (`"author": 42`) is kept, reads as absent, and never stops the design from
   opening. Typing over it in Design Properties replaces it.
@@ -531,14 +531,14 @@ copy its properties; Save As keeps them. A command script of the design
 A design kept on a network share or in a synced folder (Dropbox, OneDrive, Syncthing, Google
 Drive) can be open on two computers at once. The desktop app watches for two writers:
 
-- **Open elsewhere.** While a design is open, SolidCraft keeps a small lock file next to it,
-  `.~<file>.lock` (computer, user, SolidCraft version, when it was opened), refreshes it every
-  minute and removes it when the design closes. Opening a design that another SolidCraft has open
+- **Open elsewhere.** While a design is open, OrbeCad keeps a small lock file next to it,
+  `.~<file>.lock` (computer, user, OrbeCad version, when it was opened), refreshes it every
+  minute and removes it when the design closes. Opening a design that another OrbeCad has open
   says so: **Open Read-Only** (look at it; Save asks for a new file), **Open Anyway** or
   **Cancel**. A lock not refreshed for three minutes (left by a crash or a lost connection) is
   ignored. Lock files never show in Open or the recent lists, and a design in a folder you can't
   write to still opens.
-- **Changed on disk.** SolidCraft remembers the file's size and modification time when it opens
+- **Changed on disk.** OrbeCad remembers the file's size and modification time when it opens
   or saves a design. If another program or computer wrote the file since, Save asks first:
   **Save a Copy** (the default), **Overwrite** or **Cancel**.
 
@@ -546,8 +546,8 @@ Scripts, the CLI and the control channel never get these questions. `doc.open` o
 and reports `open_elsewhere` in its result (`read_only: true` opens it read-only), and `file.save`
 over a file that changed on disk fails with an error until it is given `overwrite: true`.
 
-`solidcraft-cli run SCRIPT --save FILE` still saves when a fresh lock shows the design is open
-in another SolidCraft window. It prints a warning to standard error, even with `--quiet`.
+`orbe-cli run SCRIPT --save FILE` still saves when a fresh lock shows the design is open
+in another OrbeCad window. It prints a warning to standard error, even with `--quiet`.
 The other window keeps showing the design it opened. Its next save uses the changed-on-disk
 check described above.
 
@@ -563,25 +563,25 @@ that save on its own.
 
 A `.sc` design or a `.scdwg` drawing is a container (a ZIP file), which Git shows only as changed
 binary data. To see its changes as text in `git diff`, `git log -p` and `git show`, have Git run
-`solidcraft-cli textconv` on it. Add these lines to the repository's `.gitattributes` and commit
+`orbe-cli textconv` on it. Add these lines to the repository's `.gitattributes` and commit
 them.
 
 ```text
-*.sc diff=solidcraft
-*.solidcraft diff=solidcraft
-*.scdwg diff=solidcraft
+*.sc diff=orbe
+*.orbe diff=orbe
+*.scdwg diff=orbe
 ```
 
 Then run this once on each computer.
 
 ```text
-git config --global diff.solidcraft.textconv "solidcraft-cli textconv"
+git config --global diff.orbe.textconv "orbe-cli textconv"
 ```
 
 Git never runs a program that a repository names, which is why the second step is needed on each
-computer. If `solidcraft-cli` is not on your `PATH`, put its full path in the quotes, with forward
+computer. If `orbe-cli` is not on your `PATH`, put its full path in the quotes, with forward
 slashes. A path with a space needs single quotes of its own inside the double quotes, for example
-`"'C:/Program Files/SolidCraft/solidcraft-cli.exe' textconv"`. `git diff --no-textconv` shows the
+`"'C:/Program Files/OrbeCad/orbe-cli.exe' textconv"`. `git diff --no-textconv` shows the
 raw change again. The Snap and Flatpak builds can't read the files Git hands to textconv, so use
 the AppImage, a `.deb` or `.rpm` package, or a release download for this.
 
@@ -621,13 +621,13 @@ downloaded.
 
 By default, closing or reloading the tab while a design has unsaved changes shows your browser's
 own "Leave site?" box. To keep your work instead, turn on **Preferences → General → Saving →
-Keep unsaved work in this browser**. SolidCraft then keeps a copy of each open design's unsaved
+Keep unsaved work in this browser**. OrbeCad then keeps a copy of each open design's unsaved
 changes in this browser's private storage, updated about a second after each change and again
 when the tab is hidden. Turning it on alone doesn't skip the box: it is skipped only when **Still
 ask when the tab closes** is also off and every kept copy is current. A change made in the last
 moment before closing can still bring the box up while its copy is written. On your next visit,
-SolidCraft asks **Restore unsaved design: <name>, changed <time>?** (one window lists them all when
+OrbeCad asks **Restore unsaved design: <name>, changed <time>?** (one window lists them all when
 there are several). **Restore** opens the design with its changes, still unsaved, **Open saved
 version** opens its file as last saved, and **Discard** drops the copy. A copy older than the
-design's last save isn't offered. Closing a design inside SolidCraft (its tab's ×, **File → Close**
+design's last save isn't offered. Closing a design inside OrbeCad (its tab's ×, **File → Close**
 or Ctrl+W) still asks **Save changes to <name>?**, and **Don't Save** drops its copy.

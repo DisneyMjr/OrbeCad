@@ -1,6 +1,6 @@
 //! Optional output filtering; never writes the Monte Carlo accumulation buffer.
 use super::{Context, Result, SHADER, TIMEOUT, Task, checked, gpu, one_compile_at_a_time, placeholder_bind, scopes, warm_up};
-use solidcraft_render::job::{CancelToken, DenoiseDiagnostics, DenoiseGuideClass, resolve_denoise_class};
+use orbe_render::job::{CancelToken, DenoiseDiagnostics, DenoiseGuideClass, resolve_denoise_class};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub(super) const GUIDE_BYTES_PER_PIXEL: u64 = 96; // two complete surface guides
@@ -187,7 +187,7 @@ impl Resources {
             .collect();
         let guide_bind =
             device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("denoise guides"), layout: &context.layout, entries: &entries });
-        let filter_uniform = match solidcraft_viewport_gpu::buffer_init(
+        let filter_uniform = match orbe_viewport_gpu::buffer_init(
             device,
             "denoise parameters",
             &[0; 48],
@@ -519,7 +519,7 @@ impl AdaptiveInput {
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
-        let uniform = solidcraft_viewport_gpu::buffer_init(
+        let uniform = orbe_viewport_gpu::buffer_init(
             device,
             "adaptive preview parameters",
             &[0; 32],

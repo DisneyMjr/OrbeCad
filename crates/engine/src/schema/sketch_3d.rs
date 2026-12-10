@@ -14,7 +14,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 use super::check::whole;
 use super::motion::require;
@@ -259,7 +259,7 @@ impl<'de> Deserialize<'de> for DrawnPoints {
 /// A list of `min` to 500 points, each `[x, y, z]` or `{x, y, z}` with numbers or expressions, as
 /// the 3D drawing commands' `points` reader takes it, with its messages.
 fn drawn_points(v: Value, min: usize) -> Result<Vec<[Value; 3]>, String> {
-    let max = solidcraft_sketch::MAX_FIT_POINTS;
+    let max = orbe_sketch::MAX_FIT_POINTS;
     let Value::Array(a) = v else {
         return Err(whole("`points` must list [x,y,z] points"));
     };
@@ -280,7 +280,7 @@ impl JsonSchema for DrawnPoints {
             "type": "array",
             "items": point,
             "minItems": 2,
-            "maxItems": solidcraft_sketch::MAX_FIT_POINTS
+            "maxItems": orbe_sketch::MAX_FIT_POINTS
         })
     }
 }
@@ -292,7 +292,7 @@ pub struct ControlPoints(pub Vec<[Value; 3]>);
 
 impl<'de> Deserialize<'de> for ControlPoints {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        drawn_points(Value::deserialize(d)?, solidcraft_sketch::MIN_CONTROL_POINTS).map(ControlPoints).map_err(D::Error::custom)
+        drawn_points(Value::deserialize(d)?, orbe_sketch::MIN_CONTROL_POINTS).map(ControlPoints).map_err(D::Error::custom)
     }
 }
 
@@ -306,8 +306,8 @@ impl JsonSchema for ControlPoints {
             "description": "World control points [x, y, z] in mm, 3 to 500, each coordinate a number or an expression over the design's parameters.",
             "type": "array",
             "items": point,
-            "minItems": solidcraft_sketch::MIN_CONTROL_POINTS,
-            "maxItems": solidcraft_sketch::MAX_FIT_POINTS
+            "minItems": orbe_sketch::MIN_CONTROL_POINTS,
+            "maxItems": orbe_sketch::MAX_FIT_POINTS
         })
     }
 }
@@ -419,7 +419,7 @@ impl<'de> Deserialize<'de> for FitIndex {
         Value::deserialize(d)?
             .as_u64()
             .and_then(|v| usize::try_from(v).ok())
-            .filter(|v| *v < solidcraft_sketch::MAX_FIT_POINTS)
+            .filter(|v| *v < orbe_sketch::MAX_FIT_POINTS)
             .map(FitIndex)
             .ok_or_else(|| D::Error::custom("must be a fit point index below 500"))
     }
@@ -433,7 +433,7 @@ impl JsonSchema for FitIndex {
         true
     }
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
-        json_schema!({"type": "integer", "minimum": 0, "maximum": solidcraft_sketch::MAX_FIT_POINTS - 1})
+        json_schema!({"type": "integer", "minimum": 0, "maximum": orbe_sketch::MAX_FIT_POINTS - 1})
     }
 }
 
@@ -566,10 +566,10 @@ pub enum PlaneName {
 
 impl<'de> Deserialize<'de> for PlaneName {
     fn deserialize<D: Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
-        match Value::deserialize(d)?.as_str().and_then(solidcraft_sketch::OriginPlane::from_name) {
-            Some(solidcraft_sketch::OriginPlane::Xy) => Ok(PlaneName::Xy),
-            Some(solidcraft_sketch::OriginPlane::Yz) => Ok(PlaneName::Yz),
-            Some(solidcraft_sketch::OriginPlane::Xz) => Ok(PlaneName::Xz),
+        match Value::deserialize(d)?.as_str().and_then(orbe_sketch::OriginPlane::from_name) {
+            Some(orbe_sketch::OriginPlane::Xy) => Ok(PlaneName::Xy),
+            Some(orbe_sketch::OriginPlane::Yz) => Ok(PlaneName::Yz),
+            Some(orbe_sketch::OriginPlane::Xz) => Ok(PlaneName::Xz),
             None => Err(D::Error::custom("must be xy, yz or xz")),
         }
     }

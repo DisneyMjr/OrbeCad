@@ -283,7 +283,7 @@ pub(crate) static GET_POINTER_TOUCH_INFO: Lazy<Option<GetPointerTouchInfo>> =
     Lazy::new(|| get_function!("user32.dll", GetPointerTouchInfo));
 pub(crate) static GET_POINTER_PEN_INFO: Lazy<Option<GetPointerPenInfo>> =
     Lazy::new(|| get_function!("user32.dll", GetPointerPenInfo));
-// SolidCraft: absent on older Windows, which keeps winit's own wheel behaviour (#15353).
+// OrbeCad: absent on older Windows, which keeps winit's own wheel behaviour (#15353).
 pub(crate) static GET_POINTER_TYPE: Lazy<Option<GetPointerType>> =
     Lazy::new(|| get_function!("user32.dll", GetPointerType));
 pub(crate) static REGISTER_TOUCHPAD_CAPABLE_THREAD: Lazy<Option<RegisterTouchpadCapableThread>> =

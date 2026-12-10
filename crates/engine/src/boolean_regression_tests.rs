@@ -2,7 +2,7 @@
 //! `examples/regressions/` (each script's description says what went wrong).
 
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::path::Path;
 
 use crate::Session;
@@ -23,7 +23,7 @@ fn check_partial_face_contact_pattern() {
     let (mut volume, mut area, mut shells) = (0.0, 0.0, 0);
     for b in &s.model.state().bodies {
         assert!(b.body.validity().is_empty(), "{:?}", b.body.validity());
-        let m = b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-5)).unwrap().measure();
+        let m = b.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-5)).unwrap().measure();
         volume += m.volume;
         area += m.area;
         shells += b.body.shell_count();
@@ -61,7 +61,7 @@ fn intersection_never_keeps_material_outside_the_trimming_cylinder() {
         .body("Base")
         .unwrap()
         .body
-        .mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3))
+        .mesh(&orbe_kernel::MeshTolerance::chord(1e-3))
         .unwrap()
         .positions
         .iter()
@@ -81,7 +81,7 @@ fn replay(script: &str) -> Session {
 }
 
 fn volume(s: &Session, body: &str) -> f64 {
-    s.model.state().body(body).map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0)
+    s.model.state().body(body).map(|b| orbe_kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0)
 }
 
 /// #14182: a region bounded in part by two arcs that cross almost tangentially, 0.44 micron apart,
@@ -90,7 +90,7 @@ fn volume(s: &Session, body: &str) -> f64 {
 #[test]
 fn a_region_by_two_arcs_crossing_almost_tangentially_extrudes() {
     let mut s = Session::default();
-    s.set_validation(solidcraft_kernel::Validation::EachStep);
+    s.set_validation(orbe_kernel::Validation::EachStep);
     s.run_script(&serde_json::from_str(include_str!("../../../examples/regressions/near_tangent_arcs_lens_profile.json")).unwrap()).unwrap();
     let errors: Vec<_> = s.model.results.iter().filter_map(|r| r.error.clone()).collect();
     assert!(errors.is_empty(), "{errors:?}");
@@ -125,9 +125,9 @@ fn a_whole_turn_revolve_cut_from_a_whole_turn_revolve_body_builds() {
 #[test]
 fn booleans_on_solids_joined_where_they_touch_along_a_line() {
     use std::f64::consts::PI;
-    let total = |s: &Session| s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum::<f64>();
+    let total = |s: &Session| s.model.state().bodies.iter().map(|b| orbe_kernel::measure(&b.body).unwrap().volume).sum::<f64>();
     let counts = |s: &Session, body: &str| {
-        let m = solidcraft_kernel::measure(&s.model.state().body(body).unwrap().body).unwrap();
+        let m = orbe_kernel::measure(&s.model.state().body(body).unwrap().body).unwrap();
         (m.merged.faces, m.merged.edges, m.merged.vertices)
     };
 
@@ -289,7 +289,7 @@ fn step_export_of_a_flanged_enclosure_finishes_and_reads_back() {
     assert_eq!(file_faces, 29);
 }
 
-/// #15418 (solidcore, PR #16594): the flanged enclosure's flange walls lie on planes 1.2e-10 to
+/// #15418 (orbecore, PR #16594): the flanged enclosure's flange walls lie on planes 1.2e-10 to
 /// 9.8e-10 off the walls they continue (the booleans' rounding). The cleanup merges each pair,
 /// two planes covering each other within upstream's plane tolerance with no tolerance raised:
 /// 29 faces, and the body is valid.
@@ -299,21 +299,21 @@ fn a_flanged_enclosure_s_near_coplanar_walls_merge_and_the_body_is_valid() {
     let state = s.model.state();
     let body = &state.body("Unterteil").unwrap().body;
     assert_eq!(body.face_count(), 29);
-    let v = solidcraft_kernel::validity(body);
+    let v = orbe_kernel::validity(body);
     assert!(v.ok(), "{v:?}");
 }
 
 /// The body's STEP text, which reads back without warnings as one closed solid of the same
 /// volume and area, and the number of faces the file holds.
-fn read_back(s: &Session, body: &solidcraft_kernel::Body) -> (String, usize) {
+fn read_back(s: &Session, body: &orbe_kernel::Body) -> (String, usize) {
     assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results);
-    let text = solidcraft_kernel::step_export(&[body], "SolidCraft").unwrap();
-    let imp = solidcraft_kernel::step_import(&text).unwrap();
+    let text = orbe_kernel::step_export(&[body], "OrbeCad").unwrap();
+    let imp = orbe_kernel::step_import(&text).unwrap();
     assert!(imp.warnings.is_empty(), "{:?}", imp.warnings);
     assert_eq!(imp.bodies.len(), 1);
     let back = &imp.bodies[0];
     assert!(back.closed);
-    let (a, b) = (solidcraft_kernel::measure(body).unwrap(), solidcraft_kernel::measure(&back.body).unwrap());
+    let (a, b) = (orbe_kernel::measure(body).unwrap(), orbe_kernel::measure(&back.body).unwrap());
     assert!((a.volume - b.volume).abs() < 1e-3 * a.volume, "volume {} read back as {}", a.volume, b.volume);
     assert!((a.area - b.area).abs() < 1e-3 * a.area, "area {} read back as {}", a.area, b.area);
     println!("#1985 volume {:.3} / {:.3} mm³; area {:.3} / {:.3} mm²", a.volume, b.volume, a.area, b.area);
@@ -328,7 +328,7 @@ fn shallow_cuts_rebuild_after_inserting_an_earlier_pocket() {
     let rounded_plate = 40.0 * 30.0 * 10.0 - (4.0 - std::f64::consts::PI) * 40.0;
     // Half of each circle overlaps the existing 0.75 mm pocket.
     let expected = rounded_plate - 30.0 * 10.0 * 0.75 - 2.0 * std::f64::consts::PI * 25.0 * (1.5 - 0.75 / 2.0);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     for session in [s, reopened] {
         assert!(session.model.results.iter().all(|r| r.error.is_none()));
         assert_eq!(session.model.state().bodies.len(), 1);
@@ -336,11 +336,11 @@ fn shallow_cuts_rebuild_after_inserting_an_earlier_pocket() {
         assert!(body.validity().is_empty(), "{:?}", body.validity());
         let actual = volume(&session, "Plate");
         assert!((actual - expected).abs() < 0.02, "{actual} vs {expected}");
-        let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap();
-        assert!(!mesh.contains(solidcore_record::Vec3::new(12.0, 14.0, 9.0)));
-        assert!(mesh.contains(solidcore_record::Vec3::new(12.0, 14.0, 8.0)));
-        assert!(!mesh.contains(solidcore_record::Vec3::new(20.0, 20.0, 9.5)));
-        assert!(mesh.contains(solidcore_record::Vec3::new(20.0, 20.0, 9.0)));
+        let mesh = body.mesh(&orbe_kernel::MeshTolerance::chord(0.001)).unwrap();
+        assert!(!mesh.contains(orbecore_record::Vec3::new(12.0, 14.0, 9.0)));
+        assert!(mesh.contains(orbecore_record::Vec3::new(12.0, 14.0, 8.0)));
+        assert!(!mesh.contains(orbecore_record::Vec3::new(20.0, 20.0, 9.5)));
+        assert!(mesh.contains(orbecore_record::Vec3::new(20.0, 20.0, 9.0)));
     }
 }
 
@@ -356,7 +356,7 @@ fn eighteen_tabs_join_the_ribs_of_a_chamfered_base() {
         let body = &state.body("Base").unwrap().body;
         assert_eq!(body.shell_count(), 1);
         assert!(body.validity().is_empty(), "{:?}", body.validity());
-        let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap();
+        let mesh = body.mesh(&orbe_kernel::MeshTolerance::chord(1e-4)).unwrap();
         // R40 x 4 disc less its 1 x 1 chamfer, six 32 x 2 ribs
         // standing 4 above it, and eighteen 1 x 2 tabs another 8 higher.
         let expected = std::f64::consts::PI * (6400.0 - 40.0 + 1.0 / 3.0) + 1536.0 + 288.0;
@@ -365,7 +365,7 @@ fn eighteen_tabs_join_the_ribs_of_a_chamfered_base() {
         println!("#2059 volume {got:.6} / {expected:.6} mm³; one valid shell, eighteen tabs");
         for k in 0..6 {
             let angle = k as f64 * std::f64::consts::TAU / 6.0;
-            let p = |x: f64, y: f64, z| solidcore_record::Vec3::new(x * angle.cos() - y * angle.sin(), x * angle.sin() + y * angle.cos(), z);
+            let p = |x: f64, y: f64, z| orbecore_record::Vec3::new(x * angle.cos() - y * angle.sin(), x * angle.sin() + y * angle.cos(), z);
             for x in [15.5, 25.5, 35.5] {
                 assert!(mesh.contains(p(x, 0.0, 12.0)), "tab {k} at {x}");
                 assert!(!mesh.contains(p(x, 1.2, 12.0)), "tab {k} grew sideways at {x}");
@@ -377,7 +377,7 @@ fn eighteen_tabs_join_the_ribs_of_a_chamfered_base() {
         assert!((mesh.bounds().max.z - 16.0).abs() < 1e-8);
     };
     check(&s);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&reopened);
 }
 
@@ -510,7 +510,7 @@ fn blind_hole_into_a_long_d_profile_bar_stops_short_of_the_round_front() {
     let hole = std::f64::consts::PI * 10.0;
     let removed = bar - volume(&s, "Slat");
     assert!((removed - hole).abs() < 0.05 * hole, "removed {removed} vs {hole}");
-    let faces = s.model.state().body("Slat").map(|b| solidcraft_kernel::measure(&b.body).unwrap().merged.faces);
+    let faces = s.model.state().body("Slat").map(|b| orbe_kernel::measure(&b.body).unwrap().merged.faces);
     assert_eq!(faces, Some(8));
 }
 
@@ -538,7 +538,7 @@ fn ribs_flush_with_a_window_change_nothing_away_from_them() {
     let (lid, ribs) = steps.split_at(steps.len() - 4);
     let mut s = Session::default();
     s.run_script(&Value::Array(lid.to_vec())).unwrap();
-    let measure = |s: &Session| s.model.state().body("Lid").map(|b| solidcraft_kernel::measure(&b.body).unwrap()).unwrap();
+    let measure = |s: &Session| s.model.state().body("Lid").map(|b| orbe_kernel::measure(&b.body).unwrap()).unwrap();
     let (v0, a0) = (measure(&s).volume, measure(&s).area);
     // The plate with its rounded corners, the skirt, less the window, the slot and the notch
     // through the skirt: (76.8 × 89.3 - (4 - π) × 9) × 2.4 + (71.5 × 84 - 68.5 × 81) × 3
@@ -566,7 +566,7 @@ fn ribs_flush_with_a_window_change_nothing_away_from_them() {
         let area = 9.6 + 52.2 + 70.2 + 29.34 - 8.1 - 18.0 - 1.5;
         assert!((m.area - (a0 + n * area)).abs() < da, "rib {}: area {} (no slit adds any)", i + 1, m.area - a0);
     }
-    let bounds = s.model.state().body("Lid").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap().bounds();
+    let bounds = s.model.state().body("Lid").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(0.01)).unwrap().bounds();
     assert!((bounds.max.z - 14.1).abs() < 1e-9, "{}", bounds.max.z);
 }
 
@@ -625,7 +625,7 @@ fn press_pull_on_the_enclosure_lid_is_prompt() {
     let mut s = Session::default();
     let script: Value = serde_json::from_str(include_str!("../../../examples/acceptance/sensor_enclosure.json")).unwrap();
     s.run_script(&script).unwrap();
-    let total = |s: &Session| -> f64 { s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum() };
+    let total = |s: &Session| -> f64 { s.model.state().bodies.iter().map(|b| orbe_kernel::measure(&b.body).unwrap().volume).sum() };
     let before = total(&s);
     let start = cpu_and_peak_memory();
     s.execute("solid.press_pull", &json!({"face": [-12.0, 27.4, 23.0], "distance": 5.0})).unwrap();
@@ -651,7 +651,7 @@ fn lip_swept_flush_round_a_corner_joins() {
     assert_eq!(b.body.shell_count(), 1);
     let block = (50.0 * 40.0 - (4.0 - std::f64::consts::PI) * 4.5 * 4.5) * 10.0;
     let lip = 41.0 + 31.0 + 41.0 + 2.0 * std::f64::consts::PI * (4.5 * 4.5 - 3.5 * 3.5) / 4.0;
-    let volume = b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().volume;
+    let volume = b.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().volume;
     assert!((volume - block - lip).abs() < 0.02, "{volume} expected {}", block + lip);
 }
 
@@ -669,7 +669,7 @@ fn cut_of_a_whole_face_beside_round_corners_after_a_chamfer() {
     let block = (40.0 * 40.0 - (4.0 - pi) * 8.0 * 8.0) * 15.0;
     // The chamfer's 2 × 2 triangle swept along the loop (Pappus: its centroid is 2/3 mm in).
     let chamfer = 2.0 * (4.0 * 24.0 + 2.0 * pi * (8.0 - 2.0 / 3.0));
-    let mesh = b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap();
+    let mesh = b.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-4)).unwrap();
     let volume = mesh.measure().volume;
     assert!((volume - (block - chamfer)).abs() < 0.05, "{volume} expected {}", block - chamfer);
     let top = mesh.bounds().max.z;
@@ -683,7 +683,7 @@ fn cut_of_a_whole_face_beside_round_corners_after_a_chamfer() {
 /// the body fell back to the reference mesher, which drew a sheet across the down tube.
 #[test]
 fn joined_loft_frames_plan_their_display_at_every_quality() {
-    use solidcraft_doc::display_quality::{DisplayQuality, MAX_REFINE};
+    use orbe_doc::display_quality::{DisplayQuality, MAX_REFINE};
     for (script, name) in [
         (include_str!("../../../examples/regressions/loft_join_bracket_hull_triangle.json"), "DT2"),
         (include_str!("../../../examples/regressions/front_triangle_hull_triangle.json"), "FrontTriangle"),
@@ -694,7 +694,7 @@ fn joined_loft_frames_plan_their_display_at_every_quality() {
         for q in DisplayQuality::ALL {
             for k in 0..=MAX_REFINE {
                 let plan =
-                    body.mesh_plan(&solidcraft_kernel::MeshTolerance { chord: q.refined_chord(body.size(), k), angle: Some(q.refined_angle(k)) });
+                    body.mesh_plan(&orbe_kernel::MeshTolerance { chord: q.refined_chord(body.size(), k), angle: Some(q.refined_angle(k)) });
                 assert!(plan.is_ok(), "{name} at {} + {k}: {:?}", q.id(), plan.err());
             }
         }
@@ -715,7 +715,7 @@ fn oblique_cuts_through_a_chamfered_ring_are_exact() {
     // The ring after the move and after each cut, and what each cut took away (the ring before it
     // less the ring after it: a small body that measures to its own accuracy, where the difference
     // of the whole ring's volumes is lost in the integration's 1e-6 of 1149 mm³).
-    let mut rings: Vec<solidcraft_kernel::Body> = Vec::new();
+    let mut rings: Vec<orbe_kernel::Body> = Vec::new();
     for step in steps {
         let reply = s.execute(step["command"].as_str().unwrap(), &step["params"]).unwrap();
         if step["command"] == "solid.extrude" {
@@ -726,10 +726,10 @@ fn oblique_cuts_through_a_chamfered_ring_are_exact() {
         }
     }
     let taken = |k: usize| -> f64 {
-        let piece = solidcraft_kernel::boolean(&rings[k], &rings[k + 1], solidcraft_kernel::BoolOp::Cut).unwrap().unwrap();
-        solidcraft_kernel::measure(&piece).unwrap().volume
+        let piece = orbe_kernel::boolean(&rings[k], &rings[k + 1], orbe_kernel::BoolOp::Cut).unwrap().unwrap();
+        orbe_kernel::measure(&piece).unwrap().volume
     };
-    let volumes: Vec<f64> = rings.iter().map(|b| b.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().volume).collect();
+    let volumes: Vec<f64> = rings.iter().map(|b| b.mesh(&orbe_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().volume).collect();
     // Pappus: the profile's moment about the axis turned through 240°.
     let profile = [(16.6, 0.0), (17.5, 0.0), (18.5, 1.0), (18.5, 7.0), (17.5, 8.0), (16.6, 8.0), (16.4, 7.8), (16.4, 0.2)];
     let moment: f64 = (0..profile.len())
@@ -754,8 +754,8 @@ fn oblique_cuts_through_a_chamfered_ring_are_exact() {
     // and nothing adds any (triangles fanning across a chamfer from the notch's hole or from the
     // cuts' trims, folded over each other, added a few mm² each).
     let (coarse, fine) = (
-        body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.05)).unwrap().measure().area,
-        body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().area,
+        body.mesh(&orbe_kernel::MeshTolerance::chord(0.05)).unwrap().measure().area,
+        body.mesh(&orbe_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().area,
     );
     assert!(coarse < fine && coarse > fine - 2.0, "area meshed at 0.05: {coarse} vs {fine}");
     println!(
@@ -780,8 +780,8 @@ fn notch_into_a_ring_chamfer_is_cut_exactly() {
     }
     // What the cut took: the ring before it less the ring after it, measured as a body of its own
     // (the difference of the two rings' volumes is lost in the integration's 1e-6 of 1149 mm³).
-    let piece = solidcraft_kernel::boolean(&before, &s.model.state().body("R").unwrap().body, solidcraft_kernel::BoolOp::Cut).unwrap().unwrap();
-    let (got, want) = (solidcraft_kernel::measure(&piece).unwrap().volume, ring_notch());
+    let piece = orbe_kernel::boolean(&before, &s.model.state().body("R").unwrap().body, orbe_kernel::BoolOp::Cut).unwrap().unwrap();
+    let (got, want) = (orbe_kernel::measure(&piece).unwrap().volume, ring_notch());
     assert!((got - want).abs() < 1e-5 * want, "{got} vs {want}");
 }
 
@@ -859,7 +859,7 @@ fn box_intersect_splits_the_end_off_a_raked_wedge_after_its_end_rounds() {
         let mut s = raked_wedge(lean);
         let whole = volume(&s, "Wedge");
         for (i, x0) in [55.0, 55.02].into_iter().enumerate() {
-            let mut piece = |op: &str| -> (f64, solidcraft_geom::Aabb3) {
+            let mut piece = |op: &str| -> (f64, orbe_geom::Aabb3) {
                 let copy = s.execute("solid.move", &json!({"bodies": ["Wedge"], "translate": [0, 0, 0], "copy": true})).unwrap();
                 let copy = copy["created_bodies"][0].as_str().unwrap().to_string();
                 let cap = format!("Cap{i}{op}");
@@ -872,7 +872,7 @@ fn box_intersect_splits_the_end_off_a_raked_wedge_after_its_end_rounds() {
                 let state = s.model.state();
                 let body = &state.body(&target).unwrap().body;
                 assert!(body.validity().is_empty(), "lean {lean}, x >= {x0}, {op}: {:?}", body.validity());
-                (solidcraft_kernel::measure(body).unwrap().volume, body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap().bounds())
+                (orbe_kernel::measure(body).unwrap().volume, body.mesh(&orbe_kernel::MeshTolerance::chord(1e-3)).unwrap().bounds())
             };
             let (slice, at) = piece("intersect");
             let (rest, _) = piece("cut");
@@ -926,10 +926,10 @@ fn closed_sweep_redefines_to_a_half_turn_torus_cut() {
     assert_eq!(s.model.state().bodies.len(), 1);
     let body = &s.model.state().bodies[0].body;
     assert!(body.validity().is_empty(), "{:?}", body.validity());
-    let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.02)).unwrap();
+    let mesh = body.mesh(&orbe_kernel::MeshTolerance::chord(0.02)).unwrap();
     let expected = (std::f64::consts::PI * 64.0 - 64.0) * std::f64::consts::TAU * 30.0;
     assert!((mesh.measure().volume - expected).abs() < expected * 0.015);
-    for (point, material) in [(solidcore_record::Vec3::new(30.0, 0.0, 0.0), false), (solidcore_record::Vec3::new(30.0, 0.0, 7.0), true)] {
+    for (point, material) in [(orbecore_record::Vec3::new(30.0, 0.0, 0.0), false), (orbecore_record::Vec3::new(30.0, 0.0, 7.0), true)] {
         assert_eq!(mesh.contains(point), material, "material at {point:?}");
     }
 }
@@ -961,7 +961,7 @@ fn many_extrusion_profiles_preserve_material_and_body_identity() {
         assert!((volume(&s, "Stock") - expected).abs() < 1e-6);
         let stock = state.body("Stock").unwrap();
         for (point, present) in [([3.0, 3.0, 22.0], operation == "join"), ([3.0, 3.0, 18.0], operation != "cut"), ([7.0, 3.0, 18.0], true)] {
-            assert_eq!(stock.mesh().contains(solidcore_record::Vec3::from(point)), present, "{operation}: {point:?}");
+            assert_eq!(stock.mesh().contains(orbecore_record::Vec3::from(point)), present, "{operation}: {point:?}");
         }
         assert!(stock.body.validity().is_empty());
         assert!(s.revision > before);
@@ -994,10 +994,10 @@ fn many_circular_extrusion_profiles_cut_a_curved_target() {
     let stock = state.body("Stock").unwrap();
     assert!(stock.body.validity().is_empty());
     let mesh = stock.mesh();
-    assert!(mesh.contains(solidcore_record::Vec3::new(0.0, 0.0, 10.0)));
+    assert!(mesh.contains(orbecore_record::Vec3::new(0.0, 0.0, 10.0)));
     for x in [-9.0, -3.0, 3.0, 9.0] {
         for y in [-9.0, -3.0, 3.0, 9.0] {
-            assert!(!mesh.contains(solidcore_record::Vec3::new(x, y, 10.0)), "hole at {x}, {y}");
+            assert!(!mesh.contains(orbecore_record::Vec3::new(x, y, 10.0)), "hole at {x}, {y}");
         }
     }
 }
@@ -1059,7 +1059,7 @@ fn faces_in_different_planes_extrude_each_from_the_picked_body() {
     s.execute("solid.box", &json!({"length":40,"width":25,"height":3,"body_name":"Block"})).unwrap();
     let before = s.undo.len();
     s.execute("solid.extrude", &json!({"faces":[[20,12,3],[20,0,1.5]],"face_body":"Block","distance":10,"operation":"join"})).unwrap();
-    let volume = solidcraft_kernel::measure(&s.model.state().body("Block").unwrap().body).unwrap().volume;
+    let volume = orbe_kernel::measure(&s.model.state().body("Block").unwrap().body).unwrap().volume;
     // 3000 + 10000 (above the top) + 1200 (out of the y = 0 side, 3 mm high).
     assert!((volume - 14_200.0).abs() < 1e-5, "{volume}");
     assert_eq!(s.undo.len(), before + 1);
@@ -1067,7 +1067,7 @@ fn faces_in_different_planes_extrude_each_from_the_picked_body() {
 
 #[test]
 fn imported_rotated_face_extrusions_preserve_other_operations_and_bodies() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut source = Session::default();
     source.execute("solid.box", &json!({"corner":[-16,-16,-3],"length":32,"width":32,"height":1,"body_name":"Other"})).unwrap();
     source.execute("solid.cylinder", &json!({"radius":14,"height":8,"body_name":"Stock"})).unwrap();
@@ -1092,7 +1092,7 @@ fn imported_rotated_face_extrusions_preserve_other_operations_and_bodies() {
     source.execute("solid.extrude", &json!({"distance":4,"operation":"join"})).unwrap();
     // An original public-safe STEP example, with rotated full-face seams and a
     // curved target. No vendor/user design is part of this regression.
-    let path = std::env::temp_dir().join(format!("solidcraft-face-extrusion-{}.step", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orbe-face-extrusion-{}.step", std::process::id()));
     source.execute("file.export", &json!({"path":path.to_string_lossy()})).unwrap();
     let mut imported = Session::default();
     imported.execute("doc.open", &json!({"path":path.to_string_lossy()})).unwrap();
@@ -1122,8 +1122,8 @@ fn imported_rotated_face_extrusions_preserve_other_operations_and_bodies() {
             // Fixed fine chord tolerance: cap subdivision can change the default
             // adaptive mesh's cylinder faceting without changing its analytic surface.
             let (a, b) = (
-                body.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().volume,
-                reference.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().volume,
+                body.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().volume,
+                reference.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().volume,
             );
             assert!((a - b).abs() < b.max(1.) * 1e-6, "{operation}: {} {a} vs {b}", body.name);
             assert!(body.body.validity().is_empty(), "{operation}: {}", body.name);
@@ -1140,8 +1140,8 @@ fn imported_rotated_face_extrusions_preserve_other_operations_and_bodies() {
             assert_eq!(unchanged.face_count(), other.face_count());
             assert_eq!(unchanged.color(), other.color());
             assert_eq!(
-                unchanged.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap().positions,
-                other.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap().positions,
+                unchanged.mesh(&orbe_kernel::MeshTolerance::chord(0.01)).unwrap().positions,
+                other.mesh(&orbe_kernel::MeshTolerance::chord(0.01)).unwrap().positions,
                 "unaffected imported body"
             );
         }
@@ -1279,7 +1279,7 @@ fn combine_of_a_piece_a_cut_used_to_split_off_takes_the_body_it_is_part_of() {
 
     let mut s = posts_cut();
     s.execute("solid.combine", &json!({"target": "Case", "tools": ["Posts", "Posts (1)"], "operation": "join"})).unwrap();
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let join = reopened.model.results.last().unwrap();
     assert_eq!((join.error.as_deref(), join.warning.as_deref()), (None, piece));
     assert_eq!(reopened.model.state().bodies.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["Case"]);
@@ -1348,7 +1348,7 @@ fn cut_up_to_the_plate_top_face_opens_the_hole() {
     let mut script: Value = serde_json::from_str(include_str!("../../../examples/regressions/cut_up_to_face_leaves_skin.json")).unwrap();
     let s = replay_value(&script);
     let failed =
-        |r: &solidcraft_doc::FeatureResult| r.error.as_deref().and_then(solidcraft_doc::reselect_parts).map(|(feature, _)| feature.to_string());
+        |r: &orbe_doc::FeatureResult| r.error.as_deref().and_then(orbe_doc::reselect_parts).map(|(feature, _)| feature.to_string());
     assert!(s.model.results.iter().all(|r| r.error.is_none() || failed(r).as_deref() == Some("Extrude13")), "{:?}", s.model.results);
     assert!(s.model.results.iter().any(|r| failed(r).as_deref() == Some("Extrude13")));
     let state = s.model.state();
@@ -1366,7 +1366,7 @@ fn cut_up_to_the_plate_top_face_opens_the_hole() {
     script["commands"].as_array_mut().unwrap().pop();
     let before = replay_value(&script);
     let fine =
-        |s: &Session| s.model.state().body("Body7").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().volume;
+        |s: &Session| s.model.state().body("Body7").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().volume;
     let (removed, want) = (fine(&before) - fine(&s), std::f64::consts::PI * 3.04 * 3.04 * 1.2);
     assert!((removed - want).abs() < 0.01, "removed {removed} mm³, want {want}");
 }
@@ -1407,7 +1407,7 @@ fn cut_beside_a_sealed_void_keeps_the_body() {
         assert_eq!(body.shell_count(), if operation == "cut" { 2 } else { 1 });
         assert!(body.validity().is_empty(), "{:?}", body.validity());
         // The revolved side's mesh stays 0.3 mm³ under its cylinder at any finer tolerance.
-        body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().volume
+        body.mesh(&orbe_kernel::MeshTolerance::chord(1e-5)).unwrap().measure().volume
     };
     // A box over the bottom edge: the segment beyond x = 15, 5 high.
     let edge_box = [("solid.box", json!({"length": 15, "width": 60, "height": 10, "corner": [15, -30, -5], "operation": "new", "body_name": "K"}))];
@@ -1450,7 +1450,7 @@ fn joined_loft_frames_reference_mesh_covers_each_face_once() {
         let s = replay(script);
         let state = s.model.state();
         let body = &state.body(name).unwrap().body;
-        let per_face = |m: &solidcraft_geom::Mesh| {
+        let per_face = |m: &orbe_geom::Mesh| {
             let mut a = vec![0.0; body.face_count()];
             for (t, f) in m.triangles.iter().zip(&m.tri_face) {
                 let [p0, p1, p2] = t.map(|i| m.positions[i as usize]);
@@ -1459,8 +1459,8 @@ fn joined_loft_frames_reference_mesh_covers_each_face_once() {
             a
         };
         let size = body.size();
-        let mesh = per_face(&body.mesh(&solidcraft_kernel::MeshTolerance { chord: size * 3e-4, angle: Some(12f64.to_radians()) }).unwrap());
-        let fine = per_face(&body.mesh(&solidcraft_kernel::MeshTolerance { chord: size * 3e-5, angle: Some(3f64.to_radians()) }).unwrap());
+        let mesh = per_face(&body.mesh(&orbe_kernel::MeshTolerance { chord: size * 3e-4, angle: Some(12f64.to_radians()) }).unwrap());
+        let fine = per_face(&body.mesh(&orbe_kernel::MeshTolerance { chord: size * 3e-5, angle: Some(3f64.to_radians()) }).unwrap());
         for (fi, (m, f)) in mesh.iter().zip(&fine).enumerate() {
             assert!((m - f).abs() <= 0.01 * f.max(1.0), "{name} face {fi}: mesh {m:.0} mm², finer mesh {f:.0} mm²");
         }
@@ -1587,13 +1587,13 @@ fn empty_intersection_in_a_saved_design_fails_and_keeps_the_target() -> crate::R
     let result = s.execute("solid.extrude", &json!({"distance":10,"operation":"intersect","targets":["Tall","Base"]}))?;
     let id = result["feature"].as_u64().ok_or_else(|| crate::EngineError::Other("missing feature id".into()))?;
     assert!((volume(&s, "Base") - 500.0).abs() < 1e-6);
-    let mut doc = solidcraft_doc::Document::from_json(&s.doc.to_json())?;
+    let mut doc = orbe_doc::Document::from_json(&s.doc.to_json())?;
     if let Some(f) = doc.feature_mut(id)
-        && let solidcraft_doc::FeatureKind::Extrude { extent, .. } = &mut f.kind
+        && let orbe_doc::FeatureKind::Extrude { extent, .. } = &mut f.kind
     {
         extent.start_offset = Some("20 mm".into());
     }
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&doc.to_json())?);
+    let reopened = Session::new(orbe_doc::Document::from_json(&doc.to_json())?);
     assert!(reopened.model.result(id).and_then(|r| r.error.as_ref()).is_some_and(|e| e.contains("the intersection is empty")));
     assert_eq!(reopened.model.state().bodies.len(), 2);
     assert!((volume(&reopened, "Tall") - 4000.0).abs() < 1e-6);
@@ -1656,7 +1656,7 @@ fn spherical_shell_cuts_and_joins_a_block_crossing_its_hollow() {
         run("solid.revolve", json!({"sketch": "Ring", "profiles": [{"point": [0, 30]}], "axis": "l1", "operation": operation, "targets": ["Block"]}));
         // A cut through both spheres leaves two pieces, one each side of the shell.
         let state = s.model.state();
-        let got: f64 = state.bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum();
+        let got: f64 = state.bodies.iter().map(|b| orbe_kernel::measure(&b.body).unwrap().volume).sum();
         println!("#451 {operation} of the block from x = {x0} to {}: {got:.6} mm³ in {} bodies, expected {want:.6}", x0 + length, state.bodies.len());
         assert!((got - want).abs() < 1e-4 * want, "{operation} from x = {x0} to {}: {got} vs {want}", x0 + length);
         assert!(state.bodies.iter().all(|b| b.body.validity().is_empty()));
@@ -1877,7 +1877,7 @@ fn cut_that_leaves_a_closed_cavity_says_so() {
 }
 
 /// Issue #10: fuzzer seed 73. Extrude an arc-sided profile, fillet two top edges, then join a box.
-/// The join's boolean union used to be refused by solidcore's boolean check as "Bad Gap:
+/// The join's boolean union used to be refused by orbecore's boolean check as "Bad Gap:
 /// Edge/Vertex gap across Edgeuse start larger than tol" (offset=7.7878382e-06,
 /// tolerance=7.5978919e-06). Every failing seed of the boolean fuzzer is a reproducible bug,
 /// fixed with a regression test that fails without the fix.
@@ -1891,7 +1891,7 @@ fn fuzz_seed_73_boolean_join_builds() {
     assert_eq!(state.bodies.len(), 1, "the join must leave one body: {:?}", state.bodies.iter().map(|b| &b.name).collect::<Vec<_>>());
     let b = &state.bodies[0];
     assert!(b.body.validity().is_empty(), "the joined body must be sound: {:?}", b.body.validity());
-    let m = b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-5)).unwrap().measure();
+    let m = b.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-5)).unwrap().measure();
     assert!(m.volume > 0.0, "the union must be a real solid: {}", m.volume);
     println!("#10 seed 73: joined body volume {volume:.2} mm³", volume = m.volume);
 }
@@ -1910,7 +1910,7 @@ fn fuzz_seed_185_pattern_builds() {
     assert_eq!(state.bodies.len(), 1, "the pattern must leave one body: {:?}", state.bodies.iter().map(|b| &b.name).collect::<Vec<_>>());
     let b = &state.bodies[0];
     assert!(b.body.validity().is_empty(), "the pattern result must be sound: {:?}", b.body.validity());
-    let m = b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-5)).unwrap().measure();
+    let m = b.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-5)).unwrap().measure();
     assert!(m.volume > 0.0, "the pattern result must be a real solid: {}", m.volume);
     println!("#10 seed 185: pattern result volume {volume:.2} mm³", volume = m.volume);
 }
@@ -1930,7 +1930,7 @@ fn fuzz_seed_178_fillet_builds() {
     assert_eq!(state.bodies.len(), 1, "the fillet must leave one body: {:?}", state.bodies.iter().map(|b| &b.name).collect::<Vec<_>>());
     let b = &state.bodies[0];
     assert!(b.body.validity().is_empty(), "the filleted body must be sound: {:?}", b.body.validity());
-    let m = b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-5)).unwrap().measure();
+    let m = b.body.mesh(&orbe_kernel::MeshTolerance::chord(1e-5)).unwrap().measure();
     assert!(m.volume > 0.0, "the fillet result must be a real solid: {}", m.volume);
     println!("#10 seed 178: filleted body volume {volume:.2} mm³", volume = m.volume);
 }
@@ -2022,7 +2022,7 @@ fn a_slanted_cut_across_a_loft_between_unevenly_spaced_fit_point_splines_is_made
         // The loft alone, then with the Extrude cutting or keeping what lies above the plane.
         let built = |operation: Option<&str>| -> Session {
             let mut s = Session::default();
-            s.set_validation(solidcraft_kernel::Validation::EachStep);
+            s.set_validation(orbe_kernel::Validation::EachStep);
             for (command, params) in [
                 ("sketch.create", json!({"plane": "XY", "name": "Low"})),
                 ("sketch.spline.fit_point", json!({"points": low.clone()})),
@@ -2175,7 +2175,7 @@ fn a_body_with_round_pieces_swept_under_a_degree_takes_a_later_round() {
     let mut s = replay(include_str!("../../../examples/regressions/round_pieces_swept_under_a_degree.json"));
     assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results);
     let counts = |s: &Session| {
-        let m = solidcraft_kernel::measure(&s.model.state().body("Body1").unwrap().body).unwrap();
+        let m = orbe_kernel::measure(&s.model.state().body("Body1").unwrap().body).unwrap();
         (m.merged.faces, m.merged.edges, m.merged.vertices)
     };
     assert_eq!(counts(&s), (17, 39, 24));
@@ -2255,7 +2255,7 @@ fn offset_arch(name: &str, x: f64, arch: Value, inside: Value, last: &str) -> [(
 /// loft.
 #[test]
 fn a_loft_of_arches_offset_to_97_and_193_points_runs_foot_to_foot_and_cuts_its_legs() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let small = offset_arch("Q1", 1.0, json!([[-10, -18], [-9, -12], [-6, -6], [0, -4], [6, -6], [9, -12], [10, -18]]), json!([0, -12]), "p104");
     let high = offset_arch("Q2", 80.0, json!([[-60, -18], [-58, 0], [-45, 18], [0, 28], [45, 18], [58, 0], [60, -18]]), json!([0, 0]), "p200");
     let low = offset_arch("Q3", 196.0, json!([[-50, -18], [-49, -8], [-38, 4], [0, 10], [38, 4], [49, -8], [50, -18]]), json!([0, -5]), "p200");
@@ -2303,7 +2303,7 @@ fn a_loft_of_arches_offset_to_97_and_193_points_runs_foot_to_foot_and_cuts_its_l
             }
             s
         };
-        let measure = |b: &solidcraft_kernel::Body, what: &str| solidcraft_kernel::measure(b).unwrap_or_else(|e| panic!("{case} {what}: {e}"));
+        let measure = |b: &orbe_kernel::Body, what: &str| orbe_kernel::measure(b).unwrap_or_else(|e| panic!("{case} {what}: {e}"));
         // The bodies the tool leaves with `op`: each one's validity and measure.
         let after = |op: &str| {
             let mut s = lofted();
@@ -2367,7 +2367,7 @@ fn a_loft_of_arches_offset_to_97_and_193_points_runs_foot_to_foot_and_cuts_its_l
 /// shelled 3 mm with both broad faces removed; the second is the first turned a quarter turn
 /// about z. The join itself builds, but SMLib's final check refuses it for tight-curvature
 /// warnings on the intersection curves (Bad CurveCusp, Bad CurveKink)
-/// ([T-69](https://tickets.solidcraft.io/t/69), #14150).
+/// ([T-69](https://tickets.orbe.io/t/69), #14150).
 #[test]
 fn crossed_hollow_twisted_vanes_join() {
     let mut s = Session::default();
@@ -2402,7 +2402,7 @@ fn crossed_hollow_twisted_vanes_join() {
 /// the bore's own circle about the cube's bottom edge 40 mm away. The torus meets the bore
 /// tangentially along that circle, and the boolean refuses it ("no radial sector of the edge
 /// takes the new edge use"), as it does at 100°/100°, while 120°/80° works
-/// ([T-73](https://tickets.solidcraft.io/t/73)). The same cuts made the other way round (the
+/// ([T-73](https://tickets.orbe.io/t/73)). The same cuts made the other way round (the
 /// revolve first, then the bore) build, so the volume must match that.
 #[test]
 fn two_sided_revolve_cut_tangent_to_a_bore_matches_the_other_order() {
@@ -2471,7 +2471,7 @@ fn a_boss_a_hair_inside_a_spline_outlines_rim_joins() {
             assert_eq!(state.bodies.len(), 1, "{case}");
             let b = state.body("Base").unwrap_or_else(|| panic!("{case}: no Base"));
             assert!(b.body.validity().is_empty(), "{case}: {:?}", b.body.validity());
-            solidcraft_kernel::check_kept(&b.body).unwrap_or_else(|e| panic!("{case}: {e}"));
+            orbe_kernel::check_kept(&b.body).unwrap_or_else(|e| panic!("{case}: {e}"));
             let want = base + std::f64::consts::PI * radius * radius * 2.0 * radius;
             let got = volume(&s, "Base");
             assert!((got - want).abs() < 1e-6 * want, "{case}: {got} vs {want} mm³");
@@ -2541,8 +2541,8 @@ fn a_hole_in_a_notched_cross_cut_large_half_torus_is_cut() {
     assert_eq!(bodies.len(), 1);
     let body = &bodies[0].body;
     assert!(body.validity().is_empty() && body.shell_count() == 1, "{:?}, {} shells", body.validity(), body.shell_count());
-    use solidcraft_kernel::PointClass::{Inside, Outside};
-    let class = |x: f64, y: f64, z: f64| body.classify_point(solidcore_record::Vec3::new(x, y, z)).unwrap();
+    use orbe_kernel::PointClass::{Inside, Outside};
+    let class = |x: f64, y: f64, z: f64| body.classify_point(orbecore_record::Vec3::new(x, y, z)).unwrap();
     for y in [-0.15, 0.0, 0.15] {
         assert_eq!(class(499.6, y, 0.1), Outside, "the hole at y {y} is cut");
         assert_eq!(class(499.6, y, 0.25), Inside, "the hole at y {y} stops at 0.2");

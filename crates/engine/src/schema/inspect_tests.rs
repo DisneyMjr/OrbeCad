@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use solidcraft_geom::Vec3Geom;
+use orbe_geom::Vec3Geom;
 
 use super::{
     BodyFeaturesParams, BodyListParams, ClassifyPointsParams, ClassifyPointsResult, ColoredComponentsParams, ColoredComponentsResult, CommandEntry,
@@ -506,7 +506,7 @@ fn doc_info_answers_for_the_open_designs_file() {
     assert_eq!(untitled, json!({"path": null, "read_only": false, "unsaved": false, "disk": null, "document_id": id}));
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10}));
     assert_eq!(run(&mut s, "doc.info", json!({}))["unsaved"], true);
-    let dir = std::env::temp_dir().join(format!("solidcraft-doc-info-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-doc-info-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("Bracket.sc").to_string_lossy().into_owned();
     run(&mut s, "file.save_as", json!({"path": file}));
@@ -636,7 +636,7 @@ fn sketch_inspect_replies_match_its_schema() {
 
 #[test]
 fn sketch_inspect_world_plane_follows_occurrence_context() {
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
 
     let mut s = Session { param_check: ParamCheck::Warn, ..Session::default() };
     let parent = run(&mut s, "component.create", json!({"name": "Assembly", "grounded": false}));
@@ -679,11 +679,11 @@ fn sketch_inspect_world_plane_follows_occurrence_context() {
         matches::<SketchInspected>("sketch.inspect", &inspected, false);
         assert_eq!(inspected["plane"], local, "the evaluated plane keeps its component-local frame");
         assert_eq!(inspected["world_plane"], json!({"origin": origin, "x_dir": x_dir, "y_dir": [0.0, 1.0, 0.0]}));
-        let plane: solidcore_record::Plane = serde_json::from_value(inspected["world_plane"].clone()).unwrap();
+        let plane: orbecore_record::Plane = serde_json::from_value(inspected["world_plane"].clone()).unwrap();
         assert_eq!(<[f64; 3]>::from(plane.normal()), normal);
         let point = inspected["points"].as_array().unwrap().iter().find(|p| p["id"] == "mount.center").unwrap();
         assert_eq!(point["world"], json!(center));
-        assert_eq!(<[f64; 3]>::from(plane.to_world(solidcore_record::Vec2::new(10.0, 20.0))), center);
+        assert_eq!(<[f64; 3]>::from(plane.to_world(orbecore_record::Vec2::new(10.0, 20.0))), center);
         let schema = output_schema_for::<SketchInspected>();
         let mut missing = inspected.clone();
         missing.as_object_mut().unwrap().remove("world_plane");
@@ -856,7 +856,7 @@ fn classify_points_reads_material_and_outward_normals_without_editing() {
     for (i, expected) in [(4, [0., -1., 0.]), (5, [0., 1., 0.])] {
         let row = &r["results"][i];
         let n = crate::params::vec3(&row["normal"]).unwrap();
-        let want = solidcore_record::Vec3::from(expected);
+        let want = orbecore_record::Vec3::from(expected);
         assert!((n - want).len() < 1e-9, "{row}");
         assert!((n.len() - 1.0).abs() < 1e-12, "{row}");
         assert!(faces["faces"].as_array().unwrap().iter().any(|f| f["name"] == row["face"]), "{row}");
@@ -894,7 +894,7 @@ fn classify_points_honours_tolerance_trim_and_face_selection() {
         let edge = run(&mut s, id, json!({"body":"Block", "points":[[0,0,5]], "face":face}));
         matches::<ClassifyPointsResult>(id, &edge, false);
         let normal = crate::params::vec3(&edge["results"][0]["normal"]).unwrap();
-        assert!((normal - solidcore_record::Vec3::from(expected)).len() < 1e-12, "{edge}");
+        assert!((normal - orbecore_record::Vec3::from(expected)).len() < 1e-12, "{edge}");
     }
     // The top plane extends over the hole; its trimmed face does not.
     assert!(s.execute(id, &json!({"body":"Block", "points":[[6,5,5]], "face":[2,2,10]})).is_err());
@@ -969,7 +969,7 @@ fn classify_points_handles_hollow_tube_boundary_grid_and_tolerance_band() {
     ] {
         let row = &r["results"][i];
         let n = crate::params::vec3(&row["normal"]).unwrap();
-        let want = solidcore_record::Vec3::from(expected);
+        let want = orbecore_record::Vec3::from(expected);
         assert!((n - want).len() < 1e-12, "point {i}: {row}");
     }
     // Selecting the matching inner face works for a point on it, including a vertex hit within

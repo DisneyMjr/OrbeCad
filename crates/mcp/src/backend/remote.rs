@@ -5,11 +5,11 @@
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use solidcraft_control::client::{CallError, Connection, Request, outcome};
-use solidcraft_engine::control_pending;
-use solidcraft_engine::panels::ActionSink;
-use solidcraft_engine::panels::commands::LayoutCatalogue;
-use solidcraft_engine::schema::ParamCheck;
+use orbe_control::client::{CallError, Connection, Request, outcome};
+use orbe_engine::control_pending;
+use orbe_engine::panels::ActionSink;
+use orbe_engine::panels::commands::LayoutCatalogue;
+use orbe_engine::schema::ParamCheck;
 
 use super::{Backend, Headless, step_command};
 
@@ -19,15 +19,15 @@ const OPTIONS_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// How long to wait for a request still running (tests shorten them).
 #[cfg(test)]
-pub(crate) use solidcraft_control::client::Waits;
+pub(crate) use orbe_control::client::Waits;
 
 /// The level a control reply says its request was checked at (#9184), if it says one.
 fn echoed(v: &Value) -> Option<ParamCheck> {
     v.get("param_check").and_then(Value::as_str).and_then(ParamCheck::parse)
 }
 
-/// A running SolidCraft app reached through its loopback control port
-/// (`solidcraft --control PORT`): the shared control client ([`Connection`]), with the agent's
+/// A running OrbeCad app reached through its loopback control port
+/// (`orbe --control PORT`): the shared control client ([`Connection`]), with the agent's
 /// folders on every request and the calls checked against their commands' contracts.
 pub struct Remote {
     conn: Connection,
@@ -45,12 +45,12 @@ pub struct Remote {
 
 /// A long wait for a request still running, on stderr.
 fn note(message: &str) {
-    solidcraft_engine::note!("solidcraft-mcp: {message}");
+    orbe_engine::note!("orbe-mcp: {message}");
 }
 
 impl Remote {
     /// Connect to the app at `addr`, with its control token found the usual way
-    /// (`SOLIDCRAFT_CONTROL_TOKEN`, else the app's token file for that port).
+    /// (`ORBE_CONTROL_TOKEN`, else the app's token file for that port).
     pub fn connect(addr: &str) -> std::io::Result<Self> {
         Self::connect_with_token(addr, None)
     }
@@ -66,7 +66,7 @@ impl Remote {
     /// before the app keeps its tools, and they reach the app once it runs.
     pub fn new(addr: &str, token: Option<&str>) -> Self {
         Self {
-            conn: Connection::new(solidcraft_engine::control_auth::APP, addr, token).with_progress(note),
+            conn: Connection::new(orbe_engine::control_auth::APP, addr, token).with_progress(note),
             param_check: ParamCheck::Off,
             app_checks: None,
             plugin_tools: None,
@@ -99,7 +99,7 @@ impl Remote {
     /// design's.
     fn scoped(params: Value) -> Value {
         let mut params = params;
-        if let (Some(scope), Some(o)) = (solidcraft_engine::io::vfs::current_scope(), params.as_object_mut()) {
+        if let (Some(scope), Some(o)) = (orbe_engine::io::vfs::current_scope(), params.as_object_mut()) {
             o.insert("allow_paths".into(), json!(scope.roots().iter().map(|r| r.to_string_lossy()).collect::<Vec<_>>()));
             if !scope.design_roots().is_empty() {
                 o.insert("design_folders".into(), json!(scope.design_roots().iter().map(|r| r.to_string_lossy()).collect::<Vec<_>>()));
@@ -125,10 +125,10 @@ impl Remote {
         };
         let reply = self.conn.exchange(request, retry_busy)?;
         // Every connection the app serves is taken (#10967): it ran nothing and closed this one.
-        if reply.get("error").and_then(Value::as_str) == Some(solidcraft_control::auth::TOO_MANY_CONNECTIONS) {
+        if reply.get("error").and_then(Value::as_str) == Some(orbe_control::auth::TOO_MANY_CONNECTIONS) {
             self.conn.disconnect();
             return Err(format!(
-                "the SolidCraft app at {} {}: it is serving as many connections as it takes (each \
+                "the OrbeCad app at {} {}: it is serving as many connections as it takes (each \
                  MCP server, CLI run or script connected to it holds one). Close one of them, or send the call again once one has ended",
                 self.conn.addr(),
                 super::REFUSED_UNRUN
@@ -142,7 +142,7 @@ impl Remote {
 /// What is wrong with `params` for `id` by this server's contracts, as messages; none when it has
 /// no contract for `id` (the app may have commands this server lacks).
 fn contract_issues(id: &str, params: &Value) -> Vec<String> {
-    solidcraft_engine::schema::issues(id, params).into_iter().map(|i| i.message).collect()
+    orbe_engine::schema::issues(id, params).into_iter().map(|i| i.message).collect()
 }
 
 /// Give `reply` `issues` as its `param_warnings`, as a headless session at the warn level does; a
@@ -210,10 +210,10 @@ impl Remote {
     /// `strict` refuses a call that breaks its command's contract without sending it, and `warn`
     /// sends it and adds the issues to the app's reply.
     fn execute_checked(&mut self, params: Value) -> Result<Value, String> {
-        if let Some(id) = step_command(&params).filter(|id| solidcraft_engine::panels::commands::is_command(id)) {
+        if let Some(id) = step_command(&params).filter(|id| orbe_engine::panels::commands::is_command(id)) {
             let empty = json!({});
-            solidcraft_engine::panels::commands::parse_command(id, params.get("params").filter(|p| !p.is_null()).unwrap_or(&empty))
-                .map_err(solidcraft_engine::panels::commands::error_text)?;
+            orbe_engine::panels::commands::parse_command(id, params.get("params").filter(|p| !p.is_null()).unwrap_or(&empty))
+                .map_err(orbe_engine::panels::commands::error_text)?;
         }
         if self.app_checks() {
             let params = self.at_level(params);
@@ -225,7 +225,7 @@ impl Remote {
         if self.param_check == ParamCheck::Strict
             && let Some(first) = issues.first()
         {
-            return Err(solidcraft_engine::params::bad(id, first.as_str()).to_string());
+            return Err(orbe_engine::params::bad(id, first.as_str()).to_string());
         }
         let mut reply = self.call_once("engine.execute", params, true)?;
         add_param_warnings(&mut reply, issues);
@@ -244,7 +244,7 @@ impl Remote {
         }
         let steps = params.get("commands").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
         if self.param_check == ParamCheck::Strict {
-            if let Some(refusal) = solidcraft_engine::batch_preflight::contracts(steps) {
+            if let Some(refusal) = orbe_engine::batch_preflight::contracts(steps) {
                 return Ok(refusal.reply(steps.len(), params.get("rollback").and_then(Value::as_bool).unwrap_or(true)));
             }
             return self.call_once("engine.batch", params, true);
@@ -318,12 +318,12 @@ impl Backend for Remote {
     }
     fn describe(&self) -> String {
         if self.conn.is_connected() {
-            format!("connected to the SolidCraft app at {} (the user watches the viewport)", self.conn.addr())
+            format!("connected to the OrbeCad app at {} (the user watches the viewport)", self.conn.addr())
         } else {
-            // Still "connected to the SolidCraft app": the skills tell bridged from headless by it.
+            // Still "connected to the OrbeCad app": the skills tell bridged from headless by it.
             format!(
-                "connected to the SolidCraft app at {} once it runs (the user watches the viewport). It was not running \
-                 when this server started; until it is (`solidcraft --control {}`), tool calls say so",
+                "connected to the OrbeCad app at {} once it runs (the user watches the viewport). It was not running \
+                 when this server started; until it is (`orbe --control {}`), tool calls say so",
                 self.conn.addr(),
                 self.conn.port()
             )
@@ -331,7 +331,7 @@ impl Backend for Remote {
     }
 }
 
-/// `solidcraft-cli mcp` with no `--connect`: a headless session while no app runs, which gives
+/// `orbe-cli mcp` with no `--connect`: a headless session while no app runs, which gives
 /// way to the app the moment one is found, as long as the session has no work of its own yet.
 /// Once it has, it stays headless (the work is not carried over) and every tool result says so.
 pub struct Auto {
@@ -372,7 +372,7 @@ impl Auto {
             return;
         }
         if let Some(port) = (self.discover)() {
-            solidcraft_engine::note!("solidcraft mcp: the SolidCraft app is running now; bridged to 127.0.0.1:{port}");
+            orbe_engine::note!("orbe mcp: the OrbeCad app is running now; bridged to 127.0.0.1:{port}");
             let level = self.param_check();
             self.remote = Some(Remote::new(&format!("127.0.0.1:{port}"), self.token.as_deref()).with_param_check(level));
             self.headless = None;
@@ -425,7 +425,7 @@ impl Backend for Auto {
         match (&self.remote, &self.headless) {
             (Some(r), _) => r.describe(),
             (None, Some(h)) => format!(
-                "{}, because the SolidCraft app was not running when this server started; if it starts before any design work \
+                "{}, because the OrbeCad app was not running when this server started; if it starts before any design work \
                  is done here, the next call is bridged to it",
                 h.describe()
             ),
@@ -461,8 +461,8 @@ impl Backend for Auto {
     }
     fn notice(&self) -> Option<String> {
         self.headless.as_ref().map(|_| {
-            "Note: this is a headless session because the SolidCraft app was not found; the user cannot see this work. \
-             Ask them to start SolidCraft. While this session has no features, the next call connects to the app; once it \
+            "Note: this is a headless session because the OrbeCad app was not found; the user cannot see this work. \
+             Ask them to start OrbeCad. While this session has no features, the next call connects to the app; once it \
              has work, it stays here."
                 .to_owned()
         })

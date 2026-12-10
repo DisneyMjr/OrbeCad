@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use serde_json::json;
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 use super::{CUT, JOIN, NEW};
 use crate::dialogs::Kind;
@@ -136,7 +136,7 @@ fn a_ring_round_a_hole_joins() {
     if let Some(d) = h.app.dialog.as_mut() {
         // The ring alone, not the disc inside it.
         d.inputs[0].items.retain(|s| {
-            matches!(s, solidcraft_engine::Sel::Profile { index, .. } if *index == 1) || !matches!(s, solidcraft_engine::Sel::Profile { .. })
+            matches!(s, orbe_engine::Sel::Profile { index, .. } if *index == 1) || !matches!(s, orbe_engine::Sel::Profile { .. })
         });
     }
     checked(&mut h);
@@ -220,7 +220,7 @@ fn hidden_bodies_take_no_part() {
 fn a_pipe_or_thicken_cut_from_its_window_leaves_hidden_bodies_alone() {
     let volume = |h: &Harness, name: &str| {
         let st = crate::open_meshing::session_world(&h.app.session);
-        st.body(name).and_then(|b| solidcraft_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume)
+        st.body(name).and_then(|b| orbe_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume)
     };
     let mut found = Vec::new();
     for tool in ["solid.pipe", "surface.thicken"] {
@@ -231,10 +231,10 @@ fn a_pipe_or_thicken_cut_from_its_window_leaves_hidden_bodies_alone() {
         h.app.run("sketch.create", json!({"plane": "Mid"})).unwrap();
         h.app.run("sketch.line", json!({"points": [[-10, 10], [70, 10]], "ids": ["path"]})).unwrap();
         h.app.run("sketch.finish", json!({})).unwrap();
-        let mut sels = vec![solidcraft_engine::Sel::SketchCurve { id: "path".into(), sketch: None }];
+        let mut sels = vec![orbe_engine::Sel::SketchCurve { id: "path".into(), sketch: None }];
         if tool == "surface.thicken" {
             h.app.run("surface.extrude", json!({"curves": ["path"], "distance": 4, "body_name": "Sheet"})).unwrap();
-            sels = vec![solidcraft_engine::Sel::Body { name: "Sheet".into() }];
+            sels = vec![orbe_engine::Sel::Body { name: "Sheet".into() }];
         }
         h.app.run("browser.visibility", json!({"items": ["B"], "visible": false})).unwrap();
         h.app.session.selection = sels;
@@ -378,7 +378,7 @@ fn an_untouched_list_leaves_the_cut_as_it_was() {
     let h = two_cubes(true);
     let commands = crate::dialogs::apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
     let (_, p) = commands.first().cloned().unwrap();
-    match solidcraft_engine::shown_scope(&h.app.session) {
+    match orbe_engine::shown_scope(&h.app.session) {
         Some(shown) => assert_eq!(p["targets"], json!(shown), "{p}"),
         None => assert!(p.get("targets").is_none(), "{p}"),
     }

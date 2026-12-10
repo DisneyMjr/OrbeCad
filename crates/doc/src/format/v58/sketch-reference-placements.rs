@@ -74,7 +74,7 @@ pub fn step(value: &mut Value) -> Result<()> {
             if link.get("sketch_placements").is_some() {
                 continue;
             }
-            let Some(source) = link.get("source").cloned().and_then(|s| serde_json::from_value::<solidcraft_sketch::LinkSource>(s).ok()) else {
+            let Some(source) = link.get("source").cloned().and_then(|s| serde_json::from_value::<orbe_sketch::LinkSource>(s).ok()) else {
                 continue;
             };
             let mut pins = Vec::new();

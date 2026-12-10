@@ -17,7 +17,7 @@
 //! and count is checked against its size, and the packets of all the scans together may not add
 //! up to more than the file (scans that share their points would be read again and again).
 
-use solidcraft_doc::point_cloud::{Column, Complex, Floats, MAX_POINTS, On};
+use orbe_doc::point_cloud::{Column, Complex, Floats, MAX_POINTS, On};
 
 use crate::ply_complex::PlyCloud;
 use crate::{IoError, Result};

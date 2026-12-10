@@ -1,18 +1,18 @@
-//! solidcore's points and picks ([`Points`]): each the solidcore-ops call this crate's callers
+//! orbecore's points and picks ([`Points`]): each the orbecore-ops call this crate's callers
 //! made before the interface existed, its refusal's words kept whole.
 
-use solidcore_ops::{measure, pick};
-use solidcore_record::brep::Brep;
-use solidcraft_kernel_api::points::{Distance, PointSetSummary, Points, PointsRefused};
+use orbecore_ops::{measure, pick};
+use orbecore_record::brep::Brep;
+use orbe_kernel_api::points::{Distance, PointSetSummary, Points, PointsRefused};
 
-use super::Solidcore;
+use super::Orbecore;
 
-/// solidcore's refusal, in its words.
-fn refused(e: solidcore_ops::Error) -> PointsRefused {
+/// orbecore's refusal, in its words.
+fn refused(e: orbecore_ops::Error) -> PointsRefused {
     PointsRefused(e.to_string())
 }
 
-impl Points for Solidcore {
+impl Points for Orbecore {
     fn point_distance(&self, a: [f64; 3], b: [f64; 3]) -> Result<Distance, PointsRefused> {
         measure::point_distance(a, b).map(|d| Distance { value: d.value, bound: d.bound }).map_err(refused)
     }
@@ -42,8 +42,8 @@ impl Points for Solidcore {
     }
 
     fn flush_contact_points(&self, target: &Brep, tool: &Brep) -> Option<Vec<[f64; 3]>> {
-        let (target, _) = solidcore_ops::Body::from_record(target, true).ok()?;
-        let (tool, _) = solidcore_ops::Body::from_record(tool, true).ok()?;
-        solidcore_ops::flush_contact_points(&target, &tool).ok()
+        let (target, _) = orbecore_ops::Body::from_record(target, true).ok()?;
+        let (tool, _) = orbecore_ops::Body::from_record(tool, true).ok()?;
+        orbecore_ops::flush_contact_points(&target, &tool).ok()
     }
 }

@@ -6,24 +6,24 @@
 //!
 //! Flat walls (two planes) and round walls (two coaxial cylinders) pair. Every decision is made on
 //! the exact faces: the overlap is an exact region boolean, "is anything in between?" an exact
-//! ray, a rim's width the exact points of its edges against the wall (solidcore's
+//! ray, a rim's width the exact points of its edges against the wall (orbecore's
 //! `mid_sheet::wall_holds`). The geometry itself (facing faces, joints, areas, projections) is
-//! solidcore's (`solidcraft_kernel::services::{face_pair, mid_joint, mid_sheet}`); this module chooses and
+//! orbecore's (`orbe_kernel::services::{face_pair, mid_joint, mid_sheet}`); this module chooses and
 //! sequences.
 
-use solidcore_record::brep::Loop as Bounds;
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::services::face_pair::{
+use orbecore_record::brep::Loop as Bounds;
+use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
+use orbe_geom::prelude::*;
+use orbe_kernel::services::face_pair::{
     CylinderFace, OutwardPlane, axial_range_in, facing_cylinders, facing_planes, material_toward_axis, round_directions,
 };
-use solidcraft_kernel::services::mid_joint::{move_edge_onto_line, planes_meeting};
-use solidcraft_kernel::services::mid_sheet::{self as ms, Frame, Wall};
-use solidcraft_kernel::{Body, BoolOp, FaceSurface, face_surface, offset_surface, patch_region, planar_regions_boolean, smooth_picks, stitch};
+use orbe_kernel::services::mid_joint::{move_edge_onto_line, planes_meeting};
+use orbe_kernel::services::mid_sheet::{self as ms, Frame, Wall};
+use orbe_kernel::{Body, BoolOp, FaceSurface, face_surface, offset_surface, patch_region, planar_regions_boolean, smooth_picks, stitch};
 
 use crate::sheet_surface_convert::{cylinder_chart, cylinder_chart_in, face_region, planar_face};
 use crate::{DocError, Result};
-use solidcraft_develop::Query;
+use orbe_develop::Query;
 
 /// The most faces a body may have to be analysed.
 pub const MAX_FACES: usize = 20_000;
@@ -214,7 +214,7 @@ fn frame_of(p: &Plane) -> Frame {
     Frame { origin: array(p.origin), x: array(p.x), y: array(p.y) }
 }
 
-fn ops_err(what: &str) -> impl Fn(solidcraft_kernel::services::Error) -> DocError + '_ {
+fn ops_err(what: &str) -> impl Fn(orbe_kernel::services::Error) -> DocError + '_ {
     move |e| DocError::Invalid(format!("midsurface: {what}: {e}"))
 }
 
@@ -288,13 +288,13 @@ fn edge_points(q: &Query, f: usize) -> Option<Vec<[f64; 3]>> {
 /// common round the axis. The charts unwrap each outline on its own turn, so `y` is also compared
 /// a turn either way; the three turned copies do not overlap, so their shares add up.
 fn common_round(x: &[Region2], y: &[Region2], slack: f64, what: &str) -> Result<f64> {
-    use solidcraft_develop::prelude::*;
+    use orbe_develop::prelude::*;
     if x.is_empty() || y.is_empty() {
         return Ok(0.0);
     }
     let mut common = 0.0;
     for turns in [-1.0, 0.0, 1.0] {
-        let turned = solidcraft_develop::Rigid2 { cos: 1.0, sin: 0.0, shift: Vec2::new(0.0, turns * std::f64::consts::TAU) };
+        let turned = orbe_develop::Rigid2 { cos: 1.0, sin: 0.0, shift: Vec2::new(0.0, turns * std::f64::consts::TAU) };
         let moved: Vec<Region2> = y.iter().map(|r| Region2 { outer: turned.loop2(&r.outer), holes: Vec::new() }).collect();
         let shared = planar_regions_boolean(x, &moved, BoolOp::Intersect, slack)
             .map_err(|e| DocError::Invalid(format!("midsurface: {what} compared round their axis: {e}")))?;
@@ -1603,8 +1603,8 @@ pub fn surface_bodies(sheets: &[Sheet], sew: bool) -> Result<Vec<Body>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_record::{Loop2, Vec2};
-    use solidcraft_kernel::extrude;
+    use orbecore_record::{Loop2, Vec2};
+    use orbe_kernel::extrude;
     use std::f64::consts::{FRAC_PI_2, PI};
 
     fn rect(w: f64, h: f64) -> Region2 {
@@ -1749,10 +1749,10 @@ mod tests {
         let a = analyze(&plate, &opts(5.0)).unwrap();
         let body = surface_body(&sheets(&plate, &a.pairs).unwrap()).unwrap();
         assert!(body.is_surface());
-        let m = solidcraft_kernel::measure(&body).unwrap();
+        let m = orbe_kernel::measure(&body).unwrap();
         assert!((m.area - 1200.0).abs() < 1e-6, "{m:?}");
         assert_eq!(m.faces, 1);
-        let step = solidcraft_kernel::step_export(&[&body], "SolidCraft").unwrap();
+        let step = orbe_kernel::step_export(&[&body], "OrbeCad").unwrap();
         assert!(step.contains("FACE"), "{}", &step[..step.len().min(400)]);
     }
 
@@ -1766,13 +1766,13 @@ mod tests {
         let strip = block(20000.0, 20.0, 0.2);
         let square = Loop2::polygon(&[Vec2::new(0.0, 100.0), Vec2::new(1.0, 100.0), Vec2::new(1.0, 101.0), Vec2::new(0.0, 101.0)]);
         let small = extrude(&Plane::XY, &[Region2 { outer: square, holes: vec![] }], 0.0, 0.1).unwrap().pop().unwrap();
-        let part = solidcraft_kernel::boolean(&strip, &small, BoolOp::Union).unwrap().unwrap();
+        let part = orbe_kernel::boolean(&strip, &small, BoolOp::Union).unwrap().unwrap();
         let a = analyze(&part, &opts(0.5)).unwrap();
         assert_eq!(a.pairs.len(), 2, "{:?}", a.pairs);
         let s = sheets(&part, &a.pairs).unwrap();
         let plate = s.iter().find(|x| (x.thickness - 0.1).abs() < 1e-9).unwrap_or_else(|| panic!("{s:?}"));
         assert!(!plate.collapsed, "{plate:?}");
-        let total: f64 = surface_bodies(&s, false).unwrap().iter().map(|b| solidcraft_kernel::measure(b).unwrap().area).sum();
+        let total: f64 = surface_bodies(&s, false).unwrap().iter().map(|b| orbe_kernel::measure(b).unwrap().area).sum();
         assert!((total - 400_001.0).abs() < 1e-6, "{total}");
     }
 
@@ -1783,7 +1783,7 @@ mod tests {
         let s = sheets(&bracket, &a.pairs).unwrap();
         let body = surface_body(&s).unwrap();
         assert!(body.is_surface());
-        let m = solidcraft_kernel::measure(&body).unwrap();
+        let m = orbe_kernel::measure(&body).unwrap();
         assert!((m.area - 1360.0).abs() < 1e-6, "{m:?}");
         assert_eq!(m.faces, 2, "{m:?}");
         // Two sheets of four edges share one: seven edges, six on the boundary.
@@ -1792,7 +1792,7 @@ mod tests {
         // Not sewn: a body per sheet, the same area.
         let apart = surface_bodies(&s, false).unwrap();
         assert_eq!(apart.len(), 2);
-        let total: f64 = apart.iter().map(|b| solidcraft_kernel::measure(b).unwrap().area).sum();
+        let total: f64 = apart.iter().map(|b| orbe_kernel::measure(b).unwrap().area).sum();
         assert!((total - 1360.0).abs() < 1e-6, "{total}");
     }
 
@@ -1813,7 +1813,7 @@ mod tests {
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].holes.len(), 1);
         let body = surface_body(&s).unwrap();
-        let m = solidcraft_kernel::measure(&body).unwrap();
+        let m = orbe_kernel::measure(&body).unwrap();
         assert_eq!(m.faces, 1);
         assert!((m.area - expected).abs() < 0.05, "{} vs {expected}", m.area);
         let open = body.open_edge_count().unwrap();
@@ -1822,7 +1822,7 @@ mod tests {
         // Holes up to 10 across filled over on request (the hole is 10 across): the full 1200.
         let filled = sheets_with(&plate, &a.pairs, &Build { carry_holes: true, suppress_holes_below: 10.5 }).unwrap();
         assert!(filled[0].holes.is_empty());
-        let m = solidcraft_kernel::measure(&surface_body(&filled).unwrap()).unwrap();
+        let m = orbe_kernel::measure(&surface_body(&filled).unwrap()).unwrap();
         assert!((m.area - 1200.0).abs() < 1e-6, "{m:?}");
         let kept = sheets_with(&plate, &a.pairs, &Build { carry_holes: true, suppress_holes_below: 9.5 }).unwrap();
         assert_eq!(kept[0].holes.len(), 1);
@@ -1844,7 +1844,7 @@ mod tests {
                 c[0] = 36.0;
             }
         }
-        let m = solidcraft_kernel::measure(&surface_body(&s).unwrap()).unwrap();
+        let m = orbe_kernel::measure(&surface_body(&s).unwrap()).unwrap();
         let expected = 1080.0 - 2.0 * PI;
         assert!((m.area - expected).abs() < 0.05, "{} vs {expected}", m.area);
     }
@@ -1857,7 +1857,7 @@ mod tests {
         let plate = block(40.0, 30.0, 2.0);
         let boss =
             extrude(&Plane::XY, &[Region2 { outer: Loop2::circle(Vec2::new(20.0, 15.0), 5.0), holes: vec![] }], 2.0, 8.0).unwrap().pop().unwrap();
-        let part = solidcraft_kernel::boolean(&plate, &boss, BoolOp::Union).unwrap().unwrap();
+        let part = orbe_kernel::boolean(&plate, &boss, BoolOp::Union).unwrap().unwrap();
         let a = analyze(&part, &opts(5.0)).unwrap();
         let flat: Vec<&Pair> = a.pairs.iter().filter(|p| !p.is_round()).collect();
         assert_eq!(flat.len(), 1, "{:?}", a.pairs);
@@ -1883,7 +1883,7 @@ mod tests {
         assert_eq!(s.len(), 1);
         assert!(s[0].curved);
         let body = surface_body(&s).unwrap();
-        let m = solidcraft_kernel::measure(&body).unwrap();
+        let m = orbe_kernel::measure(&body).unwrap();
         let expected = PI * 400.0;
         assert!((m.area - expected).abs() < 0.05, "{} vs {expected}", m.area);
         // The round side, 2 tall, is the disc's rim: nothing is missing.
@@ -1916,7 +1916,7 @@ mod tests {
         let s = sheets(&tube, &confident(&a)).unwrap();
         assert_eq!(s.len(), 1);
         let body = surface_body(&s).unwrap();
-        let m = solidcraft_kernel::measure(&body).unwrap();
+        let m = orbe_kernel::measure(&body).unwrap();
         assert!((m.area - expected).abs() < expected * 2e-3, "{} vs {expected}", m.area);
         assert!(body.is_surface());
         // The two end rings lie between radii 8 and 10: rims.
@@ -1944,7 +1944,7 @@ mod tests {
         assert!((round[0].overlap_area - expected).abs() < expected * 1e-3, "{} vs {expected}", round[0].overlap_area);
         let s = sheets(&bend, &confident(&a)).unwrap();
         let body = surface_body(&s).unwrap();
-        let m = solidcraft_kernel::measure(&body).unwrap();
+        let m = orbe_kernel::measure(&body).unwrap();
         assert!((m.area - expected).abs() < expected * 2e-3, "{} vs {expected}", m.area);
         assert!(!report(&a, &s).iter().any(|n| n.contains("curved")), "{:?}", report(&a, &s));
     }
@@ -1980,7 +1980,7 @@ mod tests {
         assert!(a.pairs.iter().all(|p| p.confidence == Confidence::High), "{:?}", a.pairs);
         let s = sheets(&part, &confident(&a)).unwrap();
         let body = surface_body(&s).unwrap();
-        let m = solidcraft_kernel::measure(&body).unwrap();
+        let m = orbe_kernel::measure(&body).unwrap();
         let expected = 1100.0 + 40.0 * PI;
         assert!((m.area - expected).abs() < expected * 1e-4, "{} vs {expected}", m.area);
         // Three sheets of four edges sewn along the two tangent lines: 10 edges, 8 open.
@@ -2010,7 +2010,7 @@ mod tests {
         assert!(a.pairs.iter().filter(|p| p.confidence == Confidence::Review).all(|p| p.notes.iter().any(|n| n.starts_with("chunky"))));
         let s = sheets(&plate, &chosen).unwrap();
         let body = surface_body(&s).unwrap();
-        let m = solidcraft_kernel::measure(&body).unwrap();
+        let m = orbe_kernel::measure(&body).unwrap();
         assert!((m.area - 720.0).abs() < 1e-6, "{m:?}");
         let notes = report(&a, &s);
         assert!(notes.iter().any(|n| n.contains("need a decision")), "{notes:?}");
@@ -2066,7 +2066,7 @@ mod tests {
         let total: f64 = s.iter().map(|x| area(&x.corners)).sum();
         assert!((total - 13600.0).abs() < 1e-6, "{total}");
         let body = surface_body(&s).unwrap();
-        let m = solidcraft_kernel::measure(&body).unwrap();
+        let m = orbe_kernel::measure(&body).unwrap();
         assert!((m.area - 13600.0).abs() < 1e-6, "{m:?}");
         assert_eq!(m.faces, 5);
     }
@@ -2163,8 +2163,8 @@ mod tests {
     fn a_solid_read_back_from_step_gives_the_same_pairs_and_area() {
         // The L bracket's joined sheets are 1360 mm² and the I beam's 13600 mm² (tests above).
         for (solid, expected) in [(l_bracket(), 1360.0), (i_beam(), 13600.0)] {
-            let step = solidcraft_kernel::step_export(&[&solid], "SolidCraft").unwrap();
-            let read = solidcraft_kernel::step_import(&step).unwrap();
+            let step = orbe_kernel::step_export(&[&solid], "OrbeCad").unwrap();
+            let read = orbe_kernel::step_import(&step).unwrap();
             let back = &read.bodies[0].body;
             assert!(!back.is_mesh());
             let (a, b) = (analyze(&solid, &opts(5.0)).unwrap(), analyze(back, &opts(5.0)).unwrap());
@@ -2175,7 +2175,7 @@ mod tests {
             }
             let c = completeness(&b, &confident(&b));
             assert!(c.reported.is_empty(), "{c:?}");
-            let m = solidcraft_kernel::measure(&surface_body(&sheets(back, &confident(&b)).unwrap()).unwrap()).unwrap();
+            let m = orbe_kernel::measure(&surface_body(&sheets(back, &confident(&b)).unwrap()).unwrap()).unwrap();
             assert!((m.area - expected).abs() < 1e-6, "{} against {expected}", m.area);
         }
     }
@@ -2186,7 +2186,7 @@ mod tests {
         // rounded to radius 4 (its 8 circles of radius 4) and 100 holes of radius 3 (its 200
         // circles of radius 3); the importer's test reads its volume as 71588.321 = 10 x this area.
         // The sheet: 10000 - 4 (16 - 4 pi) - 100 (9 pi) = 9936 - 884 pi mm², with 100 holes.
-        let read = solidcraft_kernel::step_import(include_str!("../../../tests/step-conformance/plate_100_holes.step")).unwrap();
+        let read = orbe_kernel::step_import(include_str!("../../../tests/step-conformance/plate_100_holes.step")).unwrap();
         let plate = &read.bodies[0].body;
         assert!(!plate.is_mesh());
         assert_eq!(plate.face_count(), 110);
@@ -2200,7 +2200,7 @@ mod tests {
         let s = sheets(plate, &confident(&a)).unwrap();
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].holes.len(), 100);
-        let m = solidcraft_kernel::measure(&surface_body(&s).unwrap()).unwrap();
+        let m = orbe_kernel::measure(&surface_body(&s).unwrap()).unwrap();
         let expected = 9936.0 - 884.0 * PI;
         assert!((m.area - expected).abs() < expected * 1e-5, "{} against {expected}", m.area);
         assert_eq!(m.faces, 1);
@@ -2214,7 +2214,7 @@ mod tests {
     }
 
     fn union(a: &Body, b: &Body) -> Body {
-        solidcraft_kernel::boolean(a, b, BoolOp::Union).unwrap().unwrap()
+        orbe_kernel::boolean(a, b, BoolOp::Union).unwrap().unwrap()
     }
 
     #[test]
@@ -2333,7 +2333,7 @@ mod tests {
         // Along y (the front plane's sketch y is -z), clear of the faces' seam at +x.
         let drill =
             extrude(&Plane::XZ, &[Region2 { outer: Loop2::circle(Vec2::new(0.0, -25.0), 1.0), holes: vec![] }], -15.0, 30.0).unwrap().pop().unwrap();
-        let part = solidcraft_kernel::boolean(&tube, &drill, BoolOp::Cut).unwrap().unwrap();
+        let part = orbe_kernel::boolean(&tube, &drill, BoolOp::Cut).unwrap().unwrap();
         let a = analyze(&part, &opts(5.0)).unwrap();
         let round: Vec<Pair> = a.pairs.iter().filter(|p| p.is_round()).cloned().collect();
         assert!(!round.is_empty() && round.iter().all(|p| p.confidence == Confidence::High), "{:?}", a.pairs);
@@ -2351,7 +2351,7 @@ mod tests {
         let pocket = |z: f64| {
             extrude(&Plane::XY, &[Region2 { outer: Loop2::circle(Vec2::new(20.0, 15.0), 5.0), holes: vec![] }], z, z + 0.5).unwrap().pop().unwrap()
         };
-        let cut = |b: &Body, t: &Body| solidcraft_kernel::boolean(b, t, BoolOp::Cut).unwrap().unwrap();
+        let cut = |b: &Body, t: &Body| orbe_kernel::boolean(b, t, BoolOp::Cut).unwrap().unwrap();
         let part = cut(&cut(&plate, &pocket(1.5)), &pocket(0.0));
         let a = analyze(&part, &opts(5.0)).unwrap();
         let main = a.pairs.iter().find(|p| (p.thickness - 2.0).abs() < 1e-9).unwrap_or_else(|| panic!("{:?}", a.pairs));
@@ -2483,7 +2483,7 @@ mod tests {
         assert_eq!(alone.leftovers.len(), 1, "{alone:?}");
         // A mesh body has no exact faces.
         let tri = [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 0.0, 1.0)];
-        let mesh = solidcraft_kernel::mesh_body(&tri, &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]).unwrap();
+        let mesh = orbe_kernel::mesh_body(&tri, &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]).unwrap();
         assert!(analyze(&mesh, &opts(5.0)).is_err());
         assert!(sheets(&mesh, &[]).is_err());
         // Stored points on nothing.
@@ -2507,7 +2507,7 @@ mod tests {
         let disc = |r: f64, z0: f64, z1: f64| {
             extrude(&Plane::XY, &[Region2 { outer: Loop2::circle(Vec2::new(20.0, 15.0), r), holes: vec![] }], z0, z1).unwrap().pop().unwrap()
         };
-        let cut = |b: &Body, t: &Body| solidcraft_kernel::boolean(b, t, BoolOp::Cut).unwrap().unwrap();
+        let cut = |b: &Body, t: &Body| orbe_kernel::boolean(b, t, BoolOp::Cut).unwrap().unwrap();
         // The cutters run past the faces they open.
         let part = cut(&cut(&cut(&plate, &disc(5.0, 3.0, 5.0)), &disc(5.0, -1.0, 1.0)), &disc(1.0, -1.0, 5.0));
         let a = analyze(&part, &opts(5.0)).unwrap();
@@ -2539,7 +2539,7 @@ mod tests {
         // openings do not. The outer face's offset would carry a hole the wall has not.
         let pocket =
             extrude(&Plane::XZ, &[Region2 { outer: Loop2::circle(Vec2::new(0.0, -25.0), 1.0), holes: vec![] }], 9.5, 14.5).unwrap().pop().unwrap();
-        let part = solidcraft_kernel::boolean(&tube(8.0, 10.0, 0.0, 50.0), &pocket, BoolOp::Cut).unwrap().unwrap();
+        let part = orbe_kernel::boolean(&tube(8.0, 10.0, 0.0, 50.0), &pocket, BoolOp::Cut).unwrap().unwrap();
         let a = analyze(&part, &opts(5.0)).unwrap();
         let round: Vec<&Pair> = a.pairs.iter().filter(|p| p.is_round()).collect();
         assert_eq!(round.len(), 1, "{:?}", a.pairs);
@@ -2592,7 +2592,7 @@ mod tests {
         let round: Vec<&Pair> = a.pairs.iter().filter(|p| p.is_round()).collect();
         assert!(round.len() == 1 && round[0].confidence == Confidence::High && (round[0].thickness - 6.0).abs() < 1e-9, "{:?}", a.pairs);
         let s = sheets(&solid, &confident(&a)).unwrap();
-        let m = solidcraft_kernel::measure(&surface_body(&s).unwrap()).unwrap();
+        let m = orbe_kernel::measure(&surface_body(&s).unwrap()).unwrap();
         // 2 pi 11 x 50 = 1100 pi.
         assert!((m.area - 1100.0 * PI).abs() < 1100.0 * PI * 1e-3, "{m:?}");
     }

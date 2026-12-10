@@ -1,9 +1,9 @@
 //! Analytic curve shapes for geometry operations (profiles, trim, extend, fillet…).
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::f64::consts::TAU;
 
-use solidcore_record::{Seg2, Vec2};
+use orbecore_record::{Seg2, Vec2};
 
 use crate::model::{ConstraintKind, CurveKind, Sketch};
 

@@ -37,7 +37,7 @@ pub(crate) struct WindowState {
     pub scale_factor: f64,
 
     pub modifiers_state: ModifiersState,
-    // SolidCraft: modifiers already held (`GetAsyncKeyState`) when focus was gained, until the
+    // OrbeCad: modifiers already held (`GetAsyncKeyState`) when focus was gained, until the
     // thread's synchronous `GetKeyState` catches up or the key is released (#20352).
     pub inherited_modifiers: ModifiersState,
     pub fullscreen: Option<Fullscreen>,
@@ -58,15 +58,15 @@ pub(crate) struct WindowState {
 
     pub dragging: bool,
 
-    /// SolidCraft: the latest position of a pure move in the modal move/size loop, sent as
+    /// OrbeCad: the latest position of a pure move in the modal move/size loop, sent as
     /// `Moved` at `WM_EXITSIZEMOVE`.
     pub pending_moved: Option<PhysicalPosition<i32>>,
 
-    /// SolidCraft: the window changed size during the current modal move/size loop (a resize,
+    /// OrbeCad: the window changed size during the current modal move/size loop (a resize,
     /// a snap, a DPI change). Until it does, the loop is a pure move and paints are deferred.
     pub size_changed_in_loop: bool,
 
-    /// SolidCraft: a paint was deferred during a pure move; one is requested at
+    /// OrbeCad: a paint was deferred during a pure move; one is requested at
     /// `WM_EXITSIZEMOVE` so the app catches up with whatever it asked to draw meanwhile.
     pub paint_deferred_in_loop: bool,
 
@@ -454,7 +454,7 @@ impl WindowFlags {
 
             // Frameless style implemented by manually overriding the non-client area in
             // `WM_NCCALCSIZE`.
-            // SolidCraft: with the undecorated shadow a resizable window keeps the frame but
+            // OrbeCad: with the undecorated shadow a resizable window keeps the frame but
             // not its top, as `WM_NCCALCSIZE` gives it.
             let side_frame = !self.contains(WindowFlags::MARKER_DECORATIONS)
                 && self.contains(WindowFlags::MARKER_UNDECORATED_SHADOW)

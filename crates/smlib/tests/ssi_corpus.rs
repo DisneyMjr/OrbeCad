@@ -8,11 +8,11 @@
 //! SSI_PARITY_RAW=<corpus>/results/raw/gsi_1e-6 \
 //! SSI_PARITY_SCORES=<corpus>/results/score_gsi_1e-6.json \
 //! SSI_PARITY_TOL=1e-6 SSI_SM_MESSAGES=<smlib>/source/SMLib/inc/SmMessages.h \
-//!   cargo test -p solidcraft-smlib --test ssi_corpus -- --ignored --nocapture
+//!   cargo test -p orbe-smlib --test ssi_corpus -- --ignored --nocapture
 //! ```
 //!
-//! [`solidcore_global_intersect_at_1e_6`] runs every case through solidcore's
-//! GlobalSurfaceIntersect (via `solidcraft_smlib::ssi`, as the corpus runner calls it) and checks
+//! [`orbecore_global_intersect_at_1e_6`] runs every case through orbecore's
+//! GlobalSurfaceIntersect (via `orbe_smlib::ssi`, as the corpus runner calls it) and checks
 //! that every case SMLib passed passes.
 
 mod ssi_score;
@@ -484,8 +484,8 @@ const GSI_1E6_PASS: &[&str] = &[
 /// The corpus runner's samples per curve.
 const RUNNER_SAMPLES: usize = 4001;
 
-fn surface(s: &Value) -> Result<solidcraft_smlib::ssi::Surface, String> {
-    use solidcraft_smlib::ssi::Surface;
+fn surface(s: &Value) -> Result<orbe_smlib::ssi::Surface, String> {
+    use orbe_smlib::ssi::Surface;
     let f = |k: &str| s.get(k).map(ssi_score::geom::num).ok_or(format!("{k}: missing"));
     let v3 = |k: &str| -> Result<[f64; 3], String> {
         let a = s.get(k).and_then(Value::as_array).filter(|a| a.len() == 3).ok_or(format!("{k}: not 3 numbers"))?;
@@ -533,17 +533,17 @@ fn surface(s: &Value) -> Result<solidcraft_smlib::ssi::Surface, String> {
 /// evaluated dropped, empty UV arrays for a UV curve the method did not return, the runner's type
 /// names, and no isolated points (the runner only reports those in face mode).
 fn runner_output(
-    r: solidcraft_smlib::Result<solidcraft_smlib::ssi::SsiResult>,
-    a: &solidcraft_smlib::ssi::Surface,
-    b: &solidcraft_smlib::ssi::Surface,
+    r: orbe_smlib::Result<orbe_smlib::ssi::SsiResult>,
+    a: &orbe_smlib::ssi::Surface,
+    b: &orbe_smlib::ssi::Surface,
     ms: f64,
 ) -> Outcome {
-    use solidcore_record::brep::Curve2;
-    use solidcraft_geom::brep::eval::CurveEval;
-    use solidcraft_smlib::ssi::{CurveType, Surface};
+    use orbecore_record::brep::Curve2;
+    use orbe_geom::brep::eval::CurveEval;
+    use orbe_smlib::ssi::{CurveType, Surface};
     let r = match r {
         Ok(r) => r,
-        Err(solidcraft_smlib::Error::Status(s)) => {
+        Err(orbe_smlib::Error::Status(s)) => {
             return Outcome::Ran(EngineResult { status: i64::from(s), status_name: None, time_ms: ms, curves: Vec::new(), points: Vec::new() });
         }
         Err(e) => return Outcome::Crashed(e.to_string()),
@@ -552,7 +552,7 @@ fn runner_output(
     let on = |c: &Option<Curve2>, s: &Surface| -> (Vec<[f64; 2]>, Vec<V3>) {
         let Some(c) = c else { return (Vec::new(), Vec::new()) };
         let Some(ivl) = c.interval() else { return (Vec::new(), Vec::new()) };
-        params(ivl).filter_map(|t| solidcore_ops::pcurve::eval(c, t)).filter_map(|q| s.evaluate(q[0], q[1]).ok().map(|p| (q, p))).unzip()
+        params(ivl).filter_map(|t| orbecore_ops::pcurve::eval(c, t)).filter_map(|q| s.evaluate(q[0], q[1]).ok().map(|p| (q, p))).unzip()
     };
     let mut curves = Vec::new();
     for c in r.curves {
@@ -580,7 +580,7 @@ fn runner_output(
 /// Every case through GlobalSurfaceIntersect at approximation tolerance 1e-6, scored as score.py
 /// scores the corpus runner's `gsi 1e-6` run. Prints each case that does not pass.
 fn global_intersect_scores() -> Vec<Score> {
-    use solidcraft_smlib::ssi::{Method, intersect};
+    use orbe_smlib::ssi::{Method, intersect};
     let t0 = std::time::Instant::now();
     let cases = all_cases();
     // The kernel serialises its calls, so the cases run one after another; only the scoring is parallel.
@@ -617,13 +617,13 @@ fn global_intersect_scores() -> Vec<Score> {
     scores
 }
 
-/// solidcore passes exactly the cases [`GSI_1E6_PASS`] lists: a case that starts passing is
+/// orbecore passes exactly the cases [`GSI_1E6_PASS`] lists: a case that starts passing is
 /// added there, one that stops is a regression. The self-crossing curves (Viviani's figure eight,
-/// the crossing loops) are split at their crossings since solidcore's
+/// the crossing loops) are split at their crossings since orbecore's
 /// singular-point split (WR-77; once the opt-in `ssi_split_curves_at_singular_points`,
-/// tangency-labs/solidcore#2110).
+/// tangency-labs/orbecore#2110).
 #[test]
-fn solidcore_global_intersect_at_1e_6() {
+fn orbecore_global_intersect_at_1e_6() {
     let scores = global_intersect_scores();
     let passed: std::collections::BTreeSet<&str> = scores.iter().filter(|s| s.verdict == Verdict::Pass).map(|s| s.id.as_str()).collect();
     let listed: std::collections::BTreeSet<&str> = GSI_1E6_PASS.iter().copied().collect();

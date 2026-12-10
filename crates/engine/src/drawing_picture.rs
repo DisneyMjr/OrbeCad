@@ -10,7 +10,7 @@
 //!
 //! A view's group holds its pictures under its lines ([`picture_items`]), and [`ViewPictures`] has
 //! their pixels for a writer: of the parts the view shows, placed by the
-//! [`solidcraft_geom::drawing_view::ViewFrame`] that placed the lines. Nothing is kept between exports:
+//! [`orbe_geom::drawing_view::ViewFrame`] that placed the lines. Nothing is kept between exports:
 //! each renders again. The sheet page's pictures are drawn a band at a time by the sheet scene's
 //! provider ([`crate::drawing_scene::step`]) and kept with their view's lines. The files and the page
 //! find a view's pictures by one rule ([`view_pictures`]) and draw each the one way ([`PictureRows`]).
@@ -18,18 +18,18 @@
 use std::cell::{Cell, OnceCell};
 use std::collections::BTreeMap;
 
-use solidcore_record::Vec2;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::view::ResolvedView;
-use solidcraft_doc::ids;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::drawing_view::ViewFrame;
-use solidcraft_geom::paper::{Item, Picture, Pictures};
-use solidcraft_geom::pixel_grid::{GridWindow, PixelGrid};
-use solidcraft_render::job::{
+use orbecore_record::Vec2;
+use orbe_doc::drawing::Drawing;
+use orbe_doc::drawing::view::ResolvedView;
+use orbe_doc::ids;
+use orbe_geom::Aabb2;
+use orbe_geom::drawing_view::ViewFrame;
+use orbe_geom::paper::{Item, Picture, Pictures};
+use orbe_geom::pixel_grid::{GridWindow, PixelGrid};
+use orbe_render::job::{
     BodyRole, CancelToken, MAX_PICTURE_PIXEL_TESTS, OrthoFrame, Phase, PicturePoll, PictureRequest, PictureTask, PixelWindow, Projection, Supersample,
 };
-use solidcraft_render::{ProductScene, VisualStyle};
+use orbe_render::{ProductScene, VisualStyle};
 
 use crate::drawing_view::{ShownSet, Styles, Unmeasured};
 use crate::params::bad;

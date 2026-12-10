@@ -1,12 +1,12 @@
 //! Mesh bodies: triangles without a B-rep (imported 3MF/STL). They render, measure, move and
 //! export; B-rep features refuse them.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::{HashMap, hash_map::Entry};
 use std::hash::{Hash, Hasher};
 
-use solidcore_record::Vec3;
-use solidcraft_geom::Mesh;
+use orbecore_record::Vec3;
+use orbe_geom::Mesh;
 
 use crate::body::Body;
 use crate::{KernelError, Result};
@@ -53,7 +53,7 @@ impl TriMesh {
     }
 
     /// Measured properties of a mesh body.
-    pub(crate) fn measure(&self) -> (solidcraft_geom::MeshMeasure, solidcraft_geom::Aabb3) {
+    pub(crate) fn measure(&self) -> (orbe_geom::MeshMeasure, orbe_geom::Aabb3) {
         let m = self.to_mesh();
         (m.measure(), m.bounds())
     }
@@ -111,20 +111,20 @@ pub fn mesh_body(positions: &[Vec3], triangles: &[[u32; 3]]) -> Result<Body> {
     mesh_body_with_normals(positions, triangles, &[])
 }
 
-/// Create a reduced copy using SolidCore's checked connectivity, without import-time welding or
+/// Create a reduced copy using OrbeCore's checked connectivity, without import-time welding or
 /// winding repair. Returns the mesh and its achieved triangle count; it may exceed the target.
 pub fn reduce_mesh(body: &Body, target: usize) -> Result<(Body, usize)> {
     let (positions, triangles) = body.triangle_mesh().ok_or_else(|| KernelError::Invalid("select a mesh body".into()))?;
     let points: Vec<[f64; 3]> = positions.iter().map(|p| [p.x, p.y, p.z]).collect();
     let normals: Vec<[f64; 3]> = body.triangle_corner_normals().unwrap_or_default().iter().flatten().map(|n| [n.x, n.y, n.z]).collect();
-    let run = || solidcore_ops::reduce_mesh(&points, triangles.as_flattened(), (!normals.is_empty()).then_some(normals.as_slice()), target);
-    let reduction = match solidcraft_smlib::stop::token() {
-        Some(token) => solidcore_ops::cancel::within(&token, run),
+    let run = || orbecore_ops::reduce_mesh(&points, triangles.as_flattened(), (!normals.is_empty()).then_some(normals.as_slice()), target);
+    let reduction = match orbe_smlib::stop::token() {
+        Some(token) => orbecore_ops::cancel::within(&token, run),
         None => run(),
     }
     .map_err(|e| match e {
-        e @ solidcore_ops::Error::Refused { .. } => KernelError::Invalid(format!("mesh reduction failed: {e}")),
-        solidcore_ops::Error::Internal(m) => KernelError::Internal(format!("mesh reduction: {m}")),
+        e @ orbecore_ops::Error::Refused { .. } => KernelError::Invalid(format!("mesh reduction failed: {e}")),
+        orbecore_ops::Error::Internal(m) => KernelError::Internal(format!("mesh reduction: {m}")),
         e => KernelError::Failed(format!("mesh reduction failed: {e}")),
     })?;
     let mesh = TriMesh {
@@ -148,7 +148,7 @@ fn build_mesh(
     triangles: &[[u32; 3]],
     normals: impl ExactSizeIterator<Item = [Vec3; 3]> + Clone,
 ) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "mesh_body");
+    let _span = orbe_profile::span("kernel", "mesh_body");
     weld_mesh(positions, triangles, normals).map(finish_mesh)
 }
 
@@ -326,7 +326,7 @@ impl Body {
     /// Make a flat imported body and the same source with shared vertex indices. The source
     /// retains its facet order and winding, so it can be rebuilt or shaded the usual way.
     pub fn from_packed_flat_mesh_indexed(positions: std::sync::Arc<[f64]>, triangles: std::sync::Arc<[u32]>) -> Result<(Self, Vec<f64>, Vec<u32>)> {
-        let _span = solidcraft_profile::span("kernel", "mesh_body");
+        let _span = orbe_profile::span("kernel", "mesh_body");
         let mesh = weld_mesh(positions.as_chunks::<3>().0.iter().copied().map(Vec3::from), triangles.as_chunks::<3>().0, std::iter::empty())?;
         drop(positions);
         drop(triangles);
@@ -408,9 +408,9 @@ mod reduction_tests {
         let stop = crate::Stop::new();
         stop.stop();
         let typed = stop.within(|| {
-            let token = solidcraft_smlib::stop::token().unwrap();
-            solidcore_ops::cancel::within(&token, || {
-                solidcore_ops::reduce_mesh(
+            let token = orbe_smlib::stop::token().unwrap();
+            orbecore_ops::cancel::within(&token, || {
+                orbecore_ops::reduce_mesh(
                     &[[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 2.0, 0.0], [0.0, 2.0, 0.0], [1.0, 1.0, 0.0]],
                     &[0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4],
                     None,
@@ -418,7 +418,7 @@ mod reduction_tests {
                 )
             })
         });
-        assert!(matches!(typed, Err(solidcore_ops::Error::Cancelled)));
+        assert!(matches!(typed, Err(orbecore_ops::Error::Cancelled)));
         let error = stop.within(|| reduce_mesh(&body, 2)).unwrap_err();
         assert!(matches!(&error, KernelError::Failed(_)) && error.to_string().to_lowercase().contains("cancel"));
         assert!(reduce_mesh(&body, 2).is_ok_and(|(reduced, count)| count < 4 && !reduced.is_closed_mesh()));

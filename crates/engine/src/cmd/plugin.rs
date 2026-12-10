@@ -96,7 +96,7 @@ fn install(s: &mut Session, p: &Value) -> Result<Value> {
         e => crate::EngineError::Other(e.to_string()),
     };
     let dir = s.plugin_state.plugins_dir().ok_or_else(|| failed(InstallError::NoPluginsFolder))?;
-    let zip = solidcraft_io::vfs::read(&p.path, MAX_ZIP_BYTES).map_err(|e| crate::EngineError::Other(format!("could not read {}: {e}", p.path)))?;
+    let zip = orbe_io::vfs::read(&p.path, MAX_ZIP_BYTES).map_err(|e| crate::EngineError::Other(format!("could not read {}: {e}", p.path)))?;
     let plugin = unpack(&zip).map_err(failed)?;
     if p.approval.as_ref().is_some_and(|approval| approval != &plugin.approval) {
         return Err(craft_plugin::HostError::InvalidInput {
@@ -129,7 +129,7 @@ fn install(s: &mut Session, p: &Value) -> Result<Value> {
     let installed = !p.dry_run;
     if installed {
         // The plugins folder is the app's own, but a scoped caller must have been given it.
-        solidcraft_io::vfs::check_new(&folder.to_string_lossy()).map_err(|e| crate::EngineError::Other(e.to_string()))?;
+        orbe_io::vfs::check_new(&folder.to_string_lossy()).map_err(|e| crate::EngineError::Other(e.to_string()))?;
         #[cfg(not(target_arch = "wasm32"))]
         {
             // Only the write holds the lock: the archive was read and checked above without it.
@@ -251,7 +251,7 @@ fn mesh(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let state = s.model.state();
     let body = state.body(&p.body).ok_or_else(|| bad("model.mesh", "unknown body"))?;
-    let mesh = body.body.mesh(&solidcraft_kernel::MeshTolerance::chord(p.tolerance))?;
+    let mesh = body.body.mesh(&orbe_kernel::MeshTolerance::chord(p.tolerance))?;
     // (sharing never changes the triangle count, so a body over that limit is refused before any
     // array of its corners is built)
     if mesh.triangles.len() > MESH_MAX_TRIANGLES {

@@ -6,7 +6,7 @@ use crate::{
     ui_kit::{IconSegment, choice_row, expr_row, row, segmented_icons},
 };
 use serde_json::{Map, Value, json};
-use solidcraft_engine::{
+use orbe_engine::{
     Sel,
     doc::{FeatureKind, expr::Kind as ValueKind, gusset::Placement},
 };
@@ -107,11 +107,11 @@ pub fn for_feature(
     app: &SolveApp,
     kind: &FeatureKind,
     component: u64,
-    frame: &solidcraft_engine::doc::Mat,
+    frame: &orbe_engine::doc::Mat,
 ) -> Option<(Kind, Vec<SelInput>, Map<String, Value>)> {
     let FeatureKind::FrameGusset { supports, leg1, leg2, thickness, relief, clip, offset, placement } = kind else { return None };
     let (_, mut inputs) = start(app, "frame.gusset")?;
-    let length = |e: &solidcraft_engine::doc::Expr| shown_expr(e, ValueKind::Length);
+    let length = |e: &orbe_engine::doc::Expr| shown_expr(e, ValueKind::Length);
     let g = Gusset {
         leg1: length(leg1),
         leg2: length(leg2),
@@ -131,15 +131,15 @@ pub fn for_feature(
     // the foot of the plane from the origin, which can lie off the face.)
     let state = app.session.model.state();
     for (support, input) in supports.iter().zip(&mut inputs) {
-        if let solidcraft_engine::doc::PlaneRef::Face { at, .. } = &support.plane
-            && let Some(anchor) = solidcraft_engine::doc::face_anchor::plane_face_anchor(&support.plane)
+        if let orbe_engine::doc::PlaneRef::Face { at, .. } = &support.plane
+            && let Some(anchor) = orbe_engine::doc::face_anchor::plane_face_anchor(&support.plane)
             && let Some(body) = state.body(&anchor.target.body)
             && let Ok(plane) = app.session.doc.resolve_face_anchor(anchor, component, &state)
             && let Some(index) = app.session.doc.configuration_face_indices(body, &anchor.target).ok().and_then(|is| is.first().copied())
         {
-            let on_face = solidcraft_kernel::gusset_support_pick(&plane, *at);
+            let on_face = orbe_kernel::gusset_support_pick(&plane, *at);
             let name = app.session.doc.world_body_name(&state, &body.name, anchor.component, &anchor.path);
-            input.items = vec![Sel::Face { body: name, index, point: solidcraft_engine::doc::apply_point(frame, on_face) }];
+            input.items = vec![Sel::Face { body: name, index, point: orbe_engine::doc::apply_point(frame, on_face) }];
         }
     }
     Some((Kind::Gusset(g), inputs, Map::new()))

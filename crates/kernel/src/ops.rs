@@ -2,15 +2,15 @@
 //! from each other join without any intersection work, their records side by side.
 
 use crate::placement::Rigid;
-use solidcore_record::Vec3;
-use solidcore_record::brep::part;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbecore_record::brep::part;
+use orbe_geom::prelude::*;
 
 use crate::body::Body;
 use crate::history::{BodyHistory, History};
 use crate::{KernelError, Result, guard};
 
-pub use solidcraft_kernel_api::BoolOp;
+pub use orbe_kernel_api::BoolOp;
 
 /// Boolean of two bodies in SMLib. The result may be empty (`Ok(None)`) for a cut that removes
 /// everything or an intersection of disjoint bodies. A result SMLib's check refuses is an error.
@@ -102,12 +102,12 @@ pub fn union_apart(bodies: &[Body]) -> Result<Option<Body>> {
         // Every vertex lies in its body's exact box, so where two bodies' vertex boxes, grown alike,
         // meet, their exact boxes meet too: the answer is `None` without measuring any exact box,
         // which on a rounded spline body can take tens of seconds.
-        let vertex_boxes: Vec<solidcraft_geom::Aabb3> = bodies.iter().filter_map(vertex_box).collect();
+        let vertex_boxes: Vec<orbe_geom::Aabb3> = bodies.iter().filter_map(vertex_box).collect();
         if any_two_meet(&vertex_boxes) {
             return Ok(None);
         }
         let cold = bodies.iter().filter(|b| !b.has_cached_bounds()).count();
-        let boxes: Vec<solidcraft_geom::Aabb3> = if cold > 1 {
+        let boxes: Vec<orbe_geom::Aabb3> = if cold > 1 {
             crate::par::map_on_threads(bodies, 16, |b| b.exact_bounds().map(|bb| bb.inflated(2.0 * b.record().tolerance)))
                 .into_iter()
                 .map(|r| r.unwrap_or_else(|| Err(KernelError::Internal("parallel bounds worker failed".into()))))
@@ -125,13 +125,13 @@ pub fn union_apart(bodies: &[Body]) -> Result<Option<Body>> {
 /// The box of a B-rep body's vertices, grown by twice its record's tolerance (as its exact box is
 /// in [`apart`] and [`union_apart`]); `None` for a body without vertices. It lies inside the grown
 /// exact box, so where two of them meet, the exact boxes meet too.
-fn vertex_box(x: &Body) -> Option<solidcraft_geom::Aabb3> {
-    let b: solidcraft_geom::Aabb3 = x.record().vertices.iter().map(|v| crate::body::v3(v.point)).collect();
+fn vertex_box(x: &Body) -> Option<orbe_geom::Aabb3> {
+    let b: orbe_geom::Aabb3 = x.record().vertices.iter().map(|v| crate::body::v3(v.point)).collect();
     (!b.is_empty()).then(|| b.inflated(2.0 * x.record().tolerance))
 }
 
 /// Whether any two of `boxes` meet, swept along x: only boxes whose x ranges overlap are compared.
-fn any_two_meet(boxes: &[solidcraft_geom::Aabb3]) -> bool {
+fn any_two_meet(boxes: &[orbe_geom::Aabb3]) -> bool {
     let mut order: Vec<usize> = (0..boxes.len()).collect();
     order.sort_by(|&i, &j| boxes.get(i).map(|b| b.min.x).unwrap_or(0.0).total_cmp(&boxes.get(j).map(|b| b.min.x).unwrap_or(0.0)));
     for (k, &i) in order.iter().enumerate() {
@@ -174,7 +174,7 @@ pub(crate) fn join_pieces(pieces: Vec<Body>) -> Result<Option<Body>> {
 
 /// The records of `bodies` side by side, as one body, and where its items come from.
 fn joined(bodies: &[Body]) -> Result<(Body, part::Part)> {
-    let records: Vec<&solidcore_record::brep::Brep> = bodies.iter().map(Body::record).collect();
+    let records: Vec<&orbecore_record::brep::Brep> = bodies.iter().map(Body::record).collect();
     let part = part::compound(&records).map_err(|e| KernelError::Failed(format!("pieces: {e}")))?;
     // Each face's source, numbered as `compound` numbers the inputs: one after another.
     let sources: Vec<Option<crate::FaceSource>> =
@@ -194,7 +194,7 @@ fn joined(bodies: &[Body]) -> Result<(Body, part::Part)> {
 /// planes, a circle becomes an ellipse); any other matrix or body goes through SMLib's transform.
 /// Either way the result's faces and edges are the body's, in its history.
 pub fn transform_matrix(body: &Body, m: [[f64; 4]; 4]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "transform_matrix");
+    let _span = orbe_profile::span("kernel", "transform_matrix");
     if m.iter().flatten().any(|x| !x.is_finite()) {
         return Err(KernelError::Invalid("non-finite transform".into()));
     }
@@ -258,7 +258,7 @@ fn moved_from(history: Option<&History>, f: usize) -> Option<usize> {
 
 /// `body` moved by a matrix that is not a rigid motion, in SMLib, its history from SMLib's tags.
 fn transformed(body: &Body, m: &[[f64; 4]; 4]) -> Result<Body> {
-    let failed = |what: &str, e: solidcraft_smlib::Error| KernelError::smlib(format!("SMLib transform: {what}"), e);
+    let failed = |what: &str, e: orbe_smlib::Error| KernelError::smlib(format!("SMLib transform: {what}"), e);
     let (handle, order) = crate::native::smlib_body_ordered(body)?;
     let moved = handle.tagged(0).map_err(|e| failed("tag", e))?.transformed(m).map_err(|e| failed("operation", e))?;
     let (result, result_order) = crate::native::body_from_smlib_ordered(&moved)?;
@@ -300,8 +300,8 @@ pub fn transform(body: &Body, translate: Vec3, origin: Vec3, axis: Vec3, angle: 
 
 /// Split a body with a plane: the parts on the positive and the negative side of the plane
 /// (only the non-empty ones).
-pub fn split_by_plane(body: &Body, plane: &solidcore_record::Plane) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "split_by_plane");
+pub fn split_by_plane(body: &Body, plane: &orbecore_record::Plane) -> Result<Vec<Body>> {
+    let _span = orbe_profile::span("kernel", "split_by_plane");
     let mut out = Vec::new();
     for positive in [true, false] {
         out.extend(half_space(body, plane, positive)?.0);
@@ -313,25 +313,25 @@ pub fn split_by_plane(body: &Body, plane: &solidcore_record::Plane) -> Result<Ve
 /// cut with: the part is the body's intersection with [`half_box`] (the tool), whose history it
 /// carries, over the body and the box. The box's face in the plane, the part's cut face, is its
 /// start cap on the positive side and its end cap on the negative side.
-pub fn half_space(body: &Body, plane: &solidcore_record::Plane, positive: bool) -> Result<(Option<Body>, Body)> {
-    let _span = solidcraft_profile::span("kernel", "half_space");
+pub fn half_space(body: &Body, plane: &orbecore_record::Plane, positive: bool) -> Result<(Option<Body>, Body)> {
+    let _span = orbe_profile::span("kernel", "half_space");
     // The box's own construction roles describe no face of the design: the cut face has none.
     let tool = half_box(body, plane, positive)?.with_face_sources(None);
     Ok((boolean(body, &tool, BoolOp::Intersect)?, tool))
 }
 
 /// A box covering everything of `body` on one side of a plane, its start cap in the plane.
-pub(crate) fn half_box(body: &Body, plane: &solidcore_record::Plane, positive: bool) -> Result<Body> {
+pub(crate) fn half_box(body: &Body, plane: &orbecore_record::Plane, positive: bool) -> Result<Body> {
     body.require_brep("split")?;
     let bb = body.exact_bounds()?;
     let reach = (bb.diagonal() + plane.origin.dist(bb.center())) * 2.0 + body.size();
     let c = plane.to_local(bb.center());
-    let sq = solidcore_record::Region2 {
-        outer: solidcore_record::Loop2::polygon(&[
-            solidcore_record::Vec2::new(c.x - reach, c.y - reach),
-            solidcore_record::Vec2::new(c.x + reach, c.y - reach),
-            solidcore_record::Vec2::new(c.x + reach, c.y + reach),
-            solidcore_record::Vec2::new(c.x - reach, c.y + reach),
+    let sq = orbecore_record::Region2 {
+        outer: orbecore_record::Loop2::polygon(&[
+            orbecore_record::Vec2::new(c.x - reach, c.y - reach),
+            orbecore_record::Vec2::new(c.x + reach, c.y - reach),
+            orbecore_record::Vec2::new(c.x + reach, c.y + reach),
+            orbecore_record::Vec2::new(c.x - reach, c.y + reach),
         ]),
         holes: vec![],
     };

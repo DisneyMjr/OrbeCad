@@ -1,8 +1,8 @@
 use crate::context_menu::{self, Target};
 use crate::scenario::Harness;
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::MeshGeom;
+use orbe_engine::Sel;
+use orbe_engine::geom::MeshGeom;
 
 /// A completed unground command shows both lost-origin and conflicting-joint reports, even
 /// when the part stays where it was. The saved language applies outside a rendered frame too.
@@ -21,7 +21,7 @@ fn unground_joint_issues_reach_status_and_messages_in_the_saved_language() {
             "conflicts": [{"joint": 11, "name": "Brace joint", "why": "the other joints give a different placement"}]
         });
         assert_eq!(h.app.command_completed("occurrence.ground", Ok(reply.clone())).unwrap(), reply);
-        let locale = solidcraft_ui_text::Locale::for_language(language);
+        let locale = orbe_ui_text::Locale::for_language(language);
         let expected: Vec<String> = [("Foot joint", "the face no longer exists"), ("Brace joint", "the other joints give a different placement")]
             .iter()
             .map(|(joint, reason)| locale.format("joint.unground_issue", &[("occurrence", "Part:1"), ("joint", joint), ("reason", reason)]))
@@ -76,7 +76,7 @@ fn new_component_has_its_own_origin_folder() {
 #[test]
 fn hovering_a_parts_hidden_origin_rows_shows_them_where_the_part_is() {
     use crate::viewport::HoveredOrigin;
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut h = Harness::new();
     let created = h.app.run("component.create", json!({"name":"Part","grounded":false})).unwrap();
     let occurrence = created["occurrence"].as_u64().unwrap();
@@ -88,7 +88,7 @@ fn hovering_a_parts_hidden_origin_rows_shows_them_where_the_part_is() {
     assert!(crate::viewport::construction_points(&h.app).is_empty(), "the part's Origin is off");
     let at = Vec3::new(60., 40., 0.);
     for item in ["O", "X", "XY"] {
-        let key = solidcraft_engine::origins::key(&[occurrence], item);
+        let key = orbe_engine::origins::key(&[occurrence], item);
         let row = crate::scenario::handle_at(&format!("row:{key}")).expect("the origin row");
         h.call("ui.move", json!({"x": row.x, "y": row.y}));
         assert_eq!(h.app.viewport.hover_origin.as_deref(), Some(key.as_str()), "{item}: its row is hovered");
@@ -112,7 +112,7 @@ fn hovering_a_parts_hidden_origin_rows_shows_them_where_the_part_is() {
     assert_eq!(crate::viewport::hovered_hidden_origin(&h.app), None);
     // Preference off: an axis row under the pointer sets no hover, as before.
     h.app.preferences.browser_hover_shows_origin = false;
-    let key = solidcraft_engine::origins::key(&[occurrence], "X");
+    let key = orbe_engine::origins::key(&[occurrence], "X");
     let row = crate::scenario::handle_at(&format!("row:{key}")).expect("the X row");
     h.call("ui.move", json!({"x": row.x, "y": row.y}));
     assert_eq!(h.app.viewport.hover_origin, None);
@@ -124,8 +124,8 @@ fn hovering_a_parts_hidden_origin_rows_shows_them_where_the_part_is() {
 /// drawn with (#7313).
 #[test]
 fn component_origin_plane_can_start_a_sketch_after_the_component_moves() {
-    use solidcore_record::Vec3;
-    use solidcraft_engine::geom::prelude::*;
+    use orbecore_record::Vec3;
+    use orbe_engine::geom::prelude::*;
     let mut h = Harness::new();
     let created = h.app.run("component.create", json!({"name":"Part","grounded":false})).unwrap();
     let occurrence = created["occurrence"].as_u64().unwrap();
@@ -163,10 +163,10 @@ fn opening_a_sketch_keeps_a_disabled_component_origin_hidden() {
     let second = h.app.run("component.create", json!({"name":"Leaf B","grounded":false})).unwrap()["occurrence"].as_u64().unwrap();
     h.app.run("occurrence.move", json!({"occurrence":second,"translate":[40,0,0]})).unwrap();
     h.frames(2);
-    let shown_plane = solidcraft_engine::origins::key(&[first], "XY");
-    let hidden_plane = solidcraft_engine::origins::key(&[second], "XY");
+    let shown_plane = orbe_engine::origins::key(&[first], "XY");
+    let hidden_plane = orbe_engine::origins::key(&[second], "XY");
     // Leaf A's origin folder shown, Leaf B's left disabled.
-    h.app.run("browser.visibility", json!({"tree_folders":[solidcraft_engine::origins::folder(&[first])],"visible":true})).unwrap();
+    h.app.run("browser.visibility", json!({"tree_folders":[orbe_engine::origins::folder(&[first])],"visible":true})).unwrap();
     let shown_prefix = format!("o:{first}/origin/");
     let datum_quads = |app: &crate::SolveApp| -> Vec<String> {
         crate::viewport::construction_quads(app).into_iter().map(|(n, _, _)| n).filter(|n| n.contains("/origin/")).collect()
@@ -206,8 +206,8 @@ fn opening_a_sketch_keeps_a_disabled_component_origin_hidden() {
 /// its point stays pickable while the scene draws it as the design's dot.
 #[test]
 fn component_origin_datums_are_drawn_like_the_design_origin() {
-    use solidcore_record::Vec3;
-    use solidcraft_engine::geom::prelude::*;
+    use orbecore_record::Vec3;
+    use orbe_engine::geom::prelude::*;
     let mut h = Harness::new();
     let created = h.app.run("component.create", json!({"name":"Part","grounded":false})).unwrap();
     let occurrence = created["occurrence"].as_u64().unwrap();
@@ -242,15 +242,15 @@ fn component_origin_picks_label_the_placement() {
         (o.id, o.name.clone())
     };
     let label = |name: &str| crate::dialogs::component_origin_label(&h.app.session, names, name);
-    assert_eq!(label(&solidcraft_engine::origins::key(&[occurrence], "XY")).unwrap(), format!("{placement} · {}", names.label("XY")));
-    assert_eq!(label(&solidcraft_engine::origins::key(&[occurrence], "O")).unwrap(), format!("{placement} · O"));
+    assert_eq!(label(&orbe_engine::origins::key(&[occurrence], "XY")).unwrap(), format!("{placement} · {}", names.label("XY")));
+    assert_eq!(label(&orbe_engine::origins::key(&[occurrence], "O")).unwrap(), format!("{placement} · O"));
     // The design's own origin items are not datums: they keep their own labels.
     assert_eq!(label("XY"), None);
     assert_eq!(label("X"), None);
     // Anything else labels itself (`select_other::label` falls back to the name).
     assert_eq!(label("no/such/key"), None);
     assert_eq!(
-        crate::select_other::label(&h.app, &Sel::Axis { name: solidcraft_engine::origins::key(&[occurrence], "Y") }),
+        crate::select_other::label(&h.app, &Sel::Axis { name: orbe_engine::origins::key(&[occurrence], "Y") }),
         format!("{placement} · {}", names.label("Y"))
     );
 }
@@ -260,13 +260,13 @@ fn component_origin_picks_label_the_placement() {
 /// kept that side, so the plane read flipped next to the design's (#7313).
 #[test]
 fn component_origin_xz_square_spans_the_placements_own_z() {
-    use solidcore_record::Vec3;
-    use solidcraft_engine::geom::Vec3Geom;
+    use orbecore_record::Vec3;
+    use orbe_engine::geom::Vec3Geom;
     let mut h = Harness::new();
     let occurrence = h.app.run("component.create", json!({"name": "Part", "grounded": false})).unwrap()["occurrence"].as_u64().unwrap();
-    h.app.run("browser.visibility", json!({"tree_folders": [solidcraft_engine::origins::folder(&[occurrence])], "visible": true})).unwrap();
+    h.app.run("browser.visibility", json!({"tree_folders": [orbe_engine::origins::folder(&[occurrence])], "visible": true})).unwrap();
     h.frames(2);
-    let key = solidcraft_engine::origins::key(&[occurrence], "XZ");
+    let key = orbe_engine::origins::key(&[occurrence], "XZ");
     let (_, n, q) = crate::viewport::construction_quads(&h.app).into_iter().find(|(name, _, _)| *name == key).expect("the shown XZ plane draws");
     // The placement sits at the world origin unrotated, so its own +Z is the world's.
     assert!(q.iter().all(|c| c.z > -1e-9), "the square must span +Z like the design's, got {q:?}");
@@ -393,7 +393,7 @@ fn browser_reuses_unchanged_rows_and_refreshes_live_state_and_replaced_documents
     assert_eq!(row(&h), before, "selection or visibility rebuilt stable row data");
 
     let revision = h.app.session.revision;
-    h.app.session = solidcraft_engine::Session::new(solidcraft_engine::doc::Document::new("Replacement"));
+    h.app.session = orbe_engine::Session::new(orbe_engine::doc::Document::new("Replacement"));
     h.app.session.revision = revision;
     h.frames(2);
     assert!(super::drawn_rows().iter().any(|row| row.0 == "Replacement"));
@@ -548,7 +548,7 @@ fn move_copy_on_a_component_moves_on_from_its_pending_move_and_keeps_the_others(
     h.app.run("occurrence.move", json!({"occurrence":second,"translate":[5,0,0],"capture":false})).unwrap();
     let first_pending = h.app.session.pending_moves[&first];
     let x = |h: &Harness| {
-        solidcraft_engine::doc::apply_point(&h.app.session.occurrence_placement(&[second]).unwrap().world, solidcore_record::Vec3::ZERO).x
+        orbe_engine::doc::apply_point(&h.app.session.occurrence_placement(&[second]).unwrap().world, orbecore_record::Vec3::ZERO).x
     };
     let items = context_menu::items(&h.app, &Target::Occurrence { path: vec![second] });
     let movement = items.iter().find(|i| i.id == "ui.moveOccurrence").unwrap();
@@ -954,7 +954,7 @@ fn dragging_an_occurrence_row_onto_the_top_of_a_sibling_reorders_them() {
     assert_eq!(h.call("ui.drag", json!({"x0":from.x,"y0":from.y,"x1":to.x,"y1":to.y - 10.0,"steps":12}))["ok"], true);
     h.frames(3);
     let saved = &h.app.session.doc.browser_order["0/components"];
-    assert_eq!(*saved, [c, a, b].map(|id| solidcraft_engine::doc::BrowserEntry::item(&id.to_string())));
+    assert_eq!(*saved, [c, a, b].map(|id| orbe_engine::doc::BrowserEntry::item(&id.to_string())));
     assert!(row(c).y < row(a).y && row(a).y < row(b).y, "the rows follow the saved order");
     assert!(h.app.session.doc.occurrences.iter().all(|o| o.parent == 0), "none moved into another");
 }
@@ -1008,8 +1008,8 @@ fn dragging_a_sketch_onto_a_part_moves_it_when_another_is_named_like_its_id() {
 /// without the feature the same key is the datum at the placement.
 #[test]
 fn resolver_order_is_feature_first_at_every_site() {
-    use solidcore_record::Vec3;
-    use solidcraft_engine::geom::prelude::*;
+    use orbecore_record::Vec3;
+    use orbe_engine::geom::prelude::*;
     let mut h = Harness::new();
     h.app.run("component.create", json!({"name":"Part","grounded":false})).unwrap();
     let occurrence = h.app.session.doc.occurrences.iter().find(|o| o.component != 0).unwrap().id;
@@ -1020,11 +1020,11 @@ fn resolver_order_is_feature_first_at_every_site() {
     h.app.run("component.activate", json!({"component": 0})).unwrap();
     // The datum half of the fixture reads the Browser's eyes (`plane_by_name`, `axis_of` offer a
     // component origin only when its Origin folder is shown), so the folder is shown for it.
-    h.app.run("browser.visibility", json!({"tree_folders":[solidcraft_engine::origins::folder(&[occurrence])],"visible":true})).unwrap();
-    let axis_key = solidcraft_engine::origins::key(&[occurrence], "X");
+    h.app.run("browser.visibility", json!({"tree_folders":[orbe_engine::origins::folder(&[occurrence])],"visible":true})).unwrap();
+    let axis_key = orbe_engine::origins::key(&[occurrence], "X");
     // Through two points, so the fixture pins the order, not the two-planes direction convention.
     h.app.run("construct.axis.two_points", json!({"a":{"point":[0,0,0]},"b":{"point":[5,0,0]},"name":axis_key})).unwrap();
-    let plane_key = solidcraft_engine::origins::key(&[occurrence], "XY");
+    let plane_key = orbe_engine::origins::key(&[occurrence], "XY");
     h.app.run("construct.plane.offset", json!({"base":"XY","offset":"2 mm","name":plane_key})).unwrap();
     // A feature first: the axis where the feature is now (the root origin), the plane the feature
     // makes - not the placement's datum of the same key.
@@ -1032,10 +1032,10 @@ fn resolver_order_is_feature_first_at_every_site() {
     let pl = crate::dialogs::plane_by_name(&h.app.session, &plane_key).unwrap();
     assert!(pl.origin.dist(Vec3::new(0., 0., 2.)) < 1e-8, "{pl:?}");
     // Without the feature, the same key is the component origin's, at the placement.
-    let pl = crate::dialogs::plane_by_name(&h.app.session, &solidcraft_engine::origins::key(&[occurrence], "XZ")).unwrap();
+    let pl = crate::dialogs::plane_by_name(&h.app.session, &orbe_engine::origins::key(&[occurrence], "XZ")).unwrap();
     assert!(pl.origin.dist(Vec3::new(100., 0., 0.)) < 1e-8, "{pl:?}");
     assert_eq!(
-        crate::dialogs::axis_of(&h.app, &Sel::Axis { name: solidcraft_engine::origins::key(&[occurrence], "Y") }),
+        crate::dialogs::axis_of(&h.app, &Sel::Axis { name: orbe_engine::origins::key(&[occurrence], "Y") }),
         Some((Vec3::new(100., 0., 0.), Vec3::Y))
     );
 }
@@ -1048,8 +1048,8 @@ fn resolver_order_is_feature_first_at_every_site() {
 /// folder is shown, and dark once it is hidden, under either spelling.
 #[test]
 fn case_only_name_collisions_keep_the_feature_first() {
-    use solidcore_record::Vec3;
-    use solidcraft_engine::geom::prelude::*;
+    use orbecore_record::Vec3;
+    use orbe_engine::geom::prelude::*;
     let mut h = Harness::new();
     h.app.run("component.create", json!({"name":"Part","grounded":false})).unwrap();
     let occurrence = h.app.session.doc.occurrences.iter().find(|o| o.component != 0).unwrap().id;
@@ -1058,9 +1058,9 @@ fn case_only_name_collisions_keep_the_feature_first() {
     // back to the root, so the features sit at the root origin while the same keys as datum items
     // sit at the placement.
     h.app.run("component.activate", json!({"component": 0})).unwrap();
-    let plane_key = solidcraft_engine::origins::key(&[occurrence], "XZ");
-    let axis_key = solidcraft_engine::origins::key(&[occurrence], "X");
-    let free_key = solidcraft_engine::origins::key(&[occurrence], "YZ");
+    let plane_key = orbe_engine::origins::key(&[occurrence], "XZ");
+    let axis_key = orbe_engine::origins::key(&[occurrence], "X");
+    let free_key = orbe_engine::origins::key(&[occurrence], "YZ");
     // Two features whose names are the keys' letters in another case; none is named like
     // `free_key`.
     h.app.run("construct.plane.offset", json!({"base":"XY","offset":"2 mm","name":plane_key.to_ascii_lowercase()})).unwrap();
@@ -1068,7 +1068,7 @@ fn case_only_name_collisions_keep_the_feature_first() {
     // Shown: a colliding key stays the feature's under either spelling. The datum branch may
     // not answer a case-variant spelling of a feature's name; the feature itself is reached by
     // its own stored spelling, as feature names always were.
-    h.app.run("browser.visibility", json!({"tree_folders":[solidcraft_engine::origins::folder(&[occurrence])],"visible":true})).unwrap();
+    h.app.run("browser.visibility", json!({"tree_folders":[orbe_engine::origins::folder(&[occurrence])],"visible":true})).unwrap();
     let names = h.app.preferences.origin_plane_names;
     assert_eq!(crate::viewport::component_origin_item(&h.app, &axis_key), None, "{axis_key}: the case-variant feature keeps construction styling");
     assert_eq!(crate::dialogs::component_origin_label(&h.app.session, names, &plane_key), None, "{plane_key}: the chip keeps the feature's name");
@@ -1084,7 +1084,7 @@ fn case_only_name_collisions_keep_the_feature_first() {
     assert!(pl.origin.dist(Vec3::new(100., 0., 0.)) < 1e-8, "{pl:?}");
     // Hidden: the same colliding keys stay the feature's, and the free key's datum goes dark
     // under both spellings — hiding the folder never changes what the features answer to.
-    h.app.run("browser.visibility", json!({"tree_folders":[solidcraft_engine::origins::folder(&[occurrence])],"visible":false})).unwrap();
+    h.app.run("browser.visibility", json!({"tree_folders":[orbe_engine::origins::folder(&[occurrence])],"visible":false})).unwrap();
     assert_eq!(crate::viewport::component_origin_item(&h.app, &axis_key), None, "{axis_key}: the feature keeps its styling with the folder hidden");
     assert!(crate::dialogs::plane_by_name(&h.app.session, &plane_key).is_none(), "{plane_key}");
     assert!(crate::dialogs::plane_by_name(&h.app.session, &free_key).is_none(), "{free_key}: the hidden folder's plane is not offered");
@@ -1104,7 +1104,7 @@ fn case_only_name_collisions_keep_the_feature_first() {
 /// the design Origin's.
 #[test]
 fn construction_features_keep_their_labels_and_styling() {
-    use solidcraft_engine::origins;
+    use orbe_engine::origins;
     let mut h = Harness::new();
     h.app.run("component.create", json!({"name":"Part","grounded":false})).unwrap();
     let occurrence = h.app.session.doc.occurrences.iter().find(|o| o.component != 0).unwrap().id;
@@ -1160,10 +1160,10 @@ fn nested_component_move_with_capture_false_preserves_world_expression_and_rebui
 
     let cap = h.app.run("component.capture_position", json!({})).unwrap();
     let cp_id = cap["feature"].as_u64().unwrap();
-    let solidcraft_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.feature(cp_id).unwrap().kind else {
+    let orbe_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.feature(cp_id).unwrap().kind else {
         panic!("expected CapturePosition");
     };
-    assert_eq!(moves[0].space, solidcraft_engine::doc::MoveSpace::World);
+    assert_eq!(moves[0].space, orbe_engine::doc::MoveSpace::World);
     assert_eq!(moves[0].translate[0], "dx");
 
     h.app.run("parameters.change", json!({"name": "dx", "expression": "30 mm"})).unwrap();

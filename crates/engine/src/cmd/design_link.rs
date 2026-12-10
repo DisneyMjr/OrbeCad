@@ -16,9 +16,9 @@ use std::sync::Arc;
 
 use schemars::JsonSchema;
 use serde::Serialize;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::{DesignLink, Document, FeatureKind};
-use solidcraft_sketch::LinkSource;
+use orbe_doc::drawing::Drawing;
+use orbe_doc::{DesignLink, Document, FeatureKind};
+use orbe_sketch::LinkSource;
 
 /// The folder relative link paths are kept against: the design's own, once it has a file.
 fn base_dir(path: Option<&str>) -> Option<PathBuf> {
@@ -31,8 +31,8 @@ fn parent_dir(path: &Path) -> Option<PathBuf> {
     #[cfg(unix)]
     if let Some(shown) = path.to_str()
         && !shown.contains("://")
-        && solidcraft_io::vfs::remote(shown).is_none()
-        && solidcraft_io::vfs::check_new(shown).is_ok()
+        && orbe_io::vfs::remote(shown).is_none()
+        && orbe_io::vfs::check_new(shown).is_ok()
         && let Ok(full) = std::path::absolute(path)
     {
         let mut parent = full.parent();
@@ -171,7 +171,7 @@ pub(super) fn whole_font(design: Option<&str>, font: &str) -> Option<String> {
     if name.starts_with('~') || name.contains('%') {
         return None;
     }
-    let file = solidcraft_sketch::font_file_path(name)?;
+    let file = orbe_sketch::font_file_path(name)?;
     if file != Path::new(name) || !file.is_relative() {
         return None;
     }
@@ -289,7 +289,7 @@ pub(super) fn same_file(a: &Path, b: &Path) -> bool {
 /// Where a link stands against its file: the one set of state words every kind of link reports.
 /// Reading tells [`LinkState::Missing`], [`LinkState::Unreadable`] and [`LinkState::NotAllowed`]
 /// apart; whether a design that was read is [`LinkState::UpToDate`] or [`LinkState::OutOfDate`]
-/// is the link's own comparison. A design a newer SolidCraft saved is not a state of its own: it
+/// is the link's own comparison. A design a newer OrbeCad saved is not a state of its own: it
 /// opens, and its `newer_file` says what this build couldn't read (#12166).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -353,11 +353,11 @@ fn io_problem(shown: &str, e: &std::io::Error) -> LinkProblem {
 /// ([`LinkState::NotAllowed`]), or a device ([`LinkState::Unreadable`]). `design` is the linking
 /// design's file, whose own server is allowed.
 fn refusal(shown: &str, design: Option<&str>) -> Option<LinkProblem> {
-    let remote = solidcraft_io::vfs::design_path_refusal(shown, design)?;
-    let reason = solidcraft_io::vfs::check_design_path(shown, design).err().map(|e| e.to_string()).unwrap_or_else(|| shown.to_string());
+    let remote = orbe_io::vfs::design_path_refusal(shown, design)?;
+    let reason = orbe_io::vfs::check_design_path(shown, design).err().map(|e| e.to_string()).unwrap_or_else(|| shown.to_string());
     Some(match remote {
-        solidcraft_io::vfs::Remote::Network(_) => problem(LinkState::NotAllowed, reason),
-        solidcraft_io::vfs::Remote::Device => problem(LinkState::Unreadable, reason),
+        orbe_io::vfs::Remote::Network(_) => problem(LinkState::NotAllowed, reason),
+        orbe_io::vfs::Remote::Device => problem(LinkState::Unreadable, reason),
     })
 }
 
@@ -366,7 +366,7 @@ fn refusal(shown: &str, design: Option<&str>) -> Option<LinkProblem> {
 /// or device path is judged from its text alone, with nothing asked of the disk or the network.
 pub(super) fn link_presence(file: &Path, design: Option<&str>) -> Option<LinkProblem> {
     let shown = file.display().to_string();
-    refusal(&shown, design).or_else(|| solidcraft_io::vfs::len(&shown).err().map(|e| io_problem(&shown, &e)))
+    refusal(&shown, design).or_else(|| orbe_io::vfs::len(&shown).err().map(|e| io_problem(&shown, &e)))
 }
 
 /// The bytes of the linked design at `file`, linked from the design saved at `design`, read
@@ -382,15 +382,15 @@ pub(super) fn read_linked_file(file: &Path, design: Option<&str>, any: bool) -> 
     }
     // A linked STEP file is read under the STEP size limit; every other link is a design.
     let step = any || super::component_link::is_step_source(&shown);
-    if !step && !solidcraft_io::is_design_path(&shown) {
-        return Err(problem(LinkState::Unreadable, format!("{shown}: not a .{} design", solidcraft_io::DESIGN_EXT)));
+    if !step && !orbe_io::is_design_path(&shown) {
+        return Err(problem(LinkState::Unreadable, format!("{shown}: not a .{} design", orbe_io::DESIGN_EXT)));
     }
     let (kind, limit) = if step {
-        (solidcraft_io::limits::Kind::Step, solidcraft_io::limits::max_step_bytes())
+        (orbe_io::limits::Kind::Step, orbe_io::limits::max_step_bytes())
     } else {
-        (solidcraft_io::limits::Kind::Design, solidcraft_io::limits::max_design_bytes())
+        (orbe_io::limits::Kind::Design, orbe_io::limits::max_design_bytes())
     };
-    solidcraft_io::vfs::read_design_path(&shown, design, limit).map_err(|e| io_problem(&shown, &solidcraft_io::limits::explain(kind, e)))
+    orbe_io::vfs::read_design_path(&shown, design, limit).map_err(|e| io_problem(&shown, &orbe_io::limits::explain(kind, e)))
 }
 
 #[cfg(test)]
@@ -401,24 +401,24 @@ mod tests {
     #[test]
     fn link_paths_are_kept_relative_to_the_design_and_follow_save_as() {
         let root = absolute(Path::new("projects"));
-        let part = root.join("parts").join("plate.solidcraft");
-        let design = root.join("assembly").join("case.solidcraft");
+        let part = root.join("parts").join("plate.orbe");
+        let design = root.join("assembly").join("case.orbe");
         let design = design.to_string_lossy().into_owned();
-        assert_eq!(stored(Some(&design), &part), "../parts/plate.solidcraft");
-        assert_eq!(resolve(Some(&design), "../parts/plate.solidcraft"), part);
+        assert_eq!(stored(Some(&design), &part), "../parts/plate.orbe");
+        assert_eq!(resolve(Some(&design), "../parts/plate.orbe"), part);
         // A design path given relative to the working folder works the same.
-        assert_eq!(stored(Some("case.solidcraft"), &absolute(Path::new("parts/plate.solidcraft"))), "parts/plate.solidcraft");
+        assert_eq!(stored(Some("case.orbe"), &absolute(Path::new("parts/plate.orbe"))), "parts/plate.orbe");
         // Before the design has a file the path is kept whole; saving it makes it relative.
         let unsaved = stored(None, &part);
         assert!(Path::new(&unsaved).is_absolute(), "{unsaved}");
         let mut doc = Document::default();
         doc.links.insert(7, DesignLink { path: unsaved, feature: 3, ..Default::default() });
         let moved = links_filed(&doc, None, &design);
-        assert_eq!(moved.get(&7).map(|l| l.path.as_str()), Some("../parts/plate.solidcraft"));
-        let beside = root.join("parts").join("asm.solidcraft").to_string_lossy().into_owned();
+        assert_eq!(moved.get(&7).map(|l| l.path.as_str()), Some("../parts/plate.orbe"));
+        let beside = root.join("parts").join("asm.orbe").to_string_lossy().into_owned();
         assert_eq!(
             links_filed(&Document { links: moved, ..Document::default() }, Some(&design), &beside).get(&7).map(|l| l.path.as_str()),
-            Some("plate.solidcraft")
+            Some("plate.orbe")
         );
     }
 
@@ -435,13 +435,13 @@ mod tests {
     /// copied.
     #[test]
     fn one_walk_takes_every_kind_of_link_path() {
-        use solidcraft_doc::drawing::Source;
-        use solidcraft_geom::drawing_sheet::{Orientation, PaperSize, Sheet};
+        use orbe_doc::drawing::Source;
+        use orbe_geom::drawing_sheet::{Orientation, PaperSize, Sheet};
         let root = absolute(Path::new("projects"));
         let design = root.join("asm").join("case.sc").to_string_lossy().into_owned();
         let mut doc = Document::default();
         doc.links.insert(7, DesignLink { path: "../parts/plate.sc".into(), feature: 3, ..Default::default() });
-        let mut ids = solidcraft_doc::ids::IdSource::seeded(3890);
+        let mut ids = orbe_doc::ids::IdSource::seeded(3890);
         let a4 = Sheet::standard(PaperSize::A4, Orientation::Landscape);
         let mut drawing = Drawing::new("Case", "en", "Sheet 1", a4, None, &Default::default(), &mut ids).unwrap();
         for path in [None, Some("../parts/plate.sc"), Some("../parts/block.sc")] {
@@ -471,12 +471,12 @@ mod tests {
     #[test]
     fn one_rule_rebases_every_link_for_save_as() {
         let root = absolute(Path::new("projects"));
-        let from = root.join("asm").join("case.solidcraft").to_string_lossy().into_owned();
-        let to = root.join("asm").join("v2").join("case.solidcraft").to_string_lossy().into_owned();
-        assert_eq!(rebase("../parts/plate.solidcraft", Some(&from), &to), "../../parts/plate.solidcraft");
+        let from = root.join("asm").join("case.orbe").to_string_lossy().into_owned();
+        let to = root.join("asm").join("v2").join("case.orbe").to_string_lossy().into_owned();
+        assert_eq!(rebase("../parts/plate.orbe", Some(&from), &to), "../../parts/plate.orbe");
         // A link kept whole (the design had no file yet) becomes relative too.
-        let whole = root.join("parts").join("plate.solidcraft").to_string_lossy().into_owned();
-        assert_eq!(rebase(&whole, None, &to), "../../parts/plate.solidcraft");
+        let whole = root.join("parts").join("plate.orbe").to_string_lossy().into_owned();
+        assert_eq!(rebase(&whole, None, &to), "../../parts/plate.orbe");
     }
 
     /// A design deep in folders makes a drawing source's whole path longer than any parameter
@@ -484,11 +484,11 @@ mod tests {
     /// keeps the file it names, relative in the file, while the design in memory is never rewritten.
     #[test]
     fn a_deep_folder_resolves_to_a_long_absolute_path() {
-        use solidcraft_doc::drawing::{Drawing, Source};
-        use solidcraft_geom::drawing_sheet::{Orientation, PaperSize, Sheet};
+        use orbe_doc::drawing::{Drawing, Source};
+        use orbe_geom::drawing_sheet::{Orientation, PaperSize, Sheet};
         let deep = (0..25).fold(absolute(Path::new("projects")), |dir, i| dir.join(format!("{i:02}{}", "f".repeat(198))));
         let design = deep.join("asm").join("case.sc").to_string_lossy().into_owned();
-        let mut ids = solidcraft_doc::ids::IdSource::seeded(3890);
+        let mut ids = orbe_doc::ids::IdSource::seeded(3890);
         let a4 = Sheet::standard(PaperSize::A4, Orientation::Landscape);
         let mut drawing = Drawing::new("Case", "en", "Sheet 1", a4, None, &Default::default(), &mut ids).unwrap();
         let id = drawing.allocate_id(&mut ids).unwrap();
@@ -558,7 +558,7 @@ mod tests {
 
     /// One folder per test, with the files it needs.
     fn folder(test: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("solidcraft-design-link-{test}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-design-link-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -568,8 +568,8 @@ mod tests {
     fn reading_a_linked_design_reports_its_state_and_reason() {
         let dir = folder("read");
         let good = dir.join("plate.sc");
-        std::fs::write(&good, solidcraft_io::write_design(&Document::new("plate")).unwrap()).unwrap();
-        let read = read_linked_file(&good, None, false).map(|bytes| solidcraft_io::read_design(&bytes).map(|d| d.name).ok());
+        std::fs::write(&good, orbe_io::write_design(&Document::new("plate")).unwrap()).unwrap();
+        let read = read_linked_file(&good, None, false).map(|bytes| orbe_io::read_design(&bytes).map(|d| d.name).ok());
         assert_eq!(read, Ok(Some("plate".to_string())));
         assert_eq!(link_presence(&good, None), None);
         let state = |file: &Path| read_linked_file(file, None, false).err().map(|e| (e.state, e.reason));
@@ -585,17 +585,17 @@ mod tests {
         assert_eq!(read_linked_file(&dir.join("part.step"), None, false), Ok(b"ISO-10303-21;".to_vec()));
         std::fs::create_dir_all(dir.join("folder.sc")).unwrap();
         assert!(matches!(state(&dir.join("folder.sc")), Some((LinkState::Unreadable, _))));
-        // A design a newer SolidCraft saved is read like any other, and opens saying so (#12166).
-        let mut newer: serde_json::Value = serde_json::from_slice(&solidcraft_io::write_design(&Document::new("next")).unwrap()).unwrap();
-        newer["format"] = serde_json::json!(solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT + 1));
+        // A design a newer OrbeCad saved is read like any other, and opens saying so (#12166).
+        let mut newer: serde_json::Value = serde_json::from_slice(&orbe_io::write_design(&Document::new("next")).unwrap()).unwrap();
+        newer["format"] = serde_json::json!(orbe_doc::format::format_string(orbe_doc::format::FORMAT + 1));
         std::fs::write(dir.join("next.sc"), newer.to_string()).unwrap();
         let opened =
-            read_linked_file(&dir.join("next.sc"), None, false).map(|bytes| solidcraft_io::read_design(&bytes).map(|d| d.newer_file.is_some()).ok());
+            read_linked_file(&dir.join("next.sc"), None, false).map(|bytes| orbe_io::read_design(&bytes).map(|d| d.newer_file.is_some()).ok());
         assert_eq!(opened, Ok(Some(true)));
         // Not allowed: outside the folders an agent may use, without saying whether it exists.
         let inside = dir.join("inside");
         std::fs::create_dir_all(&inside).unwrap();
-        solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([inside])), || {
+        orbe_io::vfs::scoped(Some(orbe_io::vfs::PathScope::new([inside])), || {
             assert_eq!(state(&good).map(|s| s.0), Some(LinkState::NotAllowed));
             assert_eq!(link_presence(&missing, None).map(|p| p.state), Some(LinkState::NotAllowed));
         });
@@ -612,14 +612,14 @@ mod tests {
     /// reading it asks nothing of the disk or the network (#7372).
     #[test]
     fn network_and_device_paths_are_refused_before_anything_is_read() {
-        let calls = solidcraft_io::vfs::file_calls();
+        let calls = orbe_io::vfs::file_calls();
         let network = Path::new(r"\\fileserver\share\standard.sc");
         let refused = read_linked_file(network, None, false).err();
         assert!(matches!(&refused, Some(p) if p.state == LinkState::NotAllowed && p.reason.contains("fileserver")), "{refused:?}");
         assert_eq!(link_presence(network, None).map(|p| p.state), Some(LinkState::NotAllowed));
         let device = Path::new(r"\\.\pipe\standard.sc");
         assert_eq!(read_linked_file(device, None, false).err().map(|p| p.state), Some(LinkState::Unreadable));
-        assert_eq!(solidcraft_io::vfs::file_calls(), calls, "a refused path asked the file system");
+        assert_eq!(orbe_io::vfs::file_calls(), calls, "a refused path asked the file system");
     }
 
     #[test]

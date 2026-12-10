@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
-use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Plane, Seg2, Vec2, Vec3};
+use orbe_geom::Aabb2;
+use orbe_geom::prelude::*;
 use std::collections::{BTreeMap, HashSet};
 
 use crate::link::{LinkGeom, LinkKind, LinkSource, sketch_axis_geom};
@@ -857,7 +857,7 @@ pub struct SketchView {
 /// Where a sketch's 2D geometry lies for its 3D curves ([`Sketch::frame`]): derived from the
 /// model each time the sketch's links are refreshed, so two sketches compare equal whatever it is.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct SketchFrame(pub Option<solidcore_record::Plane>);
+pub struct SketchFrame(pub Option<orbecore_record::Plane>);
 
 impl PartialEq for SketchFrame {
     fn eq(&self, _: &SketchFrame) -> bool {
@@ -2119,7 +2119,7 @@ impl Sketch {
                 _ => Vec::new(),
             },
             CurveKind::Circle { c, r } => match self.point(c) {
-                Some(c) => solidcore_record::Loop2::circle(c, r).segs,
+                Some(c) => orbecore_record::Loop2::circle(c, r).segs,
                 None => Vec::new(),
             },
             CurveKind::Arc { c, a, b } => match (self.point(c), self.point(a), self.point(b)) {
@@ -2175,16 +2175,16 @@ impl Sketch {
             CurveKind::Spline { pts, control: true, degree, periodic: true, .. } => {
                 let p: Vec<Vec2> = pts.iter().map(pt).collect::<Option<_>>()?;
                 let pieces = crate::nurbs::closed_control_beziers(&p, *degree)?;
-                pieces.iter().map(|piece| solidcraft_geom::bezier(piece)).collect()
+                pieces.iter().map(|piece| orbe_geom::bezier(piece)).collect()
             }
             CurveKind::Spline { pts, control: true, degree, nurbs: Some(nurbs), .. } => {
                 let p: Vec<Vec2> = pts.iter().map(pt).collect::<Option<_>>()?;
                 nurbs.segs(&p, *degree)
             }
-            CurveKind::Spline { pts, control: true, degree, nurbs: None, .. } if (*degree as usize) <= solidcore_record::MAX_BEZIER_DEGREE => {
+            CurveKind::Spline { pts, control: true, degree, nurbs: None, .. } if (*degree as usize) <= orbecore_record::MAX_BEZIER_DEGREE => {
                 let p: Vec<Vec2> = pts.iter().map(pt).collect::<Option<_>>()?;
                 let k = (*degree as usize).min(p.len().saturating_sub(1)).max(1);
-                Some(crate::curves::bspline_beziers(&p, k).iter().filter_map(|c| solidcraft_geom::bezier(c)).collect())
+                Some(crate::curves::bspline_beziers(&p, k).iter().filter_map(|c| orbe_geom::bezier(c)).collect())
             }
             _ => None,
         }
@@ -2193,7 +2193,7 @@ impl Sketch {
     /// The exact [`Seg2`] pieces of a curve of any kind, in the curve's own direction of travel:
     /// lines, circles and arcs from their analytic form, free-form curves through
     /// [`Sketch::exact_segs`]. Empty for a curve with no exact pieces (a spline above
-    /// `solidcore_record::MAX_BEZIER_DEGREE`).
+    /// `orbecore_record::MAX_BEZIER_DEGREE`).
     pub fn exact_pieces(&self, ci: usize) -> Vec<Seg2> {
         match self.exact_segs(ci) {
             Some(segs) => segs,
@@ -2272,11 +2272,11 @@ impl Sketch {
                     }
                     nurbs.check(pts.len(), *degree)?;
                 }
-                if pts.len() < 2 || pts.len() > crate::curves::MAX_SPLINE_POINTS || !(1..=solidcore_record::MAX_BEZIER_DEGREE as u8).contains(degree)
+                if pts.len() < 2 || pts.len() > crate::curves::MAX_SPLINE_POINTS || !(1..=orbecore_record::MAX_BEZIER_DEGREE as u8).contains(degree)
                 {
                     return Err(SketchError::Invalid(format!(
                         "a spline needs 2 to 500 points and degree 1 to {}",
-                        solidcore_record::MAX_BEZIER_DEGREE
+                        orbecore_record::MAX_BEZIER_DEGREE
                     )));
                 }
                 if *periodic && *control {

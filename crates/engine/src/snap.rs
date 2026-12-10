@@ -12,12 +12,12 @@
 //! outward normal and the edge, so a tool can keep the point by name and turn a frame to the face.
 
 use serde::Serialize;
-use solidcore_record::Vec3;
-use solidcore_record::brep::{Brep, Curve, Loop};
-use solidcraft_geom::UnitVec3;
-use solidcraft_geom::brep::eval::CurveEval;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::{Body, EdgeCircle};
+use orbecore_record::Vec3;
+use orbecore_record::brep::{Brep, Curve, Loop};
+use orbe_geom::UnitVec3;
+use orbe_geom::brep::eval::CurveEval;
+use orbe_geom::prelude::*;
+use orbe_kernel::{Body, EdgeCircle};
 
 use crate::cmd::Shape;
 use crate::{Sel, Session};
@@ -172,7 +172,7 @@ fn whole_arc(s: &Session, sel: &Sel, center: Vec3, axis: UnitVec3, radius: f64) 
     let tol = (radius * 1e-6).max(1e-9);
     let on = |e: &Vec<Vec3>| e.iter().all(|p| (p.dist(center) - radius).abs() <= tol * 10.0 && (*p - center).dot(axis).abs() <= tol * 10.0);
     let mut left: Vec<usize> =
-        m.tangent_chain(*index, solidcraft_geom::TANGENT_CHAIN).into_iter().filter(|&i| i != *index && m.edges.get(i).is_some_and(on)).collect();
+        m.tangent_chain(*index, orbe_geom::TANGENT_CHAIN).into_iter().filter(|&i| i != *index && m.edges.get(i).is_some_and(on)).collect();
     let mut arc = m.edges.get(*index).filter(|e| on(e))?.clone();
     // Add pieces at either end while one starts or ends there (capped by the pieces there are).
     while let Some((k, at_end, rev)) = left.iter().enumerate().find_map(|(k, &i)| {
@@ -235,11 +235,11 @@ fn face_points(s: &Session, sel: &Sel) -> Vec<Found> {
     let verts: Vec<Vec3> = tris.iter().flat_map(|t| t.iter().copied()).collect();
     let on = SnapSource { face: Some(*point), ..SnapSource::default() };
     let tagged = |points: Vec<(Vec3, SnapKind)>| -> Vec<Found> { points.into_iter().map(|(at, kind)| (at, kind, on.clone())).collect() };
-    match solidcraft_kernel::face_surface(&b.body, *index) {
-        Some(solidcraft_kernel::FaceSurface::Sphere { center, .. } | solidcraft_kernel::FaceSurface::Torus { center, .. }) => {
+    match orbe_kernel::face_surface(&b.body, *index) {
+        Some(orbe_kernel::FaceSurface::Sphere { center, .. } | orbe_kernel::FaceSurface::Torus { center, .. }) => {
             return tagged(vec![(center, SnapKind::Centre)]);
         }
-        Some(solidcraft_kernel::FaceSurface::Cone { apex, axis, .. }) => return ends_out(axis_ends(apex, axis, &verts), axis, &on),
+        Some(orbe_kernel::FaceSurface::Cone { apex, axis, .. }) => return ends_out(axis_ends(apex, axis, &verts), axis, &on),
         _ => {}
     }
     match shape {
@@ -268,7 +268,7 @@ fn outline_points(body: &Body, face: usize) -> Vec<(Vec3, SnapKind, Vec3)> {
         let Loop::Edges { edges } = l else { continue };
         let edges = &edges[..edges.len().min(left)];
         left -= edges.len();
-        let circles: Vec<Option<EdgeCircle>> = edges.iter().map(|oe| solidcraft_kernel::edge_circle(body, oe.edge as usize)).collect();
+        let circles: Vec<Option<EdgeCircle>> = edges.iter().map(|oe| orbe_kernel::edge_circle(body, oe.edge as usize)).collect();
         for (i, oe) in edges.iter().enumerate() {
             let Some(e) = record.edges.get(oe.edge as usize) else { continue };
             let Some(c) = CurveEval::new(e.parameters()).ok() else { continue };

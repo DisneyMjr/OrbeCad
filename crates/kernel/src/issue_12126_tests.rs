@@ -8,8 +8,8 @@
 
 use std::f64::consts::FRAC_PI_2;
 
-use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Loop2, Plane, Region2, Vec2, Vec3};
+use orbe_geom::prelude::*;
 
 use crate::{PathSeg, sweep};
 
@@ -155,7 +155,7 @@ fn a_profile_reaching_far_from_where_it_starts_is_swept_whole_round_a_bend() {
     let (cx, r, a) = (12.0, 12.5, 1.5);
     let circle = Region2 {
         outer: Loop2 {
-            segs: vec![solidcore_record::Seg2::Arc {
+            segs: vec![orbecore_record::Seg2::Arc {
                 center: Vec2::new(cx, 0.0),
                 radius: r,
                 start: std::f64::consts::PI,

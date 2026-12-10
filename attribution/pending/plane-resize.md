@@ -1,1 +1,1 @@
-| `assets/locales/pending/plane-resize.json` | SolidCraft contributors | Original plane resize labels | MIT OR Apache-2.0 |
+| `assets/locales/pending/plane-resize.json` | OrbeCad contributors | Original plane resize labels | MIT OR Apache-2.0 |

@@ -10,7 +10,7 @@
 //! difference. The edges keep their ends (edges stay joined, vertices stay where they are).
 //! Display only: picking, measuring, exports and the B-rep use the reference mesh.
 
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 /// The most a simplified edge may move on the screen (physical pixels). The edges are drawn about
 /// 1.3 px wide, anti-aliased.
@@ -44,7 +44,7 @@ pub(crate) fn tolerance(step: i8) -> f64 {
 /// The pixels per millimetre a body in `bounds` can come to at most while the view orbits its
 /// target: at the least depth it can reach, the camera's distance less the body's farthest reach
 /// from the target. Orthographic views have one scale. `None` where the body can come to the eye.
-pub(crate) fn orbit_px_per_mm(cam: &solidcraft_viewport::Camera, bounds_min: Vec3, bounds_max: Vec3, scale: f64) -> Option<f64> {
+pub(crate) fn orbit_px_per_mm(cam: &orbe_viewport::Camera, bounds_min: Vec3, bounds_max: Vec3, scale: f64) -> Option<f64> {
     if cam.fov <= 0.0 {
         return Some(scale);
     }
@@ -174,12 +174,12 @@ mod tests {
 
     #[test]
     fn the_orbit_scale_uses_the_nearest_depth_the_body_can_reach() {
-        let cam = solidcraft_viewport::Camera { target: v(0.0, 0.0, 0.0), distance: 100.0, fov: 0.6, ..Default::default() };
+        let cam = orbe_viewport::Camera { target: v(0.0, 0.0, 0.0), distance: 100.0, fov: 0.6, ..Default::default() };
         // A unit box 30 mm from the target: it can come to 100 − 30 − √3/2 from the eye.
         let ppm = orbit_px_per_mm(&cam, v(29.5, -0.5, -0.5), v(30.5, 0.5, 0.5), 1000.0).expect("in front");
         assert!((ppm - 1000.0 / (70.0 - 3f64.sqrt() / 2.0)).abs() < 1e-9, "{ppm}");
         assert_eq!(orbit_px_per_mm(&cam, v(-200.0, -1.0, -1.0), v(200.0, 1.0, 1.0), 1000.0), None, "a body around the eye stays whole");
-        let ortho = solidcraft_viewport::Camera { fov: 0.0, ..cam };
+        let ortho = orbe_viewport::Camera { fov: 0.0, ..cam };
         assert_eq!(orbit_px_per_mm(&ortho, v(29.5, -0.5, -0.5), v(30.5, 0.5, 0.5), 7.0), Some(7.0));
     }
 }

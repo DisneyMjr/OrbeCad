@@ -1,4 +1,4 @@
-//! Material and appearance libraries read from their places (#12982): the built-in "SolidCraft"
+//! Material and appearance libraries read from their places (#12982): the built-in "OrbeCad"
 //! library, one library folder, or a folder of library folders. This module only reads.
 //!
 //! A library folder holds `<Library name>.sclibrary.json` (the library's id, name and provenance)
@@ -16,11 +16,11 @@ use std::io::ErrorKind;
 
 /// The end of a library folder's manifest file name.
 pub const MANIFEST_SUFFIX: &str = ".sclibrary.json";
-/// The manifest's format; a later version is read as made by a newer SolidCraft.
-pub const FORMAT: &str = "solidcraft-library-folder/1";
-const FORMAT_FAMILY: &str = "solidcraft-library-folder/";
+/// The manifest's format; a later version is read as made by a newer OrbeCad.
+pub const FORMAT: &str = "orbe-library-folder/1";
+const FORMAT_FAMILY: &str = "orbe-library-folder/";
 /// The id of the built-in library.
-pub const BUILT_IN_ID: &str = "solidcraft.builtin";
+pub const BUILT_IN_ID: &str = "orbe.builtin";
 
 /// How much one scan reads, at most. A limit reached is a [`Reason::OverLimit`], never a
 /// shorter list.
@@ -51,7 +51,7 @@ pub const LIMITS: Limits = Limits {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "path", rename_all = "snake_case")]
 pub enum Place {
-    /// The libraries that come with SolidCraft (read-only).
+    /// The libraries that come with OrbeCad (read-only).
     BuiltIn,
     /// One library folder.
     Library(String),
@@ -88,7 +88,7 @@ pub enum Reason {
     NoManifest,
     TwoManifests,
     Invalid(String),
-    /// Made by a newer SolidCraft: a later format or a field this version doesn't know.
+    /// Made by a newer OrbeCad: a later format or a field this version doesn't know.
     NewerFormat,
     OverLimit {
         cap: Cap,
@@ -114,7 +114,7 @@ impl std::fmt::Display for Reason {
             Self::NoManifest => write!(f, "not a library folder: no *{MANIFEST_SUFFIX} file"),
             Self::TwoManifests => write!(f, "more than one *{MANIFEST_SUFFIX} file"),
             Self::Invalid(why) => write!(f, "damaged: {why}"),
-            Self::NewerFormat => f.write_str("made by a newer SolidCraft"),
+            Self::NewerFormat => f.write_str("made by a newer OrbeCad"),
             Self::OverLimit { cap, limit } => match cap {
                 Cap::ManifestBytes => write!(f, "the manifest is larger than {limit} bytes"),
                 Cap::EntryBytes => write!(f, "the entry file is larger than {limit} bytes"),
@@ -306,7 +306,7 @@ fn ends_with(path: &str, suffix: &str) -> bool {
     file_label(path).to_ascii_lowercase().ends_with(suffix)
 }
 
-/// A file made by a newer SolidCraft has a field or a kind this version doesn't know, at any
+/// A file made by a newer OrbeCad has a field or a kind this version doesn't know, at any
 /// depth. serde says so in its message, also when a nested reader (a material card) adds its
 /// own prefix; anything else is damage.
 fn newer(e: &serde_json::Error) -> bool {
@@ -330,9 +330,9 @@ fn read_header(bytes: &[u8]) -> Result<Header, Reason> {
     if !identifier(&header.id) || !text(&header.name, 128) {
         return Err(Reason::Invalid("a library needs an id (lowercase letters, digits, . _ -) and a 1-128 byte name".into()));
     }
-    // A folder can't stand in for SolidCraft's own libraries, wherever it sits in the list.
-    if header.id.starts_with("solidcraft.") {
-        return Err(Reason::Invalid("library ids starting with `solidcraft.` are kept for SolidCraft's own libraries".into()));
+    // A folder can't stand in for OrbeCad's own libraries, wherever it sits in the list.
+    if header.id.starts_with("orbe.") {
+        return Err(Reason::Invalid("library ids starting with `orbe.` are kept for OrbeCad's own libraries".into()));
     }
     header.provenance.validate().map_err(|e| Reason::Invalid(e.to_string()))?;
     Ok(header)
@@ -472,10 +472,10 @@ impl Set {
 /// made once from their names (the starter presets keep their own ids). A test pins every id.
 /// Each entry's provenance names the table it comes from, as ATTRIBUTION.md lists it.
 fn built_in() -> Library {
-    use solidcraft_doc::{MATERIALS, appearance, appearance_pack::STARTER_PACK};
+    use orbe_doc::{MATERIALS, appearance, appearance_pack::STARTER_PACK};
     const LICENSE: &str = "MIT OR Apache-2.0";
-    const AUTHOR: &str = "SolidCraft contributors";
-    // A path in SolidCraft's source, as the starter pack's own provenance gives it.
+    const AUTHOR: &str = "OrbeCad contributors";
+    // A path in OrbeCad's source, as the starter pack's own provenance gives it.
     let from = |source: &str| Provenance { license: LICENSE.into(), author: Some(AUTHOR.into()), source_url: Some(source.into()) };
     let listed = |label: &str, kind: Kind, local: String, definition: crate::Result<Definition>, provenance: Provenance| Listed {
         label: label.to_string(),
@@ -514,7 +514,7 @@ fn built_in() -> Library {
     let provenance = Provenance { license: LICENSE.into(), author: Some(AUTHOR.into()), source_url: None };
     Library {
         folder: None,
-        header: Some(Header { format: FORMAT.into(), id: BUILT_IN_ID.into(), name: "SolidCraft".into(), provenance }),
+        header: Some(Header { format: FORMAT.into(), id: BUILT_IN_ID.into(), name: "OrbeCad".into(), provenance }),
         status: Status::Available,
         read_only: Some(Reason::BuiltIn),
         entries,

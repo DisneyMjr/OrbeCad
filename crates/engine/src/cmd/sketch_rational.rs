@@ -1,8 +1,8 @@
 //! Sketch intervals of weighted splines that have no exact Bézier or conic representation.
 
-use solidcore_record::{Vec2, brep::Curve};
-use solidcraft_geom::bspline::{HPoint, segment};
-use solidcraft_sketch::{CurveKind, Nurbs, Sketch};
+use orbecore_record::{Vec2, brep::Curve};
+use orbe_geom::bspline::{HPoint, segment};
+use orbe_sketch::{CurveKind, Nurbs, Sketch};
 
 use crate::Result;
 use crate::params::bad;
@@ -32,7 +32,7 @@ fn interval(curve: &Curve, [a, b]: [f64; 2], cmd: &str) -> Result<(Vec<Vec2>, u8
     } else {
         let tail = subcurve(curve, a, 1.0, cmd)?;
         let head = subcurve(curve, 0.0, b - 1.0, cmd)?;
-        solidcraft_kernel::curves::join_curves(&tail, &head, 1e-7).map_err(|e| bad(cmd, e.to_string()))?
+        orbe_kernel::curves::join_curves(&tail, &head, 1e-7).map_err(|e| bad(cmd, e.to_string()))?
     };
     let Curve::RationalSpline { knots, homogeneous } = piece else { return Err(bad(cmd, "expected a rational sketch spline interval")) };
     let degree =

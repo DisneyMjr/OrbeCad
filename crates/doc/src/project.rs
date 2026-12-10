@@ -10,12 +10,12 @@
 //! and selected interval. Straight edges stay lines, and tilted circles become ellipses or
 //! conics. Unsupported native curves fail explicitly; mesh bodies retain polyline fitting.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeMap;
 
-use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::Mesh;
-use solidcraft_sketch::{CurveKind, Link, LinkGeom, LinkKind, LinkPlacement, LinkSource, Sketch, WireCurve};
+use orbecore_record::{Plane, Seg2, Vec2, Vec3};
+use orbe_geom::Mesh;
+use orbe_sketch::{CurveKind, Link, LinkGeom, LinkKind, LinkPlacement, LinkSource, Sketch, WireCurve};
 
 use crate::eval::ModelState;
 use crate::expr::Value;
@@ -58,7 +58,7 @@ pub fn capture_link_sketch_placements(
     author: u64,
     frame: &crate::Mat,
     source: &LinkSource,
-) -> Result<Vec<solidcraft_sketch::SketchPlacement>> {
+) -> Result<Vec<orbe_sketch::SketchPlacement>> {
     if author == 0 {
         return Ok(Vec::new());
     }
@@ -70,7 +70,7 @@ pub fn capture_link_sketch_placements(
         if !crate::is_placement(&placement) {
             return Err(DocError::Invalid("captured sketch projection placement is invalid".into()));
         }
-        placements.push(solidcraft_sketch::SketchPlacement { sketch, placement });
+        placements.push(orbe_sketch::SketchPlacement { sketch, placement });
     }
     Ok(placements)
 }
@@ -197,7 +197,7 @@ pub struct Resolved {
     /// 3D curves (world coordinates).
     pub wires: Vec<Vec<Vec3>>,
     /// Each wire's exact curve where its source has one (an included edge or sketch curve),
-    /// one list per wire, empty for a curve known only as points ([`solidcraft_sketch::Wire::exact`]).
+    /// one list per wire, empty for a curve known only as points ([`orbe_sketch::Wire::exact`]).
     pub exact: Vec<Vec<WireCurve>>,
     pub source: LinkSource,
     /// The reference was not exactly where it was and was re-found on the nearest geometry.
@@ -422,7 +422,7 @@ fn resolve_uncached(
                 LinkKind::Intersect => {
                     let curves = sketch_curves(ss, ci);
                     let pieces: Vec<_> = curves.iter().map(|piece| (&piece.curve, piece.interval)).collect();
-                    let hits = solidcraft_kernel::curves::piece_plane_crossings(&pieces, plane).map_err(|e| DocError::Invalid(e.to_string()))?;
+                    let hits = orbe_kernel::curves::piece_plane_crossings(&pieces, plane).map_err(|e| DocError::Invalid(e.to_string()))?;
                     hits.into_iter().map(LinkGeom::Point).collect()
                 }
                 LinkKind::Include => {
@@ -567,10 +567,10 @@ fn resolve_uncached(
             }
         }
         LinkSource::SketchAxis { name } => {
-            vec![solidcraft_sketch::sketch_axis_geom(name).ok_or_else(|| DocError::Unknown(format!("sketch axis `{name}`")))?]
+            vec![orbe_sketch::sketch_axis_geom(name).ok_or_else(|| DocError::Unknown(format!("sketch axis `{name}`")))?]
         }
         LinkSource::Text { text, at, height, angle, font, style, .. } if style.path.is_none() => {
-            solidcraft_sketch::text_geometry_styled(font.as_deref(), text, *at, *height, *angle, style, None)?
+            orbe_sketch::text_geometry_styled(font.as_deref(), text, *at, *height, *angle, style, None)?
         }
         // Its path is a curve of its own sketch: set with the sketch (`Sketch::text_source_geometry`).
         LinkSource::Text { .. } => return Err(DocError::Invalid("a text on a path is set with its sketch".into())),
@@ -640,7 +640,7 @@ fn edge_curves(body: Option<&crate::ModelBody>, e: usize) -> Vec<WireCurve> {
     record
         .edges
         .get(e)
-        .filter(|edge| !matches!(edge.curve, solidcore_record::brep::Curve::SurfaceIntersection { .. }))
+        .filter(|edge| !matches!(edge.curve, orbecore_record::brep::Curve::SurfaceIntersection { .. }))
         .map(|edge| vec![WireCurve { curve: edge.parameters().clone(), interval: edge.interval }])
         .unwrap_or_default()
 }
@@ -661,26 +661,26 @@ enum EdgeSection {
 /// one crossing it and counts a contact at either end of the edge. A part of the edge lying in
 /// the plane is projected exactly, as a whole edge lying in it is.
 fn edge_section(body: &crate::ModelBody, e: usize, plane: &Plane) -> Result<EdgeSection> {
-    use solidcraft_kernel::curves::PlaneSection;
+    use orbe_kernel::curves::PlaneSection;
     if body.body.is_mesh() {
         return Ok(EdgeSection::Mesh);
     }
     let edge = body.body.record().edges.get(e).ok_or_else(|| lost("the edge"))?;
     let curve = edge.parameters();
-    let (points, parts) = match solidcraft_kernel::curves::plane_section(curve, edge.interval, plane).map_err(|e| DocError::Invalid(e.to_string()))? {
+    let (points, parts) = match orbe_kernel::curves::plane_section(curve, edge.interval, plane).map_err(|e| DocError::Invalid(e.to_string()))? {
         PlaneSection::InPlane => return Ok(EdgeSection::InPlane),
         PlaneSection::Meets { points, in_plane } => (points, in_plane),
     };
     let mut geom: Vec<LinkGeom> = points.into_iter().map(LinkGeom::Point).collect();
     for part in parts {
-        let projected = solidcraft_kernel::projection::projected_part(
+        let projected = orbe_kernel::projection::projected_part(
             curve,
             part.interval,
             part.ends,
             plane,
             body.body.planar_edges_tolerance(),
-            solidcraft_sketch::MAX_SPLINE_POINTS,
-            solidcraft_sketch::MAX_COORD,
+            orbe_sketch::MAX_SPLINE_POINTS,
+            orbe_sketch::MAX_COORD,
         )
         .map_err(|e| DocError::Invalid(e.to_string()))?
         .ok_or_else(|| DocError::Invalid(format!("exact projection is not supported for the part of native edge {e} in the sketch plane")))?;
@@ -715,16 +715,16 @@ fn projected_wires(
 /// in front of it.
 fn first_hits(
     target: &crate::ModelBody,
-    curves: Vec<(solidcore_record::brep::Curve, [f64; 2])>,
+    curves: Vec<(orbecore_record::brep::Curve, [f64; 2])>,
     toward: Vec3,
-) -> Result<Vec<(solidcore_record::brep::Curve, [f64; 2])>> {
+) -> Result<Vec<(orbecore_record::brep::Curve, [f64; 2])>> {
     let Some(dir) = toward.normalized() else { return Ok(curves) };
     let mesh = target.mesh();
     let reach = 2.0 * mesh.bounds().diagonal().max(1e-9);
     let slack = 4.0 * target.display_tol();
     let mut kept = Vec::with_capacity(curves.len());
     for (curve, interval) in curves {
-        let eval = solidcraft_geom::brep::eval::CurveEval::new(&curve).map_err(|e| DocError::Invalid(format!("projected curve: {e}")))?;
+        let eval = orbe_geom::brep::eval::CurveEval::new(&curve).map_err(|e| DocError::Invalid(format!("projected curve: {e}")))?;
         let mid = eval.point(0.5 * (interval[0] + interval[1])).ok_or_else(|| DocError::Invalid("projected curve: no middle point".into()))?;
         let origin = mid - dir * reach;
         let front = mesh.raycast(origin, dir).is_some_and(|(t, _)| t < reach - slack);
@@ -739,7 +739,7 @@ fn first_hits(
 /// direction they come (a projection split at a sphere's pole into two pieces that both end there
 /// joins again there, the second run the other way), each wire its points (for display) and its
 /// exact curves.
-fn joined_wires(curves: Vec<(solidcore_record::brep::Curve, [f64; 2])>, tol: f64) -> Result<(Vec<Vec<Vec3>>, Vec<Vec<WireCurve>>)> {
+fn joined_wires(curves: Vec<(orbecore_record::brep::Curve, [f64; 2])>, tol: f64) -> Result<(Vec<Vec<Vec3>>, Vec<Vec<WireCurve>>)> {
     let (mut wires, mut exact): (Vec<Vec<Vec3>>, Vec<Vec<WireCurve>>) = (Vec::new(), Vec::new());
     for (curve, interval) in curves {
         let pts = crate::kernel::PathPiece::Segs(crate::kernel::curve_path(&curve, interval)?).points();
@@ -786,7 +786,7 @@ fn joined_wires(curves: Vec<(solidcore_record::brep::Curve, [f64; 2])>, tol: f64
 /// `c` run the other way: negate its spline/angle parameter (with reversed controls
 /// or a turned y axis), or use `1 - t` for a line. Knot negation preserves narrow spans.
 fn reversed(c: &WireCurve) -> Option<WireCurve> {
-    use solidcore_record::brep::{Curve, Frame};
+    use orbecore_record::brep::{Curve, Frame};
     let [t0, t1] = c.interval;
     let flip = |frame: &Frame| Frame { origin: frame.origin, x_axis: frame.x_axis, y_axis: frame.y_axis.map(|v| -v) };
     let (curve, interval) = match &c.curve {
@@ -825,16 +825,16 @@ fn exact_edges(body: &crate::ModelBody, plane: &Plane, edges: &[usize]) -> Resul
         .iter()
         .map(|e| {
             let projected = if let Some(pieces) = body.body.cylinder_edge_projection(plane, *e) {
-                solidcraft_kernel::projection::classify_pieces(plane, &pieces, solidcraft_sketch::MAX_SPLINE_POINTS, solidcraft_sketch::MAX_COORD)
+                orbe_kernel::projection::classify_pieces(plane, &pieces, orbe_sketch::MAX_SPLINE_POINTS, orbe_sketch::MAX_COORD)
                     .map(Some)
             } else {
-                solidcraft_kernel::projection::projected_edge(
+                orbe_kernel::projection::projected_edge(
                     body.body.record(),
                     plane,
                     *e,
                     body.body.planar_edges_tolerance(),
-                    solidcraft_sketch::MAX_SPLINE_POINTS,
-                    solidcraft_sketch::MAX_COORD,
+                    orbe_sketch::MAX_SPLINE_POINTS,
+                    orbe_sketch::MAX_COORD,
                 )
             }
             .map_err(|e| DocError::Invalid(e.to_string()))?;
@@ -847,8 +847,8 @@ fn exact_edges(body: &crate::ModelBody, plane: &Plane, edges: &[usize]) -> Resul
 }
 
 /// Store the modelling operation's geometric images as document link state.
-fn projection_links(geometry: Vec<solidcraft_kernel::projection::Projection>) -> Result<Vec<LinkGeom>> {
-    use solidcraft_kernel::projection::Projection;
+fn projection_links(geometry: Vec<orbe_kernel::projection::Projection>) -> Result<Vec<LinkGeom>> {
+    use orbe_kernel::projection::Projection;
     geometry
         .into_iter()
         .map(|g| {
@@ -863,7 +863,7 @@ fn projection_links(geometry: Vec<solidcraft_kernel::projection::Projection>) ->
                     control: true,
                     degree: u8::try_from(degree).map_err(|_| DocError::Invalid("exact edge degree is not supported by a sketch".into()))?,
                     periodic: false,
-                    nurbs: (!implicit).then_some(solidcraft_sketch::Nurbs { knots: spline.knots, weights: spline.weights }),
+                    nurbs: (!implicit).then_some(orbe_sketch::Nurbs { knots: spline.knots, weights: spline.weights }),
                 },
                 Projection::Conic { a, apex, b, rho } => LinkGeom::Conic { a, apex, b, rho },
                 Projection::Ellipse { center, major, minor } => LinkGeom::Ellipse { c: center, major, minor },
@@ -899,16 +899,16 @@ fn names_kept(names: Vec<String>, before: usize, geom: &[LinkGeom]) -> Vec<Strin
 /// round's edges end a few 1e-5 mm short of their neighbours (#8284); the sketch only shares a
 /// point between ends 1e-7 apart, and without it the outline has no closed profile.
 fn meet_at_shared_ends(geom: &mut [LinkGeom], gap: f64) {
-    let met = solidcraft_kernel::projection::meet_at_shared_ends(geom.iter().cloned().map(outline_piece).collect(), gap);
+    let met = orbe_kernel::projection::meet_at_shared_ends(geom.iter().cloned().map(outline_piece).collect(), gap);
     for (g, m) in geom.iter_mut().zip(met) {
         *g = link_of_piece(m);
     }
 }
 
-/// Link geometry as an outline piece of the kernel's ([`solidcraft_kernel::projection::OutlinePiece`]), field
+/// Link geometry as an outline piece of the kernel's ([`orbe_kernel::projection::OutlinePiece`]), field
 /// by field.
-fn outline_piece(g: LinkGeom) -> solidcraft_kernel::projection::OutlinePiece {
-    use solidcraft_kernel::projection::OutlinePiece as Piece;
+fn outline_piece(g: LinkGeom) -> orbe_kernel::projection::OutlinePiece {
+    use orbe_kernel::projection::OutlinePiece as Piece;
     match g {
         LinkGeom::Point(p) => Piece::Point(p),
         LinkGeom::Line(a, b) => Piece::Line(a, b),
@@ -923,8 +923,8 @@ fn outline_piece(g: LinkGeom) -> solidcraft_kernel::projection::OutlinePiece {
 }
 
 /// An outline piece of the kernel's as link geometry, field by field.
-fn link_of_piece(g: solidcraft_kernel::projection::OutlinePiece) -> LinkGeom {
-    use solidcraft_kernel::projection::OutlinePiece as Piece;
+fn link_of_piece(g: orbe_kernel::projection::OutlinePiece) -> LinkGeom {
+    use orbe_kernel::projection::OutlinePiece as Piece;
     match g {
         Piece::Point(p) => LinkGeom::Point(p),
         Piece::Line(a, b) => LinkGeom::Line(a, b),
@@ -933,7 +933,7 @@ fn link_of_piece(g: solidcraft_kernel::projection::OutlinePiece) -> LinkGeom {
         Piece::Conic { a, apex, b, rho } => LinkGeom::Conic { a, apex, b, rho },
         Piece::Ellipse { c, major, minor } => LinkGeom::Ellipse { c, major, minor },
         Piece::Spline { pts, control, degree, periodic, nurbs } => {
-            LinkGeom::Spline { pts, control, degree, periodic, nurbs: nurbs.map(|(knots, weights)| solidcraft_sketch::Nurbs { knots, weights }) }
+            LinkGeom::Spline { pts, control, degree, periodic, nurbs: nurbs.map(|(knots, weights)| orbe_sketch::Nurbs { knots, weights }) }
         }
     }
 }
@@ -987,7 +987,7 @@ fn at_vertices(body: &crate::ModelBody, plane: &Plane, e: usize, g: &mut [LinkGe
                 // A collapsed free-form curve may attain a bound in its interior. Moving
                 // it to a nearby source vertex could cut that extremum off again.
                 LinkGeom::Line(..)
-                    if !matches!(edge.parameters(), solidcore_record::brep::Curve::Line { .. } | solidcore_record::brep::Curve::Polyline { .. }) =>
+                    if !matches!(edge.parameters(), orbecore_record::brep::Curve::Line { .. } | orbecore_record::brep::Curve::Polyline { .. }) =>
                 {
                     None
                 }
@@ -1189,7 +1189,7 @@ fn projection_face_edges(body: &crate::ModelBody, mesh: &Mesh, index: u32, plane
         .body
         .face_sources()
         .and_then(|sources| sources.get(index as usize))
-        .is_some_and(|source| matches!(source, Some(solidcraft_kernel::FaceSource::ShellPlanar { .. })));
+        .is_some_and(|source| matches!(source, Some(orbe_kernel::FaceSource::ShellPlanar { .. })));
     if shell_plane { order::raw_face_edges(mesh, index, plane) } else { order::face_edges(mesh, index, plane) }
 }
 
@@ -1198,11 +1198,11 @@ fn certified_planar_construction(body: &crate::ModelBody, index: usize) -> bool 
         matches!(
             source,
             Some(
-                solidcraft_kernel::FaceSource::ShellPlanar { producer: Some(_), .. }
-                    | solidcraft_kernel::FaceSource::Box { producer: Some(_), .. }
-                    | solidcraft_kernel::FaceSource::CylinderCap { .. }
-                    | solidcraft_kernel::FaceSource::CertifiedExtrudeSide { plane: Some(_), .. }
-                    | solidcraft_kernel::FaceSource::CertifiedExtrudeCap { .. }
+                orbe_kernel::FaceSource::ShellPlanar { producer: Some(_), .. }
+                    | orbe_kernel::FaceSource::Box { producer: Some(_), .. }
+                    | orbe_kernel::FaceSource::CylinderCap { .. }
+                    | orbe_kernel::FaceSource::CertifiedExtrudeSide { plane: Some(_), .. }
+                    | orbe_kernel::FaceSource::CertifiedExtrudeCap { .. }
             )
         )
     })
@@ -1512,7 +1512,7 @@ pub fn path_label(doc: &Document, path: &[u64]) -> String {
         return "the design".into();
     }
     path.iter()
-        .take(solidcraft_sketch::MAX_PLACEMENT_PATH + 1)
+        .take(orbe_sketch::MAX_PLACEMENT_PATH + 1)
         .map(|id| doc.occurrences.iter().find(|o| o.id == *id).map(|o| o.name.clone()).unwrap_or_else(|| format!("#{id}")))
         .collect::<Vec<_>>()
         .join("/")
@@ -1521,7 +1521,7 @@ pub fn path_label(doc: &Document, path: &[u64]) -> String {
 /// World transform of placement `path` of `component` (empty: the root). An error names the
 /// placement when it no longer exists or no longer places that component.
 fn placement_frame(doc: &Document, component: u64, path: &[u64], what: &str) -> Result<Mat> {
-    if path.len() > solidcraft_sketch::MAX_PLACEMENT_PATH || doc.occurrences.len() > crate::MAX_PLACEMENTS {
+    if path.len() > orbe_sketch::MAX_PLACEMENT_PATH || doc.occurrences.len() > crate::MAX_PLACEMENTS {
         return Err(DocError::Invalid(format!("{what} placement path exceeds work limits")));
     }
     let mut frame = crate::IDENTITY;
@@ -1546,7 +1546,7 @@ fn placement_frame(doc: &Document, component: u64, path: &[u64], what: &str) -> 
 
 /// Is `m` a rotation (or a reflection) and a translation, as a placement is?
 fn is_rigid(m: &Mat) -> bool {
-    solidcraft_kernel::affine::is_rigid(m, 1e-6, 1e-12)
+    orbe_kernel::affine::is_rigid(m, 1e-6, 1e-12)
 }
 
 /// The transform from the source's own frame (its body's frame, or its sketch's component
@@ -1693,7 +1693,7 @@ impl Motion2 {
 /// moved, or when it tilts against the plane (its projection then changes shape).
 fn in_plane_motion(seen: &Mat, now: &Mat, plane: &Plane) -> Option<Motion2> {
     let coordinates = |v: Vec3| [v.x, v.y, v.z];
-    let (a, [x, y]) = solidcraft_kernel::affine::projection_motion(seen, now, coordinates(plane.origin), coordinates(plane.x), coordinates(plane.y))?;
+    let (a, [x, y]) = orbe_kernel::affine::projection_motion(seen, now, coordinates(plane.origin), coordinates(plane.x), coordinates(plane.y))?;
     Some(Motion2 { a, b: Vec2::new(x, y) })
 }
 
@@ -1709,7 +1709,7 @@ pub struct EdgePieces {
     pub geom: Vec<LinkGeom>,
 }
 
-/// The name a deleted source edge is kept by in [`solidcraft_sketch::Link::omit_edges`]: its
+/// The name a deleted source edge is kept by in [`orbe_sketch::Link::omit_edges`]: its
 /// family's (its name without position and piece numbers). Only a whole family is ever left
 /// out, so numbers passing between its edges, or a later split of one of them, cannot leave out
 /// another edge instead. A name saved in the older nested form (`F5:blend:A|B`) is read as it is
@@ -1723,7 +1723,7 @@ pub fn omit_name(name: &str) -> String {
 /// family no edge belongs to any more is an error (the link is lost; nothing else is left out
 /// instead).
 pub fn omitted_edges(body: &crate::ModelBody, omit: &[String]) -> Result<std::collections::BTreeSet<usize>> {
-    if omit.len() > solidcraft_sketch::MAX_LINK_OMIT {
+    if omit.len() > orbe_sketch::MAX_LINK_OMIT {
         return Err(DocError::Invalid("too many deleted projection members".into()));
     }
     let keys: Vec<String> = crate::naming::edge_names(body).iter().map(|n| omit_name(n)).collect();
@@ -1748,7 +1748,7 @@ pub fn face_link_edges(
     placed: Placed,
     st: &ModelState,
     plane: &Plane,
-    link: &solidcraft_sketch::Link,
+    link: &orbe_sketch::Link,
     anchor: Option<&crate::FaceAnchor>,
 ) -> Result<Vec<EdgePieces>> {
     if link.kind == LinkKind::Intersect || !matches!(link.source, LinkSource::Face { .. }) {
@@ -2084,11 +2084,11 @@ pub fn refresh_wire_targets(
     sk: &mut Sketch,
     frame: Option<&(u64, crate::Mat)>,
 ) -> Vec<String> {
-    sk.frame = solidcraft_sketch::SketchFrame(Some(*plane));
+    sk.frame = orbe_sketch::SketchFrame(Some(*plane));
     let mut warn = Vec::new();
     for c in &mut sk.wire_constraints {
         let id = c.id.clone();
-        let Some(solidcraft_sketch::PlaneOf::Model(m)) = c.kind.plane_mut() else { continue };
+        let Some(orbe_sketch::PlaneOf::Model(m)) = c.kind.plane_mut() else { continue };
         if let Err(why) = resolve_model_plane(doc, vals, st, m, frame) {
             warn.push(format!("3D constraint {id}: {why}"));
         }
@@ -2102,7 +2102,7 @@ pub fn resolve_model_plane(
     doc: &Document,
     vals: &BTreeMap<String, Value>,
     st: &ModelState,
-    m: &mut solidcraft_sketch::ModelPlane,
+    m: &mut orbe_sketch::ModelPlane,
     frame: Option<&(u64, crate::Mat)>,
 ) -> std::result::Result<(), String> {
     {
@@ -2153,7 +2153,7 @@ pub fn pick_planar_face(st: &ModelState, body: Option<&str>, at: Vec3) -> std::r
     let mut found: Vec<(String, usize, Plane, &crate::ModelBody)> = Vec::new();
     for b in st.bodies.iter().filter(|b| body.is_none_or(|n| b.name == n) && !b.body.is_mesh()) {
         let tol = (b.body.size() * 1e-9).max(1e-6);
-        let query = solidcraft_kernel::query::Query::new(b.body.record());
+        let query = orbe_kernel::query::Query::new(b.body.record());
         for (_, i) in query.faces_at(at, tol) {
             if let Some(p) = b.body.planar_face(i) {
                 found.push((b.name.clone(), i, p, b));
@@ -2163,7 +2163,7 @@ pub fn pick_planar_face(st: &ModelState, body: Option<&str>, at: Vec3) -> std::r
     let Some((name, index, plane, b)) = found.first() else {
         return Err("no planar face of the model passes through that point".into());
     };
-    if !found.iter().all(|(_, _, p, _)| solidcraft_kernel::services::constraint::same_plane(p, plane)) {
+    if !found.iter().all(|(_, _, p, _)| orbe_kernel::services::constraint::same_plane(p, plane)) {
         return Err("that point lies where faces on different planes meet: pick a point inside one planar face".into());
     }
     let face = crate::naming::face_names(b).get(*index).cloned().ok_or_else(|| "that face has no name to keep it by".to_string())?;
@@ -2286,7 +2286,7 @@ pub fn hole_rim_along_ray(st: &ModelState, origin: Vec3, dir: Vec3, visible: imp
 
 /// Distance along `dir` (not necessarily unit) to the nearest opening, the point there, and one
 /// exact point on each of its full edges. All in the body's own coordinates.
-fn opening_along_ray(body: &solidcraft_kernel::Body, origin: Vec3, dir: Vec3) -> Option<(f64, Vec3, Vec<Vec3>)> {
+fn opening_along_ray(body: &orbe_kernel::Body, origin: Vec3, dir: Vec3) -> Option<(f64, Vec3, Vec<Vec3>)> {
     let planes = planar_faces(body)?;
     let span = ray_bounds(origin, dir, &body.exact_bounds().ok()?)?;
     let mut best: Option<(f64, Vec3, Vec<Vec3>)> = None;
@@ -2301,7 +2301,7 @@ fn opening_along_ray(body: &solidcraft_kernel::Body, origin: Vec3, dir: Vec3) ->
             continue;
         }
         let at = origin + dir * t;
-        if !at.is_finite() || !matches!(body.classify_point(at), Ok(solidcraft_kernel::PointClass::Outside)) {
+        if !at.is_finite() || !matches!(body.classify_point(at), Ok(orbe_kernel::PointClass::Outside)) {
             continue;
         }
         let Some(edges) = hole_edges(body, face, at) else { continue };
@@ -2311,7 +2311,7 @@ fn opening_along_ray(body: &solidcraft_kernel::Body, origin: Vec3, dir: Vec3) ->
 }
 
 /// The forward interval where a ray overlaps a body's exact box.
-fn ray_bounds(origin: Vec3, dir: Vec3, bounds: &solidcraft_geom::Aabb3) -> Option<(f64, f64)> {
+fn ray_bounds(origin: Vec3, dir: Vec3, bounds: &orbe_geom::Aabb3) -> Option<(f64, f64)> {
     let mut range: (f64, f64) = (0.0, f64::INFINITY);
     for (o, d, lo, hi) in
         [(origin.x, dir.x, bounds.min.x, bounds.max.x), (origin.y, dir.y, bounds.min.y, bounds.max.y), (origin.z, dir.z, bounds.min.z, bounds.max.z)]
@@ -2331,21 +2331,21 @@ fn ray_bounds(origin: Vec3, dir: Vec3, bounds: &solidcraft_geom::Aabb3) -> Optio
 }
 
 /// The exact plane of each B-rep face that has one, `None` for every other face.
-fn planar_faces(body: &solidcraft_kernel::Body) -> Option<Vec<Option<Plane>>> {
+fn planar_faces(body: &orbe_kernel::Body) -> Option<Vec<Option<Plane>>> {
     (!body.is_mesh() && body.face_count() <= HOLE_MAX_FACES).then(|| (0..body.face_count()).map(|face| body.planar_face(face)).collect())
 }
 
 /// One exact point on each edge of the innermost hole boundary containing `at`. Canonical loop
 /// winding distinguishes holes from material: outer loops are CCW, inner loops CW in the face's
 /// natural B-rep frame. Neither a display triangle nor a display polyline decides this.
-fn hole_edges(body: &solidcraft_kernel::Body, face: usize, at: Vec3) -> Option<Vec<Vec3>> {
+fn hole_edges(body: &orbe_kernel::Body, face: usize, at: Vec3) -> Option<Vec<Vec3>> {
     let record = body.record().faces.get(face)?;
     let frame = match &record.surface {
-        solidcore_record::brep::Surface::Plane { origin, u_axis, v_axis } => {
+        orbecore_record::brep::Surface::Plane { origin, u_axis, v_axis } => {
             let o = Vec3::from(*origin);
             (o, o + Vec3::from(*u_axis), o + Vec3::from(*v_axis))
         }
-        solidcore_record::brep::Surface::PlaneThrough { origin, u_point, v_point } => {
+        orbecore_record::brep::Surface::PlaneThrough { origin, u_point, v_point } => {
             (Vec3::from(*origin), Vec3::from(*u_point), Vec3::from(*v_point))
         }
         _ => return None,
@@ -2355,7 +2355,7 @@ fn hole_edges(body: &solidcraft_kernel::Body, face: usize, at: Vec3) -> Option<V
     let mut loops = Vec::new();
     let mut work = 0usize;
     for lp in &record.loops {
-        let solidcore_record::brep::Loop::Edges { edges } = lp else { continue };
+        let orbecore_record::brep::Loop::Edges { edges } = lp else { continue };
         work = work.checked_add(edges.len())?;
         if work > HOLE_MAX_EDGES || edges.is_empty() || edges.len() > HOLE_MAX_LOOP_EDGES {
             return None;
@@ -2369,7 +2369,7 @@ fn hole_edges(body: &solidcraft_kernel::Body, face: usize, at: Vec3) -> Option<V
     // containing loop must be a positive material boundary. This also allows nested holes
     // and islands without relying on producer loop ordering.
     loops.sort_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
-    let containing: Vec<(f64, &[solidcore_record::brep::OrientedEdge])> =
+    let containing: Vec<(f64, &[orbecore_record::brep::OrientedEdge])> =
         loops.iter().filter(|(_, edges)| loop_contains(edges, u, v)).map(|(area, edges)| (*area, edges.as_slice())).collect();
     let (&(area, edges), enclosing) = containing.split_first()?;
     if area >= 0.0 || enclosing.first().is_none_or(|(outer_area, _)| *outer_area <= 0.0) {
@@ -2381,7 +2381,7 @@ fn hole_edges(body: &solidcraft_kernel::Body, face: usize, at: Vec3) -> Option<V
         .map(|used| {
             let edge = body.record().edges.get(usize::try_from(used.edge).ok()?)?;
             let [t0, t1] = edge.interval;
-            solidcraft_geom::brep::eval::CurveEval::new(edge.parameters()).ok()?.point(t0.midpoint(t1)).filter(|p| p.is_finite())
+            orbe_geom::brep::eval::CurveEval::new(edge.parameters()).ok()?.point(t0.midpoint(t1)).filter(|p| p.is_finite())
         })
         .collect::<Option<Vec<_>>>()
         .filter(|points| !points.is_empty())
@@ -2404,7 +2404,7 @@ fn plane_point(plane: Plane, at: Vec3) -> Option<(f64, f64)> {
 /// Signed area of an ordered B-rep loop, evaluated on its exact pcurve geometry.
 /// Homogeneous rational weights are retained: this does not flatten a rational circle to its
 /// control polygon or consult the display tessellation.
-fn loop_area(edges: &[solidcore_record::brep::OrientedEdge]) -> Option<f64> {
+fn loop_area(edges: &[orbecore_record::brep::OrientedEdge]) -> Option<f64> {
     let mut work = HOLE_MAX_AREA_WORK;
     let mut area = 0.0;
     for used in edges {
@@ -2419,14 +2419,14 @@ const HOLE_MAX_AREA_WORK: usize = 2_000_000;
 
 /// Area contributions of an edge's exact pcurve over its active parameter interval. Each
 /// polynomial piece of that curve becomes one Bézier, with every rational weight retained.
-fn pcurve_spans(used: &solidcore_record::brep::OrientedEdge, work: &mut usize) -> Option<Vec<f64>> {
-    use solidcraft_geom::bspline::{HPoint, insert_knot, segment};
+fn pcurve_spans(used: &orbecore_record::brep::OrientedEdge, work: &mut usize) -> Option<Vec<f64>> {
+    use orbe_geom::bspline::{HPoint, insert_knot, segment};
     let [t0, t1] = used.pcurve.interval()?;
     let (knots, control) = match &used.pcurve {
-        solidcore_record::brep::Curve2::Spline { knots, points } => {
+        orbecore_record::brep::Curve2::Spline { knots, points } => {
             (knots.as_slice(), points.iter().map(|p| HPoint::weighted(Vec3::new(p[0], p[1], 0.0), 1.0)).collect::<Vec<_>>())
         }
-        solidcore_record::brep::Curve2::RationalSpline { knots, homogeneous } => {
+        orbecore_record::brep::Curve2::RationalSpline { knots, homogeneous } => {
             (knots.as_slice(), homogeneous.iter().map(|p| HPoint { x: p[0], y: p[1], z: 0.0, w: p[2] }).collect::<Vec<_>>())
         }
     };
@@ -2451,13 +2451,13 @@ fn pcurve_spans(used: &solidcore_record::brep::OrientedEdge, work: &mut usize) -
     (!spans.is_empty()).then_some(spans)
 }
 
-fn bezier_area(control: &[solidcraft_geom::bspline::HPoint]) -> Option<f64> {
-    let point = |p: solidcraft_geom::bspline::HPoint| {
+fn bezier_area(control: &[orbe_geom::bspline::HPoint]) -> Option<f64> {
+    let point = |p: orbe_geom::bspline::HPoint| {
         let q = p.project()?;
         Some(Vec2::new(q.x, q.y))
     };
     if control.len() == 2 {
-        return Some(solidcraft_geom::bezier(&[point(*control.first()?)?, point(*control.last()?)?])?.area_term());
+        return Some(orbe_geom::bezier(&[point(*control.first()?)?, point(*control.last()?)?])?.area_term());
     }
     if let [a, apex, b] = control {
         let (wa, wb, wc) = (a.w, apex.w, b.w);
@@ -2469,7 +2469,7 @@ fn bezier_area(control: &[solidcraft_geom::bspline::HPoint]) -> Option<f64> {
     }
     if control.iter().all(|p| p.w == 1.0) {
         let points = control.iter().copied().map(point).collect::<Option<Vec<_>>>()?;
-        return Some(solidcraft_geom::bezier(&points)?.area_term());
+        return Some(orbe_geom::bezier(&points)?.area_term());
     }
     rational_area(control)
 }
@@ -2477,8 +2477,8 @@ fn bezier_area(control: &[solidcraft_geom::bspline::HPoint]) -> Option<f64> {
 /// An integral over a general rational Bézier. Homogeneous de Casteljau evaluates
 /// (X,Y,W), while the quotient derivative gives ½(x y' - y x') = (X Y' - X' Y)/(2W²).
 /// Bounded Gauss–Legendre quadrature evaluates that exact curve, not a fitted polygon.
-fn rational_area(control: &[solidcraft_geom::bspline::HPoint]) -> Option<f64> {
-    use solidcraft_geom::bspline::HPoint;
+fn rational_area(control: &[orbe_geom::bspline::HPoint]) -> Option<f64> {
+    use orbe_geom::bspline::HPoint;
     if control.len() < 3 || control.iter().any(|p| !p.is_finite() || p.w <= 0.0) {
         return None;
     }
@@ -2521,14 +2521,14 @@ fn rational_area(control: &[solidcraft_geom::bspline::HPoint]) -> Option<f64> {
 
 /// Exact B-rep pcurve crossing containment. This follows the kernel's isoparametric face clipping:
 /// samples only bracket crossings; bisection then solves each one on the pcurve itself.
-fn loop_contains(edges: &[solidcore_record::brep::OrientedEdge], u: f64, v: f64) -> bool {
+fn loop_contains(edges: &[orbecore_record::brep::OrientedEdge], u: f64, v: f64) -> bool {
     let mut cuts = Vec::new();
     for used in edges {
         let Some([t0, t1]) = used.pcurve.interval() else { return false };
         let samples = pcurve_levels(&used.pcurve, t0, t1);
         for pair in samples.windows(2) {
             let (Some(a), Some(b)) = (pair.first().copied(), pair.last().copied()) else { return false };
-            let Some((qa, qb)) = solidcraft_kernel::curves::pcurve_eval(&used.pcurve, a).zip(solidcraft_kernel::curves::pcurve_eval(&used.pcurve, b))
+            let Some((qa, qb)) = orbe_kernel::curves::pcurve_eval(&used.pcurve, a).zip(orbe_kernel::curves::pcurve_eval(&used.pcurve, b))
             else {
                 return false;
             };
@@ -2539,14 +2539,14 @@ fn loop_contains(edges: &[solidcore_record::brep::OrientedEdge], u: f64, v: f64)
             let (mut lo, mut hi) = (a, b);
             for _ in 0..80 {
                 let mid = lo.midpoint(hi);
-                let Some(q) = solidcraft_kernel::curves::pcurve_eval(&used.pcurve, mid) else { return false };
+                let Some(q) = orbe_kernel::curves::pcurve_eval(&used.pcurve, mid) else { return false };
                 if (q[1] > v) == above_a {
                     lo = mid;
                 } else {
                     hi = mid;
                 }
             }
-            let Some(q) = solidcraft_kernel::curves::pcurve_eval(&used.pcurve, lo.midpoint(hi)).filter(|q| q[0].is_finite()) else { return false };
+            let Some(q) = orbe_kernel::curves::pcurve_eval(&used.pcurve, lo.midpoint(hi)).filter(|q| q[0].is_finite()) else { return false };
             cuts.push(q[0]);
         }
     }
@@ -2563,11 +2563,11 @@ fn loop_contains(edges: &[solidcore_record::brep::OrientedEdge], u: f64, v: f64)
 }
 
 /// At least 64 levels of each exact record interval, with internal spline knots included. Limited
-/// by solidcore-record's bounded knot and control-point counts.
-fn pcurve_levels(curve: &solidcore_record::brep::Curve2, lo: f64, hi: f64) -> Vec<f64> {
+/// by orbecore-record's bounded knot and control-point counts.
+fn pcurve_levels(curve: &orbecore_record::brep::Curve2, lo: f64, hi: f64) -> Vec<f64> {
     const LEVELS: usize = 64;
     let knots = match curve {
-        solidcore_record::brep::Curve2::Spline { knots, .. } | solidcore_record::brep::Curve2::RationalSpline { knots, .. } => knots.as_slice(),
+        orbecore_record::brep::Curve2::Spline { knots, .. } | orbecore_record::brep::Curve2::RationalSpline { knots, .. } => knots.as_slice(),
     };
     let mut out: Vec<_> = (0..=LEVELS).map(|i| lo + (hi - lo) * i as f64 / LEVELS as f64).collect();
     out.extend(knots.iter().copied().filter(|t| *t > lo && *t < hi));
@@ -2621,7 +2621,7 @@ fn project_sketch_curve(sk: &Sketch, from: &Plane, ci: usize, to: &Plane) -> Res
         let pts: Vec<Vec3> = sk.polyline(ci).iter().map(|p| from.to_world(*p)).collect();
         fit_world(to, &pts)
     };
-    let relation = solidcraft_kernel::projection::plane_relation(from, to);
+    let relation = orbe_kernel::projection::plane_relation(from, to);
     let parallel = relation.parallel;
     let edge_on = relation.edge_on;
     let flip = relation.flip;
@@ -2653,9 +2653,9 @@ fn project_sketch_curve(sk: &Sketch, from: &Plane, ci: usize, to: &Plane) -> Res
                 .iter()
                 .map(|p| sk.point(*p).ok_or_else(|| DocError::Invalid("missing source spline handle".into())))
                 .collect::<Result<_>>()?;
-            let pieces = solidcraft_sketch::fit_beziers_with_handles(&source, &tangents, *periodic).map_err(|e| DocError::Invalid(e.to_string()))?;
+            let pieces = orbe_sketch::fit_beziers_with_handles(&source, &tangents, *periodic).map_err(|e| DocError::Invalid(e.to_string()))?;
             projection_links(
-                solidcraft_kernel::projection::project_beziers(from, to, &pieces, edge_on, solidcraft_sketch::MAX_COORD)
+                orbe_kernel::projection::project_beziers(from, to, &pieces, edge_on, orbe_sketch::MAX_COORD)
                     .map_err(|e| DocError::Invalid(e.to_string()))?,
             )?
         }
@@ -2665,20 +2665,20 @@ fn project_sketch_curve(sk: &Sketch, from: &Plane, ci: usize, to: &Plane) -> Res
             if *control {
                 let metadata = nurbs.as_ref().map(|n| (n.knots.as_slice(), n.weights.as_slice()));
                 projection_links(
-                    solidcraft_kernel::projection::project_control(
+                    orbe_kernel::projection::project_control(
                         from,
                         to,
                         &source,
                         usize::from(*degree),
                         metadata,
                         edge_on,
-                        solidcraft_sketch::MAX_COORD,
+                        orbe_sketch::MAX_COORD,
                     )
                     .map_err(|e| DocError::Invalid(e.to_string()))?,
                 )?
             } else if parallel {
                 vec![LinkGeom::Spline {
-                    pts: solidcraft_kernel::projection::project_points(from, to, &source),
+                    pts: orbe_kernel::projection::project_points(from, to, &source),
                     control: false,
                     degree: *degree,
                     periodic: *periodic,
@@ -2686,14 +2686,14 @@ fn project_sketch_curve(sk: &Sketch, from: &Plane, ci: usize, to: &Plane) -> Res
                 }]
             } else {
                 projection_links(
-                    solidcraft_kernel::projection::project_fit(
+                    orbe_kernel::projection::project_fit(
                         from,
                         to,
                         &source,
                         *periodic,
-                        solidcraft_sketch::MAX_SPLINE_POINTS,
+                        orbe_sketch::MAX_SPLINE_POINTS,
                         edge_on,
-                        solidcraft_sketch::MAX_COORD,
+                        orbe_sketch::MAX_COORD,
                     )
                     .map_err(|e| DocError::Invalid(e.to_string()))?,
                 )?
@@ -2702,7 +2702,7 @@ fn project_sketch_curve(sk: &Sketch, from: &Plane, ci: usize, to: &Plane) -> Res
         // A circle or arc seen edge on is the line it covers, out to its own extremes: samples of
         // it fall short of them, by up to its chord tolerance (#17482).
         Some(CurveKind::Circle { .. } | CurveKind::Arc { .. }) if edge_on => {
-            match solidcraft_kernel::projection::project_arcs(from, to, &sk.segs(ci), solidcraft_sketch::MAX_COORD)
+            match orbe_kernel::projection::project_arcs(from, to, &sk.segs(ci), orbe_sketch::MAX_COORD)
                 .map_err(|e| DocError::Invalid(e.to_string()))?
             {
                 Some(geometry) => projection_links(geometry)?,
@@ -2807,7 +2807,7 @@ fn as_spline(pts: &[Vec2], tol: f64) -> Option<LinkGeom> {
         if fit.len() < 2 {
             return None;
         }
-        let poly = solidcraft_sketch::spline_polyline(&fit, false, 3);
+        let poly = orbe_sketch::spline_polyline(&fit, false, 3);
         let ok = pts.iter().all(|q| {
             poly.windows(2)
                 .map(|w| {
@@ -2951,10 +2951,10 @@ fn surface_facing(m: &Mesh, t: &[u32; 3], flat: Vec3) -> Vec3 {
 /// which is all it depends on ([`exact_silhouette_traced`]): the body (kept, so its shared data
 /// stays alive and no other body is taken for it), its record as written (JSON, which tells
 /// `-0.0` from `0.0`), its size, whether it is a mesh, and the sketch plane as written. A re-evaluation that makes the
-/// very same body ([`solidcraft_kernel::Body::same_shape`]), or one with the same record and
+/// very same body ([`orbe_kernel::Body::same_shape`]), or one with the same record and
 /// size (recomputing the timeline, opening the design again), reuses the outline.
 struct TracedOutline {
-    body: solidcraft_kernel::Body,
+    body: orbe_kernel::Body,
     record: String,
     size: u64,
     plane: String,
@@ -2998,8 +2998,8 @@ fn exact_silhouette(body: &crate::ModelBody, plane: &Plane) -> Option<Vec<LinkGe
 /// degree 1 one way with two rows of controls, each control of the second row its partner of the
 /// first moved by one vector parallel to `n` (with the same weight). Seen along `n`, such a face
 /// is edge-on everywhere and shows only its edges.
-fn extruded_along(rec: &solidcore_record::brep::Brep, f: usize, n: Vec3) -> bool {
-    use solidcore_record::brep::Surface;
+fn extruded_along(rec: &orbecore_record::brep::Brep, f: usize, n: Vec3) -> bool {
+    use orbecore_record::brep::Surface;
     let Some(face) = rec.faces.get(f) else { return false };
     // Each control as a point and its weight, by rows along u.
     let (u_knots, v_knots, rows): (&[f64], &[f64], Vec<Vec<(Vec3, f64)>>) = match &face.surface {
@@ -3043,7 +3043,7 @@ fn extruded_along(rec: &solidcore_record::brep::Brep, f: usize, n: Vec3) -> bool
 /// The outline of a solid seen along the sketch normal, from its exact faces and edges: the
 /// stretches of its edges between a face that faces the sketch and one that does not (and of an
 /// open sheet's border where its face faces the sketch; the kernel's
-/// [`Query::outline_stretches`](solidcraft_kernel::query::Query::outline_stretches)), each projected exactly as an edge link
+/// [`Query::outline_stretches`](orbe_kernel::query::Query::outline_stretches)), each projected exactly as an edge link
 /// projects it ([`exact_edges`], or the kernel's projection of the stretch), and the silhouettes of
 /// its curved faces as the drawing's hidden lines trace them ([`hlr::silhouettes`]). A face faces
 /// the sketch where its normal out of the material leans toward it; edge-on is away, as in
@@ -3056,16 +3056,16 @@ fn extruded_along(rec: &solidcore_record::brep::Brep, f: usize, n: Vec3) -> bool
 /// the kernel cannot read exactly here: the mesh's outline is traced
 /// then ([`silhouette`]).
 ///
-/// [`hlr::silhouettes`]: solidcraft_kernel::hlr::silhouettes
+/// [`hlr::silhouettes`]: orbe_kernel::hlr::silhouettes
 fn exact_silhouette_traced(body: &crate::ModelBody, plane: &Plane) -> Option<Vec<LinkGeom>> {
-    use solidcraft_kernel::hlr;
+    use orbe_kernel::hlr;
     if body.body.is_mesh() {
         return None;
     }
     let rec = body.body.record();
     let n = plane.normal();
     let size = body.body.size().max(1e-9);
-    let q = solidcraft_kernel::query::Query::new(rec);
+    let q = orbe_kernel::query::Query::new(rec);
     let mut edges = Vec::new();
     // The stretches of the edges on the outline, each projected as an edge link projects it.
     for stretch in q.outline_stretches(n, size).ok()? {
@@ -3076,7 +3076,7 @@ fn exact_silhouette_traced(body: &crate::ModelBody, plane: &Plane) -> Option<Vec
             at_vertices(body, plane, e, &mut g);
             g
         } else {
-            let pieces = solidcraft_kernel::projection::project_curve(
+            let pieces = orbe_kernel::projection::project_curve(
                 edge.parameters(),
                 stretch.range,
                 true,
@@ -3086,17 +3086,17 @@ fn exact_silhouette_traced(body: &crate::ModelBody, plane: &Plane) -> Option<Vec
                 &mut 262_144,
             )?;
             let classified =
-                solidcraft_kernel::projection::classify_pieces(plane, &pieces, solidcraft_sketch::MAX_SPLINE_POINTS, solidcraft_sketch::MAX_COORD)
+                orbe_kernel::projection::classify_pieces(plane, &pieces, orbe_sketch::MAX_SPLINE_POINTS, orbe_sketch::MAX_COORD)
                     .ok()?;
             projection_links(classified).ok()?
         };
         // Tidied by the kernel: an edge seen end on is a point of the outline, not a curve of it.
-        edges.extend(solidcraft_kernel::projection::tidy_stretch(geom.into_iter().map(outline_piece).collect()));
+        edges.extend(orbe_kernel::projection::tidy_stretch(geom.into_iter().map(outline_piece).collect()));
     }
     // The silhouettes of the curved faces, traced where they lie inside them.
     // Prepared once per body: every sketch that projects it, on any plane, shares it.
     let def = body.body.outline_prepared()?;
-    let opts = hlr::Options { trim_samples: solidcraft_kernel::OUTLINE_TRIM_SAMPLES, threads: 1, ..hlr::Options::default() };
+    let opts = hlr::Options { trim_samples: orbe_kernel::OUTLINE_TRIM_SAMPLES, threads: 1, ..hlr::Options::default() };
     // A free-form face hidden lines leave out is no matter when it is a straight extrusion along
     // the sketch normal (the walls of an extruded letter or spline profile): seen edge-on all
     // over, its outline is its edges, which the stretches above already hold. Falling back to the
@@ -3111,15 +3111,15 @@ fn exact_silhouette_traced(body: &crate::ModelBody, plane: &Plane) -> Option<Vec
     let mut sils = Vec::new();
     for s in hlr::silhouettes(def, &placed, &view, &opts).ok()? {
         match s.accuracy {
-            solidcraft_geom::section::CurveAccuracy::Analytic => {
+            orbe_geom::section::CurveAccuracy::Analytic => {
                 let pieces: Vec<LinkGeom> = s.geometry.iter().map(LinkGeom::from_seg).collect::<Option<_>>()?;
-                sils.extend(solidcraft_kernel::projection::tidy_silhouette(pieces.into_iter().map(outline_piece).collect()));
+                sils.extend(orbe_kernel::projection::tidy_silhouette(pieces.into_iter().map(outline_piece).collect()));
             }
             _ => {
                 let pts: Vec<Vec2> = s.points.iter().map(|p| Vec2::new(p[0], p[1])).collect();
                 // A traced silhouette along an edge already in the outline (a round's end, where
                 // the view grazes the round) is that edge.
-                if pts.iter().all(|p| edges.iter().any(|g| solidcraft_kernel::projection::near(g, *p, size * 1e-6))) {
+                if pts.iter().all(|p| edges.iter().any(|g| orbe_kernel::projection::near(g, *p, size * 1e-6))) {
                     continue;
                 }
                 let tol = size * 1e-5;
@@ -3136,8 +3136,8 @@ fn exact_silhouette_traced(body: &crate::ModelBody, plane: &Plane) -> Option<Vec
     // edge's own end there. Edges come first, so their exact ends are the ones kept.
     let mut out = edges;
     out.extend(sils);
-    let out = solidcraft_kernel::projection::meet_at_shared_ends(out, 8.0 * def.report.max_trim_chord + size * 1e-7);
-    Some(solidcraft_kernel::projection::drop_coincident(out, (size * 1e-9).max(1e-7)).into_iter().map(link_of_piece).collect())
+    let out = orbe_kernel::projection::meet_at_shared_ends(out, 8.0 * def.report.max_trim_chord + size * 1e-7);
+    Some(orbe_kernel::projection::drop_coincident(out, (size * 1e-9).max(1e-7)).into_iter().map(link_of_piece).collect())
 }
 
 /// The ends of `g` (none for a closed curve or a point).
@@ -3157,7 +3157,7 @@ fn piece_ends(g: &LinkGeom) -> Option<[Vec2; 2]> {
 /// this face's edges nowhere. `geom` as it is when it has no open end, the face is planar or
 /// meshed, or the kernel cannot trace its silhouette exactly.
 fn closed_by_silhouettes(body: &crate::ModelBody, plane: &Plane, face: usize, geom: Vec<LinkGeom>) -> Vec<LinkGeom> {
-    use solidcraft_kernel::hlr;
+    use orbe_kernel::hlr;
     let size = body.body.size().max(1e-9);
     let tol = size * 1e-6;
     let ends: Vec<Vec2> = geom.iter().filter_map(piece_ends).flatten().collect();
@@ -3166,18 +3166,18 @@ fn closed_by_silhouettes(body: &crate::ModelBody, plane: &Plane, face: usize, ge
         return geom;
     }
     let Some(def) = body.body.outline_prepared() else { return geom };
-    let opts = hlr::Options { trim_samples: solidcraft_kernel::OUTLINE_TRIM_SAMPLES, threads: 1, ..hlr::Options::default() };
+    let opts = hlr::Options { trim_samples: orbe_kernel::OUTLINE_TRIM_SAMPLES, threads: 1, ..hlr::Options::default() };
     let view = hlr::View { x: plane.x, y: plane.y, d: plane.normal() };
     let placed = hlr::Placement { body: 0, rotation: [Vec3::X, Vec3::Y, Vec3::Z], translation: Vec3::ZERO - plane.origin };
     let Ok(silhouettes) = hlr::silhouettes(def, &placed, &view, &opts) else { return geom };
     let closes = |p: Vec2| open.iter().any(|q| q.dist(p) <= tol);
     let mut sides = Vec::new();
     for s in silhouettes {
-        if s.face != face || !matches!(s.accuracy, solidcraft_geom::section::CurveAccuracy::Analytic) {
+        if s.face != face || !matches!(s.accuracy, orbe_geom::section::CurveAccuracy::Analytic) {
             continue;
         }
         let Some(pieces) = s.geometry.iter().map(LinkGeom::from_seg).collect::<Option<Vec<_>>>() else { continue };
-        let pieces = solidcraft_kernel::projection::tidy_silhouette(pieces.into_iter().map(outline_piece).collect());
+        let pieces = orbe_kernel::projection::tidy_silhouette(pieces.into_iter().map(outline_piece).collect());
         let pieces: Vec<LinkGeom> = pieces.into_iter().map(link_of_piece).collect();
         let (Some(first), Some(last)) = (pieces.first().and_then(piece_ends), pieces.last().and_then(piece_ends)) else { continue };
         if closes(first[0]) && closes(last[1]) {
@@ -3189,8 +3189,8 @@ fn closed_by_silhouettes(body: &crate::ModelBody, plane: &Plane, face: usize, ge
     }
     let mut out: Vec<_> = geom.into_iter().map(outline_piece).collect();
     out.extend(sides.into_iter().map(outline_piece));
-    let out = solidcraft_kernel::projection::meet_at_shared_ends(out, tol);
-    solidcraft_kernel::projection::drop_coincident(out, (size * 1e-9).max(1e-7)).into_iter().map(link_of_piece).collect()
+    let out = orbe_kernel::projection::meet_at_shared_ends(out, tol);
+    orbe_kernel::projection::drop_coincident(out, (size * 1e-9).max(1e-7)).into_iter().map(link_of_piece).collect()
 }
 
 /// The outline of a body seen along the sketch normal: mesh edges between triangles facing the
@@ -3199,7 +3199,7 @@ fn closed_by_silhouettes(body: &crate::ModelBody, plane: &Plane, face: usize, ge
 /// either way: a round wall seen edge-on joins its two rims at different angles, and thin
 /// slivers of a narrow chamfer can point the other way. Any other triangle faces as the surface
 /// does at its corners ([`surface_facing`]).
-fn silhouette(plane: &Plane, m: &Mesh, body: Option<&solidcraft_kernel::Body>) -> Vec<LinkGeom> {
+fn silhouette(plane: &Plane, m: &Mesh, body: Option<&orbe_kernel::Body>) -> Vec<LinkGeom> {
     let n = plane.normal();
     let size = m.bounds().diagonal().max(1e-9);
     // Vertices welded within this: the copies of a vertex on the seam between two faces can lie
@@ -3348,10 +3348,10 @@ enum Facing {
 /// plane (edge-on when it contains `n`), a cylinder about `n` (edge-on), a cone about `n`.
 /// `sum` is the face's triangles' normals weighted by their areas, dotted with `n`: the side a
 /// plane or such a cone faces. `None` for any other face: each triangle says.
-fn face_facing(body: &solidcraft_kernel::Body, face: u32, n: Vec3, sum: f64) -> Option<Facing> {
-    use solidcraft_kernel::FaceSurface;
+fn face_facing(body: &orbe_kernel::Body, face: u32, n: Vec3, sum: f64) -> Option<Facing> {
+    use orbe_kernel::FaceSurface;
     let side = if sum > 0.0 { Facing::Front } else { Facing::Away };
-    match solidcraft_kernel::face_surface(body, face as usize)? {
+    match orbe_kernel::face_surface(body, face as usize)? {
         FaceSurface::Plane { normal, .. } if normal.vec().dot(n).abs() < 1e-9 => Some(Facing::Away),
         FaceSurface::Plane { .. } => Some(side),
         FaceSurface::Cylinder { axis, .. } if axis.vec().dot(n).abs() > 1.0 - 1e-12 => Some(Facing::Away),
@@ -3362,11 +3362,11 @@ fn face_facing(body: &solidcraft_kernel::Body, face: u32, n: Vec3, sum: f64) -> 
 
 /// The section of face `face` of `body` by the sketch plane, exactly, when the face's surface is
 /// one of revolution (a cylinder, cone, sphere or torus) and the plane holds its axis: lines
-/// and circles from the kernel, trimmed at the face's edges ([`solidcraft_kernel::axial_face_section`],
+/// and circles from the kernel, trimmed at the face's edges ([`orbe_kernel::axial_face_section`],
 /// #17496, #17498, #17499, #17500). `None` for any other face or plane, which [`section`] cuts.
 fn axial_section(body: &crate::ModelBody, plane: &Plane, face: u32) -> Result<Option<Vec<LinkGeom>>> {
-    use solidcraft_kernel::AxialPiece;
-    let Some(pieces) = solidcraft_kernel::axial_face_section(&body.body, face as usize, plane).map_err(|e| DocError::Invalid(e.to_string()))? else {
+    use orbe_kernel::AxialPiece;
+    let Some(pieces) = orbe_kernel::axial_face_section(&body.body, face as usize, plane).map_err(|e| DocError::Invalid(e.to_string()))? else {
         return Ok(None);
     };
     let local = |[x, y, z]: [f64; 3]| plane.to_local(Vec3::new(x, y, z));
@@ -3394,8 +3394,8 @@ fn shaded_flat(b: &crate::ModelBody) -> bool {
 /// facet to the next, a chamfer 45.
 const SMOOTH_TURN_DEGREES: f64 = 40.0;
 
-/// How far an STL exported for CAD strays from its part, as a share of its size: SolidCraft's
-/// own standard export's chord (`solidcraft_io::MeshQuality::Standard`).
+/// How far an STL exported for CAD strays from its part, as a share of its size: OrbeCad's
+/// own standard export's chord (`orbe_io::MeshQuality::Standard`).
 const STL_CHORD: f64 = 2e-4;
 
 /// `shaded_flat`: `m` is the display mesh of a mesh body without shading normals of its own
@@ -3849,7 +3849,7 @@ fn refine_rounds(mut v: Vec<LinkGeom>, exact: &[Vec2], size: f64) -> Vec<LinkGeo
         changed = false;
         for &(i, ki, j, kj) in &joints {
             let (Some(p), Some(q)) = (end_now(&stands, i, ki), end_now(&stands, j, kj)) else { continue };
-            if p.dist(q) > solidcraft_sketch::ENDPOINT_JOIN_TOL {
+            if p.dist(q) > orbe_sketch::ENDPOINT_JOIN_TOL {
                 for k in [i, j] {
                     if let Some(s) = stands.get_mut(k).filter(|s| **s) {
                         *s = false;
@@ -4406,12 +4406,12 @@ fn fit_piece(p: &[Vec2], tol: f64, exact: bool, preserve_arcs: bool, out: &mut V
 #[cfg(test)]
 mod exact_loop_tests {
     use super::*;
-    use solidcore_record::brep::Curve2;
+    use orbecore_record::brep::Curve2;
 
     #[test]
     fn a_full_rational_circle_has_an_exact_signed_area() {
         let c = std::f64::consts::FRAC_1_SQRT_2;
-        let edge = solidcore_record::brep::OrientedEdge {
+        let edge = orbecore_record::brep::OrientedEdge {
             edge: 0,
             forward: true,
             pcurve: Curve2::RationalSpline {
@@ -4440,9 +4440,9 @@ mod exact_loop_tests {
     #[test]
     fn a_degree_elevated_quarter_circle_has_the_expected_area() {
         let c = std::f64::consts::FRAC_1_SQRT_2;
-        let p0 = solidcraft_geom::bspline::HPoint { x: 1.0, y: 0.0, z: 0.0, w: 1.0 };
-        let p1 = solidcraft_geom::bspline::HPoint { x: c, y: c, z: 0.0, w: c };
-        let p2 = solidcraft_geom::bspline::HPoint { x: 0.0, y: 1.0, z: 0.0, w: 1.0 };
+        let p0 = orbe_geom::bspline::HPoint { x: 1.0, y: 0.0, z: 0.0, w: 1.0 };
+        let p1 = orbe_geom::bspline::HPoint { x: c, y: c, z: 0.0, w: c };
+        let p2 = orbe_geom::bspline::HPoint { x: 0.0, y: 1.0, z: 0.0, w: 1.0 };
         let cubic = [p0, p0 * (1.0 / 3.0) + p1 * (2.0 / 3.0), p1 * (2.0 / 3.0) + p2 * (1.0 / 3.0), p2];
         let area = rational_area(&cubic).expect("degree-elevated quarter circle");
         assert!((area - std::f64::consts::FRAC_PI_4).abs() < 1e-8, "{area}");

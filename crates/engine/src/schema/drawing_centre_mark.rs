@@ -14,7 +14,7 @@ pub struct MarkId(pub u64);
 impl<'de> Deserialize<'de> for MarkId {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => solidcraft_doc::ids::decode(&s).map(MarkId).ok_or_else(|| D::Error::custom("must be a centre mark id")),
+            Value::String(s) => orbe_doc::ids::decode(&s).map(MarkId).ok_or_else(|| D::Error::custom("must be a centre mark id")),
             _ => Err(D::Error::custom("must be a centre mark id")),
         }
     }

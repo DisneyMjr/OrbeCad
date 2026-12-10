@@ -1,4 +1,4 @@
-//! Geometry foundation for SolidCraft: 2D/3D vectors, sketch planes, axis-aligned boxes,
+//! Geometry foundation for OrbeCad: 2D/3D vectors, sketch planes, axis-aligned boxes,
 //! triangle meshes with their measures (volume, area, centroid), and freeform surface maths
 //! (B-spline basis and NURBS surfaces in [`bspline`], spline spaces and the operators that make
 //! splines compatible in [`spline_space`], one-surface fills of closed loops in [`fill`],
@@ -48,36 +48,36 @@ pub mod spline_space;
 pub mod stderr;
 pub mod surface_texture;
 pub mod table;
-/// The plan evaluator and the display plan, solidcore-tess's (RFC 0003, items 1.1 and 1.8;
-/// `solidcore_tess::eval`), under their old path.
+/// The plan evaluator and the display plan, orbecore-tess's (RFC 0003, items 1.1 and 1.8;
+/// `orbecore_tess::eval`), under their old path.
 pub mod tess {
-    pub use solidcore_tess::eval::{MAX_EVAL_KNOTS, MAX_EVAL_POINTS, MAX_SPLINE_DEGREE, basis, basis_ders, span_of, uv};
-    pub use solidcore_tess::{EvalCurve, EvalSurface, FacePlan, TessPlan};
+    pub use orbecore_tess::eval::{MAX_EVAL_KNOTS, MAX_EVAL_POINTS, MAX_SPLINE_DEGREE, basis, basis_ders, span_of, uv};
+    pub use orbecore_tess::{EvalCurve, EvalSurface, FacePlan, TessPlan};
 
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
 
-    /// A vector of SolidCraft's as the kernel's.
-    pub fn to_kernel(v: Vec3) -> solidcore_tess::eval::Vec3 {
-        solidcore_tess::eval::Vec3::new(v.x, v.y, v.z)
+    /// A vector of OrbeCad's as the kernel's.
+    pub fn to_kernel(v: Vec3) -> orbecore_tess::eval::Vec3 {
+        orbecore_tess::eval::Vec3::new(v.x, v.y, v.z)
     }
 
-    /// A vector of the kernel's as SolidCraft's.
-    pub fn from_kernel(v: solidcore_tess::eval::Vec3) -> Vec3 {
+    /// A vector of the kernel's as OrbeCad's.
+    pub fn from_kernel(v: orbecore_tess::eval::Vec3) -> Vec3 {
         Vec3::new(v.x, v.y, v.z)
     }
 
-    /// A point and two derivatives of the kernel's as SolidCraft's.
-    pub fn from_kernel3((a, b, c): (solidcore_tess::eval::Vec3, solidcore_tess::eval::Vec3, solidcore_tess::eval::Vec3)) -> (Vec3, Vec3, Vec3) {
+    /// A point and two derivatives of the kernel's as OrbeCad's.
+    pub fn from_kernel3((a, b, c): (orbecore_tess::eval::Vec3, orbecore_tess::eval::Vec3, orbecore_tess::eval::Vec3)) -> (Vec3, Vec3, Vec3) {
         (from_kernel(a), from_kernel(b), from_kernel(c))
     }
 
-    /// The kernel's partial derivatives ([`solidcore_tess::eval::partials`]) in SolidCraft's
+    /// The kernel's partial derivatives ([`orbecore_tess::eval::partials`]) in OrbeCad's
     /// vectors.
     pub mod partials {
-        use solidcore_record::Vec3;
-        pub use solidcore_tess::eval::partials::MAX_PARTIAL_ORDER;
-        pub use solidcore_tess::eval::partials::orders;
-        pub use solidcore_tess::eval::partials::trig_derivative;
+        use orbecore_record::Vec3;
+        pub use orbecore_tess::eval::partials::MAX_PARTIAL_ORDER;
+        pub use orbecore_tess::eval::partials::orders;
+        pub use orbecore_tess::eval::partials::trig_derivative;
 
         /// A surface's partial derivatives at a point: `d[i][j]` is `∂^(i+j) S / ∂u^i ∂v^j`, filled
         /// for `i + j ≤` [`MAX_PARTIAL_ORDER`] and zero past it.
@@ -93,15 +93,15 @@ pub mod tess {
             Some(d)
         }
 
-        /// The kernel's table in SolidCraft's vectors.
-        pub fn from_kernel(d: solidcore_tess::eval::partials::Partials) -> Partials {
+        /// The kernel's table in OrbeCad's vectors.
+        pub fn from_kernel(d: orbecore_tess::eval::partials::Partials) -> Partials {
             d.map(|row| row.map(super::from_kernel))
         }
     }
 
-    /// A plan evaluated into SolidCraft's [`crate::Mesh`].
+    /// A plan evaluated into OrbeCad's [`crate::Mesh`].
     pub trait EvaluateMesh {
-        /// The plan's mesh ([`TessPlan::evaluate`]), as SolidCraft's mesh.
+        /// The plan's mesh ([`TessPlan::evaluate`]), as OrbeCad's mesh.
         fn evaluate_mesh(&self) -> crate::Mesh;
     }
 
@@ -157,8 +157,8 @@ pub use unit_vec3::UnitVec3;
 pub use vec::Vec2Geom;
 pub use vec::Vec3Geom;
 
-/// The geometry traits of the record's plain data ([`solidcore_record::Vec3`],
-/// [`solidcore_record::Plane`], the profile types), in scope with `use solidcraft_geom::prelude::*`.
+/// The geometry traits of the record's plain data ([`orbecore_record::Vec3`],
+/// [`orbecore_record::Plane`], the profile types), in scope with `use orbe_geom::prelude::*`.
 pub mod prelude {
     pub use crate::Loop2ArcFit as _;
     pub use crate::Loop2Geom as _;

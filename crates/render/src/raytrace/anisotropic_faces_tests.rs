@@ -1,8 +1,8 @@
 use super::*;
 use crate::ProductMesh;
 use crate::job::{AnisotropicFaceOptions, CancelToken, ImageRequest, Integrator, TaskPoll};
-use solidcraft_geom::Mesh;
-use solidcraft_viewport::{Camera, StandardView};
+use orbe_geom::Mesh;
+use orbe_viewport::{Camera, StandardView};
 use std::sync::Arc;
 
 fn body(name: &str, x: f64) -> ProductMesh {

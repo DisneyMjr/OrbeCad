@@ -1,11 +1,11 @@
-//! The router's body-making operations ([`solidcraft_kernel_api::Modelling`]).
+//! The router's body-making operations ([`orbe_kernel_api::Modelling`]).
 
-use solidcore_record::{Plane, Region2, Vec2, Vec3};
-use solidcraft_kernel_api::{Axis2, BoolOp, ChamferSide, FilletTurn, Modelling, OpKind, Primitive};
+use orbecore_record::{Plane, Region2, Vec2, Vec3};
+use orbe_kernel_api::{Axis2, BoolOp, ChamferSide, FilletTurn, Modelling, OpKind, Primitive};
 
 use super::{Which, which};
 use crate::Result;
-use crate::backend::Solidcore;
+use crate::backend::Orbecore;
 use crate::body::Body;
 
 /// The axis-aligned box between two opposite corners.
@@ -30,7 +30,7 @@ pub fn torus(center: Vec3, major: f64, minor: f64) -> Result<Body> {
 
 fn primitive(p: &Primitive) -> Result<Body> {
     match which(OpKind::of_primitive(p)) {
-        Which::Solidcore => Solidcore.primitive(p),
+        Which::Orbecore => Orbecore.primitive(p),
     }
 }
 
@@ -38,7 +38,7 @@ fn primitive(p: &Primitive) -> Result<Body> {
 /// region that stays apart.
 pub fn extrude(plane: &Plane, regions: &[Region2], start: f64, end: f64) -> Result<Vec<Body>> {
     match which(OpKind::Extrude) {
-        Which::Solidcore => Solidcore.extrude(plane, regions, start, end),
+        Which::Orbecore => Orbecore.extrude(plane, regions, start, end),
     }
 }
 
@@ -46,14 +46,14 @@ pub fn extrude(plane: &Plane, regions: &[Region2], start: f64, end: f64) -> Resu
 /// `axis_dir` (plane coordinates).
 pub fn revolve(plane: &Plane, regions: &[Region2], axis_origin: Vec2, axis_dir: Vec2, angle: f64) -> Result<Vec<Body>> {
     match which(OpKind::Revolve) {
-        Which::Solidcore => Solidcore.revolve(plane, regions, Axis2 { origin: axis_origin, dir: axis_dir }, angle, false),
+        Which::Orbecore => Orbecore.revolve(plane, regions, Axis2 { origin: axis_origin, dir: axis_dir }, angle, false),
     }
 }
 
 /// [`revolve`], as the whole revolution's form where the angle is a full turn.
 pub fn revolve_whole(plane: &Plane, regions: &[Region2], axis_origin: Vec2, axis_dir: Vec2, angle: f64) -> Result<Vec<Body>> {
     match which(OpKind::Revolve) {
-        Which::Solidcore => Solidcore.revolve(plane, regions, Axis2 { origin: axis_origin, dir: axis_dir }, angle, true),
+        Which::Orbecore => Orbecore.revolve(plane, regions, Axis2 { origin: axis_origin, dir: axis_dir }, angle, true),
     }
 }
 
@@ -62,7 +62,7 @@ pub fn revolve_whole(plane: &Plane, regions: &[Region2], axis_origin: Vec2, axis
 /// ([`Body::history`]) over the operands `[a, b]` where the kernel reports it.
 pub fn boolean(a: &Body, b: &Body, op: BoolOp) -> Result<Option<Body>> {
     match which(OpKind::Boolean) {
-        Which::Solidcore => Solidcore.boolean(a, b, op),
+        Which::Orbecore => Orbecore.boolean(a, b, op),
     }
 }
 
@@ -71,14 +71,14 @@ pub fn boolean(a: &Body, b: &Body, op: BoolOp) -> Result<Option<Body>> {
 /// finds the largest that works).
 pub fn fillet(body: &Body, edges: &[Vec3], radius: f64) -> Result<Body> {
     match which(OpKind::Fillet) {
-        Which::Solidcore => Solidcore.fillet(body, edges, radius, FilletTurn::Mitre),
+        Which::Orbecore => Orbecore.fillet(body, edges, radius, FilletTurn::Mitre),
     }
 }
 
 /// An equal chamfer of the edges nearest to the given points.
 pub fn chamfer(body: &Body, edges: &[Vec3], distance: f64) -> Result<Body> {
     match which(OpKind::Chamfer) {
-        Which::Solidcore => Solidcore.chamfer(body, edges, distance),
+        Which::Orbecore => Orbecore.chamfer(body, edges, distance),
     }
 }
 
@@ -86,27 +86,27 @@ pub fn chamfer(body: &Body, edges: &[Vec3], distance: f64) -> Result<Body> {
 /// (the one facing up most, the other with `flip`), the second side by distance or angle.
 pub fn chamfer_sides(body: &Body, edges: &[Vec3], d1: f64, side: ChamferSide, flip: bool) -> Result<Body> {
     match which(OpKind::Chamfer) {
-        Which::Solidcore => Solidcore.chamfer_sides(body, edges, d1, side, flip),
+        Which::Orbecore => Orbecore.chamfer_sides(body, edges, d1, side, flip),
     }
 }
 
 /// The body hollowed to `thickness`, open at the faces nearest `open`.
 pub fn shell(b: &Body, open: &[Vec3], thickness: f64) -> Result<Body> {
     match which(OpKind::Shell) {
-        Which::Solidcore => Solidcore.shell(b, open, thickness),
+        Which::Orbecore => Orbecore.shell(b, open, thickness),
     }
 }
 
 /// A sheet thickened to `thickness`, to both sides when `symmetric`.
 pub fn thicken(body: &Body, thickness: f64, symmetric: bool) -> Result<Body> {
     match which(OpKind::Thicken) {
-        Which::Solidcore => Solidcore.thicken(body, thickness, symmetric),
+        Which::Orbecore => Orbecore.thicken(body, thickness, symmetric),
     }
 }
 
 /// The faces nearest `at` moved `distance` along their normals.
 pub fn offset_faces(b: &Body, at: &[Vec3], distance: f64) -> Result<Body> {
     match which(OpKind::OffsetFaces) {
-        Which::Solidcore => Solidcore.offset_faces(b, at, distance),
+        Which::Orbecore => Orbecore.offset_faces(b, at, distance),
     }
 }

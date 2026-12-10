@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use egui_wgpu::wgpu;
 
-use solidcraft_engine::plugin::shader::STATE_BINDING;
+use orbe_engine::plugin::shader::STATE_BINDING;
 
 use crate::SolveApp;
 
@@ -18,9 +18,9 @@ const UNREADABLE: &str = "prefs.background_shader_failed";
 pub(crate) struct Loaded {
     pub(crate) wgsl: String,
     pub(crate) animated: bool,
-    pub(crate) kind: solidcraft_engine::plugin::shader::ShaderKind,
+    pub(crate) kind: orbe_engine::plugin::shader::ShaderKind,
     /// Its manifest entry, for its settings.
-    pub(crate) shader: solidcraft_engine::plugin::shader::Shader,
+    pub(crate) shader: orbe_engine::plugin::shader::Shader,
     /// Each texture's mip levels, largest first: size and straight RGBA.
     pub(crate) textures: Vec<Vec<([u32; 2], Vec<u8>)>>,
     /// One line for each chosen picture that was refused and replaced by the shipped one.
@@ -34,7 +34,7 @@ pub(crate) type Pending = Arc<Mutex<Option<Result<Loaded, String>>>>;
 struct Active {
     key: String,
     animated: bool,
-    shader: solidcraft_engine::plugin::shader::Shader,
+    shader: orbe_engine::plugin::shader::Shader,
     pipeline: wgpu::RenderPipeline,
     /// One, or two for a state shader: each binds one grid to both state bindings, read as prev or current.
     bind_groups: Vec<wgpu::BindGroup>,
@@ -171,16 +171,16 @@ pub(crate) fn folder_of(app: &SolveApp, key: &str) -> Option<String> {
 }
 
 /// A plugin folder's manifest alone: a background needs no component.
-pub(crate) fn manifest(folder: &str) -> Result<solidcraft_engine::plugin::Manifest, String> {
+pub(crate) fn manifest(folder: &str) -> Result<orbe_engine::plugin::Manifest, String> {
     let dir = std::path::Path::new(folder);
     let name = dir.file_name().and_then(|n| n.to_str()).ok_or("a plugin folder needs a name")?;
     let path = dir.join("plugin.json");
     let size = std::fs::metadata(&path).map_err(|e| format!("plugin.json: {e}"))?.len();
-    if size > solidcraft_engine::plugin::MAX_MANIFEST_BYTES as u64 {
+    if size > orbe_engine::plugin::MAX_MANIFEST_BYTES as u64 {
         return Err("plugin.json: too large".into());
     }
     let bytes = std::fs::read(&path).map_err(|e| format!("plugin.json: {e}"))?;
-    solidcraft_engine::plugin::parse_manifest(&bytes, name).map_err(|e| e.to_string())
+    orbe_engine::plugin::parse_manifest(&bytes, name).map_err(|e| e.to_string())
 }
 
 /// The preference's keys for `shader`'s chosen pictures (`plugin/shader/<texture name>`).
@@ -224,11 +224,11 @@ pub(crate) fn load(folder: String, key: String, pictures: BTreeMap<String, Strin
     let shader = manifest.shaders.iter().find(|s| s.id == shader_id).ok_or_else(|| format!("{key} is not in the plugin any more"))?;
     let dir = std::path::Path::new(&folder);
     let read = |file: &str, max: usize| read_file(&dir.join(file), max);
-    let source = read(&shader.source, solidcraft_engine::plugin::shader::MAX_SOURCE_BYTES)?;
+    let source = read(&shader.source, orbe_engine::plugin::shader::MAX_SOURCE_BYTES)?;
     let source = String::from_utf8(source).map_err(|_| format!("{} is not UTF-8 text", shader.source))?;
-    let compiled = solidcraft_engine::plugin::shader::compile(shader, &source).map_err(|e| e.to_string())?;
-    let side = limit.min(solidcraft_engine::plugin::shader::MAX_TEXTURE_SIDE);
-    let max = solidcraft_engine::plugin::shader::MAX_TEXTURE_BYTES;
+    let compiled = orbe_engine::plugin::shader::compile(shader, &source).map_err(|e| e.to_string())?;
+    let side = limit.min(orbe_engine::plugin::shader::MAX_TEXTURE_SIDE);
+    let max = orbe_engine::plugin::shader::MAX_TEXTURE_BYTES;
     let mut notes = Vec::new();
     let textures = shader
         .textures
@@ -290,7 +290,7 @@ fn mips(bytes: &[u8], limit: u32) -> Result<Vec<([u32; 2], Vec<u8>)>, String> {
     }
 }
 
-pub(crate) fn paint(app: &mut SolveApp, painter: &egui::Painter, rect: egui::Rect, tokens: &solidcraft_theme::Tokens) {
+pub(crate) fn paint(app: &mut SolveApp, painter: &egui::Painter, rect: egui::Rect, tokens: &orbe_theme::Tokens) {
     if !allowed(app) {
         return;
     }
@@ -338,7 +338,7 @@ pub(crate) fn paint(app: &mut SolveApp, painter: &egui::Painter, rect: egui::Rec
             }
             Err(error) => {
                 state.failed = Some(key.clone());
-                let message = format!("{} {}: {error}", solidcraft_ui_text::tr(UNREADABLE), shown(&key));
+                let message = format!("{} {}: {error}", orbe_ui_text::tr(UNREADABLE), shown(&key));
                 log::warn!("{message}");
                 app.set_status(message, true);
                 return;
@@ -429,7 +429,7 @@ fn announce(app: &mut SolveApp, key: &str, notes: &[String]) {
     if notes.is_empty() {
         return;
     }
-    let message = format!("{}: {}: {}", solidcraft_ui_text::tr("prefs.background_picture_fallback"), shown(key), notes.join("; "));
+    let message = format!("{}: {}: {}", orbe_ui_text::tr("prefs.background_picture_fallback"), shown(key), notes.join("; "));
     log::warn!("{message}");
     app.set_status(message, true);
 }
@@ -452,7 +452,7 @@ pub(crate) fn choose_picture(app: &mut SolveApp, picture: &str, path: String) ->
     let mut pictures = app.preferences.background_shader_pictures.clone();
     pictures.insert(picture.to_owned(), path.clone());
     if !valid_pictures(&pictures) {
-        return Err(solidcraft_ui_text::format("prefs.background_picture_refused", &[("picture", &path)]));
+        return Err(orbe_ui_text::format("prefs.background_picture_refused", &[("picture", &path)]));
     }
     app.preferences.background_shader_pictures = pictures;
     Ok(())
@@ -470,7 +470,7 @@ pub(crate) fn valid_picture(key: &str, path: &str) -> bool {
     let [plugin, shader, texture] = parts[..] else { return false };
     crate::plugins::valid_id(plugin)
         && crate::plugins::valid_id(shader)
-        && solidcraft_engine::plugin::shader::texture_name(texture)
+        && orbe_engine::plugin::shader::texture_name(texture)
         && (1..=crate::plugins::MAX_PICTURE_PATH).contains(&path.chars().count())
         && std::path::Path::new(path).is_absolute()
         && !path.chars().any(char::is_control)
@@ -491,7 +491,7 @@ pub(crate) fn forget(app: &mut SolveApp, plugin: &str) {
 /// The chosen background's plugin is missing or off: say so once, not every frame.
 fn missing(app: &mut SolveApp, key: &str) {
     app.plugin_shaders.failed = Some(key.to_owned());
-    let message = format!("{} {}: {}", solidcraft_ui_text::tr(UNREADABLE), shown(key), solidcraft_ui_text::tr("prefs.background_shader_missing"));
+    let message = format!("{} {}: {}", orbe_ui_text::tr(UNREADABLE), shown(key), orbe_ui_text::tr("prefs.background_shader_missing"));
     log::warn!("{message}");
     app.set_status(message, true);
 }
@@ -523,25 +523,25 @@ pub(crate) fn linear(c: egui::Color32) -> [f32; 4] {
 pub(crate) fn settings(
     stored: &std::collections::BTreeMap<String, f32>,
     key: &str,
-    shader: &solidcraft_engine::plugin::shader::Shader,
-) -> [f32; solidcraft_engine::plugin::shader::MAX_SETTINGS] {
+    shader: &orbe_engine::plugin::shader::Shader,
+) -> [f32; orbe_engine::plugin::shader::MAX_SETTINGS] {
     shader.setting_values(|id| stored.get(&format!("{key}/{id}")).copied())
 }
 
-/// `ScHost` as the shader reads it (`solidcraft_engine::plugin::shader::PRELUDE`).
+/// `ScHost` as the shader reads it (`orbe_engine::plugin::shader::PRELUDE`).
 pub(crate) fn host_uniforms(
     size: [u32; 2],
     time: f32,
     scale: f32,
-    cam: &solidcraft_viewport::Camera,
-    t: &solidcraft_theme::Tokens,
+    cam: &orbe_viewport::Camera,
+    t: &orbe_theme::Tokens,
     (step, grid): (f32, [f32; 2]),
-    settings: [f32; solidcraft_engine::plugin::shader::MAX_SETTINGS],
+    settings: [f32; orbe_engine::plugin::shader::MAX_SETTINGS],
 ) -> Vec<u8> {
     const HALF_HEIGHT: f64 = 0.5;
     let (right, up, back) = cam.basis();
     let aspect = f64::from(size[0]) / f64::from(size[1].max(1));
-    let axis = |v: solidcore_record::Vec3, by: f64| [(v.x * by) as f32, (v.y * by) as f32, (v.z * by) as f32, 0.0];
+    let axis = |v: orbecore_record::Vec3, by: f64| [(v.x * by) as f32, (v.y * by) as f32, (v.z * by) as f32, 0.0];
     let dark = egui::Rgba::from(t.viewport_bottom).intensity() < 0.25;
     let mut f: Vec<f32> = vec![size[0] as f32, size[1] as f32, time, scale];
     f.extend(axis(right, HALF_HEIGHT * aspect));
@@ -552,7 +552,7 @@ pub(crate) fn host_uniforms(
     }
     f.extend([if dark { 1.0 } else { 0.0 }, step, grid[0], grid[1]]);
     f.extend(settings);
-    debug_assert_eq!(f.len() * 4, solidcraft_engine::plugin::shader::HOST_UNIFORM_BYTES);
+    debug_assert_eq!(f.len() * 4, orbe_engine::plugin::shader::HOST_UNIFORM_BYTES);
     f.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
 
@@ -566,7 +566,7 @@ const FORMAT_STATE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 /// The pipeline and bindings for `loaded`, made under error scopes: a module this graphics card
 /// refuses is an error here, never a crash.
 fn build(rs: &egui_wgpu::RenderState, key: &str, loaded: Loaded) -> Result<Active, String> {
-    if loaded.kind != solidcraft_engine::plugin::shader::ShaderKind::Background {
+    if loaded.kind != orbe_engine::plugin::shader::ShaderKind::Background {
         return Err("not a background".into());
     }
     let device = &rs.device;
@@ -597,7 +597,7 @@ fn build(rs: &egui_wgpu::RenderState, key: &str, loaded: Loaded) -> Result<Activ
     ];
     for i in 0..loaded.textures.len() {
         entries.push(wgpu::BindGroupLayoutEntry {
-            binding: solidcraft_engine::plugin::shader::FIRST_TEXTURE_BINDING + i as u32,
+            binding: orbe_engine::plugin::shader::FIRST_TEXTURE_BINDING + i as u32,
             visibility: wgpu::ShaderStages::FRAGMENT,
             ty: wgpu::BindingType::Texture {
                 sample_type: wgpu::TextureSampleType::Float { filterable: true },
@@ -632,7 +632,7 @@ fn build(rs: &egui_wgpu::RenderState, key: &str, loaded: Loaded) -> Result<Activ
     let step = loaded.state.map(|_| make_pipeline(device, &module, &pipeline_layout, "sc_state_fragment", FORMAT_STATE));
     let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("sc_plugin_background"),
-        size: solidcraft_engine::plugin::shader::HOST_UNIFORM_BYTES as u64,
+        size: orbe_engine::plugin::shader::HOST_UNIFORM_BYTES as u64,
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -739,7 +739,7 @@ fn group(
     ];
     for (i, view) in views.iter().enumerate() {
         bindings.push(wgpu::BindGroupEntry {
-            binding: solidcraft_engine::plugin::shader::FIRST_TEXTURE_BINDING + i as u32,
+            binding: orbe_engine::plugin::shader::FIRST_TEXTURE_BINDING + i as u32,
             resource: wgpu::BindingResource::TextureView(view),
         });
     }
@@ -876,10 +876,10 @@ mod tests {
 
     #[test]
     fn the_host_uniforms_are_the_size_the_prelude_declares() {
-        let tokens = solidcraft_theme::Tokens::get();
+        let tokens = orbe_theme::Tokens::get();
         let bytes =
-            super::host_uniforms([800, 400], 1.5, 2.0, &solidcraft_viewport::Camera::default(), &tokens, (7.0, [96.0, 48.0]), [5.0, 0.0, 0.0, 0.0]);
-        assert_eq!(bytes.len(), solidcraft_engine::plugin::shader::HOST_UNIFORM_BYTES);
+            super::host_uniforms([800, 400], 1.5, 2.0, &orbe_viewport::Camera::default(), &tokens, (7.0, [96.0, 48.0]), [5.0, 0.0, 0.0, 0.0]);
+        assert_eq!(bytes.len(), orbe_engine::plugin::shader::HOST_UNIFORM_BYTES);
         let first: Vec<f32> = bytes.chunks(4).take(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
         assert_eq!(first, vec![800.0, 400.0, 1.5, 2.0]);
         // The step and the grid's size follow the theme's dark flag, at the prelude's offsets.
@@ -944,9 +944,9 @@ mod tests {
 
     #[test]
     fn the_background_turns_with_the_camera_but_not_with_zoom_or_pan() {
-        let tokens = solidcraft_theme::Tokens::get();
-        let at = |cam: &solidcraft_viewport::Camera| super::host_uniforms([800, 400], 0.0, 1.0, cam, &tokens, (0.0, [0.0, 0.0]), [0.0; 4]);
-        let cam = solidcraft_viewport::Camera::default();
+        let tokens = orbe_theme::Tokens::get();
+        let at = |cam: &orbe_viewport::Camera| super::host_uniforms([800, 400], 0.0, 1.0, cam, &tokens, (0.0, [0.0, 0.0]), [0.0; 4]);
+        let cam = orbe_viewport::Camera::default();
         let mut turned = cam;
         turned.orbit(200.0, 0.0);
         assert_ne!(at(&cam), at(&turned));

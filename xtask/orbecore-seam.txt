@@ -1,0 +1,6 @@
+# Direct uses of orbecore crates that are not in the public list (xtask/orbecore-public.txt),
+# one a line: `<crate path> -> <orbecore crate>  <reason, naming the orbecore issue or plan step
+# that removes it>`. `cargo xtask layers` (xtask/src/layers.rs, seam_check) fails on a use this
+# list does not name, and on a listed use that is gone: remove its line in the same pull request.
+# Never add a line: call orbecore-ops or orbecore-tess (orbecore docs/layers.md).
+crates/smlib -> orbecore  the kernel wrapper calls the kernel crate directly until the switch commit of the orbecore ops stage 3b plan

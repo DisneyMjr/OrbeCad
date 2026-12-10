@@ -61,14 +61,14 @@ pub static COMMANDS: &[CommandSpec] = &[
         .doc_only()
         .contract(&EXPORT_CONTRACT)
         .output(output_schema_for::<ProfileExportResult>)
-        .params("name, path?: file → profile (a `solidcraft-profile/1` document), written to `path` when given; never opens a dialog"),
+        .params("name, path?: file → profile (a `orbe-profile/1` document), written to `path` when given; never opens a dialog"),
     CommandSpec::new("settings.profile.import", "Import Settings Profile", crate::checked!("settings.profile.import", import))
         .icon("import")
         .noundo()
         .doc_only()
         .contract(&IMPORT_CONTRACT)
         .output(output_schema_for::<ProfileImportResult>)
-        .params("path: file | profile: `solidcraft-profile/1` document, name?: 1..64 characters → name; adds the profile without switching to it"),
+        .params("path: file | profile: `orbe-profile/1` document, name?: 1..64 characters → name; adds the profile without switching to it"),
 ];
 
 const LIST_CONTRACT: TypedContract<ProfileListParams> = TypedContract::new();
@@ -92,7 +92,7 @@ pub(crate) fn name_message(key: &str) -> String {
 }
 
 /// The message for an Import that gives neither a file nor a document, shared the same way.
-pub(crate) const EITHER_MESSAGE: &str = "give either `path` or `profile` (a `solidcraft-profile/1` document)";
+pub(crate) const EITHER_MESSAGE: &str = "give either `path` or `profile` (a `orbe-profile/1` document)";
 
 /// The path in `v`, as the handler reads it: text that is not blank and at most [`MAX_PATH`]
 /// bytes. `None` is what a value it can't read gives, and [`path_message`] is what it says then.
@@ -187,7 +187,7 @@ mod tests {
     #[test]
     fn import_takes_a_path_or_a_document_but_not_both() {
         assert_eq!(run("settings.profile.import", json!({"path":"/tmp/p.json"})).unwrap(), json!({"path":"/tmp/p.json"}));
-        let doc = json!({"format":"solidcraft-profile/1"});
+        let doc = json!({"format":"orbe-profile/1"});
         assert_eq!(run("settings.profile.import", json!({"profile":doc, "name":"B"})).unwrap(), json!({"profile":doc, "name":"B"}));
         assert!(run("settings.profile.import", json!({"path":"/tmp/p.json", "profile":doc})).is_err());
         assert!(run("settings.profile.import", json!({"profile":"text"})).is_err());

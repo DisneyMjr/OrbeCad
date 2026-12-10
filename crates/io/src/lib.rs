@@ -1,4 +1,4 @@
-//! File formats. Designs use JSON or versioned containers (`.sc`; `.solidcraft` still opens); the authoritative
+//! File formats. Designs use JSON or versioned containers (`.sc`; `.orbe` still opens); the authoritative
 //! document rebuilds on load and optional display caches remain provisional. Bodies export
 //! as STL (binary or ASCII), OBJ, STEP and 3MF, and assemblies as URDF ([`urdf()`]) and MJCF ([`mjcf()`]); STEP, IGES,
 //! FreeCAD and Rhino files import as a base feature (see [`step_import_feature`]), 3MF and
@@ -87,6 +87,8 @@ pub mod mjcf;
 #[cfg(test)]
 mod mutate;
 mod native_cad;
+#[cfg(not(target_arch = "wasm32"))]
+mod par;
 pub use native_cad::CadmpegOptions;
 pub use native_cad::DecalPlan;
 pub use native_cad::Hidden;
@@ -288,21 +290,21 @@ pub use vrml_in::VrmlMesh;
 pub use vrml_in::is_vrml_path;
 pub use vrml_in::read_vrml;
 
-use solidcore_record::Vec3;
-use solidcraft_doc::{Document, Metadata, ModelState};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{MassProperties, Mesh};
+use orbecore_record::Vec3;
+use orbe_doc::{Document, Metadata, ModelState};
+use orbe_geom::prelude::*;
+use orbe_geom::{MassProperties, Mesh};
 
 /// Source commit of the checkout at build time, or `"unknown"` without Git.
 /// Identifies committed source; uncommitted changes are not marked.
-pub const SOURCE_COMMIT: &str = env!("SOLIDCRAFT_SOURCE_COMMIT");
+pub const SOURCE_COMMIT: &str = env!("ORBE_SOURCE_COMMIT");
 
 /// Design file extension: new designs, autosaves and recovery files are written as `.sc`.
 pub const DESIGN_EXT: &str = "sc";
 /// The design extensions of earlier releases, newest first. Compatibility shim
 /// (docs/compatibility.md): such files still open everywhere a design opens, and Save keeps
 /// writing an opened file under its own name; new designs are saved as [`DESIGN_EXT`].
-pub const LEGACY_DESIGN_EXTS: [&str; 1] = ["solidcraft"];
+pub const LEGACY_DESIGN_EXTS: [&str; 1] = ["orbe"];
 /// Every extension a design file may have, current first.
 pub const DESIGN_EXTS: [&str; 2] = [DESIGN_EXT, LEGACY_DESIGN_EXTS[0]];
 
@@ -340,9 +342,9 @@ pub enum IoError {
     #[error("{0}")]
     Invalid(String),
     #[error(transparent)]
-    Kernel(#[from] solidcraft_kernel::KernelError),
+    Kernel(#[from] orbe_kernel::KernelError),
     #[error(transparent)]
-    Doc(#[from] solidcraft_doc::DocError),
+    Doc(#[from] orbe_doc::DocError),
 }
 
 pub type Result<T> = std::result::Result<T, IoError>;
@@ -358,6 +360,12 @@ pub fn is_step_path(path: &str) -> bool {
         .and_then(|e| e.to_str())
         .is_some_and(|e| ["step", "stp", "igs", "iges"].iter().any(|x| e.eq_ignore_ascii_case(x)))
         || is_native_cad_path(path)
+        || is_par_path(path)
+}
+
+fn is_par_path(path: &str) -> bool {
+    cfg!(not(target_arch = "wasm32"))
+        && std::path::Path::new(path).extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("par"))
 }
 
 /// Is this an IGES file name (`.igs` / `.iges`, any case)?
@@ -413,7 +421,7 @@ fn generic_name(n: &str) -> bool {
 
 /// The name an imported body gets under the `names` choice; the solid's name when the chosen
 /// one is missing or says nothing.
-fn body_name(b: &solidcraft_kernel::ImportedBody, names: StepNames) -> String {
+fn body_name(b: &orbe_kernel::ImportedBody, names: StepNames) -> String {
     let usable = |n: &&String| !generic_name(n);
     let chosen = match names {
         StepNames::Auto if b.name.trim().eq_ignore_ascii_case("none") => b.common_face_name.as_ref().filter(usable),
@@ -445,7 +453,7 @@ fn placeholder_name(n: &str) -> bool {
 /// named product's name instead (`Terminal`), and a body that is that product itself only its
 /// name (`R63`). A body in no named product keeps its name, or its nearest product's. Names are
 /// not made unique here: the Import feature numbers repeats, as for any import.
-pub fn flat_body_names(imp: &solidcraft_kernel::StepImport, chosen: &[String]) -> Vec<String> {
+pub fn flat_body_names(imp: &orbe_kernel::StepImport, chosen: &[String]) -> Vec<String> {
     // One root product is the import itself (its component); several are parts of it.
     let below_root = usize::from(imp.tree.len() == 1);
     imp.bodies
@@ -474,7 +482,7 @@ pub fn flat_body_names(imp: &solidcraft_kernel::StepImport, chosen: &[String]) -
 pub struct StepFeature {
     /// Timeline name: the root product's name, else the file name.
     pub name: String,
-    pub kind: solidcraft_doc::FeatureKind,
+    pub kind: orbe_doc::FeatureKind,
     /// Body names from the file, as [`StepNames`] chose them (automatic by default).
     pub body_names: Vec<String>,
     /// By body, whether the file marks it invisible: the design starts with it hidden.
@@ -482,7 +490,7 @@ pub struct StepFeature {
     pub warnings: Vec<String>,
     /// The file as read. Hold it until the feature has been evaluated: the timeline then reuses
     /// it instead of reading the file again (it is freed with the last holder).
-    pub import: std::sync::Arc<solidcraft_kernel::StepImport>,
+    pub import: std::sync::Arc<orbe_kernel::StepImport>,
 }
 
 /// Bytes the encoding detector sees at most: the lines with 8-bit bytes in the strings that are
@@ -579,26 +587,26 @@ pub fn step_import_feature(bytes: &[u8], file: &str) -> Result<StepFeature> {
     step_import_feature_named(bytes, file, StepNames::default())
 }
 
-/// Which reader turns a file's solids into SolidCraft's bodies.
+/// Which reader turns a file's solids into OrbeCad's bodies.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StepReader {
-    /// SolidCraft's own STEP reader (solidcore's), which keeps the STEP text. A FreeCAD or Rhino
+    /// OrbeCad's own STEP reader (orbecore's), which keeps the STEP text. A FreeCAD or Rhino
     /// file is decoded by cadmpeg and restated as STEP by cadmpeg's STEP writer first, as before
     /// the records route.
     #[default]
-    SolidCraft,
+    OrbeCad,
     /// cadmpeg's neutral model read straight into B-rep records, with no STEP text in between: a
     /// FreeCAD or Rhino file's solids, or a STEP file decoded by cadmpeg's STEP decoder (to
-    /// compare with SolidCraft's reader). IGES is always SolidCraft's. The Preferences switch
+    /// compare with OrbeCad's reader). IGES is always OrbeCad's. The Preferences switch
     /// "Import with cadmpeg" (off by default) chooses it in the window.
     Cadmpeg,
 }
 
 impl StepReader {
-    /// `solidcraft` or `cadmpeg` (any case); `None` for anything else.
+    /// `orbe` or `cadmpeg` (any case); `None` for anything else.
     pub fn parse(s: &str) -> Option<StepReader> {
         match s.trim().to_ascii_lowercase().as_str() {
-            "solidcraft" => Some(StepReader::SolidCraft),
+            "orbe" => Some(StepReader::OrbeCad),
             "cadmpeg" => Some(StepReader::Cadmpeg),
             _ => None,
         }
@@ -607,17 +615,17 @@ impl StepReader {
 
 /// [`step_import_feature`], with the bodies named after `names`.
 pub fn step_import_feature_named(bytes: &[u8], file: &str, names: StepNames) -> Result<StepFeature> {
-    step_import_feature_read(bytes, file, names, StepReader::SolidCraft)
+    step_import_feature_read(bytes, file, names, StepReader::OrbeCad)
 }
 
 /// [`step_import_feature_named`], a STEP, IGES, FreeCAD or Rhino file read by `reader`.
 pub fn step_import_feature_read(bytes: &[u8], file: &str, names: StepNames, reader: StepReader) -> Result<StepFeature> {
-    let _span = solidcraft_profile::span("import", "step_import_feature_named");
+    let _span = orbe_profile::span("import", "step_import_feature_named");
     limits::check(limits::Kind::Step, bytes.len() as u64).map_err(IoError::Invalid)?;
     if reader == StepReader::Cadmpeg && is_iges_path(file) {
         return records_import_feature(cadmpeg_iges_records(bytes, file).map_err(IoError::Invalid)?, file, names);
     }
-    if reader == StepReader::Cadmpeg && is_step_path(file) && !is_native_cad_path(file) {
+    if reader == StepReader::Cadmpeg && is_step_path(file) && !is_native_cad_path(file) && !is_par_path(file) {
         return records_import_feature(cadmpeg_step_records(bytes, file).map_err(IoError::Invalid)?, file, names);
     }
     if reader == StepReader::Cadmpeg && is_native_cad_path(file) {
@@ -625,17 +633,27 @@ pub fn step_import_feature_read(bytes: &[u8], file: &str, names: StepNames, read
     }
     // STEP is 7-bit text with escapes; tolerate stray 8-bit bytes. IGES and the cadmpeg formats
     // are restated as STEP (the feature keeps that STEP text).
-    let (text, iges_warnings) = if is_native_cad_path(file) {
+    let (text, iges_warnings) = if is_par_path(file) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            (par::to_step(bytes, file)?, Vec::new())
+        }
+        #[cfg(target_arch = "wasm32")]
+        return Err(IoError::Invalid("Solid Edge .par import is available in the desktop app".into()));
+    } else if is_native_cad_path(file) {
         native_cad_to_step(bytes, file).map_err(IoError::Invalid)?
     } else {
         let text = step_text(bytes);
-        if is_iges_path(file) { solidcraft_kernel::iges_to_step(&text).map_err(IoError::Invalid)? } else { (text, Vec::new()) }
+        if is_iges_path(file) { orbe_kernel::iges_to_step(&text).map_err(IoError::Invalid)? } else { (text, Vec::new()) }
     };
     // The limit of a file being imported is the limit of its format, not the design file's
     // (#2721): the restated text is checked against the import limit, and the design file
     // limit applies to the design that is saved, which refuses it there.
     design::check_step_importable(&text)?;
-    let imp = solidcraft_kernel::step_import_shared(&text)?;
+    let imp = orbe_kernel::step_import_shared(&text)?;
+    if is_par_path(file) && imp.bodies.is_empty() {
+        return Err(IoError::Invalid(format!("{file}: o leitor .par não encontrou corpos 3D que o OrbeCad possa importar")));
+    }
     let stem = std::path::Path::new(file)
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
@@ -659,7 +677,7 @@ pub fn step_import_feature_read(bytes: &[u8], file: &str, names: StepNames, read
         name,
         body_names,
         invisible,
-        kind: solidcraft_doc::FeatureKind::Import { file: file_name, step: text.into(), components: imp.tree.clone(), skip, records: None },
+        kind: orbe_doc::FeatureKind::Import { file: file_name, step: text.into(), components: imp.tree.clone(), skip, records: None },
         warnings: iges_warnings.into_iter().chain(imp.warnings.iter().cloned()).collect(),
         import: imp,
     })
@@ -693,7 +711,7 @@ impl UsdGeometry {
 /// an Import feature keeping records, as a FreeCAD or Rhino file read by cadmpeg is, with the
 /// bodies named after `names`; and whether the file says Y is up.
 pub fn usd_import_feature(bytes: &[u8], file: &str, names: StepNames) -> Result<(StepFeature, bool)> {
-    let _span = solidcraft_profile::span("import", "usd_import_feature");
+    let _span = orbe_profile::span("import", "usd_import_feature");
     limits::check(limits::Kind::Step, bytes.len() as u64).map_err(IoError::Invalid)?;
     let (records, warnings, y_up) = usd_records(bytes, file).map_err(IoError::Invalid)?;
     let read = RecordsRead { records, warnings, freecad: false, preprocessor: String::new(), description: String::new() };
@@ -708,9 +726,9 @@ pub fn usd_import_feature(bytes: &[u8], file: &str, names: StepNames) -> Result<
 /// the one cadmpeg detects in the contents, not the file's name.
 fn records_import_feature(read: RecordsRead, file: &str, names: StepNames) -> Result<StepFeature> {
     let RecordsRead { records, warnings: decode_warnings, freecad, preprocessor, description } = read;
-    let text = solidcraft_kernel::records_text(&records)?;
+    let text = orbe_kernel::records_text(&records)?;
     design::check_step_importable(&text)?;
-    let mut imp = solidcraft_kernel::records_import_shared(&records)?;
+    let mut imp = orbe_kernel::records_import_shared(&records)?;
     // The rest of a STEP header, which the records do not keep, as a STEP import has it: with the
     // program (the records' `system`) it says whether the file has Y up. A copy, so the shared
     // import other reads of the same records find is not changed.
@@ -744,7 +762,7 @@ fn records_import_feature(read: RecordsRead, file: &str, names: StepNames) -> Re
         name,
         body_names,
         invisible,
-        kind: solidcraft_doc::FeatureKind::Import {
+        kind: orbe_doc::FeatureKind::Import {
             file: file_name,
             step: "".into(),
             components: imp.tree.clone(),
@@ -770,7 +788,7 @@ pub fn is_mesh_path(path: &str) -> bool {
 pub struct MeshFeature {
     /// Timeline name: the only mesh's name, else the file name.
     pub name: String,
-    pub kind: solidcraft_doc::FeatureKind,
+    pub kind: orbe_doc::FeatureKind,
     pub body_names: Vec<String>,
     pub warnings: Vec<String>,
 }
@@ -796,8 +814,8 @@ pub fn mesh_import_feature_in_prepared(
     bytes: &[u8],
     file: &str,
     mm_per_unit: f64,
-) -> Result<(MeshFeature, Option<solidcraft_doc::PreparedMeshImport>)> {
-    let _span = solidcraft_profile::span("import", "mesh_import_feature");
+) -> Result<(MeshFeature, Option<orbe_doc::PreparedMeshImport>)> {
+    let _span = orbe_profile::span("import", "mesh_import_feature");
     if !mm_per_unit.is_finite() || mm_per_unit <= 0.0 {
         return Err(IoError::Invalid("the unit must be a positive number of millimetres".into()));
     }
@@ -845,7 +863,7 @@ pub fn mesh_import_feature_in_prepared(
         read_3mf(bytes)?
     };
     if mm_per_unit != 1.0 {
-        let limit = solidcraft_doc::point_cloud::MAX_COORD;
+        let limit = orbe_doc::point_cloud::MAX_COORD;
         for o in &mut objects {
             for p in &mut o.positions {
                 *p = *p * mm_per_unit;
@@ -862,7 +880,7 @@ pub fn mesh_import_feature_in_prepared(
     // Drop the decoded arrays before building a body from the packed arrays.
     let mut meshes: Vec<_> = objects
         .into_iter()
-        .map(|object| solidcraft_doc::MeshData {
+        .map(|object| orbe_doc::MeshData {
             name: object.name,
             positions: object.positions.into_iter().flat_map(<[f64; 3]>::from).collect(),
             triangles: object.triangles.into_iter().flatten().collect(),
@@ -872,15 +890,15 @@ pub fn mesh_import_feature_in_prepared(
         .collect();
     // Check every mesh now, so the command fails rather than the timeline.
     let prepared = match meshes.as_mut_slice() {
-        [mesh] if ext == "stl" => solidcraft_doc::PreparedMeshImport::build_indexed_flat(mesh),
-        meshes => solidcraft_doc::PreparedMeshImport::build(meshes),
+        [mesh] if ext == "stl" => orbe_doc::PreparedMeshImport::build_indexed_flat(mesh),
+        meshes => orbe_doc::PreparedMeshImport::build(meshes),
     }
     .map_err(|e| IoError::Invalid(e.to_string()))?;
     let file_name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
     let feature = MeshFeature {
         name,
         body_names: meshes.iter().map(|m| m.name.clone()).collect(),
-        kind: solidcraft_doc::FeatureKind::MeshImport { file: file_name, meshes },
+        kind: orbe_doc::FeatureKind::MeshImport { file: file_name, meshes },
         warnings,
     };
     Ok((feature, Some(prepared)))
@@ -1004,20 +1022,20 @@ impl MeshQuality {
     /// The mesh path's spec for a body of size `size`: this quality's chord
     /// ([`MeshQuality::chord`]), no size asked (the mesh path's default, a fifth of the body's
     /// extent, less where a face's curvature asks for less) and the default smallest angle
-    /// ([`solidcraft_kernel::MESH_MIN_ANGLE`]).
-    pub fn spec(self, size: f64) -> solidcraft_kernel::MeshSpec {
-        solidcraft_kernel::MeshSpec::chord(self.chord(size))
+    /// ([`orbe_kernel::MESH_MIN_ANGLE`]).
+    pub fn spec(self, size: f64) -> orbe_kernel::MeshSpec {
+        orbe_kernel::MeshSpec::chord(self.chord(size))
     }
 }
 
 /// The export mesh of a body at standard quality ([`export_mesh_at`]).
-pub fn export_mesh(b: &solidcraft_kernel::Body) -> Result<Mesh> {
+pub fn export_mesh(b: &orbe_kernel::Body) -> Result<Mesh> {
     export_mesh_at(b, MeshQuality::Standard)
 }
 
 /// The export mesh of a body at `quality` ([`export_mesh_noted`]), its notes logged as warnings.
 /// The exports themselves take [`export_mesh_noted`] and report the notes.
-pub fn export_mesh_at(b: &solidcraft_kernel::Body, quality: MeshQuality) -> Result<Mesh> {
+pub fn export_mesh_at(b: &orbe_kernel::Body, quality: MeshQuality) -> Result<Mesh> {
     let (mesh, notes) = export_mesh_noted(b, quality)?;
     for n in notes {
         log::warn!("export mesh: {n}");
@@ -1025,18 +1043,18 @@ pub fn export_mesh_at(b: &solidcraft_kernel::Body, quality: MeshQuality) -> Resu
     Ok(mesh)
 }
 
-/// The export mesh of a body at `quality`: the mesh path ([`solidcraft_kernel::Body::export_mesh`],
+/// The export mesh of a body at `quality`: the mesh path ([`orbe_kernel::Body::export_mesh`],
 /// to [`MeshQuality::spec`]), never the display's. Strict: a face it cannot mesh fails the
 /// export, naming the face. With it, a note for each face left short of the smallest angle or
 /// the chord tolerance (and each edge whose sampling stopped off it), for the export's warnings.
-pub fn export_mesh_noted(b: &solidcraft_kernel::Body, quality: MeshQuality) -> Result<(Mesh, Vec<String>)> {
+pub fn export_mesh_noted(b: &orbe_kernel::Body, quality: MeshQuality) -> Result<(Mesh, Vec<String>)> {
     export_mesh_sized(b, b.size(), quality)
 }
 
 /// [`export_mesh_noted`] with the chord taken from `size` rather than the body's own: placements
 /// of one part ([`shared_placements`]) all take their first placement's, so they ask for the one
 /// mesh (a rotated copy's box, and so its own size, is not the part's).
-fn export_mesh_sized(b: &solidcraft_kernel::Body, size: f64, quality: MeshQuality) -> Result<(Mesh, Vec<String>)> {
+fn export_mesh_sized(b: &orbe_kernel::Body, size: f64, quality: MeshQuality) -> Result<(Mesh, Vec<String>)> {
     let spec = quality.spec(size);
     let (mesh, stats) = b.export_mesh(&spec)?;
     Ok((mesh, mesh_notes(&stats, &spec)))
@@ -1046,7 +1064,7 @@ fn export_mesh_sized(b: &solidcraft_kernel::Body, size: f64, quality: MeshQualit
 /// whose sampling stopped off its chord tolerance: what an export reports as warnings, so a
 /// mesh that falls short of its spec is never written silently. `spec` is the spec it was
 /// meshed to.
-fn mesh_notes(stats: &solidcraft_kernel::PlanStats, spec: &solidcraft_kernel::MeshSpec) -> Vec<String> {
+fn mesh_notes(stats: &orbe_kernel::PlanStats, spec: &orbe_kernel::MeshSpec) -> Vec<String> {
     let mut notes = Vec::new();
     for u in &stats.unshaped {
         let limits = if u.limits.is_empty() {
@@ -1096,10 +1114,10 @@ fn mesh_notes(stats: &solidcraft_kernel::PlanStats, spec: &solidcraft_kernel::Me
     notes
 }
 
-/// The display mesh of a body at `quality`'s chord ([`solidcraft_kernel::Body::mesh`]): for the
+/// The display mesh of a body at `quality`'s chord ([`orbe_kernel::Body::mesh`]): for the
 /// GLB export, a format for viewing, and the mass properties.
-pub(crate) fn display_mesh_at(b: &solidcraft_kernel::Body, quality: MeshQuality) -> Result<Mesh> {
-    Ok(b.mesh(&solidcraft_kernel::MeshTolerance::chord(quality.chord(b.size())))?)
+pub(crate) fn display_mesh_at(b: &orbe_kernel::Body, quality: MeshQuality) -> Result<Mesh> {
+    Ok(b.mesh(&orbe_kernel::MeshTolerance::chord(quality.chord(b.size())))?)
 }
 
 /// The export's warning for a closed body whose welded mesh is not a clean closed surface: the
@@ -1172,7 +1190,7 @@ pub(crate) fn unsealed_note(positions: &[Vec3], triangles: &[[u32; 3]], as_f32: 
 }
 
 /// Distance within which an exported mesh's vertices are welded (STL, 3MF and OBJ alike).
-fn weld_eps(b: &solidcraft_kernel::Body) -> f64 {
+fn weld_eps(b: &orbe_kernel::Body) -> f64 {
     weld_distance(b.size())
 }
 
@@ -1184,7 +1202,7 @@ fn weld_distance(size: f64) -> f64 {
 /// Unit-density [`MassProperties`] of a body from its welded display mesh at standard quality,
 /// the mesh URDF links take their inertia from; `None` when that mesh does not close (an open
 /// surface).
-pub fn mass_properties(b: &solidcraft_kernel::Body) -> Result<Option<MassProperties>> {
+pub fn mass_properties(b: &orbe_kernel::Body) -> Result<Option<MassProperties>> {
     let m = display_mesh_at(b, MeshQuality::Standard)?;
     let (positions, triangles) = weld(&m.positions, &m.triangles, weld_eps(b));
     Ok(Mesh { positions, triangles, ..Mesh::default() }.mass_properties())
@@ -1194,7 +1212,7 @@ pub fn mass_properties(b: &solidcraft_kernel::Body) -> Result<Option<MassPropert
 pub fn stl_binary(meshes: &[Mesh], name: &str) -> Vec<u8> {
     let n: usize = meshes.iter().map(|m| m.triangles.len()).sum();
     let mut out = Vec::with_capacity(84 + n * 50);
-    let mut header = format!("SolidCraft STL {name}").into_bytes();
+    let mut header = format!("OrbeCad STL {name}").into_bytes();
     header.resize(80, b' ');
     out.extend_from_slice(&header);
     out.extend_from_slice(&u32::try_from(n).unwrap_or(u32::MAX).to_le_bytes());
@@ -1253,7 +1271,7 @@ fn stl_solid_name(raw: &str) -> String {
 /// welded as [`export_with_parts_noted`] does for STL, so the triangles are those of the body
 /// export, grouped by the face each came from.
 ///
-/// A block is named by its face's persistent name ([`solidcraft_doc::naming::face_names`]) made
+/// A block is named by its face's persistent name ([`orbe_doc::naming::face_names`]) made
 /// safe by [`stl_solid_name`]; with several bodies each name is led by the body's name and `_`.
 /// A name already used in the file gets `_2`, `_3`, … after it, so names are unique and stable for
 /// a given design. A face without triangles has no block. Returns the bytes and what meshing the
@@ -1274,7 +1292,7 @@ pub fn export_stl_face_solids(state: &ModelState, bodies: &[String], quality: Me
     let mut used = std::collections::HashSet::new();
     let mut out = String::new();
     for (b, (mesh, faces)) in &items {
-        let names = solidcraft_doc::naming::face_names(b);
+        let names = orbe_doc::naming::face_names(b);
         let mut by_face: std::collections::BTreeMap<u32, Vec<&[u32; 3]>> = std::collections::BTreeMap::new();
         for (t, f) in mesh.triangles.iter().zip(faces) {
             by_face.entry(*f).or_default().push(t);
@@ -1343,11 +1361,11 @@ pub fn obj(meshes: &[(String, Mesh)]) -> String {
 /// material name cannot hold replaced by an underscore.
 pub fn obj_files(bodies: &[ObjBody<'_>], mtl_name: &str) -> ObjFiles {
     let materials = material_names(bodies);
-    let mut obj = String::from("# SolidCraft OBJ export (mm)\n");
+    let mut obj = String::from("# OrbeCad OBJ export (mm)\n");
     let mut mtl = String::new();
     if materials.iter().any(|m| m.is_some()) {
         obj += &format!("mtllib {mtl_name}\n");
-        mtl = String::from("# SolidCraft material library\n");
+        mtl = String::from("# OrbeCad material library\n");
     }
     let (mut vbase, mut nbase) = (1usize, 1usize);
     for (i, b) in bodies.iter().enumerate() {
@@ -1374,7 +1392,7 @@ pub fn obj_files(bodies: &[ObjBody<'_>], mtl_name: &str) -> ObjFiles {
 fn mesh_text(mesh: &Mesh, vbase: usize, nbase: usize) -> (String, usize, usize) {
     use std::collections::HashMap;
     use std::fmt::Write as _;
-    let mut bounds = solidcraft_geom::Aabb3::EMPTY;
+    let mut bounds = orbe_geom::Aabb3::EMPTY;
     for p in &mesh.positions {
         bounds.add(*p);
     }
@@ -1481,8 +1499,8 @@ fn kd(color: [f32; 3]) -> String {
 }
 
 /// The bodies of a model an export takes (all when `bodies` is empty).
-fn selected<'a>(state: &'a ModelState, bodies: &[String]) -> Result<Vec<&'a solidcraft_doc::ModelBody>> {
-    let sel: Vec<&solidcraft_doc::ModelBody> = state.bodies.iter().filter(|b| bodies.is_empty() || bodies.contains(&b.name)).collect();
+fn selected<'a>(state: &'a ModelState, bodies: &[String]) -> Result<Vec<&'a orbe_doc::ModelBody>> {
+    let sel: Vec<&orbe_doc::ModelBody> = state.bodies.iter().filter(|b| bodies.is_empty() || bodies.contains(&b.name)).collect();
     if sel.is_empty() {
         return Err(IoError::Empty);
     }
@@ -1497,7 +1515,7 @@ pub fn export_obj(state: &ModelState, bodies: &[String], mtl_name: &str, quality
 }
 
 /// The OBJ export of the given bodies: the mesh file and the material library beside it.
-fn obj_export(sel: &[&solidcraft_doc::ModelBody], mtl_name: &str, quality: MeshQuality) -> Result<ObjFiles> {
+fn obj_export(sel: &[&orbe_doc::ModelBody], mtl_name: &str, quality: MeshQuality) -> Result<ObjFiles> {
     let (items, warnings) = per_placed_body(sel, MeshFailures::KeepSuccessfulBodies, |b, body| body_mesh(b, body, quality))?;
     let bodies: Vec<ObjBody<'_>> = items.iter().map(|(b, mesh)| ObjBody { name: b.name.as_str(), mesh, color: b.body.color() }).collect();
     Ok(ObjFiles { warnings, ..obj_files(&bodies, mtl_name) })
@@ -1507,7 +1525,7 @@ fn obj_export(sel: &[&solidcraft_doc::ModelBody], mtl_name: &str, quality: MeshQ
 /// ([`PartMesh::placed`]) for a placement of a part, else its own ([`export_mesh_sized`]), its
 /// chord from `size`, with its notes, each led by the body's name. A mesh it cannot make is an
 /// error led by the body's name too, so an export of several bodies says whose face it is.
-fn body_mesh(b: &solidcraft_doc::ModelBody, (body, size, part): &Placed, quality: MeshQuality) -> Result<(Mesh, Vec<String>)> {
+fn body_mesh(b: &orbe_doc::ModelBody, (body, size, part): &Placed, quality: MeshQuality) -> Result<(Mesh, Vec<String>)> {
     #[cfg(test)]
     if test_unmeshable::is(&b.name) {
         return Err(IoError::Invalid(format!("{}: tessellation: face 7 (cylinder): boundary crosses itself", b.name)));
@@ -1530,26 +1548,26 @@ fn body_mesh(b: &solidcraft_doc::ModelBody, (body, size, part): &Placed, quality
 /// A body of an export as it is meshed ([`shared_placements`]): the body, the size its chord is
 /// taken from, and for a placement of a part, the part's meshes and the placement relative to
 /// the part's first.
-type Placed = (solidcraft_kernel::Body, f64, Option<(std::sync::Arc<PartMesh>, solidcraft_doc::Mat)>);
+type Placed = (orbe_kernel::Body, f64, Option<(std::sync::Arc<PartMesh>, orbe_doc::Mat)>);
 
 /// A part's export meshes (its first placement's body), made once for all its placements, by
 /// spec: asked again, the same mesh without meshing again. The lock is held while meshing, so
 /// placements asking for the mesh wait for that one mesh rather than make it too.
 struct PartMesh {
-    original: solidcraft_kernel::Body,
-    made: std::sync::Mutex<Vec<((u64, Option<u64>, u64), std::sync::Arc<(Mesh, solidcraft_kernel::PlanStats)>)>>,
+    original: orbe_kernel::Body,
+    made: std::sync::Mutex<Vec<((u64, Option<u64>, u64), std::sync::Arc<(Mesh, orbe_kernel::PlanStats)>)>>,
 }
 
 /// Meshes a [`PartMesh`] keeps at most (the oldest goes first).
 const PART_MESHES: usize = 4;
 
 impl PartMesh {
-    fn new(original: solidcraft_kernel::Body) -> Self {
+    fn new(original: orbe_kernel::Body) -> Self {
         PartMesh { original, made: std::sync::Mutex::new(Vec::new()) }
     }
 
-    /// The part's mesh to `spec` ([`solidcraft_kernel::Body::export_mesh`]), made now or kept.
-    fn mesh(&self, spec: &solidcraft_kernel::MeshSpec) -> Result<std::sync::Arc<(Mesh, solidcraft_kernel::PlanStats)>> {
+    /// The part's mesh to `spec` ([`orbe_kernel::Body::export_mesh`]), made now or kept.
+    fn mesh(&self, spec: &orbe_kernel::MeshSpec) -> Result<std::sync::Arc<(Mesh, orbe_kernel::PlanStats)>> {
         let make = || self.original.export_mesh(spec).map(std::sync::Arc::new);
         let Ok(mut made) = self.made.lock() else { return Ok(make()?) };
         let key = (spec.chord.to_bits(), spec.size.map(f64::to_bits), spec.min_angle.to_bits());
@@ -1564,11 +1582,11 @@ impl PartMesh {
         Ok(m)
     }
 
-    /// The part's mesh to `spec`, moved by `rel` ([`solidcraft_kernel::placed_mesh`]), with its
+    /// The part's mesh to `spec`, moved by `rel` ([`orbe_kernel::placed_mesh`]), with its
     /// notes; `None` when `rel` is no rotation and translation (the placement is meshed on its own).
-    fn placed(&self, spec: &solidcraft_kernel::MeshSpec, rel: &solidcraft_doc::Mat) -> Result<Option<(Mesh, Vec<String>)>> {
+    fn placed(&self, spec: &orbe_kernel::MeshSpec, rel: &orbe_doc::Mat) -> Result<Option<(Mesh, Vec<String>)>> {
         let made = self.mesh(spec)?;
-        Ok(solidcraft_kernel::placed_mesh(&made.0, rel).map(|m| (m, mesh_notes(&made.1, spec))))
+        Ok(orbe_kernel::placed_mesh(&made.0, rel).map(|m| (m, mesh_notes(&made.1, spec))))
     }
 }
 
@@ -1584,8 +1602,8 @@ impl PartMesh {
 /// one mesh rather than make it again; other parts are meshed on other threads meanwhile. Any
 /// other body is meshed as it is at its own size, and so is a placement that is not its first
 /// placement moved ([`placed_vertices_match`]).
-fn shared_placements(sel: &[&solidcraft_doc::ModelBody]) -> Vec<Placed> {
-    type Leader = (std::sync::Arc<PartMesh>, solidcraft_doc::Mat, f64);
+fn shared_placements(sel: &[&orbe_doc::ModelBody]) -> Vec<Placed> {
+    type Leader = (std::sync::Arc<PartMesh>, orbe_doc::Mat, f64);
     let mut leaders: std::collections::BTreeMap<(String, u64), Leader> = std::collections::BTreeMap::new();
     sel.iter()
         .map(|b| {
@@ -1599,10 +1617,10 @@ fn shared_placements(sel: &[&solidcraft_doc::ModelBody]) -> Vec<Placed> {
                     let share = std::sync::Arc::new(PartMesh::new(b.body.clone()));
                     let size = b.body.size();
                     leaders.insert((name.clone(), key), (share.clone(), b.source_transform, size));
-                    (b.body.clone(), size, Some((share, solidcraft_doc::IDENTITY)))
+                    (b.body.clone(), size, Some((share, orbe_doc::IDENTITY)))
                 }
                 Some((share, first, size)) => {
-                    let Some(rel) = solidcraft_doc::mat_inverse(first).map(|inv| solidcraft_doc::mat_mul(&b.source_transform, &inv)) else {
+                    let Some(rel) = orbe_doc::mat_inverse(first).map(|inv| orbe_doc::mat_mul(&b.source_transform, &inv)) else {
                         return own;
                     };
                     if !placed_vertices_match(&share.original, &b.body, &rel) {
@@ -1618,13 +1636,13 @@ fn shared_placements(sel: &[&solidcraft_doc::ModelBody]) -> Vec<Placed> {
 /// `copy` is `original` moved by `m`: as many faces, edges and vertices, at least one vertex
 /// (so the comparison says something), each of `copy`'s vertices `original`'s moved, in the
 /// same order, within the export's weld distance ([`weld_distance`]), and so their boxes too.
-fn placed_vertices_match(original: &solidcraft_kernel::Body, copy: &solidcraft_kernel::Body, m: &solidcraft_doc::Mat) -> bool {
+fn placed_vertices_match(original: &orbe_kernel::Body, copy: &orbe_kernel::Body, m: &orbe_doc::Mat) -> bool {
     let (a, b) = (original.record(), copy.record());
     let eps = weld_distance(copy.size());
-    let at = |q: &solidcore_record::brep::Vertex| Vec3::new(q.point[0], q.point[1], q.point[2]);
-    let moved: Vec<Vec3> = a.vertices.iter().map(|p| solidcraft_doc::apply_point(m, at(p))).collect();
+    let at = |q: &orbecore_record::brep::Vertex| Vec3::new(q.point[0], q.point[1], q.point[2]);
+    let moved: Vec<Vec3> = a.vertices.iter().map(|p| orbe_doc::apply_point(m, at(p))).collect();
     let boxed = |ps: &mut dyn Iterator<Item = Vec3>| {
-        ps.fold(solidcraft_geom::Aabb3::EMPTY, |mut x, p| {
+        ps.fold(orbe_geom::Aabb3::EMPTY, |mut x, p| {
             x.add(p);
             x
         })
@@ -1652,13 +1670,13 @@ enum MeshFailures {
 /// rest of the assembly can still be exported (#18780). If all bodies fail (or only one body was
 /// selected and failed), the first error is returned.
 fn per_placed_body<'a, R: Send>(
-    sel: &[&'a solidcraft_doc::ModelBody],
+    sel: &[&'a orbe_doc::ModelBody],
     failures: MeshFailures,
-    f: impl Fn(&solidcraft_doc::ModelBody, &Placed) -> Result<(R, Vec<String>)> + Sync,
-) -> Result<(Vec<(&'a solidcraft_doc::ModelBody, R)>, Vec<String>)> {
+    f: impl Fn(&orbe_doc::ModelBody, &Placed) -> Result<(R, Vec<String>)> + Sync,
+) -> Result<(Vec<(&'a orbe_doc::ModelBody, R)>, Vec<String>)> {
     let meshed = shared_placements(sel);
-    let pairs: Vec<(&solidcraft_doc::ModelBody, &Placed)> = sel.iter().copied().zip(&meshed).collect();
-    let thread_results = solidcraft_kernel::map_on_threads(&pairs, EXPORT_THREADS, |(b, body)| f(b, body));
+    let pairs: Vec<(&orbe_doc::ModelBody, &Placed)> = sel.iter().copied().zip(&meshed).collect();
+    let thread_results = orbe_kernel::map_on_threads(&pairs, EXPORT_THREADS, |(b, body)| f(b, body));
 
     let mut successful = Vec::new();
     let mut notes = Vec::new();
@@ -1720,8 +1738,8 @@ pub fn export(state: &ModelState, bodies: &[String], format: Format, name: &str)
 
 /// The STEP or IGES header of an export named `file_name`: the design's author, organization
 /// and description (#1015).
-fn step_header(file_name: String, meta: &Metadata) -> solidcraft_kernel::StepHeader {
-    solidcraft_kernel::StepHeader {
+fn step_header(file_name: String, meta: &Metadata) -> orbe_kernel::StepHeader {
+    orbe_kernel::StepHeader {
         file_name,
         author: header_line(meta.author()),
         organization: header_line(meta.organization()),
@@ -1764,7 +1782,7 @@ pub fn export_with_quality(
     meta: &Metadata,
     quality: MeshQuality,
 ) -> Result<Vec<u8>> {
-    let _span = solidcraft_profile::span("io", "export_with_quality");
+    let _span = orbe_profile::span("io", "export_with_quality");
     export_with_parts(state, bodies, &[], format, name, meta, quality, None)
 }
 
@@ -1832,14 +1850,14 @@ pub fn export_with_parts_noted(
             (obj(&meshes).into_bytes(), notes)
         }
         Format::Step => {
-            let bs: Vec<solidcraft_kernel::ExportBody> =
-                sel.iter().map(|b| solidcraft_kernel::ExportBody { name: b.name.clone(), body: &b.body, color: b.body.color() }).collect();
-            (solidcraft_kernel::step_export_bodies(&bs, &step_header(format!("{name}.step"), meta))?.into_bytes(), Vec::new())
+            let bs: Vec<orbe_kernel::ExportBody> =
+                sel.iter().map(|b| orbe_kernel::ExportBody { name: b.name.clone(), body: &b.body, color: b.body.color() }).collect();
+            (orbe_kernel::step_export_bodies(&bs, &step_header(format!("{name}.step"), meta))?.into_bytes(), Vec::new())
         }
         Format::Iges => {
-            let bs: Vec<solidcraft_kernel::ExportBody> =
-                sel.iter().map(|b| solidcraft_kernel::ExportBody { name: b.name.clone(), body: &b.body, color: b.body.color() }).collect();
-            (solidcraft_kernel::iges_export_bodies(&bs, &step_header(format!("{name}.igs"), meta))?.into_bytes(), Vec::new())
+            let bs: Vec<orbe_kernel::ExportBody> =
+                sel.iter().map(|b| orbe_kernel::ExportBody { name: b.name.clone(), body: &b.body, color: b.body.color() }).collect();
+            (orbe_kernel::iges_export_bodies(&bs, &step_header(format!("{name}.igs"), meta))?.into_bytes(), Vec::new())
         }
         Format::ThreeMf | Format::ThreeMfTagged => {
             // The Save As Mesh dialog passes every body the user selected, including
@@ -1872,7 +1890,7 @@ type TaggedTriangles = (Vec<Vec3>, Vec<[u32; 3]>, Vec<u32>);
 
 /// A finely sampled solid can have separate edges closer than the usual weld distance. If the
 /// weld breaks closure, try smaller distances on the same triangles, checking at file precision.
-fn weld_for_3mf(b: &solidcraft_doc::ModelBody, m: &Mesh, tagged: bool, notes: &mut Vec<String>) -> Result<TaggedTriangles> {
+fn weld_for_3mf(b: &orbe_doc::ModelBody, m: &Mesh, tagged: bool, notes: &mut Vec<String>) -> Result<TaggedTriangles> {
     let n = u32::try_from(m.triangles.len()).map_err(|_| IoError::Invalid("mesh too large".into()))?;
     let source: Vec<u32> = (0..n).collect();
     let eps = weld_eps(&b.body);
@@ -1895,7 +1913,7 @@ fn weld_for_3mf(b: &solidcraft_doc::ModelBody, m: &Mesh, tagged: bool, notes: &m
 
 /// A body as a 3MF mesh: welded watertight (T-junctions split), coloured, and with `tagged`
 /// each triangle keeps the B-rep face it came from.
-fn mesh_object(b: &solidcraft_doc::ModelBody, body: &Placed, tagged: bool, quality: MeshQuality) -> Result<(MeshObject, Vec<String>)> {
+fn mesh_object(b: &orbe_doc::ModelBody, body: &Placed, tagged: bool, quality: MeshQuality) -> Result<(MeshObject, Vec<String>)> {
     let (m, mut notes) = body_mesh(b, body, quality)?;
     // Faces with colours of their own tag their triangles.
     let paint = b.body.paint();
@@ -1939,8 +1957,8 @@ fn mesh_object(b: &solidcraft_doc::ModelBody, body: &Placed, tagged: bool, quali
 /// part, built where the file placed it) is taken into its component's frame by that offset,
 /// as the world placement does, so the occurrences above it place it only once.
 pub fn step_assembly(doc: &Document, local: &ModelState, name: &str) -> Result<Vec<u8>> {
-    let _span = solidcraft_profile::span("io", "step_assembly");
-    use solidcraft_kernel::{ExportBody, ExportProduct};
+    let _span = orbe_profile::span("io", "step_assembly");
+    use orbe_kernel::{ExportBody, ExportProduct};
     let mut index: std::collections::HashMap<u64, usize> = std::collections::HashMap::new();
     index.insert(0, 0);
     let mut products = vec![ExportProduct { name: doc.name.clone(), bodies: Vec::new(), children: Vec::new() }];
@@ -1948,11 +1966,11 @@ pub fn step_assembly(doc: &Document, local: &ModelState, name: &str) -> Result<V
         index.insert(c.id, products.len());
         products.push(ExportProduct { name: c.name.clone(), bodies: Vec::new(), children: Vec::new() });
     }
-    let framed: Vec<Option<solidcraft_kernel::Body>> = local
+    let framed: Vec<Option<orbe_kernel::Body>> = local
         .bodies
         .iter()
         .map(|b| match doc.model_body_offset(b) {
-            Some(offset) if !solidcraft_doc::is_identity(offset) => solidcraft_kernel::transform_matrix(&b.body, *offset).map(Some),
+            Some(offset) if !orbe_doc::is_identity(offset) => orbe_kernel::transform_matrix(&b.body, *offset).map(Some),
             _ => Ok(None),
         })
         .collect::<std::result::Result<_, _>>()?;
@@ -1967,7 +1985,7 @@ pub fn step_assembly(doc: &Document, local: &ModelState, name: &str) -> Result<V
             p.children.push((child, o.transform, o.name.clone()));
         }
     }
-    Ok(solidcraft_kernel::step_export_products(&products, 0, &step_header(format!("{name}.step"), &doc.metadata))?.into_bytes())
+    Ok(orbe_kernel::step_export_products(&products, 0, &step_header(format!("{name}.step"), &doc.metadata))?.into_bytes())
 }
 
 /// Whether the bytes are an AutoCAD DWG: every DWG starts with its version (`AC1032`),
@@ -1978,20 +1996,20 @@ pub(crate) fn is_dwg(bytes: &[u8]) -> bool {
 
 /// Read a design file's bytes.
 pub fn read_design(bytes: &[u8]) -> Result<Document> {
-    let _span = solidcraft_profile::span("io", "read_design");
+    let _span = orbe_profile::span("io", "read_design");
     limits::check(limits::Kind::Design, bytes.len() as u64).map_err(|e| IoError::Invalid(format!("design {e}")))?;
     if is_design_container(bytes) {
         return design::read(bytes);
     }
     if is_dwg(bytes) {
         return Err(IoError::Invalid(
-            "this is a DWG file, which SolidCraft can't read: export the model as STEP and open that, or the drawing as DXF and use Insert DXF in a sketch".into(),
+            "this is a DWG file, which OrbeCad can't read: export the model as STEP and open that, or the drawing as DXF and use Insert DXF in a sketch".into(),
         ));
     }
     let s = std::str::from_utf8(bytes).map_err(|_| IoError::Invalid("design file is not UTF-8 JSON".into()))?;
     // Only a file that isn't a design pays for asking whether it is a drawing.
     Document::from_json(s).map_err(|e| match file_kind(bytes) {
-        Ok(FileKind::Drawing) => IoError::Invalid("this file is a SolidCraft drawing, not a design: open it as a drawing".into()),
+        Ok(FileKind::Drawing) => IoError::Invalid("this file is a OrbeCad drawing, not a design: open it as a drawing".into()),
         _ => e.into(),
     })
 }
@@ -2114,8 +2132,8 @@ mod test_unmeshable {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_record::Vec3;
-    use solidcraft_doc::{FeatureKind, Model, Operation, point_expr};
+    use orbecore_record::Vec3;
+    use orbe_doc::{FeatureKind, Model, Operation, point_expr};
 
     /// What a flattened import treats as a placeholder: what `generic_name` gives up on, an
     /// exporting translator's own names and a library model's bare number; a part's name is kept.
@@ -2174,11 +2192,11 @@ mod tests {
 
     fn mesh_volume(bytes: &[u8]) -> f64 {
         let f = mesh_import_feature(bytes, "x.stl").unwrap();
-        let solidcraft_doc::FeatureKind::MeshImport { meshes, .. } = f.kind else { panic!() };
+        let orbe_doc::FeatureKind::MeshImport { meshes, .. } = f.kind else { panic!() };
         let m = &meshes[0];
         let pos: Vec<Vec3> = m.positions.chunks(3).map(|c| Vec3::new(c[0], c[1], c[2])).collect();
         let tris: Vec<[u32; 3]> = m.triangles.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
-        solidcraft_kernel::measure(&solidcraft_kernel::mesh_body(&pos, &tris).unwrap()).unwrap().volume
+        orbe_kernel::measure(&orbe_kernel::mesh_body(&pos, &tris).unwrap()).unwrap().volume
     }
 
     /// A unit scales an STL's coordinates to millimetres once, as it is read (an inch cube of 10 is
@@ -2189,11 +2207,11 @@ mod tests {
         let stl = cube_stl(&[], b"solid exported by something", None, [0.0; 3]);
         let volume = |mm: f64| {
             let f = mesh_import_feature_in(&stl, "x.stl", mm).unwrap();
-            let solidcraft_doc::FeatureKind::MeshImport { meshes, .. } = f.kind else { panic!() };
+            let orbe_doc::FeatureKind::MeshImport { meshes, .. } = f.kind else { panic!() };
             let m = &meshes[0];
             let pos: Vec<Vec3> = m.positions.chunks(3).map(|c| Vec3::new(c[0], c[1], c[2])).collect();
             let tris: Vec<[u32; 3]> = m.triangles.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
-            solidcraft_kernel::measure(&solidcraft_kernel::mesh_body(&pos, &tris).unwrap()).unwrap().volume
+            orbe_kernel::measure(&orbe_kernel::mesh_body(&pos, &tris).unwrap()).unwrap().volume
         };
         assert!((volume(1.0) - 1000.0).abs() < 1e-6);
         assert!((volume(25.4) - 1000.0 * 25.4f64.powi(3)).abs() < 1e-3 * 25.4f64.powi(3));
@@ -2228,9 +2246,9 @@ mod tests {
         let (a, b, c, d) = ([0.5, -3.75, 1.25], [7.0, 0.25, -2.5], [-1.5, 4.0, 0.125], [2.0, 2.0, 9.5]);
         let triangles = [[a, b, c], [a, c, d], [a, d, b], [b, d, c]];
         let stl = stl_of(&triangles);
-        for (unit, mm) in solidcraft_doc::point_cloud::UNITS {
+        for (unit, mm) in orbe_doc::point_cloud::UNITS {
             let feature = mesh_import_feature_in(&stl, "t.stl", mm).unwrap();
-            let solidcraft_doc::FeatureKind::MeshImport { meshes, .. } = feature.kind else { panic!() };
+            let orbe_doc::FeatureKind::MeshImport { meshes, .. } = feature.kind else { panic!() };
             let want: Vec<f64> = triangles.iter().flatten().flatten().map(|v| f64::from(*v) * mm).collect();
             let mesh = &meshes[0];
             assert_eq!(mesh.positions.len(), 4 * 3, "{unit}");
@@ -2260,9 +2278,9 @@ mod tests {
             v.sort_by(f64::total_cmp);
             v
         };
-        for (unit, mm) in solidcraft_doc::point_cloud::UNITS {
+        for (unit, mm) in orbe_doc::point_cloud::UNITS {
             let feature = mesh_import_feature_in(ply.as_bytes(), "t.ply", mm).unwrap();
-            let solidcraft_doc::FeatureKind::MeshImport { meshes, .. } = feature.kind else { panic!() };
+            let orbe_doc::FeatureKind::MeshImport { meshes, .. } = feature.kind else { panic!() };
             let want: Vec<f64> = corners.iter().flatten().map(|v| f64::from(*v) * mm).collect();
             assert_eq!(sorted(meshes[0].positions.to_vec()), sorted(want), "{unit}");
         }
@@ -2360,7 +2378,7 @@ mod tests {
         for t in &tris {
             let [a, b, c] = t.map(|i| points[i - 1]);
             let smallest = corner(a, b, c).min(corner(b, c, a)).min(corner(c, a, b));
-            assert!(smallest >= solidcraft_kernel::MESH_MIN_ANGLE - 1e-6, "{smallest}°");
+            assert!(smallest >= orbe_kernel::MESH_MIN_ANGLE - 1e-6, "{smallest}°");
             area += (b - a).cross(c - a).len() / 2.0;
             volume += a.dot(b.cross(c)) / 6.0;
         }
@@ -2427,7 +2445,7 @@ mod tests {
         };
         let x = model_xml(export_with_metadata(&m.state(), &[], Format::ThreeMf, "t", &meta).unwrap());
         for want in [
-            "<metadata name=\"Application\">SolidCraft</metadata>\n <metadata name=\"Title\">ACME &lt;enclosures&gt;</metadata>",
+            "<metadata name=\"Application\">OrbeCad</metadata>\n <metadata name=\"Title\">ACME &lt;enclosures&gt;</metadata>",
             "<metadata name=\"Designer\">Jane O&apos;Brien</metadata>",
             "<metadata name=\"Description\">Vented Gehäuse\nfor a Pi</metadata>",
             "<metadata name=\"LicenseTerms\">CC-BY-4.0</metadata>",
@@ -2440,7 +2458,7 @@ mod tests {
         }
         // Without properties the files are as they always were.
         let plain = String::from_utf8(export(&m.state(), &[], Format::Step, "t").unwrap()).unwrap();
-        assert!(plain.contains("FILE_DESCRIPTION(('SolidCraft model'),'2;1');\nFILE_NAME('t.step','',(''),(''),"));
+        assert!(plain.contains("FILE_DESCRIPTION(('OrbeCad model'),'2;1');\nFILE_NAME('t.step','',(''),(''),"));
         assert!(!model_xml(export(&m.state(), &[], Format::ThreeMf, "t").unwrap()).contains("Title"));
     }
 
@@ -2481,7 +2499,7 @@ mod tests {
         broken_model_body.name = "BrokenSliver".into();
 
         let sel = [valid_body, &broken_model_body];
-        let mesh = |b: &solidcraft_doc::ModelBody, body: &Placed| {
+        let mesh = |b: &orbe_doc::ModelBody, body: &Placed| {
             if b.name == "BrokenSliver" {
                 Err(IoError::Invalid("not supported yet: tessellation: face 0 (cylinder)".into()))
             } else {
@@ -2635,18 +2653,18 @@ mod tests {
         assert!(rebuilt.results.iter().all(|r| r.error.is_none()));
         let state = rebuilt.state();
         assert_eq!(state.bodies.len(), 1);
-        assert!((solidcraft_kernel::measure(&state.bodies[0].body).unwrap().volume - 6000.0).abs() < 1e-6);
+        assert!((orbe_kernel::measure(&state.bodies[0].body).unwrap().volume - 6000.0).abs() < 1e-6);
         assert!(step_import_feature(b"ISO-10303-21;", "x.step").is_err());
         assert!(step_import_feature(&[0xff, 0xfe, 0x00], "x.step").is_err());
         assert!(Format::from_name("a.dwg").is_err());
         // Compatibility shim: the legacy design extensions are still designs.
         assert!(Format::from_name("old.solvecraft").is_err(), "the pre-rename extension is no longer a name we know; its files open by content");
-        assert_eq!(Format::from_name("older.solidcraft").unwrap(), Format::Design);
+        assert_eq!(Format::from_name("older.orbe").unwrap(), Format::Design);
         assert_eq!(Format::from_name("new.sc").unwrap(), Format::Design);
         assert_eq!(Format::from_name("NEW.SC").unwrap(), Format::Design);
-        assert!(!is_design_path("/d/old.SOLVECRAFT") && is_design_path("older.solidcraft") && is_design_path("new.sc") && !is_design_path("a.step"));
+        assert!(!is_design_path("/d/old.SOLVECRAFT") && is_design_path("older.orbe") && is_design_path("new.sc") && !is_design_path("a.step"));
         assert_eq!(DESIGN_EXT, "sc");
-        assert_eq!(DESIGN_EXTS, ["sc", "solidcraft"], "new extension first, then every older one");
+        assert_eq!(DESIGN_EXTS, ["sc", "orbe"], "new extension first, then every older one");
         assert!(read_stl(&[0u8; 10]).is_err());
         let mut fake = vec![0u8; 84];
         fake[80..84].copy_from_slice(&u32::MAX.to_le_bytes());
@@ -2656,7 +2674,7 @@ mod tests {
     /// A frame holding a plate and two posts, whose solids carry the names of the last feature
     /// that made them, as some CAD systems write them; as STEP text.
     fn frame_step() -> String {
-        use solidcraft_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
+        use orbe_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
         let plate = box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 2.0)).unwrap();
         let post = box_solid(Vec3::ZERO, Vec3::new(2.0, 2.0, 8.0)).unwrap();
         let at = |x: f64| [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [x, 0.0, 0.0, 1.0]];
@@ -2680,13 +2698,37 @@ mod tests {
     /// Automatic names keep meaningful solid labels and replace placeholders with part names.
     /// Explicit choices still select the solid, product or occurrence.
     #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn par_is_routed_to_the_geometry_importer_for_both_step_reader_settings() {
+        assert!(is_step_path("Peça4 leo.PAR"));
+        assert!(!is_step_path("Peça4 leo.par.json"));
+        for reader in [StepReader::OrbeCad, StepReader::Cadmpeg] {
+            let err = step_import_feature_read(b"{}", "Peça4 leo.par", StepNames::default(), reader)
+                .err()
+                .expect("a JSON file cannot be a Solid Edge part");
+            assert!(err.to_string().contains("Solid Edge .par"), "{err}");
+        }
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn par_imports_a_solid_edge_part_when_a_fixture_is_configured() {
+        let Some(path) = std::env::var_os("ORBE_PAR_FIXTURE") else { return };
+        let bytes = std::fs::read(&path).expect("read the supplied Solid Edge part");
+        let feature = step_import_feature(&bytes, &path.to_string_lossy()).expect("import the Solid Edge part");
+        assert!(feature.import.bodies.iter().any(|body| {
+            orbe_kernel::measure(&body.body).is_ok_and(|measurements| measurements.volume.is_finite() && measurements.volume > 0.0)
+        }), "PAR import must produce a solid with positive volume");
+    }
+
+    #[test]
     fn step_import_names_follow_the_choice() {
         let text = frame_step();
         let names = |text: &str, choice| step_import_feature_named(text.as_bytes(), "frame.step", choice).unwrap().body_names;
         assert_eq!(names(&text, StepNames::Solid), ["Cut-Extrude3", "Boss-Extrude1", "Boss-Extrude1"]);
         assert_eq!(names(&text, StepNames::Product), ["Plate", "Post", "Post"]);
         assert_eq!(names(&text, StepNames::Instance), ["Plate-1", "Post-1", "Post-2"]);
-        // Meaningful solid names survive automatic naming, including SolidCraft exports.
+        // Meaningful solid names survive automatic naming, including OrbeCad exports.
         assert_eq!(step_import_feature(text.as_bytes(), "frame.step").unwrap().body_names, names(&text, StepNames::Solid));
         let generic = text.replace("'Cut-Extrude3'", "'Body1'").replace("'Boss-Extrude1'", "'Body 2 (3)'");
         assert_eq!(step_import_feature(generic.as_bytes(), "frame.step").unwrap().body_names, ["Plate", "Post", "Post"]);
@@ -2765,7 +2807,7 @@ mod tests {
         .unwrap();
         doc.add_feature(
             FeatureKind::Fillet {
-                edges: vec![solidcraft_doc::Position(Vec3::new(0.0, 0.0, 5.0))],
+                edges: vec![orbe_doc::Position(Vec3::new(0.0, 0.0, 5.0))],
                 radius: "4".into(),
                 body: None,
                 style: Default::default(),
@@ -2782,7 +2824,7 @@ mod tests {
         doc.add_feature(
             FeatureKind::Cylinder {
                 base: point_expr(Vec3::new(80.0, 0.0, 0.0)),
-                axis: solidcraft_doc::dir_expr(Vec3::Z),
+                axis: orbe_doc::dir_expr(Vec3::Z),
                 radius: "6".into(),
                 height: "15".into(),
                 operation: Operation::NewBody,
@@ -2824,7 +2866,7 @@ mod tests {
     }
 
     /// The smallest angle the mesh export asks for: `MeshSpec::chord`'s default.
-    const EXPORT_MIN_ANGLE: f64 = solidcraft_kernel::MESH_MIN_ANGLE;
+    const EXPORT_MIN_ANGLE: f64 = orbe_kernel::MESH_MIN_ANGLE;
 
     /// How far an STL corner's angle may move from the mesh's own when the coordinates are
     /// rounded to `f32` (a relative 6e-8 of each coordinate, on parts of 10 to 30 mm with sides
@@ -2836,19 +2878,19 @@ mod tests {
     /// once for every placement.
     #[test]
     fn a_placed_copys_export_mesh_is_its_originals_moved() {
-        let part = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(30.0, 20.0, 10.0)).unwrap();
+        let part = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(30.0, 20.0, 10.0)).unwrap();
         let share = PartMesh::new(part.clone());
         let (angle, shift) = (0.7f64, Vec3::new(50.0, -20.0, 5.0));
         let (c, s) = (angle.cos(), angle.sin());
         let t = [[c, s, 0., 0.], [-s, c, 0., 0.], [0., 0., 1., 0.], [shift.x, shift.y, shift.z, 1.]];
-        let spec = solidcraft_kernel::MeshSpec::chord(part.size() * 2e-4);
+        let spec = orbe_kernel::MeshSpec::chord(part.size() * 2e-4);
         let (original, stats) = part.export_mesh(&spec).unwrap();
         for _ in 0..2 {
             let (m, notes) = share.placed(&spec, &t).unwrap().unwrap();
             assert_eq!(m.triangles, original.triangles);
             assert_eq!(m.tri_face, original.tri_face);
             assert_eq!(notes, mesh_notes(&stats, &spec));
-            let placed = solidcraft_kernel::placed_mesh(&original, &t).unwrap();
+            let placed = orbe_kernel::placed_mesh(&original, &t).unwrap();
             let far = m.positions.iter().zip(&placed.positions).map(|(p, q)| p.dist(*q)).fold(0.0, f64::max);
             assert!(far < 1e-9, "{far}");
         }
@@ -2859,9 +2901,9 @@ mod tests {
     /// another spec meshes anew.
     #[test]
     fn a_part_keeps_its_export_meshes_by_spec() {
-        let kept = PartMesh::new(solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(30.0, 20.0, 10.0)).unwrap());
+        let kept = PartMesh::new(orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(30.0, 20.0, 10.0)).unwrap());
         let (a, b) =
-            (solidcraft_kernel::MeshSpec::chord(0.01), solidcraft_kernel::MeshSpec { min_angle: 20.0, ..solidcraft_kernel::MeshSpec::chord(0.01) });
+            (orbe_kernel::MeshSpec::chord(0.01), orbe_kernel::MeshSpec { min_angle: 20.0, ..orbe_kernel::MeshSpec::chord(0.01) });
         let first = kept.mesh(&a).unwrap();
         let again = kept.mesh(&a).unwrap();
         assert!(std::sync::Arc::ptr_eq(&first, &again));
@@ -2874,14 +2916,14 @@ mod tests {
     /// after it reached the angle is said to have reached it. A mesh with nothing to report has no notes.
     #[test]
     fn notes_say_short_only_for_a_face_under_the_angle() {
-        let spec = solidcraft_kernel::MeshSpec::chord(0.01);
-        assert!(mesh_notes(&solidcraft_kernel::PlanStats::default(), &spec).is_empty());
-        let unshaped = |face: usize, smallest_angle: f64| solidcraft_kernel::services::tess::Unshaped {
+        let spec = orbe_kernel::MeshSpec::chord(0.01);
+        assert!(mesh_notes(&orbe_kernel::PlanStats::default(), &spec).is_empty());
+        let unshaped = |face: usize, smallest_angle: f64| orbe_kernel::services::tess::Unshaped {
             face,
             smallest_angle,
-            limits: vec![solidcraft_kernel::services::tess::ShapeLimit::Rounds],
+            limits: vec![orbe_kernel::services::tess::ShapeLimit::Rounds],
         };
-        let stats = solidcraft_kernel::PlanStats { unshaped: vec![unshaped(3, 18.5), unshaped(7, 27.25)], ..Default::default() };
+        let stats = orbe_kernel::PlanStats { unshaped: vec![unshaped(3, 18.5), unshaped(7, 27.25)], ..Default::default() };
         let notes = mesh_notes(&stats, &spec);
         assert_eq!(notes.len(), 2);
         assert!(notes[0].starts_with("face 3: smallest angle 18.50°, short of the 25° asked"), "{}", notes[0]);
@@ -2930,7 +2972,7 @@ mod tests {
         });
         add(FeatureKind::Cylinder {
             base: point_expr(Vec3::new(40.0, 0.0, 0.0)),
-            axis: solidcraft_doc::dir_expr(Vec3::Z),
+            axis: orbe_doc::dir_expr(Vec3::Z),
             radius: "6".into(),
             height: "15".into(),
             operation: Operation::NewBody,
@@ -2947,7 +2989,7 @@ mod tests {
     }
 
     /// A 10 × 20 × 30 box exported as STL has no triangle sharper than the mesh export's smallest
-    /// angle: every face goes through the mesh path (`solidcraft_kernel::services::tess::mesh`), planar ones too.
+    /// angle: every face goes through the mesh path (`orbe_kernel::services::tess::mesh`), planar ones too.
     /// On the display path (`Body::mesh`, before #15622) it was 12 triangles, two per face, 4 of
     /// them under 25° (the 10 × 30 faces' halves), the smallest 18.43° (atan(10/30)).
     #[test]
@@ -2970,7 +3012,7 @@ mod tests {
         doc.add_feature(
             FeatureKind::Cylinder {
                 base: point_expr(Vec3::ZERO),
-                axis: solidcraft_doc::dir_expr(Vec3::Z),
+                axis: orbe_doc::dir_expr(Vec3::Z),
                 radius: "6".into(),
                 height: "15".into(),
                 operation: Operation::NewBody,
@@ -3010,7 +3052,7 @@ mod tests {
         for (a, b) in st.bodies.iter().zip(&st2.bodies) {
             assert!(b.body.is_mesh() && b.body.is_closed_mesh(), "{} is not watertight", a.name);
             let v_stl = stl_volume(&export(&st, std::slice::from_ref(&a.name), Format::StlBinary, "t").unwrap());
-            let v = solidcraft_kernel::measure(&b.body).unwrap().volume;
+            let v = orbe_kernel::measure(&b.body).unwrap().volume;
             assert!((v - v_stl).abs() <= 1e-6 * v_stl.abs(), "{}: {v} vs {v_stl}", a.name);
         }
     }
@@ -3035,7 +3077,7 @@ mod tests {
             assert_eq!(a.name, b.name);
             assert!(b.body.is_mesh() && b.body.is_closed_mesh(), "{} is not watertight", b.name);
             let v_stl = stl_volume(&export(&st, std::slice::from_ref(&a.name), Format::StlBinary, "t").unwrap());
-            let v = solidcraft_kernel::measure(&b.body).unwrap().volume;
+            let v = orbe_kernel::measure(&b.body).unwrap().volume;
             assert!((v - v_stl).abs() <= 1e-6 * v_stl.abs(), "{}: {v} vs {v_stl}", a.name);
         }
         // Mesh bodies export again (3MF, STL, OBJ) but not as STEP.
@@ -3072,7 +3114,7 @@ mod tests {
         .unwrap();
         doc.add_feature(
             FeatureKind::Fillet {
-                edges: vec![solidcraft_doc::Position(Vec3::new(0.1, -0.3, 5.0 + 1.0 / 3.0))],
+                edges: vec![orbe_doc::Position(Vec3::new(0.1, -0.3, 5.0 + 1.0 / 3.0))],
                 radius: "4".into(),
                 body: None,
                 style: Default::default(),
@@ -3118,7 +3160,7 @@ mod tests {
                 assert!(exact.contains(&attr(l, k).to_bits()), "{l}");
             }
         }
-        // Any 3MF reader opens it: SolidCraft's own ignores the tags and gets a closed mesh.
+        // Any 3MF reader opens it: OrbeCad's own ignores the tags and gets a closed mesh.
         let f = mesh_import_feature(&bytes, "tagged.3mf").unwrap();
         let mut d2 = Document::new("m");
         let id = d2.add_feature(f.kind, Some(&f.name)).unwrap();

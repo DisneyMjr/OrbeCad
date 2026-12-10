@@ -2,7 +2,7 @@
 use crate::schema::render_info::{AgingDescription, EffectsDescription};
 use crate::{Result, Session, params::bad};
 use serde_json::Value;
-use solidcraft_render::job::{
+use orbe_render::job::{
     aging::{AgingKind, AgingLayer},
     looks::{LookKind, LookLayer},
 };
@@ -53,7 +53,7 @@ pub(super) fn presentation(_: &mut Session, p: &Value) -> Result<Value> {
             maximum_look_layers: 8,
             storage: "GPU saved job.options.finishing; retained-master presentation uses the same schema".into(),
             looks,
-            photographic_default: super::render_object(cmd, &solidcraft_render::job::photographic::Photographic::default())?,
+            photographic_default: super::render_object(cmd, &orbe_render::job::photographic::Photographic::default())?,
             flare_source: "up to four separated scene-linear high-luminance samples from the actual image; no arbitrary light source is invented"
                 .into(),
             preserves: ["raw FLOAT32 EXR bytes", "captured geometry and lighting", "engineering materials"].map(String::from).into(),
@@ -71,12 +71,12 @@ pub(super) fn presentation(_: &mut Session, p: &Value) -> Result<Value> {
 }
 pub(super) fn resolve_aging(
     session: &Session,
-    scene: &solidcraft_render::ProductScene,
-    saved: &solidcraft_doc::render_aging::SavedAgingStack,
+    scene: &orbe_render::ProductScene,
+    saved: &orbe_doc::render_aging::SavedAgingStack,
     command: &str,
-) -> Result<solidcraft_render::job::aging::AgingStack> {
-    use solidcraft_doc::DocError;
-    use solidcraft_render::job::aging::{BodyName, BodyTarget};
+) -> Result<orbe_render::job::aging::AgingStack> {
+    use orbe_doc::DocError;
+    use orbe_render::job::aging::{BodyName, BodyTarget};
     if saved.is_empty() {
         return Ok(Default::default());
     }
@@ -117,8 +117,8 @@ mod tests {
     }
     #[test]
     fn saved_aging_tracks_its_occurrence_across_capture_reordering_and_cold_reopen() {
-        use solidcraft_doc::render_aging::SavedAgingStack;
-        use solidcraft_render::job::aging::{AgingKind, AgingLayer};
+        use orbe_doc::render_aging::SavedAgingStack;
+        use orbe_render::job::aging::{AgingKind, AgingLayer};
         let mut session = Session::default();
         let component = session.execute("component.create", &json!({"name":"Weathered part"})).unwrap();
         session.execute("solid.box", &json!({"body_name":"Panel","length":10,"width":10,"height":2})).unwrap();
@@ -142,11 +142,11 @@ mod tests {
         assert_ne!(moved.body_index, first.body_index);
         assert_eq!(moved.body_name, first.body_name);
         assert_eq!(reordered.meshes[moved.body_index as usize].name, name);
-        let native = solidcraft_io::write_design_container(&session.doc).unwrap();
+        let native = orbe_io::write_design_container(&session.doc).unwrap();
         let json = session.doc.to_json();
-        let native_doc = solidcraft_io::read_design(&native).unwrap();
+        let native_doc = orbe_io::read_design(&native).unwrap();
         assert_eq!(native_doc.render, session.doc.render);
-        assert_eq!(solidcraft_doc::Document::from_json(&json).unwrap().render, session.doc.render);
+        assert_eq!(orbe_doc::Document::from_json(&json).unwrap().render, session.doc.render);
         session.execute("edit.undo", &json!({})).unwrap();
         assert!(!session.doc.render.setups.contains_key("Aging"));
         session.execute("edit.redo", &json!({})).unwrap();
@@ -193,22 +193,22 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn saved_targeted_aging_is_refused_by_an_executor_without_aging() {
-        use solidcraft_render::job::{self, ImageExecutor, ImageHost};
+        use orbe_render::job::{self, ImageExecutor, ImageHost};
         use std::sync::Arc;
         struct UnsupportedGpu;
         impl ImageExecutor for UnsupportedGpu {
-            fn descriptor(&self) -> job::Result<solidcraft_render::ExecutorDescriptor> {
+            fn descriptor(&self) -> job::Result<orbe_render::ExecutorDescriptor> {
                 let mut descriptor = job::CpuHost::cooperative().descriptor()?;
-                descriptor.id = solidcraft_render::ExecutorId::new("gpu-path").unwrap();
-                descriptor.profiles[0].features.push(solidcraft_render::RenderFeature::Progressive);
+                descriptor.id = orbe_render::ExecutorId::new("gpu-path").unwrap();
+                descriptor.profiles[0].features.push(orbe_render::RenderFeature::Progressive);
                 Ok(descriptor)
             }
-            fn admit(&self, _: &solidcraft_render::ProductScene, _: &job::ImageRequest, _: job::JobOptions) -> job::Result<job::Admission> {
+            fn admit(&self, _: &orbe_render::ProductScene, _: &job::ImageRequest, _: job::JobOptions) -> job::Result<job::Admission> {
                 panic!("unsupported aging must be refused before executor admission")
             }
             fn begin(
                 &self,
-                _: solidcraft_render::ProductScene,
+                _: orbe_render::ProductScene,
                 _: job::ImageRequest,
                 _: job::JobOptions,
                 _: job::CancelToken,
@@ -220,8 +220,8 @@ mod tests {
         session.execute("solid.box", &json!({"body_name":"Target panel","length":2,"width":2,"height":1})).unwrap();
         let identities = super::super::surface_bindings::targets(&session, "test").unwrap();
         let target = identities.keys().next().unwrap().clone();
-        let mut layers = solidcraft_doc::render_aging::SavedAgingStack::default();
-        layers.push(solidcraft_render::job::aging::AgingLayer::default()).unwrap();
+        let mut layers = orbe_doc::render_aging::SavedAgingStack::default();
+        layers.push(orbe_render::job::aging::AgingLayer::default()).unwrap();
         layers.get_mut(0).unwrap().target = Some(target);
         session
             .execute(
@@ -229,7 +229,7 @@ mod tests {
                 &json!({"name":"Aging","set":{"width":4,"height":4,"job":{"method":"gpu_path","options":{"samples":1,"aging":layers}}}}),
             )
             .unwrap();
-        session = Session::new(solidcraft_io::read_design(&solidcraft_io::write_design_container(&session.doc).unwrap()).unwrap());
+        session = Session::new(orbe_io::read_design(&orbe_io::write_design_container(&session.doc).unwrap()).unwrap());
         session.set_render_job_host(Some(job::CpuHost::cooperative())).unwrap();
         let host = ImageHost::with_executor(Arc::new(UnsupportedGpu)).unwrap();
         session.register_render_job_host(host.clone()).unwrap();

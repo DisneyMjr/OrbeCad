@@ -3,7 +3,7 @@
 //! this question is the menu's.
 
 use serde_json::{Value, json};
-use solidcraft_ui_text::{format, tr};
+use orbe_ui_text::{format, tr};
 
 use crate::{SolveApp, ui_kit};
 
@@ -24,7 +24,7 @@ pub(crate) struct Ask {
     pub(crate) path: String,
     /// `plugin.install`'s dry-run reply.
     pub(crate) plugin: Value,
-    pub(crate) grants: solidcraft_engine::plugin::Grants,
+    pub(crate) grants: orbe_engine::plugin::Grants,
     /// A downloaded update of an installed plugin (`plugin_updates`).
     pub(crate) update: bool,
 }
@@ -63,7 +63,7 @@ pub(crate) fn described(app: &mut SolveApp, path: String, plugin: Value) {
         .and_then(Value::as_str)
         .and_then(|_| plugin.get("id").and_then(Value::as_str))
         .and_then(|id| app.session.plugin_state.grants.get(id));
-    let grants = solidcraft_engine::plugin::Grants {
+    let grants = orbe_engine::plugin::Grants {
         package_hash: None,
         command_groups: list(permissions.and_then(|p| p.get("command_groups"))).into_iter().collect(),
         folders: permissions
@@ -72,7 +72,7 @@ pub(crate) fn described(app: &mut SolveApp, path: String, plugin: Value) {
             .into_iter()
             .flatten()
             .map(|folder| {
-                let mut grant = solidcraft_engine::plugin::FileGrant {
+                let mut grant = orbe_engine::plugin::FileGrant {
                     name: text(folder, "name"),
                     folder: Default::default(),
                     read: folder.get("read").and_then(Value::as_bool).unwrap_or(false),
@@ -123,13 +123,13 @@ fn browse_folder(app: &mut SolveApp, name: String) {
 /// Install approves it for this package. Within the ceiling there is nothing to approve.
 pub(crate) fn memory_request(plugin: &Value, ceiling: usize) -> Option<usize> {
     let asked = plugin.pointer("/limits/memory_mib").and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok())?;
-    (asked > ceiling && asked <= solidcraft_engine::plugin::MAX_MEMORY_MIB).then_some(asked)
+    (asked > ceiling && asked <= orbe_engine::plugin::MAX_MEMORY_MIB).then_some(asked)
 }
 
 /// The manifest's fuel request when it needs approval above Max plugin fuel.
 pub(crate) fn fuel_request(plugin: &Value, ceiling: u64) -> Option<u64> {
     let asked = plugin.pointer("/limits/fuel").and_then(Value::as_u64)?;
-    (asked > ceiling && asked <= solidcraft_engine::plugin::MAX_APPROVED_FUEL).then_some(asked)
+    (asked > ceiling && asked <= orbe_engine::plugin::MAX_APPROVED_FUEL).then_some(asked)
 }
 
 fn text(plugin: &Value, key: &str) -> String {
@@ -217,7 +217,7 @@ pub(crate) fn permission_lines(plugin: &Value) -> Vec<String> {
 /// The question, while a plugin waits for it.
 pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(mut ask) = app.plugin_install.ask.take() else { return };
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = orbe_ui_text::scope(&app.preferences.language);
     let plugin = &ask.plugin;
     let (name, version, summary) = (text(plugin, "name"), text(plugin, "version"), text(plugin, "description"));
     let replaces = plugin.get("replaces").and_then(Value::as_str).map(str::to_string);
@@ -281,7 +281,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                 if !ask.grants.folders.is_empty() {
                     ui_kit::text(ui, tr("prefs.plugin_folder_note"), ui_kit::Text::Hint("plugin_folder"));
                 }
-                let entries: Vec<solidcraft_engine::plugin::Entry> =
+                let entries: Vec<orbe_engine::plugin::Entry> =
                     plugin.get("entry_points").cloned().and_then(|value| serde_json::from_value(value).ok()).unwrap_or_default();
                 if !entries.is_empty() {
                     ui_kit::text(ui, tr("prefs.plugin_entries"), ui_kit::Text::Report("plugin_entries", false));
@@ -290,7 +290,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                     ui_kit::text(ui, &entry.name, ui_kit::Text::Hint("plugin_entry"));
                     for slot in &entry.slots {
                         let (key, name) = match slot {
-                            solidcraft_engine::plugin::UiSlot::Menu { name, .. } => {
+                            orbe_engine::plugin::UiSlot::Menu { name, .. } => {
                                 let name = match crate::plugin_slots::menu_name(name) {
                                     Some("File") => tr("ui.file"),
                                     Some("Help") => tr("ui.help"),
@@ -298,7 +298,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                 };
                                 ("prefs.plugin_slot_menu", name.to_string())
                             }
-                            solidcraft_engine::plugin::UiSlot::Ribbon { name, .. } => (
+                            orbe_engine::plugin::UiSlot::Ribbon { name, .. } => (
                                 "prefs.plugin_slot_ribbon",
                                 // A tab the app doesn't have: the entry goes in the Plugins group.
                                 crate::plugin_slots::ribbon_name(name)
@@ -384,7 +384,7 @@ mod tests {
                     if size.x > 1000.0 {
                         assert!(text.contains("Menu: Plugins") && text.contains("Ribbon: Plugins"), "{text}");
                     }
-                    if let Ok(directory) = std::env::var("SOLIDCRAFT_PLUGINS_EVIDENCE") {
+                    if let Ok(directory) = std::env::var("ORBE_PLUGINS_EVIDENCE") {
                         let image = crate::ui_kit::test_raster(&ctx, output.shapes, output.pixels_per_point, bounds, &textures);
                         std::fs::create_dir_all(&directory).unwrap();
                         image.save(std::path::Path::new(&directory).join(filename)).unwrap();
@@ -397,7 +397,7 @@ mod tests {
     #[test]
     fn install_review_shows_swatch_warnings_and_keeps_install_available() {
         let mut h = crate::scenario::Harness::new();
-        let warning = "x-solidcraft-swatch bad.png: invalid image; swatch omitted";
+        let warning = "x-orbe-swatch bad.png: invalid image; swatch omitted";
         described(&mut h.app, "test.zip".into(), json!({"name":"Finishes","version":"1","param_warnings":[warning]}));
         let ctx = crate::fonts::test_context();
         for frame in 0..6 {
@@ -488,8 +488,8 @@ mod tests {
         for id in ["gears", "other-plugin"] {
             h.app.preferences.plugin_grants.insert(
                 id.into(),
-                solidcraft_engine::plugin::Grants {
-                    folders: vec![solidcraft_engine::plugin::FileGrant { name: "exports".into(), folder: h.dir.clone(), read: true, write: true }],
+                orbe_engine::plugin::Grants {
+                    folders: vec![orbe_engine::plugin::FileGrant { name: "exports".into(), folder: h.dir.clone(), read: true, write: true }],
                     ..Default::default()
                 },
             );

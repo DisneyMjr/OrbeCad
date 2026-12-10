@@ -1,13 +1,13 @@
 //! Plastic (enclosure) features: Boss, Lip / Groove, Snap Fit and Rest, and plastic rules.
 
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_doc::BodyName;
-use solidcraft_doc::FeatureKind;
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::plastic::PlasticRule;
-use solidcraft_doc::{Dir, FacePick};
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_doc::BodyName;
+use orbe_doc::FeatureKind;
+use orbe_doc::expr::Kind;
+use orbe_doc::plastic::PlasticRule;
+use orbe_doc::{Dir, FacePick};
+use orbe_geom::prelude::*;
 
 use super::CommandSpec;
 use super::features::{add_feature, check_expr};
@@ -240,7 +240,7 @@ fn rest(s: &mut Session, p: &Value) -> Result<Value> {
     add_feature(s, p, kind)
 }
 
-fn checked(s: &Session, p: &Value, k: &str, kind: Kind, cmd: &str) -> Result<Option<solidcraft_doc::Expr>> {
+fn checked(s: &Session, p: &Value, k: &str, kind: Kind, cmd: &str) -> Result<Option<orbe_doc::Expr>> {
     match expr(p, k) {
         Some(e) => {
             check_expr(s, &e, kind, cmd, k)?;
@@ -250,7 +250,7 @@ fn checked(s: &Session, p: &Value, k: &str, kind: Kind, cmd: &str) -> Result<Opt
     }
 }
 
-fn required(s: &Session, p: &Value, k: &str, kind: Kind, cmd: &str) -> Result<solidcraft_doc::Expr> {
+fn required(s: &Session, p: &Value, k: &str, kind: Kind, cmd: &str) -> Result<orbe_doc::Expr> {
     let e = req_expr(cmd, p, k)?;
     check_expr(s, &e, kind, cmd, k)?;
     Ok(e)
@@ -337,8 +337,8 @@ fn snap_fit(s: &mut Session, p: &Value) -> Result<Value> {
 
 #[cfg(test)]
 mod tests {
-    use solidcore_record::Vec3;
-    use solidcraft_geom::prelude::*;
+    use orbecore_record::Vec3;
+    use orbe_geom::prelude::*;
     use std::f64::consts::PI;
 
     use serde_json::{Value, json};
@@ -426,7 +426,7 @@ mod tests {
     #[test]
     fn groove_on_bottom_rim_of_rounded_shell() {
         let mut s = Session::default();
-        run(&mut s, "sketch.create", json!({"plane": solidcore_record::Plane::XY, "name": "Outline"}));
+        run(&mut s, "sketch.create", json!({"plane": orbecore_record::Plane::XY, "name": "Outline"}));
         run(
             &mut s,
             "sketch.rectangle.rounded",
@@ -438,8 +438,8 @@ mod tests {
         let state = s.model.state();
         let shell = &state.body("Body1").unwrap().body;
         assert!(shell.validity().is_empty(), "shell: {:?}", shell.validity());
-        let (plane, band) = solidcraft_kernel::rim_band(shell, Vec3::new(0.0, -27.541660374585607, 0.0), 1.5, 0.0, false).unwrap();
-        let cutter = solidcraft_kernel::extrude(&plane, &[band], -2.0, 0.0).unwrap();
+        let (plane, band) = orbe_kernel::rim_band(shell, Vec3::new(0.0, -27.541660374585607, 0.0), 1.5, 0.0, false).unwrap();
+        let cutter = orbe_kernel::extrude(&plane, &[band], -2.0, 0.0).unwrap();
         for body in &cutter {
             assert!(body.validity().is_empty(), "cutter: {:?}", body.validity());
         }
@@ -483,9 +483,9 @@ mod tests {
                 for groove in [false, true] {
                     let mut s = Session::default();
                     let plane = if tilted {
-                        solidcore_record::Plane::new(Vec3::new(7., -3., 5.), Vec3::new(1., -1., 0.), Vec3::new(1., 1., -2.)).unwrap()
+                        orbecore_record::Plane::new(Vec3::new(7., -3., 5.), Vec3::new(1., -1., 0.), Vec3::new(1., 1., -2.)).unwrap()
                     } else {
-                        solidcore_record::Plane::XY
+                        orbecore_record::Plane::XY
                     };
                     if obround {
                         run(&mut s, "sketch.create", json!({"plane": plane, "name": "Rim"}));
@@ -511,7 +511,7 @@ mod tests {
                     let check = |s: &Session| {
                         let st = s.model.state();
                         let body = &st.body("Case").unwrap().body;
-                        let m = solidcraft_kernel::measure(body).unwrap();
+                        let m = orbe_kernel::measure(body).unwrap();
                         assert!(
                             (m.volume - want).abs() < 0.1,
                             "obround={obround} tilted={tilted} outside={outside} groove={groove}: {} vs {want}",
@@ -522,7 +522,7 @@ mod tests {
                         assert!(body.validity().is_empty());
                     };
                     check(&s);
-                    check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+                    check(&Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap()));
                 }
             }
         }
@@ -643,7 +643,7 @@ mod tests {
         run(&mut s, "parameters.change", json!({"name":"board_d","expression":"50 mm"}));
         let before = s.model.state_before(feature.id);
         let name = feature.face_names.first().unwrap();
-        let point = solidcraft_doc::naming::point_on_face(&before, name, Vec3::new(0., -28., 20.))
+        let point = orbe_doc::naming::point_on_face(&before, name, Vec3::new(0., -28., 20.))
             .expect("the original wall identity survives merged pieces");
         assert!((point - Vec3::new(0., -33., 20.)).len() < 1e-8, "{point:?}");
         assert!(s.model.results.iter().all(|result| result.error.is_none()));
@@ -652,7 +652,7 @@ mod tests {
             let after = &session.model.result(feature.id).unwrap().state;
             let old = before.body("Case").unwrap();
             let body = after.body("Case").unwrap();
-            let added = solidcraft_kernel::measure(&body.body).unwrap().volume - solidcraft_kernel::measure(&old.body).unwrap().volume;
+            let added = orbe_kernel::measure(&body.body).unwrap().volume - orbe_kernel::measure(&old.body).unwrap().volume;
             // Rectangular arm + triangular catch; the small attachment overlap lies inside the wall.
             assert!((added - (8. * 1.2 + 0.8 * 1.5 / 2.) * 6.).abs() < 0.05, "{added}");
             let mesh = body.mesh();
@@ -662,7 +662,7 @@ mod tests {
             assert!(!mesh.contains(Vec3::new(0., -24., 19.4)), "the arm ends at its specified length");
         };
         check(&s);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!(cold.model.results.iter().all(|result| result.error.is_none()));
         check(&cold);
     }

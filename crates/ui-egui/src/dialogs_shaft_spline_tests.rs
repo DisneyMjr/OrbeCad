@@ -632,7 +632,7 @@ fn the_size_that_fits_a_shaft_is_the_kernels_and_a_diameter_that_is_no_size_make
     let s = Spline::new(&doc);
     // 20 teeth and an addendum of 0.5: 30 mm across over 21 modules.
     let module = s.size_fitting(&doc, 0, 30.0);
-    assert_eq!(module, solidcraft_engine::doc::shaft_spline::module_for_major_radius(20.0, 0.5, 0.0, 15.0));
+    assert_eq!(module, orbe_engine::doc::shaft_spline::module_for_major_radius(20.0, 0.5, 0.0, 15.0));
     assert!(module.is_some_and(|m| (m - 30.0 / 21.0).abs() < 1e-12), "{module:?}");
     for diameter in [0.0, -30.0, f64::NAN, f64::INFINITY] {
         assert_eq!(s.size_fitting(&doc, 0, diameter), None, "{diameter}");

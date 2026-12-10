@@ -98,7 +98,7 @@ impl Default for WrappedTextureManager {
 
 /// Repaint-logic
 /// The hit test of a pass whose pointer is at `pos`, against the widgets of the pass before it.
-// SolidCraft: shared by `begin_pass` and `Context::widget_hits_at`.
+// OrbeCad: shared by `begin_pass` and `Context::widget_hits_at`.
 fn prev_pass_hits(memory: &Memory, widgets: &crate::WidgetRects, pos: Pos2) -> WidgetHits {
     // Areas that are not interactable are click-through: skip them in the hit-test.
     let mut layers: Vec<LayerId> = widgets
@@ -908,7 +908,7 @@ impl Context {
 
     /// Do read-only (shared access) transaction on Context
     fn read<R>(&self, reader: impl FnOnce(&ContextImpl) -> R) -> R {
-        // SolidCraft: a read inside a read of this context on this thread goes ahead of a waiting
+        // OrbeCad: a read inside a read of this context on this thread goes ahead of a waiting
         // writer. A plain read would wait on the writer, which waits on this thread
         // (#21091).
         let held = lock_nesting::Held::enter(self.lock_key(), false);
@@ -921,19 +921,19 @@ impl Context {
 
     /// Do read-write (exclusive access) transaction on Context
     fn write<R>(&self, writer: impl FnOnce(&mut ContextImpl) -> R) -> R {
-        // SolidCraft: tracked so a read inside this write is not taken for a nested read
+        // OrbeCad: tracked so a read inside this write is not taken for a nested read
         // (#21091).
         let _held = lock_nesting::Held::enter(self.lock_key(), true);
         writer(&mut self.0.write())
     }
 
-    /// SolidCraft: what tells this context's lock apart from another context's
+    /// OrbeCad: what tells this context's lock apart from another context's
     /// (#21091).
     fn lock_key(&self) -> usize {
         Arc::as_ptr(&self.0) as usize
     }
 
-    /// SolidCraft: run `f` and report each time this thread locked a [`Context`] while it already
+    /// OrbeCad: run `f` and report each time this thread locked a [`Context`] while it already
     /// held a lock of that same context: a closure given to [`Self::data`], [`Self::memory`],
     /// [`Self::input`], [`Self::style`] and the like that calls the context again (as
     /// `ctx.data(|d| d.get_temp::<T>(Id::new(ctx.viewport_id())))` does).
@@ -3657,7 +3657,7 @@ impl Context {
     /// the pointer to `pos` reaches a different widget, for instance to skip a repaint for
     /// pointer motion that only crosses a widget which draws the same wherever the pointer is
     /// on it (see [`crate::RawInput::repaint_on_pointer_move`]).
-    // SolidCraft: added for SolidCraft's repaint on pointer motion (vendor/README.md).
+    // OrbeCad: added for OrbeCad's repaint on pointer motion (vendor/README.md).
     pub fn widget_hits_at(&self, pos: Pos2) -> WidgetHits {
         self.read(|ctx| {
             ctx.viewports
@@ -5065,7 +5065,7 @@ fn flatten_labelled_by(nodes: &mut [(accesskit::NodeId, accesskit::Node)]) {
     }
 }
 
-/// SolidCraft: the [`Context`] locks each thread holds, so a nested read can go ahead of a waiting
+/// OrbeCad: the [`Context`] locks each thread holds, so a nested read can go ahead of a waiting
 /// writer and tests can find nested locks ([`Context::record_nested_locks`];
 /// #21091).
 mod lock_nesting {
@@ -5171,7 +5171,7 @@ mod test {
 
     use super::Context;
 
-    /// SolidCraft (#21091): a read inside a read on one thread, with another
+    /// OrbeCad (#21091): a read inside a read on one thread, with another
     /// thread waiting to write between the two, used to wait on that writer while the writer
     /// waited on the reader.
     #[test]
@@ -5471,7 +5471,7 @@ mod test {
     }
 
     /// Between passes, `widget_hits_at` finds the widgets the next pass's own hit test finds.
-    // SolidCraft
+    // OrbeCad
     #[test]
     fn widget_hits_at_matches_the_next_pass() {
         use crate::{CentralPanel, Event, Id, RawInput, Sense, pos2, vec2};

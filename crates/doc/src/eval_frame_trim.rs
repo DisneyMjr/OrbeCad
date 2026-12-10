@@ -6,8 +6,8 @@
 use super::*;
 use crate::frame::{MemberRecord, Side, TrimEnd, TrimMemberRef, TrimTarget};
 use kernel::Body;
-use solidcore_record::frame::{self as data, MemberData};
-use solidcraft_kernel::{MemberRefusal, TrimRefusal, TrimTarget as Target};
+use orbecore_record::frame::{self as data, MemberData};
+use orbe_kernel::{MemberRefusal, TrimRefusal, TrimTarget as Target};
 
 /// The members a `FrameMember` feature lays out, before they are built.
 pub(super) struct Layout {
@@ -35,7 +35,7 @@ impl Laid {
     /// The line through the middle of the section's bounding box, and where each end of `ends`
     /// crosses it (the kernel's).
     fn axis(&self, ends: &[Option<Plane>; 2]) -> Result<data::Axis> {
-        solidcraft_kernel::member_axis(&self.member, ends).map_err(|why| refused(&self.id, why))
+        orbe_kernel::member_axis(&self.member, ends).map_err(|why| refused(&self.id, why))
     }
 }
 
@@ -46,7 +46,7 @@ fn refused(line: &str, why: MemberRefusal) -> DocError {
         R::Degenerate => format!("line `{line}` has no length"),
         R::RunsAlong => format!("the end of the member on line `{line}` runs along it"),
         R::WrongWay => format!("the member on line `{line}`: an end plane faces the wrong way"),
-        R::TooFar => format!("the member on line `{line}` would reach more than {} mm", solidcraft_kernel::FRAME_MAX_REACH),
+        R::TooFar => format!("the member on line `{line}` would reach more than {} mm", orbe_kernel::FRAME_MAX_REACH),
         R::EndsCross => format!("trimming leaves nothing of the member on line `{line}` (its ends cross)"),
         R::FacesAway => format!("a side faces away from the member on line `{line}`"),
     })
@@ -103,7 +103,7 @@ fn laid_member(doc: &Document, vals: &BTreeMap<String, Value>, f: &Feature, st: 
         lo = Vec2::new(lo.x.min(bounds.min.x), lo.y.min(bounds.min.y));
         hi = Vec2::new(hi.x.max(bounds.max.x), hi.y.max(bounds.max.y));
     }
-    let member = solidcraft_kernel::member_along(&plane, *a, *b, lo, hi).map_err(|why| refused(line, why))?;
+    let member = orbe_kernel::member_along(&plane, *a, *b, lo, hi).map_err(|why| refused(line, why))?;
     Ok(Laid { id: line.to_string(), plane, region, member })
 }
 
@@ -132,7 +132,7 @@ pub(super) fn section(
 fn build(m: &Laid, ends: &[Option<Plane>; 2], feature: u64) -> Result<Traced> {
     // The extrusion range, and which ends are then cut at a slant (the kernel's: the ends must
     // leave the whole section between them).
-    let data::Extent { from, to, cut: [s_cut, e_cut] } = solidcraft_kernel::member_extent(&m.member, ends).map_err(|why| refused(&m.id, why))?;
+    let data::Extent { from, to, cut: [s_cut, e_cut] } = orbe_kernel::member_extent(&m.member, ends).map_err(|why| refused(&m.id, why))?;
     let mut bodies = kernel::extrude(&m.plane, std::slice::from_ref(&m.region), from, to)?;
     let body = match (bodies.pop(), bodies.is_empty()) {
         (Some(body), true) => body,
@@ -244,7 +244,7 @@ pub(super) fn trim(doc: &Document, vals: &BTreeMap<String, Value>, f: &Feature, 
                 Tool::Plane(pl) => Target::Plane(pl),
             });
         }
-        let cuts = solidcraft_kernel::trim_member(&laid.member, &rec.ends, end_choice(*end), &targets, gap).map_err(|why| match why {
+        let cuts = orbe_kernel::trim_member(&laid.member, &rec.ends, end_choice(*end), &targets, gap).map_err(|why| match why {
             TrimRefusal::Member { target: None, why } => refused(&rec.line, why),
             TrimRefusal::Member { target: Some(k), why } => match (tools.get(k), why) {
                 (Some(Tool::Member { at, .. }), MemberRefusal::FacesAway) => {

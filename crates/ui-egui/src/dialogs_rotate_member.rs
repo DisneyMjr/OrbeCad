@@ -8,8 +8,8 @@ use crate::{
     ui_kit::expr_row,
 };
 use serde_json::{Map, Value, json};
-use solidcore_record::Vec3;
-use solidcraft_engine::{
+use orbecore_record::Vec3;
+use orbe_engine::{
     Sel, Session,
     doc::{
         FeatureKind, apply_point, apply_vector,

@@ -1,11 +1,11 @@
-use solidcore_record::Vec3;
-use solidcraft_doc::drawing::dimension::{Member, ModelEdge, ModelFace, ModelPoint, Silhouette, Status};
-use solidcraft_doc::drawing::measure::{Measured, Reading, SilhouetteSide};
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::drawing_view::{NamedView, Scale};
-use solidcraft_geom::paper::Scene;
-use solidcraft_geom::paper::line::LineGroup;
-use solidcraft_sketch::{TextMetrics, font_data};
+use orbecore_record::Vec3;
+use orbe_doc::drawing::dimension::{Member, ModelEdge, ModelFace, ModelPoint, Silhouette, Status};
+use orbe_doc::drawing::measure::{Measured, Reading, SilhouetteSide};
+use orbe_geom::Aabb2;
+use orbe_geom::drawing_view::{NamedView, Scale};
+use orbe_geom::paper::Scene;
+use orbe_geom::paper::line::LineGroup;
+use orbe_sketch::{TextMetrics, font_data};
 
 use super::*;
 

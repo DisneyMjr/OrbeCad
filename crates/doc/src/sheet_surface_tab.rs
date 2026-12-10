@@ -4,11 +4,11 @@
 //! they took (#22259): the panel lays flat with it, the flat pattern and the DXF follow, and no
 //! joint changes.
 
-use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_develop::prelude::*;
-use solidcraft_develop::{Cut, Development, JointKind, Surface};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::BoolOp;
+use orbecore_record::{Loop2, Plane, Region2, Vec2, Vec3};
+use orbe_develop::prelude::*;
+use orbe_develop::{Cut, Development, JointKind, Surface};
+use orbe_geom::prelude::*;
+use orbe_kernel::BoolOp;
 
 use crate::sheet::{FlatWork, TAB_ADDS_NOTHING, TAB_APART, TAB_CUT_AWAY, TAB_IN_BEND, TAB_OFF_SHEET, TAB_OVERLAPS, TAB_PAST_BEND, TAB_SEVERAL};
 use crate::sheet_surface::Piece;
@@ -107,7 +107,7 @@ impl SurfaceSheet {
                 // a panel it does not lay out.
                 let Some(there) = dev.placements.get(c.panel).copied().flatten() else { continue };
                 let cut = there.then(&back).region(&c.region);
-                let inside = solidcraft_kernel::planar_regions_boolean(profile, std::slice::from_ref(&cut), BoolOp::Intersect, 1e-9)?;
+                let inside = orbe_kernel::planar_regions_boolean(profile, std::slice::from_ref(&cut), BoolOp::Intersect, 1e-9)?;
                 if area(&inside) > 1e-6 {
                     met.push((k, cut));
                 }
@@ -115,7 +115,7 @@ impl SurfaceSheet {
         }
         // The panel's joints: each runs along a line of its chart, the panel's material on one
         // side (an `a` anchor's on its left, a `b` anchor's on its right, see
-        // [`solidcraft_develop::Anchor`]). Across the line, along its length, is the bend's zone
+        // [`orbe_develop::Anchor`]). Across the line, along its length, is the bend's zone
         // or the next panel: no part of this one. These are the strips across them, along what
         // `cuts` (panel `i`'s chart) leave of each bend: where a cut took a bend away, the tab
         // may fill the gap (see [`Self::fill_cuts`], which checks what it fills).
@@ -162,12 +162,12 @@ impl SurfaceSheet {
     fn join_outline(&mut self, i: usize, profile: &[Region2], region: &Region2, strips: &[Region2]) -> Result<()> {
         clear_of(profile, strips)?;
         let one = joined(region, profile)?;
-        let added = solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(&one), std::slice::from_ref(region), BoolOp::Cut, 1e-9)?;
+        let added = orbe_kernel::planar_regions_boolean(std::slice::from_ref(&one), std::slice::from_ref(region), BoolOp::Cut, 1e-9)?;
         if area(&added) <= 1e-6 * area(std::slice::from_ref(region)).max(1.0) {
             return err(TAB_ADDS_NOTHING);
         }
         // Folded, what the tab adds must stay clear of the sheet's other pieces.
-        let others: Vec<solidcraft_geom::Aabb3> = self
+        let others: Vec<orbe_geom::Aabb3> = self
             .pieces_in_space()
             .map(|(_, boxes)| boxes)
             .unwrap_or_default()
@@ -196,11 +196,11 @@ impl SurfaceSheet {
 
     /// Folded, `added` (panel `i`'s chart) must stay clear of every box of `others` (the body's
     /// coordinates).
-    fn clear_folded(&self, i: usize, added: &[Region2], others: &[solidcraft_geom::Aabb3]) -> Result<()> {
+    fn clear_folded(&self, i: usize, added: &[Region2], others: &[orbe_geom::Aabb3]) -> Result<()> {
         let t = self.thickness;
         let dev = self.develop().map_err(|e| DocError::Invalid(e.to_string()))?;
         let Some(frame) = crate::sheet_surface_cuts::frames(self, &dev)?.get(i).copied().flatten() else { return Ok(()) };
-        let mut b = solidcraft_geom::Aabb3::EMPTY;
+        let mut b = orbe_geom::Aabb3::EMPTY;
         for r in added {
             for p in &r.outer.polyline(1e-3) {
                 for z in [0.0, t] {
@@ -209,7 +209,7 @@ impl SurfaceSheet {
             }
         }
         let shrink = (t * 1e-3).max(1e-6);
-        let overlaps = |o: &solidcraft_geom::Aabb3| {
+        let overlaps = |o: &orbe_geom::Aabb3| {
             let part = |lo: f64, hi: f64, olo: f64, ohi: f64| hi.min(ohi) - lo.max(olo) > shrink;
             part(b.min.x, b.max.x, o.min.x, o.max.x) && part(b.min.y, b.max.y, o.min.y, o.max.y) && part(b.min.z, b.max.z, o.min.z, o.max.z)
         };
@@ -252,7 +252,7 @@ impl SurfaceSheet {
         clear_of(profile, strips.0)?;
         let tiny = 1e-6 * area(std::slice::from_ref(&joined(region, profile)?)).max(1.0);
         let here = dev.placements.get(i).copied().flatten().ok_or_else(|| DocError::Invalid(TAB_OFF_SHEET.into()))?;
-        let others: Vec<solidcraft_geom::Aabb3> = self
+        let others: Vec<orbe_geom::Aabb3> = self
             .piece_boxes_in_space()
             .map(|(_, boxes)| boxes)
             .unwrap_or_default()
@@ -265,21 +265,21 @@ impl SurfaceSheet {
         // The profile touches what the panel has built: no part of what it joins floats apart.
         let with = crate::sheet_surface::planar_union(before.iter().cloned().chain(profile.iter().cloned()).collect(), &mut FlatWork::new())?;
         for r in &with {
-            let held = solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(r), &before, BoolOp::Intersect, 1e-9)?;
+            let held = orbe_kernel::planar_regions_boolean(std::slice::from_ref(r), &before, BoolOp::Intersect, 1e-9)?;
             if area(&held) <= tiny {
                 return err(TAB_APART);
             }
         }
         let taken = crate::sheet_surface::planar_union(met.iter().map(|(_, c)| c.clone()).collect(), &mut FlatWork::new())?;
-        let back = solidcraft_kernel::planar_regions_boolean(profile, &taken, BoolOp::Intersect, 1e-9)?;
+        let back = orbe_kernel::planar_regions_boolean(profile, &taken, BoolOp::Intersect, 1e-9)?;
         // What it gives back past a joint's line belongs to the pieces the cuts took it from:
         // the outline there would lie on them in the flat (past the trim, which ends a thickness
         // past the line, short of a bend's far side). A profile that runs on past what the cuts
         // took there lies on what is left past the line: it joins the outline whole, and the
         // checks below refuse it, as they refuse whatever runs past a cut.
-        let past = solidcraft_kernel::planar_regions_boolean(&back, strips.1, BoolOp::Intersect, 1e-9)?;
+        let past = orbe_kernel::planar_regions_boolean(&back, strips.1, BoolOp::Intersect, 1e-9)?;
         let outline =
-            if area(&past) > tiny { solidcraft_kernel::planar_regions_boolean(profile, &past, BoolOp::Cut, 1e-9)? } else { profile.to_vec() };
+            if area(&past) > tiny { orbe_kernel::planar_regions_boolean(profile, &past, BoolOp::Cut, 1e-9)? } else { profile.to_vec() };
         let one = match outline.is_empty() {
             true => region.clone(),
             false => joined(region, &outline).or_else(|_| joined(region, profile))?,
@@ -305,7 +305,7 @@ impl SurfaceSheet {
             };
             let onto = here.then(&there.inverse());
             let cover: Vec<Region2> = profile.iter().map(|r| oriented(onto.region(r))).collect();
-            let left = solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(&c.region), &cover, BoolOp::Cut, 1e-9)?;
+            let left = orbe_kernel::planar_regions_boolean(std::slice::from_ref(&c.region), &cover, BoolOp::Cut, 1e-9)?;
             // What is left of the cut, however small, stays cut; only the booleans' slivers of no
             // width, where the profile's edge lies along the cut's, are none.
             cuts.extend(
@@ -336,11 +336,11 @@ impl SurfaceSheet {
         }
         // All it gives back rides with the panel.
         let after = crate::sheet_surface::planar_union(riding, &mut FlatWork::new())?;
-        let lost = solidcraft_kernel::planar_regions_boolean(&back, &after, BoolOp::Cut, 1e-9)?;
+        let lost = orbe_kernel::planar_regions_boolean(&back, &after, BoolOp::Cut, 1e-9)?;
         if area(&lost) > tiny {
             return err(TAB_CUT_AWAY);
         }
-        let added = solidcraft_kernel::planar_regions_boolean(&after, &before, BoolOp::Cut, 1e-9)?;
+        let added = orbe_kernel::planar_regions_boolean(&after, &before, BoolOp::Cut, 1e-9)?;
         if area(&added) <= tiny {
             return err(TAB_ADDS_NOTHING);
         }
@@ -353,7 +353,7 @@ impl SurfaceSheet {
 /// [`SurfaceSheet::tab_on`]).
 fn clear_of(profile: &[Region2], strips: &[Region2]) -> Result<()> {
     for strip in strips {
-        let inside = solidcraft_kernel::planar_regions_boolean(profile, std::slice::from_ref(strip), BoolOp::Intersect, 1e-9)?;
+        let inside = orbe_kernel::planar_regions_boolean(profile, std::slice::from_ref(strip), BoolOp::Intersect, 1e-9)?;
         if area(&inside) > 1e-6 {
             return err(TAB_IN_BEND);
         }
@@ -364,7 +364,7 @@ fn clear_of(profile: &[Region2], strips: &[Region2]) -> Result<()> {
 /// `region` joined with `profile`, which must make one region: the profile touches or overlaps
 /// the outline.
 fn joined(region: &Region2, profile: &[Region2]) -> Result<Region2> {
-    let joined = solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(region), profile, BoolOp::Union, 1e-9)?;
+    let joined = orbe_kernel::planar_regions_boolean(std::slice::from_ref(region), profile, BoolOp::Union, 1e-9)?;
     let [one] = <[Region2; 1]>::try_from(joined).map_err(|_| DocError::Invalid(TAB_APART.into()))?;
     Ok(oriented(one))
 }

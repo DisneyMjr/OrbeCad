@@ -1,12 +1,12 @@
 use super::*;
-use solidcore_record::Vec3;
-use solidcraft_doc::{Document, FeatureKind, MeshData};
+use orbecore_record::Vec3;
+use orbe_doc::{Document, FeatureKind, MeshData};
 
 /// A design whose only feature imports a 10 x 20 x 30 mm box as the mesh body `Mesh`. The
 /// schema tests (`schema/mesh_tests.rs`) convert it too.
 pub(crate) fn imported_box() -> Session {
-    let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
-    let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
+    let mesh = body.mesh(&orbe_kernel::MeshTolerance::chord(0.01)).unwrap();
     let mut doc = Document::default();
     doc.add_feature(
         FeatureKind::MeshImport {
@@ -139,7 +139,7 @@ fn reduction_reports_actual_count_for_a_noisy_mesh() {
 
 #[test]
 fn reduction_uses_source_component_and_its_placements() {
-    let path = std::env::temp_dir().join(format!("solidcraft-reduce-placed-{}.stl", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orbe-reduce-placed-{}.stl", std::process::id()));
     let mut source = subdivided_box();
     run(&mut source, "file.save_mesh", json!({"path": path}));
     let mut s = Session::default();
@@ -147,7 +147,7 @@ fn reduction_uses_source_component_and_its_placements() {
     let owner = inserted["component"].as_u64().unwrap();
     run(&mut s, "occurrence.copy", json!({"component": "Scan", "translate": [0, 40, 0]}));
     let definition = s.model.state().bodies[0].name.clone();
-    s.doc_mut().body_offsets.insert(definition.clone(), solidcraft_doc::rigid(Vec3::new(7.0, 3.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert(definition.clone(), orbe_doc::rigid(Vec3::new(7.0, 3.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     let second = s.world_state().unwrap().bodies.iter().find(|b| b.name != definition).unwrap().name.clone();
     let context = (s.active_component, s.active_occurrence_path.clone());
@@ -179,11 +179,11 @@ fn reduction_uses_source_component_and_its_placements() {
     let cold = Session::new(Document::from_json(&s.doc.to_json()).unwrap());
     check(&cold, 7.0, 7.0);
     // A warm evaluation must follow subsequent changes to the source offset.
-    s.doc_mut().body_offsets.insert(definition.clone(), solidcraft_doc::rigid(Vec3::new(9.0, 3.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert(definition.clone(), orbe_doc::rigid(Vec3::new(9.0, 3.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     check(&s, 9.0, 9.0);
     // A separately stored derived-body placement wins, rather than being composed twice.
-    s.doc_mut().body_offsets.insert(name.to_string(), solidcraft_doc::rigid(Vec3::new(20.0, 3.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert(name.to_string(), orbe_doc::rigid(Vec3::new(20.0, 3.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     check(&s, 9.0, 20.0);
     let cold = Session::new(Document::from_json(&s.doc.to_json()).unwrap());
@@ -282,7 +282,7 @@ fn a_closed_nonprismatic_mesh_converts_to_a_faceted_solid() {
         let solid = &state.body("Mesh").unwrap().body;
         assert!(!solid.is_mesh());
         assert!(solid.validity().is_empty());
-        let measurement = solidcraft_kernel::measure(solid).unwrap();
+        let measurement = orbe_kernel::measure(solid).unwrap();
         assert_eq!(measurement.merged.face_types.get("plane"), Some(&4));
         assert!((measurement.volume - 512. / 6.).abs() < 1e-6);
     }
@@ -341,7 +341,7 @@ fn exported_binary_stl_with_a_bore_reconstructs_analytic_faces() {
     run(&mut s, "sketch.circle.center", json!({"center":[10,10],"radius":4}));
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.extrude", json!({"sketch":"Section","profiles":[{"point":[30,10]}],"distance":15,"body_name":"Bracket"}));
-    let path = std::env::temp_dir().join(format!("solidcraft-mesh-convert-{}.stl", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orbe-mesh-convert-{}.stl", std::process::id()));
     run(&mut s, "file.save_mesh", json!({"path":path}));
     run(&mut s, "doc.open", json!({"path":path}));
     let name = s.model.state().bodies[0].name.clone();
@@ -350,7 +350,7 @@ fn exported_binary_stl_with_a_bore_reconstructs_analytic_faces() {
     let body = &state.bodies[0].body;
     assert!(!body.is_mesh());
     assert!(body.validity().is_empty());
-    assert_eq!(solidcraft_kernel::measure(body).unwrap().merged.face_types.get("cylinder"), Some(&1));
+    assert_eq!(orbe_kernel::measure(body).unwrap().merged.face_types.get("cylinder"), Some(&1));
     // The L's six sides, the two caps and the bore, one full-turn wall.
     assert_eq!(body.faces(0.01).unwrap().len(), 9);
     std::fs::remove_file(path).unwrap();
@@ -368,10 +368,10 @@ fn stl_export_is_closed_where_faces_meet() {
     let state = s.model.state();
     for name in ["BoxFillet", "CylHole"] {
         let body = &state.bodies.iter().find(|b| b.name == name).unwrap().body;
-        let expected = solidcraft_kernel::measure(body).unwrap().volume;
-        for format in [solidcraft_io::Format::StlBinary, solidcraft_io::Format::StlAscii] {
-            let bytes = solidcraft_io::export(&state, &[name.to_string()], format, name).unwrap();
-            let tris = solidcraft_io::read_stl(&bytes).unwrap();
+        let expected = orbe_kernel::measure(body).unwrap().volume;
+        for format in [orbe_io::Format::StlBinary, orbe_io::Format::StlAscii] {
+            let bytes = orbe_io::export(&state, &[name.to_string()], format, name).unwrap();
+            let tris = orbe_io::read_stl(&bytes).unwrap();
             let key = |p: [f32; 3]| p.map(f32::to_bits);
             let mut edges = std::collections::HashMap::new();
             for t in &tris {
@@ -385,8 +385,8 @@ fn stl_export_is_closed_where_faces_meet() {
             let p = |v: [f32; 3]| Vec3::new(v[0] as f64, v[1] as f64, v[2] as f64);
             let v: f64 = tris.iter().map(|t| p(t[0]).dot(p(t[1]).cross(p(t[2]))) / 6.0).sum();
             assert!((v - expected).abs() <= expected * 1e-3, "{name} {format:?}: STL volume {v}, body {expected}");
-            let mf = solidcraft_io::export(&state, &[name.to_string()], solidcraft_io::Format::ThreeMf, name).unwrap();
-            let (objs, _) = solidcraft_io::read_3mf(&mf).unwrap();
+            let mf = orbe_io::export(&state, &[name.to_string()], orbe_io::Format::ThreeMf, name).unwrap();
+            let (objs, _) = orbe_io::read_3mf(&mf).unwrap();
             assert_eq!(tris.len(), objs.iter().map(|o| o.triangles.len()).sum::<usize>(), "{name} {format:?}: STL and 3MF triangles");
         }
     }
@@ -395,9 +395,9 @@ fn stl_export_is_closed_where_faces_meet() {
 #[test]
 fn save_mesh_rejects_unknown_format_and_slicer_without_writing() {
     let mut s = imported_box();
-    // Its own file name: `save_mesh_writes_stl_and_3mf` writes `solidcraft-save-mesh-<pid>.stl`, and
+    // Its own file name: `save_mesh_writes_stl_and_3mf` writes `orbe-save-mesh-<pid>.stl`, and
     // sharing it made this one fail when the two ran together.
-    let path = std::env::temp_dir().join(format!("solidcraft-save-mesh-rejected-{}.stl", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orbe-save-mesh-rejected-{}.stl", std::process::id()));
     let _ = std::fs::remove_file(&path);
     for params in
         [json!({"path":path,"format":"nope"}), json!({"path":path,"slicer":"no such slicer anywhere"}), json!({"path":path,"slicer":"/bin/sh"})]
@@ -412,7 +412,7 @@ fn save_mesh_writes_stl_and_3mf() {
     let mut s = imported_box();
     let dir = std::env::temp_dir();
     for (ext, format) in [("stl", None), ("3mf", None), ("dat", Some("3mf"))] {
-        let path = dir.join(format!("solidcraft-save-mesh-{}.{ext}", std::process::id()));
+        let path = dir.join(format!("orbe-save-mesh-{}.{ext}", std::process::id()));
         let mut params = json!({"path": path});
         if let Some(f) = format {
             params["format"] = json!(f);
@@ -452,7 +452,7 @@ pub(crate) static CHOSEN_PROGRAMS: std::sync::Mutex<()> = std::sync::Mutex::new(
 fn save_mesh_with_a_chosen_program_writes_the_file_where_asked_and_sends_it_there() {
     use std::os::unix::fs::PermissionsExt;
     let _turn = CHOSEN_PROGRAMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let dir = std::env::temp_dir().join(format!("solidcraft-save-mesh-send-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-save-mesh-send-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let (script, seen, out) = (dir.join("fake-slicer"), dir.join("seen"), dir.join("part.stl"));
@@ -498,7 +498,7 @@ fn save_mesh_accepts_the_path_of_a_listed_appimage_and_refuses_the_others() {
     use crate::slicers::{Slicer, TEST_DETECTED, test_support::fake_program};
     let _turn = CHOSEN_PROGRAMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let _reset = MadeUp;
-    let dir = std::env::temp_dir().join(format!("solidcraft-save-mesh-listed-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-save-mesh-listed-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let seen = dir.join("seen");
@@ -577,7 +577,7 @@ fn save_mesh_to_a_cold_prusaslicer_3(tag: &str, start: f64, look: f64) {
     use std::time::{Duration, Instant};
     let _turn = CHOSEN_PROGRAMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let _reset = MadeUp;
-    let dir = std::env::temp_dir().join(format!("solidcraft-save-mesh-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-save-mesh-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let launcher_dir = dir.join("slic3r-app-launcher");
     std::fs::create_dir_all(&launcher_dir).unwrap();
@@ -635,7 +635,7 @@ fn save_mesh_to_a_cold_prusaslicer_3(tag: &str, start: f64, look: f64) {
 #[test]
 fn unsaved_designs_of_one_name_send_to_different_files_and_one_design_to_one() {
     use std::os::unix::fs::PermissionsExt;
-    let dir = std::env::temp_dir().join(format!("solidcraft-open-in-slicer-uid-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-open-in-slicer-uid-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let script = dir.join("fake-slicer");
@@ -666,7 +666,7 @@ fn unsaved_designs_of_one_name_send_to_different_files_and_one_design_to_one() {
 fn the_first_save_as_changes_the_file_name_once() {
     use std::os::unix::fs::PermissionsExt;
     let _turn = CHOSEN_PROGRAMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let dir = std::env::temp_dir().join(format!("solidcraft-open-in-slicer-saveas-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-open-in-slicer-saveas-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let script = dir.join("fake-slicer");
@@ -680,7 +680,7 @@ fn the_first_save_as_changes_the_file_name_once() {
     };
     let before = [send(&mut s), send(&mut s)];
     // What Save As does to the session: the design now has a path.
-    s.path = Some("/designs/box.solidcraft".into());
+    s.path = Some("/designs/box.orbe".into());
     let after = [send(&mut s), send(&mut s), send(&mut s)];
     crate::slicers::set_chosen_programs(&[]);
     let (before, after) = (before.map(Result::unwrap), after.map(Result::unwrap));
@@ -697,7 +697,7 @@ fn send_to_slicer_writes_3mf_and_starts_the_program_with_it() {
     use std::os::unix::fs::PermissionsExt;
     let _turn = CHOSEN_PROGRAMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut s = imported_box();
-    let dir = std::env::temp_dir().join(format!("solidcraft-open-in-slicer-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-open-in-slicer-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let (script, seen) = (dir.join("fake-slicer"), dir.join("seen"));
@@ -750,7 +750,7 @@ fn send_to_slicer_can_keep_the_file_in_a_folder_numbered_or_replaced() {
     use std::os::unix::fs::PermissionsExt;
     let _turn = CHOSEN_PROGRAMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut s = imported_box();
-    let dir = std::env::temp_dir().join(format!("solidcraft-slicer-copy-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-slicer-copy-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let script = dir.join("fake-slicer");
@@ -804,7 +804,7 @@ fn send_to_slicer_can_keep_the_file_in_a_folder_numbered_or_replaced() {
 fn send_to_slicer_sends_step_to_the_slicers_that_read_it() {
     use std::os::unix::fs::PermissionsExt;
     let _turn = CHOSEN_PROGRAMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let dir = std::env::temp_dir().join(format!("solidcraft-send-step-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-send-step-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let program = |name: &str| {
@@ -865,7 +865,7 @@ fn open_in_easyprint_hands_the_host_a_3mf_or_an_stl_that_reads_back() {
         FeatureKind::MeshImport { meshes, .. } => meshes[0].triangles.len() / 3,
         other => panic!("{other:?}"),
     };
-    let tris = solidcraft_io::read_stl(&seen[1].1).unwrap();
+    let tris = orbe_io::read_stl(&seen[1].1).unwrap();
     assert_eq!(tris.len(), imported);
     let key = |p: [f32; 3]| p.map(f32::to_bits);
     let mut sides = std::collections::HashMap::<_, i32>::new();
@@ -931,7 +931,7 @@ fn open_in_easyprint_reports_a_host_that_cannot_start_and_a_model_over_the_limit
 
 fn insert_box_mesh(s: &mut Session, suffix: &str) -> (String, u64) {
     let mut source = imported_box();
-    let path = std::env::temp_dir().join(format!("solidcraft-convert-component-{}-{suffix}.stl", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orbe-convert-component-{}-{suffix}.stl", std::process::id()));
     run(&mut source, "file.save_mesh", json!({"path":path}));
     let result = run(s, "file.insert_mesh", json!({"path":path,"name":"Mesh 1"}));
     std::fs::remove_file(path).unwrap();
@@ -992,7 +992,7 @@ fn conversion_from_another_branch_names_the_component_to_activate() {
 /// then show the solid. Given as `body` and taken from the selection.
 #[test]
 fn a_second_placements_mesh_body_converts_by_the_name_the_world_shows() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-mesh-convert-placed-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-mesh-convert-placed-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let stl = dir.join("cube.stl").to_string_lossy().to_string();
@@ -1027,8 +1027,8 @@ fn a_second_placements_mesh_body_converts_by_the_name_the_world_shows() {
 /// Preserve perpendicular analytic bores and attached sketches through moves, undo and cache-free reopen.
 #[test]
 fn perpendicular_bores_survive_conversion_undo_and_cold_reopen() {
-    use solidcore_record::{Loop2, Plane, Region2, Vec2};
-    use solidcraft_kernel::{BoolOp, boolean, box_solid, extrude_planar_regions};
+    use orbecore_record::{Loop2, Plane, Region2, Vec2};
+    use orbe_kernel::{BoolOp, boolean, box_solid, extrude_planar_regions};
     let base = box_solid(Vec3::ZERO, Vec3::new(20., 16., 2.)).unwrap();
     let wall = box_solid(Vec3::new(4., 0., 2.), Vec3::new(8., 16., 12.)).unwrap();
     let mut source = boolean(&base, &wall, BoolOp::Union).unwrap().unwrap();
@@ -1037,7 +1037,7 @@ fn perpendicular_bores_survive_conversion_undo_and_cold_reopen() {
         let tool = extrude_planar_regions(&plane, &[circle(center)], start, end).unwrap();
         source = boolean(&source, &tool, BoolOp::Cut).unwrap().unwrap();
     }
-    let mesh = source.mesh(&solidcraft_kernel::MeshTolerance::chord(0.005)).unwrap();
+    let mesh = source.mesh(&orbe_kernel::MeshTolerance::chord(0.005)).unwrap();
     let mut doc = Document::default();
     doc.add_feature(
         FeatureKind::MeshImport {
@@ -1063,19 +1063,19 @@ fn perpendicular_bores_survive_conversion_undo_and_cold_reopen() {
         let body = &state.body("Bracket").unwrap().body;
         assert!(!body.is_mesh());
         assert!(body.validity().is_empty());
-        let volume = solidcraft_kernel::measure(body).unwrap().volume;
+        let volume = orbe_kernel::measure(body).unwrap().volume;
         assert!((volume - (1280. - 24. * std::f64::consts::PI)).abs() < 0.02, "{volume}");
-        assert!(solidcraft_kernel::measure(body).unwrap().merged.face_types.get("cylinder").copied().unwrap_or(0) >= 2);
+        assert!(orbe_kernel::measure(body).unwrap().merged.face_types.get("cylinder").copied().unwrap_or(0) >= 2);
         assert!(s.model.results.iter().all(|r| r.error.is_none()));
     };
     check(&s);
     {
         let state = s.model.state();
         let body = &state.body("Bracket").unwrap().body;
-        let step = solidcraft_kernel::step_export(&[body], "Analytic bracket").unwrap();
-        let imported = solidcraft_kernel::step_import(&step).unwrap();
+        let step = orbe_kernel::step_export(&[body], "Analytic bracket").unwrap();
+        let imported = orbe_kernel::step_import(&step).unwrap();
         assert_eq!(imported.bodies.len(), 1);
-        let measure = solidcraft_kernel::measure(&imported.bodies[0].body).unwrap();
+        let measure = orbe_kernel::measure(&imported.bodies[0].body).unwrap();
         assert!((measure.volume - (1280. - 24. * std::f64::consts::PI)).abs() < 0.02);
         assert_eq!(measure.merged.face_types.get("cylinder"), Some(&2));
     }
@@ -1093,14 +1093,14 @@ fn perpendicular_bores_survive_conversion_undo_and_cold_reopen() {
             let body = state.body("Bracket").unwrap();
             let index =
                 body.body.faces(0.01).unwrap().into_iter().find(|face| face.plane_normal.is_some_and(|n| n.dot(normal) > 0.99)).unwrap().index;
-            (index, solidcraft_doc::naming::face_spot(body, index).unwrap().point)
+            (index, orbe_doc::naming::face_spot(body, index).unwrap().point)
         };
         points.push(point);
         let name = format!("Attached{i}");
         run(&mut s, "sketch.create", json!({"plane":{"body":"Bracket","face":point,"index":index},"project_edges":true,"name":name}));
         let id = s.doc.find_feature(&name).unwrap().id;
         let FeatureKind::Sketch { plane, .. } = &s.doc.feature(id).unwrap().kind else { panic!("expected sketch") };
-        assert!(matches!(plane, solidcraft_doc::PlaneRef::Face { anchor: Some(_), .. }));
+        assert!(matches!(plane, orbe_doc::PlaneRef::Face { anchor: Some(_), .. }));
         run(&mut s, "sketch.finish", json!({}));
     }
     let check_sketches = |s: &Session, shift: f64| {
@@ -1170,14 +1170,14 @@ fn reconstructed_face_identity_tracks_vertices_omitted_from_the_display_mesh() {
     *std::sync::Arc::make_mut(&mut meshes[0].positions).last_mut().unwrap() = 2.;
     let display = |doc: &Document| {
         let s = Session::new(doc.clone());
-        serde_json::to_value(s.model.state().body("Mesh").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap()).unwrap()
+        serde_json::to_value(s.model.state().body("Mesh").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(0.01)).unwrap()).unwrap()
     };
     assert_eq!(display(&first), display(&second), "the changed vertex is not used for display");
     let names = |doc: Document| {
         let mut s = Session::new(doc);
         run(&mut s, "mesh.convert", json!({"body":"Mesh","tolerance":"0.01 mm"}));
         assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results);
-        solidcraft_doc::naming::face_names(s.model.state().body("Mesh").unwrap()).as_ref().clone()
+        orbe_doc::naming::face_names(s.model.state().body("Mesh").unwrap()).as_ref().clone()
     };
     assert_ne!(names(first), names(second), "source changes must not reuse recovered face identities");
 }
@@ -1195,7 +1195,7 @@ fn converted_face_extrusion_keeps_its_source_bound_profile_across_reopen_and_und
         assert!(
             matches!(
                 &s.doc.feature(profile).unwrap().kind,
-                FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { name: Some(_), anchor: Some(_), .. }, .. }
+                FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Face { name: Some(_), anchor: Some(_), .. }, .. }
             ),
             "face Extrude must keep its source-bound linked profile"
         );
@@ -1208,7 +1208,7 @@ fn converted_face_extrusion_keeps_its_source_bound_profile_across_reopen_and_und
         } else {
             assert!(s.model.results.iter().all(|result| result.error.is_none()), "{:?}", s.model.results);
             let state = s.model.state();
-            let volume = solidcraft_kernel::measure(&state.body("Mesh").unwrap().body).unwrap().volume;
+            let volume = orbe_kernel::measure(&state.body("Mesh").unwrap().body).unwrap().volume;
             assert!((volume - 7000.).abs() < 1e-6, "{volume}");
         }
     };
@@ -1227,7 +1227,7 @@ fn converted_face_extrusion_keeps_its_source_bound_profile_across_reopen_and_und
 /// under its own extension keeps the reader's words, and a design under an odd name still opens.
 #[test]
 fn open_names_an_unsupported_file_instead_of_the_design_readers_complaint() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-open-unsupported-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-open-unsupported-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let write = |name: &str, bytes: &[u8]| {
         let path = dir.join(name);

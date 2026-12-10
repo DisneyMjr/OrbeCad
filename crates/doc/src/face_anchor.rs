@@ -4,8 +4,8 @@ use crate::config::ConfigFaceTarget;
 use crate::{DocError, Document, EmbossFace, FeatureKind, Model, ModelBody, ModelState, PlaneRef, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use solidcore_record::Plane;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Plane;
+use orbe_geom::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -245,7 +245,7 @@ impl Document {
                     .collect();
                 let mut certificate = None;
                 for index in indices {
-                    if !matches!(new.body.face_sources().and_then(|sources| sources.get(index)), Some(Some(solidcraft_kernel::FaceSource::Imported { producer: Some(id), .. })) if *id == feature)
+                    if !matches!(new.body.face_sources().and_then(|sources| sources.get(index)), Some(Some(orbe_kernel::FaceSource::Imported { producer: Some(id), .. })) if *id == feature)
                     {
                         return Err(missing());
                     }
@@ -305,8 +305,8 @@ impl Document {
                     if crate::config::same_oriented_plane(&new, &old, 0.) {
                         // Same plane: carry the point and axis through world space with the
                         // planes' own maps, so no geometry is computed here.
-                        let origin = old.to_world(solidcore_record::Vec2::new(anchor.coordinates[0], anchor.coordinates[1]));
-                        let x = old.dir_to_world(solidcore_record::Vec2::new(anchor.x_axis[0], anchor.x_axis[1]));
+                        let origin = old.to_world(orbecore_record::Vec2::new(anchor.coordinates[0], anchor.coordinates[1]));
+                        let x = old.dir_to_world(orbecore_record::Vec2::new(anchor.x_axis[0], anchor.x_axis[1]));
                         let at = new.to_local(origin);
                         let along = new.to_local(new.origin + x);
                         anchor.coordinates = [at.x, at.y];
@@ -367,7 +367,7 @@ impl Document {
         &self,
         anchor: &FaceAnchor,
         name: Option<&str>,
-        at: solidcore_record::Vec3,
+        at: orbecore_record::Vec3,
         saved: &Plane,
         state: &ModelState,
     ) -> Option<(Plane, Option<String>)> {
@@ -387,8 +387,8 @@ impl Document {
             return None;
         }
         // The certified cap must be gone: while some body still has it, the attachment is exact.
-        let certified = |source: &Option<solidcraft_kernel::FaceSource>| {
-            matches!(source, Some(solidcraft_kernel::FaceSource::CertifiedExtrudeCap { producer, sketch: from, high: end, outer: around, holes: inside, .. })
+        let certified = |source: &Option<orbe_kernel::FaceSource>| {
+            matches!(source, Some(orbe_kernel::FaceSource::CertifiedExtrudeCap { producer, sketch: from, high: end, outer: around, holes: inside, .. })
                 if *producer == target.origin_feature && from == sketch && end == high && around == outer && inside == holes)
         };
         if state.bodies.iter().any(|other| other.body.face_sources().is_some_and(|sources| sources.iter().any(certified))) {
@@ -556,8 +556,8 @@ impl Document {
             Err(error) => error,
         };
         let Some(crate::config::FaceCertificate::ExtrudeCap { sketch, high, outer, holes }) = &target.certificate else { return Err(error) };
-        let exact = |source: &Option<solidcraft_kernel::FaceSource>| {
-            matches!(source, Some(solidcraft_kernel::FaceSource::CertifiedExtrudeCap { producer, sketch: from, high: end, outer: around, holes: inside, .. })
+        let exact = |source: &Option<orbe_kernel::FaceSource>| {
+            matches!(source, Some(orbe_kernel::FaceSource::CertifiedExtrudeCap { producer, sketch: from, high: end, outer: around, holes: inside, .. })
                 if *producer == target.origin_feature && from == sketch && end == high && around == outer && inside == holes)
         };
         if state.bodies.iter().any(|other| other.body.face_sources().is_some_and(|sources| sources.iter().any(exact))) {
@@ -572,7 +572,7 @@ impl Document {
         // The producer's caps at that end, grouped by the loop each was made from.
         let mut caps: std::collections::BTreeMap<&Vec<String>, Vec<usize>> = std::collections::BTreeMap::new();
         for (index, source) in body.body.face_sources().into_iter().flatten().enumerate() {
-            if let Some(solidcraft_kernel::FaceSource::CertifiedExtrudeCap { producer, sketch: from, high: end, outer: around, .. }) = source
+            if let Some(orbe_kernel::FaceSource::CertifiedExtrudeCap { producer, sketch: from, high: end, outer: around, .. }) = source
                 && *producer == target.origin_feature
                 && from == sketch
                 && end == high
@@ -786,7 +786,7 @@ pub fn validate_face_anchors_json(value: &Value) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     fn fixture() -> (Document, ModelBody, usize, Plane) {
         let mut doc = Document::default();
         let kind: FeatureKind =
@@ -794,7 +794,7 @@ mod tests {
         let id = doc.add_feature(kind, Some("Base")).unwrap();
         let body = ModelBody::new(
             "Base".into(),
-            solidcraft_kernel::box_solid(Vec3::default(), Vec3::new(10., 10., 10.)).unwrap().with_box_certificate(id).unwrap(),
+            orbe_kernel::box_solid(Vec3::default(), Vec3::new(10., 10., 10.)).unwrap().with_box_certificate(id).unwrap(),
             id,
         );
         let index = body
@@ -802,7 +802,7 @@ mod tests {
             .face_sources()
             .unwrap()
             .iter()
-            .position(|source| matches!(source, Some(solidcraft_kernel::FaceSource::Box { axis: 2, high: true, .. })))
+            .position(|source| matches!(source, Some(orbe_kernel::FaceSource::Box { axis: 2, high: true, .. })))
             .unwrap();
         let canonical = body.body.face_plane(index).unwrap();
         let picked = Plane::new(canonical.origin + canonical.x * 2. + canonical.y * 3., canonical.y, -canonical.x).unwrap();
@@ -825,7 +825,7 @@ mod tests {
         assert!((initial.x - picked.x).len() < 1e-9);
         state.bodies[0] = ModelBody::new(
             "Base".into(),
-            solidcraft_kernel::box_solid(Vec3::default(), Vec3::new(10., 10., 20.))
+            orbe_kernel::box_solid(Vec3::default(), Vec3::new(10., 10., 20.))
                 .unwrap()
                 .with_box_certificate(anchor.target.origin_feature)
                 .unwrap(),
@@ -836,7 +836,7 @@ mod tests {
         assert!((changed.origin.x - initial.origin.x).abs() < 1e-9);
         state.bodies[0] = ModelBody::new(
             "Control".into(),
-            solidcraft_kernel::box_solid(Vec3::default(), Vec3::new(10., 10., 30.))
+            orbe_kernel::box_solid(Vec3::default(), Vec3::new(10., 10., 30.))
                 .unwrap()
                 .with_box_certificate(anchor.target.origin_feature)
                 .unwrap(),
@@ -844,7 +844,7 @@ mod tests {
         );
         assert!(doc.resolve_face_anchor(&anchor, 0, &state).is_err());
         state.bodies[0].name = "Base".into();
-        state.bodies[0].body = solidcraft_kernel::box_solid(Vec3::default(), Vec3::new(10., 10., 30.))
+        state.bodies[0].body = orbe_kernel::box_solid(Vec3::default(), Vec3::new(10., 10., 30.))
             .unwrap()
             .with_box_certificate(anchor.target.origin_feature + 1)
             .unwrap();
@@ -913,8 +913,8 @@ mod tests {
     }
     #[test]
     fn extrude_cap_profile_reordering_never_retargets_an_ordinal_body() {
-        use solidcore_record::Vec2;
-        let mut sketch = solidcraft_sketch::Sketch::new();
+        use orbecore_record::Vec2;
+        let mut sketch = orbe_sketch::Sketch::new();
         for offset in [0., 30.] {
             let points: Vec<_> = [(0., 0.), (10., 0.), (10., 10.), (0., 10.)]
                 .iter()
@@ -946,7 +946,7 @@ mod tests {
         assert_eq!(state.bodies.len(), 2);
         let solved = state.sketch(source).unwrap();
         let regions = crate::select_profiles(solved, &crate::ProfileSel::All).unwrap();
-        let raw = solidcraft_kernel::extrude(&solved.plane, &regions, 0., 10.).unwrap();
+        let raw = orbe_kernel::extrude(&solved.plane, &regions, 0., 10.).unwrap();
         assert!(
             crate::config::extrude_cap_bindings(solved, &raw, 0).is_none(),
             "exhausted certification work must leave the complete producer uncertified"
@@ -963,7 +963,7 @@ mod tests {
             .face_sources()
             .unwrap()
             .iter()
-            .position(|source| matches!(source, Some(solidcraft_kernel::FaceSource::CertifiedExtrudeCap { high: true, .. })))
+            .position(|source| matches!(source, Some(orbe_kernel::FaceSource::CertifiedExtrudeCap { high: true, .. })))
             .unwrap();
         let picked = body.body.face_plane(index).unwrap();
         let anchor = doc.capture_face_anchor(body, index, &picked, &[], 0, &[]).unwrap();
@@ -990,7 +990,7 @@ mod tests {
                         base: Box::new(PlaneRef::Face { plane: picked, at: picked.origin, name: None, anchor: None }),
                         distance: "2".into(),
                     },
-                    sketch: solidcraft_sketch::Sketch::new(),
+                    sketch: orbe_sketch::Sketch::new(),
                 },
                 None,
             )
@@ -1006,7 +1006,7 @@ mod tests {
     }
     #[test]
     fn warm_root_body_offset_edit_matches_cold_attached_sketch_and_downstream_bounds() {
-        use solidcore_record::Vec2;
+        use orbecore_record::Vec2;
         let (mut doc, _, _, _) = fixture();
         let mut warm = Model::new();
         warm.evaluate(&doc);
@@ -1017,12 +1017,12 @@ mod tests {
             .face_sources()
             .unwrap()
             .iter()
-            .position(|source| matches!(source, Some(solidcraft_kernel::FaceSource::Box { axis: 2, high: true, .. })))
+            .position(|source| matches!(source, Some(orbe_kernel::FaceSource::Box { axis: 2, high: true, .. })))
             .unwrap();
         let picked = body.body.face_plane(index).unwrap();
         let anchor = doc.capture_face_anchor(body, index, &picked, &[], 0, &[]).unwrap();
         let source_name = body.name.clone();
-        let mut sketch = solidcraft_sketch::Sketch::new();
+        let mut sketch = orbe_sketch::Sketch::new();
         let points: Vec<_> =
             [(2., 2.), (4., 2.), (4., 4.), (2., 4.)].iter().map(|(x, y)| sketch.add_point(Vec2::new(*x, *y), None).unwrap()).collect();
         for edge in 0..4 {

@@ -13,15 +13,15 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use egui::{Pos2, Stroke};
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::ModelState;
-use solidcraft_engine::geom::{Mesh, prelude::*};
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_engine::Sel;
+use orbe_engine::doc::ModelState;
+use orbe_engine::geom::{Mesh, prelude::*};
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind};
 use crate::viewport::Proj;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// How near (screen points) the arrow's tip must come to a face's plane to stop there.
 pub const SNAP_PX: f32 = 8.0;

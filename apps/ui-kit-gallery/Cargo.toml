@@ -1,9 +1,9 @@
 [package]
 name = "ui-kit-gallery"
-description = "The UI kit's live component gallery: every public component of solidcraft-ui-kit in its real states, with what it is for, how to call it and its rules, and a theme panel; on the desktop and in the browser (docs.solidcraft.io/kit/)"
+description = "The UI kit's live component gallery: every public component of orbe-ui-kit in its real states, with what it is for, how to call it and its rules, and a theme panel; on the desktop and in the browser (docs.orbe.io/kit/)"
 version.workspace = true
 edition.workspace = true
-# It shows SolidCraft's interface: the kit, the look and the theme are under the SolidCraft Brand
+# It shows OrbeCad's interface: the kit, the look and the theme are under the OrbeCad Brand
 # and Interface Licence (crates/ui-kit/LICENSE).
 license-file = "../../crates/ui-kit/LICENSE"
 publish = false
@@ -16,11 +16,11 @@ name = "ui-kit-gallery"
 path = "src/main.rs"
 
 [dependencies]
-solidcraft-ui-kit = { workspace = true }
-solidcraft-theme = { workspace = true }
-# SolidCraft's look: icons, glyphs, IBM Plex faces and the built-in themes the theme panel lists.
-solidcraft-look = { workspace = true }
-solidcraft-ui-text = { workspace = true }
+orbe-ui-kit = { workspace = true }
+orbe-theme = { workspace = true }
+# OrbeCad's look: icons, glyphs, IBM Plex faces and the built-in themes the theme panel lists.
+orbe-look = { workspace = true }
+orbe-ui-text = { workspace = true }
 egui = { workspace = true }
 log = { workspace = true }
 serde_json = { workspace = true }

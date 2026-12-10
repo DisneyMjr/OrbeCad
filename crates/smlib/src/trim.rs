@@ -33,7 +33,7 @@ impl Brep {
     /// trimmed faces. The operands and their provenance are preserved.
     pub fn trim_sheet(&self, sheet: &Brep, points: &[[f64; 3]]) -> Result<Brep> {
         let r = core::call::ops_on("trim_sheet", &[("brep", self.core()), ("sheet", sheet.core())], || {
-            solidcore_ops::trim::trim_sheet(self.core(), sheet.core(), points)
+            orbecore_ops::trim::trim_sheet(self.core(), sheet.core(), points)
         })
         .map(Brep::made_core);
         trace::made("trim_sheet", &[self, sheet], &r, || json!({"points": points}));
@@ -85,14 +85,14 @@ impl Brep {
 
     /// A copy cut along `chains` (each a list of curves meeting end to end) dropped square onto its
     /// faces (each point of a curve to its foot on the face's surface, within `tolerance`), keeping
-    /// the regions the faces nearest `points` lie in: solidcore's `trim::trim_by_dropped_curves`. A
+    /// the regions the faces nearest `points` lie in: orbecore's `trim::trim_by_dropped_curves`. A
     /// face a chain bounds nothing on stays whole. Tags follow each face to its pieces. A chain that
     /// divides no face, a curve that lands on no face and a point as near one region as another are
-    /// [`crate::Error::Refused`] with solidcore-ops' own refusal (`CurveDoesNotCut`, `Unsupported`).
+    /// [`crate::Error::Refused`] with orbecore-ops' own refusal (`CurveDoesNotCut`, `Unsupported`).
     pub fn trim_by_dropped_curves(&self, chains: &[Vec<Curve>], points: &[[f64; 3]], tolerance: f64) -> Result<Brep> {
-        let dropped: Vec<Vec<solidcore_ops::sweep::Curve>> = chains.iter().map(|chain| chain.iter().map(ops_curve).collect()).collect();
+        let dropped: Vec<Vec<orbecore_ops::sweep::Curve>> = chains.iter().map(|chain| chain.iter().map(ops_curve).collect()).collect();
         let r = core::call::ops_as("trim_by_dropped_curves", &[("brep", self.core())], trim_refusal, || {
-            solidcore_ops::trim::trim_by_dropped_curves(self.core(), &dropped, points, tolerance)
+            orbecore_ops::trim::trim_by_dropped_curves(self.core(), &dropped, points, tolerance)
         })
         .map(Brep::made_core);
         trace::made(
@@ -105,18 +105,18 @@ impl Brep {
     }
 }
 
-/// A dropped-curve trim's refusals an application words itself, carried as solidcore-ops types
+/// A dropped-curve trim's refusals an application words itself, carried as orbecore-ops types
 /// them; any other error as every call's ([`core::call::error`]).
-fn trim_refusal(call: &'static str, e: solidcore_ops::Error, detail: Option<String>) -> crate::Error {
+fn trim_refusal(call: &'static str, e: orbecore_ops::Error, detail: Option<String>) -> crate::Error {
     match e {
-        e @ (solidcore_ops::Error::CurveDoesNotCut | solidcore_ops::Error::Unsupported(_)) => crate::Error::Refused(e),
+        e @ (orbecore_ops::Error::CurveDoesNotCut | orbecore_ops::Error::Unsupported(_)) => crate::Error::Refused(e),
         e => core::call::error(call, e, detail),
     }
 }
 
-/// This crate's curve as solidcore-ops' (the same lines, arcs and NURBS, field for field).
-fn ops_curve(c: &Curve) -> solidcore_ops::sweep::Curve {
-    use solidcore_ops::sweep::Curve as Ops;
+/// This crate's curve as orbecore-ops' (the same lines, arcs and NURBS, field for field).
+fn ops_curve(c: &Curve) -> orbecore_ops::sweep::Curve {
+    use orbecore_ops::sweep::Curve as Ops;
     match c {
         Curve::Line { start, end } => Ops::Line { start: *start, end: *end },
         Curve::Arc { center, axis, reference, radius, start, end } => {

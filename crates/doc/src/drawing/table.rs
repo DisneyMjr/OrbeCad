@@ -14,10 +14,10 @@
 //! listed by id.
 
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::cell::{Content, Format, HAlign, Part, Source};
-use solidcraft_geom::drawing_view::is_paper_coordinate;
-use solidcraft_geom::paper::MAX_SIDE_MM;
-use solidcraft_geom::table::{self, BALLOONED, Column, Filter, Heading, Table};
+use orbe_geom::cell::{Content, Format, HAlign, Part, Source};
+use orbe_geom::drawing_view::is_paper_coordinate;
+use orbe_geom::paper::MAX_SIDE_MM;
+use orbe_geom::table::{self, BALLOONED, Column, Filter, Heading, Table};
 
 use super::by_id::Record;
 use super::{Drawing, SheetComponent, require};
@@ -133,7 +133,7 @@ impl PartsList {
 
     /// Each row of `list` as a table reads it, each followed by the rows listed under it, with its
     /// values formatted. A length is shown in `units`. A value the row doesn't have is left out, so the
-    /// cell shows [`solidcraft_geom::cell::MISSING`]: a mass not weighed or not known, or a quantity that doesn't add up.
+    /// cell shows [`orbe_geom::cell::MISSING`]: a mass not weighed or not known, or a quantity that doesn't add up.
     pub fn rows(&self, list: &Bom, units: &str) -> Vec<table::Row> {
         let row = |(item, row): (Vec<u32>, &bom::Row)| {
             // Free properties first, so that none takes the place of a value below.

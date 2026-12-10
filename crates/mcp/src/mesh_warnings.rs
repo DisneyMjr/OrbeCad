@@ -2,7 +2,7 @@
 //! faces short of the smallest angle, one line each. Lines of one kind become one line with how
 //! many there were, the bodies they are on, what stopped the mesh and the worst of them.
 //!
-//! The lines are read in the exact wording `solidcraft_io` writes them in (`mesh_notes` in
+//! The lines are read in the exact wording `orbe_io` writes them in (`mesh_notes` in
 //! `crates/io/src/lib.rs`). A line that doesn't match that wording, or holds a number that isn't
 //! finite, is kept as it is: a changed wording makes the compact reply longer, never shorter
 //! by a warning.

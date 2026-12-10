@@ -8,7 +8,7 @@
 //! An enabled panel runtime contributes the selected layout workspace and every
 //! workspace's current arrangement, without its named library or native window geometry.
 //!
-//! A profile is kept, exported and imported as one `solidcraft-profile/1` document. Every
+//! A profile is kept, exported and imported as one `orbe-profile/1` document. Every
 //! document is checked by [`sanitize`] first: unknown keys are dropped, sizes are capped, and a
 //! preference this version can't read is left out. Applying one sets each preference through
 //! [`prefs::set`], so it is checked again and has the same effects as a change in Preferences;
@@ -19,14 +19,14 @@
 //! parameters, and [`command`] does the rest after `SolveApp::run`.
 
 use serde_json::{Map, Value, json};
-use solidcraft_engine::io::vfs;
-use solidcraft_engine::{MAX_PROFILE_NAME, profile_name};
+use orbe_engine::io::vfs;
+use orbe_engine::{MAX_PROFILE_NAME, profile_name};
 
 use crate::ui_kit::BackingTooltipExt as _;
 use crate::{SolveApp, prefs, theme_files, ui_kit};
 
 /// The format tag of a profile document.
-pub const FORMAT: &str = "solidcraft-profile/1";
+pub const FORMAT: &str = "orbe-profile/1";
 /// Most profiles kept.
 pub const MAX_PROFILES: usize = 32;
 /// Most bytes read from a profile file.
@@ -165,7 +165,7 @@ pub fn keys() -> impl Iterator<Item = &'static str> {
 /// The kept profiles, which one was applied or saved last, and the Preferences section's state.
 #[derive(Default)]
 pub struct Profiles {
-    /// Checked `solidcraft-profile/1` documents, in the order they were added.
+    /// Checked `orbe-profile/1` documents, in the order they were added.
     pub list: Vec<Value>,
     /// The profile applied or saved last, while it exists.
     pub active: Option<String>,
@@ -377,7 +377,7 @@ pub fn sanitize(v: &Value) -> Result<Value, String> {
         }
     }
     if let Some(layout) = o.get("panel_layout") {
-        crate::panel_runtime::validate_profile_value(layout).map_err(solidcraft_engine::panels::commands::error_text)?;
+        crate::panel_runtime::validate_profile_value(layout).map_err(orbe_engine::panels::commands::error_text)?;
         if let Some(d) = doc.as_object_mut() {
             d.insert("panel_layout".into(), layout.clone());
         }
@@ -476,7 +476,7 @@ fn apply(app: &mut SolveApp, doc: &Value) -> Vec<String> {
     if let Some(layout) = doc.get("panel_layout")
         && let Err(reason) = crate::panel_runtime::apply_profile_value(app, layout)
     {
-        log::warn!("settings profile: panel layout keeps its current value: {}", solidcraft_engine::panels::commands::error_text(reason));
+        log::warn!("settings profile: panel layout keeps its current value: {}", orbe_engine::panels::commands::error_text(reason));
         skipped.push("panel_layout".into());
     }
     skipped
@@ -591,8 +591,8 @@ fn act(app: &mut SolveApp, id: &str, params: Value, done: &'static str) {
 
 /// General's saved profiles and row actions. All mutations still use settings.profile.*.
 pub(crate) fn section(app: &mut SolveApp, ui: &mut egui::Ui) {
-    let t = solidcraft_theme::Tokens::get();
-    let count = solidcraft_ui_text::format("prefs.reports_saved", &[("n", &app.settings_profiles.list.len().to_string())]);
+    let t = orbe_theme::Tokens::get();
+    let count = orbe_ui_text::format("prefs.reports_saved", &[("n", &app.settings_profiles.list.len().to_string())]);
     ui_kit::settings_section_count(ui, "profiles", app.tr("ui.profiles"), Some(&count), |ui| {
         let names = app.settings_profiles.names();
         ui.scope(|ui| {
@@ -647,7 +647,7 @@ pub(crate) fn section(app: &mut SolveApp, ui: &mut egui::Ui) {
                                 match action {
                                     "export" => {
                                         let name = name.clone();
-                                        app.pick_save(&format!("{name}.solidcraft-profile.json"), &["json"], move |app, path| {
+                                        app.pick_save(&format!("{name}.orbe-profile.json"), &["json"], move |app, path| {
                                             if let Some(path) = path {
                                                 act(app, "settings.profile.export", json!({ "name": name, "path": path }), "prefs.profile_exported");
                                             }
@@ -742,7 +742,7 @@ pub(crate) fn section(app: &mut SolveApp, ui: &mut egui::Ui) {
                 crate::scenario::publish_rect(&format!("prefs:profiles:{key}:row"), row.response.rect);
             }
         });
-        let locale = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+        let locale = orbe_ui_text::Locale::for_language(&app.preferences.language);
         match &app.settings_profiles.message {
             Some(Outcome::Done(id)) => {
                 ui_kit::text(ui, locale.text(id), ui_kit::Text::Note("profile_message"));
@@ -851,9 +851,9 @@ pub(crate) fn sidebar(ui: &mut egui::Ui, app: &mut SolveApp) {
 pub(crate) fn tag(ui: &mut egui::Ui) {
     let response = ui_kit::settings_chip(
         ui,
-        solidcraft_ui_text::tr("prefs.structure.in_profile"),
+        orbe_ui_text::tr("prefs.structure.in_profile"),
         ui_kit::SettingsChip { icon: Some("settings_profile"), compact: true, ..Default::default() },
     )
-    .backing_on_hover_text(solidcraft_ui_text::tr("prefs.structure.profile_hover"));
+    .backing_on_hover_text(orbe_ui_text::tr("prefs.structure.profile_hover"));
     crate::scenario::publish_target("prefs:in_profile", response.rect);
 }

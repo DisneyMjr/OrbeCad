@@ -112,7 +112,7 @@ fn a_place_or_library_that_cannot_be_read_stays_listed_with_its_reason() {
     assert!(matches!(reason("bad-id"), Reason::Invalid(_)));
 
     let mut h = header(ID);
-    h["format"] = json!("solidcraft-library-folder/2");
+    h["format"] = json!("orbe-library-folder/2");
     put_json(&dir.path().join("newer-version/N.sclibrary.json"), &h);
     assert_eq!(reason("newer-version"), Reason::NewerFormat);
 
@@ -122,18 +122,18 @@ fn a_place_or_library_that_cannot_be_read_stays_listed_with_its_reason() {
     assert_eq!(reason("newer-field"), Reason::NewerFormat);
 }
 
-/// A folder can't stand in for SolidCraft's own library, wherever it sits in the list.
+/// A folder can't stand in for OrbeCad's own library, wherever it sits in the list.
 #[test]
-fn a_library_folder_cannot_take_solidcrafts_own_ids() {
+fn a_library_folder_cannot_take_orbes_own_ids() {
     let dir = tempfile::tempdir().unwrap();
-    for (folder, id) in [("builtin", BUILT_IN_ID), ("other", "solidcraft.metals")] {
+    for (folder, id) in [("builtin", BUILT_IN_ID), ("other", "orbe.metals")] {
         shop(&dir.path().join(folder), id);
         let why = unavailable(library_at(&dir.path().join(folder)).status());
-        assert!(matches!(&why, Reason::Invalid(why) if why.contains("solidcraft.")), "{id}: {why:?}");
+        assert!(matches!(&why, Reason::Invalid(why) if why.contains("orbe.")), "{id}: {why:?}");
     }
     let set = Set::new(vec![scan(&Place::Library(path(&dir.path().join("builtin")))), scan(&Place::BuiltIn)]);
-    assert_eq!(set.get("solidcraft.builtin/s275"), None);
-    assert!(set.get("solidcraft.builtin/material-steel").is_some());
+    assert_eq!(set.get("orbe.builtin/s275"), None);
+    assert!(set.get("orbe.builtin/material-steel").is_some());
 }
 
 #[test]
@@ -166,13 +166,13 @@ fn a_bad_entry_stays_listed_as_refused_and_the_rest_of_the_library_reads() {
     assert_eq!(set.entries().filter(|(_, l)| l.entry().is_ok()).count(), 3);
 }
 
-/// A field a newer SolidCraft added deep inside an entry (here in a material card, whose reader
+/// A field a newer OrbeCad added deep inside an entry (here in a material card, whose reader
 /// puts its own words before serde's) still reads as newer, not as damage.
 #[test]
 fn an_unknown_field_inside_a_material_card_reads_as_newer() {
     let dir = tempfile::tempdir().unwrap();
     shop(dir.path(), ID);
-    let card = solidcraft_doc::physical_material::ValidatedCard::from_value(
+    let card = orbe_doc::physical_material::ValidatedCard::from_value(
         &json!({"schema_version":1,"designation":"Original synthetic card","family":"other",
         "sources":[{"id":"fixture","title":"Original invented constants","kind":"illustrative"}],
         "properties":[{"source_id":"fixture","data":{"kind":"elasticity","model":{
@@ -345,92 +345,92 @@ fn the_built_in_library_has_fixed_ids_and_todays_values() {
             from("assets/appearances/opaque_finishes.rs"),
             from("assets/appearances/starter_pack.rs")
         ],
-        [14, solidcraft_doc::appearance::LIBRARY.len(), solidcraft_doc::appearance::OPAQUE_FINISHES.len(), 34]
+        [14, orbe_doc::appearance::LIBRARY.len(), orbe_doc::appearance::OPAQUE_FINISHES.len(), 34]
     );
     // Written out, not read from the starter pack: renaming a preset there must fail here.
     assert_eq!(
         ids.get(40..).unwrap(),
         [
-            "solidcraft.builtin/starter.wood.oak-honey",
-            "solidcraft.builtin/starter.wood.oak-smoked",
-            "solidcraft.builtin/starter.wood.walnut-dark",
-            "solidcraft.builtin/starter.wood.maple-light",
-            "solidcraft.builtin/starter.wood.cherry-warm",
-            "solidcraft.builtin/starter.wood.ash-pale",
-            "solidcraft.builtin/starter.wood.birch-cream",
-            "solidcraft.builtin/starter.wood.teak-golden",
-            "solidcraft.builtin/starter.metal.carbon-steel-polished",
-            "solidcraft.builtin/starter.metal.stainless-soft-satin",
-            "solidcraft.builtin/starter.metal.aluminum-bead-blast",
-            "solidcraft.builtin/starter.metal.aluminum-silver-polish",
-            "solidcraft.builtin/starter.metal.copper-aged-warm",
-            "solidcraft.builtin/starter.metal.brass-champagne",
-            "solidcraft.builtin/starter.metal.bronze-dark-cast",
-            "solidcraft.builtin/starter.metal.titanium-matte",
-            "solidcraft.builtin/starter.metal.gold-warm",
-            "solidcraft.builtin/starter.metal.silver-cool",
-            "solidcraft.builtin/starter.plastic.abs-charcoal",
-            "solidcraft.builtin/starter.plastic.abs-warm-white",
-            "solidcraft.builtin/starter.plastic.pla-coral",
-            "solidcraft.builtin/starter.plastic.petg-cyan-opaque",
-            "solidcraft.builtin/starter.plastic.nylon-ivory",
-            "solidcraft.builtin/starter.plastic.pc-graphite-opaque",
-            "solidcraft.builtin/starter.plastic.hdpe-natural-opaque",
-            "solidcraft.builtin/starter.plastic.pom-black",
-            "solidcraft.builtin/starter.plastic.tpu-matte-black",
-            "solidcraft.builtin/starter.plastic.peek-amber-opaque",
-            "solidcraft.builtin/starter.solar.mono-blue",
-            "solidcraft.builtin/starter.solar.thin-film-dark",
-            "solidcraft.builtin/starter.regolith.mare-charcoal",
-            "solidcraft.builtin/starter.regolith.highland-pale",
-            "solidcraft.builtin/starter.regolith.dust-neutral",
-            "solidcraft.builtin/starter.regolith.agglutinate-dark",
+            "orbe.builtin/starter.wood.oak-honey",
+            "orbe.builtin/starter.wood.oak-smoked",
+            "orbe.builtin/starter.wood.walnut-dark",
+            "orbe.builtin/starter.wood.maple-light",
+            "orbe.builtin/starter.wood.cherry-warm",
+            "orbe.builtin/starter.wood.ash-pale",
+            "orbe.builtin/starter.wood.birch-cream",
+            "orbe.builtin/starter.wood.teak-golden",
+            "orbe.builtin/starter.metal.carbon-steel-polished",
+            "orbe.builtin/starter.metal.stainless-soft-satin",
+            "orbe.builtin/starter.metal.aluminum-bead-blast",
+            "orbe.builtin/starter.metal.aluminum-silver-polish",
+            "orbe.builtin/starter.metal.copper-aged-warm",
+            "orbe.builtin/starter.metal.brass-champagne",
+            "orbe.builtin/starter.metal.bronze-dark-cast",
+            "orbe.builtin/starter.metal.titanium-matte",
+            "orbe.builtin/starter.metal.gold-warm",
+            "orbe.builtin/starter.metal.silver-cool",
+            "orbe.builtin/starter.plastic.abs-charcoal",
+            "orbe.builtin/starter.plastic.abs-warm-white",
+            "orbe.builtin/starter.plastic.pla-coral",
+            "orbe.builtin/starter.plastic.petg-cyan-opaque",
+            "orbe.builtin/starter.plastic.nylon-ivory",
+            "orbe.builtin/starter.plastic.pc-graphite-opaque",
+            "orbe.builtin/starter.plastic.hdpe-natural-opaque",
+            "orbe.builtin/starter.plastic.pom-black",
+            "orbe.builtin/starter.plastic.tpu-matte-black",
+            "orbe.builtin/starter.plastic.peek-amber-opaque",
+            "orbe.builtin/starter.solar.mono-blue",
+            "orbe.builtin/starter.solar.thin-film-dark",
+            "orbe.builtin/starter.regolith.mare-charcoal",
+            "orbe.builtin/starter.regolith.highland-pale",
+            "orbe.builtin/starter.regolith.dust-neutral",
+            "orbe.builtin/starter.regolith.agglutinate-dark",
         ],
         "the starter presets keep their own ids"
     );
     assert_eq!(
         ids.get(..40).unwrap(),
         [
-            "solidcraft.builtin/material-default",
-            "solidcraft.builtin/material-steel",
-            "solidcraft.builtin/material-stainless-steel",
-            "solidcraft.builtin/material-aluminum",
-            "solidcraft.builtin/material-brass",
-            "solidcraft.builtin/material-copper",
-            "solidcraft.builtin/material-titanium",
-            "solidcraft.builtin/material-cast-iron",
-            "solidcraft.builtin/material-abs-plastic",
-            "solidcraft.builtin/material-pla",
-            "solidcraft.builtin/material-nylon",
-            "solidcraft.builtin/material-polycarbonate",
-            "solidcraft.builtin/material-oak",
-            "solidcraft.builtin/material-glass",
-            "solidcraft.builtin/appearance-aluminum-satin",
-            "solidcraft.builtin/appearance-aluminum-anodized-black",
-            "solidcraft.builtin/appearance-aluminum-anodized-blue",
-            "solidcraft.builtin/appearance-steel-satin",
-            "solidcraft.builtin/appearance-stainless-steel-brushed",
-            "solidcraft.builtin/appearance-cast-iron",
-            "solidcraft.builtin/appearance-brass-polished",
-            "solidcraft.builtin/appearance-copper",
-            "solidcraft.builtin/appearance-titanium",
-            "solidcraft.builtin/appearance-abs-white",
-            "solidcraft.builtin/appearance-abs-black",
-            "solidcraft.builtin/appearance-abs-red",
-            "solidcraft.builtin/appearance-abs-blue",
-            "solidcraft.builtin/appearance-abs-yellow",
-            "solidcraft.builtin/appearance-abs-green",
-            "solidcraft.builtin/appearance-rubber-black",
-            "solidcraft.builtin/appearance-glass-clear",
-            "solidcraft.builtin/appearance-glass-smoked",
-            "solidcraft.builtin/appearance-wood-oak",
-            "solidcraft.builtin/appearance-paint-gloss-white",
-            "solidcraft.builtin/appearance-steel-satin-pbr",
-            "solidcraft.builtin/appearance-aluminum-satin-pbr",
-            "solidcraft.builtin/appearance-copper-clean-pbr",
-            "solidcraft.builtin/appearance-abs-molded-pbr",
-            "solidcraft.builtin/appearance-pla-smooth-pbr",
-            "solidcraft.builtin/appearance-wood-oak-uniform-pbr-preview",
+            "orbe.builtin/material-default",
+            "orbe.builtin/material-steel",
+            "orbe.builtin/material-stainless-steel",
+            "orbe.builtin/material-aluminum",
+            "orbe.builtin/material-brass",
+            "orbe.builtin/material-copper",
+            "orbe.builtin/material-titanium",
+            "orbe.builtin/material-cast-iron",
+            "orbe.builtin/material-abs-plastic",
+            "orbe.builtin/material-pla",
+            "orbe.builtin/material-nylon",
+            "orbe.builtin/material-polycarbonate",
+            "orbe.builtin/material-oak",
+            "orbe.builtin/material-glass",
+            "orbe.builtin/appearance-aluminum-satin",
+            "orbe.builtin/appearance-aluminum-anodized-black",
+            "orbe.builtin/appearance-aluminum-anodized-blue",
+            "orbe.builtin/appearance-steel-satin",
+            "orbe.builtin/appearance-stainless-steel-brushed",
+            "orbe.builtin/appearance-cast-iron",
+            "orbe.builtin/appearance-brass-polished",
+            "orbe.builtin/appearance-copper",
+            "orbe.builtin/appearance-titanium",
+            "orbe.builtin/appearance-abs-white",
+            "orbe.builtin/appearance-abs-black",
+            "orbe.builtin/appearance-abs-red",
+            "orbe.builtin/appearance-abs-blue",
+            "orbe.builtin/appearance-abs-yellow",
+            "orbe.builtin/appearance-abs-green",
+            "orbe.builtin/appearance-rubber-black",
+            "orbe.builtin/appearance-glass-clear",
+            "orbe.builtin/appearance-glass-smoked",
+            "orbe.builtin/appearance-wood-oak",
+            "orbe.builtin/appearance-paint-gloss-white",
+            "orbe.builtin/appearance-steel-satin-pbr",
+            "orbe.builtin/appearance-aluminum-satin-pbr",
+            "orbe.builtin/appearance-copper-clean-pbr",
+            "orbe.builtin/appearance-abs-molded-pbr",
+            "orbe.builtin/appearance-pla-smooth-pbr",
+            "orbe.builtin/appearance-wood-oak-uniform-pbr-preview",
         ]
     );
     // The glass recipes need real refraction: listed, refused with the reason, never a see-through stand-in.

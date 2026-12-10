@@ -1,10 +1,10 @@
 //! 3D sketch curves from the model: curves projected onto faces (on their display meshes), the
 //! sides an intersection curve is taken on (bodies, faces and other sketches' curves), and spun profiles.
 
-use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::Mesh;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{LinkSource, WireCurve};
+use orbecore_record::{Plane, Seg2, Vec2, Vec3};
+use orbe_geom::Mesh;
+use orbe_geom::prelude::*;
+use orbe_sketch::{LinkSource, WireCurve};
 
 use crate::eval::ModelState;
 
@@ -29,7 +29,7 @@ fn part_of<'a>(st: &'a ModelState, src: &LinkSource) -> Option<(&'a crate::Model
 /// plane, a fillet or any other analytic face is the face alone, as are faces whose seams cannot
 /// be measured.
 fn smooth_patch(body: &crate::kernel::Body, face: usize) -> Vec<usize> {
-    use solidcore_record::brep::Surface;
+    use orbecore_record::brep::Surface;
     let r = body.record();
     let freeform = |f: usize| r.faces.get(f).is_some_and(|f| matches!(f.surface, Surface::Spline { .. } | Surface::RationalSpline { .. }));
     if !freeform(face) {
@@ -212,7 +212,7 @@ fn join_meeting(edges: Vec<crate::kernel::MeetingEdge>, tol: f64) -> Vec<(Vec<Ve
 /// `w` run the other way: the same points, its parameter reversed (record curves have no
 /// direction flag, so the curve itself is rewritten).
 fn reversed(w: &WireCurve) -> WireCurve {
-    use solidcore_record::brep::Curve;
+    use orbecore_record::brep::Curve;
     let [t0, t1] = w.interval;
     let mirror = |knots: &[f64]| {
         let (a, b) = (knots.first().copied().unwrap_or(0.0), knots.last().copied().unwrap_or(0.0));
@@ -243,9 +243,9 @@ fn reversed(w: &WireCurve) -> WireCurve {
 }
 
 /// `f` with its y axis turned over, so a circle or ellipse on it runs the other way.
-fn flipped(f: &solidcore_record::brep::Frame) -> solidcore_record::brep::Frame {
+fn flipped(f: &orbecore_record::brep::Frame) -> orbecore_record::brep::Frame {
     let [x, y, z] = f.y_axis;
-    solidcore_record::brep::Frame { origin: f.origin, x_axis: f.x_axis, y_axis: [-x, -y, -z] }
+    orbecore_record::brep::Frame { origin: f.origin, x_axis: f.x_axis, y_axis: [-x, -y, -z] }
 }
 
 fn dist_to(m: &Mesh, p: Vec3) -> f64 {
@@ -595,8 +595,8 @@ fn tri_dist(p: Vec3, t: &[Vec3; 3]) -> f64 {
 }
 
 /// Sample a fitted planar curve.
-fn link_polyline(g: &solidcraft_sketch::LinkGeom) -> Vec<Vec2> {
-    use solidcraft_sketch::LinkGeom;
+fn link_polyline(g: &orbe_sketch::LinkGeom) -> Vec<Vec2> {
+    use orbe_sketch::LinkGeom;
     match *g {
         LinkGeom::Line(a, b) => vec![a, b],
         LinkGeom::Circle(c, r) => (0..=96).map(|i| c + Vec2::from_angle(i as f64 / 96.0 * std::f64::consts::TAU) * r).collect(),
@@ -608,12 +608,12 @@ fn link_polyline(g: &solidcraft_sketch::LinkGeom) -> Vec<Vec2> {
             let r = c.dist(a);
             (0..=48).map(|i| c + Vec2::from_angle(s0 + sw * i as f64 / 48.0) * r).collect()
         }
-        LinkGeom::Conic { a, apex, b, rho } => (0..=32).map(|i| solidcraft_sketch::conic_point(a, apex, b, rho, i as f64 / 32.0)).collect(),
+        LinkGeom::Conic { a, apex, b, rho } => (0..=32).map(|i| orbe_sketch::conic_point(a, apex, b, rho, i as f64 / 32.0)).collect(),
         LinkGeom::Ellipse { c, major, minor } => {
-            (0..=96).map(|i| solidcraft_sketch::ellipse_point(c, major, minor, i as f64 / 96.0 * std::f64::consts::TAU)).collect()
+            (0..=96).map(|i| orbe_sketch::ellipse_point(c, major, minor, i as f64 / 96.0 * std::f64::consts::TAU)).collect()
         }
         LinkGeom::Spline { ref pts, control, degree, periodic, ref nurbs } => {
-            solidcraft_sketch::spline_polyline_mode(pts, control, degree, periodic, nurbs.as_ref())
+            orbe_sketch::spline_polyline_mode(pts, control, degree, periodic, nurbs.as_ref())
         }
         LinkGeom::Point(_) => Vec::new(),
     }

@@ -1,7 +1,7 @@
 use super::*;
 use crate::{Body, BoolOp, ExportBody, StepHeader, boolean, box_solid, cylinder, fillet, iges_export_bodies, measure, sphere, torus};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 
 fn rel(a: f64, b: f64) -> f64 {
     (a - b).abs() / b.abs().max(1e-9)
@@ -439,7 +439,7 @@ fn trim_pieces_that_miss_their_corner_are_closed_onto_it() {
     assert!(imp.warnings.is_empty(), "{:?}", imp.warnings);
     assert!(imp.bodies[0].closed);
     let body = &imp.bodies[0].body;
-    let check = body.smlib().unwrap().check(solidcraft_smlib::CheckLevel::All).unwrap();
+    let check = body.smlib().unwrap().check(orbe_smlib::CheckLevel::All).unwrap();
     assert!(check.is_valid(), "{check}");
     for v in &body.record().vertices {
         assert!(v.tolerance <= body.record().tolerance, "a vertex {:?} kept a gap in its tolerance {}", v.point, v.tolerance);
@@ -452,7 +452,7 @@ fn trim_pieces_that_miss_their_corner_are_closed_onto_it() {
 fn a_drill_point_round_trips_through_iges() {
     // A blind hole with a cone tip: the tip's face closes at its apex (its seam runs out to the
     // apex and straight back).
-    use solidcore_record::{Loop2, Plane, Region2, Vec2};
+    use orbecore_record::{Loop2, Plane, Region2, Vec2};
     let plate = box_solid(Vec3::new(-20.0, -15.0, 0.0), Vec3::new(20.0, 15.0, 10.0)).unwrap();
     let profile =
         Region2 { outer: Loop2::polygon(&[Vec2::new(0.0, 2.0), Vec2::new(4.0, 5.0), Vec2::new(4.0, 11.0), Vec2::new(0.0, 11.0)]), holes: vec![] };
@@ -671,5 +671,5 @@ fn a_trim_without_a_parameter_curve_whose_first_piece_is_reversed_keeps_its_face
 #[test]
 fn the_global_sections_native_system_becomes_the_originating_system() {
     let imp = round_trip(&box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap());
-    assert_eq!(imp.system, "SolidCraft");
+    assert_eq!(imp.system, "OrbeCad");
 }

@@ -6,8 +6,8 @@
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
-    use solidcore_record::Vec2;
-    use solidcraft_sketch::{CurveKind, Sketch};
+    use orbecore_record::Vec2;
+    use orbe_sketch::{CurveKind, Sketch};
 
     #[test]
     fn older_fit_splines_open_without_handles() {

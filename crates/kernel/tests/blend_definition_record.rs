@@ -2,10 +2,10 @@
 //! square to a cylinder's axis, the exact circle class) is written as its definition with its net,
 //! read back and rebuilt as the same record, and a later operation on the body builds.
 
-use solidcore_record::Vec3;
-use solidcore_record::brep::{Brep, Surface};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::*;
+use orbecore_record::Vec3;
+use orbecore_record::brep::{Brep, Surface};
+use orbe_geom::prelude::*;
+use orbe_kernel::*;
 
 /// The faces of a record that are blends by their definition.
 fn blends(record: &Brep) -> Vec<usize> {

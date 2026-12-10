@@ -1,4 +1,4 @@
-//! What the model cache is keyed by. `SOLIDCRAFT_EVALUATION_SOURCE`: the digest of the source a
+//! What the model cache is keyed by. `ORBE_EVALUATION_SOURCE`: the digest of the source a
 //! design's model is computed from: the `doc` crate and every workspace crate it is built from,
 //! the vendored kernel, the patched dependencies, the locked versions of all others, the
 //! workspace's build settings and the cache's own reader. A cache is only the result of evaluating
@@ -6,7 +6,7 @@
 //! interface, the commands or the other file formats, or the version number) computes the same
 //! model. Without `.git` (Docker, Nix or a source archive), the same inputs are hashed from disk;
 //! `"unknown"` only when part of that source cannot be read, which never trusts a cache.
-//! `SOLIDCRAFT_SOURCE_COMMIT`: the commit, recorded with the cache (`"unknown"` without `git`).
+//! `ORBE_SOURCE_COMMIT`: the commit, recorded with the cache (`"unknown"` without `git`).
 //!
 //! A git working tree with uncommitted changes has a digest of its own, of those changes: the
 //! trees hashed are the *committed* ones, so without them a build from a changed tree would carry
@@ -31,16 +31,16 @@ pub(crate) const EVALUATION_CRATES: &[&str] =
 /// The other files the saved model depends on, relative to the workspace root.
 pub(crate) const EVALUATION_FILES: &[&str] = &["crates/io/build.rs", "crates/io/src/design/native_cache.rs", ".cargo/config.toml"];
 /// The committed trees whose every file computes models, hashed as one tree id each: the vendored
-/// kernel, so any change under `solidcore/` invalidates the models the old kernel computed.
-pub(crate) const EVALUATION_TREES: &[&str] = &["solidcore"];
+/// kernel, so any change under `orbecore/` invalidates the models the old kernel computed.
+pub(crate) const EVALUATION_TREES: &[&str] = &["orbecore"];
 /// What under `vendor/` does not compute models: notes, and the interface's renderer. The kernel is
-/// not under `vendor/`; it is `solidcore/`, in [`EVALUATION_TREES`].
+/// not under `vendor/`; it is `orbecore/`, in [`EVALUATION_TREES`].
 pub(crate) const VENDOR_OUTSIDE: &[&str] = &["README.md", "egui-wgpu"];
-/// What under `solidcore/` is not compiled into the kernel: the site, its plans and reports, its
+/// What under `orbecore/` is not compiled into the kernel: the site, its plans and reports, its
 /// fixtures and the tests and goldens that read them, and the rest of its repository's own files.
 /// A commit there computes the same model, so it does not invalidate a cache. Matched against the
 /// path's first segment, or as a directory anywhere in it ([`DIRECTORY_OUTSIDE`]).
-const SOLIDCORE_OUTSIDE: &[&str] = &["docs", "plan", "fixtures", "harness", "scripts", "site", "reports", "bench", ".github", "assets"];
+const ORBECORE_OUTSIDE: &[&str] = &["docs", "plan", "fixtures", "harness", "scripts", "site", "reports", "bench", ".github", "assets"];
 /// Test-only directories under a crate: `tests/`, `benches/`, `examples/` and the goldens' own
 /// crate. They are never built into a design's model.
 const DIRECTORY_OUTSIDE: &[&str] = &["tests", "benches", "examples", "goldens"];
@@ -82,11 +82,11 @@ fn workspace_settings(manifest: &str) -> String {
     kept.join("\n")
 }
 
-/// Whether `path` — after `solidcore/` — is compiled into the kernel: the tests, the goldens'
+/// Whether `path` — after `orbecore/` — is compiled into the kernel: the tests, the goldens'
 /// fixtures and the repository's own files are not.
-fn solidcore_evaluated(path: &str) -> bool {
+fn orbecore_evaluated(path: &str) -> bool {
     let first = path.split('/').next().unwrap_or(path);
-    if SOLIDCORE_OUTSIDE.contains(&first) {
+    if ORBECORE_OUTSIDE.contains(&first) {
         return false;
     }
     let mut dirs = path.split('/');
@@ -102,7 +102,7 @@ fn solidcore_evaluated(path: &str) -> bool {
 pub(crate) fn watched() -> Vec<String> {
     let mut paths: Vec<String> = EVALUATION_CRATES.iter().map(|c| format!("crates/{c}")).collect();
     paths.extend(EVALUATION_FILES.iter().map(|f| (*f).to_string()));
-    paths.extend(["solidcore/crates", "solidcore/Cargo.toml", "solidcore/Cargo.lock", "vendor", "Cargo.lock", "Cargo.toml"].map(String::from));
+    paths.extend(["orbecore/crates", "orbecore/Cargo.toml", "orbecore/Cargo.lock", "vendor", "Cargo.lock", "Cargo.toml"].map(String::from));
     paths
 }
 
@@ -166,7 +166,7 @@ pub(crate) fn evaluation_source(root: &Path) -> Option<String> {
                 let record = String::from_utf8_lossy(record);
                 let parsed = record.split_once('\t').and_then(|(meta, file)| Some((meta.split_whitespace().nth(2)?, file.strip_prefix(&prefix)?)));
                 match parsed {
-                    Some((_, file)) if !solidcore_evaluated(file) => {}
+                    Some((_, file)) if !orbecore_evaluated(file) => {}
                     Some((id, file)) => digest.update(format!("{path} {file} {id}\n")),
                     None => digest.update(format!("{path} record {record}\n")),
                 }
@@ -277,10 +277,10 @@ fn main() {
     let root = crate_dir.join("../..");
     let has_git = root.join(".git").exists();
     let commit = has_git.then(|| git(&crate_dir, &["rev-parse", "HEAD"])).flatten().map(|s| s.trim().to_string()).unwrap_or_else(|| "unknown".into());
-    println!("cargo:rustc-env=SOLIDCRAFT_SOURCE_COMMIT={commit}");
+    println!("cargo:rustc-env=ORBE_SOURCE_COMMIT={commit}");
     let source = evaluation_source(&root).or_else(|| evaluation_source_from_disk(&root, true)).unwrap_or_else(|| "unknown".into());
-    println!("cargo:rustc-env=SOLIDCRAFT_EVALUATION_SOURCE={source}");
-    println!("cargo:rustc-env=SOLIDCRAFT_EVALUATION_CRATES={}", EVALUATION_CRATES.join(","));
+    println!("cargo:rustc-env=ORBE_EVALUATION_SOURCE={source}");
+    println!("cargo:rustc-env=ORBE_EVALUATION_CRATES={}", EVALUATION_CRATES.join(","));
     // A new commit in this checkout (or worktree) restamps the build.
     if let Some(dir) = has_git.then(|| git(&crate_dir, &["rev-parse", "--git-dir"])).flatten() {
         println!("cargo:rerun-if-changed={}/logs/HEAD", dir.trim());

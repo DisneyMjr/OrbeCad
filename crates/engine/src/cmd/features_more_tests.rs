@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::tess::EvaluateMesh as _;
+use orbe_geom::prelude::*;
+use orbe_geom::tess::EvaluateMesh as _;
 
 use crate::Session;
 
@@ -34,7 +34,7 @@ fn grouped_face_auto_operation_keeps_implicit_and_explicit_participants() {
             params["operation"] = json!("auto");
             let made = run(&mut actual, "solid.extrude", params);
             let body = actual.model.state().body("Stock").unwrap().body.clone();
-            let volume = solidcraft_kernel::measure(&body).unwrap().volume;
+            let volume = orbe_kernel::measure(&body).unwrap().volume;
             assert!(
                 (volume - (1000. + 100. * distance)).abs() < 1e-6,
                 "offset={offset}, distance={distance}, volume={volume}, feature={:?}",
@@ -48,7 +48,7 @@ fn grouped_face_auto_operation_keeps_implicit_and_explicit_participants() {
             let mut single = s.scratch();
             run(&mut grouped, "solid.extrude", json!({"faces":[[32,2,10],[38,8,10]],"face_body":"Stock","distance":-2,"operation":"cut"}));
             run(&mut single, "solid.extrude", json!({"face":[32,2,10],"face_body":"Stock","distance":-2,"operation":"cut"}));
-            let volume = |session: &Session| solidcraft_kernel::measure(&session.model.state().body("Stock").unwrap().body).unwrap().volume;
+            let volume = |session: &Session| orbe_kernel::measure(&session.model.state().body("Stock").unwrap().body).unwrap().volume;
             assert!((volume(&grouped) - volume(&single)).abs() < 1e-6);
         }
     }
@@ -62,7 +62,7 @@ fn grouped_face_auto_operation_keeps_implicit_and_explicit_participants() {
         let mut p = params.clone();
         p["operation"] = json!(operation);
         run(&mut t, "solid.extrude", p);
-        let volume = |name: &str| solidcraft_kernel::measure(&t.model.state().body(name).unwrap().body).unwrap().volume;
+        let volume = |name: &str| orbe_kernel::measure(&t.model.state().body(name).unwrap().body).unwrap().volume;
         assert!(
             (volume("Stock") - 800.).abs() < 1e-6 && (volume("Other") - 1000.).abs() < 1e-6,
             "{operation}: {} {}",
@@ -106,7 +106,7 @@ fn sketch_on_a_part_in_another_component_joins_and_cuts_it() {
             run(&mut t, "solid.extrude", p);
             let st = t.model.state();
             assert_eq!(st.bodies.len(), 1, "{params} {operation}: no separate body");
-            let got = solidcraft_kernel::measure(&st.body("Stock").unwrap().body).unwrap().volume;
+            let got = orbe_kernel::measure(&st.body("Stock").unwrap().body).unwrap().volume;
             assert!((got - volume).abs() < 1e-2, "{params} {operation}: volume {got}, expected {volume}");
         }
     }
@@ -168,7 +168,7 @@ fn every_inward_extrude_into_a_part_in_another_component_cuts_it() {
             }
             let st = t.model.state();
             let names: Vec<_> = st.bodies.iter().map(|b| b.name.to_string()).collect();
-            let got = st.body("Stock").and_then(|b| solidcraft_kernel::measure(&b.body).ok()).map(|m| m.volume);
+            let got = st.body("Stock").and_then(|b| orbe_kernel::measure(&b.body).ok()).map(|m| m.volume);
             if names != ["Stock"] || got.is_none_or(|v| (v - volume).abs() > 1e-2) {
                 wrong.push(format!("{params} {operation}: bodies {names:?}, Stock volume {got:?}, expected {volume:.3}"));
             }
@@ -180,7 +180,7 @@ fn every_inward_extrude_into_a_part_in_another_component_cuts_it() {
 /// #5679's part: a 10 mm cube `Stock` in component Part, its placement moved to (30, 5, 2) and
 /// turned 35 degrees about (1, 2, 0), with the top level active; with `base`, the top level has a
 /// body of its own, a 20 x 20 x 5 `Base` at (-40, -40, 0). Returns Part's placement.
-fn turned_part(base: bool) -> (Session, solidcraft_doc::Mat) {
+fn turned_part(base: bool) -> (Session, orbe_doc::Mat) {
     let mut s = Session::default();
     let part = run(&mut s, "component.create", json!({"name": "Part", "grounded": false}));
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Stock"}));
@@ -195,7 +195,7 @@ fn turned_part(base: bool) -> (Session, solidcraft_doc::Mat) {
 }
 
 /// A sketch on the face at world point `at`, with `draw` given the point's place in the sketch.
-fn sketch_on_face(s: &mut Session, at: solidcore_record::Vec3, draw: impl FnOnce(&mut Session, solidcore_record::Vec2, solidcore_record::Plane)) {
+fn sketch_on_face(s: &mut Session, at: orbecore_record::Vec3, draw: impl FnOnce(&mut Session, orbecore_record::Vec2, orbecore_record::Plane)) {
     run(s, "sketch.create", json!({"plane": {"face": [at.x, at.y, at.z]}, "project_edges": false}));
     let plane = s
         .doc
@@ -203,7 +203,7 @@ fn sketch_on_face(s: &mut Session, at: solidcore_record::Vec3, draw: impl FnOnce
         .iter()
         .rev()
         .find_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { plane, .. }, .. } => Some(*plane),
+            orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Face { plane, .. }, .. } => Some(*plane),
             _ => None,
         })
         .unwrap();
@@ -212,7 +212,7 @@ fn sketch_on_face(s: &mut Session, at: solidcore_record::Vec3, draw: impl FnOnce
 }
 
 fn body_volume(s: &Session, name: &str) -> f64 {
-    solidcraft_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().volume
+    orbe_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().volume
 }
 
 /// #5679: with the top level active, a circle sketched on the top face of a part in a moved and
@@ -225,7 +225,7 @@ fn a_sketch_on_a_turned_sub_components_face_cuts_and_joins_it_from_the_top_level
     let hole = std::f64::consts::PI * 4.0 * 3.0;
     for base in [false, true] {
         let (mut s, placed) = turned_part(base);
-        let top = solidcraft_doc::apply_point(&placed, solidcore_record::Vec3::new(5.0, 5.0, 10.0));
+        let top = orbe_doc::apply_point(&placed, orbecore_record::Vec3::new(5.0, 5.0, 10.0));
         sketch_on_face(&mut s, top, |s, c, _| {
             run(s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 2}));
         });
@@ -241,7 +241,7 @@ fn a_sketch_on_a_turned_sub_components_face_cuts_and_joins_it_from_the_top_level
                 assert!((body_volume(&t, "Stock") - want).abs() < 1e-3 * hole, "{case}: {}", body_volume(&t, "Stock"));
                 // In the part's own frame: through the middle of its top, not beside it.
                 let stock = t.model.state().body("Stock").unwrap().mesh();
-                let at = |x: f64, y: f64, z: f64| stock.contains(solidcore_record::Vec3::new(x, y, z));
+                let at = |x: f64, y: f64, z: f64| stock.contains(orbecore_record::Vec3::new(x, y, z));
                 if expected == "cut" {
                     assert!(!at(5.0, 5.0, 8.0) && at(5.0, 5.0, 6.0) && at(1.0, 1.0, 9.0), "{case}");
                 } else {
@@ -263,7 +263,7 @@ fn a_revolve_from_a_turned_sub_components_face_joins_and_cuts_it_from_the_top_le
     let half = std::f64::consts::PI * 3.0;
     for (operation, want) in [("join", 1000.0 + half), ("cut", 1000.0 - half)] {
         let (mut s, placed) = turned_part(true);
-        let top = solidcraft_doc::apply_point(&placed, solidcore_record::Vec3::new(5.0, 5.0, 10.0));
+        let top = orbe_doc::apply_point(&placed, orbecore_record::Vec3::new(5.0, 5.0, 10.0));
         let mut axis = json!(null);
         sketch_on_face(&mut s, top, |s, c, plane| {
             run(s, "sketch.rectangle.two_point", json!({"p0": [c.x - 3.0, c.y], "p1": [c.x + 3.0, c.y + 1.0]}));
@@ -283,7 +283,7 @@ fn a_revolve_from_a_turned_sub_components_face_joins_and_cuts_it_from_the_top_le
 #[test]
 fn a_fixed_face_revolve_from_the_top_level_cuts_the_picked_faces_body() {
     let (mut s, placed) = turned_part(true);
-    let at = |x: f64, y: f64, z: f64| solidcraft_doc::apply_point(&placed, solidcore_record::Vec3::new(x, y, z));
+    let at = |x: f64, y: f64, z: f64| orbe_doc::apply_point(&placed, orbecore_record::Vec3::new(x, y, z));
     let (top, origin, along) = (at(5.0, 5.0, 10.0), at(0.0, 0.0, 10.0), at(1.0, 0.0, 10.0));
     let dir = along - origin;
     run(
@@ -302,13 +302,13 @@ fn a_fixed_face_revolve_from_the_top_level_cuts_the_picked_faces_body() {
 #[test]
 fn a_loft_from_a_turned_sub_components_face_joins_it_from_the_top_level() {
     let (mut s, placed) = turned_part(true);
-    let top = solidcraft_doc::apply_point(&placed, solidcore_record::Vec3::new(5.0, 5.0, 10.0));
-    let mut centre = solidcore_record::Vec2::new(0.0, 0.0);
+    let top = orbe_doc::apply_point(&placed, orbecore_record::Vec3::new(5.0, 5.0, 10.0));
+    let mut centre = orbecore_record::Vec2::new(0.0, 0.0);
     sketch_on_face(&mut s, top, |s, c, _| {
         run(s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 2}));
         centre = c;
     });
-    let low = s.doc.features.iter().rev().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })).unwrap().id;
+    let low = s.doc.features.iter().rev().find(|f| matches!(f.kind, orbe_doc::FeatureKind::Sketch { .. })).unwrap().id;
     let high = run(&mut s, "sketch.create", json!({"plane": {"face": [top.x, top.y, top.z]}, "offset": 5, "project_edges": false}))["sketch"].clone();
     run(&mut s, "sketch.circle.center", json!({"center": [centre.x, centre.y], "radius": 2}));
     run(&mut s, "sketch.finish", json!({}));
@@ -328,7 +328,7 @@ fn a_loft_from_a_turned_sub_components_face_joins_it_from_the_top_level() {
 fn a_cut_from_the_top_level_shows_in_every_placement_and_a_later_placement_is_refused() {
     let (mut s, placed) = turned_part(true);
     let second = run(&mut s, "occurrence.copy", json!({"component": "Part", "translate": [0, 40, 0]}))["occurrence"].as_u64().unwrap();
-    let top = solidcraft_doc::apply_point(&placed, solidcore_record::Vec3::new(5.0, 5.0, 10.0));
+    let top = orbe_doc::apply_point(&placed, orbecore_record::Vec3::new(5.0, 5.0, 10.0));
     let mut first = s.scratch();
     sketch_on_face(&mut first, top, |s, c, _| {
         run(s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 2}));
@@ -336,13 +336,13 @@ fn a_cut_from_the_top_level_shows_in_every_placement_and_a_later_placement_is_re
     run(&mut first, "solid.extrude", json!({"distance": -3, "operation": "cut"}));
     let world = first.world_state().unwrap();
     let placements: Vec<f64> =
-        world.bodies.iter().filter(|b| b.definition_name() == "Stock").map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).collect();
+        world.bodies.iter().filter(|b| b.definition_name() == "Stock").map(|b| orbe_kernel::measure(&b.body).unwrap().volume).collect();
     let want = 1000.0 - std::f64::consts::PI * 4.0 * 3.0;
     assert_eq!(placements.len(), 2, "{placements:?}");
     assert!(placements.iter().all(|v| (v - want).abs() < 1e-2), "{placements:?}");
 
     let (_, moved) = s.doc.path_placement(&[second]).unwrap();
-    let top = solidcraft_doc::apply_point(&moved, solidcore_record::Vec3::new(5.0, 5.0, 10.0));
+    let top = orbe_doc::apply_point(&moved, orbecore_record::Vec3::new(5.0, 5.0, 10.0));
     sketch_on_face(&mut s, top, |s, c, _| {
         run(s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 2}));
     });
@@ -360,7 +360,7 @@ fn a_cut_from_the_top_level_shows_in_every_placement_and_a_later_placement_is_re
 #[test]
 fn a_sketch_on_a_top_level_body_beside_a_turned_part_cuts_only_that_body() {
     let (mut s, _) = turned_part(true);
-    sketch_on_face(&mut s, solidcore_record::Vec3::new(-30.0, -30.0, 5.0), |s, c, _| {
+    sketch_on_face(&mut s, orbecore_record::Vec3::new(-30.0, -30.0, 5.0), |s, c, _| {
         run(s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 2}));
     });
     assert_eq!(crate::auto_operation(&s, &json!({"distance": -2})).unwrap(), Some("cut"));
@@ -423,12 +423,12 @@ fn separated_profile_cut_preserves_participants_and_removes_only_consumed_bodies
             assert!(state.body("A").is_none());
             for (name, expected) in [("B", 210.), ("C", if explicit { 250. } else { 210. })] {
                 let body = &state.body(name).unwrap().body;
-                assert!((solidcraft_kernel::measure(body).unwrap().volume - expected).abs() < 1e-6);
+                assert!((orbe_kernel::measure(body).unwrap().volume - expected).abs() < 1e-6);
                 assert!(body.validity().is_empty());
             }
         };
         check(&s);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+        check(&Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap()));
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(s.doc.to_json(), before);
         run(&mut s, "edit.redo", json!({}));
@@ -574,7 +574,7 @@ fn rib_meets_a_curved_face_across_its_whole_thickness() {
     assert_eq!(measure(&mut s)["body_count"], 1);
     let class = |p: [f64; 3]| {
         let bodies = &s.model.state().bodies;
-        bodies.iter().any(|b| b.body.classify_point(solidcore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == solidcraft_kernel::PointClass::Inside)
+        bodies.iter().any(|b| b.body.classify_point(orbecore_record::Vec3::new(p[0], p[1], p[2])).unwrap() == orbe_kernel::PointClass::Inside)
     };
     // Just outside the tube (radius 10.03) near the rib's face, between the tube and where the
     // old wall stopped: material now.
@@ -668,8 +668,8 @@ fn emboss_and_deboss_on_a_face() {
 
 #[test]
 fn projected_emboss_on_a_full_revolve_changes_only_the_sketch_side() {
-    use solidcore_record::Vec3;
-    use solidcraft_kernel::PointClass;
+    use orbecore_record::Vec3;
+    use orbe_kernel::PointClass;
 
     // The flat top keeps the spline wall clear of the revolve axis. The mark is 6 by 4 mm.
     let mut s = Session::default();
@@ -698,8 +698,8 @@ fn projected_emboss_on_a_full_revolve_changes_only_the_sketch_side() {
 
 #[test]
 fn projected_emboss_keeps_a_tilted_profile_that_already_fit() {
-    use solidcore_record::Vec3;
-    use solidcraft_kernel::PointClass;
+    use orbecore_record::Vec3;
+    use orbe_kernel::PointClass;
 
     let mut s = Session::default();
     run(&mut s, "sketch.create", json!({"plane":{"origin":[0,0,0],"x_dir":[1,0,0],"y_dir":[0,0,1]},"name":"Profile"}));
@@ -794,8 +794,8 @@ fn emboss_face_off_the_part_says_how_far() {
 /// Whether `p` is in the material of body `name`.
 fn in_body(s: &Session, name: &str, p: [f64; 3]) -> bool {
     let state = s.model.state();
-    let mesh = state.body(name).unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap();
-    mesh.contains(solidcore_record::Vec3::new(p[0], p[1], p[2]))
+    let mesh = state.body(name).unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(0.001)).unwrap();
+    mesh.contains(orbecore_record::Vec3::new(p[0], p[1], p[2]))
 }
 
 /// The point at `radius` from the Z axis and height `z`, `theta` radians round from +Y towards
@@ -876,7 +876,7 @@ fn emboss_offsets_give_what_moving_the_text_in_its_sketch_gives() {
             p["offset_y"] = json!(y);
         }
         run(&mut s, "solid.emboss", p);
-        let m = s.model.state().body("Plate").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure();
+        let m = s.model.state().body("Plate").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(1e-4)).unwrap().measure();
         (m.volume, m.centroid)
     };
     let (moved, written) = (lettered([5., 8.], Some([12., 9.])), lettered([17., 17.], None));
@@ -900,7 +900,7 @@ fn emboss_placement_is_saved_only_when_given_and_follows_its_parameters() {
     run(&mut s, "solid.emboss", json!({"sketch": "Logo", "depth": 2, "offset_x": "shift", "angle": "45 deg", "name": "Placed"}));
     let placed = serde_json::to_string(&s.doc.find_feature("Placed").unwrap().kind).unwrap();
     assert!(placed.contains("\"offset_x\"") && placed.contains("\"angle\"") && !placed.contains("\"offset_y\""), "{placed}");
-    let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut loaded = Session { doc: orbe_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     loaded.refresh();
     assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{:?}", loaded.model.results);
     assert_eq!(loaded.doc.find_feature("Placed").unwrap().kind, s.doc.find_feature("Placed").unwrap().kind);
@@ -960,12 +960,12 @@ fn cylinder_badge() -> Session {
 }
 
 fn exact_cylinder_volume(s: &Session) -> f64 {
-    s.model.state().body("Sleeve").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume
+    s.model.state().body("Sleeve").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume
 }
 
 #[test]
 fn cylinder_emboss_persists_selection_and_replays_radial_depth() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = cylinder_badge();
     let before = exact_cylinder_volume(&s);
     run(
@@ -977,14 +977,14 @@ fn cylinder_emboss_persists_selection_and_replays_radial_depth() {
     let state = s.model.state();
     let body = &state.body("Sleeve").unwrap().body;
     assert_eq!(body.shell_count(), 1);
-    let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap();
+    let mesh = body.mesh(&orbe_kernel::MeshTolerance::chord(0.001)).unwrap();
     assert!(mesh.contains(Vec3::new(-10.5 * 0.15_f64.sin(), 10.5 * 0.15_f64.cos(), 7.5)));
     let feature = s.doc.find_feature("Raised Badge").unwrap();
     assert!(
-        matches!(&feature.kind,solidcraft_doc::FeatureKind::Emboss{face:Some(face),..} if face.body=="Sleeve"&&face.at.dist(Vec3::new(0.,10.,7.5))<1e-10)
+        matches!(&feature.kind,orbe_doc::FeatureKind::Emboss{face:Some(face),..} if face.body=="Sleeve"&&face.at.dist(Vec3::new(0.,10.,7.5))<1e-10)
     );
     let saved = s.doc.to_json();
-    let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&saved).unwrap().into(), ..Default::default() };
+    let mut loaded = Session { doc: orbe_doc::Document::from_json(&saved).unwrap().into(), ..Default::default() };
     loaded.refresh();
     assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{:?}", loaded.model.results);
     assert!((exact_cylinder_volume(&loaded) - before - 21.0).abs() < 0.02);
@@ -1035,7 +1035,7 @@ fn cylinder_emboss_accepts_a_pick_on_either_half_of_the_wall() {
             let params = json!({"sketch":"Badge","face":pick,"depth":1,"mode":mode,"targets":["Sleeve"],"name":"Badge Wrap"});
             run(&mut s, "solid.emboss", params);
             assert_eq!(s.model.state().body("Sleeve").unwrap().body.shell_count(), 1);
-            let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+            let mut loaded = Session { doc: orbe_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
             loaded.refresh();
             assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{:?}", loaded.model.results);
             volumes.push(exact_cylinder_volume(&loaded));
@@ -1073,7 +1073,7 @@ fn cylinder_auto_inference_follows_the_offsets() {
     let before = exact_cylinder_volume(&s);
     run(&mut s, "solid.emboss", json!({"sketch":"High","depth":1,"offset_y":-20,"name":"Lowered"}));
     let feature = s.doc.find_feature("Lowered").unwrap();
-    assert!(matches!(&feature.kind, solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } if face.body == "Sleeve"), "{:?}", feature.kind);
+    assert!(matches!(&feature.kind, orbe_doc::FeatureKind::Emboss { face: Some(face), .. } if face.body == "Sleeve"), "{:?}", feature.kind);
     assert!((exact_cylinder_volume(&s) - before - 21.0).abs() < 0.02, "{}", exact_cylinder_volume(&s) - before);
     assert!(in_body(&s, "Sleeve", [0., 10.5, 7.5]));
 }
@@ -1096,7 +1096,7 @@ fn half_round_mark() -> Session {
 fn emboss_placement_on_a_partial_cylinder_wall() {
     let on_wall = |theta: f64, z: f64| round_z(20.5, theta, z);
     let fine_volume =
-        |s: &Session| s.model.state().body("Half").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
+        |s: &Session| s.model.state().body("Half").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
     let mut s = half_round_mark();
     let before = fine_volume(&s);
     run(&mut s, "solid.emboss", json!({"sketch": "Mark", "face": [0, 20, 15], "depth": 1, "offset_x": 4, "offset_y": 10}));
@@ -1133,7 +1133,7 @@ fn cylinder_small_chord_pick_is_saved_on_the_exact_surface() {
         .unwrap();
     assert!(((pick.x * pick.x + pick.y * pick.y).sqrt() - 0.1).abs() > 1e-7);
     run(&mut s, "solid.emboss", json!({"sketch":"Badge","profiles":"all","face":[pick.x,pick.y,pick.z],"depth":"0.01mm","targets":["Tiny"]}));
-    let solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } = &s.doc.features.last().unwrap().kind else {
+    let orbe_doc::FeatureKind::Emboss { face: Some(face), .. } = &s.doc.features.last().unwrap().kind else {
         panic!("missing face");
     };
     assert!(((face.at.x * face.at.x + face.at.y * face.at.y).sqrt() - 0.1).abs() < 1e-12);
@@ -1288,7 +1288,7 @@ fn concave_cylinder_emboss_and_deboss_with_sketch_profile_and_text() {
 
     // Verify replay / serialization
     let saved = s.doc.to_json();
-    let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&saved).unwrap().into(), ..Default::default() };
+    let mut loaded = Session { doc: orbe_doc::Document::from_json(&saved).unwrap().into(), ..Default::default() };
     loaded.refresh();
     assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{:?}", loaded.model.results);
     assert!((volume(&mut loaded) - embossed_vol).abs() < 0.05);
@@ -1472,7 +1472,7 @@ fn cylinder_cross_component_emboss_keeps_source_owner_and_placements() {
         let a = run(&mut s, "component.create", json!({"name":"Source","grounded":false}))["component"].as_u64().unwrap();
         run(&mut s, "solid.cylinder", json!({"radius":10,"height":20,"body_name":"Sleeve"}));
         let source_feature = s.model.state().bodies.first().unwrap().feature;
-        let source_names = solidcraft_doc::naming::face_names(s.model.state().body("Sleeve").unwrap());
+        let source_names = orbe_doc::naming::face_names(s.model.state().body("Sleeve").unwrap());
         let before = exact_cylinder_volume(&s);
         run(&mut s, "occurrence.move", json!({"occurrence":"Source:1","axis":[0,0,1],"angle":"90 deg","translate":[50,0,0]}));
         let second = run(&mut s, "occurrence.copy", json!({"component":a,"translate":[80,0,0]}))["occurrence"].as_u64().unwrap();
@@ -1492,7 +1492,7 @@ fn cylinder_cross_component_emboss_keeps_source_owner_and_placements() {
             .bodies
             .iter()
             .find(|b| {
-                b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap().contains(solidcore_record::Vec3::new(
+                b.body.mesh(&orbe_kernel::MeshTolerance::chord(0.001)).unwrap().contains(orbecore_record::Vec3::new(
                     40.5 + pick_offset,
                     0.,
                     7.5,
@@ -1506,7 +1506,7 @@ fn cylinder_cross_component_emboss_keeps_source_owner_and_placements() {
             "solid.emboss",
             json!({"sketch":"Badge","profiles":"all","face":[40.+pick_offset,0,7.5],"depth":"badge_depth","targets":[target.clone()]}),
         );
-        let solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } = &s.doc.features.last().unwrap().kind else {
+        let orbe_doc::FeatureKind::Emboss { face: Some(face), .. } = &s.doc.features.last().unwrap().kind else {
             panic!("missing selection");
         };
         assert_eq!(face.path, if pick_offset == 0. { s.doc.first_path(a) } else { vec![second] });
@@ -1524,12 +1524,12 @@ fn cylinder_cross_component_emboss_keeps_source_owner_and_placements() {
             assert!(
                 world.bodies.iter().any(|b| b
                     .body
-                    .mesh(&solidcraft_kernel::MeshTolerance::chord(0.001))
+                    .mesh(&orbe_kernel::MeshTolerance::chord(0.001))
                     .unwrap()
-                    .contains(solidcore_record::Vec3::new(x, 0., 7.5)))
+                    .contains(orbecore_record::Vec3::new(x, 0., 7.5)))
             );
         }
-        let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+        let mut loaded = Session { doc: orbe_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
         loaded.refresh();
         assert!(loaded.model.results.iter().all(|r| r.error.is_none()), "{:?}", loaded.model.results);
         run(&mut loaded, "parameters.change", json!({"name":"badge_depth","expression":"2mm"}));
@@ -1553,7 +1553,7 @@ fn cylinder_cross_component_emboss_keeps_source_owner_and_placements() {
         assert!((exact_cylinder_volume(&loaded) - before - 69.).abs() < 0.02);
         let mut broken = loaded.doc.as_ref().clone();
         let id = broken.features.last().unwrap().id;
-        let solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } = &mut broken.feature_mut(id).unwrap().kind else {
+        let orbe_doc::FeatureKind::Emboss { face: Some(face), .. } = &mut broken.feature_mut(id).unwrap().kind else {
             panic!("missing selection");
         };
         face.path = vec![u64::MAX];
@@ -1582,12 +1582,12 @@ fn check_active_second_source(auto: bool) {
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.emboss", json!({"sketch":"Badge","profiles":"all","face":[80,10,7.5],"depth":1}));
     assert!((exact_cylinder_volume(&s) - before - 21.).abs() < 0.02);
-    let solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } = &s.doc.features.last().unwrap().kind else {
+    let orbe_doc::FeatureKind::Emboss { face: Some(face), .. } = &s.doc.features.last().unwrap().kind else {
         panic!("missing selection");
     };
     assert_eq!(face.path, vec![second]);
     assert_eq!(face.author_path, vec![second]);
-    let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut loaded = Session { doc: orbe_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     loaded.refresh();
     assert!(loaded.model.results.iter().all(|r| r.error.is_none()), "{:?}", loaded.model.results);
     assert!((exact_cylinder_volume(&loaded) - before - 21.).abs() < 0.02);
@@ -1681,9 +1681,9 @@ fn check_body_offset(auto: bool) {
             .body("Sleeve")
             .unwrap()
             .body
-            .mesh(&solidcraft_kernel::MeshTolerance::chord(0.001))
+            .mesh(&orbe_kernel::MeshTolerance::chord(0.001))
             .unwrap()
-            .contains(solidcore_record::Vec3::new(0., 10.5, 7.5))
+            .contains(orbecore_record::Vec3::new(0., 10.5, 7.5))
     );
 }
 
@@ -1756,7 +1756,7 @@ fn align_can_keep_the_offset_to_chosen_axes() {
     let made = run(&mut s, "solid.align", json!({"bodies": ["A"], "from": [0, 0, 0], "to": [1, 2, 3], "axes": [true, true, true]}));
     let id = made["feature"].as_u64().expect("the feature id");
     let f = s.doc.feature(id).expect("the saved feature");
-    assert!(matches!(&f.kind, solidcraft_doc::FeatureKind::Align { axes: None, .. }));
+    assert!(matches!(&f.kind, orbe_doc::FeatureKind::Align { axes: None, .. }));
 }
 
 /// The z range and the x minimum of body `name`.
@@ -1851,7 +1851,7 @@ fn align_by_frames_follows_its_target() {
     // The circle moves: B follows it, and still does in the saved design.
     run(&mut s, "parameters.change", json!({"name": "X", "expression": "30 mm"}));
     assert_bounds(&mut s, "B", [25., -5., 0.], [35., 15., 10.]);
-    let mut r = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut r = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_bounds(&mut r, "B", [25., -5., 0.], [35., 15., 10.]);
     // A quarter turn about the circle's z through its centre.
     let mut s = target();
@@ -1899,7 +1899,7 @@ fn align_by_frames_follows_its_target() {
     run(&mut s, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [80, 0, 0], "body_name": "P"}));
     run(&mut s, "component.activate", json!({"component": "root"}));
     assert!(s.execute("solid.align", &json!({"bodies": ["B", "P"], "from_frame": bottom, "to_frame": ring})).is_err());
-    assert!(!s.doc.features.iter().any(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Align { .. })), "nothing refused was added");
+    assert!(!s.doc.features.iter().any(|f| matches!(f.kind, orbe_doc::FeatureKind::Align { .. })), "nothing refused was added");
     // A design file whose frame no longer resolves (here a degenerate one) fails the feature
     // with a message; it never panics.
     let mut s = target();
@@ -1919,7 +1919,7 @@ fn align_by_frames_follows_its_target() {
         }
     }
     spoil(&mut v);
-    let mut r = Session::new(solidcraft_doc::Document::from_json(&v.to_string()).unwrap());
+    let mut r = Session::new(orbe_doc::Document::from_json(&v.to_string()).unwrap());
     measure(&mut r);
     assert!(r.model.results.iter().any(|x| x.error.as_deref().is_some_and(|e| e.contains("degenerate"))), "the Align reports its frame");
 }
@@ -2010,14 +2010,14 @@ fn loft_cut_through_a_shelled_basin_in_either_order() {
 
 #[test]
 fn cylinder_auto_inference_saves_a_profile_anchor_and_replays_both_depth_signs() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     for mode in ["emboss", "deboss"] {
         let mut s = cylinder_badge();
         let before = exact_cylinder_volume(&s);
         let initial = s.doc.to_json();
         run(&mut s, "solid.emboss", json!({"sketch":"Badge","profiles":"all","depth":"badge_depth","mode":mode,"name":"Auto Badge"}));
         let feature = s.doc.find_feature("Auto Badge").unwrap().clone();
-        let solidcraft_doc::FeatureKind::Emboss { face: Some(face), targets, .. } = &feature.kind else {
+        let orbe_doc::FeatureKind::Emboss { face: Some(face), targets, .. } = &feature.kind else {
             panic!("missing inferred association");
         };
         assert_eq!(targets, &["Sleeve"]);
@@ -2031,7 +2031,7 @@ fn cylinder_auto_inference_saves_a_profile_anchor_and_replays_both_depth_signs()
         let body = &state.body("Sleeve").unwrap().body;
         assert_eq!(body.shell_count(), 1);
         assert_eq!(
-            body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap().contains(Vec3::new(
+            body.mesh(&orbe_kernel::MeshTolerance::chord(0.001)).unwrap().contains(Vec3::new(
                 0.,
                 if mode == "emboss" { 10.5 } else { 9.5 },
                 7.5
@@ -2042,7 +2042,7 @@ fn cylinder_auto_inference_saves_a_profile_anchor_and_replays_both_depth_signs()
         assert_eq!(s.doc.to_json(), initial);
         run(&mut s, "edit.redo", json!({}));
         assert_eq!(s.doc.find_feature("Auto Badge").unwrap().kind, feature.kind);
-        let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+        let mut loaded = Session { doc: orbe_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
         loaded.refresh();
         assert!(loaded.model.results.iter().all(|r| r.error.is_none()), "{:?}", loaded.model.results);
         run(
@@ -2070,11 +2070,11 @@ fn cylinder_auto_inference_ignores_remote_finite_tangent_walls_in_each_body_orde
         run(&mut s, "sketch.rectangle.two_point", json!({"p0":[-2,5],"p1":[2,10]}));
         run(&mut s, "sketch.finish", json!({}));
         let before = exact_cylinder_volume(&s);
-        let remote = s.model.state().body("Remote").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
+        let remote = s.model.state().body("Remote").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
         run(&mut s, "solid.emboss", json!({"sketch":"Badge","depth":1}));
         assert!((exact_cylinder_volume(&s) - before - 21.).abs() < 0.02);
         assert_eq!(
-            s.model.state().body("Remote").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume,
+            s.model.state().body("Remote").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume,
             remote
         );
     }
@@ -2082,7 +2082,7 @@ fn cylinder_auto_inference_ignores_remote_finite_tangent_walls_in_each_body_orde
 
 #[test]
 fn cylinder_auto_inference_retains_selected_holes_and_nested_islands() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     for mode in ["emboss", "deboss"] {
         let mut s = cylinder_badge();
         run(&mut s, "sketch.edit", json!({"sketch":"Badge"}));
@@ -2097,7 +2097,7 @@ fn cylinder_auto_inference_retains_selected_holes_and_nested_islands() {
         let st = s.model.state();
         let body = &st.body("Sleeve").unwrap().body;
         assert_eq!(body.shell_count(), 1);
-        let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap();
+        let mesh = body.mesh(&orbe_kernel::MeshTolerance::chord(0.001)).unwrap();
         for (s, raised) in [(0., true), (0.75, false), (1.5, true)] {
             let theta = s / 10.0_f64;
             let radius = if mode == "emboss" { 10.5 } else { 9.5 };
@@ -2115,7 +2115,7 @@ fn cylinder_auto_inference_refuses_ambiguity_and_seam_crossing_atomically_and_wr
     assert!(error.contains("multiple tangent cylinders"), "{error}");
     assert_eq!(s.doc.to_json(), before);
     run(&mut s, "solid.emboss", json!({"sketch":"Badge","depth":1,"targets":["Sleeve"]}));
-    assert!(matches!(&s.doc.features.last().unwrap().kind,solidcraft_doc::FeatureKind::Emboss{face:Some(face),..} if face.body=="Sleeve"));
+    assert!(matches!(&s.doc.features.last().unwrap().kind,orbe_doc::FeatureKind::Emboss{face:Some(face),..} if face.body=="Sleeve"));
     for circle in [false, true] {
         let mut s = cylinder_badge();
         run(&mut s, "sketch.create", json!({"plane":{"origin":[0,10,0],"x_dir":[-1,0,0],"y_dir":[0,0,1]},"name":"Unsupported"}));
@@ -2174,8 +2174,8 @@ fn loft_joined_onto_a_box_exports_one_connected_mesh() {
     let v = volume(&mut s);
     assert!(rel(v, 24000.0 + loft) < 1e-5, "{v} vs {}", 24000.0 + loft);
     // The exported mesh, its vertices merged, is one connected piece.
-    let mesh = s.model.state().body("Box").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
-    let (positions, triangles) = solidcraft_io::weld(&mesh.positions, &mesh.triangles, 1e-4);
+    let mesh = s.model.state().body("Box").unwrap().body.mesh(&orbe_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let (positions, triangles) = orbe_io::weld(&mesh.positions, &mesh.triangles, 1e-4);
     let mut piece: Vec<usize> = (0..positions.len()).collect();
     let root = |piece: &mut Vec<usize>, mut i: usize| {
         while piece[i] != i {
@@ -2212,7 +2212,7 @@ fn assert_loft_leaves_upper_block(s: &Session) {
     assert_eq!(st.bodies.len(), 2, "a hidden body must not be consumed by Join (#1988)");
     for (name, expected) in [("Lower", 1148.0), ("Upper", 500.0)] {
         let body = &st.body(name).unwrap().body;
-        let got = solidcraft_kernel::measure(body).unwrap().volume;
+        let got = orbe_kernel::measure(body).unwrap().volume;
         assert!((got - expected).abs() < 1e-6, "{name}: {got} vs {expected}");
         assert!(body.validity().is_empty());
     }
@@ -2230,7 +2230,7 @@ fn loft_join_keeps_hidden_bodies_and_persists_its_targets() {
     assert_loft_leaves_upper_block(&s);
     // Visibility is only consulted when the feature is made, never when it is rebuilt.
     run(&mut s, "browser.visibility", json!({"items": ["Upper"], "visible": true}));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.model.results.iter().all(|r| r.error.is_none()));
     assert_loft_leaves_upper_block(&reopened);
 }
@@ -2309,9 +2309,9 @@ fn sketch_on_a_hidden_face(hide: &str, draw: impl FnOnce(&mut Session, &dyn Fn(f
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Stock"}));
     run(&mut s, "component.activate", json!({"component": "root"}));
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [10, 0, 0], "operation": "new", "body_name": "Block"}));
-    sketch_on_face(&mut s, solidcore_record::Vec3::new(5.0, 5.0, 10.0), |s, _, plane| {
+    sketch_on_face(&mut s, orbecore_record::Vec3::new(5.0, 5.0, 10.0), |s, _, plane| {
         let at = |x: f64, y: f64| {
-            let p = plane.to_local(solidcore_record::Vec3::new(x, y, 10.0));
+            let p = plane.to_local(orbecore_record::Vec3::new(x, y, 10.0));
             [p.x, p.y]
         };
         draw(s, &at);
@@ -2427,7 +2427,7 @@ fn sweep_join_refuses_a_sketch_face_body_whose_placement_is_hidden() {
     let mut s = sketch_on_a_hidden_face("placement", |s, at| {
         run(s, "sketch.circle.center", json!({"center": at(5.0, 5.0), "radius": 2}));
     });
-    let sketch = s.doc.features.iter().rev().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })).unwrap().id;
+    let sketch = s.doc.features.iter().rev().find(|f| matches!(f.kind, orbe_doc::FeatureKind::Sketch { .. })).unwrap().id;
     let path = run(&mut s, "sketch.create", json!({"plane": "XY"}))["sketch"].as_u64().unwrap();
     run(&mut s, "sketch.options", json!({"sketch_3d": true}));
     let wire = run(&mut s, "sketch.line3d", json!({"points": [[5, 5, 10], [5, 5, 15]]}))["curves"][0].as_str().unwrap().to_string();
@@ -2477,7 +2477,7 @@ fn blind_bore_into_a_joined_boss_meshes() {
 #[test]
 fn cutting_a_text_removes_each_letter_whether_its_letters_stand_apart_or_touch() {
     // Letters apart (cut at once by all of them), and two touching blocks (cut one after the other).
-    for (text, touching) in [("SOLIDCRAFT", false), ("", true)] {
+    for (text, touching) in [("ORBE", false), ("", true)] {
         let mut s = Session::default();
         run(&mut s, "sketch.create", json!({"plane":"XY"}));
         run(&mut s, "sketch.rectangle.two_point", json!({"p0":[0,0],"p1":[200,40]}));
@@ -2499,7 +2499,7 @@ fn cutting_a_text_removes_each_letter_whether_its_letters_stand_apart_or_touch()
             ids.sort();
             ids
         };
-        let counter = |p: &solidcraft_sketch::Profile| ss.profiles.iter().any(|q| q.hole_curves.iter().any(|h| sorted(h) == sorted(&p.outer_curves)));
+        let counter = |p: &orbe_sketch::Profile| ss.profiles.iter().any(|q| q.hole_curves.iter().any(|h| sorted(h) == sorted(&p.outer_curves)));
         let area: f64 = ss.profiles.iter().filter(|p| !counter(p)).map(|p| p.area).sum();
         run(&mut s, "sketch.finish", json!({}));
         run(&mut s, "solid.extrude", json!({"distance":2,"operation":"cut"}));
@@ -2513,7 +2513,7 @@ fn cutting_a_text_removes_each_letter_whether_its_letters_stand_apart_or_touch()
 /// corners rounded and reflex ones trimmed where the offsets cross, a region's area is
 /// A + P e + C e² while the offset meets nothing, C being half each loop's turning (π for an
 /// outer loop, −π for a hole) less tan(t/2) − t/2 at each reflex corner of turn t.
-fn steiner(regions: &[&solidcore_record::Region2]) -> (f64, f64, f64) {
+fn steiner(regions: &[&orbecore_record::Region2]) -> (f64, f64, f64) {
     let (mut a, mut p, mut c) = (0.0, 0.0, 0.0);
     for r in regions {
         a += r.area();
@@ -2536,7 +2536,7 @@ fn steiner(regions: &[&solidcore_record::Region2]) -> (f64, f64, f64) {
 }
 
 /// The text's letters (its profiles less their counters, a counter being a profile too).
-fn letters(s: &Session) -> Vec<solidcore_record::Region2> {
+fn letters(s: &Session) -> Vec<orbecore_record::Region2> {
     let state = s.world_state().unwrap();
     let ss = state.sketch(s.active_sketch.unwrap()).unwrap();
     let sorted = |ids: &[String]| {
@@ -2544,7 +2544,7 @@ fn letters(s: &Session) -> Vec<solidcore_record::Region2> {
         ids.sort();
         ids
     };
-    let counter = |p: &solidcraft_sketch::Profile| ss.profiles.iter().any(|q| q.hole_curves.iter().any(|h| sorted(h) == sorted(&p.outer_curves)));
+    let counter = |p: &orbe_sketch::Profile| ss.profiles.iter().any(|q| q.hole_curves.iter().any(|h| sorted(h) == sorted(&p.outer_curves)));
     ss.profiles.iter().filter(|p| !counter(p)).map(|p| p.region.clone()).collect()
 }
 
@@ -2603,13 +2603,13 @@ fn a_tapered_text_joins_a_block_on_its_face_or_hanging_over_its_edge() {
                 // Half-way up each letter is its outline grown by h/2 tan a: every point of the
                 // straight letter's outline lies inside.
                 let state = t.model.state();
-                let mesh = state.bodies[0].body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap();
+                let mesh = state.bodies[0].body.mesh(&orbe_kernel::MeshTolerance::chord(1e-3)).unwrap();
                 for r in &regions {
                     for seg in std::iter::once(&r.outer).chain(&r.holes).flat_map(|l| &l.segs) {
                         for i in 0..8 {
                             let q = seg.point_at(f64::from(i) / 8.0);
                             assert!(
-                                mesh.contains(solidcore_record::Vec3::new(q.x, q.y, h / 2.0)),
+                                mesh.contains(orbecore_record::Vec3::new(q.x, q.y, h / 2.0)),
                                 "{what}: ({}, {}) outside the letter half-way up",
                                 q.x,
                                 q.y
@@ -2711,7 +2711,7 @@ fn a_tapered_foot_under_a_part_joins_as_drawn() {
 /// with the offset and no taper. Two-sided and symmetric tapers are still refused, by name.
 #[test]
 fn a_drafted_extrude_starts_at_an_offset() {
-    use solidcraft_kernel::{FaceSurface, face_surface, measure as measure_body};
+    use orbe_kernel::{FaceSurface, face_surface, measure as measure_body};
     // A 30 x 20 profile, 12 mm long, drafted 6 deg, started 4 mm along the normal.
     let (w, d, h, off) = (30.0, 20.0, 12.0, 4.0);
     let part = |p: Value| -> Session {
@@ -2811,11 +2811,11 @@ fn a_drafted_extrude_starts_at_an_offset() {
 /// lies wholly in material, so the cut removes exactly the frustum over its profile.
 #[test]
 fn a_drafted_offset_cut_into_a_body_with_history() {
-    use solidcraft_kernel::{FaceSurface, face_surface, measure as measure_body};
+    use orbe_kernel::{FaceSurface, face_surface, measure as measure_body};
     let (w, d, h, off) = (30.0, 20.0, 12.0, 18.0);
     let (ang, t) = (6f64.to_radians(), 6f64.to_radians().tan());
     let frustum = w * d * h + (w + d) * t * h * h + 4.0 / 3.0 * t * t * h * h * h;
-    let unnamed = |b: &solidcraft_kernel::Body| (0..b.face_count()).filter(|i| face_surface(b, *i).is_none()).count();
+    let unnamed = |b: &orbe_kernel::Body| (0..b.face_count()).filter(|i| face_surface(b, *i).is_none()).count();
 
     let mut s = Session::default();
     // A 60 x 40 x 30 block, a round boss joined through its far side and out of its top, and a
@@ -2889,7 +2889,7 @@ fn planned(s: &Session) -> f64 {
         .state()
         .bodies
         .iter()
-        .map(|b| b.body.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(2e-4)).unwrap().evaluate_mesh().measure().volume)
+        .map(|b| b.body.mesh_plan(&orbe_kernel::MeshTolerance::chord(2e-4)).unwrap().evaluate_mesh().measure().volume)
         .sum()
 }
 
@@ -3058,7 +3058,7 @@ fn a_line_of_text_cuts_into_a_block_at_any_depth() {
             ids.sort();
             ids
         };
-        let counter = |p: &solidcraft_sketch::Profile| ss.profiles.iter().any(|q| q.hole_curves.iter().any(|h| sorted(h) == sorted(&p.outer_curves)));
+        let counter = |p: &orbe_sketch::Profile| ss.profiles.iter().any(|q| q.hole_curves.iter().any(|h| sorted(h) == sorted(&p.outer_curves)));
         area = ss.profiles.iter().filter(|p| !counter(p)).map(|p| p.area).sum();
         run(&mut s, "sketch.finish", json!({}));
         run(&mut s, "solid.extrude", json!({"distance":-depth,"operation":"cut"}));
@@ -3081,7 +3081,7 @@ fn a_line_of_text_cuts_into_a_block_at_any_depth() {
 #[test]
 fn a_fillet_saved_on_a_piece_of_a_tapered_side_that_is_whole_now_asks_for_its_edge_again() {
     let text = include_str!("../../../../tests/taper/before-1014/two_tapered_bosses_filleted.json");
-    let mut s = Session::new(solidcraft_doc::Document::from_json(text).unwrap());
+    let mut s = Session::new(orbe_doc::Document::from_json(text).unwrap());
     let volume = run(&mut s, "inspect.measure", json!({}))["total"]["volume_mm3"].as_f64().unwrap();
     for name in ["Extrude2", "Fillet1"] {
         let id = s.doc.find_feature(name).unwrap().id;
@@ -3090,7 +3090,7 @@ fn a_fillet_saved_on_a_piece_of_a_tapered_side_that_is_whole_now_asks_for_its_ed
     }
     let fillet = s.doc.find_feature("Fillet2").unwrap().id;
     let error = s.model.result(fillet).unwrap().error.clone().unwrap();
-    assert_eq!(solidcraft_doc::reselect_parts(&error), Some(("Fillet2", "F4:side:c1#1|F4:top#[F4:side:c1]")), "{error}");
+    assert_eq!(orbe_doc::reselect_parts(&error), Some(("Fillet2", "F4:side:c1#1|F4:top#[F4:side:c1]")), "{error}");
     // In closed form: the 80 × 40 × 20 block, the 20 × 20 boss 10 high tapered 5° in (a frustum,
     // top 20 − 20 tan 5° square: 3660.251034), the Ø16 boss tapered alike (a cone frustum, top
     // radius 8 − 10 tan 5°: 1798.751833); less the R1 round along a sloping corner (the corner's
@@ -3366,8 +3366,8 @@ fn coil_from_a_sketch_cuts_a_thread_groove() {
 
 /// The flat faces of a d 20, pitch 7 coil of 3.25 turns about Z: each face's normal and the
 /// helix's unit tangent at the end it caps (#20737).
-fn coil_ends(end_cut: Option<&str>, clockwise: bool) -> (Session, Vec<(solidcore_record::Vec3, solidcore_record::Vec3)>) {
-    use solidcore_record::Vec3;
+fn coil_ends(end_cut: Option<&str>, clockwise: bool) -> (Session, Vec<(orbecore_record::Vec3, orbecore_record::Vec3)>) {
+    use orbecore_record::Vec3;
     use std::f64::consts::TAU;
     let mut s = Session::default();
     let mut p = json!({"diameter": 20, "revolutions": 3.25, "pitch": 7, "section_size": 2, "clockwise": clockwise});
@@ -3408,7 +3408,7 @@ fn a_coil_cut_square_ends_its_wire_square_to_the_helix() {
 
 #[test]
 fn a_coil_keeps_its_ends_through_the_axis_by_default() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     for end_cut in [None, Some("axial")] {
         let (s, ends) = coil_ends(end_cut, false);
         let faces = s.model.state().bodies[0].body.faces(1e-4).unwrap();
@@ -3578,7 +3578,7 @@ fn a_coil_edge_pick_is_named_where_the_moved_edge_is() {
 
 #[test]
 fn a_coil_follows_its_named_axis_after_redefinition_and_save() {
-    use solidcraft_doc::FeatureKind;
+    use orbe_doc::FeatureKind;
     let mut s = Session::default();
     let axis = |x| json!({"a":{"point":[x,0,0]},"b":{"point":[x,0,10]},"name":"Spin"});
     run(&mut s, "construct.axis.two_points", axis(30));
@@ -3592,10 +3592,10 @@ fn a_coil_follows_its_named_axis_after_redefinition_and_save() {
     }
     run(&mut s, "timeline.rename", json!({"feature":"Spin","name":"RenamedSpin"}));
     let value = serde_json::to_value(&s.doc).unwrap();
-    let loaded: solidcraft_doc::Document = serde_json::from_value(value).unwrap();
+    let loaded: orbe_doc::Document = serde_json::from_value(value).unwrap();
     match &loaded.find_feature("Spring").unwrap().kind {
         FeatureKind::Coil { axis_ref, reversed, .. } => {
-            assert!(matches!(axis_ref, Some(solidcraft_doc::AxisRef::Construction { name }) if name.as_ref() == "RenamedSpin"));
+            assert!(matches!(axis_ref, Some(orbe_doc::AxisRef::Construction { name }) if name.as_ref() == "RenamedSpin"));
             assert!(*reversed);
         }
         other => panic!("expected coil: {other:?}"),
@@ -3671,7 +3671,7 @@ fn a_loaded_coil_cannot_be_both_primitive_and_from_a_sketch() {
     let mut v: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     let coil = v["features"].as_array_mut().unwrap().iter_mut().find(|f| f["type"] == "coil").unwrap();
     coil["diameter"] = json!("40");
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&v.to_string()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&v.to_string()).unwrap());
     let err = reopened.model.results.iter().find_map(|r| r.error.clone()).unwrap_or_default();
     assert!(err.contains("cannot also set"), "{err}");
 }
@@ -3687,7 +3687,7 @@ fn a_loaded_sketch_coil_cannot_also_set_the_primitive_section() {
         let mut v: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
         let coil = v["features"].as_array_mut().unwrap().iter_mut().find(|f| f["type"] == "coil").unwrap();
         coil[field] = value;
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&v.to_string()).unwrap());
+        let reopened = Session::new(orbe_doc::Document::from_json(&v.to_string()).unwrap());
         let err = reopened.model.results.iter().find_map(|r| r.error.clone()).unwrap_or_default();
         assert!(err.contains("cannot also set"), "{field}: {err}");
     }
@@ -3729,7 +3729,7 @@ fn a_sketch_coil_never_panics_on_hostile_parameters() {
     }
 }
 
-fn placed_bounds(s: &Session, name: &str) -> solidcraft_geom::Aabb3 {
+fn placed_bounds(s: &Session, name: &str) -> orbe_geom::Aabb3 {
     s.world_state().unwrap().body(name).unwrap_or_else(|| panic!("no {name}")).mesh().bounds()
 }
 
@@ -3760,7 +3760,7 @@ fn twice_placed_blade(s: &mut Session) -> (String, String) {
     (names[0].clone(), names[1].clone())
 }
 
-fn shifted(a: solidcraft_geom::Aabb3, b: solidcraft_geom::Aabb3, by: [f64; 3]) -> bool {
+fn shifted(a: orbe_geom::Aabb3, b: orbe_geom::Aabb3, by: [f64; 3]) -> bool {
     [
         (a.min.x, b.min.x, by[0]),
         (a.max.x, b.max.x, by[0]),
@@ -3802,7 +3802,7 @@ fn placements_of_one_part_moved_together_each_go_the_way_asked() {
 /// imported component: the move goes to the placement of the whole import, once.
 #[test]
 fn an_imported_assembly_with_a_repeated_part_moves_as_one() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-4768-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-4768-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("rep.step").to_string_lossy().to_string();
     let mut src = Session::default();
@@ -3829,9 +3829,9 @@ fn an_imported_assembly_with_a_repeated_part_moves_as_one() {
 /// component.
 #[test]
 fn an_import_saved_by_an_older_step_reader_opens_with_its_bodies_in_place() {
-    use solidcraft_doc::FeatureKind;
-    use solidcraft_doc::kernel::StepNode;
-    let dir = std::env::temp_dir().join(format!("solidcraft-13382-{}", std::process::id()));
+    use orbe_doc::FeatureKind;
+    use orbe_doc::kernel::StepNode;
+    let dir = std::env::temp_dir().join(format!("orbe-13382-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("parts.step").to_string_lossy().to_string();
     let mut src = Session::default();
@@ -3891,9 +3891,9 @@ fn an_import_saved_by_an_older_step_reader_opens_with_its_bodies_in_place() {
 /// matched by the solids' order in the file.
 #[test]
 fn a_solid_left_out_on_opening_keeps_its_name_and_gives_it_to_no_other_body() {
-    use solidcraft_doc::FeatureKind;
-    use solidcraft_doc::kernel::StepNode;
-    let dir = std::env::temp_dir().join(format!("solidcraft-16857-{}", std::process::id()));
+    use orbe_doc::FeatureKind;
+    use orbe_doc::kernel::StepNode;
+    let dir = std::env::temp_dir().join(format!("orbe-16857-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("abc.step").to_string_lossy().to_string();
     let mut src = Session::default();
@@ -3980,7 +3980,7 @@ fn placed_plate(s: &mut Session, name: &str, x0: f64, angle: f64) {
     }
 }
 
-fn world_bounds(s: &Session, name: &str) -> solidcraft_geom::Aabb3 {
+fn world_bounds(s: &Session, name: &str) -> orbe_geom::Aabb3 {
     s.world_state().unwrap().body(name).unwrap_or_else(|| panic!("no {name}")).mesh().bounds()
 }
 
@@ -4079,7 +4079,7 @@ fn an_emboss_that_works_has_no_warning() {
 /// radius 3, through STL and Convert Mesh, joined 5 up from its top face.
 #[test]
 fn a_converted_meshs_face_extrudes_on_a_fixed_plane_when_asked() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-6612-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-6612-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let stl = dir.join("Block.stl");
@@ -4102,7 +4102,7 @@ fn a_converted_meshs_face_extrudes_on_a_fixed_plane_when_asked() {
         s.doc
             .features
             .iter()
-            .any(|feature| matches!(&feature.kind, solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Custom { .. }, .. }))
+            .any(|feature| matches!(&feature.kind, orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Custom { .. }, .. }))
     );
     let area = 400.0 - std::f64::consts::PI * 9.0;
     let grown = body_volume(&s, name) - before;
@@ -4116,7 +4116,7 @@ fn a_converted_meshs_face_extrudes_on_a_fixed_plane_when_asked() {
 /// does, and stores it as the target.
 #[test]
 fn a_converted_meshs_face_revolved_on_a_fixed_plane_joins_that_body() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-6612-revolve-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-6612-revolve-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let stl = dir.join("Block.stl");
@@ -4135,7 +4135,7 @@ fn a_converted_meshs_face_revolved_on_a_fixed_plane_joins_that_body() {
         "solid.revolve",
         json!({"face": [10, 10, 10], "fixed": true, "axis": {"origin": [0, 0, 10], "dir": [1, 0, 0]}, "angle": "90 deg", "operation": "join"}),
     );
-    let Some(solidcraft_doc::Feature { kind: solidcraft_doc::FeatureKind::Revolve { targets, .. }, .. }) = s.doc.features.last() else {
+    let Some(orbe_doc::Feature { kind: orbe_doc::FeatureKind::Revolve { targets, .. }, .. }) = s.doc.features.last() else {
         panic!("a revolve")
     };
     let targets: Vec<&str> = targets.iter().map(|t| t.0.as_str()).collect();
@@ -4283,7 +4283,7 @@ fn a_sketch_coil_cut_follows_its_profile_and_target() {
 /// in world coordinates and land the plate in the same place.
 #[test]
 fn move_origin_and_matrix_use_world_coordinates_for_placed_bodies() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     for transform in [
         json!({"origin": ["110 mm", "15 mm", 0], "angle": "90 deg", "translate": ["0 mm", "0 mm", "7 mm"]}),
         json!({"matrix": [0,-1,0,125, 1,0,0,-95, 0,0,1,7]}),
@@ -4303,7 +4303,7 @@ fn move_origin_and_matrix_use_world_coordinates_for_placed_bodies() {
 /// origin, in one undo step.
 #[test]
 fn a_matrix_turn_maps_each_translated_component_about_the_world_origin() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     for (name, x) in [("A", 100), ("B", 200)] {
         let component = run(&mut s, "component.create", json!({"name": name, "grounded": false}));
@@ -4325,7 +4325,7 @@ fn a_matrix_turn_maps_each_translated_component_about_the_world_origin() {
 /// origin instead. The component here is only shifted 100 mm along X.
 #[test]
 fn a_turn_with_no_pivot_keeps_the_components_origin_in_a_placed_component() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let about_component = (Vec3::new(90.0, 0.0, 0.0), Vec3::new(100.0, 10.0, 10.0));
     let about_world = (Vec3::new(-10.0, 100.0, 0.0), Vec3::new(0.0, 110.0, 10.0));
     for (extra, (min, max)) in [
@@ -4352,7 +4352,7 @@ fn a_turn_with_no_pivot_keeps_the_components_origin_in_a_placed_component() {
 /// component's own Z: the plate stood up by +90° about X has its Z along world −Y.
 #[test]
 fn a_turn_with_no_axis_keeps_the_components_z_in_a_turned_component() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     placed_plate(&mut s, "Plate", 0.0, 90.0);
     run(&mut s, "solid.move", json!({"bodies": ["Plate"], "angle": "90 deg"}));
@@ -4365,7 +4365,7 @@ fn a_turn_with_no_axis_keeps_the_components_z_in_a_turned_component() {
 /// An origin or a matrix moves each repeated placement of one part alike, in one undo step.
 #[test]
 fn move_origin_and_matrix_apply_to_each_repeated_placement() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     for transform in [json!({"origin": ["50 mm", 0, 0], "angle": "90 deg"}), json!({"matrix": [0,-1,0,50, 1,0,0,-50, 0,0,1,0]})] {
         let mut s = Session::default();
         let (a, b) = twice_placed_blade(&mut s);
@@ -4401,9 +4401,9 @@ fn slotted_ball() -> Session {
 }
 
 /// The record edge passing nearest `p`, sampled along its exact curve.
-fn record_edge_near(body: &solidcraft_kernel::Body, p: solidcore_record::Vec3) -> usize {
-    let off = |e: &solidcore_record::brep::Edge| {
-        let c = solidcraft_geom::brep::eval::CurveEval::new(e.parameters()).unwrap();
+fn record_edge_near(body: &orbe_kernel::Body, p: orbecore_record::Vec3) -> usize {
+    let off = |e: &orbecore_record::brep::Edge| {
+        let c = orbe_geom::brep::eval::CurveEval::new(e.parameters()).unwrap();
         let [t0, t1] = e.interval;
         (0..=256).filter_map(|k| c.point(t0 + (t1 - t0) * k as f64 / 256.0)).map(|q| q.dist(p)).fold(f64::INFINITY, f64::min)
     };
@@ -4417,7 +4417,7 @@ fn record_edge_near(body: &solidcraft_kernel::Body, p: solidcore_record::Vec3) -
 /// alone; rounding either arc from one pick removes the same material.
 #[test]
 fn a_slot_arc_split_by_a_balls_seam_selects_and_rounds_like_its_mirror() {
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let half_pick = Vec3::new(5.0, -7.16004021723299, 21.435908825062725);
     let mirror_pick = Vec3::new(-5.0, 0.0, 23.956439237387144);
     let s = slotted_ball();
@@ -4501,7 +4501,7 @@ fn a_dome_on_a_box_top_adds_two_thirds_of_its_base_times_its_height_and_survives
     let want = 1000.0 + 2.0 / 3.0 * 100.0 * 5.0;
     assert!((body_volume(&s, "Stock") - want).abs() < 1e-3, "{}", body_volume(&s, "Stock"));
     assert!(s.model.results.iter().all(|f| f.error.is_none()), "{:?}", s.model.results);
-    let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut loaded = Session { doc: orbe_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     loaded.refresh();
     assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{:?}", loaded.model.results);
     assert!((body_volume(&loaded, "Stock") - want).abs() < 1e-3, "{}", body_volume(&loaded, "Stock"));
@@ -4550,7 +4550,7 @@ fn every_dome_refusal_is_a_command_error_and_changes_nothing() {
 /// A 3° draft on a pocket wall whose vertical corners carry 4 mm rounds drafts the wall with the
 /// rounds following, or refuses and says what to do; never a bare kernel status. With sharp
 /// corners it builds; with the rounds it is "SMLib failed (status 1001)" today
-/// ([T-97](https://tickets.solidcraft.io/t/97), #17592).
+/// ([T-97](https://tickets.orbe.io/t/97), #17592).
 #[test]
 fn a_draft_on_a_pocket_wall_beside_rounds_never_fails_with_a_bare_status() {
     let mut s = Session::default();

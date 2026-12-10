@@ -1,6 +1,6 @@
-use solidcore_record::Vec3;
-use solidcore_record::brep as b;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbecore_record::brep as b;
+use orbe_geom::prelude::*;
 
 use crate::*;
 
@@ -16,7 +16,7 @@ fn box_corner() -> (Body, [Vec3; 3]) {
 /// it is at least `share` of its seam's side (its edge, and the edge that continues it smoothly
 /// where the side is split in two) from each end of the side at a corner, a vertex where the
 /// seam turns. A side may be one edge between two corners (the blend corner's Setback,
-/// tangency-labs/solidcore#2988) or two, split at a vertex where it does not turn (the N x N
+/// tangency-labs/orbecore#2988) or two, split at a vertex where it does not turn (the N x N
 /// corner before it); the rule is the same for both.
 fn corner_seams(body: &Body, share: f64) -> (f64, f64, usize) {
     let rec = brep_record(body).unwrap();
@@ -128,7 +128,7 @@ fn set_back_8_the_g2_corner_lies_between_the_hull_and_the_prisms() {
 /// hull cannot beat `lo` by 1e-12 is done; one split 18 times counts its hull in `hi`. Returns
 /// the bracket and the (u, v) where `lo` is reached.
 fn past_the_box(rec: &b::Brep, face: usize) -> (f64, f64, [f64; 2]) {
-    use solidcraft_geom::bspline::{HPoint, segment};
+    use orbe_geom::bspline::{HPoint, segment};
     let f = &rec.faces[face];
     let (b::Surface::Spline { u_knots, v_knots, points }, None) = (&f.surface, &f.nurbs) else {
         panic!("face {face} is no polynomial B-spline: {:?}", std::mem::discriminant(&f.surface));
@@ -142,7 +142,7 @@ fn past_the_box(rec: &b::Brep, face: usize) -> (f64, f64, [f64; 2]) {
         for oe in edges {
             let [t0, t1] = oe.pcurve.interval().unwrap();
             let mut seg: Vec<[f64; 2]> =
-                (0..=400).map(|k| solidcore_ops::pcurve::eval(&oe.pcurve, t0 + (t1 - t0) * f64::from(k) / 400.0).unwrap()).collect();
+                (0..=400).map(|k| orbecore_ops::pcurve::eval(&oe.pcurve, t0 + (t1 - t0) * f64::from(k) / 400.0).unwrap()).collect();
             if !oe.forward {
                 seg.reverse();
             }
@@ -373,20 +373,20 @@ fn curvature_rounds_meet_at_a_g2_corner() {
     assert!((a - b).abs() < 7.5f64.powi(3), "{a} vs {b}");
 }
 
-/// fillets/every-box-corner-three-edges-r3-curvature-setback-3-5 (tangency-labs/solidcraft#13913):
+/// fillets/every-box-corner-three-edges-r3-curvature-setback-3-5 (tangency-labs/orbe#13913):
 /// the 40 x 30 x 20 box's corner (40, 30, 20), its three edges rounded r3, set back 3.5. The
 /// refusal carries the same fill setback as the plain path, but the G2 patch replaces that
 /// fill, so it must not claim that the setback builds the G2 corner (#14427). Keep the
 /// existing non-Windows 3.5595 regression pin; Windows checks the discrete search/message
 /// contract (#14813), not a continuous geometric minimum or a successful G2 build.
 #[test]
-fn a_setback_too_short_for_the_fill_names_what_solidcores_corner_needs() {
+fn a_setback_too_short_for_the_fill_names_what_orbecores_corner_needs() {
     let body = box_solid(Vec3::ZERO, Vec3::new(40.0, 30.0, 20.0)).unwrap();
     let edges = [Vec3::new(20.0, 30.0, 20.0), Vec3::new(40.0, 15.0, 20.0), Vec3::new(40.0, 30.0, 10.0)];
     let corner = Vec3::new(40.0, 30.0, 20.0);
     let short = fillet_g2_corners(&body, &edges, 3.0, &[(corner, 3.5)]).unwrap_err().to_string();
     #[cfg(not(target_os = "windows"))]
-    assert!(short.contains("is too short for its corner's fill: solidcore's corner needs a setback of at least 3.5595 mm"), "{short}");
+    assert!(short.contains("is too short for its corner's fill: orbecore's corner needs a setback of at least 3.5595 mm"), "{short}");
     #[cfg(target_os = "windows")]
     {
         let plain = match fillet_setback(&body, &edges, 3.0, &[(corner, 3.5)]) {
@@ -396,7 +396,7 @@ fn a_setback_too_short_for_the_fill_names_what_solidcores_corner_needs() {
         let least = crate::fillet_setback_tests::named_fill_setback_on_search_grid(&plain, SETBACK_AT_LEAST);
         let g2_least = crate::fillet_setback_tests::named_fill_setback_on_search_grid(
             &short,
-            "is too short for its corner's fill: solidcore's corner needs a setback of at least ",
+            "is too short for its corner's fill: orbecore's corner needs a setback of at least ",
         );
         assert_eq!(g2_least, least, "G2 must carry the plain fill's bound: {short}; plain: {plain}");
     }

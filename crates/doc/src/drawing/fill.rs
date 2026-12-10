@@ -8,12 +8,12 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
-use solidcore_record::profile::line_family::MAX_DASHES;
-use solidcore_record::{Region2, Vec2};
-use solidcraft_geom::paper::{Group, Item, ObjectKind, Scene};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::services::profile::MAX_FAMILIES;
-use solidcraft_sketch::{CurveKind, Profile, find_profiles_checked};
+use orbecore_record::profile::line_family::MAX_DASHES;
+use orbecore_record::{Region2, Vec2};
+use orbe_geom::paper::{Group, Item, ObjectKind, Scene};
+use orbe_geom::prelude::*;
+use orbe_kernel::services::profile::MAX_FAMILIES;
+use orbe_sketch::{CurveKind, Profile, find_profiles_checked};
 
 use super::hatch::{MAX_DESCRIPTION_CHARS, MAX_NAME_BYTES, Pattern};
 use super::{Drawing, Owner, require};
@@ -241,7 +241,7 @@ pub(super) fn check_drawing(drawing: &Drawing) -> Result<()> {
         check_region(&fill.last_region).map_err(|e| invalid(named(drawing, fill, e)))?;
         if let FillPaint::Hatch { pattern, pen_width_mm } = &fill.paint {
             require(drawing.hatch_pattern(*pattern).is_some(), || named(drawing, fill, "pattern snapshot does not exist"))?;
-            require(*pen_width_mm > 0.0 && *pen_width_mm <= solidcraft_geom::paper::MAX_LINE_MM, || {
+            require(*pen_width_mm > 0.0 && *pen_width_mm <= orbe_geom::paper::MAX_LINE_MM, || {
                 named(drawing, fill, "pen width must be finite, above zero and at most 10 paper mm")
             })?;
         }
@@ -297,13 +297,13 @@ impl Drawing {
                 let point = |id| solved.sketch.point(id).ok_or_else(|| fail("arc references an unknown point"));
                 let (center, start, end) = (point(c)?, point(a)?, point(b)?);
                 if start != end {
-                    let sweep = solidcraft_kernel::affine::counterclockwise_sweep(center, start, end)
+                    let sweep = orbe_kernel::affine::counterclockwise_sweep(center, start, end)
                         .ok_or_else(|| fail("arc has no finite nonzero radial directions"))?;
                     if sweep <= 1e-12 {
                         return Err(fail("noncoincident arc sweep at or below 1e-12 radians cannot be converted exactly"));
                     }
                 }
-                if !solved.sketch.segs(index).last().is_some_and(|piece| piece.end().dist(end) <= solidcraft_geom::EPS) {
+                if !solved.sketch.segs(index).last().is_some_and(|piece| piece.end().dist(end) <= orbe_geom::EPS) {
                     return Err(fail("analytic arc does not retain its authored end within the paper endpoint tolerance"));
                 }
             }

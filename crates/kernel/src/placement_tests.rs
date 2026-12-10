@@ -48,8 +48,8 @@ fn periodic_step_seam_survives_identity_rotation_and_translation() {
     // A face whose loop uses an edge twice (the seam).
     let seamed = body.record().faces.iter().any(|f| {
         f.loops.iter().any(|l| match l {
-            solidcore_record::brep::Loop::Edges { edges } => edges.iter().any(|u| edges.iter().filter(|w| w.edge == u.edge).count() > 1),
-            solidcore_record::brep::Loop::Vertex { .. } => false,
+            orbecore_record::brep::Loop::Edges { edges } => edges.iter().any(|u| edges.iter().filter(|w| w.edge == u.edge).count() > 1),
+            orbecore_record::brep::Loop::Vertex { .. } => false,
         })
     });
     assert!(seamed);
@@ -114,7 +114,7 @@ fn a_long_mirrored_body_measures_as_its_source() {
         let body = crate::box_solid(corner, corner + size).unwrap();
         let mirrored = transform_matrix(&body, mirror).unwrap();
         assert!(
-            mirrored.record().edges.iter().all(|e| matches!(e.curve, solidcore_record::brep::Curve::Line { .. }) && e.nurbs.is_none()),
+            mirrored.record().edges.iter().all(|e| matches!(e.curve, orbecore_record::brep::Curve::Line { .. }) && e.nurbs.is_none()),
             "{what}: a straight edge is not a line"
         );
         let (want, got) = (crate::measure(&body).unwrap(), crate::measure(&mirrored).unwrap_or_else(|e| panic!("{what}: {e}")));
@@ -139,8 +139,8 @@ fn a_mirrored_cylinder_keeps_its_circles() {
     let mut circles = 0;
     for e in &mirrored.record().edges {
         match &e.curve {
-            solidcore_record::brep::Curve::Line { .. } => {}
-            solidcore_record::brep::Curve::Circle { frame, radius } => {
+            orbecore_record::brep::Curve::Line { .. } => {}
+            orbecore_record::brep::Curve::Circle { frame, radius } => {
                 circles += 1;
                 assert!((radius - 10.).abs() < 1e-12, "radius {radius}");
                 let [x, y, _] = frame.origin;
@@ -162,7 +162,7 @@ fn a_mirrored_cylinder_keeps_its_circles() {
 /// with a cylinder, still goes through SMLib and keeps the right volume.
 #[test]
 fn a_box_scaled_or_sheared_keeps_its_planes() {
-    let planes = |b: &Body| b.record().faces.iter().all(|f| matches!(f.surface, solidcore_record::brep::Surface::Plane { .. }));
+    let planes = |b: &Body| b.record().faces.iter().all(|f| matches!(f.surface, orbecore_record::brep::Surface::Plane { .. }));
     let volume = |b: &Body| b.mesh(&crate::MeshTolerance::chord(1e-3)).unwrap().measure().volume;
     let source = crate::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.)).unwrap();
     assert!(planes(&source));
@@ -185,7 +185,7 @@ fn a_box_scaled_or_sheared_keeps_its_planes() {
 
 /// The kind of each blend face's definition: "procedural" or "exact".
 fn blend_kinds(body: &Body) -> Vec<&'static str> {
-    use solidcore_record::brep::{Surface, blend::BlendDefinition};
+    use orbecore_record::brep::{Surface, blend::BlendDefinition};
     body.record()
         .faces
         .iter()
@@ -218,7 +218,7 @@ fn rounded_bodies() -> Vec<(&'static str, Body)> {
     let foot = Vec3::new((25.0f64 - 9.0).sqrt(), 0.0, 13.0);
     out.push(("tee", crate::fillet(&tee, &[foot], 1.0).unwrap()));
     let tube = crate::cylinder(Vec3::ZERO, Vec3::Z, 5.0, 20.0).unwrap();
-    let slant = solidcore_record::Plane { origin: Vec3::new(0.0, 0.0, 10.0), x: Vec3::X, y: Vec3::new(0.0, 1.0, -0.5).normalized().unwrap() };
+    let slant = orbecore_record::Plane { origin: Vec3::new(0.0, 0.0, 10.0), x: Vec3::X, y: Vec3::new(0.0, 1.0, -0.5).normalized().unwrap() };
     if let Ok(parts) = split_by_plane(&tube, &slant)
         && let Some(lower) = parts.into_iter().find(|p| p.mesh(&crate::MeshTolerance::chord(0.1)).is_ok_and(|m| m.bounds().min.z < 1.0))
         && let Ok(rounded) = crate::fillet(&lower, &[Vec3::new(5.0, 0.0, 10.0)], 1.5)
@@ -273,8 +273,8 @@ fn a_rounded_body_moves_exactly_as_the_kernel_moves_it() {
                     .faces
                     .iter()
                     .filter_map(|f| match &f.surface {
-                        solidcore_record::brep::Surface::Blend { definition } => match definition.as_ref() {
-                            solidcore_record::brep::blend::BlendDefinition::Procedural(d) => Some(d.bound),
+                        orbecore_record::brep::Surface::Blend { definition } => match definition.as_ref() {
+                            orbecore_record::brep::blend::BlendDefinition::Procedural(d) => Some(d.bound),
                             _ => None,
                         },
                         _ => None,

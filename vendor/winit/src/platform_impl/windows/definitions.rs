@@ -6,7 +6,7 @@ use std::ffi::c_void;
 use windows_sys::core::{IUnknown, GUID, HRESULT};
 use windows_sys::Win32::Foundation::{BOOL, HWND, POINTL};
 
-// SolidCraft: IDropTarget's `pt` is a POINTL passed by value, not a pointer to one (winit 0.30
+// OrbeCad: IDropTarget's `pt` is a POINTL passed by value, not a pointer to one (winit 0.30
 // declared `*const POINTL`, harmless only while nothing read it).
 use windows_sys::Win32::System::Com::{
     IAdviseSink, IDataObject, IEnumFORMATETC, IEnumSTATDATA, FORMATETC, STGMEDIUM,

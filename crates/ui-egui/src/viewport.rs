@@ -4,20 +4,20 @@
 use crate::ui_kit::BackingTooltipExt as _;
 use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use serde_json::json;
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::sketch::CurveKind;
-use solidcraft_engine::view::{GridFade, GridPlane, colors, grid_ext, grid_lines, grid_plane, grid_step, sketch_lines_with_sampler};
-use solidcraft_engine::{SectionPlane, Sel};
-use solidcraft_viewport::{Camera, Mat4, Rgb};
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_engine::geom::prelude::*;
+use orbe_engine::sketch::CurveKind;
+use orbe_engine::view::{GridFade, GridPlane, colors, grid_ext, grid_lines, grid_plane, grid_step, sketch_lines_with_sampler};
+use orbe_engine::{SectionPlane, Sel};
+use orbe_viewport::{Camera, Mat4, Rgb};
 use std::hash::{Hash, Hasher};
 
 use crate::gpu::{Frame, GpuScene, GpuTarget, SceneSlot};
 use crate::navigation::{CameraInput, NavCaps, orbit_drag};
 use crate::selection::{BoxSel, origin_quads, origin_size, ray_quad};
 use crate::{SolveApp, icons};
-use solidcraft_theme::Tokens;
-use solidcraft_viewport_egui::ViewportCallback;
+use orbe_theme::Tokens;
+use orbe_viewport_egui::ViewportCallback;
 
 #[cfg(test)]
 #[path = "viewport_appearance_tests.rs"]
@@ -90,7 +90,7 @@ pub(crate) struct ViewScenes {
     lod_view: u64,
     lod_rest: CameraRest,
     last_scene: std::sync::Mutex<Option<GpuScene>>,
-    lod_waiting: std::sync::Mutex<Vec<(usize, std::sync::Arc<solidcraft_engine::geom::Mesh>)>>,
+    lod_waiting: std::sync::Mutex<Vec<(usize, std::sync::Arc<orbe_engine::geom::Mesh>)>>,
     lods_seen: u64,
     patches: u64,
     sketch_slot: SceneSlot,
@@ -201,16 +201,16 @@ pub struct ViewportState {
     body_tree: std::sync::Mutex<Option<(BodyBoxes, std::sync::Arc<BodyTree>)>>,
     /// What the refinement reads of each body of one world state that does not change with the
     /// view ([`lod_bodies`]), held with the state as `pick_bounds` is.
-    lod_bodies: std::sync::Mutex<Option<(std::sync::Arc<solidcraft_engine::doc::ModelState>, std::sync::Arc<LodBodies>)>>,
+    lod_bodies: std::sync::Mutex<Option<(std::sync::Arc<orbe_engine::doc::ModelState>, std::sync::Arc<LodBodies>)>>,
     /// The sketches' box in the world of one world state (held, as `pick_bounds` is). Every
     /// `projection` reads it, several times a frame, and each sketch's box samples its curves.
-    sketch_bounds: std::sync::Mutex<Option<(std::sync::Arc<solidcraft_engine::doc::ModelState>, solidcraft_engine::geom::Aabb3)>>,
+    sketch_bounds: std::sync::Mutex<Option<(std::sync::Arc<orbe_engine::doc::ModelState>, orbe_engine::geom::Aabb3)>>,
     /// Where each construction plane made from a face is drawn, for one world state (held, as
     /// `pick_bounds` is): [`plane_face_covers`].
     plane_faces: std::sync::Mutex<Option<PlaneFaces>>,
     /// Feature ids and lower-cased names of one document, cached so `points_2d` and highlight
     /// passes do not rebuild two sets over every feature on every frame.
-    feature_names: std::sync::Mutex<Option<(std::sync::Arc<solidcraft_engine::doc::Document>, std::sync::Arc<FeatureNames>)>>,
+    feature_names: std::sync::Mutex<Option<(std::sync::Arc<orbe_engine::doc::Document>, std::sync::Arc<FeatureNames>)>>,
     /// Cached origin-point occlusion for the current view and model state, reused on still frames
     /// and while navigating so orbiting does not raycast bodies along the origin ray every frame.
     origin_hidden: std::sync::Mutex<Option<OriginHiddenCache>>,
@@ -234,7 +234,7 @@ pub struct ViewportState {
     instanced_edges: SharedEdgesCache,
     /// The definitions placed more than once in one world state (held, as `pick_bounds` is):
     /// their copies are drawn as instances ([`repeated_copy`]).
-    repeated: std::sync::Mutex<Option<(std::sync::Arc<solidcraft_engine::doc::ModelState>, std::sync::Arc<std::collections::HashSet<usize>>)>>,
+    repeated: std::sync::Mutex<Option<(std::sync::Arc<orbe_engine::doc::ModelState>, std::sync::Arc<std::collections::HashSet<usize>>)>>,
     /// The levels of detail of large instanced meshes ([`crate::mesh_lod`]).
     pub(crate) mesh_lods: crate::mesh_lod::MeshLods,
     /// View-dependent display refinement (#1320): which bodies are drawn finer than the chosen
@@ -252,7 +252,7 @@ pub struct ViewportState {
     /// Each shown body mesh's section index (the mesh held, so its address stays its own): a
     /// Section Analysis dragged or tilted cuts through it.
     section_index: std::sync::Mutex<
-        std::collections::HashMap<usize, (std::sync::Arc<solidcraft_engine::geom::Mesh>, std::sync::Arc<solidcraft_engine::view::SectionIndex>)>,
+        std::collections::HashMap<usize, (std::sync::Arc<orbe_engine::geom::Mesh>, std::sync::Arc<orbe_engine::view::SectionIndex>)>,
     >,
     /// The feature that made the face under the pointer (body, face, design revision), for the
     /// Features selection mode, which asks every frame (`selection_mode::feature_of`).
@@ -314,7 +314,7 @@ pub struct ViewportState {
     /// without waiting for them): the view says so, quietly, where the model will be (#1210).
     pub gpu_preparing: bool,
     /// The GPU plan evaluation still compiling: `gpu.tess` once it is ready (#4860).
-    pub(crate) tess_ready: Option<solidcraft_viewport_egui::TessReady>,
+    pub(crate) tess_ready: Option<orbe_viewport_egui::TessReady>,
     /// What the GPU drew last frame, shared with the renderer (the frame-rate details, #2548).
     pub(crate) draw_stats: Option<crate::gpu::DrawStatsHandle>,
     /// The status line has said the view is drawn at a lower quality ([`DrawStats::lowered`]).
@@ -343,7 +343,7 @@ pub struct ViewportState {
     last_scene: std::sync::Mutex<Option<GpuScene>>,
     /// The instanced meshes of that scene still waiting for their levels: each one's place in
     /// its `instanced` and its mesh.
-    lod_waiting: std::sync::Mutex<Vec<(usize, std::sync::Arc<solidcraft_engine::geom::Mesh>)>>,
+    lod_waiting: std::sync::Mutex<Vec<(usize, std::sync::Arc<orbe_engine::geom::Mesh>)>>,
     /// The levels-of-detail generation the published scene has (`MeshLods::generation`).
     lods_seen: u64,
     /// Scenes published since the last one built, each with more levels filled in: the renderer
@@ -383,7 +383,7 @@ pub struct ViewportState {
     /// The bodies whose edges the model draws from their meshes' shared edges, with the mesh
     /// and the placement: a whole lit body's edges are drawn again from them ([`EdgeHighlights`]).
     edge_placements:
-        std::sync::Mutex<std::collections::HashMap<String, (std::sync::Arc<solidcraft_engine::geom::Mesh>, solidcraft_engine::doc::Mat)>>,
+        std::sync::Mutex<std::collections::HashMap<String, (std::sync::Arc<orbe_engine::geom::Mesh>, orbe_engine::doc::Mat)>>,
     /// The stable palette slots of the model scene (body faces, edges, placements).
     pub(crate) palette: std::sync::Mutex<crate::scene_palette::PaletteArena>,
     /// Where the last whole model scene draws a body as one opaque placement: its mesh's index
@@ -433,7 +433,7 @@ pub struct ViewportState {
     pub woken: crate::snap_wake::Woken,
     /// Every point woken while this dialog is open, with the item that woke it, so a pick can
     /// be saved as the snap point it is after other points have woken (`snap_wake::snapped`).
-    pub snapped: Vec<(Sel, solidcraft_engine::snap::SnapPoint)>,
+    pub snapped: Vec<(Sel, orbe_engine::snap::SnapPoint)>,
     pub mouse: Option<Pos2>,
     /// Box selection being dragged.
     pub boxsel: Option<BoxSel>,
@@ -566,7 +566,7 @@ pub enum Hit {
         at: Vec2,
     },
     /// A point of a component sketch on another copy of its part than the one the sketch is
-    /// edited at (`path`, [`solidcraft_engine::doc::SketchCopy`]); `at` is where it is there.
+    /// edited at (`path`, [`orbe_engine::doc::SketchCopy`]); `at` is where it is there.
     PlacedSketchPoint {
         sketch: u64,
         id: String,
@@ -678,7 +678,7 @@ pub struct Proj {
     pub vp: Mat4,
     pub rect: Rect,
     /// The scene's box, when known: an orthographic pick ray starts in front of it (see [`Proj::ray`]).
-    pub bounds: Option<solidcraft_engine::geom::Aabb3>,
+    pub bounds: Option<orbe_engine::geom::Aabb3>,
 }
 
 impl Proj {
@@ -758,7 +758,7 @@ fn rgba(c: Rgb) -> [u8; 4] {
     [c.0, c.1, c.2, 255]
 }
 
-pub(crate) fn scene_bounds(app: &SolveApp) -> solidcraft_engine::geom::Aabb3 {
+pub(crate) fn scene_bounds(app: &SolveApp) -> orbe_engine::geom::Aabb3 {
     let mut b = model_bounds(app);
     if !app.preview.bounds.is_empty() {
         b = b.union(&app.preview.bounds);
@@ -799,9 +799,9 @@ pub fn scene_radius(app: &SolveApp) -> f64 {
 /// camera does. One cut from the scene or the camera instead reached through a small part in a
 /// large assembly, and reached further with every step of zoom out.
 ///
-/// [`DisplayQuality::chord`]: solidcraft_engine::doc::display_quality::DisplayQuality::chord
+/// [`DisplayQuality::chord`]: orbe_engine::doc::display_quality::DisplayQuality::chord
 pub(crate) fn pick_slack(size: f64) -> f64 {
-    use solidcraft_engine::doc::display_quality::DisplayQuality;
+    use orbe_engine::doc::display_quality::DisplayQuality;
     // The coarsest level, so the slack covers the mesh at any display quality.
     DisplayQuality::Coarse.chord(size) * 4.0
 }
@@ -824,36 +824,36 @@ pub fn projection(app: &SolveApp, rect: Rect) -> Proj {
     }
     let aspect = rect.width() as f64 / rect.height().max(1.0) as f64;
     let bounds = scene_bounds(app);
-    Proj { cam, vp: cam.view_proj_bounds(aspect, &solidcraft_engine::render::view_bounds(&bounds)), rect, bounds: Some(bounds) }
+    Proj { cam, vp: cam.view_proj_bounds(aspect, &orbe_engine::render::view_bounds(&bounds)), rect, bounds: Some(bounds) }
 }
 
 /// The far plane the picture's projection uses: the grid's fade ends before that plane cuts the
 /// ground (#4214). The scene's radius is not the radius the picture frames, so the planes of the
 /// projection itself are the ones that count.
 fn picture_far(app: &SolveApp, cam: &Camera) -> f64 {
-    cam.clip_bounds(&solidcraft_engine::render::view_bounds(&scene_bounds(app))).1
+    cam.clip_bounds(&orbe_engine::render::view_bounds(&scene_bounds(app))).1
 }
 
 /// Sketches drawn in the viewport: the active one, and finished ones not yet used by a feature.
 pub(crate) fn visible_sketches(app: &SolveApp) -> Vec<u64> {
     let st = crate::open_meshing::shown_world(app);
-    st.sketches.iter().filter(|s| solidcraft_engine::view::sketch_shown(&app.session, s.feature)).map(|s| s.feature).collect()
+    st.sketches.iter().filter(|s| orbe_engine::view::sketch_shown(&app.session, s.feature)).map(|s| s.feature).collect()
 }
 
 /// The other placements of a component sketch it is drawn at: each copy of its part that is
-/// shown, with its own eye and Sketches folder ([`solidcraft_engine::view::sketch_shown_at`]).
+/// shown, with its own eye and Sketches folder ([`orbe_engine::view::sketch_shown_at`]).
 /// Only a joint's origin picks points there ([`placed_sketch_hits`]); everything else works on
 /// the sketch where it is edited.
-pub(crate) fn sketch_copies_shown(app: &SolveApp, st: &solidcraft_engine::doc::ModelState, sid: u64) -> Vec<solidcraft_engine::doc::SketchCopy> {
+pub(crate) fn sketch_copies_shown(app: &SolveApp, st: &orbe_engine::doc::ModelState, sid: u64) -> Vec<orbe_engine::doc::SketchCopy> {
     st.sketch_copies.get(&sid).map_or_else(Vec::new, |copies| {
-        copies.iter().filter(|c| solidcraft_engine::view::sketch_shown_at(&app.session, sid, &c.path)).cloned().collect()
+        copies.iter().filter(|c| orbe_engine::view::sketch_shown_at(&app.session, sid, &c.path)).cloned().collect()
     })
 }
 
 /// Each place a sketch is drawn at, as a move from where it is edited: there (the identity) when
 /// `own` (it is shown there, [`visible_sketches`]), and each copy [`sketch_copies_shown`] gives.
-pub(crate) fn sketch_frames(app: &SolveApp, st: &solidcraft_engine::doc::ModelState, sid: u64, own: bool) -> Vec<solidcraft_engine::doc::Mat> {
-    own.then_some(solidcraft_engine::doc::IDENTITY).into_iter().chain(sketch_copies_shown(app, st, sid).into_iter().map(|c| c.delta)).collect()
+pub(crate) fn sketch_frames(app: &SolveApp, st: &orbe_engine::doc::ModelState, sid: u64, own: bool) -> Vec<orbe_engine::doc::Mat> {
+    own.then_some(orbe_engine::doc::IDENTITY).into_iter().chain(sketch_copies_shown(app, st, sid).into_iter().map(|c| c.delta)).collect()
 }
 
 /// The sketches that failed for lost projections, each built for the result it failed with and
@@ -861,11 +861,11 @@ pub(crate) fn sketch_frames(app: &SolveApp, st: &solidcraft_engine::doc::ModelSt
 #[derive(Default)]
 struct FailedSketches {
     built: std::collections::BTreeMap<u64, BuiltFailed>,
-    list: std::sync::Arc<Vec<std::sync::Arc<solidcraft_engine::doc::SolvedSketch>>>,
-    world: std::sync::Weak<solidcraft_engine::doc::ModelState>,
+    list: std::sync::Arc<Vec<std::sync::Arc<orbe_engine::doc::SolvedSketch>>>,
+    world: std::sync::Weak<orbe_engine::doc::ModelState>,
     ids: Vec<u64>,
-    placed: std::sync::Arc<Vec<std::sync::Arc<solidcraft_engine::doc::SolvedSketch>>>,
-    bounds: solidcraft_engine::geom::Aabb3,
+    placed: std::sync::Arc<Vec<std::sync::Arc<orbe_engine::doc::SolvedSketch>>>,
+    bounds: orbe_engine::geom::Aabb3,
     /// Results looked up among the model's sketches, to tell whether they failed and are shown.
     #[cfg(test)]
     asked: usize,
@@ -878,20 +878,20 @@ struct FailedSketches {
 /// One failed sketch as built, and what it was built from: its result's lost projections and
 /// the state before it. Neither changes while a later sketch is edited or dragged.
 struct BuiltFailed {
-    lost: std::sync::Weak<Vec<solidcraft_engine::doc::LostProjection>>,
-    before: std::sync::Weak<solidcraft_engine::doc::ModelState>,
-    sketch: Option<std::sync::Arc<solidcraft_engine::doc::SolvedSketch>>,
+    lost: std::sync::Weak<Vec<orbe_engine::doc::LostProjection>>,
+    before: std::sync::Weak<orbe_engine::doc::ModelState>,
+    sketch: Option<std::sync::Arc<orbe_engine::doc::SolvedSketch>>,
 }
 
 /// Every shown sketch (as [`visible_sketches`] decides) that failed because projections lost
-/// their face or edge, as [`solidcraft_engine::doc::Model::failed_sketch_shown`] builds it (a
+/// their face or edge, as [`orbe_engine::doc::Model::failed_sketch_shown`] builds it (a
 /// sketch held for its editor is in the model already). A sketch is built again only when its
 /// own result or the model before it changed.
-fn failed_sketches_built(app: &SolveApp) -> std::sync::Arc<Vec<std::sync::Arc<solidcraft_engine::doc::SolvedSketch>>> {
+fn failed_sketches_built(app: &SolveApp) -> std::sync::Arc<Vec<std::sync::Arc<orbe_engine::doc::SolvedSketch>>> {
     let s = &app.session;
     let model = s.model.state();
     let Ok(mut cache) = app.viewport.failed_sketches.lock() else { return std::sync::Arc::default() };
-    let failed: Vec<(u64, &std::sync::Arc<Vec<solidcraft_engine::doc::LostProjection>>)> = s
+    let failed: Vec<(u64, &std::sync::Arc<Vec<orbe_engine::doc::LostProjection>>)> = s
         .model
         .results
         .iter()
@@ -903,7 +903,7 @@ fn failed_sketches_built(app: &SolveApp) -> std::sync::Arc<Vec<std::sync::Arc<so
             {
                 cache.asked += 1;
             }
-            !r.skipped && !r.stale && model.sketch(r.id).is_none() && solidcraft_engine::view::sketch_shown(s, r.id)
+            !r.skipped && !r.stale && model.sketch(r.id).is_none() && orbe_engine::view::sketch_shown(s, r.id)
         })
         .map(|(r, lost)| (r.id, lost))
         .collect();
@@ -948,10 +948,10 @@ pub(crate) fn failed_sketches_asked(app: &SolveApp) -> usize {
 /// Nothing while the model can't be placed.
 pub(crate) fn failed_sketches(
     app: &SolveApp,
-) -> (std::sync::Arc<Vec<std::sync::Arc<solidcraft_engine::doc::SolvedSketch>>>, solidcraft_engine::geom::Aabb3) {
+) -> (std::sync::Arc<Vec<std::sync::Arc<orbe_engine::doc::SolvedSketch>>>, orbe_engine::geom::Aabb3) {
     let s = &app.session;
     let shown: Vec<_> = failed_sketches_built(app).iter().cloned().collect();
-    let none = (std::sync::Arc::default(), solidcraft_engine::geom::Aabb3::EMPTY);
+    let none = (std::sync::Arc::default(), orbe_engine::geom::Aabb3::EMPTY);
     // While a joint drag is drawn by moving its bodies, where the world it began on has them:
     // asking the session would place the drag's frame at every frame.
     let world = if shown.is_empty() { None } else { joint_motions::world(app).or_else(|| s.world_state().ok()) };
@@ -967,10 +967,10 @@ pub(crate) fn failed_sketches(
             cache.placements += 1;
         }
         let placed = s.sketches_placed(shown).unwrap_or_default();
-        let mut bounds = solidcraft_engine::geom::Aabb3::EMPTY;
+        let mut bounds = orbe_engine::geom::Aabb3::EMPTY;
         for ss in &placed {
             if let Some((lo, hi)) = ss.sketch.bounds() {
-                for p in [lo, hi, solidcore_record::Vec2::new(lo.x, hi.y), solidcore_record::Vec2::new(hi.x, lo.y)] {
+                for p in [lo, hi, orbecore_record::Vec2::new(lo.x, hi.y), orbecore_record::Vec2::new(hi.x, lo.y)] {
                     bounds.add(ss.plane.to_world(p));
                 }
             }
@@ -993,8 +993,8 @@ pub(crate) struct LostSource {
 /// sketch where the world shows it) places its plane. A pick point is kept where the sketch was
 /// evaluated, as its plane was, so it is read against that plane and set down against the placed
 /// one: a component's placement moves both alike.
-fn lost_sources_of(unplaced: &solidcraft_engine::doc::SolvedSketch, placed: &solidcraft_engine::doc::SolvedSketch, out: &mut Vec<LostSource>) {
-    use solidcraft_engine::sketch::LinkSource;
+fn lost_sources_of(unplaced: &orbe_engine::doc::SolvedSketch, placed: &orbe_engine::doc::SolvedSketch, out: &mut Vec<LostSource>) {
+    use orbe_engine::sketch::LinkSource;
     for link in unplaced.sketch.links.iter().filter(|l| l.lost) {
         let (LinkSource::Edge { at, .. } | LinkSource::Face { at, .. } | LinkSource::Vertex { at, .. }) = &link.source else { continue };
         if !at.is_finite() {
@@ -1050,14 +1050,14 @@ fn paint_lost_sources(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
 pub(crate) const LOST_SOURCE_RING: f32 = 7.0;
 
 /// What Home, Fit and the orbit pivot frame: the bodies and sketches shown now, where they are
-/// now (see [`solidcraft_engine::view::bounds`]).
-pub fn view_bounds(app: &SolveApp) -> solidcraft_engine::geom::Aabb3 {
+/// now (see [`orbe_engine::view::bounds`]).
+pub fn view_bounds(app: &SolveApp) -> orbe_engine::geom::Aabb3 {
     // Bodies still being meshed after an open frame the view by their outlines.
     // A model that cannot be placed shows no placed bodies (see `open_meshing::session_world`).
     if crate::open_meshing::framing(app) {
-        return solidcraft_engine::view::unmeshed_bounds(&app.session).unwrap_or(solidcraft_engine::geom::Aabb3::EMPTY);
+        return orbe_engine::view::unmeshed_bounds(&app.session).unwrap_or(orbe_engine::geom::Aabb3::EMPTY);
     }
-    let own = solidcraft_engine::view::bounds(&app.session).unwrap_or(solidcraft_engine::geom::Aabb3::EMPTY);
+    let own = orbe_engine::view::bounds(&app.session).unwrap_or(orbe_engine::geom::Aabb3::EMPTY);
     crate::edit_in_place::bounds(app).map_or(own, |context| if own.is_empty() { context } else { own.union(&context) })
 }
 
@@ -1070,12 +1070,12 @@ pub(crate) fn in_view_centre(app: &SolveApp, proj: &Proj) -> Option<Vec3> {
     let b = body_bounds(app, &st)
         .iter()
         .filter(|(name, b)| !b.is_empty() && app.session.body_visible(name) && in_view(proj, b))
-        .fold(solidcraft_engine::geom::Aabb3::EMPTY, |a, (_, b)| a.union(b));
+        .fold(orbe_engine::geom::Aabb3::EMPTY, |a, (_, b)| a.union(b));
     (!b.is_empty()).then(|| b.center())
 }
 
 /// Does the view show part of box `b`? A box partly behind the eye counts.
-fn in_view(proj: &Proj, b: &solidcraft_engine::geom::Aabb3) -> bool {
+fn in_view(proj: &Proj, b: &orbe_engine::geom::Aabb3) -> bool {
     let mut seen = Rect::NOTHING;
     let mut behind = 0;
     for i in 0..8 {
@@ -1128,7 +1128,7 @@ fn base_scene_key(app: &SolveApp) -> u64 {
     app.preferences.vertex_markers.hash(&mut h);
     // The cached ground AO receiver and the ellipse share the selected ground plane.
     app.preferences.ground_shadow_follows_model.hash(&mut h);
-    solidcraft_engine::doc::display_quality::current().hash(&mut h);
+    orbe_engine::doc::display_quality::current().hash(&mut h);
     // How bodies are drawn: from their plans on the GPU, or built here (until the evaluation
     // shader has compiled, #4860).
     app.viewport.gpu.is_some_and(|g| g.tess).hash(&mut h);
@@ -1153,8 +1153,8 @@ fn base_scene_key(app: &SolveApp) -> u64 {
     frame_ghosting(app).hash(&mut h);
     app.preferences.cosmetic_threads.hash(&mut h);
     app.preferences.section_hatch.hash(&mut h);
-    solidcraft_theme::is_dark().hash(&mut h);
-    solidcraft_theme::vision().hash(&mut h);
+    orbe_theme::is_dark().hash(&mut h);
+    orbe_theme::vision().hash(&mut h);
     // Two themes may share a light/dark base while drawing different geometry colours.
     crate::theme_files::color_key(&Tokens::base()).hash(&mut h);
     (app.session.sketching_view, crate::sketch_view::active_sketch(app)).hash(&mut h);
@@ -1207,7 +1207,7 @@ fn ground_grid_key(app: &SolveApp, proj: &Proj) -> (u8, [u64; 3], u64, u64, u64)
         GridPlane::Yz => (centre.y, centre.z),
     };
     let c = u * ((cu / major).round() * major) + v * ((cv / major).round() * major);
-    let far_reach = solidcraft_engine::view::grid_far_reach(&proj.cam, picture_far(app, &proj.cam), app.cam.from_frame(c), app.cam.from_frame(n));
+    let far_reach = orbe_engine::view::grid_far_reach(&proj.cam, picture_far(app, &proj.cam), app.cam.from_frame(c), app.cam.from_frame(n));
     let fade = GridFade::new(half_height, slant, ext, far_reach);
     let plane_tag = match plane {
         GridPlane::Ground => 0,
@@ -1302,8 +1302,8 @@ fn sketch_color(t: &Tokens, c: Rgb) -> [u8; 4] {
 pub(crate) type ActiveBodyNames = std::sync::Arc<std::collections::HashSet<String>>;
 
 struct ActiveBodies {
-    doc: std::sync::Arc<solidcraft_engine::doc::Document>,
-    state: std::sync::Arc<solidcraft_engine::doc::ModelState>,
+    doc: std::sync::Arc<orbe_engine::doc::Document>,
+    state: std::sync::Arc<orbe_engine::doc::ModelState>,
     path: Vec<u64>,
     names: ActiveBodyNames,
 }
@@ -1358,25 +1358,25 @@ pub(crate) fn frame_ghosting(app: &SolveApp) -> bool {
 /// colour, and picked only by its vertices and centreline ends, so a click on its faces reaches
 /// what is behind. Its own state, not [`body_faded`] (outside the active component), which also
 /// decides component fading, marquee scoping and `view.pick`'s `include_ghosted`.
-pub(crate) fn frame_ghosted(app: &SolveApp, body: &solidcraft_engine::doc::ModelBody) -> bool {
-    use solidcraft_engine::doc::FeatureKind;
+pub(crate) fn frame_ghosted(app: &SolveApp, body: &orbe_engine::doc::ModelBody) -> bool {
+    use orbe_engine::doc::FeatureKind;
     frame_ghosting(app)
         && app.session.doc.feature(body.feature).is_some_and(|f| matches!(f.kind, FeatureKind::FrameMember { .. } | FeatureKind::FrameEndCap { .. }))
 }
 
 /// How the view can show what an Isolate hid, with each choice's id and label (#8120).
-pub(crate) const ISOLATE_SHOWS: [(solidcraft_engine::schema::view_navigation::IsolateShow, &str, &str); 3] = [
-    (solidcraft_engine::schema::view_navigation::IsolateShow::Hidden, "hidden", "ui.isolate_show_hidden"),
-    (solidcraft_engine::schema::view_navigation::IsolateShow::Transparent, "transparent", "ui.isolate_show_transparent"),
-    (solidcraft_engine::schema::view_navigation::IsolateShow::Wireframe, "wireframe", "ui.isolate_show_wireframe"),
+pub(crate) const ISOLATE_SHOWS: [(orbe_engine::schema::view_navigation::IsolateShow, &str, &str); 3] = [
+    (orbe_engine::schema::view_navigation::IsolateShow::Hidden, "hidden", "ui.isolate_show_hidden"),
+    (orbe_engine::schema::view_navigation::IsolateShow::Transparent, "transparent", "ui.isolate_show_transparent"),
+    (orbe_engine::schema::view_navigation::IsolateShow::Wireframe, "wireframe", "ui.isolate_show_wireframe"),
 ];
 
 /// How body `name` is drawn because an Isolate hid it: see-through or as its edges, when the
 /// view shows what an Isolate hid ([`crate::prefs::Prefs::isolate_others`]). `None` for a body
 /// shown, hidden by the user before the Isolate, or with the setting at Hidden. Such a body
 /// stays hidden in the design, but is drawn and can be picked ([`body_shown`]).
-pub(crate) fn isolate_ghost(app: &SolveApp, name: &str) -> Option<solidcraft_engine::schema::view_navigation::IsolateShow> {
-    use solidcraft_engine::schema::view_navigation::IsolateShow;
+pub(crate) fn isolate_ghost(app: &SolveApp, name: &str) -> Option<orbe_engine::schema::view_navigation::IsolateShow> {
+    use orbe_engine::schema::view_navigation::IsolateShow;
     let show = app.preferences.isolate_others;
     if show == IsolateShow::Hidden {
         return None;
@@ -1388,8 +1388,8 @@ pub(crate) fn isolate_ghost(app: &SolveApp, name: &str) -> Option<solidcraft_eng
 /// Body `b` is drawn as its edges alone because an Isolate hid it and the view shows that as
 /// wireframe. A body with no edges to draw (a mesh imported without them) is drawn see-through
 /// instead, so it never vanishes. Its faces are not drawn, so they are not picked either.
-pub(crate) fn wire_ghost(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -> bool {
-    isolate_ghost(app, &b.name) == Some(solidcraft_engine::schema::view_navigation::IsolateShow::Wireframe) && !b.mesh_in_place().0.edges.is_empty()
+pub(crate) fn wire_ghost(app: &SolveApp, b: &orbe_engine::doc::ModelBody) -> bool {
+    isolate_ghost(app, &b.name) == Some(orbe_engine::schema::view_navigation::IsolateShow::Wireframe) && !b.mesh_in_place().0.edges.is_empty()
 }
 
 /// Body `name` can be picked: shown, or drawn see-through or as edges because an Isolate hid it
@@ -1399,7 +1399,7 @@ pub(crate) fn body_shown(app: &SolveApp, name: &str) -> bool {
 }
 
 /// With a component active, bodies outside it are drawn faded.
-pub(crate) fn body_faded(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, active_bodies: &Option<ActiveBodyNames>) -> bool {
+pub(crate) fn body_faded(app: &SolveApp, b: &orbe_engine::doc::ModelBody, active_bodies: &Option<ActiveBodyNames>) -> bool {
     let s = &app.session;
     if let Some(names) = active_bodies {
         !names.contains(&b.name)
@@ -1427,34 +1427,34 @@ fn supersampling(app: &mut SolveApp, ctx: &egui::Context, view_proj: [[f32; 4]; 
 /// The shader's sky: the world's up direction, then its switches (Preferences › Graphics): 1 to
 /// shade dark parts in linear light with a sky fill (#7974), plus 2 to give opaque faces their
 /// material finish in a studio around that up direction.
-pub(crate) fn sky_uniform(dark_parts: bool, finish: bool, up: solidcraft_viewport::UpAxis) -> [f32; 4] {
+pub(crate) fn sky_uniform(dark_parts: bool, finish: bool, up: orbe_viewport::UpAxis) -> [f32; 4] {
     let w = f32::from(u8::from(dark_parts) + 2 * u8::from(finish));
     match up {
-        solidcraft_viewport::UpAxis::Z => [0.0, 0.0, 1.0, w],
-        solidcraft_viewport::UpAxis::Y => [0.0, 1.0, 0.0, w],
+        orbe_viewport::UpAxis::Z => [0.0, 0.0, 1.0, w],
+        orbe_viewport::UpAxis::Y => [0.0, 1.0, 0.0, w],
     }
 }
 
 fn ao_samples(app: &mut SolveApp, ctx: &egui::Context, view_proj: [[f32; 4]; 4], size_px: [f32; 2]) -> u32 {
     // Without AO (off, or wireframe) the count is unused: no repaint is asked for it.
     if !crate::safe_graphics::ambient_occlusion(app) || app.ui.visual_style == 2 || view_settled(app, ctx, view_proj, size_px) {
-        solidcraft_viewport_gpu::view::AO_SAMPLES
+        orbe_viewport_gpu::view::AO_SAMPLES
     } else {
-        solidcraft_viewport_gpu::view::AO_SAMPLES_MOVING
+        orbe_viewport_gpu::view::AO_SAMPLES_MOVING
     }
 }
 
 /// How far (pixels) an instanced part's edges may stray where drawn this frame: the fine
-/// [`EDGE_PX`](solidcraft_viewport_gpu::view::EDGE_PX) once the view has held still for a moment,
-/// the coarser [`EDGE_PX_MOVING`](solidcraft_viewport_gpu::view::EDGE_PX_MOVING) while it moves,
+/// [`EDGE_PX`](orbe_viewport_gpu::view::EDGE_PX) once the view has held still for a moment,
+/// the coarser [`EDGE_PX_MOVING`](orbe_viewport_gpu::view::EDGE_PX_MOVING) while it moves,
 /// so orbiting a large assembly draws far fewer edge segments; the fine edges follow by
 /// themselves once it stops ([`view_settled`]). A style without instanced edges ([`draws_instanced_edges`])
 /// keeps the fine value: no repaint is asked for it, and the cached picture stays valid.
 fn edge_px(app: &mut SolveApp, ctx: &egui::Context, view_proj: [[f32; 4]; 4], size_px: [f32; 2]) -> f32 {
     if !draws_instanced_edges(app) || view_settled(app, ctx, view_proj, size_px) {
-        solidcraft_viewport_gpu::view::EDGE_PX
+        orbe_viewport_gpu::view::EDGE_PX
     } else {
-        solidcraft_viewport_gpu::view::EDGE_PX_MOVING
+        orbe_viewport_gpu::view::EDGE_PX_MOVING
     }
 }
 
@@ -1512,18 +1512,18 @@ const DRAW_DRAG_MIN: f32 = 24.0;
 /// ran out of memory.
 fn drawn_plan(
     app: &SolveApp,
-    b: &solidcraft_engine::doc::ModelBody,
+    b: &orbe_engine::doc::ModelBody,
     opaque: bool,
-) -> Option<std::sync::Arc<solidcraft_kernel::services::tess::TessPlan>> {
+) -> Option<std::sync::Arc<orbe_kernel::services::tess::TessPlan>> {
     let shaded = app.ui.visual_style != 2;
     (shaded && opaque && app.viewport.gpu.is_some_and(|g| g.tess))
         .then(|| match refined(app, b) {
             Some((plan, _)) => Some(plan),
             None if repeated_copy(app, b) => None,
-            None => b.gpu_plan_at(solidcraft_engine::doc::display_quality::current()),
+            None => b.gpu_plan_at(orbe_engine::doc::display_quality::current()),
         })
         .flatten()
-        .filter(|plan| plan.vertex_count() <= solidcraft_viewport_gpu::MAX_BATCH && solidcraft_viewport_gpu::validate_plan(plan).is_ok())
+        .filter(|plan| plan.vertex_count() <= orbe_viewport_gpu::MAX_BATCH && orbe_viewport_gpu::validate_plan(plan).is_ok())
 }
 
 /// Whether `b` is a copy of a body the session's world places more than once (a component placed
@@ -1532,7 +1532,7 @@ fn drawn_plan(
 /// counts it ([`crate::open_meshing::warm`]): while a design opens the shown world holds only the
 /// copies meshed so far, and a copy shown before its part's other copies was planned here, on the
 /// window's thread.
-fn repeated_copy(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -> bool {
+fn repeated_copy(app: &SolveApp, b: &orbe_engine::doc::ModelBody) -> bool {
     let Some(definition) = b.placed_definition() else { return false };
     let world = crate::open_meshing::session_world(&app.session);
     let Ok(mut cached) = app.viewport.repeated.lock() else { return false };
@@ -1549,8 +1549,8 @@ fn repeated_copy(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -> bool 
 
 /// The refined plan and mesh `b` is drawn from, when the view has it drawn finer than the chosen
 /// display quality (#1320).
-fn refined(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -> crate::display_lod::Refined {
-    app.viewport.lod.lock().ok()?.refined(b, solidcraft_engine::doc::display_quality::current())
+fn refined(app: &SolveApp, b: &orbe_engine::doc::ModelBody) -> crate::display_lod::Refined {
+    app.viewport.lod.lock().ok()?.refined(b, orbe_engine::doc::display_quality::current())
 }
 
 /// Changes whenever a body's refinement changes (the scene and highlight keys).
@@ -1564,9 +1564,9 @@ fn lod_generation(app: &SolveApp) -> u64 {
 /// and shimmers.
 fn shown_mesh(
     app: &SolveApp,
-    b: &solidcraft_engine::doc::ModelBody,
+    b: &orbe_engine::doc::ModelBody,
     active_bodies: &Option<ActiveBodyNames>,
-) -> std::sync::Arc<solidcraft_engine::geom::Mesh> {
+) -> std::sync::Arc<orbe_engine::geom::Mesh> {
     if let Some((_, mesh)) = refined(app, b) {
         // Refined: faces drawn from the refined plan on the GPU or built from its mesh here.
         return mesh;
@@ -1585,11 +1585,11 @@ fn shown_mesh(
 /// (#1320), the reference mesh at Normal display quality, else the plan's mesh at the chosen
 /// quality (finer or coarser faces and edges alike), falling back to the reference mesh when the
 /// body has no plan.
-fn drawn_mesh(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -> std::sync::Arc<solidcraft_engine::geom::Mesh> {
+fn drawn_mesh(app: &SolveApp, b: &orbe_engine::doc::ModelBody) -> std::sync::Arc<orbe_engine::geom::Mesh> {
     if crate::render_workspace::active(app) {
         return b.mesh();
     }
-    use solidcraft_engine::doc::display_quality::{DisplayQuality, current};
+    use orbe_engine::doc::display_quality::{DisplayQuality, current};
     if let Some((_, mesh)) = refined(app, b) {
         return mesh;
     }
@@ -1598,20 +1598,20 @@ fn drawn_mesh(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -> std::syn
 
 /// The move a Move dialog's earlier types made to body `name`, if it is one they moved
 /// (`dialogs_move::chained`): its edges, faces and centres are shown where that move puts them.
-fn chain_of(chain: Option<&(Vec<String>, solidcraft_engine::doc::Mat)>, name: &str) -> Option<solidcraft_engine::doc::Mat> {
+fn chain_of(chain: Option<&(Vec<String>, orbe_engine::doc::Mat)>, name: &str) -> Option<orbe_engine::doc::Mat> {
     chain.filter(|(names, _)| names.iter().any(|n| n == name)).map(|(_, c)| *c)
 }
 
 /// `mesh` moved by `chain`, or as it is without one.
 fn carried_mesh(
-    chain: Option<solidcraft_engine::doc::Mat>,
-    mesh: std::sync::Arc<solidcraft_engine::geom::Mesh>,
-) -> std::sync::Arc<solidcraft_engine::geom::Mesh> {
+    chain: Option<orbe_engine::doc::Mat>,
+    mesh: std::sync::Arc<orbe_engine::geom::Mesh>,
+) -> std::sync::Arc<orbe_engine::geom::Mesh> {
     let Some(c) = chain else { return mesh };
     let mut m = (*mesh).clone();
-    m.positions.iter_mut().for_each(|p| *p = solidcraft_engine::doc::apply_point(&c, *p));
-    m.normals.iter_mut().for_each(|n| *n = solidcraft_engine::doc::apply_vector(&c, *n));
-    m.edges.iter_mut().flatten().for_each(|p| *p = solidcraft_engine::doc::apply_point(&c, *p));
+    m.positions.iter_mut().for_each(|p| *p = orbe_engine::doc::apply_point(&c, *p));
+    m.normals.iter_mut().for_each(|n| *n = orbe_engine::doc::apply_vector(&c, *n));
+    m.edges.iter_mut().flatten().for_each(|p| *p = orbe_engine::doc::apply_point(&c, *p));
     std::sync::Arc::new(m)
 }
 
@@ -1647,7 +1647,7 @@ fn update_refinement(app: &mut SolveApp, ctx: &egui::Context, proj: &Proj) {
     if app.viewport.gpu.is_none() || !crate::display_lod::enabled() {
         return; // The CPU picture draws the reference mesh.
     }
-    let q = solidcraft_engine::doc::display_quality::current();
+    let q = orbe_engine::doc::display_quality::current();
     // A moving camera is left alone: every refinement swapped in rebuilds and uploads the whole
     // model scene, which in a large assembly takes tens of milliseconds a time. The bodies keep
     // the step they have until the camera has stood still for [`REFINE_STILL_MS`].
@@ -1733,8 +1733,8 @@ pub(crate) struct LodBodies {
 /// has tens of thousands of bodies, and the refinement chooses again each time the view rests.
 pub(crate) fn lod_bodies(
     app: &SolveApp,
-    st: &std::sync::Arc<solidcraft_engine::doc::ModelState>,
-    bounds: &[(String, solidcraft_engine::geom::Aabb3)],
+    st: &std::sync::Arc<orbe_engine::doc::ModelState>,
+    bounds: &[(String, orbe_engine::geom::Aabb3)],
 ) -> std::sync::Arc<LodBodies> {
     let make = || {
         let bodies: Vec<(usize, bool)> = st
@@ -1767,9 +1767,9 @@ struct ResolvedAppearance {
     component: Option<Color32>,
     body: Option<Color32>,
     opacity: f64,
-    face_looks: std::collections::HashMap<usize, solidcraft_engine::doc::appearance::Look>,
+    face_looks: std::collections::HashMap<usize, orbe_engine::doc::appearance::Look>,
     /// The body look's PBR finish (metallic, roughness), if it has one.
-    pbr: Option<solidcraft_engine::doc::pbr_appearance::PbrParameters>,
+    pbr: Option<orbe_engine::doc::pbr_appearance::PbrParameters>,
 }
 
 /// [`ViewportState::appearance`]: resolved bodies by name, with their geometry key and the
@@ -1790,7 +1790,7 @@ struct AppearanceCache {
 
 /// A hash per body of the face appearances that name it, in design order (a later assignment
 /// wins). Rebuilt when the document changes.
-fn face_appearance_hashes(doc: &solidcraft_engine::doc::Document) -> std::collections::HashMap<String, u64> {
+fn face_appearance_hashes(doc: &orbe_engine::doc::Document) -> std::collections::HashMap<String, u64> {
     use std::hash::Hasher as _;
     let mut out: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
     for f in &doc.appearances.faces {
@@ -1802,7 +1802,7 @@ fn face_appearance_hashes(doc: &solidcraft_engine::doc::Document) -> std::collec
     out
 }
 
-fn hash_look(look: Option<&solidcraft_engine::doc::appearance::Look>, h: &mut impl std::hash::Hasher) {
+fn hash_look(look: Option<&orbe_engine::doc::appearance::Look>, h: &mut impl std::hash::Hasher) {
     use std::hash::Hash as _;
     match look {
         Some(l) => {
@@ -1827,8 +1827,8 @@ fn hash_look(look: Option<&solidcraft_engine::doc::appearance::Look>, h: &mut im
 /// What a body's resolved look depends on: its geometry (imported paint), the body/component
 /// looks, its material and that material's look, its face appearances, and component colouring.
 fn body_appearance_key(
-    doc: &solidcraft_engine::doc::Document,
-    b: &solidcraft_engine::doc::ModelBody,
+    doc: &orbe_engine::doc::Document,
+    b: &orbe_engine::doc::ModelBody,
     faces: &std::collections::HashMap<String, u64>,
     colored: bool,
 ) -> u64 {
@@ -1843,8 +1843,8 @@ fn body_appearance_key(
 /// its component's, its faces' looks and the component colouring. Every placement of a part
 /// that looks the same has the same key (its geometry key differs with where it is placed).
 fn look_key(
-    doc: &solidcraft_engine::doc::Document,
-    b: &solidcraft_engine::doc::ModelBody,
+    doc: &orbe_engine::doc::Document,
+    b: &orbe_engine::doc::ModelBody,
     faces: &std::collections::HashMap<String, u64>,
     colored: bool,
 ) -> u64 {
@@ -1867,7 +1867,7 @@ fn look_key(
 /// A body's own colour (its look, or its component's identification colour, else the theme's)
 /// and each face's (a face with a look of its own takes that), opaque: how a Move's preview draws
 /// the bodies it moves, so they keep their look while they move.
-pub(crate) fn body_face_rgba(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -> ([u8; 4], Vec<[u8; 4]>) {
+pub(crate) fn body_face_rgba(app: &SolveApp, b: &orbe_engine::doc::ModelBody) -> ([u8; 4], Vec<[u8; 4]>) {
     let resolved = resolve_appearance(app, b);
     let base = resolved.component.or(resolved.body).unwrap_or(Tokens::get().body);
     let faces = (0..b.body.face_count())
@@ -1876,10 +1876,10 @@ pub(crate) fn body_face_rgba(app: &SolveApp, b: &solidcraft_engine::doc::ModelBo
     (c4(base), faces)
 }
 
-fn resolve_appearance(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -> ResolvedAppearance {
+fn resolve_appearance(app: &SolveApp, b: &orbe_engine::doc::ModelBody) -> ResolvedAppearance {
     let s = &app.session;
     ResolvedAppearance {
-        component: solidcraft_engine::view::component_color(s, b.component).map(|[r, g, b]| Color32::from_rgb(r, g, b)),
+        component: orbe_engine::view::component_color(s, b.component).map(|[r, g, b]| Color32::from_rgb(r, g, b)),
         body: body_color(&s.doc, b),
         opacity: s.doc.model_body_opacity(b),
         face_looks: if s.colored_components.is_none() { s.doc.face_colors(b).into_iter().collect() } else { Default::default() },
@@ -1901,7 +1901,7 @@ fn plan_class(app: &SolveApp, faces: &[crate::gpu::TriClass]) -> Option<crate::g
 
 /// The classes [`build_scene`] gives `b`'s faces: faded outside the active component, else
 /// see-through below full opacity (the body's, or a face's own look).
-fn face_classes(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, active_bodies: &Option<ActiveBodyNames>) -> Vec<crate::gpu::TriClass> {
+fn face_classes(app: &SolveApp, b: &orbe_engine::doc::ModelBody, active_bodies: &Option<ActiveBodyNames>) -> Vec<crate::gpu::TriClass> {
     if body_faded(app, b, active_bodies) {
         return vec![crate::gpu::TriClass::Faded; b.body.face_count()];
     }
@@ -1919,7 +1919,7 @@ fn face_classes(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, active_bo
 
 /// Whether the model scene draws `b` from its plan's GPU-evaluated triangles (and with which
 /// class), as [`build_scene`] decides: a live preview stands in for none.
-fn model_plan_class(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, active_bodies: &Option<ActiveBodyNames>) -> Option<crate::gpu::TriClass> {
+fn model_plan_class(app: &SolveApp, b: &orbe_engine::doc::ModelBody, active_bodies: &Option<ActiveBodyNames>) -> Option<crate::gpu::TriClass> {
     if app.preview.effective_replaced().contains(&b.name) {
         return None;
     }
@@ -1931,7 +1931,7 @@ fn model_plan_class(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, activ
 #[derive(Clone)]
 pub(crate) struct CachedBlock {
     bytes: std::sync::Arc<crate::gpu::BlockBytes>,
-    meshes: Vec<std::sync::Arc<solidcraft_engine::geom::Mesh>>,
+    meshes: Vec<std::sync::Arc<orbe_engine::geom::Mesh>>,
     /// Each body's share of the block: its vertices, its opaque runs of them (whole-body
     /// highlights draw those again), and the face classes the runs were built from.
     ranges: Vec<BodyRange>,
@@ -1963,23 +1963,23 @@ struct BodyRange {
 /// [`ViewportState::mesh_bounds`]: each box by the shared mesh it was measured on (held, so its
 /// address stays its own) and the placement that moved it ([`ModelBody::mesh_in_place`]).
 ///
-/// [`ModelBody::mesh_in_place`]: solidcraft_engine::doc::ModelBody::mesh_in_place
-type MeshBounds = std::collections::HashMap<(usize, [u64; 16]), (std::sync::Arc<solidcraft_engine::geom::Mesh>, solidcraft_engine::geom::Aabb3)>;
+/// [`ModelBody::mesh_in_place`]: orbe_engine::doc::ModelBody::mesh_in_place
+type MeshBounds = std::collections::HashMap<(usize, [u64; 16]), (std::sync::Arc<orbe_engine::geom::Mesh>, orbe_engine::geom::Aabb3)>;
 
 /// [`ViewportState::instanced_tris`].
-type InstancedTris = std::collections::HashMap<usize, (std::sync::Arc<solidcraft_engine::geom::Mesh>, std::sync::Arc<crate::gpu::SharedTris>)>;
+type InstancedTris = std::collections::HashMap<usize, (std::sync::Arc<orbe_engine::geom::Mesh>, std::sync::Arc<crate::gpu::SharedTris>)>;
 
 /// The meshes of a mesh's looks ([`ViewportState::look_parts`]): by the mesh's address and a digest
 /// of which faces share a look, the mesh (held, so its address stays its own) and one part per look.
 type LookParts = std::collections::HashMap<
     (usize, u64),
-    (std::sync::Arc<solidcraft_engine::geom::Mesh>, std::sync::Arc<Vec<std::sync::Arc<solidcraft_engine::geom::Mesh>>>),
+    (std::sync::Arc<orbe_engine::geom::Mesh>, std::sync::Arc<Vec<std::sync::Arc<orbe_engine::geom::Mesh>>>),
 >;
 
 /// The part of `mesh` made of the triangles whose face is in look `look` (`group`: each face's
 /// look): the same vertices, the other triangles left out.
-fn look_part(mesh: &solidcraft_engine::geom::Mesh, group: &[u32], look: u32) -> solidcraft_engine::geom::Mesh {
-    let mut part = solidcraft_engine::geom::Mesh { positions: mesh.positions.clone(), normals: mesh.normals.clone(), ..Default::default() };
+fn look_part(mesh: &orbe_engine::geom::Mesh, group: &[u32], look: u32) -> orbe_engine::geom::Mesh {
+    let mut part = orbe_engine::geom::Mesh { positions: mesh.positions.clone(), normals: mesh.normals.clone(), ..Default::default() };
     for (t, f) in mesh.triangles.iter().zip(&mesh.tri_face) {
         if group.get(*f as usize) == Some(&look) {
             part.triangles.push(*t);
@@ -1996,11 +1996,11 @@ pub(crate) const INSTANCE_ALONE: usize = 50_000;
 /// Pack a complete imported mesh from its indexed geometry when the facets supply their own
 /// normals. B-reps, authored normals and subsets for individual looks use the shared vertex weld.
 fn build_shared_tris(
-    mesh: &solidcraft_engine::geom::Mesh,
-    body: Option<&solidcraft_engine::doc::ModelBody>,
+    mesh: &orbe_engine::geom::Mesh,
+    body: Option<&orbe_engine::doc::ModelBody>,
 ) -> std::sync::Arc<crate::gpu::SharedTris> {
     let tris = body
-        .and_then(solidcraft_engine::doc::ModelBody::flat_mesh_in_place)
+        .and_then(orbe_engine::doc::ModelBody::flat_mesh_in_place)
         .filter(|(_, triangles)| triangles.len() == mesh.triangles.len())
         .and_then(|(positions, triangles)| crate::gpu::SharedTris::from_flat_indexed(positions, triangles))
         .unwrap_or_else(|| crate::gpu::SharedTris::new(mesh));
@@ -2009,7 +2009,7 @@ fn build_shared_tris(
 
 /// Shared vertices made ahead, off the window thread ([`warm_shared_tris`]), by mesh address
 /// (the mesh held, so its address stays its own), until a scene takes them.
-static WARMED: std::sync::Mutex<Vec<(std::sync::Arc<solidcraft_engine::geom::Mesh>, std::sync::Arc<crate::gpu::SharedTris>)>> =
+static WARMED: std::sync::Mutex<Vec<(std::sync::Arc<orbe_engine::geom::Mesh>, std::sync::Arc<crate::gpu::SharedTris>)>> =
     std::sync::Mutex::new(Vec::new());
 /// Most meshes kept warmed and not taken yet (a design opened and closed before it was drawn).
 const MAX_WARMED: usize = 8;
@@ -2017,7 +2017,7 @@ const MAX_WARMED: usize = 8;
 /// Make a large mesh's shared vertices ahead of its first scene, on the caller's thread (the
 /// background mesher, after a file is opened or inserted), to keep packing geometry off the
 /// first frame that shows it.
-pub(crate) fn warm_shared_tris(mesh: &std::sync::Arc<solidcraft_engine::geom::Mesh>, body: &solidcraft_engine::doc::ModelBody) {
+pub(crate) fn warm_shared_tris(mesh: &std::sync::Arc<orbe_engine::geom::Mesh>, body: &orbe_engine::doc::ModelBody) {
     if mesh.triangles.len() < INSTANCE_ALONE || WARMED.lock().map_or(true, |w| w.iter().any(|(m, _)| std::sync::Arc::ptr_eq(m, mesh))) {
         return;
     }
@@ -2043,7 +2043,7 @@ pub(crate) struct WarmedParts(std::sync::Arc<std::sync::Mutex<std::collections::
 /// One part's slot in [`WarmedParts`]: its mesh, and what is made of it (`None`: taken by a
 /// scene). The first placement to reach the part makes it; the others wait for that one.
 struct WarmSlot {
-    mesh: std::sync::Arc<solidcraft_engine::geom::Mesh>,
+    mesh: std::sync::Arc<orbe_engine::geom::Mesh>,
     made: Option<std::sync::Arc<std::sync::OnceLock<WarmMade>>>,
 }
 
@@ -2052,7 +2052,7 @@ type WarmMade = (std::sync::Arc<crate::gpu::SharedTris>, Option<std::sync::Arc<c
 
 /// One part made ahead: its mesh, shared vertices and shared edges (`None`: not wanted).
 pub(crate) type WarmedPart =
-    (std::sync::Arc<solidcraft_engine::geom::Mesh>, std::sync::Arc<crate::gpu::SharedTris>, Option<std::sync::Arc<crate::gpu::SharedEdges>>);
+    (std::sync::Arc<orbe_engine::geom::Mesh>, std::sync::Arc<crate::gpu::SharedTris>, Option<std::sync::Arc<crate::gpu::SharedEdges>>);
 
 impl WarmedParts {
     /// The parts made and not taken yet.
@@ -2069,9 +2069,9 @@ impl WarmedParts {
 /// a part is made.
 pub(crate) fn warm_part(
     parts: &WarmedParts,
-    mesh: &std::sync::Arc<solidcraft_engine::geom::Mesh>,
+    mesh: &std::sync::Arc<orbe_engine::geom::Mesh>,
     edges: bool,
-    body: Option<&solidcraft_engine::doc::ModelBody>,
+    body: Option<&orbe_engine::doc::ModelBody>,
 ) {
     let key = std::sync::Arc::as_ptr(mesh) as usize;
     let once = {
@@ -2094,7 +2094,7 @@ pub(crate) fn warm_part(
 /// `mesh`'s part made ahead, if the design being opened has it made, taken: the scenes keep it
 /// from then on, so the parts made ahead hold nothing once all are shown (the slot stays, so the
 /// part is not made again).
-fn taken_part(parts: Option<&WarmedParts>, mesh: &std::sync::Arc<solidcraft_engine::geom::Mesh>) -> Option<WarmedPart> {
+fn taken_part(parts: Option<&WarmedParts>, mesh: &std::sync::Arc<orbe_engine::geom::Mesh>) -> Option<WarmedPart> {
     let mut p = parts?.0.lock().ok()?;
     let slot = p.get_mut(&(std::sync::Arc::as_ptr(mesh) as usize)).filter(|s| std::sync::Arc::ptr_eq(&s.mesh, mesh))?;
     let (tris, edges) = slot.made.as_ref()?.get()?.clone();
@@ -2103,7 +2103,7 @@ fn taken_part(parts: Option<&WarmedParts>, mesh: &std::sync::Arc<solidcraft_engi
 }
 
 /// The shared vertices made ahead for `mesh`, taken from the warmed ones.
-fn taken_shared_tris(mesh: &std::sync::Arc<solidcraft_engine::geom::Mesh>) -> Option<std::sync::Arc<crate::gpu::SharedTris>> {
+fn taken_shared_tris(mesh: &std::sync::Arc<orbe_engine::geom::Mesh>) -> Option<std::sync::Arc<crate::gpu::SharedTris>> {
     let mut warmed = WARMED.lock().ok()?;
     let at = warmed.iter().position(|(m, _)| std::sync::Arc::ptr_eq(m, mesh))?;
     Some(warmed.remove(at).1)
@@ -2118,11 +2118,11 @@ fn taken_shared_tris(mesh: &std::sync::Arc<solidcraft_engine::geom::Mesh>) -> Op
 #[derive(Clone, Default)]
 struct SimplifiedEdges(std::sync::Arc<std::sync::Mutex<SimplifiedMap>>);
 
-type SimplifiedMap = std::collections::HashMap<(usize, u64), (std::sync::Arc<solidcraft_engine::geom::Mesh>, std::sync::Arc<Vec<Vec<Vec3>>>)>;
+type SimplifiedMap = std::collections::HashMap<(usize, u64), (std::sync::Arc<orbe_engine::geom::Mesh>, std::sync::Arc<Vec<Vec<Vec3>>>)>;
 
 impl SimplifiedEdges {
     /// `mesh`'s edges simplified to `tol`, made the first time.
-    fn of(&self, mesh: &std::sync::Arc<solidcraft_engine::geom::Mesh>, tol: f64) -> std::sync::Arc<Vec<Vec<Vec3>>> {
+    fn of(&self, mesh: &std::sync::Arc<orbe_engine::geom::Mesh>, tol: f64) -> std::sync::Arc<Vec<Vec<Vec3>>> {
         let key = (std::sync::Arc::as_ptr(mesh) as usize, tol.to_bits());
         if let Ok(map) = self.0.lock()
             && let Some((_, edges)) = map.get(&key).filter(|(held, _)| std::sync::Arc::ptr_eq(held, mesh))
@@ -2148,7 +2148,7 @@ impl SimplifiedEdges {
 
 /// Whether a placement keeps distances (its turn orthonormal, as a rigid move or a mirror is): its
 /// edges simplified before it moves them are the same as simplified after.
-fn keeps_distances(m: &solidcraft_engine::doc::Mat) -> bool {
+fn keeps_distances(m: &orbe_engine::doc::Mat) -> bool {
     let column = |c: usize| Vec3::new(m[c][0], m[c][1], m[c][2]);
     let (x, y, z) = (column(0), column(1), column(2));
     [x.dot(x), y.dot(y), z.dot(z)].iter().all(|l| (l - 1.0).abs() < 1e-9) && x.dot(y).abs() < 1e-9 && x.dot(z).abs() < 1e-9 && y.dot(z).abs() < 1e-9
@@ -2174,9 +2174,9 @@ struct BodyDraw {
     /// changed edge step finds its block ([`PublishedBlocks::block_of`]).
     id: usize,
     /// Its mesh where it stands, or (with `place`) the shared mesh `place` moves there.
-    mesh: std::sync::Arc<solidcraft_engine::geom::Mesh>,
+    mesh: std::sync::Arc<orbe_engine::geom::Mesh>,
     /// The move from `mesh` to where the body stands, for a body drawn as an instance.
-    place: Option<solidcraft_engine::doc::Mat>,
+    place: Option<orbe_engine::doc::Mat>,
     /// The palette index of each face's colour, and the body's fallback (shared by the copies
     /// of a part that look the same, [`CopyLook`]).
     face_colors: std::sync::Arc<[crate::gpu::PaletteIndex]>,
@@ -2260,7 +2260,7 @@ impl BodyDraw {
                 out.triangle([a.0, b.0, c.0], [a.1, b.1, c.1], color(ti), class(ti));
             }
         }
-        let placed = |p: Vec3| self.place.as_ref().map_or(p, |m| solidcraft_engine::doc::apply_point(m, p));
+        let placed = |p: Vec3| self.place.as_ref().map_or(p, |m| orbe_engine::doc::apply_point(m, p));
         let at = |p: Vec3| placed(p).to_f32();
         // A placed copy's edges: its part's simplified once for every copy that keeps distances
         // (most do). A body drawn from its own mesh simplifies its own: nothing would share them.
@@ -2315,7 +2315,7 @@ const VERTEX_MARKER_PX: f32 = 4.0;
 /// Where `mesh`'s vertices are: the ends of the edges a vertex can be picked from, each once. A
 /// mesh body's outlines (no B-rep edges) have none; ends of tangent edges the shaded view leaves
 /// out are kept, as they can still be picked.
-fn vertex_markers(mesh: &solidcraft_engine::geom::Mesh) -> Vec<Vec3> {
+fn vertex_markers(mesh: &orbe_engine::geom::Mesh) -> Vec<Vec3> {
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
     for (ei, e) in mesh.edges.iter().enumerate() {
@@ -2472,9 +2472,9 @@ fn reindex_block(block: CachedBlock, draws: &[BodyDraw]) -> CachedBlock {
 /// than once, and large bodies ([`INSTANCE_ALONE`]), with each body's placement.
 struct Instances {
     /// Each candidate body's shared mesh, placement and eligibility for existing LODs, by name.
-    candidates: std::collections::HashMap<String, (std::sync::Arc<solidcraft_engine::geom::Mesh>, solidcraft_engine::doc::Mat, bool)>,
+    candidates: std::collections::HashMap<String, (std::sync::Arc<orbe_engine::geom::Mesh>, orbe_engine::doc::Mat, bool)>,
     /// The meshes drawn as instances, in the order their first placement came, by address.
-    meshes: Vec<(std::sync::Arc<solidcraft_engine::geom::Mesh>, crate::gpu::InstancedMesh)>,
+    meshes: Vec<(std::sync::Arc<orbe_engine::geom::Mesh>, crate::gpu::InstancedMesh)>,
     /// Where a mesh's look already is in `meshes`, so placing a body is a lookup, not a scan.
     by_mesh: std::collections::HashMap<(usize, crate::gpu::InstanceLook), usize>,
     /// Each body placed whole and opaque as an instance, and where: its mesh's index in `meshes`
@@ -2485,7 +2485,7 @@ struct Instances {
     /// The parts of meshes drawn a look at a time, from the last scene and made in this one.
     parts: LookParts,
     /// The meshes placed whose levels of detail are not made yet: each one's place in `meshes`.
-    waiting: Vec<(usize, std::sync::Arc<solidcraft_engine::geom::Mesh>)>,
+    waiting: Vec<(usize, std::sync::Arc<orbe_engine::geom::Mesh>)>,
     /// The parts this scene used (the others are dropped when it holds every shown body).
     parts_used: std::collections::HashSet<(usize, u64)>,
     /// Where the instances' edges are drawn from each mesh's shared edges (`None`: from the
@@ -2501,7 +2501,7 @@ impl Instances {
     ///
     /// A scene of only some of the bodies (`whole` false: a drag's layer and the model beside
     /// it) leaves the kept triangles of the others where they are.
-    fn new(app: &SolveApp, shown: &[&solidcraft_engine::doc::ModelBody], shaded: bool, whole: bool, edges: bool) -> Instances {
+    fn new(app: &SolveApp, shown: &[&orbe_engine::doc::ModelBody], shaded: bool, whole: bool, edges: bool) -> Instances {
         let kept = app.viewport.instanced_tris.lock().map(|mut k| if whole { std::mem::take(&mut *k) } else { k.clone() }).unwrap_or_default();
         let mut candidates = std::collections::HashMap::new();
         if shaded {
@@ -2545,13 +2545,13 @@ impl Instances {
     /// `motion`: its shared mesh and placement.
     fn place(
         &mut self,
-        b: &solidcraft_engine::doc::ModelBody,
+        b: &orbe_engine::doc::ModelBody,
         col: crate::gpu::PaletteIndex,
         edge: (crate::gpu::PaletteIndex, crate::gpu::PaletteIndex),
         look: crate::gpu::InstanceLook,
         oit: bool,
         motion: u32,
-    ) -> Option<(std::sync::Arc<solidcraft_engine::geom::Mesh>, solidcraft_engine::doc::Mat)> {
+    ) -> Option<(std::sync::Arc<orbe_engine::geom::Mesh>, orbe_engine::doc::Mat)> {
         let (mesh, m, lod_eligible) = self.candidates.get(&b.name)?.clone();
         // A smaller single reference mesh formerly used the sorted CPU glass stream.
         if !lod_eligible && matches!(look, crate::gpu::InstanceLook::Glass | crate::gpu::InstanceLook::Faded) && !oit {
@@ -2569,13 +2569,13 @@ impl Instances {
     /// a look could not be drawn as an instance.
     fn place_looks(
         &mut self,
-        b: &solidcraft_engine::doc::ModelBody,
+        b: &orbe_engine::doc::ModelBody,
         looks: &[(crate::gpu::PaletteIndex, crate::gpu::InstanceLook)],
         group: &[u32],
         edge: (crate::gpu::PaletteIndex, crate::gpu::PaletteIndex),
         oit: bool,
         motion: u32,
-    ) -> Option<(std::sync::Arc<solidcraft_engine::geom::Mesh>, solidcraft_engine::doc::Mat)> {
+    ) -> Option<(std::sync::Arc<orbe_engine::geom::Mesh>, orbe_engine::doc::Mat)> {
         let (mesh, m, _) = self.candidates.get(&b.name)?.clone();
         // Glass parts sort on the CPU without order-independent blending: as the body itself.
         if !oit && looks.iter().any(|(_, l)| matches!(l, crate::gpu::InstanceLook::Glass | crate::gpu::InstanceLook::Faded)) {
@@ -2617,15 +2617,15 @@ impl Instances {
     #[allow(clippy::too_many_arguments)]
     fn add_placement(
         &mut self,
-        mesh: &std::sync::Arc<solidcraft_engine::geom::Mesh>,
-        m: &solidcraft_engine::doc::Mat,
+        mesh: &std::sync::Arc<orbe_engine::geom::Mesh>,
+        m: &orbe_engine::doc::Mat,
         levels: bool,
         closed: bool,
         col: crate::gpu::PaletteIndex,
         edge: (crate::gpu::PaletteIndex, crate::gpu::PaletteIndex),
         look: crate::gpu::InstanceLook,
         shared_edges_too: bool,
-        body: Option<&solidcraft_engine::doc::ModelBody>,
+        body: Option<&orbe_engine::doc::ModelBody>,
         motion: u32,
     ) -> Option<()> {
         let mesh = mesh.clone();
@@ -2666,7 +2666,7 @@ impl Instances {
             }
         };
         let (_, inst) = self.meshes.get_mut(at)?;
-        let row = u32::try_from(inst.instances.len() / solidcraft_viewport_gpu::view::INSTANCE_SIZE).unwrap_or(0);
+        let row = u32::try_from(inst.instances.len() / orbe_viewport_gpu::view::INSTANCE_SIZE).unwrap_or(0);
         inst.place_moved(rows, col, edge.0, edge.1, motion);
         if let Some(b) = body
             && look == crate::gpu::InstanceLook::Opaque
@@ -2725,13 +2725,13 @@ impl Instances {
 
 /// Each instanced mesh's shared edges by its address, the mesh held ([`shared_edges`]).
 type SharedEdgesCache = std::sync::Arc<
-    std::sync::Mutex<std::collections::HashMap<usize, (std::sync::Arc<solidcraft_engine::geom::Mesh>, std::sync::Arc<crate::gpu::SharedEdges>)>>,
+    std::sync::Mutex<std::collections::HashMap<usize, (std::sync::Arc<orbe_engine::geom::Mesh>, std::sync::Arc<crate::gpu::SharedEdges>)>>,
 >;
 
 /// `mesh`'s model edges as the shaded view draws them, for the renderer to draw at each of its
 /// placements, and coarser copies for placements small on screen, simplified as a block's edges
 /// are ([`crate::edge_detail`]). Made once per mesh.
-fn shared_edges(cache: &SharedEdgesCache, mesh: &std::sync::Arc<solidcraft_engine::geom::Mesh>) -> std::sync::Arc<crate::gpu::SharedEdges> {
+fn shared_edges(cache: &SharedEdgesCache, mesh: &std::sync::Arc<orbe_engine::geom::Mesh>) -> std::sync::Arc<crate::gpu::SharedEdges> {
     let key = std::sync::Arc::as_ptr(mesh) as usize;
     if let Ok(c) = cache.lock()
         && let Some((m, e)) = c.get(&key)
@@ -2748,7 +2748,7 @@ fn shared_edges(cache: &SharedEdgesCache, mesh: &std::sync::Arc<solidcraft_engin
 
 /// `mesh`'s shown edges at one level: each simplified to `tolerance` (mm), and those whose whole
 /// extent is under it left out ([`make_shared_edges`]).
-fn level_polylines(mesh: &solidcraft_engine::geom::Mesh, shown: &impl Fn(usize) -> bool, tolerance: f64) -> Vec<Vec<[f32; 3]>> {
+fn level_polylines(mesh: &orbe_engine::geom::Mesh, shown: &impl Fn(usize) -> bool, tolerance: f64) -> Vec<Vec<[f32; 3]>> {
     mesh.edges
         .iter()
         .enumerate()
@@ -2759,7 +2759,7 @@ fn level_polylines(mesh: &solidcraft_engine::geom::Mesh, shown: &impl Fn(usize) 
 
 /// The diagonal of the box around an edge's points (mm).
 fn edge_extent(points: &[Vec3]) -> f64 {
-    let mut b = solidcraft_engine::geom::Aabb3::EMPTY;
+    let mut b = orbe_engine::geom::Aabb3::EMPTY;
     for p in points {
         b.add(*p);
     }
@@ -2767,7 +2767,7 @@ fn edge_extent(points: &[Vec3]) -> f64 {
 }
 
 /// `mesh`'s shared edges, made ([`shared_edges`]).
-fn make_shared_edges(mesh: &solidcraft_engine::geom::Mesh) -> std::sync::Arc<crate::gpu::SharedEdges> {
+fn make_shared_edges(mesh: &orbe_engine::geom::Mesh) -> std::sync::Arc<crate::gpu::SharedEdges> {
     let shown = |i: usize| mesh.edge_visible(i) && mesh.shaded_edge_visible(i);
     let bounds = mesh.bounds();
     let size = (bounds.max - bounds.min).len();
@@ -2803,9 +2803,9 @@ fn make_shared_edges(mesh: &solidcraft_engine::geom::Mesh) -> std::sync::Arc<cra
 /// without making the moved copy); `None` for a body drawn finer than its display quality.
 fn shared_mesh(
     app: &SolveApp,
-    b: &solidcraft_engine::doc::ModelBody,
-) -> Option<(std::sync::Arc<solidcraft_engine::geom::Mesh>, solidcraft_engine::doc::Mat)> {
-    use solidcraft_engine::doc::display_quality::{DisplayQuality, current};
+    b: &orbe_engine::doc::ModelBody,
+) -> Option<(std::sync::Arc<orbe_engine::geom::Mesh>, orbe_engine::doc::Mat)> {
+    use orbe_engine::doc::display_quality::{DisplayQuality, current};
     if refined(app, b).is_some() {
         return None;
     }
@@ -3031,7 +3031,7 @@ fn build_scene_published(app: &SolveApp) -> (GpuScene, PublishedBlocks) {
 /// Section: the outline of each body where each plane cuts what the section keeps, and where two
 /// planes' cuts meet, in the view's text colour (#4146), and the cut solid bodies' hatches by
 /// part on their palette entries.
-fn section_outlines(sc: &mut GpuScene, app: &SolveApp, st: &solidcraft_engine::doc::ModelState) {
+fn section_outlines(sc: &mut GpuScene, app: &SolveApp, st: &orbe_engine::doc::ModelState) {
     let planes = section_planes(app);
     if planes.is_empty() {
         return;
@@ -3049,13 +3049,13 @@ fn section_outlines(sc: &mut GpuScene, app: &SolveApp, st: &solidcraft_engine::d
         let key = std::sync::Arc::as_ptr(&mesh) as usize;
         let index = match kept.remove(&key).filter(|(m, _)| std::sync::Arc::ptr_eq(m, &mesh)) {
             Some((_, index)) => index,
-            None => std::sync::Arc::new(solidcraft_engine::view::SectionIndex::new(&mesh)),
+            None => std::sync::Arc::new(orbe_engine::view::SectionIndex::new(&mesh)),
         };
         let mut segments = Vec::new();
         for (i, cut) in planes.iter().enumerate() {
             let own = index.segments(&mesh, cut.origin, cut.normal);
-            let creases = solidcraft_engine::view::section_creases(&own, &planes, i, index.nudge());
-            for (a, c) in own.into_iter().filter_map(|(a, c)| solidcraft_engine::view::outline_part(a, c, &planes, i)).chain(creases) {
+            let creases = orbe_engine::view::section_creases(&own, &planes, i, index.nudge());
+            for (a, c) in own.into_iter().filter_map(|(a, c)| orbe_engine::view::outline_part(a, c, &planes, i)).chain(creases) {
                 sc.line(a.to_f32(), c.to_f32(), col, 1.8, false);
                 segments.push((a, c));
             }
@@ -3068,9 +3068,9 @@ fn section_outlines(sc: &mut GpuScene, app: &SolveApp, st: &solidcraft_engine::d
     }
     // Each cut body's hatch on all its palette entries (its colour, faces and placements), the
     // parts told apart on the first plane.
-    let parts: Vec<solidcraft_viewport::hatch::CutPart> =
-        cuts.iter().map(|(name, segments)| solidcraft_viewport::hatch::CutPart { seed: solidcraft_viewport::hatch::seed(name), segments }).collect();
-    let hatches = planes.first().map(|c| solidcraft_viewport::hatch::hatches(&parts, c.normal)).unwrap_or_default();
+    let parts: Vec<orbe_viewport::hatch::CutPart> =
+        cuts.iter().map(|(name, segments)| orbe_viewport::hatch::CutPart { seed: orbe_viewport::hatch::seed(name), segments }).collect();
+    let hatches = planes.first().map(|c| orbe_viewport::hatch::hatches(&parts, c.normal)).unwrap_or_default();
     let arena = app.viewport.palette.lock().unwrap_or_else(|e| e.into_inner());
     let palette = std::sync::Arc::make_mut(&mut sc.palette);
     for ((name, _), hatch) in cuts.iter().zip(hatches) {
@@ -3148,7 +3148,7 @@ fn keep_body_tris(app: &SolveApp, made: &std::collections::HashMap<u64, CachedBl
 /// it holds by key. `whole`: all of the shown bodies (see [`Instances::new`]).
 fn body_scene(
     app: &SolveApp,
-    st: &solidcraft_engine::doc::ModelState,
+    st: &orbe_engine::doc::ModelState,
     takes: impl Fn(usize) -> bool,
     whole: bool,
     kept: &mut std::collections::HashMap<u64, CachedBlock>,
@@ -3170,11 +3170,11 @@ fn body_scene(
     // Every shown body, and the ones this scene takes. The arena and the appearance cache
     // keep every shown body, so a scene of some of them (a drag drawn as a layer) leaves the
     // others' slots and looks as they were.
-    let visible = |b: &&solidcraft_engine::doc::ModelBody| {
+    let visible = |b: &&orbe_engine::doc::ModelBody| {
         (app.body_visible(&b.name) || isolate_ghost(app, &b.name).is_some()) && !app.preview.effective_replaced().contains(&b.name)
     };
     let shown_names: Vec<&str> = st.bodies.iter().filter(visible).map(|b| b.name.as_str()).collect();
-    let shown: Vec<&solidcraft_engine::doc::ModelBody> =
+    let shown: Vec<&orbe_engine::doc::ModelBody> =
         st.bodies.iter().enumerate().filter(|(i, b)| takes(*i) && visible(b)).map(|(_, b)| b).collect();
     let mut arena = app.viewport.palette.lock().unwrap_or_else(|e| e.into_inner());
     arena.sync(shown_names.iter().copied());
@@ -3242,7 +3242,7 @@ fn body_scene(
     let mut instances = Instances::new(app, &shown, shaded, whole, edges);
     let mut edge_placements = std::collections::HashMap::new();
     sc.instanced_hidden_edges = hidden_edges && instances.edges.is_some();
-    let mut thread_budget = solidcraft_engine::cosmetic_threads::Budget::default();
+    let mut thread_budget = orbe_engine::cosmetic_threads::Budget::default();
     for (b, (faded, identity, slots, copy)) in shown.into_iter().zip(keyed) {
         // What an Isolate hid, shown as its edges: faint edges, no faces, never from a plan or an
         // instance (whose faces those draw).
@@ -3274,7 +3274,7 @@ fn body_scene(
             && resolved.face_looks.values().all(|l| l.opacity >= 0.999)
         {
             let mesh = shown_mesh(app, b, &active_bodies);
-            for (a, c) in solidcraft_engine::cosmetic_threads::segments_with_budget(b, &mesh, &st.threads, &mut thread_budget) {
+            for (a, c) in orbe_engine::cosmetic_threads::segments_with_budget(b, &mesh, &st.threads, &mut thread_budget) {
                 sc.line(a.to_f32(), c.to_f32(), slots.edge, 0.85, false);
             }
         }
@@ -3489,9 +3489,9 @@ fn body_scene(
 
 /// A palette slot's PBR finish in colour `color` (sRGB): the look's metallic, roughness and IOR,
 /// or none.
-fn finish(color: Color32, pbr: Option<solidcraft_engine::doc::pbr_appearance::PbrParameters>) -> crate::gpu::Material {
+fn finish(color: Color32, pbr: Option<orbe_engine::doc::pbr_appearance::PbrParameters>) -> crate::gpu::Material {
     pbr.map_or_else(crate::gpu::Material::default, |p| crate::gpu::Material {
-        base: [color.r(), color.g(), color.b()].map(|c| solidcraft_color::srgb::decode8(c) as f32),
+        base: [color.r(), color.g(), color.b()].map(|c| orbe_color::srgb::decode8(c) as f32),
         metallic: p.metallic() as f32,
         roughness: p.roughness() as f32,
         ior: p.dielectric_ior() as f32,
@@ -3504,9 +3504,9 @@ fn finish(color: Color32, pbr: Option<solidcraft_engine::doc::pbr_appearance::Pb
 /// `continuity` tokens by its verdict ([`SeamVerdict::of`]): curvature continuous (G2 and up),
 /// tangent with a curvature jump (G1), a crease (G0), and faces that do not meet.
 ///
-/// [`SeamVerdict::of`]: solidcraft_engine::kernel::SeamVerdict::of
-pub(crate) fn continuity_color(t: &Tokens, order: Option<solidcraft_engine::kernel::Continuity>) -> Color32 {
-    use solidcraft_engine::kernel::SeamVerdict as V;
+/// [`SeamVerdict::of`]: orbe_engine::kernel::SeamVerdict::of
+pub(crate) fn continuity_color(t: &Tokens, order: Option<orbe_engine::kernel::Continuity>) -> Color32 {
+    use orbe_engine::kernel::SeamVerdict as V;
     let [smooth, jump, sharp, gap] = t.continuity;
     match V::of(order) {
         V::Smooth => smooth,
@@ -3518,7 +3518,7 @@ pub(crate) fn continuity_color(t: &Tokens, order: Option<solidcraft_engine::kern
 
 /// The stroke width of a measured seam: 2.6 px, and one more for each order past G2 the
 /// curvature-continuous seams meet (G3, G4), which share G2's colour.
-pub(crate) fn seam_width(order: Option<solidcraft_engine::kernel::Continuity>) -> f32 {
+pub(crate) fn seam_width(order: Option<orbe_engine::kernel::Continuity>) -> f32 {
     let past_g2 = order.map_or(0, |g| g.order().saturating_sub(2));
     2.6 + past_g2 as f32
 }
@@ -3564,7 +3564,7 @@ fn refresh_wireframe(app: &mut SolveApp, proj: &Proj, model_key: u64) {
             }
             // The model scene already requested these display meshes. Reuse placements'
             // shared triangles instead of materializing a moved copy during each drag.
-            let (mesh, placement) = shared_mesh(app, body).unwrap_or_else(|| (drawn_mesh(app, body), solidcraft_engine::doc::IDENTITY));
+            let (mesh, placement) = shared_mesh(app, body).unwrap_or_else(|| (drawn_mesh(app, body), orbe_engine::doc::IDENTITY));
             crate::wireframe_silhouettes::Source::new(mesh, placement)
         });
     }
@@ -3610,14 +3610,14 @@ pub(crate) fn build_sketch_scene(app: &SolveApp, proj: &Proj) -> GpuScene {
         // camera's Z-up frame), or the upright origin plane facing the view when the ground is
         // seen edge-on.
         let (c, u, v, slant, ext, far_reach, w3): (Vec3, Vec3, Vec3, f64, f64, f64, Box<dyn Fn(Vec3) -> [f32; 3]>) = if let Some(pl) = &sketch_plane {
-            let (c, u, v) = solidcraft_engine::view::sketch_grid_frame(pl, app.cam.target, major);
+            let (c, u, v) = orbe_engine::view::sketch_grid_frame(pl, app.cam.target, major);
             // How steeply the sketch's plane is seen: the grid reaches as far on it as the view
             // is wide, so the fade with the distance does too (#4214). The sketch's plane is in
             // the world, as the camera's direction is.
             let n = u.cross(v);
             let slant = app.cam.back().dot(n);
             let ext = grid_ext(app.cam.half_height(), major, slant);
-            let far_reach = solidcraft_engine::view::grid_far_reach(&proj.cam, picture_far(app, &proj.cam), c, n);
+            let far_reach = orbe_engine::view::grid_far_reach(&proj.cam, picture_far(app, &proj.cam), c, n);
             (c, u, v, slant, ext, far_reach, Box::new(|p| p.to_f32()))
         } else {
             let tf = app.cam.to_frame(app.cam.target);
@@ -3645,7 +3645,7 @@ pub(crate) fn build_sketch_scene(app: &SolveApp, proj: &Proj) -> GpuScene {
             let c = snap(u) + snap(v);
             // The far plane cuts the ground, and the grid's plane is the camera's frame's.
             let far_reach =
-                solidcraft_engine::view::grid_far_reach(&proj.cam, picture_far(app, &proj.cam), app.cam.from_frame(c), app.cam.from_frame(n));
+                orbe_engine::view::grid_far_reach(&proj.cam, picture_far(app, &proj.cam), app.cam.from_frame(c), app.cam.from_frame(n));
             (c, u, v, slant, ext, far_reach, Box::new(|p| app.cam.from_frame(p).to_f32()))
         };
         // The grid fades out with the distance from the middle of the view (#4214): it used to
@@ -3699,7 +3699,7 @@ pub(crate) fn build_sketch_scene(app: &SolveApp, proj: &Proj) -> GpuScene {
     // Each sketch where it is edited, if shown there (the identity), and on the other copies of
     // its part that are shown.
     let own: std::collections::HashSet<u64> = visible_sketches(app).into_iter().collect();
-    let shown: Vec<(u64, &solidcraft_engine::doc::SolvedSketch, bool, Vec<solidcraft_engine::doc::Mat>)> = st
+    let shown: Vec<(u64, &orbe_engine::doc::SolvedSketch, bool, Vec<orbe_engine::doc::Mat>)> = st
         .sketches
         .iter()
         .filter_map(|ss| {
@@ -3710,10 +3710,10 @@ pub(crate) fn build_sketch_scene(app: &SolveApp, proj: &Proj) -> GpuScene {
                 (sid, ss, false, frames)
             })
         })
-        .chain(failing.iter().map(|ss| (ss.feature, &**ss, true, vec![solidcraft_engine::doc::IDENTITY])))
+        .chain(failing.iter().map(|ss| (ss.feature, &**ss, true, vec![orbe_engine::doc::IDENTITY])))
         .collect();
     for (sid, ss, failed, frames) in shown {
-        let at = |m: &solidcraft_engine::doc::Mat, p: Vec3| solidcraft_engine::doc::apply_point(m, p).to_f32();
+        let at = |m: &orbe_engine::doc::Mat, p: Vec3| orbe_engine::doc::apply_point(m, p).to_f32();
         // A budget per sketch, so one large sketch leaves the next its curves (#6524).
         let mut uncached = crate::sketch_display::Uncached::default();
         let active = crate::sketch_view::active_sketch(app) == Some(sid);
@@ -3724,7 +3724,7 @@ pub(crate) fn build_sketch_scene(app: &SolveApp, proj: &Proj) -> GpuScene {
         // goes missing rather than a curve.
         let mut typed_curves: std::collections::HashMap<usize, Vec<Vec<Vec3>>> = if here {
             (0..ss.sketch.curves.len())
-                .filter(|i| solidcraft_engine::view::sketch_curve_visible(&ss.sketch, *i))
+                .filter(|i| orbe_engine::view::sketch_curve_visible(&ss.sketch, *i))
                 .map(|i| (i, uncached.curve(&ss.sketch, i, &ss.plane, proj, ppp)))
                 .collect()
         } else {
@@ -3810,7 +3810,7 @@ pub(crate) fn build_sketch_scene(app: &SolveApp, proj: &Proj) -> GpuScene {
 }
 
 fn selected_spline_handles(
-    sk: &solidcraft_engine::sketch::Sketch,
+    sk: &orbe_engine::sketch::Sketch,
     selection: &[Sel],
 ) -> (std::collections::HashSet<String>, std::collections::HashSet<usize>) {
     let selected: std::collections::HashSet<String> = selection
@@ -3833,7 +3833,7 @@ fn selected_spline_handles(
     (selected, handles)
 }
 
-fn selected_spline_handle_mirrors(sk: &solidcraft_engine::sketch::Sketch, selection: &[Sel]) -> Vec<(usize, Vec2)> {
+fn selected_spline_handle_mirrors(sk: &orbe_engine::sketch::Sketch, selection: &[Sel]) -> Vec<(usize, Vec2)> {
     let (selected, _) = selected_spline_handles(sk, selection);
     let mut mirrors = Vec::new();
     for id in selected {
@@ -3848,7 +3848,7 @@ fn selected_spline_handle_mirrors(sk: &solidcraft_engine::sketch::Sketch, select
     mirrors
 }
 
-fn point_drag_mapping(sk: &solidcraft_engine::sketch::Sketch, id: &str, hit_at: Vec2, pointer_at: Vec2, selection: &[Sel]) -> (Vec2, bool) {
+fn point_drag_mapping(sk: &orbe_engine::sketch::Sketch, id: &str, hit_at: Vec2, pointer_at: Vec2, selection: &[Sel]) -> (Vec2, bool) {
     let Some(index) = sk.resolve_point(id) else { return (Vec2::ZERO, false) };
     let Some(point) = sk.point(index) else { return (Vec2::ZERO, false) };
     let mirrored = selected_spline_handle_mirrors(sk, selection)
@@ -3868,7 +3868,7 @@ fn preview_handle_at(app: &SolveApp, proj: &Proj, at: Pos2) -> Option<(String, u
     let mut best: Option<(f32, String, usize, bool)> = None;
     for id in selected {
         let Some(curve) = ss.sketch.curve_index(&id) else { continue };
-        for (k, guide) in solidcraft_engine::view::spline_tangent_guides(&ss.sketch, curve).into_iter().enumerate() {
+        for (k, guide) in orbe_engine::view::spline_tangent_guides(&ss.sketch, curve).into_iter().enumerate() {
             if guide.point.is_some() {
                 continue;
             }
@@ -3893,22 +3893,22 @@ fn store_preview_handle(app: &mut SolveApp, curve: &str, k: usize, mirrored: boo
     let id = reply.get("handles")?.get(k)?.as_str()?.to_string();
     let st = crate::open_meshing::shown_world(app);
     let sk = &st.sketch(sketch)?.sketch;
-    let guide = solidcraft_engine::view::spline_tangent_guides(sk, sk.curve_index(curve)?).into_iter().nth(k)?;
+    let guide = orbe_engine::view::spline_tangent_guides(sk, sk.curve_index(curve)?).into_iter().nth(k)?;
     Some(Hit::SketchPoint { sketch, id, at: if mirrored { guide.mirror } else { guide.handle } })
 }
 
 #[derive(Clone)]
 struct ShadowGeometry {
     key: u64,
-    state: std::sync::Arc<solidcraft_engine::doc::ModelState>,
+    state: std::sync::Arc<orbe_engine::doc::ModelState>,
     bytes: std::sync::Arc<Vec<u8>>,
     palette: std::sync::Arc<crate::gpu::Palette>,
-    projection: Option<std::sync::Arc<solidcraft_viewport_gpu::view::ground_shadow::Projection>>,
+    projection: Option<std::sync::Arc<orbe_viewport_gpu::view::ground_shadow::Projection>>,
 }
 
 /// Changing sides of the ground only changes whether this small shadow is drawn; it never
 /// rebuilds the model's bodies or uploads their plans and colours again.
-fn shadow_geometry(app: &SolveApp, st: &std::sync::Arc<solidcraft_engine::doc::ModelState>) -> ShadowGeometry {
+fn shadow_geometry(app: &SolveApp, st: &std::sync::Arc<orbe_engine::doc::ModelState>) -> ShadowGeometry {
     // With where a joint drag draws its moving bodies: the shadow lies under them there.
     let key = {
         let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -3943,19 +3943,19 @@ fn ground_shadow_shown(app: &SolveApp) -> bool {
 }
 
 /// Each shown body's box in the camera's Z-up frame (the ground is its XY plane).
-fn ground_boxes(app: &SolveApp, st: &std::sync::Arc<solidcraft_engine::doc::ModelState>) -> Vec<solidcraft_engine::geom::Aabb3> {
+fn ground_boxes(app: &SolveApp, st: &std::sync::Arc<orbe_engine::doc::ModelState>) -> Vec<orbe_engine::geom::Aabb3> {
     let boxes = body_bounds(app, st);
     let shown = st.bodies.iter().zip(boxes.iter()).filter(|(x, (_, bb))| !bb.is_empty() && app.body_visible(&x.name));
     shown.map(|(_, (_, bb))| frame_bounds(app, box_corners(bb).into_iter())).collect()
 }
 
 /// The box around all shown bodies in the camera's Z-up frame.
-fn ground_bounds(app: &SolveApp, st: &std::sync::Arc<solidcraft_engine::doc::ModelState>) -> solidcraft_engine::geom::Aabb3 {
-    ground_boxes(app, st).iter().fold(solidcraft_engine::geom::Aabb3::EMPTY, |a, b| a.union(b))
+fn ground_bounds(app: &SolveApp, st: &std::sync::Arc<orbe_engine::doc::ModelState>) -> orbe_engine::geom::Aabb3 {
+    ground_boxes(app, st).iter().fold(orbe_engine::geom::Aabb3::EMPTY, |a, b| a.union(b))
 }
 
 /// The corners of a box.
-fn box_corners(bb: &solidcraft_engine::geom::Aabb3) -> [Vec3; 8] {
+fn box_corners(bb: &orbe_engine::geom::Aabb3) -> [Vec3; 8] {
     std::array::from_fn(|i| {
         Vec3::new(
             if i & 1 == 0 { bb.min.x } else { bb.max.x },
@@ -3967,18 +3967,18 @@ fn box_corners(bb: &solidcraft_engine::geom::Aabb3) -> [Vec3; 8] {
 
 /// The ground the model's ambient occlusion darkens (#3413) under the bodies whose box in the
 /// camera's frame is `bounds`; none in Wireframe.
-fn ground_ao(app: &SolveApp, bounds: solidcraft_engine::geom::Aabb3) -> Option<solidcraft_viewport_gpu::view::GroundAo> {
+fn ground_ao(app: &SolveApp, bounds: orbe_engine::geom::Aabb3) -> Option<orbe_viewport_gpu::view::GroundAo> {
     if app.ui.visual_style == 2 {
         return None;
     }
     let radius = (bounds.diagonal() * 0.04).clamp(1e-4, 1e6) as f32;
-    solidcraft_viewport_gpu::view::GroundAo::new(solidcraft_engine::render::view_bounds(&bounds), ground_height(app, bounds), app.cam.up, radius)
+    orbe_viewport_gpu::view::GroundAo::new(orbe_engine::render::view_bounds(&bounds), ground_height(app, bounds), app.cam.up, radius)
 }
 
 /// The box around `corners` in the camera's Z-up frame.
-fn frame_bounds(app: &SolveApp, corners: impl Iterator<Item = Vec3>) -> solidcraft_engine::geom::Aabb3 {
+fn frame_bounds(app: &SolveApp, corners: impl Iterator<Item = Vec3>) -> orbe_engine::geom::Aabb3 {
     // The bodies' box in the camera's Z-up frame (the ground is its XY plane).
-    let mut b = solidcraft_engine::geom::Aabb3::EMPTY;
+    let mut b = orbe_engine::geom::Aabb3::EMPTY;
     for p in corners {
         b.add(app.cam.to_frame(p));
     }
@@ -3986,7 +3986,7 @@ fn frame_bounds(app: &SolveApp, corners: impl Iterator<Item = Vec3>) -> solidcra
 }
 
 /// Both ground effects share the selected plane, independent of the origin grid.
-fn ground_height(app: &SolveApp, bounds: solidcraft_engine::geom::Aabb3) -> f64 {
+fn ground_height(app: &SolveApp, bounds: orbe_engine::geom::Aabb3) -> f64 {
     // Raised bodies cast onto the origin. Keep the plane below lower bodies, and
     // retain the former floating ground when requested.
     let ground = if app.preferences.ground_shadow_follows_model { bounds.min.z } else { bounds.min.z.min(0.0) };
@@ -3994,15 +3994,15 @@ fn ground_height(app: &SolveApp, bounds: solidcraft_engine::geom::Aabb3) -> f64 
 }
 
 /// A soft dark ellipse on the ground under each group of shown bodies (darkest in the middle).
-fn ground_shadow(sc: &mut GpuScene, app: &SolveApp, framed: Vec<solidcraft_engine::geom::Aabb3>) {
+fn ground_shadow(sc: &mut GpuScene, app: &SolveApp, framed: Vec<orbe_engine::geom::Aabb3>) {
     let first = sc.shadow.len();
-    let all = framed.iter().fold(solidcraft_engine::geom::Aabb3::EMPTY, |a, b| a.union(b));
+    let all = framed.iter().fold(orbe_engine::geom::Aabb3::EMPTY, |a, b| a.union(b));
     if all.is_empty() {
         return;
     }
     // Every ellipse lies on the lowest body's ground, so none floats beside a lower body.
     let z = ground_height(app, all);
-    let dark = if solidcraft_theme::viewport_dark() { 150 } else { 80 };
+    let dark = if orbe_theme::viewport_dark() { 150 } else { 80 };
     for b in shadow_groups(framed) {
         let (c, (rx, ry)) = (b.center(), shadow_radii(&b));
         if !(rx > 0.0 && ry > 0.0) {
@@ -4012,8 +4012,8 @@ fn ground_shadow(sc: &mut GpuScene, app: &SolveApp, framed: Vec<solidcraft_engin
         shadow_ellipse(sc, dark, at);
     }
     if app.preferences.ground_shadow_style == crate::prefs::GroundShadowStyle::Projected
-        && let Some(mut projection) = solidcraft_viewport_gpu::view::ground_shadow::Projection::new(
-            solidcraft_engine::render::view_bounds(&all),
+        && let Some(mut projection) = orbe_viewport_gpu::view::ground_shadow::Projection::new(
+            orbe_engine::render::view_bounds(&all),
             z,
             &app.cam,
             dark as f32 / 255.0 * 0.8,
@@ -4026,7 +4026,7 @@ fn ground_shadow(sc: &mut GpuScene, app: &SolveApp, framed: Vec<solidcraft_engin
 }
 
 /// The half-axes of the ground shadow's ellipse under a box (in the camera's Z-up frame).
-fn shadow_radii(b: &solidcraft_engine::geom::Aabb3) -> (f64, f64) {
+fn shadow_radii(b: &orbe_engine::geom::Aabb3) -> (f64, f64) {
     let size = b.size();
     (size.x * 0.62 + size.z * 0.15, size.y * 0.62 + size.z * 0.15)
 }
@@ -4034,18 +4034,18 @@ fn shadow_radii(b: &solidcraft_engine::geom::Aabb3) -> (f64, f64) {
 /// The boxes the ground shadow draws one ellipse under each (#10442): bodies whose boxes meet on
 /// the ground share one, and bodies apart get one each. One ellipse over all of them was darkest
 /// in its middle, which for two bodies side by side is the empty gap between them.
-fn shadow_groups(mut boxes: Vec<solidcraft_engine::geom::Aabb3>) -> Vec<solidcraft_engine::geom::Aabb3> {
+fn shadow_groups(mut boxes: Vec<orbe_engine::geom::Aabb3>) -> Vec<orbe_engine::geom::Aabb3> {
     // More groups than this is a crowd (an array, an assembly): one ellipse under it all, as
     // before, keeps the scene small.
     const MOST: usize = 64;
-    let meet = |a: &solidcraft_engine::geom::Aabb3, b: &solidcraft_engine::geom::Aabb3| {
+    let meet = |a: &orbe_engine::geom::Aabb3, b: &orbe_engine::geom::Aabb3| {
         a.min.x <= b.max.x && b.min.x <= a.max.x && a.min.y <= b.max.y && b.min.y <= a.max.y
     };
     // Merge until no two groups meet: a merged box can reach a group it missed before.
     let mut merged = true;
     while merged && boxes.len() > 1 {
         merged = false;
-        let mut out: Vec<solidcraft_engine::geom::Aabb3> = Vec::with_capacity(boxes.len());
+        let mut out: Vec<orbe_engine::geom::Aabb3> = Vec::with_capacity(boxes.len());
         for b in boxes {
             match out.iter_mut().find(|o| meet(o, &b)) {
                 Some(o) => {
@@ -4055,7 +4055,7 @@ fn shadow_groups(mut boxes: Vec<solidcraft_engine::geom::Aabb3>) -> Vec<solidcra
                 None => out.push(b),
             }
             if out.len() > MOST {
-                return vec![out.iter().fold(solidcraft_engine::geom::Aabb3::EMPTY, |a, b| a.union(b))];
+                return vec![out.iter().fold(orbe_engine::geom::Aabb3::EMPTY, |a, b| a.union(b))];
             }
         }
         boxes = out;
@@ -4201,7 +4201,7 @@ fn component_origin_item_with<'a>(features: &FeatureNames, name: &'a str) -> Opt
     if features.holds(name) {
         return None;
     }
-    solidcraft_engine::origins::item(name).map(|(_, item)| item)
+    orbe_engine::origins::item(name).map(|(_, item)| item)
 }
 
 /// One-shot [`component_origin_item_with`] for the tests: it builds the pass's [`FeatureNames`]
@@ -4219,11 +4219,11 @@ fn browser_hovered_origin(app: &SolveApp) -> Option<(&str, &'static str)> {
         return None;
     }
     let name = app.viewport.hover_origin.as_deref()?;
-    let item = solidcraft_engine::origins::ITEMS
+    let item = orbe_engine::origins::ITEMS
         .iter()
         .copied()
         .find(|item| *item == name)
-        .or_else(|| solidcraft_engine::origins::item(name).map(|(_, item)| item))?;
+        .or_else(|| orbe_engine::origins::item(name).map(|(_, item)| item))?;
     Some((name, item))
 }
 
@@ -4242,10 +4242,10 @@ pub(crate) enum HoveredOrigin {
 /// its Origin, or a part's Origin left off (the default). The view adds it for the hover only; it
 /// is not in the pick lists, and its eye and saved visibility stay as they are (#15658).
 pub(crate) fn hovered_hidden_origin(app: &SolveApp) -> Option<(String, HoveredOrigin)> {
-    use solidcraft_engine::doc::construct::ConstructGeom;
+    use orbe_engine::doc::construct::ConstructGeom;
     let (name, item) = browser_hovered_origin(app)?;
     let size = origin_plane_size(app);
-    let hidden = if solidcraft_engine::origins::item(name).is_some() {
+    let hidden = if orbe_engine::origins::item(name).is_some() {
         let geom = app.session.origin_geometry(name)?;
         if app.session.shown_component_origins().iter().any(|(n, _)| n == name) {
             return None;
@@ -4280,7 +4280,7 @@ pub(crate) fn hovered_hidden_origin(app: &SolveApp) -> Option<(String, HoveredOr
 /// sketch plane `XZ` spans -Z (normal +Y). A placement's XZ draws like the design's square, so its
 /// in-plane y is read the widget's way; XY and YZ already span as it does: (normal, quad).
 fn component_origin_quad(name: &str, p: &Plane, size: f64) -> (Vec3, [Vec3; 4]) {
-    let flip = solidcraft_engine::origins::item(name).is_some_and(|(_, item)| item == "XZ");
+    let flip = orbe_engine::origins::item(name).is_some_and(|(_, item)| item == "XZ");
     let (o, x, y) = (p.origin, p.x * size, p.y * size);
     let (y, n) = if flip { (-y, -p.normal()) } else { (y, p.normal()) };
     (n, [o, o + x, o + x + y, o + y])
@@ -4345,10 +4345,10 @@ fn selected_plane(app: &SolveApp) -> Option<Plane> {
 /// resolves a Browser pick even when its origin is hidden - the saved references need that; the
 /// view does not).
 fn named_plane(app: &SolveApp, name: &str) -> Option<Plane> {
-    if let Some(p) = solidcraft_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == name).map(|(_, _, p)| p) {
+    if let Some(p) = orbe_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == name).map(|(_, _, p)| p) {
         return Some(p);
     }
-    if solidcraft_engine::origins::item(name).is_some() && (app.session.doc.find_feature(name).is_some() || !app.session.construction_visible(name)) {
+    if orbe_engine::origins::item(name).is_some() && (app.session.doc.find_feature(name).is_some() || !app.session.construction_visible(name)) {
         return None;
     }
     app.session.origin_plane(name).or_else(|| origin_planes(app).into_iter().find(|(n, _, _)| *n == name).and_then(|(n, _, _)| Plane::named(n)))
@@ -4426,14 +4426,14 @@ pub fn construction_axis_segments(app: &SolveApp) -> Vec<(String, Vec3, Vec3)> {
         .shown_component_origins()
         .into_iter()
         .filter_map(|(name, g)| match g {
-            solidcraft_engine::doc::construct::ConstructGeom::Axis { origin, dir } => {
+            orbe_engine::doc::construct::ConstructGeom::Axis { origin, dir } => {
                 Some(component_axis_segment(name, origin, dir, origin_size(app.cam.half_height())))
             }
             _ => None,
         })
         .collect();
     let scratch = interaction_session(app);
-    let axes: Vec<_> = solidcraft_engine::view::construction_axes(scratch.as_ref().unwrap_or(&app.session))
+    let axes: Vec<_> = orbe_engine::view::construction_axes(scratch.as_ref().unwrap_or(&app.session))
         .into_iter()
         .filter(|(_, n, _, _)| app.session.construction_visible(n))
         .collect();
@@ -4450,7 +4450,7 @@ pub fn construction_axis_segments(app: &SolveApp) -> Vec<(String, Vec3, Vec3)> {
 
 /// How far an axis through `o` along `d` is drawn: across the model's box `bb` where it passes
 /// it (a little past it either side), at least the origin axes' length around `o`.
-fn axis_span(app: &SolveApp, bb: &solidcraft_engine::geom::Aabb3, o: Vec3, d: Vec3) -> (Vec3, Vec3) {
+fn axis_span(app: &SolveApp, bb: &orbe_engine::geom::Aabb3, o: Vec3, d: Vec3) -> (Vec3, Vec3) {
     let h = origin_size(app.cam.half_height()) * AXIS_LEN;
     let (mut lo, mut hi) = (-h, h);
     if !bb.is_empty() {
@@ -4480,7 +4480,7 @@ pub(crate) fn round_pick_feedback(app: &SolveApp) -> (Vec<(Vec3, Vec3)>, Vec<Vec
     let hovered = app.viewport.hover.as_ref().and_then(|h| d.candidate(s, h));
     let chained = crate::dialogs_move::chained(app);
     let carry = |body: &str, p: Vec3, dir: Vec3| match chain_of(chained.as_ref(), body) {
-        Some(c) => (solidcraft_engine::doc::apply_point(&c, p), solidcraft_engine::doc::apply_vector(&c, dir)),
+        Some(c) => (orbe_engine::doc::apply_point(&c, p), orbe_engine::doc::apply_vector(&c, dir)),
         None => (p, dir),
     };
     if inp.accept == crate::selection::AXIS_PICKS {
@@ -4516,12 +4516,12 @@ fn preview_points(app: &SolveApp) -> &[Vec3] {
 /// Construction points shown: (name, position).
 pub fn construction_points(app: &SolveApp) -> Vec<(String, Vec3)> {
     let scratch = interaction_session(app);
-    solidcraft_engine::view::construction_points(scratch.as_ref().unwrap_or(&app.session))
+    orbe_engine::view::construction_points(scratch.as_ref().unwrap_or(&app.session))
         .into_iter()
         .filter(|(_, n, _)| app.session.construction_visible(n))
         .map(|(_, n, p)| (n, p))
         .chain(app.session.shown_component_origins().into_iter().filter_map(|(name, g)| match g {
-            solidcraft_engine::doc::construct::ConstructGeom::Point(p) => Some((name, p)),
+            orbe_engine::doc::construct::ConstructGeom::Point(p) => Some((name, p)),
             _ => None,
         }))
         .collect()
@@ -4543,7 +4543,7 @@ pub fn construction_quads(app: &SolveApp) -> Vec<(String, Vec3, [Vec3; 4])> {
     let bodies = body_bounds(app, &st);
     let faces = plane_face_covers(app, &st);
     let scratch = interaction_session(app);
-    solidcraft_engine::view::construction_planes(scratch.as_ref().unwrap_or(&app.session))
+    orbe_engine::view::construction_planes(scratch.as_ref().unwrap_or(&app.session))
         .into_iter()
         .filter(|(_, n, _)| app.session.construction_visible(n))
         .map(|(id, name, pl)| {
@@ -4553,7 +4553,7 @@ pub fn construction_quads(app: &SolveApp) -> Vec<(String, Vec3, [Vec3; 4])> {
             (name, pl.normal(), q.map(|p| pl.to_world(p)))
         })
         .chain(app.session.shown_component_origins().into_iter().filter_map(|(name, g)| match g {
-            solidcraft_engine::doc::construct::ConstructGeom::Plane(p) => {
+            orbe_engine::doc::construct::ConstructGeom::Plane(p) => {
                 let (n, q) = component_origin_quad(&name, &p, origin_plane_size(app));
                 Some((name, n, q))
             }
@@ -4566,16 +4566,16 @@ pub fn construction_quads(app: &SolveApp) -> Vec<(String, Vec3, [Vec3; 4])> {
 fn auto_plane_extent(
     pl: &Plane,
     h: f64,
-    bodies: &[(String, solidcraft_engine::geom::Aabb3)],
-    face: Option<&solidcraft_engine::geom::Aabb2>,
+    bodies: &[(String, orbe_engine::geom::Aabb3)],
+    face: Option<&orbe_engine::geom::Aabb2>,
 ) -> [f64; 4] {
     let mut r = match face {
         // The face's size, and never smaller than a quarter of the square (zoomed out).
         Some(face) => {
             let (c, m) = (face.center(), Vec2::new(0.25 * h, 0.25 * h));
-            solidcraft_engine::geom::Aabb2 { min: c - m, max: c + m }.union(face)
+            orbe_engine::geom::Aabb2 { min: c - m, max: c + m }.union(face)
         }
-        None => solidcraft_engine::geom::Aabb2 { min: Vec2::new(-h, -h), max: Vec2::new(h, h) },
+        None => orbe_engine::geom::Aabb2 { min: Vec2::new(-h, -h), max: Vec2::new(h, h) },
     };
     for (_, b) in bodies.iter() {
         r = r.union(&plane_cover(pl, b));
@@ -4592,16 +4592,16 @@ pub(crate) fn plane_auto_extent(app: &SolveApp, name: &str, pl: &Plane) -> [f64;
 }
 
 type PlaneFaces =
-    (std::sync::Arc<solidcraft_engine::doc::ModelState>, std::sync::Arc<std::collections::HashMap<String, solidcraft_engine::geom::Aabb2>>);
+    (std::sync::Arc<orbe_engine::doc::ModelState>, std::sync::Arc<std::collections::HashMap<String, orbe_engine::geom::Aabb2>>);
 
 /// For each construction plane made from a face
-/// ([`solidcraft_engine::view::construction_plane_faces`]), the rectangle in the plane's own
+/// ([`orbe_engine::view::construction_plane_faces`]), the rectangle in the plane's own
 /// coordinates that covers the face's display triangles seen along the plane's normal, with a
 /// tenth of its size to spare round it (cached until the model changes).
 fn plane_face_covers(
     app: &SolveApp,
-    st: &std::sync::Arc<solidcraft_engine::doc::ModelState>,
-) -> std::sync::Arc<std::collections::HashMap<String, solidcraft_engine::geom::Aabb2>> {
+    st: &std::sync::Arc<orbe_engine::doc::ModelState>,
+) -> std::sync::Arc<std::collections::HashMap<String, orbe_engine::geom::Aabb2>> {
     if let Ok(g) = app.viewport.plane_faces.lock()
         && let Some((k, covers)) = g.as_ref()
         && std::sync::Arc::ptr_eq(k, st)
@@ -4609,12 +4609,12 @@ fn plane_face_covers(
         return covers.clone();
     }
     let planes: std::collections::HashMap<String, Plane> =
-        solidcraft_engine::view::construction_planes(&app.session).into_iter().map(|(_, name, pl)| (name, pl)).collect();
+        orbe_engine::view::construction_planes(&app.session).into_iter().map(|(_, name, pl)| (name, pl)).collect();
     let mut covers = std::collections::HashMap::new();
-    for (name, body, faces) in solidcraft_engine::view::construction_plane_faces(&app.session) {
+    for (name, body, faces) in orbe_engine::view::construction_plane_faces(&app.session) {
         let (Some(pl), Some(b)) = (planes.get(&name), st.body(&body)) else { continue };
         let mesh = b.mesh();
-        let mut r = solidcraft_engine::geom::Aabb2::EMPTY;
+        let mut r = orbe_engine::geom::Aabb2::EMPTY;
         for (t, f) in mesh.triangles.iter().zip(&mesh.tri_face) {
             if faces.contains(&(*f as usize))
                 && let Some(tri) = mesh.tri(t)
@@ -4638,8 +4638,8 @@ fn plane_face_covers(
 
 /// The rectangle in `pl` that covers box `b` seen along the plane's normal, with a tenth of its
 /// size to spare round it, where the plane passes through the box; empty where it misses it.
-fn plane_cover(pl: &Plane, b: &solidcraft_engine::geom::Aabb3) -> solidcraft_engine::geom::Aabb2 {
-    let mut r = solidcraft_engine::geom::Aabb2::EMPTY;
+fn plane_cover(pl: &Plane, b: &orbe_engine::geom::Aabb3) -> orbe_engine::geom::Aabb2 {
+    let mut r = orbe_engine::geom::Aabb2::EMPTY;
     if b.is_empty() {
         return r;
     }
@@ -4655,7 +4655,7 @@ fn plane_cover(pl: &Plane, b: &solidcraft_engine::geom::Aabb3) -> solidcraft_eng
         r.add(pl.to_local(c));
     }
     if !(below && above) || r.is_empty() {
-        return solidcraft_engine::geom::Aabb2::EMPTY;
+        return orbe_engine::geom::Aabb2::EMPTY;
     }
     let size = r.size();
     r.inflated(size.x.max(size.y) * 0.1)
@@ -4666,8 +4666,8 @@ fn plane_cover(pl: &Plane, b: &solidcraft_engine::geom::Aabb3) -> solidcraft_eng
 /// Bounding boxes of the shown model's bodies (cached until the model changes).
 pub(crate) fn body_bounds(
     app: &SolveApp,
-    st: &std::sync::Arc<solidcraft_engine::doc::ModelState>,
-) -> std::sync::Arc<Vec<(String, solidcraft_engine::geom::Aabb3)>> {
+    st: &std::sync::Arc<orbe_engine::doc::ModelState>,
+) -> std::sync::Arc<Vec<(String, orbe_engine::geom::Aabb3)>> {
     if let Ok(mut g) = app.viewport.pick_bounds.lock() {
         if let Some((k, b)) = g.as_ref()
             && std::sync::Arc::ptr_eq(k, st)
@@ -4710,15 +4710,15 @@ pub(crate) fn body_bounds(
 }
 
 /// `boxes` are the boxes of `st`'s bodies (worked out without its meshes).
-fn known_body_bounds(app: &SolveApp, st: &std::sync::Arc<solidcraft_engine::doc::ModelState>, boxes: Vec<(String, solidcraft_engine::geom::Aabb3)>) {
+fn known_body_bounds(app: &SolveApp, st: &std::sync::Arc<orbe_engine::doc::ModelState>, boxes: Vec<(String, orbe_engine::geom::Aabb3)>) {
     if let Ok(mut g) = app.viewport.pick_bounds.lock() {
         *g = Some((st.clone(), std::sync::Arc::new(boxes)));
     }
 }
 
-type BodyBounds = (std::sync::Arc<solidcraft_engine::doc::ModelState>, BodyBoxes);
+type BodyBounds = (std::sync::Arc<orbe_engine::doc::ModelState>, BodyBoxes);
 
-type BodyBoxes = std::sync::Arc<Vec<(String, solidcraft_engine::geom::Aabb3)>>;
+type BodyBoxes = std::sync::Arc<Vec<(String, orbe_engine::geom::Aabb3)>>;
 
 /// The bodies' boxes of one world state taken together: the box around them all, and a
 /// hierarchy over them for rays. Every frame asks for the model's extent several times and casts
@@ -4726,19 +4726,19 @@ type BodyBoxes = std::sync::Arc<Vec<(String, solidcraft_engine::geom::Aabb3)>>;
 /// each time was a quarter of the window thread.
 pub(crate) struct BodyTree {
     /// The box around every body's box.
-    pub(crate) union: solidcraft_engine::geom::Aabb3,
+    pub(crate) union: orbe_engine::geom::Aabb3,
     /// Built the first time a ray asks: the extent alone needs no hierarchy.
-    tree: std::sync::OnceLock<solidcraft_engine::geom::Bvh>,
+    tree: std::sync::OnceLock<orbe_engine::geom::Bvh>,
     /// Bodies whose box the hierarchy leaves out (empty, or a coordinate is not finite): a ray is
     /// tested against them one by one, as against every box before there was a hierarchy.
     loose: Vec<usize>,
 }
 
 impl BodyTree {
-    fn new(boxes: &[(String, solidcraft_engine::geom::Aabb3)]) -> BodyTree {
-        let finite = |b: &solidcraft_engine::geom::Aabb3| [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].iter().all(|v| v.is_finite());
+    fn new(boxes: &[(String, orbe_engine::geom::Aabb3)]) -> BodyTree {
+        let finite = |b: &orbe_engine::geom::Aabb3| [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].iter().all(|v| v.is_finite());
         BodyTree {
-            union: boxes.iter().fold(solidcraft_engine::geom::Aabb3::EMPTY, |a, (_, x)| a.union(x)),
+            union: boxes.iter().fold(orbe_engine::geom::Aabb3::EMPTY, |a, (_, x)| a.union(x)),
             tree: std::sync::OnceLock::new(),
             loose: boxes.iter().enumerate().filter(|(_, (_, b))| b.is_empty() || !finite(b)).map(|(i, _)| i).collect(),
         }
@@ -4749,10 +4749,10 @@ impl BodyTree {
     /// around any box it accepts.
     pub(crate) fn candidates(
         &self,
-        boxes: &[(String, solidcraft_engine::geom::Aabb3)],
-        mut hits: impl FnMut(&solidcraft_engine::geom::Aabb3) -> bool,
+        boxes: &[(String, orbe_engine::geom::Aabb3)],
+        mut hits: impl FnMut(&orbe_engine::geom::Aabb3) -> bool,
     ) -> Vec<usize> {
-        let tree = self.tree.get_or_init(|| solidcraft_engine::geom::Bvh::new(&boxes.iter().map(|(_, b)| *b).collect::<Vec<_>>()));
+        let tree = self.tree.get_or_init(|| orbe_engine::geom::Bvh::new(&boxes.iter().map(|(_, b)| *b).collect::<Vec<_>>()));
         let mut out = self.loose.clone();
         tree.visit(&mut hits, |i| out.push(i as usize));
         out.sort_unstable();
@@ -4776,12 +4776,12 @@ pub(crate) fn body_tree(app: &SolveApp, boxes: &BodyBoxes) -> std::sync::Arc<Bod
 }
 
 /// The model's extent: bodies (from the cached boxes) and sketches.
-pub fn model_bounds(app: &SolveApp) -> solidcraft_engine::geom::Aabb3 {
+pub fn model_bounds(app: &SolveApp) -> orbe_engine::geom::Aabb3 {
     let st = crate::open_meshing::shown_world(app);
     // A joint drag drawn by moving its bodies: its moving parts where the frame draws them.
     let bodies = joint_motions::bodies_bounds(app).unwrap_or_else(|| body_tree(app, &body_bounds(app, &st)).union);
     let mut b = bodies.union(&sketch_bounds(app, &st));
-    for c in solidcraft_engine::view::shown_point_clouds(&app.session) {
+    for c in orbe_engine::view::shown_point_clouds(&app.session) {
         for p in c.world_corners().into_iter().flatten() {
             b.add(p);
         }
@@ -4794,14 +4794,14 @@ pub fn model_bounds(app: &SolveApp) -> solidcraft_engine::geom::Aabb3 {
 
 /// The box of every sketch of `st` in the world, kept for that state: a design with hundreds of
 /// sketches spent most of each frame sampling their splines again for `projection`.
-fn sketch_bounds(app: &SolveApp, st: &std::sync::Arc<solidcraft_engine::doc::ModelState>) -> solidcraft_engine::geom::Aabb3 {
+fn sketch_bounds(app: &SolveApp, st: &std::sync::Arc<orbe_engine::doc::ModelState>) -> orbe_engine::geom::Aabb3 {
     if let Ok(g) = app.viewport.sketch_bounds.lock()
         && let Some((k, b)) = g.as_ref()
         && std::sync::Arc::ptr_eq(k, st)
     {
         return *b;
     }
-    let mut b = solidcraft_engine::geom::Aabb3::EMPTY;
+    let mut b = orbe_engine::geom::Aabb3::EMPTY;
     for ss in &st.sketches {
         if let Some((lo, hi)) = ss.sketch.bounds() {
             for p in [lo, hi] {
@@ -4816,7 +4816,7 @@ fn sketch_bounds(app: &SolveApp, st: &std::sync::Arc<solidcraft_engine::doc::Mod
 }
 
 /// Where a ray enters and leaves a box (None: it misses).
-pub(crate) fn ray_box_span(o: Vec3, d: Vec3, b: &solidcraft_engine::geom::Aabb3, pad: f64) -> Option<(f64, f64)> {
+pub(crate) fn ray_box_span(o: Vec3, d: Vec3, b: &orbe_engine::geom::Aabb3, pad: f64) -> Option<(f64, f64)> {
     let (mut t0, mut t1) = (f64::NEG_INFINITY, f64::INFINITY);
     for (oo, dd, lo, hi) in [(o.x, d.x, b.min.x, b.max.x), (o.y, d.y, b.min.y, b.max.y), (o.z, d.z, b.min.z, b.max.z)] {
         let (lo, hi) = (lo - pad, hi + pad);
@@ -4834,7 +4834,7 @@ pub(crate) fn ray_box_span(o: Vec3, d: Vec3, b: &solidcraft_engine::geom::Aabb3,
 }
 
 /// Where a ray enters a box (None: it misses).
-pub(crate) fn ray_box(o: Vec3, d: Vec3, b: &solidcraft_engine::geom::Aabb3, pad: f64) -> Option<f64> {
+pub(crate) fn ray_box(o: Vec3, d: Vec3, b: &orbe_engine::geom::Aabb3, pad: f64) -> Option<f64> {
     ray_box_span(o, d, b, pad).map(|(t0, _)| t0)
 }
 
@@ -4856,7 +4856,7 @@ pub(crate) fn ray_segment_closest(o: Vec3, d: Vec3, a: Vec3, b: Vec3) -> Vec3 {
 }
 
 /// A box's outline on screen, grown by `px` (None: behind the eye).
-pub(crate) fn screen_box(proj: &Proj, b: &solidcraft_engine::geom::Aabb3, px: f32) -> Option<Rect> {
+pub(crate) fn screen_box(proj: &Proj, b: &orbe_engine::geom::Aabb3, px: f32) -> Option<Rect> {
     let mut r = Rect::NOTHING;
     for i in 0..8 {
         let p = Vec3::new(
@@ -4882,7 +4882,7 @@ fn picking_3d_curve_points(app: &SolveApp) -> bool {
         && app.dialog.as_ref().is_none_or(|d| matches!(d.kind, crate::dialogs::Kind::OffsetPlane { .. } | crate::dialogs::Kind::Construct { .. }))
 }
 
-fn edge_pickable(app: &SolveApp, mesh: &solidcraft_engine::geom::Mesh, index: usize) -> bool {
+fn edge_pickable(app: &SolveApp, mesh: &orbe_engine::geom::Mesh, index: usize) -> bool {
     mesh.edge_pickable(index) || (measuring_mesh_edges(app) && mesh.display_only_edges && mesh.edge_visible(index))
 }
 
@@ -4926,7 +4926,7 @@ fn pick_cached_with(app: &mut SolveApp, proj: &Proj, pos: Pos2, feedback: Option
     app.session.visibility.hidden_bodies.hash(&mut h);
     app.dialog.as_ref().map(|d| &d.edit_source_bodies).hash(&mut h);
     app.session.visibility.hidden_occurrences.hash(&mut h);
-    for c in solidcraft_engine::view::shown_point_clouds(&app.session) {
+    for c in orbe_engine::view::shown_point_clouds(&app.session) {
         c.id.hash(&mut h);
         (std::sync::Arc::as_ptr(c.points.values()).cast::<f32>() as usize).hash(&mut h);
         [c.origin.x, c.origin.y, c.origin.z].map(f64::to_bits).hash(&mut h);
@@ -4943,8 +4943,8 @@ fn pick_cached_with(app: &mut SolveApp, proj: &Proj, pos: Pos2, feedback: Option
                 range.map(f64::to_bits).hash(&mut h);
             } else {
                 match &f.keep {
-                    solidcraft_engine::doc::point_cloud::Keep::Range { range } => range.map(f64::to_bits).hash(&mut h),
-                    solidcraft_engine::doc::point_cloud::Keep::Values { values } => values.hash(&mut h),
+                    orbe_engine::doc::point_cloud::Keep::Range { range } => range.map(f64::to_bits).hash(&mut h),
+                    orbe_engine::doc::point_cloud::Keep::Values { values } => values.hash(&mut h),
                 }
             }
         }
@@ -5096,7 +5096,7 @@ impl<T: PartialOrd + Copy> Near<T> {
     }
 }
 
-fn interaction_state(app: &SolveApp) -> std::sync::Arc<solidcraft_engine::doc::ModelState> {
+fn interaction_state(app: &SolveApp) -> std::sync::Arc<orbe_engine::doc::ModelState> {
     if app.preview.active
         && !app.preview.rolled_back
         && let Some(interaction) = &app.preview.interaction
@@ -5106,7 +5106,7 @@ fn interaction_state(app: &SolveApp) -> std::sync::Arc<solidcraft_engine::doc::M
     crate::open_meshing::shown_world(app)
 }
 
-pub(crate) fn interaction_session(app: &SolveApp) -> Option<solidcraft_engine::Session> {
+pub(crate) fn interaction_session(app: &SolveApp) -> Option<orbe_engine::Session> {
     if !(app.preview.active && !app.preview.rolled_back) {
         return None;
     }
@@ -5139,22 +5139,22 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
     // Bodies a Move dialog's earlier types moved are picked where they stand, as the preview
     // draws them: their mesh placed, and their box, moved on by that move.
     let chained = crate::dialogs_move::chained(app);
-    let carry = |b: &solidcraft_engine::doc::ModelBody| chain_of(chained.as_ref(), &b.name);
-    let placed = |b: &solidcraft_engine::doc::ModelBody| {
+    let carry = |b: &orbe_engine::doc::ModelBody| chain_of(chained.as_ref(), &b.name);
+    let placed = |b: &orbe_engine::doc::ModelBody| {
         let (m, place) = b.mesh_in_place();
-        (m, carry(b).map_or(place, |c| solidcraft_engine::doc::mat_mul(&c, &place)))
+        (m, carry(b).map_or(place, |c| orbe_engine::doc::mat_mul(&c, &place)))
     };
-    let body_box = |i: usize, b: &solidcraft_engine::doc::ModelBody| {
+    let body_box = |i: usize, b: &orbe_engine::doc::ModelBody| {
         let (_, bb) = bounds.get(i)?;
         let Some(c) = carry(b) else { return Some(*bb) };
-        let mut moved = solidcraft_engine::geom::Aabb3::EMPTY;
+        let mut moved = orbe_engine::geom::Aabb3::EMPTY;
         for k in 0..8 {
             let corner = Vec3::new(
                 if k & 1 == 0 { bb.min.x } else { bb.max.x },
                 if k & 2 == 0 { bb.min.y } else { bb.max.y },
                 if k & 4 == 0 { bb.min.z } else { bb.max.z },
             );
-            moved.add(solidcraft_engine::doc::apply_point(&c, corner));
+            moved.add(orbe_engine::doc::apply_point(&c, corner));
         }
         Some(moved)
     };
@@ -5170,7 +5170,7 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
     {
         let mut mids = Near::new(all);
         for (i, curve) in ss.sketch.curves.iter().enumerate() {
-            if !solidcraft_engine::view::sketch_curve_visible(&ss.sketch, i) {
+            if !orbe_engine::view::sketch_curve_visible(&ss.sketch, i) {
                 continue;
             }
             if let Some(at) = crate::selection::line_midpoint(&ss.sketch, i)
@@ -5227,7 +5227,7 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
     for ss in point_sketches.iter().filter_map(|sid| st.sketch(*sid)) {
         let sid = ss.feature;
         let shown = snapping.then(|| crate::dialogs::SnapPoints::of(&ss.sketch));
-        let visible = solidcraft_engine::view::SketchPointVisibility::new(&ss.sketch);
+        let visible = orbe_engine::view::SketchPointVisibility::new(&ss.sketch);
         if picking_3d_curve_points(app) && !ss.sketch.view.hide_points {
             for wire in &ss.sketch.wires {
                 for (index, at) in wire.fit.iter().enumerate() {
@@ -5283,11 +5283,11 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
             if copies.is_empty() {
                 continue;
             }
-            let visible = solidcraft_engine::view::SketchPointVisibility::new(&ss.sketch);
+            let visible = orbe_engine::view::SketchPointVisibility::new(&ss.sketch);
             for p in ss.sketch.points.iter().filter(|p| visible.takes(p)) {
                 let world = ss.plane.to_world(p.pos);
                 for copy in &copies {
-                    let at = solidcraft_engine::doc::apply_point(&copy.delta, world);
+                    let at = orbe_engine::doc::apply_point(&copy.delta, world);
                     let Some(sp) = proj.to_screen(at) else { continue };
                     let dd = sp.distance(pos);
                     let rank = (dd, false);
@@ -5329,7 +5329,7 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
         let (selected_splines, _) = selected_spline_handles(&ss.sketch, &s.selection);
         for (i, c) in ss.sketch.curves.iter().enumerate() {
             let selected_handle = c.spline_handle_of.as_ref().is_some_and(|parent| selected_splines.contains(parent));
-            if !solidcraft_engine::view::sketch_curve_visible(&ss.sketch, i) && !selected_handle {
+            if !orbe_engine::view::sketch_curve_visible(&ss.sketch, i) && !selected_handle {
                 continue;
             }
             let straight = matches!(c.kind, CurveKind::Line { .. });
@@ -5340,7 +5340,7 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
             let helper = if c.construction || c.centerline { 0.5 } else { 0.0 };
             let linked_penalty = if trim_prefers_free && !own { 3.5 } else { 0.0 };
             let parts = if selected_handle {
-                solidcraft_engine::view::spline_handle_display_line(&ss.sketch, i)
+                orbe_engine::view::spline_handle_display_line(&ss.sketch, i)
                     .map(|(a, b)| vec![vec![ss.plane.to_world(a), ss.plane.to_world(b)]])
                     .unwrap_or_default()
             } else {
@@ -5495,8 +5495,8 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
             continue;
         }
         let Some((lo, ld)) = local_ray(&place, o, d) else { continue };
-        let moved = !solidcraft_engine::doc::is_identity(&place);
-        let at = |p: Vec3| if moved { solidcraft_engine::doc::apply_point(&place, p) } else { p };
+        let moved = !orbe_engine::doc::is_identity(&place);
+        let at = |p: Vec3| if moved { orbe_engine::doc::apply_point(&place, p) } else { p };
         // Only the segments that can come near the cursor, from the index, in the order a scan
         // of every edge would meet them, so ties go the same way.
         let near = crate::pick_index::segments_near(app.viewport.pick_index.for_edges(&m).as_deref(), &m, lo, ld, reach);
@@ -5576,7 +5576,7 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
             *dd < other_vertex
                 && (*dd < crate::snap_wake::ON || *dd < edge_near)
                 && matches!(h, Hit::Vertex { body, point } if visible(*point, point_slack(body))
-                    || (kept(*point) && own_face_in_front && *kind == solidcraft_engine::snap::SnapKind::Centre))
+                    || (kept(*point) && own_face_in_front && *kind == orbe_engine::snap::SnapKind::Centre))
         })
         // A sketch or construction point as near (within a point) comes first: a sketch point
         // on a line's middle stays the sketch point.
@@ -5589,7 +5589,7 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
     // defer hover scans and repaint once ready.
     let mut best_cloud = Near::new(all);
     let cloud_max = if through || wireframe { None } else { hidden_from.map(|t| t + slack) };
-    for raw_cloud in solidcraft_engine::view::shown_point_clouds(s) {
+    for raw_cloud in orbe_engine::view::shown_point_clouds(s) {
         if raw_cloud.is_empty() {
             continue;
         }
@@ -5608,7 +5608,7 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
         let px = ((cloud.point_size as f32) * 0.5 + 2.0).max(6.0);
         let (a, b) = crate::pick_index::reach(proj, pos, px);
         if let Some((hit, dd)) =
-            solidcraft_engine::point_cloud_pick::pick_cloud_screen(&cloud, index.as_deref(), o, d, a, b, cloud_max, &section, |w| {
+            orbe_engine::point_cloud_pick::pick_cloud_screen(&cloud, index.as_deref(), o, d, a, b, cloud_max, &section, |w| {
                 proj.to_screen(w).map(|sp| sp.distance(pos)).filter(|d| *d <= px)
             })
         {
@@ -5735,7 +5735,7 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
 }
 
 /// The active sketch's display options (defaults when not sketching).
-pub fn active_view(app: &SolveApp) -> solidcraft_engine::sketch::SketchView {
+pub fn active_view(app: &SolveApp) -> orbe_engine::sketch::SketchView {
     let st = crate::open_meshing::shown_world(app);
     crate::sketch_view::active_sketch(app).and_then(|s| st.sketch(s)).map(|ss| ss.sketch.view.clone()).unwrap_or_default()
 }
@@ -5803,13 +5803,13 @@ fn feature_parts(app: &SolveApp, id: u64, shown_only: bool) -> Vec<Sel> {
         if shown_only && (!app.body_visible(&b.name) || app.preview.effective_replaced().contains(&b.name)) {
             continue;
         }
-        let names = solidcraft_engine::doc::naming::face_names(b);
+        let names = orbe_engine::doc::naming::face_names(b);
         let m = b.mesh();
         let target_indices: std::collections::HashSet<usize> =
-            names.iter().enumerate().filter(|(_, n)| solidcraft_engine::doc::persistent_name::made_by(n) == Some(id)).map(|(i, _)| i).collect();
+            names.iter().enumerate().filter(|(_, n)| orbe_engine::doc::persistent_name::made_by(n) == Some(id)).map(|(i, _)| i).collect();
         let mut found_face = false;
         if !target_indices.is_empty() {
-            let mut face_points: std::collections::HashMap<usize, solidcore_record::Vec3> = std::collections::HashMap::new();
+            let mut face_points: std::collections::HashMap<usize, orbecore_record::Vec3> = std::collections::HashMap::new();
             for (t, f) in m.triangles.iter().zip(&m.tri_face) {
                 let fi = *f as usize;
                 if target_indices.contains(&fi)
@@ -5843,7 +5843,7 @@ fn feature_parts(app: &SolveApp, id: u64, shown_only: bool) -> Vec<Sel> {
 }
 
 /// A point on face `index` of `m`: the middle of its first triangle.
-fn first_triangle_point(m: &solidcraft_engine::geom::Mesh, index: usize) -> Option<solidcore_record::Vec3> {
+fn first_triangle_point(m: &orbe_engine::geom::Mesh, index: usize) -> Option<orbecore_record::Vec3> {
     m.triangles.iter().zip(&m.tri_face).find_map(|(t, f)| (*f as usize == index).then(|| m.tri(t)).flatten().map(|[a, b, c]| (a + b + c) / 3.0))
 }
 
@@ -5852,7 +5852,7 @@ fn first_triangle_point(m: &solidcraft_engine::geom::Mesh, index: usize) -> Opti
 /// renamed is found again by its plane and nearest centre, in the body's own coordinates. Each
 /// face is lit on every copy of the body `now` shows: a component placed twice or turned shows
 /// its body once per placement, and the copies share the body's face names.
-fn changed_faces(app: &SolveApp, id: u64, now: &solidcraft_engine::doc::ModelState, shown_only: bool) -> Vec<Sel> {
+fn changed_faces(app: &SolveApp, id: u64, now: &orbe_engine::doc::ModelState, shown_only: bool) -> Vec<Sel> {
     let Some(index) = app.session.doc.features.iter().position(|f| f.id == id) else { return Vec::new() };
     let after = match app.session.doc.features.get(index + 1) {
         Some(next) => app.session.model.state_before(next.id),
@@ -5869,14 +5869,14 @@ fn changed_faces(app: &SolveApp, id: u64, now: &solidcraft_engine::doc::ModelSta
             .iter()
             .filter(|c| c.definition_name() == b.name)
             .filter(|c| !shown_only || (app.body_visible(&c.name) && !replaced.contains(&c.name)))
-            .map(|c| (c, solidcraft_engine::doc::naming::face_names(c)))
+            .map(|c| (c, orbe_engine::doc::naming::face_names(c)))
             .collect();
         if copies.is_empty() {
             continue;
         }
         let (Some(now_body), Some(old)) = (current.body(&b.name), before.body(&b.name)) else { continue };
-        let names = solidcraft_engine::doc::naming::face_names(b);
-        let old_names = solidcraft_engine::doc::naming::face_names(old);
+        let names = orbe_engine::doc::naming::face_names(b);
+        let old_names = orbe_engine::doc::naming::face_names(old);
         // A body the feature left as it was (same record, same face names) has no face it
         // changed. Skip it before its faces are measured, which meshes the body: a picked sketch
         // comes here on every highlight rebuild, and with hundreds of bodies that took seconds.
@@ -5887,7 +5887,7 @@ fn changed_faces(app: &SolveApp, id: u64, now: &solidcraft_engine::doc::ModelSta
         // every rebuild: a picked Move feature changes every body it moves.
         let tol = (b.body.size() * 1e-3).max(1e-4);
         let (Ok(new_faces), Ok(old_faces)) = (b.faces_at(tol), old.faces_at(tol)) else { continue };
-        let now_names = solidcraft_engine::doc::naming::face_names(now_body);
+        let now_names = orbe_engine::doc::naming::face_names(now_body);
         for (i, name) in names.iter().enumerate() {
             let Some(new) = new_faces.get(i) else { continue };
             // A face the feature moved takes a new name (Offset Face); a face it only trimmed
@@ -5921,10 +5921,10 @@ fn changed_faces(app: &SolveApp, id: u64, now: &solidcraft_engine::doc::ModelSta
 /// Face `name` of `now`, whose faces are `names`, or the nearest face on its plane when a later
 /// feature renamed it.
 fn current_face(
-    now: &solidcraft_engine::doc::ModelBody,
+    now: &orbe_engine::doc::ModelBody,
     names: &[String],
     name: &str,
-    sample: &solidcraft_engine::kernel::FaceInfo,
+    sample: &orbe_engine::kernel::FaceInfo,
     tol: f64,
 ) -> Option<usize> {
     if let Some(index) = names.iter().position(|n| n == name) {
@@ -5984,9 +5984,9 @@ pub(crate) fn displayed_selection(app: &SolveApp, item: &Sel) -> Vec<Sel> {
 
 /// The box around what is selected (bodies, faces, edges, vertices, sketch curves and the
 /// bodies of selected features), where it is shown.
-pub fn selection_bounds(app: &SolveApp) -> Option<solidcraft_engine::geom::Aabb3> {
+pub fn selection_bounds(app: &SolveApp) -> Option<orbe_engine::geom::Aabb3> {
     let mut b =
-        bounds_of(app, app.session.selection.iter().flat_map(|item| displayed_selection(app, item))).unwrap_or(solidcraft_engine::geom::Aabb3::EMPTY);
+        bounds_of(app, app.session.selection.iter().flat_map(|item| displayed_selection(app, item))).unwrap_or(orbe_engine::geom::Aabb3::EMPTY);
     let st = crate::open_meshing::shown_world(app);
     let (origin, construction) = (origin_planes(app), construction_quads(app));
     for item in &app.session.selection {
@@ -5995,7 +5995,7 @@ pub fn selection_bounds(app: &SolveApp) -> Option<solidcraft_engine::geom::Aabb3
             && let Some(ss) = st.sketch(*id)
             && let Some((lo, hi)) = ss.sketch.bounds()
         {
-            for p in [lo, hi, solidcore_record::Vec2::new(lo.x, hi.y), solidcore_record::Vec2::new(hi.x, lo.y)] {
+            for p in [lo, hi, orbecore_record::Vec2::new(lo.x, hi.y), orbecore_record::Vec2::new(hi.x, lo.y)] {
                 b.add(ss.plane.to_world(p));
             }
         }
@@ -6019,13 +6019,13 @@ pub fn selection_bounds(app: &SolveApp) -> Option<solidcraft_engine::geom::Aabb3
 /// The box around the geometry a feature made (its bodies, or its faces on bodies later features
 /// changed), also where a dialog's preview stands in for it: a pattern of the feature previews
 /// the body the feature is on. None when the feature made nothing.
-pub(crate) fn feature_bounds(app: &SolveApp, id: u64) -> Option<solidcraft_engine::geom::Aabb3> {
+pub(crate) fn feature_bounds(app: &SolveApp, id: u64) -> Option<orbe_engine::geom::Aabb3> {
     bounds_of(app, feature_parts(app, id, false).into_iter())
 }
 
-fn bounds_of(app: &SolveApp, items: impl Iterator<Item = Sel>) -> Option<solidcraft_engine::geom::Aabb3> {
+fn bounds_of(app: &SolveApp, items: impl Iterator<Item = Sel>) -> Option<orbe_engine::geom::Aabb3> {
     let st = crate::open_meshing::shown_world(app);
-    let mut b = solidcraft_engine::geom::Aabb3::EMPTY;
+    let mut b = orbe_engine::geom::Aabb3::EMPTY;
     for s in items {
         match &s {
             Sel::Body { name } => {
@@ -6095,7 +6095,7 @@ fn bounds_of(app: &SolveApp, items: impl Iterator<Item = Sel>) -> Option<solidcr
 /// The section as the shader's clip plane (normal, d), zero when there is none.
 /// The surface analysis for the shader (see `gpu::Frame::analysis`).
 fn analysis_uniform(app: &SolveApp) -> [f32; 8] {
-    solidcraft_viewport_gpu::view::analysis_uniform(app.session.analysis.map(|a| a.mode()), crate::access::map(app).as_ref())
+    orbe_viewport_gpu::view::analysis_uniform(app.session.analysis.map(|a| a.mode()), crate::access::map(app).as_ref())
 }
 
 /// Why the model cannot be placed, across the bottom of the viewport, while it cannot: the
@@ -6118,9 +6118,9 @@ fn placement_note(app: &SolveApp, painter: &egui::Painter, rect: Rect) {
 pub(crate) type AnalysisLegend = (&'static str, Option<String>, Vec<(Color32, String, bool)>);
 
 pub(crate) fn analysis_legend_data(app: &SolveApp) -> Option<AnalysisLegend> {
-    use solidcraft_engine::SurfaceAnalysis as A;
+    use orbe_engine::SurfaceAnalysis as A;
     let t = Tokens::get();
-    let tr = solidcraft_ui_text::tr_label;
+    let tr = orbe_ui_text::tr_label;
     let col = |c: [f32; 3]| {
         let u = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
         Color32::from_rgb(u(c[0]), u(c[1]), u(c[2]))
@@ -6161,11 +6161,11 @@ pub(crate) fn analysis_legend_data(app: &SolveApp) -> Option<AnalysisLegend> {
 /// The section's planes on show for the shader, and each one's hatch, kept by its id.
 pub(crate) fn section_clip(
     app: &SolveApp,
-) -> ([[f32; 4]; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES], [usize; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES]) {
+) -> ([[f32; 4]; orbe_viewport_gpu::view::MAX_SECTION_PLANES], [usize; orbe_viewport_gpu::view::MAX_SECTION_PLANES]) {
     let planes = section_planes(app);
     let clip: Vec<(Vec3, f64)> = planes.iter().map(SectionPlane::clip).collect();
     let hatch: Vec<usize> = planes.iter().map(SectionPlane::hatch).collect();
-    (solidcraft_viewport_gpu::view::clip_planes(&clip), solidcraft_viewport_gpu::view::clip_hatches(&hatch))
+    (orbe_viewport_gpu::view::clip_planes(&clip), orbe_viewport_gpu::view::clip_hatches(&hatch))
 }
 
 /// Space kept free at the top right of the viewport for the axis view (docked dialogs start below).
@@ -6422,11 +6422,11 @@ pub(crate) fn dialog_pick(app: &mut SolveApp, hit: &Hit, sel: Sel) {
         match &mut sel {
             Sel::Face { body, point, .. } | Sel::Edge { body, point, .. } | Sel::Vertex { body, point } => {
                 if let Some(frame) = interaction.to_document.get(body) {
-                    *point = solidcraft_engine::doc::apply_point(frame, *point);
+                    *point = orbe_engine::doc::apply_point(frame, *point);
                     if let Some((_, source)) = &mut from_face {
-                        source.face = source.face.map(|p| solidcraft_engine::doc::apply_point(frame, p));
-                        source.edge = source.edge.map(|p| solidcraft_engine::doc::apply_point(frame, p));
-                        source.normal = source.normal.map(|n| solidcraft_engine::doc::apply_vector(frame, n));
+                        source.face = source.face.map(|p| orbe_engine::doc::apply_point(frame, p));
+                        source.edge = source.edge.map(|p| orbe_engine::doc::apply_point(frame, p));
+                        source.normal = source.normal.map(|n| orbe_engine::doc::apply_vector(frame, n));
                     }
                 }
             }
@@ -6494,7 +6494,7 @@ pub(crate) fn dialog_pick(app: &mut SolveApp, hit: &Hit, sel: Sel) {
 
 /// The edge a selection refers to now: by index if it still passes through the stored point,
 /// otherwise the edge nearest the point.
-fn edge_of(m: &solidcraft_engine::geom::Mesh, index: usize, point: Vec3) -> Option<&Vec<Vec3>> {
+fn edge_of(m: &orbe_engine::geom::Mesh, index: usize, point: Vec3) -> Option<&Vec<Vec3>> {
     let tol = m.bounds().diagonal().max(1.0) * 1e-6;
     let near = |e: &Vec<Vec3>| e.windows(2).map(|w| point.dist_to_segment(w[0], w[1])).fold(f64::INFINITY, f64::min);
     if let Some(e) = m.edges.get(index)
@@ -6505,19 +6505,19 @@ fn edge_of(m: &solidcraft_engine::geom::Mesh, index: usize, point: Vec3) -> Opti
     m.edges.iter().min_by(|a, b| near(a).total_cmp(&near(b))).filter(|e| near(e) < tol * 1e3)
 }
 
-fn face_tris(sc: &mut GpuScene, m: &solidcraft_engine::geom::Mesh, face: usize, col: [u8; 4], lit: bool) {
+fn face_tris(sc: &mut GpuScene, m: &orbe_engine::geom::Mesh, face: usize, col: [u8; 4], lit: bool) {
     mesh_tris(sc, m, col, lit, |f| f as usize == face);
 }
 
 /// Emit a set of faces in one mesh pass. Whole-body feedback must not scan every triangle
 /// again for each face of a detailed imported part.
-fn mesh_tris(sc: &mut GpuScene, m: &solidcraft_engine::geom::Mesh, col: [u8; 4], lit: bool, takes: impl Fn(u32) -> bool) {
+fn mesh_tris(sc: &mut GpuScene, m: &orbe_engine::geom::Mesh, col: [u8; 4], lit: bool, takes: impl Fn(u32) -> bool) {
     let col = sc.color(col);
     mesh_faces(m, takes, |p, n| sc.tri(p, if lit { n } else { [0.0; 3] }, col));
 }
 
 /// Each vertex (position, normal) of the triangles of `m` whose face `takes` accepts.
-fn mesh_faces(m: &solidcraft_engine::geom::Mesh, takes: impl Fn(u32) -> bool, mut vertex: impl FnMut([f32; 3], [f32; 3])) {
+fn mesh_faces(m: &orbe_engine::geom::Mesh, takes: impl Fn(u32) -> bool, mut vertex: impl FnMut([f32; 3], [f32; 3])) {
     for (t, f) in m.triangles.iter().zip(&m.tri_face) {
         if !takes(*f) {
             continue;
@@ -6556,11 +6556,11 @@ impl EdgeColours {
 /// hidden edges of selected bodies, as a selected body's). The view draws it so where the body
 /// stands, and the move's preview draws it so where the body goes, the same way all through the
 /// move.
-pub(crate) fn moved_body_outline(sc: &mut GpuScene, mesh: &solidcraft_engine::geom::Mesh, m: &solidcraft_engine::doc::Mat, hidden: bool) {
+pub(crate) fn moved_body_outline(sc: &mut GpuScene, mesh: &orbe_engine::geom::Mesh, m: &orbe_engine::doc::Mat, hidden: bool) {
     let t = Tokens::get();
     let cols = EdgeColours::new(sc, t.sel_edge, t.sel_edge_rim);
     for (_, e) in mesh.edges.iter().enumerate().filter(|(ei, _)| mesh.edge_pickable(*ei)) {
-        let moved: Vec<Vec3> = e.iter().map(|p| solidcraft_engine::doc::apply_point(m, *p)).collect();
+        let moved: Vec<Vec3> = e.iter().map(|p| orbe_engine::doc::apply_point(m, *p)).collect();
         if hidden {
             edge_lines(sc, &moved, cols, 2.0, &[]);
         } else {
@@ -6608,7 +6608,7 @@ fn seen_edge_lines(sc: &mut GpuScene, e: &[Vec3], cols: EdgeColours, w: f32, nor
 /// ones found at the segment's ends; zero where none is found), so its highlight can be lifted
 /// over a face seen at a grazing angle (`GpuScene::lifted_line`). One pass over the mesh's
 /// vertices: the tessellation shares the edge's points with the faces on either side.
-fn edge_normals(m: &solidcraft_engine::geom::Mesh, e: &[Vec3]) -> Vec<[[f32; 3]; 2]> {
+fn edge_normals(m: &orbe_engine::geom::Mesh, e: &[Vec3]) -> Vec<[[f32; 3]; 2]> {
     let tol = m.bounds().diagonal().max(1.0) * 1e-7;
     let key = |p: Vec3| ((p.x / tol).round() as i64, (p.y / tol).round() as i64, (p.z / tol).round() as i64);
     let mut at: std::collections::HashMap<(i64, i64, i64), Vec<Vec3>> = e.iter().map(|p| (key(*p), Vec::new())).collect();
@@ -6633,7 +6633,7 @@ fn edge_normals(m: &solidcraft_engine::geom::Mesh, e: &[Vec3]) -> Vec<[[f32; 3];
 }
 
 /// The outline of a highlighted face where the model hides it (dimmed).
-fn hidden_face_outline(sc: &mut GpuScene, m: &solidcraft_engine::geom::Mesh, face: usize, col: Color32) {
+fn hidden_face_outline(sc: &mut GpuScene, m: &orbe_engine::geom::Mesh, face: usize, col: Color32) {
     let col = sc.color(c4(col.gamma_multiply(0.45)));
     for (ei, e) in m.edges.iter().enumerate() {
         let on = m.edge_faces.get(ei).is_some_and(|f| f.iter().any(|x| *x as usize == face));
@@ -6656,7 +6656,7 @@ pub(crate) fn profile_fill(sc: &mut GpuScene, app: &SolveApp, sketch: u64, index
     };
     // Lift toward the eye so a profile on a face shows over it.
     let lift = if lies_on_section(app, plane.origin, plane.normal()) { Vec3::ZERO } else { app.cam.back() * (app.cam.half_height() * 0.002) };
-    let w = |q: solidcore_record::Vec2| (plane.to_world(q) + lift).to_f32();
+    let w = |q: orbecore_record::Vec2| (plane.to_world(q) + lift).to_f32();
     let col = sc.color(c4(fill));
     let edge = sc.color(c4(edge));
     // In the translucent pass (after the grid and edges) so it covers them.
@@ -6674,7 +6674,7 @@ pub(crate) fn profile_fill(sc: &mut GpuScene, app: &SolveApp, sketch: u64, index
 fn profile_outline(
     sc: &mut GpuScene,
     app: &SolveApp,
-    region: &solidcore_record::Region2,
+    region: &orbecore_record::Region2,
     plane: &Plane,
     lift: Vec3,
     col: crate::gpu::PaletteIndex,
@@ -6926,7 +6926,7 @@ fn highlight_geometry_key_with(app: &SolveApp, model_key: u64, selected: &[Sel])
     lights_hovered_edge(app).hash(&mut h);
     // Which mesh lights a face follows how the model draws its body (see `shown_mesh`), and at
     // which display quality its plan and edges are made.
-    solidcraft_engine::doc::display_quality::current().hash(&mut h);
+    orbe_engine::doc::display_quality::current().hash(&mut h);
     lod_generation(app).hash(&mut h);
     // Whole-body highlights redraw the model scene's own blocks: they must be the scene's
     // current ones (their keys and the bodies' ranges in them).
@@ -6948,8 +6948,8 @@ fn highlight_geometry_key_with(app: &SolveApp, model_key: u64, selected: &[Sel])
     app.dialog.as_ref().and_then(|d| d.active_input()).map(|i| i.accept).hash(&mut h);
     // And whether Measure is open, which lights one piece of an edge a seam splits.
     measuring_mesh_edges(app).hash(&mut h);
-    solidcraft_theme::is_dark().hash(&mut h);
-    solidcraft_theme::vision().hash(&mut h);
+    orbe_theme::is_dark().hash(&mut h);
+    orbe_theme::vision().hash(&mut h);
     // Two themes may share a light/dark base while drawing different geometry colours.
     crate::theme_files::color_key(&Tokens::base()).hash(&mut h);
     app.preview.effective_replaced().hash(&mut h);
@@ -6990,7 +6990,7 @@ fn image_target_outlines(app: &SolveApp) -> bool {
 
 /// Display-only triangle-mesh polylines are not modeling edges. Targets without
 /// drawable pickable boundaries keep their existing face/body fill feedback.
-fn has_pickable_outline(mesh: &solidcraft_engine::geom::Mesh) -> bool {
+fn has_pickable_outline(mesh: &orbe_engine::geom::Mesh) -> bool {
     mesh.edges.iter().enumerate().any(|(index, edge)| edge.len() >= 2 && mesh.edge_pickable(index))
 }
 
@@ -7036,15 +7036,15 @@ struct HoverBlock {
     /// The whole hovered body the model's own draw lights ([`GpuScene::hover_body`]): kept with
     /// the cached scene so a scene built from the cache still names it.
     hover_body: Option<String>,
-    state: std::sync::Arc<solidcraft_engine::doc::ModelState>,
-    doc: std::sync::Arc<solidcraft_engine::doc::Document>,
+    state: std::sync::Arc<orbe_engine::doc::ModelState>,
+    doc: std::sync::Arc<orbe_engine::doc::Document>,
     /// The colours the block's palette indices refer to.
     palette: std::sync::Arc<crate::gpu::Palette>,
     block: crate::gpu::SceneBlock,
     /// Whole bodies the model draws from their plans: reused like the block when the camera
     /// moves (they are the model's own evaluated triangles, not a copy of them).
-    hover_planned: Vec<std::sync::Arc<solidcraft_kernel::services::tess::TessPlan>>,
-    selected_planned: Vec<std::sync::Arc<solidcraft_kernel::services::tess::TessPlan>>,
+    hover_planned: Vec<std::sync::Arc<orbe_kernel::services::tess::TessPlan>>,
+    selected_planned: Vec<std::sync::Arc<orbe_kernel::services::tess::TessPlan>>,
     /// CPU-built bodies: their triangles in the model scene's blocks, reused the same way.
     hover_blocks: Vec<crate::gpu::BlockTris>,
     selected_blocks: Vec<crate::gpu::BlockTris>,
@@ -7074,9 +7074,9 @@ struct HoverBlock {
 /// (every triangle of every body, again), while the model already had them all on the GPU.
 fn highlight_plan(
     app: &SolveApp,
-    b: &solidcraft_engine::doc::ModelBody,
+    b: &orbe_engine::doc::ModelBody,
     active_bodies: &Option<ActiveBodyNames>,
-) -> Option<std::sync::Arc<solidcraft_kernel::services::tess::TessPlan>> {
+) -> Option<std::sync::Arc<orbe_kernel::services::tess::TessPlan>> {
     if crate::render_workspace::active(app) {
         return None;
     }
@@ -7090,23 +7090,23 @@ fn highlight_plan(
 /// when it shades.
 fn wireframe_highlight_plan(
     app: &SolveApp,
-    b: &solidcraft_engine::doc::ModelBody,
-) -> Option<std::sync::Arc<solidcraft_kernel::services::tess::TessPlan>> {
+    b: &orbe_engine::doc::ModelBody,
+) -> Option<std::sync::Arc<orbe_kernel::services::tess::TessPlan>> {
     if app.ui.visual_style != 2 || crate::render_workspace::active(app) || app.preview.effective_replaced().contains(&b.name) {
         return None;
     }
     app.viewport
         .gpu
         .is_some_and(|g| g.tess)
-        .then(|| refined(app, b).map(|(plan, _)| plan).or_else(|| b.gpu_plan_at(solidcraft_engine::doc::display_quality::current())))
+        .then(|| refined(app, b).map(|(plan, _)| plan).or_else(|| b.gpu_plan_at(orbe_engine::doc::display_quality::current())))
         .flatten()
-        .filter(|plan| plan.vertex_count() <= solidcraft_viewport_gpu::MAX_BATCH && solidcraft_viewport_gpu::validate_plan(plan).is_ok())
+        .filter(|plan| plan.vertex_count() <= orbe_viewport_gpu::MAX_BATCH && orbe_viewport_gpu::validate_plan(plan).is_ok())
 }
 
 /// Whether the model draws a whole body opaque on the GPU, rather than building it on the CPU:
 /// a live preview stands in for none, faded and see-through bodies stay on the CPU, and face
 /// opacities matter only where faces are shaded.
-fn highlight_opaque(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, active_bodies: &Option<ActiveBodyNames>) -> bool {
+fn highlight_opaque(app: &SolveApp, b: &orbe_engine::doc::ModelBody, active_bodies: &Option<ActiveBodyNames>) -> bool {
     if crate::render_workspace::active(app) || app.preview.effective_replaced().contains(&b.name) {
         return false;
     }
@@ -7128,7 +7128,7 @@ struct HighlightInstances {
 impl HighlightInstances {
     /// Add the body at `color`, when the model draws it as an instanced placement of an opaque
     /// shared mesh; `false` when it does not (the caller builds its feedback on the CPU).
-    fn add(&mut self, app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, color: crate::gpu::PaletteIndex) -> bool {
+    fn add(&mut self, app: &SolveApp, b: &orbe_engine::doc::ModelBody, color: crate::gpu::PaletteIndex) -> bool {
         // A live preview stands in for the body; a body with face appearances of its own is built
         // on the CPU, never as an instance. A faded or see-through placement is lit like an opaque
         // one: the highlight colour is the placement's own here, not the model's.
@@ -7191,7 +7191,7 @@ struct EdgeHighlights {
 impl EdgeHighlights {
     /// Add `b`'s edges in styles `a` and `b2` ([`crate::gpu::lit_line_style`]); `false` when the
     /// model does not draw its edges from shared edges (the caller copies them).
-    fn add(&mut self, app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, a: u32, b2: u32) -> bool {
+    fn add(&mut self, app: &SolveApp, b: &orbe_engine::doc::ModelBody, a: u32, b2: u32) -> bool {
         if crate::render_workspace::active(app) || app.preview.effective_replaced().contains(&b.name) {
             return false;
         }
@@ -7225,7 +7225,7 @@ impl EdgeHighlights {
 /// costs no CPU work, where copying every triangle did (a whole assembly hovered at once stalled
 /// the window). See-through and faded bodies have no range here: they are not in the block's
 /// opaque triangles, and the CPU feedback colours them.
-fn highlight_block_tris(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -> Option<crate::gpu::BlockTris> {
+fn highlight_block_tris(app: &SolveApp, b: &orbe_engine::doc::ModelBody) -> Option<crate::gpu::BlockTris> {
     if crate::render_workspace::active(app) || app.preview.effective_replaced().contains(&b.name) {
         return None;
     }
@@ -7239,7 +7239,7 @@ fn highlight_block_tris(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -
 /// a whole assembly that way built and uploaded every edge of every body again (tens of
 /// megabytes) at each change of the hovered row. `None` where the model draws none of the
 /// body's edges (a view without edges): the caller copies them.
-fn highlight_edges(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, colours: EdgeColours, width: f32) -> Option<crate::gpu::LitEdges> {
+fn highlight_edges(app: &SolveApp, b: &orbe_engine::doc::ModelBody, colours: EdgeColours, width: f32) -> Option<crate::gpu::LitEdges> {
     let (block, lines) = body_edge_lines(app, b)?;
     Some(crate::gpu::LitEdges {
         block,
@@ -7254,7 +7254,7 @@ fn highlight_edges(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, colour
 /// model's own edge lines (Preferences › Graphics › Show hidden edges of selected bodies, off by
 /// default). Where the edge is seen nothing is drawn: the selection tints the body. `None` where
 /// the model draws none of the body's edges: the caller copies them.
-fn selected_hidden_edges(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, colours: EdgeColours, width: f32) -> Option<crate::gpu::LitEdges> {
+fn selected_hidden_edges(app: &SolveApp, b: &orbe_engine::doc::ModelBody, colours: EdgeColours, width: f32) -> Option<crate::gpu::LitEdges> {
     let (block, lines) = body_edge_lines(app, b)?;
     Some(crate::gpu::LitEdges {
         block,
@@ -7266,7 +7266,7 @@ fn selected_hidden_edges(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, 
 }
 
 /// Where the model draws `b`'s edges: the block and the range of its lines there.
-fn body_edge_lines(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -> Option<(u64, std::ops::Range<u32>)> {
+fn body_edge_lines(app: &SolveApp, b: &orbe_engine::doc::ModelBody) -> Option<(u64, std::ops::Range<u32>)> {
     if crate::render_workspace::active(app) || app.preview.effective_replaced().contains(&b.name) {
         return None;
     }
@@ -7277,18 +7277,18 @@ fn body_edge_lines(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -> Opt
 /// every body, so a highlight with thousands of bodies selected looked up each of them that way.
 /// A name held by more than one body finds the first, as `ModelState::body` does.
 ///
-/// [`ModelState::body`]: solidcraft_engine::doc::ModelState::body
+/// [`ModelState::body`]: orbe_engine::doc::ModelState::body
 struct BodiesByName<'a> {
-    state: &'a solidcraft_engine::doc::ModelState,
-    map: Option<std::collections::HashMap<&'a str, &'a solidcraft_engine::doc::ModelBody>>,
+    state: &'a orbe_engine::doc::ModelState,
+    map: Option<std::collections::HashMap<&'a str, &'a orbe_engine::doc::ModelBody>>,
 }
 
 impl<'a> BodiesByName<'a> {
-    fn new(state: &'a solidcraft_engine::doc::ModelState) -> Self {
+    fn new(state: &'a orbe_engine::doc::ModelState) -> Self {
         Self { state, map: None }
     }
 
-    fn get(&mut self, name: &str) -> Option<&'a solidcraft_engine::doc::ModelBody> {
+    fn get(&mut self, name: &str) -> Option<&'a orbe_engine::doc::ModelBody> {
         let state = self.state;
         // Last inserted wins: the bodies go in from the last, so the first of a name is kept.
         let map = self.map.get_or_insert_with(|| state.bodies.iter().rev().map(|b| (b.name.as_str(), b)).collect());
@@ -7313,7 +7313,7 @@ struct WholeBody {
 /// would need a placement of its own), nor in Wireframe (no faces drawn), under a surface
 /// analysis (which colours faces itself), for a live preview standing in for it, or for a body
 /// with face colours of its own.
-fn hovered_in_model(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, lit: WholeBody) -> bool {
+fn hovered_in_model(app: &SolveApp, b: &orbe_engine::doc::ModelBody, lit: WholeBody) -> bool {
     !lit.selected
         && lit.alone
         && app.ui.visual_style != 2
@@ -7332,7 +7332,7 @@ fn hovered_in_model(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, lit: 
 /// it.
 fn light_whole_body(
     app: &SolveApp,
-    b: &solidcraft_engine::doc::ModelBody,
+    b: &orbe_engine::doc::ModelBody,
     active_bodies: &Option<ActiveBodyNames>,
     lit: WholeBody,
     body_slots: &crate::scene_palette::PaletteArena,
@@ -7415,7 +7415,7 @@ fn lights_hovered_edge(app: &SolveApp) -> bool {
 
 /// The pickable edges round a surface patch (`MeshGeom::surface_patch`): those a hover on one of
 /// its faces draws.
-fn patch_edges<'a>(m: &'a solidcraft_engine::geom::Mesh, patch: &'a [usize]) -> impl Iterator<Item = usize> + 'a {
+fn patch_edges<'a>(m: &'a orbe_engine::geom::Mesh, patch: &'a [usize]) -> impl Iterator<Item = usize> + 'a {
     m.edge_faces.iter().enumerate().filter(|(e, fs)| m.edge_pickable(*e) && fs.iter().any(|f| patch.contains(&(*f as usize)))).map(|(e, _)| e)
 }
 
@@ -7443,7 +7443,7 @@ fn build_highlight_with_projection(app: &SolveApp, projection: impl FnOnce() -> 
     // moves its bodies' triangles on the GPU from where the drag found them: those are built
     // where they stand.
     let dragged = drag_layer::dragged_names(app);
-    let gpu_lit = |b: &solidcraft_engine::doc::ModelBody| !dragged.contains(b.name.as_str());
+    let gpu_lit = |b: &orbe_engine::doc::ModelBody| !dragged.contains(b.name.as_str());
     // Faces lit over the model use the triangles the model shows them with.
     let product = crate::render_workspace::active(app);
     let outlines = image_target_outlines(app);
@@ -7456,7 +7456,7 @@ fn build_highlight_with_projection(app: &SolveApp, projection: impl FnOnce() -> 
     let move_outlined: std::collections::HashSet<String> = crate::dialogs_move::moved_bodies(app).into_iter().collect();
     let moving = |name: &str| dragging && chain_of(live.as_ref(), name).is_some();
     let chained = live.as_ref().filter(|_| !dragging);
-    let carry = |b: &solidcraft_engine::doc::ModelBody| chain_of(chained, &b.name);
+    let carry = |b: &orbe_engine::doc::ModelBody| chain_of(chained, &b.name);
     let previewing_joint = app.preview.active && !app.preview.rolled_back && app.preview.interaction.is_some();
     let replaced = |name: &str| {
         moving(name) || (!previewing_joint && app.preview.effective_replaced().iter().any(|n| n == name) && chain_of(chained, name).is_none())
@@ -7466,10 +7466,10 @@ fn build_highlight_with_projection(app: &SolveApp, projection: impl FnOnce() -> 
     // again at each change of the move, seconds a keystroke on a large assembly (#17804).
     let as_layer = crate::dialogs_move::drawn_as_layer(app);
     let lit_by_layer = |name: &str| as_layer && chain_of(chained, name).is_some();
-    let shown = |b: &solidcraft_engine::doc::ModelBody| {
+    let shown = |b: &orbe_engine::doc::ModelBody| {
         carried_mesh(carry(b), if product || previewing_joint { b.mesh() } else { shown_mesh(app, b, &active_bodies) })
     };
-    let drawn = |b: &solidcraft_engine::doc::ModelBody| carried_mesh(carry(b), if previewing_joint { b.mesh() } else { drawn_mesh(app, b) });
+    let drawn = |b: &orbe_engine::doc::ModelBody| carried_mesh(carry(b), if previewing_joint { b.mesh() } else { drawn_mesh(app, b) });
     let items = app.highlighted();
     let sketches = selected_sketches(app, &items);
     let mut sel = Vec::new();
@@ -7527,7 +7527,7 @@ fn build_highlight_with_projection(app: &SolveApp, projection: impl FnOnce() -> 
         match hidden_lit {
             Some((_, HoveredOrigin::Plane(q))) => quad(&mut sc, &q, t.origin_plane_hover, t.origin_plane_edge, through),
             Some((name, HoveredOrigin::Axis { item, origin, dir })) => {
-                if solidcraft_engine::origins::item(&name).is_some() {
+                if orbe_engine::origins::item(&name).is_some() {
                     hidden_part_axis = Some(component_axis_segment(name, origin, dir, size));
                 } else {
                     hidden_axis = Some((item, dir));
@@ -7796,7 +7796,7 @@ fn build_highlight_with_projection(app: &SolveApp, projection: impl FnOnce() -> 
                     && !(moved && app.preview.effective_replaced().iter().any(|n| n == name))
                 {
                     if moved && has_pickable_outline(&shown(b)) {
-                        moved_body_outline(&mut feedback, &shown(b), &solidcraft_engine::doc::IDENTITY, app.preferences.show_selected_hidden_edges);
+                        moved_body_outline(&mut feedback, &shown(b), &orbe_engine::doc::IDENTITY, app.preferences.show_selected_hidden_edges);
                     } else if let Some(m) = outlines.then(|| shown(b)).filter(|mesh| has_pickable_outline(mesh)) {
                         for (_, e) in m.edges.iter().enumerate().filter(|(ei, _)| m.edge_pickable(*ei)) {
                             edge_lines(&mut feedback, e, selected_edge, 2.0, &[]);
@@ -7850,7 +7850,7 @@ fn build_highlight_with_projection(app: &SolveApp, projection: impl FnOnce() -> 
             // they are. Not a hidden sketch's either, as a hidden body's edge isn't drawn: hiding
             // the sketch leaves nothing of it on screen (#13026).
             Sel::Profile { sketch, index }
-                if crate::dim_view::previewed_sketch(app) != Some(*sketch) && solidcraft_engine::view::sketch_shown(&app.session, *sketch) =>
+                if crate::dim_view::previewed_sketch(app) != Some(*sketch) && orbe_engine::view::sketch_shown(&app.session, *sketch) =>
             {
                 profile_fill(&mut feedback, app, *sketch, *index, t.sel_profile, t.sel_profile_edge)
             }
@@ -7907,7 +7907,7 @@ fn build_highlight_with_projection(app: &SolveApp, projection: impl FnOnce() -> 
         .iter()
         .filter_map(|x| match x {
             Sel::Profile { sketch, index }
-                if crate::dim_view::previewed_sketch(app) != Some(*sketch) && solidcraft_engine::view::sketch_shown(&app.session, *sketch) =>
+                if crate::dim_view::previewed_sketch(app) != Some(*sketch) && orbe_engine::view::sketch_shown(&app.session, *sketch) =>
             {
                 Some((*sketch, *index))
             }
@@ -7977,7 +7977,7 @@ fn build_highlight_with_projection(app: &SolveApp, projection: impl FnOnce() -> 
         // but outlined by what the preview draws for it where it says (a combine's result, or a
         // tool it ghosts).
         let stood_in = !previewing_joint && app.preview.effective_replaced().contains(&b.name);
-        let stand_ins: Vec<&std::sync::Arc<solidcraft_engine::geom::Mesh>> =
+        let stand_ins: Vec<&std::sync::Arc<orbe_engine::geom::Mesh>> =
             if stood_in { app.preview.outlines.iter().filter(|(name, _)| *name == b.name).map(|(_, m)| m).collect() } else { Vec::new() };
         if stood_in && stand_ins.is_empty() {
             continue;
@@ -8252,12 +8252,12 @@ fn build_highlight_with_projection(app: &SolveApp, projection: impl FnOnce() -> 
         sc.planned = planned;
     }
 
-    if solidcraft_engine::geom::env::var_os("PROFILE_FRAMES").is_some() {
+    if orbe_engine::geom::env::var_os("PROFILE_FRAMES").is_some() {
         let in_blocks = |f: fn(&crate::gpu::SceneBlock) -> usize| sc.blocks.iter().map(f).sum::<usize>();
         let tris = sc.tris.len() + in_blocks(|b| b.bytes.vertices.len());
         let lines = sc.lines.len() + in_blocks(|b| b.bytes.lines.len());
         let hidden = sc.hidden.len() + in_blocks(|b| b.bytes.hidden.len());
-        solidcraft_engine::note!(
+        orbe_engine::note!(
             "OrbeCad highlight: {:.0} ms, hovered {} bodies, planned {} hover + {} selected, blocks {} hover + {} selected, instanced {} hover + {} selected, CPU triangles {tris} B, lines {lines} B, hidden {hidden} B",
             crate::now_ms() - began,
             hovered.len(),
@@ -8279,7 +8279,7 @@ pub(crate) fn preview_layer_free(app: &SolveApp) -> bool {
 }
 
 /// A body's display colour (appearance, material or imported colour), if it has one.
-fn body_color(doc: &solidcraft_engine::doc::Document, b: &solidcraft_engine::doc::ModelBody) -> Option<Color32> {
+fn body_color(doc: &orbe_engine::doc::Document, b: &orbe_engine::doc::ModelBody) -> Option<Color32> {
     let to8 = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
     doc.body_color(b).map(|[r, g, b]| Color32::from_rgb(to8(r), to8(g), to8(b)))
 }
@@ -8293,12 +8293,12 @@ fn body_rgb(app: &SolveApp, name: &str) -> (u8, u8, u8) {
 
 /// The ray `o` + t `d` in the frame of a mesh that `place` (a rigid move) puts in the world, with
 /// the same t along it; `None` for a move with no inverse.
-pub(crate) fn local_ray(place: &solidcraft_engine::doc::Mat, o: Vec3, d: Vec3) -> Option<(Vec3, Vec3)> {
-    if solidcraft_engine::doc::is_identity(place) {
+pub(crate) fn local_ray(place: &orbe_engine::doc::Mat, o: Vec3, d: Vec3) -> Option<(Vec3, Vec3)> {
+    if orbe_engine::doc::is_identity(place) {
         return Some((o, d));
     }
-    let back = solidcraft_engine::doc::mat_inverse(place)?;
-    Some((solidcraft_engine::doc::apply_point(&back, o), solidcraft_engine::doc::apply_vector(&back, d)))
+    let back = orbe_engine::doc::mat_inverse(place)?;
+    Some((orbe_engine::doc::apply_point(&back, o), orbe_engine::doc::apply_vector(&back, d)))
 }
 
 pub(crate) fn seg_dist(p: Pos2, a: Pos2, b: Pos2) -> f32 {
@@ -8337,7 +8337,7 @@ pub fn sketch_point_at(app: &SolveApp, proj: &Proj, pos: Pos2) -> Option<(Vec2, 
     if crate::drag_snap::suppressed() {
         return Some((lp, None));
     }
-    let (minor, fine) = solidcraft_engine::view::sketch_grid_step(app.cam.half_height());
+    let (minor, fine) = orbe_engine::view::sketch_grid_step(app.cam.half_height());
     if let Some(p) = crate::sketch_tools::refine_snap(app, proj, &ss.sketch, &ss.plane, lp) {
         return Some(p);
     }
@@ -8350,9 +8350,9 @@ pub fn sketch_point_at(app: &SolveApp, proj: &Proj, pos: Pos2) -> Option<(Vec2, 
     // The crossing of the drawn grid's lines takes the pointer when the pointer means one; with
     // the preference off the point lands on the finer lattice only, as before (#7114).
     if app.preferences.sketch_snap_to_visible_grid {
-        Some((solidcraft_engine::view::sketch_grid_point(lp, minor, fine), None))
+        Some((orbe_engine::view::sketch_grid_point(lp, minor, fine), None))
     } else {
-        Some((solidcraft_engine::view::sketch_grid_lattice(lp, fine), None))
+        Some((orbe_engine::view::sketch_grid_lattice(lp, fine), None))
     }
 }
 
@@ -8637,7 +8637,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     let dragging_layer = drag_layer::holds_pointer(app, layered, manipulator_dragging);
     // An appearance swatch uses this frame's hover as its drop target.
     let swatch_released =
-        ui.input(|i| i.pointer.any_released()) && egui::DragAndDrop::has_payload_of_type::<solidcraft_engine::doc::appearance::Look>(ui.ctx());
+        ui.input(|i| i.pointer.any_released()) && egui::DragAndDrop::has_payload_of_type::<orbe_engine::doc::appearance::Look>(ui.ctx());
     let hits = hover
         .filter(|_| {
             inside
@@ -8710,7 +8710,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     let layer = ui.layer_id();
     let backdrop_from = ui.ctx().graphics_mut(|g| g.entry(layer).next_idx().0);
     let painter = ui.painter_at(paint);
-    solidcraft_viewport_egui::paint_background(&painter, paint, t.viewport_top, t.viewport_middle, t.viewport_bottom);
+    orbe_viewport_egui::paint_background(&painter, paint, t.viewport_top, t.viewport_middle, t.viewport_bottom);
     crate::gpu::paint_background_picture(app, &painter, paint);
     // A plugin's background effect (`shaders@0.1`), when one is chosen.
     #[cfg(not(target_arch = "wasm32"))]
@@ -8794,7 +8794,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
             pv_key: app.preview.key,
             pv_slot: app.preview.slot.clone(),
             pv_hide: app.preview.rolled_back,
-            preview_bounds: (app.preview.active && !app.preview.rolled_back).then_some(solidcraft_engine::render::view_bounds(&app.preview.bounds)),
+            preview_bounds: (app.preview.active && !app.preview.rolled_back).then_some(orbe_engine::render::view_bounds(&app.preview.bounds)),
             clip,
             clip_hatch,
             cap: {
@@ -8837,7 +8837,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         match app.viewport.scene_slot() {
             // A tile is its own paint callback: it does not go through the blur's source.
             Some(slot) => {
-                painter.add(egui_wgpu::Callback::new_paint_callback(paint, solidcraft_viewport_egui::TileCallback(slot, frame)));
+                painter.add(egui_wgpu::Callback::new_paint_callback(paint, orbe_viewport_egui::TileCallback(slot, frame)));
             }
             None => {
                 painter.add(egui_wgpu::Callback::new_paint_callback(rect, ViewportCallback(frame)));
@@ -9220,7 +9220,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         {
             let m = b.mesh();
             let items: Vec<Sel> = m
-                .tangent_chain(index, solidcraft_engine::geom::TANGENT_CHAIN)
+                .tangent_chain(index, orbe_engine::geom::TANGENT_CHAIN)
                 .into_iter()
                 .filter_map(|i| m.edges.get(i).map(|e| Sel::Edge { body: body.clone(), index: i, point: polyline_mid(e) }))
                 .collect();
@@ -9358,7 +9358,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
                         .and_then(|i| sk.curves.get(i))
                         .and_then(|c| c.link.as_deref())
                         .or_else(|| sk.resolve_point(id).and_then(|i| sk.points.get(i)).and_then(|p| p.link.as_deref()))?;
-                    sk.link(link).filter(|l| l.kind == solidcraft_engine::sketch::LinkKind::Text).map(|l| l.id.clone())
+                    sk.link(link).filter(|l| l.kind == orbe_engine::sketch::LinkKind::Text).map(|l| l.id.clone())
                 });
                 if let Some(link) = link
                     && let Some(q) = on_plane(app, a)
@@ -9415,7 +9415,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
                         if r.get("retry").and_then(serde_json::Value::as_bool) == Some(true) && !resp.drag_stopped() {
                             ui.ctx().request_repaint();
                         }
-                        r.get("at").and_then(solidcraft_engine::params::vec2).unwrap_or(target)
+                        r.get("at").and_then(orbe_engine::params::vec2).unwrap_or(target)
                     }
                     Err(_) => drag_from,
                 }
@@ -9635,7 +9635,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     points_2d(app, &painter, &proj, navigating);
     if let Some((plane, sketch)) = crate::sketch_attachment_ui::lost_guide(app)
         && let Some((low, high)) = sketch.bounds()
-        && let Some(at) = proj.to_screen(plane.to_world(solidcore_record::Vec2::new((low.x + high.x) * 0.5, high.y)))
+        && let Some(at) = proj.to_screen(plane.to_world(orbecore_record::Vec2::new((low.x + high.x) * 0.5, high.y)))
     {
         painter.text(
             at - vec2(0.0, 12.0),
@@ -9758,9 +9758,9 @@ fn agent_chip(app: &mut SolveApp, ui: &egui::Ui, view: Rect, taken: &[Rect]) -> 
     let painter = ui.painter().clone();
     if let Some((since, label)) = app.agent_computing() {
         let seconds = ((crate::now_ms() - since) / 1000.0).floor().max(0.0);
-        let computing = solidcraft_ui_text::format("dialog.computing", &[("seconds", &format!("{seconds:.0}"))]);
+        let computing = orbe_ui_text::format("dialog.computing", &[("seconds", &format!("{seconds:.0}"))]);
         let galley = painter.layout_no_wrap(format!("{label} · {computing}"), FontId::proportional(t.font_label), t.text);
-        let stop = painter.layout_no_wrap(solidcraft_ui_text::tr("ui.agent_chat_stop").to_string(), FontId::proportional(t.font_label), t.text);
+        let stop = painter.layout_no_wrap(orbe_ui_text::tr("ui.agent_chat_stop").to_string(), FontId::proportional(t.font_label), t.text);
         let size = vec2(galley.size().x + stop.size().x + 54.0, galley.size().y.max(stop.size().y) + 8.0);
         // Above the navigation bar while it sits on the bottom edge; a bar on top leaves the bottom free.
         let nav = app
@@ -9782,9 +9782,9 @@ fn agent_chip(app: &mut SolveApp, ui: &egui::Ui, view: Rect, taken: &[Rect]) -> 
         let pos = r.min;
         crate::scenario::publish_rect("agent:chip", r);
         painter.rect_filled(r, t.radius_sm, t.overlay);
-        painter.rect_stroke(r, t.radius_sm, Stroke::new(1.0, solidcraft_look::pointer::agent()), egui::StrokeKind::Inside);
+        painter.rect_stroke(r, t.radius_sm, Stroke::new(1.0, orbe_look::pointer::agent()), egui::StrokeKind::Inside);
         egui::Spinner::new()
-            .color(solidcraft_look::pointer::agent())
+            .color(orbe_look::pointer::agent())
             .size(t.space_12)
             .paint_at(ui, Rect::from_center_size(pos2(r.left() + 13.0, r.center().y), vec2(12.0, 12.0)));
         painter.galley(pos + vec2(26.0, 4.0), galley.clone(), t.text);
@@ -9942,9 +9942,9 @@ pub(crate) fn transient_messages(app: &mut SolveApp, ui: &egui::Ui, viewport: Re
     }
     // The 3D mouse calibration offer: text and actions from its module, drawn by the shared toast.
     if let Some(offer) = crate::space_mouse_offer::due(app, ui.ctx()) {
-        let labels: Vec<String> = offer.actions.iter().map(|action| solidcraft_ui_text::tr(action.label()).to_string()).collect();
+        let labels: Vec<String> = offer.actions.iter().map(|action| orbe_ui_text::tr(action.label()).to_string()).collect();
         let labels: Vec<(&str, ToastKind)> = labels.iter().map(String::as_str).zip(offer.actions.iter().map(|action| action.kind())).collect();
-        let tips: Vec<&str> = offer.actions.iter().map(|action| action.tip().map_or("", solidcraft_ui_text::tr)).collect();
+        let tips: Vec<&str> = offer.actions.iter().map(|action| action.tip().map_or("", orbe_ui_text::tr)).collect();
         let extras = ToastExtras {
             close: Some("toast:space_mouse_offer:close"),
             countdown: Some((crate::space_mouse_offer::left(app, ui.ctx()), crate::space_mouse_offer::SHOW_SECONDS)),
@@ -9952,7 +9952,7 @@ pub(crate) fn transient_messages(app: &mut SolveApp, ui: &egui::Ui, viewport: Re
             ..Default::default()
         };
         if let Some(toast) =
-            paint_toast_ext(ui, free, solidcraft_ui_text::tr("ui.3d_mouse_offer").to_string(), ToastLead::Dot(false), &labels, extras)
+            paint_toast_ext(ui, free, orbe_ui_text::tr("ui.3d_mouse_offer").to_string(), ToastLead::Dot(false), &labels, extras)
         {
             let r = toast.rect;
             crate::scenario::publish_rect("toast:space_mouse_offer", r);
@@ -9976,7 +9976,7 @@ pub(crate) fn transient_messages(app: &mut SolveApp, ui: &egui::Ui, viewport: Re
     if let Some(text) = crate::wheel_hint::due(app, ui.ctx()) {
         use crate::wheel_hint::Action;
         let actions = [Action::Zoom, Action::Dismiss];
-        let labels: Vec<String> = actions.iter().map(|action| solidcraft_ui_text::tr(action.label()).to_string()).collect();
+        let labels: Vec<String> = actions.iter().map(|action| orbe_ui_text::tr(action.label()).to_string()).collect();
         let labels: Vec<(&str, ToastKind)> = labels.iter().map(String::as_str).zip(actions.iter().map(|action| action.kind())).collect();
         let extras = ToastExtras {
             close: Some("toast:wheel_hint:close"),
@@ -10022,11 +10022,11 @@ pub(crate) fn transient_messages(app: &mut SolveApp, ui: &egui::Ui, viewport: Re
             // and the organization's policy allows problem reports).
             let report = error && !undo && !save_sc && crate::issue_report::toast_offers_report(app);
             let actions = if undo {
-                vec![(solidcraft_ui_text::tr_label("Undo"), ToastKind::Secondary)]
+                vec![(orbe_ui_text::tr_label("Undo"), ToastKind::Secondary)]
             } else if save_sc {
-                vec![(solidcraft_ui_text::tr("document.save_as_sc"), ToastKind::Primary)]
+                vec![(orbe_ui_text::tr("document.save_as_sc"), ToastKind::Primary)]
             } else if report {
-                vec![(solidcraft_ui_text::tr("report.report_action"), ToastKind::Secondary)]
+                vec![(orbe_ui_text::tr("report.report_action"), ToastKind::Secondary)]
             } else {
                 Vec::new()
             };
@@ -10034,7 +10034,7 @@ pub(crate) fn transient_messages(app: &mut SolveApp, ui: &egui::Ui, viewport: Re
                 close: Some("toast:status:close"),
                 countdown: (!sticky).then(|| (countdown_left(0.0, shown_ms / 1000.0, STATUS_TOAST_MS / 1000.0), STATUS_TOAST_MS / 1000.0)),
                 // Without Undo, a click anywhere else on it opens the run's messages.
-                card_hint: (!undo).then(|| solidcraft_ui_text::tr("messages.chip_hint")),
+                card_hint: (!undo).then(|| orbe_ui_text::tr("messages.chip_hint")),
                 ..Default::default()
             };
             let reported = report.then(|| msg.clone());
@@ -10049,7 +10049,7 @@ pub(crate) fn transient_messages(app: &mut SolveApp, ui: &egui::Ui, viewport: Re
                     app.status = None;
                     app.status_save_sc = false;
                     let name = app.session.save_as_name();
-                    crate::toolbar::save_as_named(app, &name, solidcraft_engine::io::DESIGN_EXT);
+                    crate::toolbar::save_as_named(app, &name, orbe_engine::io::DESIGN_EXT);
                 }
                 if report && toast.clicked == Some(0) {
                     app.status = None;
@@ -10084,7 +10084,7 @@ pub(crate) fn transient_messages(app: &mut SolveApp, ui: &egui::Ui, viewport: Re
     }
     if let Some(since) = computing_since {
         let seconds = ((crate::now_ms() - since) / 1000.0).floor().max(0.0);
-        let text = solidcraft_ui_text::format("dialog.computing", &[("seconds", &format!("{seconds:.0}"))]);
+        let text = orbe_ui_text::format("dialog.computing", &[("seconds", &format!("{seconds:.0}"))]);
         // A history command or a delete's check can be given up on (#8266); a feature edit
         // applying has the dialog's Cancel instead.
         let cancel = app.tr_label("Cancel").to_string();
@@ -10271,7 +10271,7 @@ fn point_at_midpoint(app: &SolveApp, hit: Hit) -> Hit {
         let sk = &ss.sketch;
         let line = sk.curve_index(id)?;
         sk.constraints.iter().filter(|c| !c.driven).find_map(|c| match c.kind {
-            solidcraft_engine::sketch::ConstraintKind::Midpoint { p, l } if l == line => sk.points.get(p).map(|q| (q.id.clone(), q.pos)),
+            orbe_engine::sketch::ConstraintKind::Midpoint { p, l } if l == line => sk.points.get(p).map(|q| (q.id.clone(), q.pos)),
             _ => None,
         })
     });
@@ -10312,7 +10312,7 @@ fn dragged_with(app: &SolveApp, id: &str) -> Vec<String> {
 
 /// What a click on `sel` picks: its pieces ([`grouped_selection`]), and for a letter of a sketch
 /// text the whole text, unless Shift is held (Shift picks the one letter).
-pub(crate) fn picked_selection(s: &solidcraft_engine::Session, sel: &Sel) -> Vec<Sel> {
+pub(crate) fn picked_selection(s: &orbe_engine::Session, sel: &Sel) -> Vec<Sel> {
     if let Sel::Profile { sketch, index } = sel
         && !crate::sketch_text::one_letter()
         && let Some(letters) = crate::sketch_text::text_profiles(s, *sketch, *index)
@@ -10322,12 +10322,12 @@ pub(crate) fn picked_selection(s: &solidcraft_engine::Session, sel: &Sel) -> Vec
     grouped_selection(s, sel)
 }
 
-pub(crate) use solidcraft_engine::pick_pieces::{edge_pieces, grouped_selection, grouped_selection_in, polyline_mid};
+pub(crate) use orbe_engine::pick_pieces::{edge_pieces, grouped_selection, grouped_selection_in, polyline_mid};
 
 /// Measure keeps one entry per visible item, rather than using its two slots for kernel halves.
 /// A whole circle's pieces are one entry; a piece of an open edge a seam splits stays itself, as
 /// Measure measures that piece (the dialog keeps one piece of such an edge selected whole).
-pub(crate) fn measurement_selection(s: &solidcraft_engine::Session, sel: &Sel) -> Sel {
+pub(crate) fn measurement_selection(s: &orbe_engine::Session, sel: &Sel) -> Sel {
     let mut representative = sel.clone();
     match &mut representative {
         Sel::Edge { body, index, .. } => {
@@ -10384,14 +10384,14 @@ fn box_select(app: &mut SolveApp, proj: &Proj, bx: BoxSel, add: bool) {
                 continue;
             }
             let selected_handle = c.spline_handle_of.as_ref().is_some_and(|parent| selected_splines.contains(parent));
-            if !solidcraft_engine::view::sketch_curve_visible(&ss.sketch, i) && !selected_handle {
+            if !orbe_engine::view::sketch_curve_visible(&ss.sketch, i) && !selected_handle {
                 continue;
             }
             if box_takes_curve(app, ss, i, proj, &bx, selected_handle) {
                 out.push(Sel::SketchCurve { id: c.id.clone(), sketch: None });
             }
         }
-        let visible = solidcraft_engine::view::SketchPointVisibility::new(&ss.sketch);
+        let visible = orbe_engine::view::SketchPointVisibility::new(&ss.sketch);
         for (i, p) in ss.sketch.points.iter().enumerate().filter(|_| !off("sketch") && !off("sketch_points")) {
             if accepts.is_none_or(|a| a & crate::selection::SKETCH_POINTS != 0)
                 && i != 0
@@ -10518,7 +10518,7 @@ fn box_select(app: &mut SolveApp, proj: &Proj, bx: BoxSel, add: bool) {
         for sid in visible_sketches(app) {
             let Some(ss) = st.sketch(sid) else { continue };
             for (i, c) in ss.sketch.curves.iter().enumerate() {
-                if solidcraft_engine::view::sketch_curve_visible(&ss.sketch, i) && box_takes_curve(app, ss, i, proj, &bx, false) {
+                if orbe_engine::view::sketch_curve_visible(&ss.sketch, i) && box_takes_curve(app, ss, i, proj, &bx, false) {
                     out.push(crate::selection::curve_pick(&c.id, sid, active));
                 }
             }
@@ -10545,14 +10545,14 @@ fn box_select(app: &mut SolveApp, proj: &Proj, bx: BoxSel, add: bool) {
             if pick_curves {
                 for (i, c) in ss.sketch.curves.iter().enumerate() {
                     // Frame Member's Lines take only the lines a member is laid on.
-                    let takes = !frame || solidcraft_engine::doc::frame::is_member_line(&ss.sketch, i);
-                    if takes && solidcraft_engine::view::sketch_curve_visible(&ss.sketch, i) && box_takes_curve(app, ss, i, proj, &bx, false) {
+                    let takes = !frame || orbe_engine::doc::frame::is_member_line(&ss.sketch, i);
+                    if takes && orbe_engine::view::sketch_curve_visible(&ss.sketch, i) && box_takes_curve(app, ss, i, proj, &bx, false) {
                         out.push(Sel::ExternalSketchCurve { sketch: sid, id: c.id.clone() });
                     }
                 }
                 // And its 3D lines, as a click takes them (window: wholly on screen and inside).
                 for (_, w) in
-                    ss.sketch.wires.iter().enumerate().filter(|(i, _)| frame && solidcraft_engine::doc::frame::is_member_wire(&ss.sketch, *i))
+                    ss.sketch.wires.iter().enumerate().filter(|(i, _)| frame && orbe_engine::doc::frame::is_member_wire(&ss.sketch, *i))
                 {
                     let pts = to2(&w.pts);
                     if (bx.crossing || pts.len() == w.pts.len()) && bx.takes(&pts) {
@@ -10561,7 +10561,7 @@ fn box_select(app: &mut SolveApp, proj: &Proj, bx: BoxSel, add: bool) {
                 }
             }
             if pick_points {
-                let visible = solidcraft_engine::view::SketchPointVisibility::new(&ss.sketch);
+                let visible = orbe_engine::view::SketchPointVisibility::new(&ss.sketch);
                 for (i, p) in ss.sketch.points.iter().enumerate() {
                     if i != 0 && visible.takes(p) && bx.takes(&to2(&[ss.plane.to_world(p.pos)])) {
                         out.push(Sel::ExternalSketchPoint { sketch: sid, id: p.id.clone() });
@@ -10595,11 +10595,11 @@ fn box_select(app: &mut SolveApp, proj: &Proj, bx: BoxSel, add: bool) {
 /// Whether a marquee takes curve `i` of a sketch: a window takes it when it lies wholly inside,
 /// a crossing box when it touches it. A spline's selected tangent handle is the line it is drawn
 /// as (`selected_handle`).
-fn box_takes_curve(app: &SolveApp, ss: &solidcraft_engine::doc::SolvedSketch, i: usize, proj: &Proj, bx: &BoxSel, selected_handle: bool) -> bool {
+fn box_takes_curve(app: &SolveApp, ss: &orbe_engine::doc::SolvedSketch, i: usize, proj: &Proj, bx: &BoxSel, selected_handle: bool) -> bool {
     let to2 = |pts: &[Vec3]| -> Vec<Pos2> { pts.iter().filter_map(|p| proj.to_screen(*p)).collect() };
     let (parts, complete): (Vec<Vec<Pos2>>, bool) = if selected_handle {
         (
-            solidcraft_engine::view::spline_handle_display_line(&ss.sketch, i)
+            orbe_engine::view::spline_handle_display_line(&ss.sketch, i)
                 .map(|(a, b)| vec![to2(&[ss.plane.to_world(a), ss.plane.to_world(b)])])
                 .unwrap_or_default(),
             true,
@@ -10610,7 +10610,7 @@ fn box_takes_curve(app: &SolveApp, ss: &solidcraft_engine::doc::SolvedSketch, i:
         } else {
             std::sync::Arc::new(crate::sketch_display::curve_unclipped(&ss.sketch, i, &ss.plane, proj, app.viewport.pixels_per_point()))
         };
-        (sampled.parts.iter().map(|part| to2(part)).collect(), sampled.quality == solidcraft_engine::render::SamplingQuality::Complete)
+        (sampled.parts.iter().map(|part| to2(part)).collect(), sampled.quality == orbe_engine::render::SamplingQuality::Complete)
     };
     if bx.crossing { parts.iter().any(|part| bx.takes(part)) } else { complete && !parts.is_empty() && parts.iter().all(|part| bx.takes(part)) }
 }
@@ -10636,7 +10636,7 @@ fn postpone_triangle_scan(feedback: Option<&egui::Context>, triangles: usize, in
 
 #[derive(Clone)]
 struct OriginHiddenCache {
-    state: std::sync::Arc<solidcraft_engine::doc::ModelState>,
+    state: std::sync::Arc<orbe_engine::doc::ModelState>,
     key: u64,
     hidden: bool,
 }
@@ -10726,7 +10726,7 @@ fn origin_hidden_by_body(app: &SolveApp, proj: &Proj, feedback: Option<&egui::Co
     // Bodies whose box the ray misses, or that lie completely behind the camera or behind the
     // origin along the ray, cannot cover the origin: prune them at the BVH level and test the
     // remaining candidates nearest-first so an occluder returns immediately.
-    let hit_before_origin = |bb: &solidcraft_engine::geom::Aabb3| {
+    let hit_before_origin = |bb: &orbe_engine::geom::Aabb3| {
         ray_box_span(o, d, bb, bb.diagonal() * 1e-6 + 1e-9).filter(|&(t0, t1)| t1 >= 0.0 && t0 < t_origin - slack).map(|(t0, _)| t0)
     };
     let mut near = body_tree(app, &bounds).candidates(&bounds, |bb| hit_before_origin(bb).is_some());
@@ -10761,7 +10761,7 @@ fn origin_hidden_by_body(app: &SolveApp, proj: &Proj, feedback: Option<&egui::Co
             continue;
         }
         let (m, place) = b.mesh_in_place();
-        let place = moved.map_or(place, |delta| solidcraft_engine::doc::mat_mul(&delta, &place));
+        let place = moved.map_or(place, |delta| orbe_engine::doc::mat_mul(&delta, &place));
         let index = app.viewport.pick_index.of(&m);
         if postpone_triangle_scan(feedback, m.triangles.len(), index.is_some()) {
             // Wait to paint the dot until its occlusion is known.
@@ -10803,7 +10803,7 @@ fn points_2d(app: &SolveApp, painter: &egui::Painter, proj: &Proj, navigating: b
         painter.circle(o, 4.5, fill, stroke);
     }
     if let Some((name, HoveredOrigin::Point(p))) = hovered_hidden_origin(app)
-        && solidcraft_engine::origins::item(&name).is_some()
+        && orbe_engine::origins::item(&name).is_some()
         && let Some(sp) = proj.to_screen(p)
     {
         painter.circle(sp, 4.5, lit_dot.0, lit_dot.1);
@@ -11136,7 +11136,7 @@ fn took_the_woken_centre(app: &SolveApp, cand: Option<&(Hit, Option<Sel>)>) -> b
 }
 
 /// Where the pointer meets the plane of the sketch `sketch`, in the sketch's own X and Y.
-fn pointer_in_sketch(st: &solidcraft_engine::doc::ModelState, sketch: u64, proj: &Proj, pointer: Option<Pos2>) -> Option<Vec2> {
+fn pointer_in_sketch(st: &orbe_engine::doc::ModelState, sketch: u64, proj: &Proj, pointer: Option<Pos2>) -> Option<Vec2> {
     let at = pointer?;
     let ss = st.sketch(sketch)?;
     let (origin, direction) = proj.ray(at);
@@ -11146,7 +11146,7 @@ fn pointer_in_sketch(st: &solidcraft_engine::doc::ModelState, sketch: u64, proj:
 /// Is the pointer at `at` in the sketch farther from the woken centre `id` than the circle or
 /// arc that owns it? Its own radius is the measure: a fifth more than it is far enough for the
 /// pointer to have left the circle (#16346).
-fn past_the_centre(st: &solidcraft_engine::doc::ModelState, sketch: u64, id: &str, at: Vec2) -> bool {
+fn past_the_centre(st: &orbe_engine::doc::ModelState, sketch: u64, id: &str, at: Vec2) -> bool {
     let Some(ss) = st.sketch(sketch) else { return false };
     let sk = &ss.sketch;
     let Some(centre) = sk.resolve_point(id).and_then(|i| sk.point(i)) else { return false };
@@ -11200,13 +11200,13 @@ pub(crate) fn standalone_points(app: &SolveApp) -> Vec<Vec3> {
             points.extend(sk.wires.iter().flat_map(|wire| wire.fit.iter().copied()));
         }
         let used: std::collections::HashSet<usize> = sk.curves.iter().flat_map(|c| c.kind.point_ids()).collect();
-        let visible = solidcraft_engine::view::SketchPointVisibility::new(sk);
+        let visible = orbe_engine::view::SketchPointVisibility::new(sk);
         for (i, p) in sk.points.iter().enumerate().skip(1) {
             if !used.contains(&i) && !(p.link.is_some() && sk.view.hide_projected) && visible.takes(p) {
                 points.push(ss.plane.to_world(p.pos));
             }
         }
-        out.extend(frames.iter().flat_map(|m| points.iter().map(|p| solidcraft_engine::doc::apply_point(m, *p))));
+        out.extend(frames.iter().flat_map(|m| points.iter().map(|p| orbe_engine::doc::apply_point(m, *p))));
     }
     out
 }
@@ -11236,7 +11236,7 @@ fn overlays(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
             && let Ok(sketch) = sketch.parse::<u64>()
             // Only a drawn wire's node: a planar point's ring is drawn with the sketch's own points.
             && st.sketch(sketch).is_some_and(|ss| ss.sketch.point_index(point).is_none())
-            && let Some(at) = solidcraft_engine::doc::construct::sketch_point_position(&st, sketch, point)
+            && let Some(at) = orbe_engine::doc::construct::sketch_point_position(&st, sketch, point)
             && let Some(pos) = proj.to_screen(at)
         {
             painter.circle_stroke(pos, 6.0, Stroke::new(2.0, t.sel_edge));
@@ -11273,7 +11273,7 @@ fn overlays(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
     let locked = sk.locked_points();
     let conflict = Conflict::of(app, sk, &ss.report);
     let virtual_corners: Vec<usize> = sk.virtual_corners().into_iter().map(|(i, _)| i).collect();
-    let visible = solidcraft_engine::view::SketchPointVisibility::new(sk);
+    let visible = orbe_engine::view::SketchPointVisibility::new(sk);
     let selected: std::collections::HashSet<_> = app
         .highlighted()
         .iter()
@@ -11299,7 +11299,7 @@ fn overlays(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
     // stores them), under the points (#6502).
     let mut preview_ends = Vec::new();
     for curve in selected_splines.iter().filter_map(|id| sk.curve_index(id)) {
-        for guide in solidcraft_engine::view::spline_tangent_guides(sk, curve) {
+        for guide in orbe_engine::view::spline_tangent_guides(sk, curve) {
             let (Some(a), Some(b)) = (proj.to_screen(ss.plane.to_world(guide.mirror)), proj.to_screen(ss.plane.to_world(guide.handle))) else {
                 continue;
             };
@@ -11387,7 +11387,7 @@ pub(crate) struct Conflict {
 }
 
 impl Conflict {
-    pub(crate) fn of(app: &SolveApp, sk: &solidcraft_engine::sketch::Sketch, report: &solidcraft_engine::sketch::SolveReport) -> Conflict {
+    pub(crate) fn of(app: &SolveApp, sk: &orbe_engine::sketch::Sketch, report: &orbe_engine::sketch::SolveReport) -> Conflict {
         let mut out = Conflict::default();
         if !app.preferences.sketch_conflict_colour || report.failing.is_empty() {
             return out;
@@ -11487,8 +11487,8 @@ fn draw_notes(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
 /// diamond round each untied one (it touches another curve only by position), told apart by
 /// shape. Both are warnings, not errors: an open sketch (a sweep path, an axis) is valid.
 fn loose_end_markers(
-    sk: &solidcraft_engine::sketch::Sketch,
-    ends: &solidcraft_engine::sketch::EndReport,
+    sk: &orbe_engine::sketch::Sketch,
+    ends: &orbe_engine::sketch::EndReport,
     plane: &Plane,
     painter: &egui::Painter,
     proj: &Proj,
@@ -11509,10 +11509,10 @@ fn loose_end_markers(
 /// dark or the light theme and a colour vision mode, from the tokens the window draws with, so the
 /// picture matches the window. The light theme's tokens (Off) are the engine's own colours, so a light
 /// render is unchanged.
-pub(crate) fn scene_palette(dark: bool, mode: solidcraft_theme::ColorVision) -> solidcraft_engine::view::Palette {
-    let t = if dark == solidcraft_theme::viewport_dark() && mode == solidcraft_theme::vision() { Tokens::view() } else { Tokens::themed(dark, mode) };
+pub(crate) fn scene_palette(dark: bool, mode: orbe_theme::ColorVision) -> orbe_engine::view::Palette {
+    let t = if dark == orbe_theme::viewport_dark() && mode == orbe_theme::vision() { Tokens::view() } else { Tokens::themed(dark, mode) };
     let rgb = |c: Color32| Rgb(c.r(), c.g(), c.b());
-    solidcraft_engine::view::Palette {
+    orbe_engine::view::Palette {
         background: (rgb(t.viewport_top), rgb(t.viewport_bottom)),
         background_middle: t.viewport_middle.map(rgb),
         grid: rgb(t.grid),
@@ -11589,7 +11589,7 @@ pub(crate) fn refresh_layout(app: &mut SolveApp, ctx: &egui::Context) {
 }
 
 /// The free space for the controls of one view, bounded by its frame when tiled.
-pub(crate) fn control_region(app: &SolveApp, rect: Rect) -> solidcraft_engine::panels::PanelResult<crate::panel_runtime::HostUsableRegion> {
+pub(crate) fn control_region(app: &SolveApp, rect: Rect) -> orbe_engine::panels::PanelResult<crate::panel_runtime::HostUsableRegion> {
     crate::shell::host_usable_in(app, crate::view_tiles::shown(app).then_some(rect))
 }
 
@@ -11769,7 +11769,7 @@ fn signed_axis_view(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, focused_v
         hover: ui.input(|i| i.pointer.hover_pos()).filter(|p| ui.is_enabled() && ui.rect_contains_pointer(rect) && !crate::shell::covered(app, *p)),
         orbiting,
         snap_hint: !app.preferences.free_orbit,
-        home_label: solidcraft_ui_text::tr_label("Home view").to_owned(),
+        home_label: orbe_ui_text::tr_label("Home view").to_owned(),
         turn_around_label: (focused_view && app.preferences.navigator_turn_around).then(|| app.tr("ui.navigator_turn_around").to_owned()),
     };
     // The compass returns a view action; its drag came from `axis_view_orbit` above.
@@ -11813,7 +11813,7 @@ pub(crate) fn nearest_quarter_turn(yaw: f64) -> f64 {
 /// Turn the view to face the selected planar face or plane, else the active sketch; asked again
 /// while it already faces it, from the other side (#1886).
 pub fn look_at_selection(app: &mut SolveApp) {
-    if solidcraft_engine::find_command("view.normal_to").is_some_and(|command| command.info(&app.session).disabled_reason.is_none()) {
+    if orbe_engine::find_command("view.normal_to").is_some_and(|command| command.info(&app.session).disabled_reason.is_none()) {
         app.start("view.normal_to");
     } else {
         crate::dialogs::look_at_sketch_again(app);
@@ -11963,7 +11963,7 @@ mod tests {
         h.app.preferences.pencil_mode = false;
         finger_tap(&mut h, top, 2);
         h.frames(30);
-        assert!(matches!(h.app.session.selection.as_slice(), [solidcraft_engine::Sel::Face { .. }]), "{:?}", h.app.session.selection);
+        assert!(matches!(h.app.session.selection.as_slice(), [orbe_engine::Sel::Face { .. }]), "{:?}", h.app.session.selection);
     }
 
     /// Pencil mode: a finger double-tap on a flat face selects it and starts a sketch on it; one
@@ -12005,7 +12005,7 @@ mod tests {
         pen_tap(&mut h, side);
         h.frames(30);
         let mut want = top_face.clone();
-        want.push(solidcraft_engine::Sel::Body { name: "Body1".into() });
+        want.push(orbe_engine::Sel::Body { name: "Body1".into() });
         assert_eq!(h.app.session.selection, want);
         let empty = h.app.viewport.rect.map(|r| r.left_top() + egui::vec2(r.width() * 0.85, r.height() * 0.8)).unwrap();
         pen_tap(&mut h, empty);
@@ -12026,7 +12026,7 @@ mod tests {
         pen_tap(&mut h, line);
         h.frames(30);
         assert_eq!(h.app.session.selection.len(), 2, "both lines: {:?}", h.app.session.selection);
-        assert!(h.app.session.selection.iter().all(|s| matches!(s, solidcraft_engine::Sel::SketchCurve { .. })));
+        assert!(h.app.session.selection.iter().all(|s| matches!(s, orbe_engine::Sel::SketchCurve { .. })));
     }
 
     /// Pencil mode: a one-finger drag across the view still orbits it (touchscreen navigation
@@ -12150,7 +12150,7 @@ mod tests {
             let wire =
                 h.app.run("sketch.spline3d", json!({"points": [[0,0,0], [10,5,10], [20,0,20]]})).unwrap()["curves"][0].as_str().unwrap().to_owned();
             let sketch = h.app.session.active_sketch.unwrap();
-            let point = Hit::SketchPoint3d { sketch, id: format!("{wire}:0"), at: solidcore_record::Vec3::ZERO };
+            let point = Hit::SketchPoint3d { sketch, id: format!("{wire}:0"), at: orbecore_record::Vec3::ZERO };
             let selected = crate::pencil::whole(&h.app, &point).unwrap();
             assert!(selected.iter().any(|s| matches!(s, Sel::SketchCurve { id, .. } if id == &wire)));
             assert_eq!(selected.len(), if mixed { 2 } else { 1 });
@@ -12166,7 +12166,7 @@ mod tests {
     #[test]
     fn a_dragged_component_is_drawn_as_a_layer_built_once() {
         for wire in [false, true] {
-            let mut s = solidcraft_engine::Session::default();
+            let mut s = orbe_engine::Session::default();
             s.execute("solid.box", &json!({"length": 5, "width": 5, "height": 5, "body_name": "Stays"})).unwrap();
             let first = s.execute("component.create", &json!({"name": "Part"})).unwrap()["occurrence"].as_u64().unwrap();
             s.execute("solid.box", &json!({"length": 2, "width": 3, "height": 4, "body_name": "Block", "operation": "new"})).unwrap();
@@ -12261,7 +12261,7 @@ mod tests {
     /// again) and take them once more at the next step.
     #[test]
     fn a_drag_back_where_it_began_keeps_its_layer() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 5, "width": 5, "height": 5, "body_name": "Stays"})).unwrap();
         let first = s.execute("component.create", &json!({"name": "Part"})).unwrap()["occurrence"].as_u64().unwrap();
         s.execute("solid.box", &json!({"length": 2, "width": 3, "height": 4, "body_name": "Block", "operation": "new"})).unwrap();
@@ -12310,16 +12310,16 @@ mod tests {
         h.frames(2);
         assert!(matches!(h.app.viewport.hover, Some(Hit::Face { .. })), "the pointer is on a face");
         let faces = highlight_geometry_key(&h.app);
-        crate::selection_mode::set(&mut h.app, solidcraft_engine::PickMode::Bodies);
+        crate::selection_mode::set(&mut h.app, orbe_engine::PickMode::Bodies);
         h.frames(2);
         assert_ne!(highlight_geometry_key(&h.app), faces);
     }
 
     #[test]
     fn raised_bodies_cast_ground_shadows_at_the_origin() -> Result<(), Box<dyn std::error::Error>> {
-        use solidcraft_viewport::UpAxis;
+        use orbe_viewport::UpAxis;
         for (up, translate, coordinate) in [(UpAxis::Z, [0, 0, 13], 2), (UpAxis::Y, [0, 13, 0], 1)] {
-            let mut session = solidcraft_engine::Session::default();
+            let mut session = orbe_engine::Session::default();
             session.execute("solid.box", &json!({"length": 12, "width": 12, "height": 30, "body_name": "Raised"}))?;
             session.execute("solid.move", &json!({"bodies": ["Raised"], "translate": translate}))?;
             let mut app = SolveApp::new(session, crate::Services::default());
@@ -12337,10 +12337,10 @@ mod tests {
 
     #[test]
     fn ground_shadow_keeps_legacy_placement_and_stays_below_low_bodies() -> Result<(), Box<dyn std::error::Error>> {
-        use solidcraft_viewport::UpAxis;
+        use orbe_viewport::UpAxis;
         for (up, coordinate) in [(UpAxis::Z, 2), (UpAxis::Y, 1)] {
             for (height, follows_model, expected) in [(13, true, 13.0), (-7, false, -7.0), (-7, true, -7.0), (0, false, 0.0)] {
-                let mut session = solidcraft_engine::Session::default();
+                let mut session = orbe_engine::Session::default();
                 session.execute("solid.box", &json!({"length": 12, "width": 12, "height": 30, "body_name": "Box"}))?;
                 let mut translate = [0; 3];
                 translate[coordinate] = height;
@@ -12380,7 +12380,7 @@ mod tests {
 
     #[test]
     fn tangent_guides_and_handle_points_follow_spline_selection() {
-        let mut sketch = solidcraft_engine::sketch::Sketch::new();
+        let mut sketch = orbe_engine::sketch::Sketch::new();
         let points =
             [Vec2::new(0., 0.), Vec2::new(8., 6.), Vec2::new(17., 2.)].into_iter().map(|point| sketch.add_point(point, None).unwrap()).collect();
         let spline = sketch
@@ -12423,7 +12423,7 @@ mod tests {
 
     #[test]
     fn ground_shadow_does_not_enter_see_through_geometry() -> Result<(), Box<dyn std::error::Error>> {
-        let mut session = solidcraft_engine::Session::default();
+        let mut session = orbe_engine::Session::default();
         session.execute("solid.box", &json!({"length": 30, "width": 30, "height": 10}))?;
         let app = SolveApp::new(session, crate::Services::default());
         let mut scene = GpuScene::default();
@@ -12442,7 +12442,7 @@ mod tests {
     /// middle (#10442); bodies that meet keep sharing one.
     #[test]
     fn ground_shadow_leaves_the_gap_between_bodies_apart() -> Result<(), Box<dyn std::error::Error>> {
-        use solidcraft_engine::geom::Aabb3;
+        use orbe_engine::geom::Aabb3;
         let block = |x0: f64| Aabb3 { min: Vec3::new(x0, -30.0, 0.0), max: Vec3::new(x0 + 40.0, 30.0, 20.0) };
         let (left, right) = (block(-60.0), block(20.0));
         let groups = shadow_groups(vec![left, right]);
@@ -12461,7 +12461,7 @@ mod tests {
         let crowd: Vec<_> = (0..100).map(|i| block(f64::from(i) * 100.0)).collect();
         assert_eq!(shadow_groups(crowd).len(), 1);
 
-        let mut session = solidcraft_engine::Session::default();
+        let mut session = orbe_engine::Session::default();
         for x in [-60, 20] {
             session.execute("solid.box", &json!({"length": 40, "width": 60, "height": 20, "corner": [x, -30, 0], "operation": "new"}))?;
         }
@@ -12477,7 +12477,7 @@ mod tests {
     /// cast through a hierarchy of the bodies' boxes, kept with them, not against each box.
     #[test]
     fn among_many_bodies_the_one_around_the_origin_hides_its_point() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         for k in 0..40 {
             let at = [40 + 15 * (k % 8), -60 + 15 * (k / 8), 0];
             s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10, "corner": at, "operation": "new"})).unwrap();
@@ -12491,7 +12491,7 @@ mod tests {
         let around = st.bodies.last().unwrap().name.clone();
         let proj = projection(&app, rect);
         assert!(origin_hidden_by_body(&app, &proj, None), "the box around the origin hides the point");
-        let every = body_bounds(&app, &st).iter().fold(solidcraft_engine::geom::Aabb3::EMPTY, |a, (_, b)| a.union(b));
+        let every = body_bounds(&app, &st).iter().fold(orbe_engine::geom::Aabb3::EMPTY, |a, (_, b)| a.union(b));
         assert_eq!(model_bounds(&app), every.union(&sketch_bounds(&app, &st)), "the extent is every body's box");
         app.session.execute("browser.visibility", &json!({"items": [around], "visible": false})).unwrap();
         assert!(!origin_hidden_by_body(&app, &projection(&app, rect), None), "hidden, the box no longer hides the point");
@@ -12507,20 +12507,20 @@ mod tests {
             seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
             ((seed >> 11) as f64 / (1u64 << 53) as f64) * 200.0 - 100.0
         };
-        let mut boxes: Vec<(String, solidcraft_engine::geom::Aabb3)> = (0..500)
+        let mut boxes: Vec<(String, orbe_engine::geom::Aabb3)> = (0..500)
             .map(|i| {
                 let lo = Vec3::new(rnd(), rnd(), rnd());
                 let size = Vec3::new(rnd().abs() * 0.1, rnd().abs() * 0.1, rnd().abs() * 0.1);
-                (format!("B{i}"), solidcraft_engine::geom::Aabb3 { min: lo, max: lo + size })
+                (format!("B{i}"), orbe_engine::geom::Aabb3 { min: lo, max: lo + size })
             })
             .collect();
-        boxes.push(("Empty".into(), solidcraft_engine::geom::Aabb3::EMPTY));
-        boxes.push(("Odd".into(), solidcraft_engine::geom::Aabb3 { min: Vec3::new(f64::NAN, 0.0, 0.0), max: Vec3::new(1.0, 1.0, 1.0) }));
+        boxes.push(("Empty".into(), orbe_engine::geom::Aabb3::EMPTY));
+        boxes.push(("Odd".into(), orbe_engine::geom::Aabb3 { min: Vec3::new(f64::NAN, 0.0, 0.0), max: Vec3::new(1.0, 1.0, 1.0) }));
         let tree = BodyTree::new(&boxes);
         for _ in 0..200 {
             let o = Vec3::new(rnd(), rnd(), rnd());
             let d = Vec3::new(rnd(), rnd(), rnd()).normalized().unwrap_or(Vec3::new(1.0, 0.0, 0.0));
-            let meets = |b: &solidcraft_engine::geom::Aabb3| ray_box(o, d, b, b.diagonal() * 1e-6 + 1e-9).is_some();
+            let meets = |b: &orbe_engine::geom::Aabb3| ray_box(o, d, b, b.diagonal() * 1e-6 + 1e-9).is_some();
             let near = tree.candidates(&boxes, meets);
             assert!(near.windows(2).all(|w| w[0] < w[1]), "ascending, each once");
             for (i, (_, b)) in boxes.iter().enumerate() {
@@ -12538,7 +12538,7 @@ mod tests {
     /// dialog waits for a plane.
     #[test]
     fn origin_point_hides_behind_bodies_like_the_axes_and_planes() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.cylinder", &json!({"radius": 20, "height": 40})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.fit_view();
@@ -12562,7 +12562,7 @@ mod tests {
         assert!(!origin_hidden_by_body(&app, &proj, None), "wireframe hides nothing");
         app.ui.visual_style = 0;
         // A body away from the origin leaves the point drawn.
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20, "center": [200.0, 200.0, 200.0]})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.fit_view();
@@ -12577,7 +12577,7 @@ mod tests {
             ("sketch.spline3d", json!([[10, 20, 30], [20, 25, 40], [30, 20, 30]]), false),
             ("sketch.spline3d", json!([[10, 20, 30], [20, 20, 30], [30, 20, 30]]), false),
         ] {
-            let mut s = solidcraft_engine::Session::default();
+            let mut s = orbe_engine::Session::default();
             s.execute("sketch.create", &json!({"plane":"XZ", "offset":7})).unwrap();
             s.execute("sketch.options", &json!({"sketch_3d":true})).unwrap();
             let id = s.execute(command, &json!({"points":points})).unwrap()["curves"][0].as_str().unwrap().to_string();
@@ -12599,7 +12599,7 @@ mod tests {
 
     #[test]
     fn plane_at_angle_uses_3d_wire_endpoints_in_model_space() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("sketch.create", &json!({"plane":"XZ", "offset":7})).unwrap();
         s.execute("sketch.options", &json!({"sketch_3d":true})).unwrap();
         let id = s.execute("sketch.line3d", &json!({"points":[[10,20,30],[30,20,30]]})).unwrap()["curves"][0].as_str().unwrap().to_string();
@@ -12618,7 +12618,7 @@ mod tests {
         for (command, params) in crate::dialogs::apply_commands(&app, &dialog).unwrap() {
             app.run(&command, params).unwrap();
         }
-        let planes = solidcraft_engine::view::construction_planes(&app.session);
+        let planes = orbe_engine::view::construction_planes(&app.session);
         let plane = &planes.last().unwrap().2;
         assert!(plane.normal().dist(-Vec3::Y) < 1e-9);
         assert!(plane.origin.dist(Vec3::new(0., 50., 10.)) < 1e-9, "{plane:?}");
@@ -12626,7 +12626,7 @@ mod tests {
 
     #[test]
     fn point_pick_tie_at_origin_prefers_the_drawn_point_after_deleting_coincident() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("sketch.create", &json!({"plane": "XY"})).unwrap();
         let drawn = s.execute("sketch.point", &json!({"point": [0, 0], "id": "drawn"})).unwrap();
         let constraint = drawn["constraints"][0].as_str().unwrap();
@@ -12666,13 +12666,13 @@ mod tests {
     /// against the sides and four against the top face. The tool lit the face under the pointer,
     /// though its click takes only edges, and the face's outline covered the colours of its
     /// edges. Rendered offscreen with bodies built on the CPU and evaluated on the GPU (skipped
-    /// without a GPU adapter); with `SOLIDCRAFT_CONTINUITY_TOP_SHOT` set, the pictures are
+    /// without a GPU adapter); with `ORBE_CONTINUITY_TOP_SHOT` set, the pictures are
     /// written there (`-cpu.png`, `-gpu.png`).
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn continuity_colours_stay_on_the_edges_of_the_face_under_the_pointer() {
-        use solidcraft_engine::kernel::SeamVerdict;
-        let mut s = solidcraft_engine::Session::default();
+        use orbe_engine::kernel::SeamVerdict;
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 60, "width": 40, "height": 20, "body_name": "B"})).unwrap();
         s.execute("solid.fillet", &json!({"edges": [[30, 0, 20], [30, 40, 20], [0, 20, 20], [60, 20, 20]], "radius": 6})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
@@ -12720,14 +12720,14 @@ mod tests {
                 proj.cam.back().to_f32(),
                 eye,
                 SIZE,
-                tess.then_some(solidcraft_viewport_gpu::SHADER),
+                tess.then_some(orbe_viewport_gpu::SHADER),
                 [0.0; 8],
                 crate::gpu::analysis_colors(&t.analysis),
             ) else {
                 eprintln!("skipping: no GPU adapter");
                 return;
             };
-            if let Ok(path) = std::env::var("SOLIDCRAFT_CONTINUITY_TOP_SHOT")
+            if let Ok(path) = std::env::var("ORBE_CONTINUITY_TOP_SHOT")
                 && let Some(png) = image::RgbaImage::from_raw(SIZE, SIZE, img.clone())
             {
                 png.save(path.replace(".png", if tess { "-gpu.png" } else { "-cpu.png" })).unwrap();
@@ -12768,7 +12768,7 @@ mod tests {
     /// nothing in the smooth or gap colours.
     #[test]
     fn continuity_seams_take_their_colours_from_the_theme() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20})).unwrap();
         s.execute("solid.fillet", &json!({"edges": [[20, 20, 10]], "radius": 4})).unwrap();
         s.execute("inspect.continuity", &json!({})).unwrap();
@@ -12843,7 +12843,7 @@ mod tests {
         let faces = h.app.session.isocurve_lines();
         assert_eq!(faces.len(), 2, "{:?}", h.app.status);
         // Each piece's lines up the face (x held) and across it (z held), by where they are held.
-        let held = |lines: &[solidcraft_engine::kernel::IsoLine], k: usize| {
+        let held = |lines: &[orbe_engine::kernel::IsoLine], k: usize| {
             let mut at: Vec<f64> = lines
                 .iter()
                 .filter_map(|l| {
@@ -12867,7 +12867,7 @@ mod tests {
     }
 
     fn pole_revolve_app() -> SolveApp {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("sketch.create", &json!({"name": "Profile", "plane": {"origin": [0, 0, 0], "x_dir": [1, 0, 0], "y_dir": [0, 0, 1]}})).unwrap();
         s.execute("sketch.arc.center_point", &json!({"center": [1, 1], "start": [0, 1], "end": [1, 0]})).unwrap();
         s.execute("sketch.line", &json!({"points": [[1, 0], [2, 0], [2, 4], [0, 4], [0, 1]]})).unwrap();
@@ -12892,7 +12892,7 @@ mod tests {
         let st = app.session.world_state().unwrap();
         let rounded = st.body("Rounded").unwrap().clone();
         let bx = st.body("Box").unwrap().clone();
-        let q = solidcraft_engine::doc::display_quality::current();
+        let q = orbe_engine::doc::display_quality::current();
         let box_plan = bx.gpu_plan_at(q).unwrap();
         assert!(rounded.gpu_plan_at(q).unwrap().faces.iter().any(|f| !f.poles.is_empty()), "the round reaches a higher-order pole");
         for refined in [false, true] {
@@ -12950,11 +12950,11 @@ mod tests {
                     proj.cam.back().to_f32(),
                     eye,
                     SIZE,
-                    tess.then_some(solidcraft_viewport_gpu::SHADER),
+                    tess.then_some(orbe_viewport_gpu::SHADER),
                     [0.0; 8],
                     crate::gpu::analysis_colors(&Tokens::get().analysis),
                 )?;
-                if let Some(dir) = std::env::var_os("SOLIDCRAFT_POLE_EVIDENCE") {
+                if let Some(dir) = std::env::var_os("ORBE_POLE_EVIDENCE") {
                     let image = image::RgbaImage::from_raw(SIZE, SIZE, pixels.clone()).unwrap();
                     image.save(std::path::PathBuf::from(dir).join(format!("style-{style}-tess-{tess}.png"))).unwrap();
                 }
@@ -12983,8 +12983,8 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn bodies_evaluated_on_the_gpu_look_like_bodies_built_on_the_cpu() {
-        let mut s = solidcraft_engine::Session::default();
-        s.run_script(&solidcraft_engine::sample::script()).unwrap();
+        let mut s = orbe_engine::Session::default();
+        s.run_script(&orbe_engine::sample::script()).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.fit_view();
         const SIZE: u32 = 256;
@@ -12996,7 +12996,7 @@ mod tests {
             let proj = projection(&app, rect);
             let e = proj.cam.eye().to_f32();
             let eye = [e[0], e[1], e[2], if proj.cam.fov > 0.0 { 1.0 } else { 0.0 }];
-            let (planned, shader) = (scene.planned.len(), tess.then_some(solidcraft_viewport_gpu::SHADER));
+            let (planned, shader) = (scene.planned.len(), tess.then_some(orbe_viewport_gpu::SHADER));
             (
                 planned,
                 scene.tris.len(),
@@ -13046,8 +13046,8 @@ mod tests {
             return;
         };
         assert!(!tess, "the rejected shader built a pipeline");
-        let mut s = solidcraft_engine::Session::default();
-        s.run_script(&solidcraft_engine::sample::script()).unwrap();
+        let mut s = orbe_engine::Session::default();
+        s.run_script(&orbe_engine::sample::script()).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.fit_view();
         app.viewport.gpu =
@@ -13082,8 +13082,8 @@ mod tests {
     /// count once it has held still for `SS_SETTLE`, and the full count whenever AO is off.
     #[test]
     fn ambient_occlusion_takes_fewer_samples_while_the_view_moves() {
-        use solidcraft_viewport_gpu::view::{AO_SAMPLES, AO_SAMPLES_MOVING};
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        use orbe_viewport_gpu::view::{AO_SAMPLES, AO_SAMPLES_MOVING};
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         let ctx = egui::Context::default();
         let size = [800.0, 600.0];
         let view = |x: f32| {
@@ -13121,8 +13121,8 @@ mod tests {
     /// still frame even without ambient occlusion, as long as the style draws edges.
     #[test]
     fn edges_are_drawn_coarser_while_the_view_moves_and_screenshots_wait_for_the_fine_ones() {
-        use solidcraft_viewport_gpu::view::{EDGE_PX, EDGE_PX_MOVING};
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        use orbe_viewport_gpu::view::{EDGE_PX, EDGE_PX_MOVING};
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.preferences.ambient_occlusion = false;
         let ctx = egui::Context::default();
         let size = [800.0, 600.0];
@@ -13159,8 +13159,8 @@ mod tests {
 
     #[test]
     fn neighbouring_views_settle_their_ambient_occlusion_independently() {
-        use solidcraft_viewport_gpu::view::{AO_SAMPLES, AO_SAMPLES_MOVING};
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        use orbe_viewport_gpu::view::{AO_SAMPLES, AO_SAMPLES_MOVING};
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.preferences.ambient_occlusion = true;
         let ctx = egui::Context::default();
         let sample = |app: &mut SolveApp, time: f64, x: f32| {
@@ -13196,8 +13196,8 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn supersampling_draws_the_same_model_with_smooth_edges() {
-        let mut s = solidcraft_engine::Session::default();
-        s.run_script(&solidcraft_engine::sample::script()).unwrap();
+        let mut s = orbe_engine::Session::default();
+        s.run_script(&orbe_engine::sample::script()).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.fit_view();
         app.viewport.gpu =
@@ -13253,8 +13253,8 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn ambient_occlusion_draws_no_copies_of_a_part() {
-        use solidcraft_viewport_gpu::view::{AO_SAMPLES, AO_SAMPLES_MOVING};
-        let mut s = solidcraft_engine::Session::default();
+        use orbe_viewport_gpu::view::{AO_SAMPLES, AO_SAMPLES_MOVING};
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 300, "width": 300, "height": 4, "corner": [-150, -150, -4], "body_name": "plate"})).unwrap();
         s.execute("solid.box", &json!({"length": 30, "width": 160, "height": 16, "corner": [0, -80, 0], "operation": "new", "body_name": "block"}))
             .unwrap();
@@ -13262,7 +13262,7 @@ mod tests {
         s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 16, "corner": [-110, 60, 0], "operation": "new", "body_name": "marker"}))
             .unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
-        let (yaw, pitch) = solidcraft_viewport::StandardView::Top.angles();
+        let (yaw, pitch) = orbe_viewport::StandardView::Top.angles();
         app.cam = Camera { target: Vec3::new(-30.0, 0.0, 0.0), yaw, pitch, roll: 0.0, distance: 200.0, fov: 0.0, ..Default::default() };
         app.ui.perspective = false;
         app.ui.show_grid = false;
@@ -13357,7 +13357,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn faded_and_see_through_bodies_are_drawn_from_their_plans_with_oit() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         let part = s.execute("component.create", &json!({"name": "Part"})).unwrap()["component"].as_u64().unwrap();
         s.execute("solid.box", &json!({"length": 30, "width": 30, "height": 30, "corner": [0, 0, 0], "operation": "new", "body_name": "Glass"}))
             .unwrap();
@@ -13406,7 +13406,7 @@ mod tests {
                 proj.cam.back().to_f32(),
                 eye,
                 SIZE,
-                tess.then_some(solidcraft_viewport_gpu::SHADER),
+                tess.then_some(orbe_viewport_gpu::SHADER),
                 [0.0; 8],
                 crate::gpu::analysis_colors(&Tokens::get().analysis),
             )
@@ -13425,7 +13425,7 @@ mod tests {
     /// lit in the model's slot for that face, its own colour and finish, not in the body's paint.
     #[test]
     fn a_hovered_face_keeps_its_own_appearance() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20, "corner": [0, 0, 0], "body_name": "Block"})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.run(
@@ -13440,7 +13440,7 @@ mod tests {
         app.viewport.hover = Some(Hit::Face { body: "Block".into(), index: face, point: Vec3::ZERO });
         let highlight = build_highlight(&app);
         let slot = app.viewport.palette.lock().unwrap().slots("Block").expect("the block has slots").face(face);
-        let at = solidcraft_viewport_gpu::view::TRI_COLOR_AT;
+        let at = orbe_viewport_gpu::view::TRI_COLOR_AT;
         let colours: Vec<u32> =
             highlight.hover_faces.chunks(crate::gpu::TRI_SIZE).map(|v| u32::from_le_bytes(v[at..at + 4].try_into().unwrap())).collect();
         assert!(!colours.is_empty() && colours.iter().all(|c| *c == slot.0), "the face is lit in its own slot: {colours:?}");
@@ -13453,7 +13453,7 @@ mod tests {
     /// colouring by component, the component's colour, not the face's own look.
     #[test]
     fn a_hovered_see_through_face_follows_component_colouring() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20, "corner": [0, 0, 0], "body_name": "Block"})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.run("appearance.assign", json!({"bodies": ["Block"], "color": "#0e9aa0", "opacity": 0.4})).unwrap();
@@ -13462,12 +13462,12 @@ mod tests {
         build_scene(&app);
         let b = app_body(&app, "Block");
         let face = app.session.doc.face_colors(&b).into_iter().next().expect("the top face has its own look").0;
-        let [r, g, bl] = solidcraft_engine::view::component_color(&app.session, b.component).expect("colouring by component");
+        let [r, g, bl] = orbe_engine::view::component_color(&app.session, b.component).expect("colouring by component");
         app.viewport.hover = Some(Hit::Face { body: "Block".into(), index: face, point: Vec3::ZERO });
         let highlight = build_highlight(&app).merged();
         let k = Tokens::get().hover_face_lift;
         let expected = [r.saturating_add(k), g.saturating_add(k), bl.saturating_add(k), 255];
-        let at = solidcraft_viewport_gpu::view::TRI_COLOR_AT;
+        let at = orbe_viewport_gpu::view::TRI_COLOR_AT;
         let colours: Vec<_> = highlight
             .tris
             .chunks(crate::gpu::TRI_SIZE)
@@ -13484,7 +13484,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_hovered_face_lights_whole_over_a_body_drawn_from_its_plan() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 40, "height": 40, "corner": [0, 0, 0], "operation": "new"})).unwrap();
         s.execute("solid.box", &json!({"length": 16, "width": 16, "height": 20, "corner": [12, 12, 20], "operation": "cut"})).unwrap();
         s.execute("solid.cylinder", &json!({"base": [33, 33, 40], "diameter": 10, "height": 10, "operation": "join"})).unwrap();
@@ -13503,7 +13503,7 @@ mod tests {
             let proj = projection(&app, rect);
             let e = proj.cam.eye().to_f32();
             let eye = [e[0], e[1], e[2], if proj.cam.fov > 0.0 { 1.0 } else { 0.0 }];
-            let shader = tess.then_some(solidcraft_viewport_gpu::SHADER);
+            let shader = tess.then_some(orbe_viewport_gpu::SHADER);
             crate::gpu::render_offscreen(
                 scene,
                 Some(highlight),
@@ -13566,7 +13566,7 @@ mod tests {
     /// of their own under the temporary folder, and says where.
     #[cfg(not(target_arch = "wasm32"))]
     fn keep_failed_pictures(name: &str, pictures: &[(&str, &Vec<u8>)], size: u32) -> String {
-        let dir = std::env::temp_dir().join(format!("solidcraft-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-{name}-{}", std::process::id()));
         let saved = std::fs::create_dir_all(&dir).is_ok()
             && pictures.iter().all(|(file, rgba)| {
                 image::RgbaImage::from_raw(size, size, rgba.to_vec()).is_some_and(|img| img.save(dir.join(format!("{file}.png"))).is_ok())
@@ -13581,7 +13581,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn the_highlight_scenes_own_block_is_drawn() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20, "corner": [0, 0, 0], "operation": "new"})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.fit_view();
@@ -13631,7 +13631,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn an_origin_plane_on_a_face_is_tinted_evenly() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 10, "corner": [0, 0, 0]})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.cam = Camera {
@@ -13827,8 +13827,8 @@ mod tests {
     /// mode's axis colours, so the two can't drift apart.
     #[test]
     fn pictures_are_drawn_in_the_windows_theme() {
-        use solidcraft_engine::view::Palette;
-        use solidcraft_theme::ColorVision;
+        use orbe_engine::view::Palette;
+        use orbe_theme::ColorVision;
         assert_eq!(scene_palette(false, ColorVision::Off), Palette::DEFAULT, "the light theme is the engine's colours");
         let rgb = |c: Color32| Rgb(c.r(), c.g(), c.b());
         let (p, t) = (scene_palette(true, ColorVision::Off), Tokens::dark());
@@ -13867,7 +13867,7 @@ mod tests {
         }
         let mut h = crate::scenario::Harness::new();
         h.app.run("solid.box", json!({"length": 40, "width": 30, "height": 20})).unwrap();
-        h.app.cam = solidcraft_engine::view::home_camera(&h.app.session).unwrap();
+        h.app.cam = orbe_engine::view::home_camera(&h.app.session).unwrap();
         for dark in [false, true, false] {
             h.app.ui.dark = dark;
             let img = crate::control::view_rgba(&h.app, 160, 120).unwrap();
@@ -13963,7 +13963,7 @@ mod tests {
         }
         let mut h = crate::scenario::Harness::new();
         h.app.run("solid.box", json!({"length":40,"width":30,"height":20})).unwrap();
-        let cam = solidcraft_engine::view::home_camera(&h.app.session).unwrap();
+        let cam = orbe_engine::view::home_camera(&h.app.session).unwrap();
         let whole = pixels(&mut h, cam);
         let before = h.app.session.doc.clone();
         let undo = h.app.session.undo.len();
@@ -14113,7 +14113,7 @@ mod tests {
         let id = h.app.session.doc.find_feature("Outline").unwrap().id;
         h.app.session.selection = vec![Sel::Feature { id }];
         h.frames(2);
-        let ((), work) = solidcraft_engine::kernel::profile::capture(|| {
+        let ((), work) = orbe_engine::kernel::profile::capture(|| {
             for _ in 0..3 {
                 build_highlight(&h.app);
             }
@@ -14147,7 +14147,7 @@ mod tests {
         let faces_of = |name: &str| state.body(name).unwrap().body.face_count();
         assert_eq!((faces_lit(block), faces_lit(pin), faces_lit(stays)), (faces_of(block), faces_of(pin), 0), "{lit:?}");
         assert_eq!(lit.len(), faces_of(block) + faces_of(pin), "only faces, each once: {lit:?}");
-        let ((), work) = solidcraft_engine::kernel::profile::capture(|| {
+        let ((), work) = orbe_engine::kernel::profile::capture(|| {
             for _ in 0..3 {
                 build_highlight(&h.app);
             }
@@ -14166,7 +14166,7 @@ mod tests {
     #[test]
     fn history_marker_shows_only_its_sketch_without_changing_visibility() -> Result<(), Box<dyn std::error::Error>> {
         for explicitly_hidden in [false, true] {
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             app.ui.show_grid = false;
             let mut sketches = Vec::new();
             for (name, x) in [("First", 0), ("Second", 30)] {
@@ -14197,7 +14197,7 @@ mod tests {
 
     #[test]
     fn timeline_modifier_highlight_follows_edits_and_rollback() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("solid.box", json!({"length":20,"width":20,"height":20})).unwrap();
         let id = app.run("solid.fillet", json!({"edges":[[0,0,10]],"radius":2})).unwrap()["feature"].as_u64().unwrap();
         // A later chamfer changes the same body without consuming the fillet.
@@ -14218,7 +14218,7 @@ mod tests {
 
     #[test]
     fn timeline_modifier_highlight_follows_component_instances() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("component.create", json!({"name":"Part","grounded":false})).unwrap();
         app.run("solid.box", json!({"length":20,"width":20,"height":20})).unwrap();
         let id = app.run("solid.fillet", json!({"edges":[[0,0,10]],"radius":2})).unwrap()["feature"].as_u64().unwrap();
@@ -14239,7 +14239,7 @@ mod tests {
     /// A design with a part (`command` with `params`, see [`PARTS`]) placed three times (one
     /// placement turned), drawn on a device that builds bodies on the CPU.
     fn three_placed_parts((command, params): (&str, &str)) -> SolveApp {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.ground_shadow = false;
         app.set_origin_shown(false);
         app.viewport.gpu =
@@ -14261,12 +14261,12 @@ mod tests {
     #[test]
     fn a_parts_edges_are_simplified_once_for_every_copy_that_keeps_distances() {
         let part =
-            solidcraft_engine::doc::ModelBody::new("Part".into(), solidcraft_engine::kernel::cylinder(Vec3::ZERO, Vec3::Z, 10.0, 20.0).unwrap(), 1);
+            orbe_engine::doc::ModelBody::new("Part".into(), orbe_engine::kernel::cylinder(Vec3::ZERO, Vec3::Z, 10.0, 20.0).unwrap(), 1);
         let mesh = part.mesh();
         assert!(mesh.edges.iter().any(|e| e.len() > 8), "round edges to simplify");
         let simplified = SimplifiedEdges::default();
         let tol = 0.05;
-        let draw = |place: solidcraft_engine::doc::Mat| BodyDraw {
+        let draw = |place: orbe_engine::doc::Mat| BodyDraw {
             name: "Copy".into(),
             id: 0,
             mesh: mesh.clone(),
@@ -14299,13 +14299,13 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         // Simplified where each copy stands, as before.
-        let expected = |m: &solidcraft_engine::doc::Mat| {
+        let expected = |m: &orbe_engine::doc::Mat| {
             let mut out = Vec::new();
             for (ei, e) in mesh.edges.iter().enumerate() {
                 if !mesh.edge_visible(ei) || !mesh.shaded_edge_visible(ei) {
                     continue;
                 }
-                let moved: Vec<Vec3> = e.iter().map(|p| solidcraft_engine::doc::apply_point(m, *p)).collect();
+                let moved: Vec<Vec3> = e.iter().map(|p| orbe_engine::doc::apply_point(m, *p)).collect();
                 let kept = if moved.len() > 2 { crate::edge_detail::simplify(&moved, tol) } else { moved };
                 for w in kept.windows(2) {
                     let (a, b) = (w[0].to_f32(), w[1].to_f32());
@@ -14314,8 +14314,8 @@ mod tests {
             }
             out
         };
-        let turned = solidcraft_engine::doc::rigid(Vec3::new(40.0, -5.0, 3.0), Vec3::ZERO, Vec3::new(1.0, 1.0, 0.0), 0.6);
-        let moved = solidcraft_engine::doc::rigid(Vec3::new(-70.0, 12.0, 0.0), Vec3::ZERO, Vec3::Z, 2.1);
+        let turned = orbe_engine::doc::rigid(Vec3::new(40.0, -5.0, 3.0), Vec3::ZERO, Vec3::new(1.0, 1.0, 0.0), 0.6);
+        let moved = orbe_engine::doc::rigid(Vec3::new(-70.0, 12.0, 0.0), Vec3::ZERO, Vec3::Z, 2.1);
         for m in [turned, moved] {
             let (got, want) = (lines(&draw(m)), expected(&m));
             assert_eq!(got.len(), want.len());
@@ -14350,7 +14350,7 @@ mod tests {
     /// placement keeps four slots of its own and its own motion, so a joint drag moves one copy.
     #[test]
     fn placements_of_a_part_are_instances_of_its_triangles_and_share_its_colours() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.ground_shadow = false;
         app.set_origin_shown(false);
         app.viewport.gpu =
@@ -14382,7 +14382,7 @@ mod tests {
             .iter()
             .flat_map(|m| m.instances.as_chunks::<{ crate::gpu::INSTANCE_SIZE }>().0.iter())
             .filter_map(|p| {
-                p.get(solidcraft_viewport_gpu::view::INSTANCE_MOTION_AT..solidcraft_viewport_gpu::view::INSTANCE_MOTION_AT + 4)?
+                p.get(orbe_viewport_gpu::view::INSTANCE_MOTION_AT..orbe_viewport_gpu::view::INSTANCE_MOTION_AT + 4)?
                     .try_into()
                     .ok()
                     .map(u32::from_le_bytes)
@@ -14400,7 +14400,7 @@ mod tests {
     /// colours).
     #[test]
     fn placements_of_a_part_with_a_face_in_its_own_colour_are_instances_of_each_look() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.ground_shadow = false;
         app.set_origin_shown(false);
         app.viewport.gpu =
@@ -14439,7 +14439,7 @@ mod tests {
                 .as_chunks::<{ crate::gpu::INSTANCE_SIZE }>()
                 .0
                 .iter()
-                .filter_map(|p| p.get(solidcraft_viewport_gpu::view::INSTANCE_MOTION_AT..)?.get(..4)?.try_into().ok().map(u32::from_le_bytes))
+                .filter_map(|p| p.get(orbe_viewport_gpu::view::INSTANCE_MOTION_AT..)?.get(..4)?.try_into().ok().map(u32::from_le_bytes))
                 .collect()
         };
         let (a, b) = (motions(&again.instanced[0]), motions(&again.instanced[1]));
@@ -14452,7 +14452,7 @@ mod tests {
     /// copy is still drawn in the part's looks.
     #[test]
     fn copies_of_a_part_that_look_the_same_share_their_faces() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.ground_shadow = false;
         app.set_origin_shown(false);
         app.viewport.gpu =
@@ -14544,7 +14544,7 @@ mod tests {
     fn imported_mesh_edges_draw_in_each_style_without_brep_picks() {
         let h = crate::scenario::Harness::new();
         let path = h.dir.join("box.3mf");
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("solid.box", json!({"length":20,"width":20,"height":10})).unwrap();
         app.run("file.save_mesh", json!({"path":path})).unwrap();
         app.run("file.new", json!({})).unwrap();
@@ -14599,7 +14599,7 @@ mod tests {
     fn mesh_outline_hover_cache_follows_measure_and_preserves_modeling_picks() {
         let h = crate::scenario::Harness::new();
         let path = h.dir.join("box.stl");
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("solid.box", json!({"length":20,"width":30,"height":10})).unwrap();
         app.run("file.save_mesh", json!({"path":path})).unwrap();
         app.run("file.new", json!({})).unwrap();
@@ -14626,17 +14626,17 @@ mod tests {
         assert!(crate::open_meshing::session_world(&app.session).bodies[0].mesh().display_only_edges);
     }
 
-    /// Manual GPU benchmark: 25 placements of the mesh `SOLIDCRAFT_BENCH_MESH` (an STL, OBJ or
-    /// 3MF) drawn offscreen at 3600 × 2190 px (divided by `SOLIDCRAFT_BENCH_DIV`) with 4× MSAA
+    /// Manual GPU benchmark: 25 placements of the mesh `ORBE_BENCH_MESH` (an STL, OBJ or
+    /// 3MF) drawn offscreen at 3600 × 2190 px (divided by `ORBE_BENCH_DIV`) with 4× MSAA
     /// while the camera turns, each frame waited for: the placements' own triangles (`merged`, as
     /// before instancing) and as instances. Prints the median frame time of each.
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
-    #[ignore = "manual: SOLIDCRAFT_BENCH_MESH=part.stl cargo test --release -p solidcraft-ui-egui --lib -- --ignored instanced_scene_gpu_benchmark --nocapture"]
+    #[ignore = "manual: ORBE_BENCH_MESH=part.stl cargo test --release -p orbe-ui-egui --lib -- --ignored instanced_scene_gpu_benchmark --nocapture"]
     fn instanced_scene_gpu_benchmark() {
         use egui_wgpu::wgpu;
-        let Some(path) = std::env::var_os("SOLIDCRAFT_BENCH_MESH") else { return };
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let Some(path) = std::env::var_os("ORBE_BENCH_MESH") else { return };
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.ground_shadow = false;
         app.set_origin_shown(false);
         let component = app.run("file.insert_mesh", json!({"path": path.to_string_lossy()})).unwrap()["component"].clone();
@@ -14646,17 +14646,17 @@ mod tests {
         for k in 1..25 {
             app.run("occurrence.copy", json!({"component":component,"translate":[f64::from(k % 5) * step, f64::from(k / 5) * step, 0.0]})).unwrap();
         }
-        // `SOLIDCRAFT_BENCH_OPACITY=0.5`: every placement see-through.
-        if let Some(opacity) = std::env::var("SOLIDCRAFT_BENCH_OPACITY").ok().and_then(|v| v.parse::<f64>().ok()) {
+        // `ORBE_BENCH_OPACITY=0.5`: every placement see-through.
+        if let Some(opacity) = std::env::var("ORBE_BENCH_OPACITY").ok().and_then(|v| v.parse::<f64>().ok()) {
             app.run("appearance.assign", json!({"components": [component.to_string()], "color": "#b4b8bc", "opacity": opacity})).unwrap();
         }
         let Some((_, device, queue)) = crate::gpu::offscreen_device() else {
             eprintln!("skipping: no GPU adapter");
             return;
         };
-        let scale: u32 = std::env::var("SOLIDCRAFT_BENCH_DIV").ok().and_then(|v| v.parse().ok()).unwrap_or(1).max(1);
+        let scale: u32 = std::env::var("ORBE_BENCH_DIV").ok().and_then(|v| v.parse().ok()).unwrap_or(1).max(1);
         let (w, h, samples) = (3600u32 / scale, 2190u32 / scale, 4u32);
-        let depth = solidcraft_viewport_gpu::depth_format(&device, true);
+        let depth = orbe_viewport_gpu::depth_format(&device, true);
         let format = wgpu::TextureFormat::Rgba8Unorm;
         app.viewport.gpu = Some(GpuTarget { format, depth: Some(depth), samples, tess: false, oit: false, edges: false });
         app.fit_view();
@@ -14685,8 +14685,8 @@ mod tests {
         let st = crate::open_meshing::session_world(&app.session);
         let seen = st.bodies.iter().filter(|b| proj.to_screen(b.mesh_bounds().center()).is_some_and(|p| rect.contains(p))).count();
         eprintln!("{w} x {h} px: {seen} of {} placements in view", st.bodies.len());
-        // `SOLIDCRAFT_BENCH_CLOSE=1`: close up on the middle placement, most of the others out of view.
-        if std::env::var("SOLIDCRAFT_BENCH_CLOSE").is_ok_and(|v| v == "1") {
+        // `ORBE_BENCH_CLOSE=1`: close up on the middle placement, most of the others out of view.
+        if std::env::var("ORBE_BENCH_CLOSE").is_ok_and(|v| v == "1") {
             let middle = st.bodies.iter().map(|b| b.mesh_bounds()).nth(12).unwrap_or_default();
             app.cam.target = middle.center();
             app.cam.distance = middle.diagonal() * 1.5;
@@ -14706,9 +14706,9 @@ mod tests {
             t.elapsed().as_secs_f64(),
             lod.instanced.iter().map(|m| m.levels.iter().map(|(t, e)| (t.indices.len() / 3, *e)).collect::<Vec<_>>()).collect::<Vec<_>>()
         );
-        // `SOLIDCRAFT_BENCH_PNG=dir`: the view drawn from each placement's own triangles, in full
-        // as instances, and from the levels (`SOLIDCRAFT_BENCH_PNG_ONLY=1`: then stop).
-        if let Some(dir) = std::env::var_os("SOLIDCRAFT_BENCH_PNG") {
+        // `ORBE_BENCH_PNG=dir`: the view drawn from each placement's own triangles, in full
+        // as instances, and from the levels (`ORBE_BENCH_PNG_ONLY=1`: then stop).
+        if let Some(dir) = std::env::var_os("ORBE_BENCH_PNG") {
             const SIDE: u32 = 1024;
             let rect = Rect::from_min_size(Pos2::ZERO, vec2(SIDE as f32, SIDE as f32));
             let proj = projection(&app, rect);
@@ -14725,13 +14725,13 @@ mod tests {
                     None,
                     [0.0; 8],
                     crate::gpu::analysis_colors(&Tokens::get().analysis),
-                ) && let Some(png) = solidcraft_viewport::png(SIDE as usize, SIDE as usize, rgba)
+                ) && let Some(png) = orbe_viewport::png(SIDE as usize, SIDE as usize, rgba)
                 {
                     let _ = std::fs::write(std::path::Path::new(&dir).join(format!("{name}.png")), png);
                 }
             }
         }
-        if std::env::var_os("SOLIDCRAFT_BENCH_PNG_ONLY").is_some() {
+        if std::env::var_os("ORBE_BENCH_PNG_ONLY").is_some() {
             return;
         }
         for (label, scene) in [("own triangles", scene.clone().merged()), ("instanced", scene), ("instanced, levels of detail", lod)] {
@@ -14764,8 +14764,8 @@ mod tests {
                     turned_depth: Some(proj.vp.turned_depth_f32()),
                     back: proj.cam.back().to_f32(),
                     size_px: [w as f32, h as f32],
-                    clip: [[0.0; 4]; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
-                    clip_hatch: [0; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
+                    clip: [[0.0; 4]; orbe_viewport_gpu::view::MAX_SECTION_PLANES],
+                    clip_hatch: [0; orbe_viewport_gpu::view::MAX_SECTION_PLANES],
                     cap: [0.0; 4],
                     images: Vec::new(),
                     clouds: Vec::new(),
@@ -14775,9 +14775,9 @@ mod tests {
                     outline: true,
                     eye: [e[0], e[1], e[2], if proj.cam.fov > 0.0 { 1.0 } else { 0.0 }],
                     ao_radius: 0.0,
-                    ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+                    ao_samples: orbe_viewport_gpu::view::AO_SAMPLES,
                     occlusion: false,
-                    edge_px: solidcraft_viewport_gpu::view::EDGE_PX,
+                    edge_px: orbe_viewport_gpu::view::EDGE_PX,
                     sky: [0.0; 4],
                     ssaa: 1.0,
                     hover_tint: [0.0; 3],
@@ -14806,8 +14806,8 @@ mod tests {
                             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                                 view: &depth_view,
                                 depth_ops: Some(wgpu::Operations {
-                                    load: wgpu::LoadOp::Clear(solidcraft_viewport_gpu::view::far_depth(
-                                        solidcraft_viewport_gpu::view::reversed_depth(Some(depth)),
+                                    load: wgpu::LoadOp::Clear(orbe_viewport_gpu::view::far_depth(
+                                        orbe_viewport_gpu::view::reversed_depth(Some(depth)),
                                     )),
                                     store: wgpu::StoreOp::Discard,
                                 }),
@@ -14840,7 +14840,7 @@ mod tests {
 
     #[test]
     fn small_reference_meshes_reuse_display_triangles_when_their_occurrence_moves() {
-        use solidcraft_engine::doc::{Document, FeatureKind, MeshData};
+        use orbe_engine::doc::{Document, FeatureKind, MeshData};
         let mut doc = Document::default();
         let component = doc.add_component(Some("Part"), 0).unwrap();
         let occurrence = doc.occurrences.iter_mut().find(|o| o.component == component).unwrap();
@@ -14855,7 +14855,7 @@ mod tests {
         }];
         let id = doc.add_feature(FeatureKind::MeshImport { file: "small.stl".into(), meshes }, Some("Mesh")).unwrap();
         doc.feature_mut(id).unwrap().component = component;
-        let mut app = SolveApp::new(solidcraft_engine::Session::new(doc), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::new(doc), crate::Services::default());
         app.ui.ground_shadow = false;
         app.ui.visual_style = 1;
         app.viewport.gpu =
@@ -14901,7 +14901,7 @@ mod tests {
     /// not straight above, one side of a crease faces away and the crease is a silhouette. A flat
     /// grid has none: its boundary already has authored display edges.
     fn folded_reference_grids(n: u32, grids: &[(&str, Option<Vec3>)], folded: bool) -> SolveApp {
-        use solidcraft_engine::doc::{Document, FeatureKind, MeshData};
+        use orbe_engine::doc::{Document, FeatureKind, MeshData};
         let mut doc = Document::default();
         let height = |x: u32, y: u32| {
             if folded { 10.0 * ((f64::from(x) - f64::from(n) / 2.0).abs() + (f64::from(y) - f64::from(n) / 2.0).abs()) } else { 0.0 }
@@ -14926,7 +14926,7 @@ mod tests {
             })
             .collect();
         doc.add_feature(FeatureKind::MeshImport { file: "grid.obj".into(), meshes }, Some("Grid")).unwrap();
-        let mut app = SolveApp::new(solidcraft_engine::Session::new(doc), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::new(doc), crate::Services::default());
         app.ui.ground_shadow = false;
         app.ui.visual_style = 1;
         app.viewport.gpu =
@@ -15122,7 +15122,7 @@ mod tests {
     /// opened or inserted) are the ones its first scene draws: that frame welds nothing.
     #[test]
     fn a_large_meshs_shared_vertices_are_made_ahead_of_its_first_scene() {
-        use solidcraft_engine::doc::{Document, FeatureKind, MeshData};
+        use orbe_engine::doc::{Document, FeatureKind, MeshData};
         // A flat grid of 160 × 160 squares: 51 200 triangles, each corner its own vertex.
         let n = 160u32;
         let corners: Vec<[u32; 2]> =
@@ -15136,7 +15136,7 @@ mod tests {
             corner_normals: Default::default(),
         }];
         doc.add_feature(FeatureKind::MeshImport { file: "grid.stl".into(), meshes }, Some("Grid")).unwrap();
-        let mut app = SolveApp::new(solidcraft_engine::Session::new(doc), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::new(doc), crate::Services::default());
         app.viewport.gpu =
             Some(GpuTarget { format: egui_wgpu::wgpu::TextureFormat::Rgba8Unorm, depth: None, samples: 1, tess: false, oit: false, edges: false });
         let world = crate::open_meshing::session_world(&app.session);
@@ -15217,7 +15217,7 @@ mod tests {
     #[test]
     fn a_parts_shared_edges_go_as_fine_as_a_part_seen_large() {
         let part =
-            solidcraft_engine::doc::ModelBody::new("Part".into(), solidcraft_engine::kernel::cylinder(Vec3::ZERO, Vec3::Z, 10.0, 20.0).unwrap(), 1);
+            orbe_engine::doc::ModelBody::new("Part".into(), orbe_engine::kernel::cylinder(Vec3::ZERO, Vec3::Z, 10.0, 20.0).unwrap(), 1);
         let mut mesh = (*part.mesh()).clone();
         let size = (mesh.bounds().max - mesh.bounds().min).len();
         // A straight edge meshed as twenty segments wandering a hundred-thousandth of the part's
@@ -15240,7 +15240,7 @@ mod tests {
     #[test]
     fn edges_smaller_than_a_levels_tolerance_are_left_out_of_it() {
         let part =
-            solidcraft_engine::doc::ModelBody::new("Part".into(), solidcraft_engine::kernel::cylinder(Vec3::ZERO, Vec3::Z, 10.0, 20.0).unwrap(), 1);
+            orbe_engine::doc::ModelBody::new("Part".into(), orbe_engine::kernel::cylinder(Vec3::ZERO, Vec3::Z, 10.0, 20.0).unwrap(), 1);
         let mut mesh = (*part.mesh()).clone();
         let size = (mesh.bounds().max - mesh.bounds().min).len();
         let shown = |i: usize| mesh.edge_visible(i) && mesh.shaded_edge_visible(i);
@@ -15267,7 +15267,7 @@ mod tests {
     /// A design with one imported mesh of about 100 000 triangles (a sphere of radius 50, each
     /// corner its own point, as an STL is read), drawn on a device that builds bodies on the CPU.
     fn large_scan() -> SolveApp {
-        use solidcraft_engine::doc::{Document, FeatureKind, MeshData};
+        use orbe_engine::doc::{Document, FeatureKind, MeshData};
         let n = 160u32;
         let at = |i: u32, j: u32| {
             let (t, p) = (std::f64::consts::PI * f64::from(i) / f64::from(n), std::f64::consts::TAU * f64::from(j) / f64::from(2 * n));
@@ -15287,7 +15287,7 @@ mod tests {
             corner_normals: Default::default(),
         }];
         doc.add_feature(FeatureKind::MeshImport { file: "scan.stl".into(), meshes }, Some("Scan")).unwrap();
-        let mut app = SolveApp::new(solidcraft_engine::Session::new(doc), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::new(doc), crate::Services::default());
         app.ui.ground_shadow = false;
         app.set_origin_shown(false);
         app.viewport.gpu =
@@ -15383,7 +15383,7 @@ mod tests {
         assert!(glass.glass.is_empty(), "no triangle sorted one by one");
         assert!(!glass.clone().merged().glass.is_empty());
         // One placement active (as right after the part is made): the others faded.
-        let mut context = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut context = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         context.viewport.gpu = app.viewport.gpu;
         context.ui.ground_shadow = false;
         context.set_origin_shown(false);
@@ -15433,7 +15433,7 @@ mod tests {
     /// (a box) and smooth (a cylinder) meshes, in their own colours.
     #[test]
     fn many_placements_of_several_parts_draw_indirectly_as_their_own_triangles() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.ground_shadow = false;
         app.set_origin_shown(false);
         app.viewport.gpu =
@@ -15490,7 +15490,7 @@ mod tests {
             eprintln!("skipping: no GPU adapter");
             return;
         };
-        let edges = solidcraft_viewport_gpu::view::Renderer::new(&device, app.viewport.gpu.unwrap(), None).target().edges;
+        let edges = orbe_viewport_gpu::view::Renderer::new(&device, app.viewport.gpu.unwrap(), None).target().edges;
         app.viewport.gpu = app.viewport.gpu.map(|g| GpuTarget { edges, ..g });
         if !edges {
             eprintln!("skipping: the device draws no instanced edges");
@@ -15549,7 +15549,7 @@ mod tests {
                 let local = mesh.bounds();
                 (
                     b.name.clone(),
-                    solidcraft_engine::doc::apply_point(
+                    orbe_engine::doc::apply_point(
                         &m,
                         Vec3::new((local.min.x + local.max.x) / 2.0, (local.min.y + local.max.y) / 2.0, local.max.z),
                     ),
@@ -15568,7 +15568,7 @@ mod tests {
             assert!(point.dist(*top) < 0.05, "{point:?} vs {top:?}");
         }
         assert!(
-            st.bodies.iter().all(|b| b.cached_mesh().is_none() || b.mesh_in_place().1 == solidcraft_engine::doc::IDENTITY),
+            st.bodies.iter().all(|b| b.cached_mesh().is_none() || b.mesh_in_place().1 == orbe_engine::doc::IDENTITY),
             "a moved copy was made to pick"
         );
     }
@@ -15666,7 +15666,7 @@ mod tests {
     fn edge_between_two_faces_picks_along_its_whole_length() {
         for style in [0u8, 2] {
             let ctx = crate::fonts::test_context();
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             app.run("solid.box", json!({"length":200,"width":120,"height":160})).unwrap();
             app.set_origin_shown(false);
             app.ui.visual_style = style;
@@ -15717,7 +15717,7 @@ mod tests {
     }
 
     fn hover_app(gpu: bool) -> SolveApp {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("sketch.create", &json!({"plane": "XY"})).unwrap();
         s.execute("sketch.point", &json!({"point": [0, 0]})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
@@ -16102,7 +16102,7 @@ mod tests {
     #[test]
     fn touchpad_motion_does_not_move_the_camera_under_a_canvas_triad() {
         let ctx = crate::fonts::test_context();
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length":20,"width":20,"height":20})).unwrap();
         s.selection = vec![Sel::Body { name: "Body1".into() }];
         let mut app = SolveApp::new(s, crate::Services::default());
@@ -16299,7 +16299,7 @@ mod tests {
 
     fn device_face_app(gpu: bool) -> SolveApp {
         let mut app = hover_app(gpu);
-        app.session = solidcraft_engine::Session::default();
+        app.session = orbe_engine::Session::default();
         app.session.execute("solid.box", &json!({"length":40,"width":40,"height":40,"corner":[-20,-20,-20]})).unwrap();
         app.set_origin_shown(false);
         app.cam.target = Vec3::ZERO;
@@ -16426,7 +16426,7 @@ mod tests {
         use crate::space_mouse::{DeviceMotion, Motion};
         for gpu in [false, true] {
             let ctx = crate::fonts::test_context();
-            let mut s = solidcraft_engine::Session::default();
+            let mut s = orbe_engine::Session::default();
             s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
             let mut app = SolveApp::new(s, crate::Services::default());
             app.set_origin_shown(false);
@@ -16485,7 +16485,7 @@ mod tests {
         app.viewport.spin = false;
         hover_frame(&mut app, &ctx, vec![]);
         assert!(app.viewport.hover.is_some());
-        app.cam_anim = Some(solidcraft_viewport::CameraAnim::new(app.cam, app.cam, 0.0));
+        app.cam_anim = Some(orbe_viewport::CameraAnim::new(app.cam, app.cam, 0.0));
         for _ in 0..3 {
             hover_frame(&mut app, &ctx, vec![]);
             assert!(app.viewport.hover.is_none());
@@ -16782,7 +16782,7 @@ mod tests {
     /// exactly triangles the model draws, never another triangulation (#1064).
     #[test]
     fn a_refined_body_highlights_on_its_drawn_triangles() {
-        use solidcraft_engine::doc::display_quality::current;
+        use orbe_engine::doc::display_quality::current;
         let tris_of = |bytes: &[u8]| -> Vec<[u32; 9]> {
             bytes
                 .chunks(3 * crate::gpu::TRI_SIZE)
@@ -16796,7 +16796,7 @@ mod tests {
                 })
                 .collect()
         };
-        let mesh_tris = |m: &solidcraft_engine::geom::Mesh| -> std::collections::HashSet<[u32; 9]> {
+        let mesh_tris = |m: &orbe_engine::geom::Mesh| -> std::collections::HashSet<[u32; 9]> {
             let mut sc = GpuScene::default();
             for f in 0..m.tri_face.iter().map(|f| *f as usize + 1).max().unwrap_or(0) {
                 face_tris(&mut sc, m, f, [0; 4], true);
@@ -16841,7 +16841,7 @@ mod tests {
     /// without the step the edges are drawn as meshed again.
     #[test]
     fn a_body_small_on_screen_draws_its_edges_with_fewer_segments_from_its_own_points() {
-        use solidcraft_engine::doc::display_quality::current;
+        use orbe_engine::doc::display_quality::current;
         let points = |lines: &[u8]| -> std::collections::HashSet<[u32; 3]> {
             lines
                 .chunks(crate::gpu::LINE_SIZE)
@@ -16870,7 +16870,7 @@ mod tests {
     /// the rebuilt one is the block a build makes.
     #[test]
     fn a_refinement_alone_patches_the_blocks_whose_edges_changed() {
-        use solidcraft_engine::doc::display_quality::current;
+        use orbe_engine::doc::display_quality::current;
         let mut app = row_of_cylinders(80);
         let key = scene_key(&app);
         publish_model_scene(&mut app, key);
@@ -16922,17 +16922,17 @@ mod tests {
     }
 
     /// Measurement (manual): a whole model scene's build against patching it, on the design in
-    /// `SOLIDCRAFT_SCALE_DESIGN`: what a camera move costs the window thread either way. On
+    /// `ORBE_SCALE_DESIGN`: what a camera move costs the window thread either way. On
     /// grid100 (56,100 bodies, ~3,600 blocks) it printed a cold build of 2,784 ms, a warm one of
     /// 136 ms (the one a camera move did before the patch), 1.1 ms for a patch of one body in one
     /// block and 658 ms when all 56,099 bodies' steps changed at once. Run with
-    /// `SOLIDCRAFT_SCALE_DESIGN=... cargo nextest run -p solidcraft-ui-egui --cargo-profile ci
+    /// `ORBE_SCALE_DESIGN=... cargo nextest run -p orbe-ui-egui --cargo-profile ci
     /// --profile ci scene_rebuild_cost --run-ignored ignored-only --no-capture`.
     #[test]
     #[ignore = "manual timing on a design file"]
     fn scene_rebuild_cost() {
-        use solidcraft_engine::doc::display_quality::current;
-        let Some(path) = std::env::var_os("SOLIDCRAFT_SCALE_DESIGN") else { return };
+        use orbe_engine::doc::display_quality::current;
+        let Some(path) = std::env::var_os("ORBE_SCALE_DESIGN") else { return };
         let mut h = crate::scenario::Harness::new();
         h.app.run("doc.open", json!({"path": path.to_string_lossy()})).unwrap();
         let st = h.app.session.world_state().unwrap();
@@ -16985,7 +16985,7 @@ mod tests {
 
     /// `n` separate cylinders in a row: each its own mesh, and blocks cut every 64 bodies.
     fn row_of_cylinders(n: usize) -> SolveApp {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         for i in 0..n {
             s.execute("solid.cylinder", &json!({"radius": 5, "height": 10, "base": [30.0 * i as f64, 0.0, 0.0], "operation": "new"})).unwrap();
         }
@@ -16997,7 +16997,7 @@ mod tests {
     }
 
     fn cylinder_app() -> SolveApp {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.cylinder", &json!({"radius": 10, "height": 20})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.set_origin_shown(false);
@@ -17008,7 +17008,7 @@ mod tests {
     /// circle sweep one full-turn wall with its seam edge, and each rim is one closed edge, as
     /// SMLib's own cylinder has (a rim or wall in pieces now comes only from an import).
     fn arcs_cylinder_app() -> SolveApp {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("sketch.create", &json!({"plane": "XY"})).unwrap();
         s.execute("sketch.arc.three_point", &json!({"start": [10, 0], "end": [-10, 0], "through": [0, 10]})).unwrap();
         s.execute("sketch.arc.three_point", &json!({"start": [-10, 0], "end": [10, 0], "through": [0, -10]})).unwrap();
@@ -17145,7 +17145,7 @@ mod tests {
         app.session.selection = vec![Sel::Profile { sketch, index: 0 }];
         assert!(!build_highlight(&app).merged().trans.is_empty(), "a shown sketch's picked profile is filled");
         crate::browser::set_sketch_visible(&mut app, sketch, false);
-        assert!(!solidcraft_engine::view::sketch_shown(&app.session, sketch));
+        assert!(!orbe_engine::view::sketch_shown(&app.session, sketch));
         assert!(build_highlight(&app).merged().trans.is_empty(), "a hidden sketch leaves no filled profile behind");
     }
 
@@ -17303,7 +17303,7 @@ mod tests {
     /// the CPU or drawn from the body's plan; a solid does.
     #[test]
     fn a_surface_bodys_triangles_are_left_out_of_the_section_count() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         for (c, p) in [
             ("sketch.create", json!({"plane": "XY", "name": "L"})),
             ("sketch.line", json!({"points": [[-30, -5], [-12, -5]], "ids": ["w"]})),
@@ -17338,7 +17338,7 @@ mod tests {
         app.viewport.gpu =
             Some(GpuTarget { format: egui_wgpu::wgpu::TextureFormat::Rgba8Unorm, depth: None, samples: 1, tess: true, oit: false, edges: false });
         let body = crate::open_meshing::session_world(&app.session).bodies[0].clone();
-        let plan = body.gpu_plan_at(solidcraft_engine::doc::display_quality::current()).expect("the test body is drawn from a plan");
+        let plan = body.gpu_plan_at(orbe_engine::doc::display_quality::current()).expect("the test body is drawn from a plan");
         app.viewport.hover_bodies = vec![body.name.clone()];
         let hovered = build_highlight(&app);
         assert_eq!(hovered.hover_planned.len(), 1, "the whole hovered body is lit from its plan");
@@ -17365,7 +17365,7 @@ mod tests {
         assert!(built.blocks.iter().all(|b| b.bytes.vertices.is_empty()), "no copy of the body's triangles");
         // Two occurrences of one component are drawn as placements of its shared triangles: the
         // highlight draws those placements again, in its colour.
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.cylinder", &json!({"radius": 10, "height": 20, "body_name": "Sleeve"})).unwrap();
         let made = s.execute("component.from_bodies", &json!({"bodies": ["Sleeve"]})).unwrap();
         let part = made["components"][0]["component"].as_u64().unwrap();
@@ -17431,7 +17431,7 @@ mod tests {
         app.viewport.gpu =
             Some(GpuTarget { format: egui_wgpu::wgpu::TextureFormat::Rgba8Unorm, depth: None, samples: 1, tess: true, oit: false, edges: false });
         let body = crate::open_meshing::session_world(&app.session).bodies[0].clone();
-        let plan = body.gpu_plan_at(solidcraft_engine::doc::display_quality::current()).expect("the test body has a plan");
+        let plan = body.gpu_plan_at(orbe_engine::doc::display_quality::current()).expect("the test body has a plan");
         build_scene(&app);
         for selected in [false, true] {
             app.viewport.hover_bodies = if selected { Vec::new() } else { vec![body.name.clone()] };
@@ -17478,7 +17478,7 @@ mod tests {
                 proj.cam.back().to_f32(),
                 eye,
                 SIZE,
-                tess.then_some(solidcraft_viewport_gpu::SHADER),
+                tess.then_some(orbe_viewport_gpu::SHADER),
                 [0.0; 8],
                 crate::gpu::analysis_colors(&Tokens::get().analysis),
             );
@@ -17507,7 +17507,7 @@ mod tests {
     #[test]
     fn faded_and_see_through_bodies_light_as_their_copies_did() {
         const SIZE: u32 = 128;
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 30, "width": 20, "height": 10, "corner": [0, 0, 0], "body_name": "Plate"})).unwrap();
         s.execute("solid.cylinder", &json!({"base": [45, 10, 0], "diameter": 12, "height": 25, "body_name": "Post"})).unwrap();
         s.execute("component.from_bodies", &json!({"bodies": ["Post"]})).unwrap();
@@ -17575,7 +17575,7 @@ mod tests {
     /// without edges has no lines to draw again: the highlight copies the edges then.
     #[test]
     fn whole_body_hover_edges_reuse_the_models_own_lines() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 30, "width": 20, "height": 10, "corner": [0, 0, 0], "body_name": "Plate"})).unwrap();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10, "corner": [40, 0, 0], "body_name": "Cube"})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
@@ -17633,7 +17633,7 @@ mod tests {
     /// others, and only those are copied.
     #[test]
     fn whole_body_hover_still_lights_smooth_edges_the_view_hides() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         let sketch = s.execute("sketch.create", &json!({"plane":"XY"})).unwrap()["sketch"].as_u64().unwrap();
         // A circle r10 as eight G2 cubic splines: the wall's eight seams are smooth edges.
         let step = std::f64::consts::TAU / 8.;
@@ -17671,7 +17671,7 @@ mod tests {
     #[test]
     fn whole_body_hover_edges_look_as_their_copies_did() {
         const SIZE: u32 = 192;
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 30, "width": 20, "height": 10, "corner": [0, 0, 0], "body_name": "Plate"})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.set_origin_shown(false);
@@ -17726,7 +17726,7 @@ mod tests {
     /// single hovered edge still shows dimmed where the model hides it.
     #[test]
     fn hovered_body_shows_none_of_its_hidden_edges() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 30, "width": 20, "height": 10, "corner": [0, 0, 0], "body_name": "Plate"})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.set_origin_shown(false);
@@ -17756,7 +17756,7 @@ mod tests {
     /// the view draws no edges.
     #[test]
     fn selected_body_hidden_edges_follow_their_preference() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 30, "width": 20, "height": 10, "corner": [0, 0, 0], "body_name": "Plate"})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.set_origin_shown(false);
@@ -17779,7 +17779,7 @@ mod tests {
         app.preferences.show_selected_hidden_edges = false;
     }
 
-    fn app_body(app: &SolveApp, name: &str) -> solidcraft_engine::doc::ModelBody {
+    fn app_body(app: &SolveApp, name: &str) -> orbe_engine::doc::ModelBody {
         app.session.world_state().unwrap().body(name).cloned().unwrap()
     }
 
@@ -17813,7 +17813,7 @@ mod tests {
 
     #[test]
     fn smooth_wall_display_preserves_wireframe_and_edge_selection() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         let sketch = s.execute("sketch.create", &json!({"plane":"XY"})).unwrap()["sketch"].as_u64().unwrap();
         // A circle r10 drawn as eight cubic sketch splines, each the same eighth-arc turned by 45
         // degrees, so every two neighbours meet with one tangent and one curvature (G2).
@@ -17860,22 +17860,22 @@ mod tests {
         let mut without_display_mask = (*mesh).clone();
         without_display_mask.smooth_edges.clear();
         assert_eq!(mesh.surface_patch(mesh.edge_faces[smooth][0] as usize), without_display_mask.surface_patch(mesh.edge_faces[smooth][0] as usize));
-        let cam = solidcraft_engine::view::home_camera(&app.session).unwrap();
-        let cpu = solidcraft_engine::view::scene(&app.session, &cam).unwrap();
-        let actual_edges = cpu.lines.iter().filter(|line| line.color == solidcraft_engine::view::colors::EDGE).count();
+        let cam = orbe_engine::view::home_camera(&app.session).unwrap();
+        let cpu = orbe_engine::view::scene(&app.session, &cam).unwrap();
+        let actual_edges = cpu.lines.iter().filter(|line| line.color == orbe_engine::view::colors::EDGE).count();
         assert_eq!(actual_edges, mesh.edges.iter().enumerate().filter(|(i, _)| mesh.shaded_edge_visible(*i)).count());
-        if let Ok(directory) = solidcraft_engine::geom::env::var("SMOOTH_SCREENSHOTS").ok_or(()) {
+        if let Ok(directory) = orbe_engine::geom::env::var("SMOOTH_SCREENSHOTS").ok_or(()) {
             std::fs::create_dir_all(&directory).unwrap();
             for (name, old_edges, wireframe) in [("after", false, false), ("before", true, false), ("wireframe", true, true)] {
-                let mut scene = solidcraft_engine::view::scene(&app.session, &cam).unwrap();
-                scene.lines.retain(|line| line.color == solidcraft_engine::view::colors::EDGE);
+                let mut scene = orbe_engine::view::scene(&app.session, &cam).unwrap();
+                scene.lines.retain(|line| line.color == orbe_engine::view::colors::EDGE);
                 if old_edges {
                     scene.lines.clear();
                     for (i, edge) in mesh.edges.iter().enumerate() {
                         if mesh.edge_pickable(i) {
-                            scene.lines.push(solidcraft_viewport::SceneLine {
+                            scene.lines.push(orbe_viewport::SceneLine {
                                 points: edge.clone(),
-                                color: solidcraft_engine::view::colors::EDGE,
+                                color: orbe_engine::view::colors::EDGE,
                                 alpha: 1.0,
                                 width: 1.2,
                                 on_top: false,
@@ -17887,7 +17887,7 @@ mod tests {
                     scene.meshes.clear();
                 }
                 assert!(crate::gpu::test_picture_renderer(), "SMOOTH_SCREENSHOTS needs a GPU");
-                let png = solidcraft_engine::capture::png(&scene, &cam, 1200, 800).unwrap();
+                let png = orbe_engine::capture::png(&scene, &cam, 1200, 800).unwrap();
                 std::fs::write(std::path::Path::new(&directory).join(format!("smooth-walls-{name}.png")), png.bytes).unwrap();
             }
         }
@@ -17895,7 +17895,7 @@ mod tests {
 
     #[test]
     fn certified_small_crease_overrides_old_seam_fit_for_picking_and_patches() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         let sketch = s.execute("sketch.create", &json!({"plane":"XY"})).unwrap()["sketch"].as_u64().unwrap();
         let step = std::f64::consts::TAU / 8.;
         let k = 4. / 3. * (step / 4.).tan() * 10.;
@@ -18121,8 +18121,8 @@ mod tests {
     /// three pieces joined at seams; face 3 meets it at a crease.
     #[test]
     fn fillet_lights_the_edges_of_the_whole_surface_patch() {
-        use solidcraft_engine::geom::MeshGeom;
-        let m = solidcraft_engine::geom::Mesh {
+        use orbe_engine::geom::MeshGeom;
+        let m = orbe_engine::geom::Mesh {
             edges: vec![vec![Vec3::ZERO, Vec3::Z]; 4],
             edge_faces: vec![vec![0, 1], vec![1, 2], vec![2, 3], vec![3]],
             seams: vec![true, true, false, false],
@@ -18187,7 +18187,7 @@ mod tests {
     /// x = ±5). The ball's seam ends on the top of the x = +5 wall's arc, so that arc is two edges
     /// and its mirror one.
     fn slotted_ball_app() -> SolveApp {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("sketch.create", &json!({"name": "Sketch1", "plane": {"origin": [0, 0, 0], "x_dir": [1, 0, 0], "y_dir": [0, 0, 1]}})).unwrap();
         s.execute("sketch.line", &json!({"points": [[0, 0], [0, 25]]})).unwrap();
         s.execute("sketch.arc.three_point", &json!({"start": [0, 0], "through": [12.5, 12.5], "end": [0, 25]})).unwrap();
@@ -18203,7 +18203,7 @@ mod tests {
     }
 
     /// The edges of `m` whose every point passes `on`, in index order.
-    fn mesh_edges_where(m: &solidcraft_engine::geom::Mesh, on: impl Fn(&[Vec3]) -> bool) -> Vec<usize> {
+    fn mesh_edges_where(m: &orbe_engine::geom::Mesh, on: impl Fn(&[Vec3]) -> bool) -> Vec<usize> {
         m.edges.iter().enumerate().filter(|(_, p)| on(p)).map(|(i, _)| i).collect()
     }
 
@@ -18374,7 +18374,7 @@ mod tests {
     /// either drag direction, as a click on one does (#17075).
     #[test]
     fn a_box_in_a_curves_input_takes_the_sketch_lines_under_it() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("sketch.create", &json!({"name": "Sketch1", "plane": "XY"})).unwrap();
         s.execute("sketch.line", &json!({"points": [[0, 0], [10, 0]]})).unwrap();
         s.execute("sketch.line", &json!({"points": [[0, 5], [10, 5]]})).unwrap();
@@ -18402,7 +18402,7 @@ mod tests {
     /// through it at (6, 0.5). The ball's seam (on y = 0) crosses the hole off its middle, so each
     /// of the hole's rims is cut into pieces of different lengths, which are one edge to the user.
     fn drilled_ball_app() -> SolveApp {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("sketch.create", &json!({"name": "Sketch1", "plane": {"origin": [0, 0, 0], "x_dir": [1, 0, 0], "y_dir": [0, 0, 1]}})).unwrap();
         s.execute("sketch.line", &json!({"points": [[0, 0], [0, 25]]})).unwrap();
         s.execute("sketch.arc.three_point", &json!({"start": [0, 0], "through": [12.5, 12.5], "end": [0, 25]})).unwrap();
@@ -18450,7 +18450,7 @@ mod tests {
     /// hover and click: nothing joins edges across a corner or an authored split.
     #[test]
     fn corners_and_authored_splits_stay_single_to_hover_and_click() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10, "body_name": "B"})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.set_origin_shown(false);
@@ -18486,7 +18486,7 @@ mod tests {
         // A post with a slot cut across its top, its side split through its axis 30 degrees round
         // from x (clear of its own seam): each arc left of its top is cut in two at the split
         // line. Its pieces stay apart there, though the side's pieces are one surface.
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("sketch.create", &json!({"name": "Sketch1", "plane": "XY"})).unwrap();
         s.execute("sketch.circle.center", &json!({"center": [0, 0], "radius": 10})).unwrap();
         s.execute("sketch.finish", &json!({})).unwrap();
@@ -19482,7 +19482,7 @@ mod tests {
     #[test]
     fn trackpad_gestures_over_dialogs_do_not_move_the_view() {
         let ctx = crate::fonts::test_context();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         assert!(app.preferences.trackpad_pan);
         crate::help::run(&mut app, &ctx, "shortcuts");
         let mut time = 0.0;
@@ -19550,7 +19550,7 @@ mod tests {
     fn shortcuts_window_wheel_does_not_zoom_the_viewport() {
         for smooth in [true, false] {
             let ctx = crate::fonts::test_context();
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             app.preferences.smooth_wheel_zoom = smooth;
             app.preferences.trackpad_pan = false;
             crate::help::run(&mut app, &ctx, "shortcuts");
@@ -19733,7 +19733,7 @@ mod tests {
         let mut h = crate::scenario::Harness::new();
         h.call("engine.execute", json!({"command": "solid.box", "params": {"length": 40, "width": 30, "height": 20}}));
         h.call("ui.view", json!({"view": "fit"}));
-        h.app.ui.pick_mode = solidcraft_engine::PickMode::Bodies;
+        h.app.ui.pick_mode = orbe_engine::PickMode::Bodies;
         let p = h.app.viewport.rect.unwrap().center();
         h.call("ui.move", json!({"x": p.x, "y": p.y}));
         let wheel = |phase, unit, y| egui::Event::MouseWheel {
@@ -19765,7 +19765,7 @@ mod tests {
         let mut h = crate::scenario::Harness::new();
         h.call("engine.execute", json!({"command": "solid.box", "params": {"length": 40, "width": 30, "height": 20}}));
         h.call("ui.view", json!({"view": "fit"}));
-        h.app.ui.pick_mode = solidcraft_engine::PickMode::Bodies;
+        h.app.ui.pick_mode = orbe_engine::PickMode::Bodies;
         let p = h.app.viewport.rect.unwrap().center();
         h.call("ui.move", json!({"x": p.x, "y": p.y}));
         assert!(h.app.viewport.hover.is_some(), "the test point must hover over the model");
@@ -19791,7 +19791,7 @@ mod tests {
 
     #[test]
     fn compass_stays_below_pop_out_caption_buttons() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         let view = Rect::from_min_size(Pos2::ZERO, vec2(380.0, 325.0));
         let original = axis_rect(&app, view);
         let captions = Rect::from_min_max(pos2(240.0, 0.0), pos2(380.0, 34.0));
@@ -20002,7 +20002,7 @@ mod tests {
 
     #[test]
     fn cosmetic_threads_use_depth_tested_lines_and_keep_selection_and_wireframe() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.cylinder", &json!({"radius":3,"height":10})).unwrap();
         // A pick in the middle of a face free at both ends names the end the thread starts from.
         s.execute("solid.thread", &json!({"face":[3,0,5],"designation":"M6","length":5,"from":[3,0,0]})).unwrap();
@@ -20037,7 +20037,7 @@ mod tests {
         app.session.visibility.hidden_bodies.push("Body1".into());
         assert_eq!(count(build_scene(&app)), 0);
         app.session.visibility.hidden_bodies.clear();
-        app.session.doc_mut().appearances.bodies.insert("Body1".into(), solidcraft_engine::doc::appearance::Look::custom([150, 150, 150], 0.5));
+        app.session.doc_mut().appearances.bodies.insert("Body1".into(), orbe_engine::doc::appearance::Look::custom([150, 150, 150], 0.5));
         assert_eq!(count(build_scene(&app)), 0, "transparent bodies omit cosmetic strokes");
         app.session.doc_mut().appearances.bodies.clear();
         app.session.execute("component.create", &json!({"name":"Other active component"})).unwrap();
@@ -20047,7 +20047,7 @@ mod tests {
     #[test]
     fn cosmetic_threads_preference_controls_internal_and_external_markings_without_editing_the_design() {
         for internal in [false, true] {
-            let mut s = solidcraft_engine::Session::default();
+            let mut s = orbe_engine::Session::default();
             let face = if internal {
                 s.execute("solid.box", &json!({"length":20,"width":20,"height":10})).unwrap();
                 s.execute("solid.hole", &json!({"position":[10,10,10],"direction":[0,0,-1],"diameter":5})).unwrap();
@@ -20086,7 +20086,7 @@ mod tests {
 
     #[test]
     fn cosmetic_thread_scene_is_bounded_for_many_occurrences_and_cached_across_camera_moves() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         let c = s.execute("component.create", &json!({"name":"Threaded pegs"})).unwrap();
         s.execute("solid.cylinder", &json!({"radius":3,"height":20})).unwrap();
         s.execute("solid.thread", &json!({"face":[3,0,10],"designation":"M6"})).unwrap();
@@ -20106,7 +20106,7 @@ mod tests {
             .filter(|line| line.get(28..32) == Some(0.85f32.to_le_bytes().as_slice()))
             .count();
         eprintln!("96 occurrence viewport scene: {strokes} cosmetic strokes, {:?}", started.elapsed());
-        assert!(strokes > 1000 && strokes <= solidcraft_engine::cosmetic_threads::MAX_SCENE_SEGMENTS);
+        assert!(strokes > 1000 && strokes <= orbe_engine::cosmetic_threads::MAX_SCENE_SEGMENTS);
         let marked_occurrences: std::collections::HashSet<i32> = scene
             .lines
             .as_chunks::<{ crate::gpu::LINE_SIZE }>()
@@ -20125,12 +20125,12 @@ mod tests {
 
     #[test]
     fn section_outlines_follow_the_cut() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
         let st = s.model.state();
         let m = st.bodies[0].mesh();
         let (o, n) = (Vec3::new(0.0, 15.0, 0.0), Vec3::new(0.0, -1.0, 0.0));
-        let segs = solidcraft_engine::view::section_segments(&m, o, n);
+        let segs = orbe_engine::view::section_segments(&m, o, n);
         assert!(segs.len() >= 4, "{segs:?}");
         // On the plane (a hair to the kept side) and around the 40 x 20 cut.
         let mut len = 0.0;
@@ -20140,14 +20140,14 @@ mod tests {
         }
         assert!((len - 120.0).abs() < 0.5, "outline length {len}");
         // A plane that misses the body cuts nothing.
-        assert!(solidcraft_engine::view::section_segments(&m, Vec3::new(0.0, 99.0, 0.0), n).is_empty());
+        assert!(orbe_engine::view::section_segments(&m, Vec3::new(0.0, 99.0, 0.0), n).is_empty());
     }
 
     /// Tilting a section keeps each body's section index: one serves every normal, so a tilt
     /// drag does not rebuild it every frame (#10373).
     #[test]
     fn tilting_the_section_keeps_its_index() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
         let o = Vec3::new(0.0, 15.0, 0.0);
         s.section = vec![SectionPlane { id: 1, origin: o, normal: Vec3::new(0.0, -1.0, 0.0) }];
@@ -20167,7 +20167,7 @@ mod tests {
 
     #[test]
     fn selection_shows_where_the_model_hides_it() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         assert!(build_highlight(&app).merged().hidden.is_empty());
@@ -20223,7 +20223,7 @@ mod tests {
     #[test]
     fn axis_snap_selects_all_directions_in_both_up_frames() {
         assert_eq!(snap_directions().count(), 26);
-        for up in [solidcraft_viewport::UpAxis::Z, solidcraft_viewport::UpAxis::Y] {
+        for up in [orbe_viewport::UpAxis::Z, orbe_viewport::UpAxis::Y] {
             for d in snap_directions() {
                 let mut cam = Camera { up, ..Camera::default() };
                 cam = cam.looking_from(cam.from_frame(d + Vec3::new(0.05, 0.03, 0.02)));
@@ -20246,7 +20246,7 @@ mod tests {
             assert!(h.app.viewport.orbit_free.is_some());
             match reset {
                 0 => h.app.fit_view(),
-                1 => h.app.set_up_axis(solidcraft_viewport::UpAxis::Y),
+                1 => h.app.set_up_axis(orbe_viewport::UpAxis::Y),
                 _ => crate::documents::new_design(&mut h.app),
             }
             assert!(h.app.viewport.orbit_free.is_none());
@@ -20380,7 +20380,7 @@ mod tests {
         assert!(h.app.preferences.mark_orbit_point, "the mark is on by default");
         for (around, mark, want) in [
             (OrbitAround::Cursor, true, Some(under)),
-            (OrbitAround::Origin, true, Some(solidcore_record::Vec3::ZERO)),
+            (OrbitAround::Origin, true, Some(orbecore_record::Vec3::ZERO)),
             (OrbitAround::ViewCentre, true, None),
             (OrbitAround::Cursor, false, None),
             (OrbitAround::Origin, false, None),
@@ -20408,7 +20408,7 @@ mod tests {
         for i in 1..=6 {
             send(&mut h, egui::Event::PointerMoved(at + vec2(12.0 * i as f32, 3.0 * i as f32)));
         }
-        assert_eq!(h.app.viewport.orbit_mark, Some(solidcore_record::Vec3::ZERO), "marked while the drag goes on");
+        assert_eq!(h.app.viewport.orbit_mark, Some(orbecore_record::Vec3::ZERO), "marked while the drag goes on");
         send(&mut h, egui::Event::PointerButton { pos: at, button: egui::PointerButton::Middle, pressed: false, modifiers: shift });
         h.frames(2);
         assert_eq!(h.app.viewport.orbit_mark, None, "let go with the drag");
@@ -20565,7 +20565,7 @@ mod tests {
 
     #[test]
     fn construction_point_is_pickable_only_while_visible() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("construct.point.vertex", &json!({"point":{"point":[20,15,10]},"name":"Point1"})).unwrap();
         s.execute("construct.axis.two_points", &json!({"a":{"point":[-20,0,10]},"b":{"point":[-20,0,30]},"name":"Axis1"})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
@@ -20593,7 +20593,7 @@ mod tests {
 
     #[test]
     fn construction_axes_span_the_model_and_points_show() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
         s.execute("construct.axis.two_points", &json!({"a": {"vertex": [0, 0, 20]}, "b": {"vertex": [40, 30, 20]}})).unwrap();
         s.execute("construct.point.vertex", &json!({"point": {"vertex": [40, 0, 20]}})).unwrap();
@@ -20621,9 +20621,9 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn draft_analysis_on_the_gpu_draws_the_modes_colours_and_stripes() {
-        use solidcraft_theme::ColorVision;
-        let mut s = solidcraft_engine::Session::default();
-        s.run_script(&solidcraft_engine::sample::script()).unwrap();
+        use orbe_theme::ColorVision;
+        let mut s = orbe_engine::Session::default();
+        s.run_script(&orbe_engine::sample::script()).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.fit_view();
         app.run("inspect.draft", json!({"pull": [-1, -1, 0]})).unwrap();
@@ -20633,7 +20633,7 @@ mod tests {
         let proj = projection(&app, Rect::from_min_size(Pos2::ZERO, vec2(SIZE as f32, SIZE as f32)));
         let e = proj.cam.eye().to_f32();
         let eye = [e[0], e[1], e[2], if proj.cam.fov > 0.0 { 1.0 } else { 0.0 }];
-        let render = |c: &solidcraft_color::AnalysisColors| {
+        let render = |c: &orbe_color::AnalysisColors| {
             crate::gpu::render_offscreen(
                 build_scene(&app),
                 None,
@@ -20648,7 +20648,7 @@ mod tests {
         };
         let off = Tokens::themed(false, ColorVision::Off).analysis;
         let protan = Tokens::themed(false, ColorVision::Protan).analysis;
-        let flat = solidcraft_color::AnalysisColors { hatch: false, ..protan };
+        let flat = orbe_color::AnalysisColors { hatch: false, ..protan };
         let (Some(a), Some(b), Some(c)) = (render(&off), render(&protan), render(&flat)) else {
             eprintln!("skipping: no GPU adapter");
             return;
@@ -20682,7 +20682,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn the_view_picture_draws_in_the_colour_vision_mode() {
-        use solidcraft_theme::ColorVision;
+        use orbe_theme::ColorVision;
         if !crate::gpu::test_picture_renderer() {
             return;
         }
@@ -20691,8 +20691,8 @@ mod tests {
         h.app.run("sketch.create", json!({"plane": "XY"})).unwrap();
         let made = h.app.run("sketch.line", json!({"points": [[-30, -20], [30, 20]]})).unwrap();
         h.app.run("sketch.constraint.fix", json!({"entity": made["created"]["curves"][0]})).unwrap();
-        let mut cam = solidcraft_engine::view::home_camera(&h.app.session).unwrap();
-        cam.set_view(solidcraft_viewport::StandardView::Top);
+        let mut cam = orbe_engine::view::home_camera(&h.app.session).unwrap();
+        cam.set_view(orbe_viewport::StandardView::Top);
         h.app.cam = cam;
         let count = |h: &crate::scenario::Harness, c: Color32| {
             let img = crate::control::view_rgba(&h.app, 320, 240).unwrap();
@@ -20710,7 +20710,7 @@ mod tests {
     /// changes, and nothing else (the light theme in Off is the engine's own colours).
     #[test]
     fn picture_palette_follows_the_colour_vision_mode() {
-        use solidcraft_theme::ColorVision;
+        use orbe_theme::ColorVision;
         let rgb = |c: Color32| Rgb(c.r(), c.g(), c.b());
         let off = scene_palette(false, ColorVision::Off);
         let rg = scene_palette(false, ColorVision::Protan);
@@ -20730,7 +20730,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn colour_vision_mode_reaches_the_frame_and_the_view_caches() {
-        use solidcraft_theme::ColorVision;
+        use orbe_theme::ColorVision;
         let mut h = crate::scenario::Harness::new();
         h.app.preferences.language = "en".into();
         h.app.home.open = false;
@@ -20741,13 +20741,13 @@ mod tests {
         let before = keys(&h.app);
         h.step(&json!({"click":{"handle":"dialog:Mode:Deutan"}})).unwrap();
         h.frame();
-        assert_eq!(solidcraft_theme::vision(), ColorVision::Deutan);
-        assert_eq!(Tokens::get(), Tokens::themed(solidcraft_theme::is_dark(), ColorVision::Deutan));
+        assert_eq!(orbe_theme::vision(), ColorVision::Deutan);
+        assert_eq!(Tokens::get(), Tokens::themed(orbe_theme::is_dark(), ColorVision::Deutan));
         let after = keys(&h.app);
         assert!(before.0 != after.0 && before.1 != after.1, "both caches are keyed on the mode");
         h.call("ui.prefs", json!({"button": "cancel"}));
         h.frame();
-        assert_eq!((h.app.preferences.color_vision, solidcraft_theme::vision()), (ColorVision::Off, ColorVision::Off));
+        assert_eq!((h.app.preferences.color_vision, orbe_theme::vision()), (ColorVision::Off, ColorVision::Off));
         assert_eq!(keys(&h.app), before);
         // `ui.render` shows the mode too: a fixed sketch line in Deutan's value (in the light
         // theme, where the red-green table changes it; the render follows the theme).
@@ -20992,7 +20992,7 @@ mod nav_mode_tests;
 #[cfg(test)]
 mod grid_plane_tests {
     use super::*;
-    use solidcraft_viewport::{StandardView, UpAxis};
+    use orbe_viewport::{StandardView, UpAxis};
 
     fn plane(view: StandardView, up: UpAxis) -> (Vec3, Vec3) {
         let (yaw, pitch) = view.angles();
@@ -21072,7 +21072,7 @@ mod grid_plane_tests {
     #[test]
     fn the_viewport_keeps_the_grid_plane_between_frames() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.preferences.grid_follows_view = true;
         app.cam.yaw = 0.0;
         app.cam.pitch = 0.0;
@@ -21093,7 +21093,7 @@ mod grid_plane_tests {
     #[test]
     fn create_sketch_previews_the_plane_under_the_pointer_on_the_grid() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.show_grid = true;
         app.preferences.grid_follows_view = false;
         let grid = |app: &SolveApp| -> Vec<[f32; 3]> {
@@ -21135,7 +21135,7 @@ mod grid_plane_tests {
     #[test]
     fn a_selected_plane_previews_on_the_grid_before_create_sketch() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.show_grid = true;
         app.preferences.grid_follows_view = false;
         let on = |app: &SolveApp, axis: usize| {
@@ -21232,7 +21232,7 @@ mod grid_plane_tests {
     #[test]
     fn the_grid_covers_the_middle_of_the_view_when_the_target_is_off_the_ground() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(1280.0, 720.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.show_grid = true;
         app.ui.perspective = false;
         // The camera of the report.
@@ -21265,7 +21265,7 @@ mod grid_plane_tests {
     #[test]
     fn the_grid_fades_out_with_the_distance_from_the_middle_of_the_view() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.show_grid = true;
         app.ui.perspective = false;
         // A top view: the ground is the XY plane, and the grid is centred on the target.
@@ -21321,7 +21321,7 @@ mod grid_plane_tests {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
         // The strongest alpha a line across X at `x` is drawn with, at a half height of `hh`.
         let alpha_at = |hh: f64, x: f32| {
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             app.ui.show_grid = true;
             app.ui.perspective = false;
             app.cam.pitch = std::f64::consts::FRAC_PI_2;
@@ -21366,7 +21366,7 @@ mod grid_plane_tests {
     #[test]
     fn the_picture_and_the_window_draw_the_same_grid_on_a_sketch_plane() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("sketch.create", json!({"plane": "XY"})).unwrap();
         app.ui.perspective = false;
         app.cam.fov = 0.0;
@@ -21375,11 +21375,11 @@ mod grid_plane_tests {
         app.cam.target = Vec3::ZERO;
         app.cam.distance = 100.0;
         // The grid's centre, as both draw it: the sketch plane's, round the view's target.
-        let plane = solidcraft_engine::view::open_sketch_plane(&app.session).unwrap().unwrap();
+        let plane = orbe_engine::view::open_sketch_plane(&app.session).unwrap().unwrap();
         let (_, major) = grid_step(app.cam.half_height());
-        let (centre, _, _) = solidcraft_engine::view::sketch_grid_frame(&plane, app.cam.target, major);
+        let (centre, _, _) = orbe_engine::view::sketch_grid_frame(&plane, app.cam.target, major);
         // How far the picture's grid reaches from that centre.
-        let scene = solidcraft_engine::view::scene(&app.session, &app.cam).unwrap();
+        let scene = orbe_engine::view::scene(&app.session, &app.cam).unwrap();
         let picture = scene.grid.iter().flat_map(|l| l.points.iter()).map(|p| (*p - centre).len()).fold(0.0_f64, f64::max);
         // How far the window's grid reaches: the same points, as bytes.
         let under = build_sketch_scene(&app, &projection(&app, rect)).under;
@@ -21409,7 +21409,7 @@ mod grid_plane_tests {
     fn the_grid_fades_out_in_the_picture_instead_of_ending_in_a_cut() {
         const SIZE: u32 = 512;
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(SIZE as f32, SIZE as f32));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.show_grid = true;
         app.ui.perspective = true;
         // A low view of the ground: the far ground is in the picture, where the grid used to end
@@ -21490,7 +21490,7 @@ mod grid_plane_tests {
     #[test]
     fn an_open_sketch_always_shows_a_grid_on_its_plane() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.show_grid = false;
         let grid = |app: &SolveApp| build_sketch_scene(app, &projection(app, rect)).under;
         assert!(grid(&app).is_empty(), "no grid outside a sketch with the switch off");
@@ -21516,7 +21516,7 @@ mod grid_plane_tests {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
         let grid = |app: &SolveApp| !build_sketch_scene(app, &projection(app, rect)).under.is_empty();
         for switch in [false, true] {
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
             app.ui.show_grid = switch;
             app.run("sketch.create", json!({"plane": "XY"})).unwrap();
             assert!(grid(&app) && crate::control::window_guides(&app).grid, "switch {switch}: the sketch's grid shows");
@@ -21533,7 +21533,7 @@ mod grid_plane_tests {
 
     #[test]
     fn imported_scene_projection_toggle_keeps_front_components_in_clip_range() {
-        use solidcraft_engine::doc::{Document, FeatureKind, MeshData};
+        use orbe_engine::doc::{Document, FeatureKind, MeshData};
         let mut doc = Document::default();
         let meshes = [-10_000.0, 10_000.0]
             .into_iter()
@@ -21547,7 +21547,7 @@ mod grid_plane_tests {
             })
             .collect();
         doc.add_feature(FeatureKind::MeshImport { file: "synthetic.stl".into(), meshes }, Some("Panels")).unwrap();
-        let mut app = SolveApp::new(solidcraft_engine::Session::new(doc), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::new(doc), crate::Services::default());
         app.cam.yaw = 0.0;
         app.cam.pitch = 0.0;
         app.fit_view();
@@ -21585,7 +21585,7 @@ mod grid_plane_tests {
     #[test]
     fn an_open_sketch_is_drawn_orthographic() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.perspective = true;
         assert!(projection(&app, rect).cam.fov > 0.0);
         app.run("sketch.create", json!({"plane": "XZ"})).unwrap();
@@ -21601,7 +21601,7 @@ mod grid_plane_tests {
     #[test]
     fn auto_ortho_faces_follows_camera_alignment() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         assert!(!app.ui.auto_ortho_faces, "the option is off by default");
         app.ui.auto_ortho_faces = true;
         for view in [StandardView::Front, StandardView::Top, StandardView::Left] {
@@ -21617,7 +21617,7 @@ mod grid_plane_tests {
         assert_eq!(projection(&app, rect).cam.fov, 0.0);
         // The preference round-trips through the saved prefs.
         let saved = app.prefs();
-        let mut fresh = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut fresh = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         fresh.load_prefs(&saved);
         assert!(fresh.ui.auto_ortho_faces, "the option is kept between runs");
         // With the mode off, the manual preference rules again (default orthographic).
@@ -21636,7 +21636,7 @@ mod grid_plane_tests {
         h.app.home.open = false;
         h.app.ui.perspective = true;
         h.app.ui.auto_ortho_faces = false;
-        crate::documents::view_layout(&mut h.app, solidcraft_views::Preset::SideBySide);
+        crate::documents::view_layout(&mut h.app, orbe_views::Preset::SideBySide);
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
         let owner = h.app.session.sketching_view.unwrap();
         let sketch = h.app.session.active_sketch;
@@ -21688,7 +21688,7 @@ mod grid_plane_tests {
     #[test]
     fn the_field_of_view_preference_drives_the_projection() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("solid.box", json!({"length": 40, "width": 30, "height": 20})).unwrap();
         assert_eq!(projection(&app, rect).cam.fov, 0.0, "Perspective view off: parallel");
         app.ui.perspective = true;
@@ -21713,7 +21713,7 @@ mod grid_plane_tests {
     /// tool while remaining off by default.
     #[test]
     fn create_sketch_shows_the_origin_planes_through_the_model() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("solid.box", json!({"length":40,"width":40,"height":40})).unwrap();
         app.set_origin_shown(false);
         assert!(origin_planes(&app).is_empty());
@@ -21740,7 +21740,7 @@ mod grid_plane_tests {
     /// plane's browser row under the pointer lights it the same way.
     #[test]
     fn create_sketch_lights_the_plane_under_the_pointer_or_its_browser_row() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.start("sketch.create");
         let plain = build_highlight(&app).xray;
         app.viewport.hover = Some(Hit::Plane { name: "XZ".into(), point: Vec3::ZERO });
@@ -21759,7 +21759,7 @@ mod grid_plane_tests {
     /// item's name does not stand in the way: the hover names the Origin row, not a name.
     #[test]
     fn a_browser_origin_row_hover_shows_its_item_also_when_hidden() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         assert!(app.preferences.browser_hover_shows_origin, "on by default");
         // What the highlight scene draws, as one fingerprint of its geometry lists.
         let drawn = |app: &SolveApp| {
@@ -21834,7 +21834,7 @@ mod grid_plane_tests {
     #[test]
     fn the_sketch_scene_is_not_built_again_while_nothing_changed() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("sketch.create", json!({"plane": "XY"})).unwrap();
         app.run("sketch.rectangle.two_point", json!({"p0": [-10, -10], "p1": [10, 10]})).unwrap();
         app.run("sketch.finish", json!({})).unwrap();
@@ -21868,7 +21868,7 @@ mod grid_plane_tests {
     #[test]
     fn a_capacity_hint_leaves_the_sketch_scene_unchanged() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.ui.show_grid = true;
         app.run("sketch.create", json!({"plane": "XY"})).unwrap();
         app.run("sketch.circle.center", json!({"center": [0, 0], "radius": 12.0})).unwrap();
@@ -21888,7 +21888,7 @@ mod grid_plane_tests {
     #[test]
     fn the_preference_draws_finished_sketches_through_bodies() {
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("sketch.create", json!({"plane": "XY"})).unwrap();
         app.run("sketch.rectangle.two_point", json!({"p0": [-10, -10], "p1": [10, 10]})).unwrap();
         app.run("sketch.finish", json!({})).unwrap();
@@ -21907,7 +21907,7 @@ mod grid_plane_tests {
     /// objects it doesn't.
     #[test]
     fn a_dialog_picking_a_plane_shows_the_origin_planes() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("solid.box", json!({"length":40,"width":40,"height":40})).unwrap();
         app.set_origin_shown(false);
         app.start("solid.mirror");
@@ -21927,7 +21927,7 @@ mod grid_plane_tests {
     /// as today; other dialogs that pick a plane keep the reveal (#2581).
     #[test]
     fn project_leaves_hidden_origin_planes_hidden() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("solid.box", json!({"length":40,"width":40,"height":40})).unwrap();
         app.run("sketch.create", json!({"plane": "XY"})).unwrap();
         app.set_origin_shown(false);
@@ -21987,7 +21987,7 @@ mod grid_plane_tests {
 
     #[test]
     fn origin_axes_are_drawn_across_the_view_after_a_far_pan() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.set_origin_shown(true);
         app.session.visibility.hidden_origin = ["XY", "XZ", "YZ", "Y", "Z"].map(str::to_owned).to_vec();
         app.preferences.origin_axes_across_view = true;
@@ -22023,7 +22023,7 @@ mod grid_plane_tests {
     /// it comes after the face.
     #[test]
     fn origin_axes_across_the_view_are_picked_last_where_they_show() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 40, "height": 40, "corner": [180, -20, -20], "operation": "new"})).unwrap();
         let mut app = SolveApp::new(s, crate::Services::default());
         app.ui.perspective = false;
@@ -22063,7 +22063,7 @@ mod grid_plane_tests {
 
     #[test]
     fn origin_axes_across_the_view_refresh_without_rebuilding_body_feedback() {
-        let mut session = solidcraft_engine::Session::default();
+        let mut session = orbe_engine::Session::default();
         session.execute("solid.cylinder", &json!({"radius": 10, "height": 20})).unwrap();
         let mut app = SolveApp::new(session, crate::Services::default());
         app.set_origin_shown(true);
@@ -22091,7 +22091,7 @@ mod grid_plane_tests {
     /// (same gate [`show`] uses via [`preview_should_roll_back`]).
     #[test]
     fn preview_rollback_stays_off_while_manipulator_dragging() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("sketch.create", &json!({"plane": "xy"})).unwrap();
         s.execute("sketch.line", &json!({"points": [[0, 0], [20, 0]]})).unwrap();
         s.execute("sketch.finish", &json!({})).unwrap();
@@ -22147,7 +22147,7 @@ mod standalone_point_tests {
     /// sketch draws none.
     #[test]
     fn a_finished_sketch_shows_its_standalone_points() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("sketch.create", json!({"plane": "XY"})).unwrap();
         app.run("sketch.rectangle.two_point", json!({"p0": [0, 0], "p1": [20, 10]})).unwrap();
         app.run("sketch.point", json!({"point": [5, 4]})).unwrap();
@@ -22163,7 +22163,7 @@ mod standalone_point_tests {
     /// #15796: Intersect's points stay drawn after Finish Sketch, as they stay pickable.
     #[test]
     fn a_finished_sketch_shows_its_intersect_points() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         app.run("sketch.create", json!({"plane": "XY", "name": "Source"})).unwrap();
         let arc = app.run("sketch.arc.three_point", json!({"start": [-10, 0], "end": [10, 0], "through": [0, 10]})).unwrap();
         let curve = arc["curves"][0].as_str().unwrap().to_string();
@@ -22189,7 +22189,7 @@ mod feature_highlight_tests {
     /// the feature still lights the faces it changed.
     #[test]
     fn a_feature_whose_face_was_renamed_later_still_lights_it() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20, "body_name": "Base"})).unwrap();
         let first =
             s.execute("solid.offset_face", &json!({"faces": [[20, 15, 20]], "distance": 5, "name": "Raise"})).unwrap()["feature"].as_u64().unwrap();
@@ -22203,7 +22203,7 @@ mod feature_highlight_tests {
     /// 12 mm away: the join reports no history, and the bigger body meshes those walls differently.
     #[test]
     fn a_joined_tab_does_not_light_round_walls_it_never_touched() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         let reach = 57.0_f64.sqrt(); // Where a circle of radius 11 meets y = ±8.
         s.execute("sketch.create", &json!({"plane": "XY"})).unwrap();
         s.execute("sketch.rectangle.two_point", &json!({"p0": [-20, -8], "p1": [20, 8]})).unwrap();
@@ -22230,7 +22230,7 @@ mod feature_highlight_tests {
     /// Face renamed lights the faces it changed on both placements, where each is shown.
     #[test]
     fn a_renamed_face_lights_on_every_placement_of_its_component() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20, "body_name": "Base"})).unwrap();
         let first =
@@ -22260,7 +22260,7 @@ mod feature_highlight_tests {
     /// leaving subsequent features (e.g. joined boss, fillets) unlit.
     #[test]
     fn a_base_creator_feature_lights_only_its_constituent_faces_leaving_subsequent_features_unlit() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         let base = s.execute("solid.box", &json!({"length": 40, "width": 40, "height": 10, "name": "Base"})).unwrap()["feature"].as_u64().unwrap();
         let fillet = s.execute("solid.fillet", &json!({"edges": [[0, 0, 5]], "radius": 2, "name": "Round"})).unwrap()["feature"].as_u64().unwrap();
         let app = SolveApp::new(s, crate::Services::default());

@@ -36,7 +36,7 @@ pub use winit::{
 #[cfg(any(feature = "glow", feature = "wgpu_no_default_features"))]
 pub type EventLoopBuilderHook = Box<dyn FnOnce(&mut EventLoopBuilder<UserEvent>)>;
 
-/// SolidCraft: hook run with the event loop's proxy just before the loop starts, so the app can
+/// OrbeCad: hook run with the event loop's proxy just before the loop starts, so the app can
 /// wake the loop for its own events from other threads (e.g. a control channel that must be
 /// served while the window is off-screen).
 ///
@@ -398,7 +398,7 @@ pub struct NativeOptions {
     #[cfg(any(feature = "glow", feature = "wgpu_no_default_features"))]
     pub event_loop_builder: Option<EventLoopBuilderHook>,
 
-    /// SolidCraft: hook into the start of the event loop with its proxy.
+    /// OrbeCad: hook into the start of the event loop with its proxy.
     ///
     /// Specify a callback here to keep the loop's proxy, so your threads can wake it with their
     /// own [`UserEvent`]s (see [`UserEvent::RunLogicNow`]). The app's logic pass then runs for

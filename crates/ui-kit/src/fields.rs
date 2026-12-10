@@ -7,7 +7,7 @@ use super::{
 use crate::BackingTooltipExt as _;
 use crate::{Container, Surface};
 use egui::{Response, RichText, Ui, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 use std::sync::Arc;
 
 /// One alignment policy for every kit text input. Align the galley itself rather than
@@ -249,8 +249,8 @@ fn step_arrows<V>(ui: &mut Ui, rect: egui::Rect, width: f32, row: &str, step: &s
             egui::Stroke::NONE,
         ));
         let sign = if delta > 0 { "+" } else { "−" };
-        arrow.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, format!("{} {sign}{step}", solidcraft_ui_text::tr_label(row))));
-        solidcraft_ui_registry::publish_handle(&format!("dialog:{row} {name}"), half.center());
+        arrow.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, format!("{} {sign}{step}", orbe_ui_text::tr_label(row))));
+        orbe_ui_registry::publish_handle(&format!("dialog:{row} {name}"), half.center());
         if enabled && arrow.clicked() {
             stepped = next;
         }
@@ -609,7 +609,7 @@ fn searchable_dropdown_with(
             text_input(egui::TextEdit::singleline(filter))
                 .id(search_id)
                 .char_limit(1024)
-                .hint_text(solidcraft_ui_text::tr_label("Search"))
+                .hint_text(orbe_ui_text::tr_label("Search"))
                 .desired_width(f32::INFINITY),
         );
         if !ui.data(|data| data.get_temp::<bool>(state.with("focused"))).unwrap_or(false) {
@@ -624,10 +624,10 @@ fn searchable_dropdown_with(
         if search.has_focus() {
             super::settings_search::note_key_sink(ui.ctx());
         }
-        solidcraft_ui_registry::publish_handle(&format!("dialog:{row} search"), search.rect.center());
+        orbe_ui_registry::publish_handle(&format!("dialog:{row} search"), search.rect.center());
         if let Some(custom) = custom {
             let response = ui.selectable_label(false, custom);
-            solidcraft_ui_registry::publish_handle(&format!("dialog:{row} file"), response.rect.center());
+            orbe_ui_registry::publish_handle(&format!("dialog:{row} file"), response.rect.center());
             if response.clicked() || enter {
                 chosen = Some(filter.trim().to_owned());
                 ui.close();
@@ -678,7 +678,7 @@ fn searchable_dropdown_with(
                         response.scroll_to_me(Some(egui::Align::Center));
                     }
                     if let Some(handle) = option.handle {
-                        solidcraft_ui_registry::publish_handle(handle, response.rect.center());
+                        orbe_ui_registry::publish_handle(handle, response.rect.center());
                     }
                     if response.clicked() {
                         chosen = Some(option.value.to_owned());
@@ -797,7 +797,7 @@ pub fn search_picker(ui: &mut Ui, p: SearchPicker<'_>) -> egui::InnerResponse<Op
         })
         .inner;
     publish(ui, &response, egui::Role::ComboBox);
-    solidcraft_ui_registry::publish_target(p.handles, response.rect);
+    orbe_ui_registry::publish_target(p.handles, response.rect);
     egui::InnerResponse::new(picked, response)
 }
 
@@ -823,7 +823,7 @@ fn search_picker_popup(ui: &mut Ui, p: &SearchPicker<'_>, state: egui::Id) -> Op
             .desired_width(f32::INFINITY),
     );
     t.input_bevel(ui, &search);
-    solidcraft_ui_registry::publish_target(&format!("{}:search", p.handles), search.rect);
+    orbe_ui_registry::publish_target(&format!("{}:search", p.handles), search.rect);
     // Asked until it has it: over a modal window egui drops the request of the opening's first frame.
     if !ui.data(|data| data.get_temp::<bool>(focused_id)).unwrap_or(false) {
         if search.has_focus() {
@@ -908,16 +908,16 @@ fn search_picker_popup(ui: &mut Ui, p: &SearchPicker<'_>, state: egui::Id) -> Op
     ui.allocate_ui(vec2(dimension(width), height), |ui| {
         ui.set_min_height(height);
         if let Some(model) = custom {
-            search_heading(ui, solidcraft_ui_text::tr("ui.agent_chat_custom_heading"), t.space_16);
-            let text = solidcraft_ui_text::format("ui.agent_chat_model_custom", &[("model", &compact(model, SEARCH_LABEL_CAP))]);
+            search_heading(ui, orbe_ui_text::tr("ui.agent_chat_custom_heading"), t.space_16);
+            let text = orbe_ui_text::format("ui.agent_chat_model_custom", &[("model", &compact(model, SEARCH_LABEL_CAP))]);
             let row = search_row(ui, &text, false);
-            solidcraft_ui_registry::publish_target(&format!("{}:custom", p.handles), row.rect);
+            orbe_ui_registry::publish_target(&format!("{}:custom", p.handles), row.rect);
             if row.clicked() {
                 picked = Some(Picked::Custom(model.to_owned()));
             }
         }
         if !visible.is_empty() {
-            search_heading(ui, solidcraft_ui_text::tr("ui.agent_chat_models_heading"), t.space_16);
+            search_heading(ui, orbe_ui_text::tr("ui.agent_chat_models_heading"), t.space_16);
             // Rows of one height, group headings too: only those in view are laid out.
             let list = (ui.available_height() - note_height).max(row_height);
             egui::ScrollArea::vertical()
@@ -931,14 +931,14 @@ fn search_picker_popup(ui: &mut Ui, p: &SearchPicker<'_>, state: egui::Id) -> Op
                             SearchRow::Heading(group) => search_heading(ui, group, row_height),
                             SearchRow::Group { name, count, open } => {
                                 let response = search_group_row(ui, name, *count, *open);
-                                solidcraft_ui_registry::publish_target(&format!("{}:group:{}", p.handles, name), response.rect);
+                                orbe_ui_registry::publish_target(&format!("{}:group:{}", p.handles, name), response.rect);
                                 if response.clicked() {
                                     toggled = Some(((*name).to_owned(), !*open));
                                 }
                             }
                             SearchRow::Choice(choice) => {
                                 let response = search_row(ui, &compact(choice.label, SEARCH_LABEL_CAP), choice.value == p.current_value);
-                                solidcraft_ui_registry::publish_target(&format!("{}:{}", p.handles, choice.value), response.rect);
+                                orbe_ui_registry::publish_target(&format!("{}:{}", p.handles, choice.value), response.rect);
                                 let response = if choice.tip.is_empty() {
                                     response
                                 } else {
@@ -1060,7 +1060,7 @@ fn search_group_row(ui: &mut Ui, name: &str, count: usize, open: bool) -> Respon
     if rule_from < rule_to {
         painter.hline(rule_from..=rule_to, y, egui::Stroke::new(1.0, t.border));
     }
-    response.backing_on_hover_text(solidcraft_ui_text::format("ui.agent_chat_provider_models", &[("count", &count.to_string())]))
+    response.backing_on_hover_text(orbe_ui_text::format("ui.agent_chat_provider_models", &[("count", &count.to_string())]))
 }
 
 /// A `search_picker` row: as `list_picker`, but read from the left, as a list of ids is.
@@ -1134,9 +1134,9 @@ fn editor_reserving(ui: &mut Ui, value: &mut String, hint: &str, completion: boo
             }
         });
     }
-    solidcraft_theme::TabAccent::number_focus(ui, &response);
+    orbe_theme::TabAccent::number_focus(ui, &response);
     t.input_bevel(ui, &response);
-    let label = solidcraft_ui_text::tr_label(label(ui));
+    let label = orbe_ui_text::tr_label(label(ui));
     response.widget_info(|| {
         let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), label);
         info.current_text_value = Some(value.clone());
@@ -1168,13 +1168,13 @@ pub fn dropdown_with_keyboard_close(ui: &mut Ui, id: &str, selected: &mut usize,
 }
 
 fn dropdown_indexed(ui: &mut Ui, id: &str, selected: &mut usize, options: &[&str], close_on_keyboard: bool) -> Response {
-    let text = options.get(*selected).copied().map(solidcraft_ui_text::tr_label).unwrap_or("");
+    let text = options.get(*selected).copied().map(orbe_ui_text::tr_label).unwrap_or("");
     let row = label(ui).to_string();
     let mut restore_focus = false;
     let trigger = dropdown_menu(ui, id, text, |ui| {
         for (index, option) in options.iter().enumerate() {
-            let response = ui.selectable_value(selected, index, solidcraft_ui_text::tr_label(option));
-            solidcraft_ui_registry::publish_target(&format!("dialog:{row}:{option}"), response.rect);
+            let response = ui.selectable_value(selected, index, orbe_ui_text::tr_label(option));
+            orbe_ui_registry::publish_target(&format!("dialog:{row}:{option}"), response.rect);
             // Non-pointer activation does not trigger the popup's click-to-close.
             if close_on_keyboard && response.clicked() && !response.clicked_by(egui::PointerButton::Primary) {
                 ui.close();
@@ -1198,7 +1198,7 @@ pub fn dropdown_icons(ui: &mut Ui, id: &str, selected: &mut usize, options: &[(&
         for (index, (text, icon)) in options.iter().enumerate() {
             let response = ui.selectable_label(*selected == index, dropdown_icon_text(text));
             paint_dropdown_icon(ui, response.rect, icon);
-            solidcraft_ui_registry::publish_target(&format!("dialog:{row}:{text}"), response.rect);
+            orbe_ui_registry::publish_target(&format!("dialog:{row}:{text}"), response.rect);
             if response.clicked() {
                 *selected = index;
             }
@@ -1224,22 +1224,22 @@ fn paint_dropdown_icon(ui: &Ui, rect: egui::Rect, icon: &str) {
         vec2(t.space_16, t.space_16),
     );
     crate::icons::paint_ink(ui.painter(), rect, icon, t.form_ink);
-    solidcraft_ui_registry::publish_rect(&format!("dialog:dropdown_icon:{icon}"), rect);
+    orbe_ui_registry::publish_rect(&format!("dialog:dropdown_icon:{icon}"), rect);
 }
 
 /// [`dropdown`] whose options each show a picture beside them while hovered, painted by `preview`
 /// for that option's index, so a choice can be seen before it is picked. Tokens: dropdown tokens,
 /// the tooltip frame.
 pub fn dropdown_previews(ui: &mut Ui, id: &str, selected: &mut usize, options: &[&str], preview: impl Fn(&mut Ui, usize)) -> Response {
-    let text = options.get(*selected).copied().map(solidcraft_ui_text::tr_label).unwrap_or("");
+    let text = options.get(*selected).copied().map(orbe_ui_text::tr_label).unwrap_or("");
     let row = label(ui).to_string();
     dropdown_menu(ui, id, text, |ui| {
         for (index, option) in options.iter().enumerate() {
-            let response = ui.selectable_value(selected, index, solidcraft_ui_text::tr_label(option));
-            solidcraft_ui_registry::publish_target(&format!("dialog:{row}:{option}"), response.rect);
+            let response = ui.selectable_value(selected, index, orbe_ui_text::tr_label(option));
+            orbe_ui_registry::publish_target(&format!("dialog:{row}:{option}"), response.rect);
             Container::tooltip_ui(&response, |ui| {
                 preview(ui, index);
-                solidcraft_ui_registry::publish_rect(&format!("dialog:preview:{row}:{option}"), ui.min_rect());
+                orbe_ui_registry::publish_rect(&format!("dialog:preview:{row}:{option}"), ui.min_rect());
             });
         }
     })
@@ -1248,14 +1248,14 @@ pub fn dropdown_previews(ui: &mut Ui, id: &str, selected: &mut usize, options: &
 /// [`dropdown`] that also says whether an option was clicked, the one already shown included (a
 /// pick of the shown option changes nothing, yet it is a choice).
 pub fn dropdown_picked(ui: &mut Ui, id: &str, selected: &mut usize, options: &[&str]) -> bool {
-    let text = options.get(*selected).copied().map(solidcraft_ui_text::tr_label).unwrap_or("");
+    let text = options.get(*selected).copied().map(orbe_ui_text::tr_label).unwrap_or("");
     let row = label(ui).to_string();
     let mut picked = false;
     dropdown_menu(ui, id, text, |ui| {
         for (index, option) in options.iter().enumerate() {
-            let response = ui.selectable_value(selected, index, solidcraft_ui_text::tr_label(option));
+            let response = ui.selectable_value(selected, index, orbe_ui_text::tr_label(option));
             picked |= response.clicked();
-            solidcraft_ui_registry::publish_handle(&format!("dialog:{row}:{option}"), response.rect.center());
+            orbe_ui_registry::publish_handle(&format!("dialog:{row}:{option}"), response.rect.center());
         }
     });
     picked
@@ -1305,7 +1305,7 @@ pub fn bounded_dropdown_menu(ui: &mut Ui, id: impl egui::AsIdSalt, current: &str
     // visual truncation must not truncate the accessible captured-source name.
     response.widget_info(|| {
         let row_label = label(ui);
-        let name = if row_label.trim().is_empty() { current } else { solidcraft_ui_text::tr_label(row_label) };
+        let name = if row_label.trim().is_empty() { current } else { orbe_ui_text::tr_label(row_label) };
         let mut info = egui::WidgetInfo::labeled(egui::Role::ComboBox, ui.is_enabled(), name);
         info.current_text_value = Some(current.to_owned());
         info
@@ -1377,7 +1377,7 @@ fn dropdown_menu_width(
     // dropdown, without losing its full current value in the final announcement.
     response.widget_info(|| {
         let row_label = label(ui);
-        let name = if row_label.trim().is_empty() { current } else { solidcraft_ui_text::tr_label(row_label) };
+        let name = if row_label.trim().is_empty() { current } else { orbe_ui_text::tr_label(row_label) };
         let mut info = egui::WidgetInfo::labeled(egui::Role::ComboBox, ui.is_enabled(), name);
         info.current_text_value = Some(current.to_owned());
         info
@@ -1440,9 +1440,9 @@ pub fn selection_field(ui: &mut Ui, text: &str, options: Selection) -> Response 
         false,
     );
     publish(ui, &response, egui::Role::Button);
-    solidcraft_ui_registry::publish_rect(&format!("dialog:field:{}", label(ui)), rect);
-    solidcraft_ui_registry::publish_count(&format!("dialog:selection:{}:filled", label(ui)), f64::from(filled));
-    solidcraft_ui_registry::publish_count(&format!("dialog:selection:{}:active", label(ui)), f64::from(active));
+    orbe_ui_registry::publish_rect(&format!("dialog:field:{}", label(ui)), rect);
+    orbe_ui_registry::publish_count(&format!("dialog:selection:{}:filled", label(ui)), f64::from(filled));
+    orbe_ui_registry::publish_count(&format!("dialog:selection:{}:active", label(ui)), f64::from(active));
     response
 }
 
@@ -1494,7 +1494,7 @@ pub fn number_pair_preserving<T: egui::emath::Numeric>(
 /// Locale-aware variable-radius position editor. Tokens: `scope control/font tokens`.
 pub fn fraction_field(ui: &mut Ui, value: &mut f64) -> Response {
     let response = ui.add(egui::DragValue::new(value).speed(0.01).range(0.01..=0.99).fixed_decimals(2).custom_parser(parse_number));
-    solidcraft_ui_registry::publish_target(&format!("dialog:fraction:{}", label(ui)), response.rect);
+    orbe_ui_registry::publish_target(&format!("dialog:fraction:{}", label(ui)), response.rect);
     response
 }
 
@@ -1531,7 +1531,7 @@ fn paint_cell_border(ui: &Ui, response: &Response, rect: egui::Rect, invalid: bo
     let stroke = if invalid {
         egui::Stroke::new(1.0, t.form_error)
     } else if response.has_focus() {
-        egui::Stroke::new(1.5, solidcraft_theme::TabAccent::number_focus_color(ui))
+        egui::Stroke::new(1.5, orbe_theme::TabAccent::number_focus_color(ui))
     } else {
         egui::Stroke::new(1.0, if response.hovered() { t.control_border.lerp_to_gamma(t.form_dim, 0.35) } else { t.control_border })
     };
@@ -1560,7 +1560,7 @@ fn cell_editor_frame(
     let editor = text_input(egui::TextEdit::singleline(value))
         .char_limit(limit)
         .id(id)
-        .hint_text(solidcraft_ui_text::tr_label(hint))
+        .hint_text(orbe_ui_text::tr_label(hint))
         .font(if frame { egui::FontId::monospace(t.font_label) } else { egui::FontId::proportional(t.font_label) })
         .background_color(if invalid { t.form_error_fill } else { t.input_fill() })
         .text_color(if invalid { t.form_error } else { t.form_ink })
@@ -1602,14 +1602,14 @@ fn cell_editor_frame(
         super::layout::publish_geometry(ui, &response);
     }
     response.widget_info(|| {
-        let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), solidcraft_ui_text::tr_label(label(ui)));
+        let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), orbe_ui_text::tr_label(label(ui)));
         info.current_text_value = Some(value.clone());
         info
     });
     if cell_frame {
         paint_cell_border(ui, &response, response.rect, invalid);
     } else {
-        solidcraft_theme::TabAccent::number_focus(ui, &response);
+        orbe_theme::TabAccent::number_focus(ui, &response);
         t.input_bevel(ui, &response);
     }
     response
@@ -1636,7 +1636,7 @@ pub fn wide_cell_editor(ui: &mut Ui, id: egui::Id, value: &mut String, hint: &st
     ui.painter().rect_filled(rect, t.control_radius, if invalid { t.form_error_fill } else { t.input_fill() });
     let width = right - rect.left();
     let (ctx, enabled) = (ui.ctx().clone(), ui.is_enabled());
-    let focus_color = solidcraft_theme::TabAccent::number_focus_color(ui);
+    let focus_color = orbe_theme::TabAccent::number_focus_color(ui);
     let area = Container::new(&ctx, Surface::Popup).area(id.with("wide")).fixed_pos(rect.min).constrain(true).order(egui::Order::Foreground);
     let shown = area.show(&ctx, |ui| {
         ui.visuals_mut().selection.stroke.color = focus_color;
@@ -1652,7 +1652,7 @@ pub fn wide_cell_editor(ui: &mut Ui, id: egui::Id, value: &mut String, hint: &st
                     .return_key(None)
                     .desired_rows(1)
                     .desired_width(width)
-                    .hint_text(solidcraft_ui_text::tr_label(hint))
+                    .hint_text(orbe_ui_text::tr_label(hint))
                     .font(font)
                     .frame(
                         egui::Frame::NONE
@@ -1698,7 +1698,7 @@ pub fn wide_cell_editor(ui: &mut Ui, id: egui::Id, value: &mut String, hint: &st
     });
     let response = shown.inner;
     response.widget_info(|| {
-        let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, enabled, solidcraft_ui_text::tr_label(hint));
+        let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, enabled, orbe_ui_text::tr_label(hint));
         info.current_text_value = Some(value.clone());
         info
     });
@@ -1739,7 +1739,7 @@ pub fn expandable_cell_preview(ui: &mut Ui, id: egui::Id, value: &str, handle: &
     ui.painter().rect_filled(rect, t.control_radius, t.input_fill());
     let text = egui::Rect::from_min_max(rect.min, egui::pos2((rect.right() - t.form_close_size).max(rect.left()), rect.bottom()));
     paint_text(ui, text.shrink2(vec2(t.form_inset, 0.0)), value, egui::FontId::monospace(t.font_label), t.form_ink, false);
-    solidcraft_ui_registry::publish_target(handle, rect);
+    orbe_ui_registry::publish_target(handle, rect);
     response.union(expand_cell_button(ui, id, rect, handle, false))
 }
 
@@ -1750,11 +1750,11 @@ fn expand_cell_button(ui: &mut Ui, id: egui::Id, rect: egui::Rect, handle: &str,
     let button = ui
         .scope_builder(egui::UiBuilder::new().id_salt(id.with("expand_button")).max_rect(button_rect), |ui| {
             ui.set_clip_rect(ui.clip_rect().intersect(rect.shrink(t.control_border_stroke(t.control_border).width.max(1.0))));
-            super::compact_button(ui, "…", solidcraft_ui_text::tr("ui.expand_text_editor"), true, open)
+            super::compact_button(ui, "…", orbe_ui_text::tr("ui.expand_text_editor"), true, open)
         })
         .inner;
-    button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), solidcraft_ui_text::tr("ui.expand_text_editor")));
-    solidcraft_ui_registry::publish_target(&format!("{handle}:expand"), button.rect);
+    button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), orbe_ui_text::tr("ui.expand_text_editor")));
+    orbe_ui_registry::publish_target(&format!("{handle}:expand"), button.rect);
     button
 }
 
@@ -1810,7 +1810,7 @@ pub fn expandable_cell_editor(ui: &mut Ui, id: egui::Id, value: &mut String, hin
                                     text_input(egui::TextEdit::multiline(&mut buffer))
                                         .id(id)
                                         .font(font)
-                                        .hint_text(solidcraft_ui_text::tr_label(hint))
+                                        .hint_text(orbe_ui_text::tr_label(hint))
                                         .align(egui::Align2::LEFT_TOP)
                                         .desired_width(width)
                                         .desired_rows(5)
@@ -1842,18 +1842,18 @@ pub fn expandable_cell_editor(ui: &mut Ui, id: egui::Id, value: &mut String, hin
         {
             response.request_focus();
         }
-        solidcraft_ui_registry::publish_target(&format!("{handle}:popup"), response.rect.intersect(shown.response.rect));
+        orbe_ui_registry::publish_target(&format!("{handle}:popup"), response.rect.intersect(shown.response.rect));
         open = opening || ctx.memory(|m| m.has_focus(id));
     } else {
         open = false;
     }
     ui.data_mut(|d| d.insert_temp(open_id, open));
     response.widget_info(|| {
-        let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), solidcraft_ui_text::tr_label(hint));
+        let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), orbe_ui_text::tr_label(hint));
         info.current_text_value = Some(value.clone());
         info
     });
-    solidcraft_ui_registry::publish_target(handle, response.rect);
+    orbe_ui_registry::publish_target(handle, response.rect);
     response
 }
 
@@ -1886,7 +1886,7 @@ pub fn search_field(ui: &mut Ui, id: egui::Id, value: &mut String, hint: &str) -
     if response.has_focus() {
         super::settings_search::note_key_sink(ui.ctx());
     }
-    solidcraft_theme::TabAccent::number_focus(ui, &response);
+    orbe_theme::TabAccent::number_focus(ui, &response);
     t.input_bevel(ui, &response);
     response
 }
@@ -1928,7 +1928,7 @@ pub fn menu_filter(ui: &mut Ui, id: egui::Id, value: &mut String, hint: &str) ->
     let glyph = egui::Rect::from_center_size(egui::pos2(rect.left() + t.space_8 + t.space_16 / 2.0, rect.center().y), vec2(t.space_16, t.space_16));
     crate::icons::paint_ink(ui.painter(), glyph, "zoom", t.form_dim);
     let field = egui::Rect::from_min_max(egui::pos2((glyph.right() + t.space_8).min(rect.right()), rect.top()), rect.max);
-    let hint_text = solidcraft_ui_text::tr_label(hint);
+    let hint_text = orbe_ui_text::tr_label(hint);
     let response = ui
         .scope_builder(egui::UiBuilder::new().max_rect(field).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
             ui.set_clip_rect(ui.clip_rect().intersect(field));
@@ -2001,7 +2001,7 @@ pub fn slider<T: egui::emath::Numeric>(ui: &mut Ui, value: &mut T, range: std::o
     super::scope(ui, |ui| {
         let t = Tokens::get();
         ui.style_mut().drag_value_text_style = egui::TextStyle::Monospace;
-        let primary = if options.workspace_accent { solidcraft_theme::TabAccent::current(ui.ctx()).ink } else { t.form_primary };
+        let primary = if options.workspace_accent { orbe_theme::TabAccent::current(ui.ctx()).ink } else { t.form_primary };
         let limits = (range.start().to_f64(), range.end().to_f64());
         let reserved = if options.show_value {
             // Reserve the actual formatted editor, including suffixes and localized Instant.
@@ -2103,9 +2103,9 @@ pub fn slider<T: egui::emath::Numeric>(ui: &mut Ui, value: &mut T, range: std::o
         };
         ui.painter().circle(center, t.space_8, fill, egui::Stroke::new(t.space_2, if off { t.form_dim } else { primary }));
         publish(ui, &response, egui::Role::Slider);
-        response.widget_info(|| egui::WidgetInfo::slider(ui.is_enabled(), value.to_f64(), solidcraft_ui_text::tr_label(label(ui))));
-        solidcraft_ui_registry::publish_rect(&format!("dialog:slider_track:{}", label(ui)), slider);
-        solidcraft_ui_registry::publish_target(&format!("dialog:slider:{}", label(ui)), response.rect);
+        response.widget_info(|| egui::WidgetInfo::slider(ui.is_enabled(), value.to_f64(), orbe_ui_text::tr_label(label(ui))));
+        orbe_ui_registry::publish_rect(&format!("dialog:slider_track:{}", label(ui)), slider);
+        orbe_ui_registry::publish_target(&format!("dialog:slider:{}", label(ui)), response.rect);
         response
     })
 }
@@ -2172,7 +2172,7 @@ fn scalar_field_impl(ui: &mut Ui, value: &mut f64, range: std::ops::RangeInclusi
     if !plain {
         Tokens::get().input_bevel(ui, &response);
     }
-    solidcraft_ui_registry::publish_target(&format!("dialog:scalar:{}", label(ui)), response.rect);
+    orbe_ui_registry::publish_target(&format!("dialog:scalar:{}", label(ui)), response.rect);
     response
 }
 
@@ -2184,7 +2184,7 @@ pub fn length_field(ui: &mut Ui, value: &mut f64, units: &str, decimals: u8) -> 
     let typed = typed.take();
     super::note_numeric_edit(ui, &response, typed.as_deref(), typed.is_some(), typed.is_none() && response.changed());
     Tokens::get().input_bevel(ui, &response);
-    solidcraft_ui_registry::publish_target(&format!("dialog:length:{}", label(ui)), response.rect);
+    orbe_ui_registry::publish_target(&format!("dialog:length:{}", label(ui)), response.rect);
     response
 }
 
@@ -2194,7 +2194,7 @@ pub fn bounded_length_field(ui: &mut Ui, value: &mut f64, units: &str, decimals:
     let response = ui.add(length_drag(ui, value, units, decimals, &typed).range(range).speed(speed));
     let typed = typed.take();
     super::note_numeric_edit(ui, &response, typed.as_deref(), typed.is_some(), typed.is_none() && response.changed());
-    solidcraft_ui_registry::publish_target(&format!("dialog:length:{}", label(ui)), response.rect);
+    orbe_ui_registry::publish_target(&format!("dialog:length:{}", label(ui)), response.rect);
     response
 }
 
@@ -2215,7 +2215,7 @@ pub fn angle_field(ui: &mut Ui, value: &mut f64) -> Response {
         ui.data_mut(|d| d.insert_temp(set, shown));
     }
     Tokens::get().input_bevel(ui, &response);
-    solidcraft_ui_registry::publish_target(&format!("dialog:angle:{}", label(ui)), response.rect);
+    orbe_ui_registry::publish_target(&format!("dialog:angle:{}", label(ui)), response.rect);
     response
 }
 
@@ -2315,7 +2315,7 @@ fn bounded_number_field<T: egui::emath::Numeric>(
     Tokens::get().input_bevel(ui, &response);
     response.widget_info(|| {
         let mut info = egui::WidgetInfo::drag_value(ui.is_enabled(), value.to_f64());
-        info.label = Some(solidcraft_ui_text::tr_label(label(ui)).to_string());
+        info.label = Some(orbe_ui_text::tr_label(label(ui)).to_string());
         info
     });
     super::layout::publish_geometry(ui, &response);
@@ -2363,7 +2363,7 @@ pub fn vector3_field(ui: &mut Ui, values: &mut [f64; 3], range: std::ops::RangeI
             ui.spacing_mut().interact_size.x = width;
             ui.set_clip_rect(ui.clip_rect().intersect(ui.max_rect()));
             let response = number_field(ui, value, range.clone(), 0.01, suffix);
-            solidcraft_ui_registry::publish_target(&format!("dialog:vector:{label}:{axis}"), response.rect);
+            orbe_ui_registry::publish_target(&format!("dialog:vector:{label}:{axis}"), response.rect);
             changed |= response.changed();
         }
     });
@@ -2475,7 +2475,7 @@ pub fn canvas_value_field(ui: &mut Ui, id: egui::Id, value: &mut String, keep_ta
     // At least that wide: in an area the space left is last frame's width, which can't grow.
     let mut edit = egui::TextEdit::singleline(value).id(id).desired_width(width).min_size(vec2(width, 0.0)).background_color(t.input_fill());
     if !hint.is_empty() {
-        edit = edit.hint_text(solidcraft_ui_text::tr_label(hint).to_owned());
+        edit = edit.hint_text(orbe_ui_text::tr_label(hint).to_owned());
     }
     if keep_tab {
         edit = edit.event_filter(egui::EventFilter { tab: true, horizontal_arrows: true, ..Default::default() });
@@ -2520,13 +2520,13 @@ pub fn placement_field(ui: &mut Ui, id: egui::Id, value: &mut String, hint: &str
     super::text_menu::menu(ui, &mut response, value, super::text_menu::Field::LINE);
     publish(ui, &response, egui::Role::TextInput);
     response.widget_info(|| {
-        let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), solidcraft_ui_text::tr_label(hint));
+        let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), orbe_ui_text::tr_label(hint));
         info.current_text_value = Some(value.clone());
         info
     });
-    solidcraft_theme::TabAccent::number_focus(ui, &response);
+    orbe_theme::TabAccent::number_focus(ui, &response);
     t.input_bevel(ui, &response);
-    response.backing_on_hover_text(solidcraft_ui_text::tr_label(hint))
+    response.backing_on_hover_text(orbe_ui_text::tr_label(hint))
 }
 
 /// Attached Library dropdown and text editor inside one bordered control.
@@ -2546,15 +2546,15 @@ pub fn library_cell(ui: &mut Ui, id: egui::Id, value: &mut String, hint: &str, m
     let button = egui::Rect::from_min_max(egui::pos2(split, rect.top()), rect.max);
     t.secondary_vline(ui.painter(), split, rect.y_range(), t.dialog_rule);
     let library = super::icon_button_at(ui, button, "chevron", "Library");
-    solidcraft_ui_registry::publish_handle("dialog:menu:Library", button.center());
-    solidcraft_ui_registry::publish_rect("dialog:menu:Library", button);
+    orbe_ui_registry::publish_handle("dialog:menu:Library", button.center());
+    orbe_ui_registry::publish_rect("dialog:menu:Library", button);
     let popup = Container::new(ui.ctx(), Surface::Popup).menu(&library);
     let open = popup.is_open();
     popup.show(|ui| super::scope(ui, menu));
     if open {
         ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
     }
-    if value.is_empty() { response.backing_on_hover_text(solidcraft_ui_text::tr_label(hint)) } else { response }
+    if value.is_empty() { response.backing_on_hover_text(orbe_ui_text::tr_label(hint)) } else { response }
 }
 
 /// Inline tree-name editor in caller-owned geometry; preserves its native focus and selection ID.

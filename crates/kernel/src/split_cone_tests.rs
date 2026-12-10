@@ -1,7 +1,7 @@
 //! Split Body by the face of a cone that narrows along its axis (#13917).
 use crate::*;
-use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Loop2, Plane, Region2, Vec2, Vec3};
+use orbe_geom::prelude::*;
 
 /// #13917: a box split by the side of a tapered extrusion of a circle gives two parts whose
 /// volumes sum to the box's, whether the cone widens along the extrusion (a positive taper) or
@@ -17,7 +17,7 @@ fn a_box_splits_by_a_cone_narrowing_along_its_axis() {
             .record()
             .faces
             .iter()
-            .position(|f| matches!(f.surface, solidcore_record::brep::Surface::Cone { .. }))
+            .position(|f| matches!(f.surface, orbecore_record::brep::Surface::Cone { .. }))
             .unwrap_or_else(|| panic!("taper {taper}: no cone face"));
         let parts = split_body(&a, &SplitTool::Face { body: &cone, face: side }).unwrap_or_else(|e| panic!("taper {taper}: {e}"));
         assert_eq!(parts.len(), 2, "taper {taper}");

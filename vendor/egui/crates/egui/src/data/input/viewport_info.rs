@@ -88,7 +88,7 @@ pub struct ViewportInfo {
     /// The native window this viewport is shown in, when the integration knows it: the window
     /// handle (`HWND`) on Windows, `None` elsewhere.
     ///
-    /// SolidCraft: code that answers the system for a window (its hit test, say) is given this
+    /// OrbeCad: code that answers the system for a window (its hit test, say) is given this
     /// handle by the system, and finds what the viewport laid out by it.
     pub native_window: Option<u64>,
 }

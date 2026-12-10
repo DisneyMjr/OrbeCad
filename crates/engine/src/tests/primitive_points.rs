@@ -9,7 +9,7 @@ use crate::*;
 
 fn bbox(s: &Session, body: &str) -> ([f64; 3], [f64; 3]) {
     let b = s.model.state().body(body).map(|b| b.body.clone()).unwrap();
-    let m = solidcraft_kernel::measure(&b).unwrap();
+    let m = orbe_kernel::measure(&b).unwrap();
     ([m.bbox.min.x, m.bbox.min.y, m.bbox.min.z], [m.bbox.max.x, m.bbox.max.y, m.bbox.max.z])
 }
 
@@ -31,7 +31,7 @@ fn cylinder_base_expressions_follow_parameters() {
     // And it survives a save and reopen.
     let text = s.doc.to_json();
     assert!(text.contains("basin_width/2"), "{text}");
-    let s2 = Session::new(solidcraft_doc::Document::from_json(&text).unwrap());
+    let s2 = Session::new(orbe_doc::Document::from_json(&text).unwrap());
     let (lo, _) = bbox(&s2, "Pin");
     assert!(near(lo, [25.0, 5.0, -2.0]), "{lo:?}");
 }
@@ -67,7 +67,7 @@ fn cylinder_axis_expressions_follow_parameters() {
     let h = std::f64::consts::FRAC_1_SQRT_2;
     let fixed = feats[1]["axis"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect::<Vec<_>>();
     assert!(fixed.len() == 3 && fixed[0] == 0.0 && (fixed[1] + h).abs() < 1e-12 && (fixed[2] + h).abs() < 1e-12, "{v}");
-    let mut s2 = Session::new(solidcraft_doc::Document::from_json(&text).unwrap());
+    let mut s2 = Session::new(orbe_doc::Document::from_json(&text).unwrap());
     let (lo, _) = bbox(&s2, "Slant");
     assert!(near(lo, [-1.0, -1.0, -10.0]), "{lo:?}");
     run(&mut s2, "parameters.change", json!({"name": "tilt", "expression": "90 deg"}));
@@ -251,8 +251,8 @@ fn cone_area(r: f64, top: f64, h: f64) -> f64 {
     std::f64::consts::PI * (r * r + top * top + (r + top) * (h * h + (r - top) * (r - top)).sqrt())
 }
 
-fn measured(s: &Session, body: &str) -> solidcraft_kernel::BodyMeasure {
-    solidcraft_kernel::measure(&s.model.state().body(body).map(|b| b.body.clone()).unwrap()).unwrap()
+fn measured(s: &Session, body: &str) -> orbe_kernel::BodyMeasure {
+    orbe_kernel::measure(&s.model.state().body(body).map(|b| b.body.clone()).unwrap()).unwrap()
 }
 
 fn rel(a: f64, b: f64) -> f64 {
@@ -326,7 +326,7 @@ fn cone_joins_cuts_and_intersects_like_the_other_primitives() {
         run(&mut s, "solid.cone", json!({"radius": 6, "top_radius": 2, "height": 10, "operation": operation, "targets": ["Block"]}));
         let state = s.model.state();
         assert_eq!(state.bodies.len(), 1, "{operation}: {:?}", state.bodies.iter().map(|b| &b.name).collect::<Vec<_>>());
-        let got = solidcraft_kernel::measure(&state.bodies[0].body).unwrap().volume;
+        let got = orbe_kernel::measure(&state.bodies[0].body).unwrap().volume;
         assert!(rel(got, want) < 2e-3, "{operation}: {got} vs {want}");
     }
     // A new body leaves the block alone.
@@ -401,7 +401,7 @@ fn cone_saves_reopens_and_edits() {
     let v: Value = serde_json::from_str(&text).unwrap();
     let f = &v["features"][0];
     assert_eq!((&f["type"], &f["top_radius"], &f["axis"]), (&json!("cone"), &json!("tip"), &json!([0.0, 1.0, 0.0])), "{f}");
-    let mut s2 = Session::new(solidcraft_doc::Document::from_json(&text).unwrap());
+    let mut s2 = Session::new(orbe_doc::Document::from_json(&text).unwrap());
     assert!(rel(measured(&s2, "N").volume, cone_volume(8.0, 3.0, 12.0)) < 2e-3);
     assert_eq!(bbox(&s2, "N"), bbox(&s, "N"));
     // Edit Feature: a full cone, taller, cutting nothing (it is the only body: a new body).
@@ -419,7 +419,7 @@ fn cone_saves_reopens_and_edits() {
     run(&mut s2, "edit.undo", json!({}));
     assert!(rel(measured(&s2, "N").volume, cone_volume(8.0, 0.0, 20.0)) < 2e-3);
     // The parameter still drives it after the round trip.
-    let mut s3 = Session::new(solidcraft_doc::Document::from_json(&text).unwrap());
+    let mut s3 = Session::new(orbe_doc::Document::from_json(&text).unwrap());
     run(&mut s3, "parameters.change", json!({"name": "tip", "expression": "5 mm"}));
     assert!(rel(measured(&s3, "N").volume, cone_volume(8.0, 5.0, 12.0)) < 2e-3);
 }
@@ -464,7 +464,7 @@ fn cone_and_coil_axis_expressions_follow_parameters() {
         let text = s.doc.to_json();
         let v: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(v["features"][0]["axis"], json!([0.0, "-sin(t)", "-cos(t)"]), "{cmd}: {v}");
-        let mut s2 = Session::new(solidcraft_doc::Document::from_json(&text).unwrap());
+        let mut s2 = Session::new(orbe_doc::Document::from_json(&text).unwrap());
         assert!(same_box_shifted(bbox(&s2, "Slant"), bbox(&s2, "AlongY"), 200.0), "{cmd}");
         run(&mut s2, "parameters.change", json!({"name": "t", "expression": "45 deg"}));
         assert!(same_box_shifted(bbox(&s2, "Slant"), bbox(&s2, "Fixed"), 100.0), "{cmd}");
@@ -494,7 +494,7 @@ fn cone_and_coil_take_long_and_short_plain_axes() {
         let h = std::f64::consts::FRAC_1_SQRT_2;
         let slant: Vec<f64> = v["features"][3]["axis"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
         assert!(slant.len() == 3 && slant[0] == 0.0 && (slant[1] + h).abs() < 1e-12 && (slant[2] + h).abs() < 1e-12, "{cmd}: {v}");
-        let s2 = Session::new(solidcraft_doc::Document::from_json(&text).unwrap());
+        let s2 = Session::new(orbe_doc::Document::from_json(&text).unwrap());
         assert!(near(bbox(&s2, "Slant").0, bbox(&s, "Slant").0) && near(bbox(&s2, "Slant").1, bbox(&s, "Slant").1), "{cmd}");
     }
 }
@@ -531,7 +531,7 @@ fn drilled_block(s: &mut Session, name: &str, x: f64, direction: Value) -> f64 {
 
 fn volume(s: &Session, body: &str) -> f64 {
     let b = s.model.state().body(body).map(|b| b.body.clone()).unwrap();
-    solidcraft_kernel::measure(&b).unwrap().volume
+    orbe_kernel::measure(&b).unwrap().volume
 }
 
 /// A hole's `direction` takes unitless expressions, as a cylinder's axis does (#21932): the same
@@ -560,7 +560,7 @@ fn hole_direction_expressions_follow_parameters() {
     let holes: Vec<&Value> = v["features"].as_array().unwrap().iter().filter(|f| f.get("diameter").is_some()).collect();
     assert_eq!(holes[0]["direction"], json!([0.0, "-sin(t)", "-cos(t)"]), "{v}");
     assert!(holes[1]["direction"].as_array().unwrap().iter().all(Value::is_number), "{v}");
-    let mut s2 = Session::new(solidcraft_doc::Document::from_json(&text).unwrap());
+    let mut s2 = Session::new(orbe_doc::Document::from_json(&text).unwrap());
     assert!((volume(&s2, "A") - twenty).abs() < 1e-6 * twenty);
     assert!((volume(&s2, "B") - fixed).abs() < 1e-6 * fixed);
     run(&mut s2, "parameters.change", json!({"name": "t", "expression": "45 deg"}));

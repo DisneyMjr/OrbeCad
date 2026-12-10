@@ -2,10 +2,10 @@
 //! moves one from Edit Feature, and an edit opened again finds it where it was moved.
 
 use serde_json::json;
-use solidcore_record::Vec3;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::FeatureKind;
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_engine::Sel;
+use orbe_engine::doc::FeatureKind;
+use orbe_engine::geom::prelude::*;
 
 use super::{footprint, frame, move_to};
 use crate::dialogs::Kind;
@@ -47,10 +47,10 @@ fn drag_ok(h: &mut Harness, to: [f64; 3]) {
 }
 
 fn value(h: &Harness, e: &str) -> f64 {
-    h.app.session.doc.eval(e, solidcraft_engine::doc::expr::Kind::Length).unwrap()
+    h.app.session.doc.eval(e, orbe_engine::doc::expr::Kind::Length).unwrap()
 }
 
-fn point(h: &Harness, p: &solidcraft_engine::doc::PointExpr) -> Vec3 {
+fn point(h: &Harness, p: &orbe_engine::doc::PointExpr) -> Vec3 {
     Vec3::new(value(h, &p[0]), value(h, &p[1]), value(h, &p[2]))
 }
 
@@ -141,7 +141,7 @@ fn marker_moves_a_box_placed_by_its_centre_through_its_centre_fields() {
 
 #[test]
 fn a_dropped_box_stands_out_from_a_side_face_and_under_the_underside() {
-    let s = solidcraft_engine::Session::default();
+    let s = orbe_engine::Session::default();
     let mut extra = serde_json::Map::new();
     let size = Vec3::new(20.0, 10.0, 6.0);
     let written = crate::primitive_placement::dropped(&s, &mut extra, Vec3::new(80.0, 25.0, 5.0), Vec3::X, size, [""; 3]);
@@ -158,13 +158,13 @@ fn a_dropped_box_stands_out_from_a_side_face_and_under_the_underside() {
 /// they say is the dropped place to the micrometre: no millimetre lost to the field's unit.
 #[test]
 fn a_dropped_box_in_a_metre_design_is_written_in_metres_at_the_dropped_place() {
-    let mut s = solidcraft_engine::Session::default();
+    let mut s = orbe_engine::Session::default();
     s.execute("document.units", &json!({"units": "m"})).unwrap();
     let mut extra = serde_json::Map::new();
     let written = crate::primitive_placement::dropped(&s, &mut extra, Vec3::new(80.0123, 25.4567, 5.0), Vec3::Z, Vec3::new(20.0, 10.0, 6.0), [""; 3]);
     assert_eq!(written, Some(json!(["0.070012 m", "0.020457 m", "0.005 m"])), "centred across the top face, in metres");
     let Some(serde_json::Value::Array(corner)) = extra.get("corner") else { panic!("the corner: {extra:?}") };
-    let at: Vec<f64> = corner.iter().map(|c| s.doc.eval(c.as_str().unwrap(), solidcraft_engine::doc::expr::Kind::Length).unwrap()).collect();
+    let at: Vec<f64> = corner.iter().map(|c| s.doc.eval(c.as_str().unwrap(), orbe_engine::doc::expr::Kind::Length).unwrap()).collect();
     for (got, want) in at.iter().zip([70.012, 20.457, 5.0]) {
         assert!((got - want).abs() < 1e-6, "{at:?}");
     }
@@ -245,12 +245,12 @@ fn a_typed_corner_is_in_the_design_unit_for_the_marker_and_for_ok() {
 /// inch design the corner a drop writes is 1 in back from the point, not 1 mm.
 #[test]
 fn a_dropped_box_reads_a_bare_size_expression_in_the_design_unit() {
-    let mut s = solidcraft_engine::Session::default();
+    let mut s = orbe_engine::Session::default();
     s.execute("document.units", &json!({"units": "in"})).unwrap();
     let mut extra = serde_json::Map::new();
     crate::primitive_placement::dropped(&s, &mut extra, Vec3::new(50.8, 50.8, 0.0), Vec3::Z, Vec3::new(50.8, 50.8, 25.4), ["2 * 1", "2 * 1", "1"]);
     let Some(serde_json::Value::Array(corner)) = extra.get("corner") else { panic!("the corner: {extra:?}") };
-    let x = s.doc.eval(corner[0].as_str().unwrap(), solidcraft_engine::doc::expr::Kind::Length).unwrap();
+    let x = s.doc.eval(corner[0].as_str().unwrap(), orbe_engine::doc::expr::Kind::Length).unwrap();
     assert!((x - 25.4).abs() < 1e-6, "1 in back from 2 in: {x} mm from {corner:?}");
 }
 
@@ -271,7 +271,7 @@ fn marker_stands_a_new_cylinder_on_the_face_through_its_face_input() {
     let (name, kind) = last(&h);
     let FeatureKind::Cylinder { base, axis, .. } = &kind else { panic!("a Cylinder: {kind:?}") };
     assert!(point(&h, base).dist(Vec3::new(40.0, 25.0, 10.0)) < 0.5, "stands where it was dropped: {:?}", point(&h, base));
-    let axis = solidcraft_engine::doc::literal_dir(axis);
+    let axis = orbe_engine::doc::literal_dir(axis);
     assert!(axis.is_some_and(|a| a.dist(Vec3::Z) < 1e-9), "along the face normal: {axis:?}");
     reopened_at(&mut h, &name, [40.0, 25.0, 10.0]);
 }
@@ -356,7 +356,7 @@ fn marker_stands_a_new_cone_on_the_face() {
     let (name, kind) = last(&h);
     let FeatureKind::Cone { base, axis, .. } = &kind else { panic!("a Cone: {kind:?}") };
     assert!(point(&h, base).dist(Vec3::new(40.0, 25.0, 10.0)) < 0.5, "{:?}", point(&h, base));
-    assert!(solidcraft_engine::doc::literal_dir(axis).is_some_and(|a| a.dist(Vec3::Z) < 1e-9), "{axis:?}");
+    assert!(orbe_engine::doc::literal_dir(axis).is_some_and(|a| a.dist(Vec3::Z) < 1e-9), "{axis:?}");
     reopened_at(&mut h, &name, [40.0, 25.0, 10.0]);
 }
 
@@ -401,7 +401,7 @@ fn coil_marker_follows_the_typed_axis_instead_of_the_placement_face() {
         let (_, direction) = frame(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
         assert!(direction.dist(expected) < 1e-9);
         let commands = crate::dialogs::apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
-        let sent: solidcraft_engine::schema::AxisDir = serde_json::from_value(commands[0].1["axis"].clone()).unwrap();
+        let sent: orbe_engine::schema::AxisDir = serde_json::from_value(commands[0].1["axis"].clone()).unwrap();
         assert!(sent.0.dist(direction) < 1e-9);
     }
     assert!(drop_on(&mut h, [80.0, 25.0, 5.0]));
@@ -429,9 +429,9 @@ fn coil_marker_follows_typed_axis_references() {
     }
     // An edit dialog gives back a picked edge as the placement's edge; the marker reads it too.
     let edge = h.app.session.model.state().body("Shaft").and_then(|body| {
-        let names = solidcraft_engine::doc::naming::edge_names(body);
+        let names = orbe_engine::doc::naming::edge_names(body);
         names.into_iter().find_map(|name| {
-            solidcraft_engine::doc::construct::named_edge_pick(&h.app.session.model.state(), Vec3::new(105.0, 0.0, 0.0), &name)
+            orbe_engine::doc::construct::named_edge_pick(&h.app.session.model.state(), Vec3::new(105.0, 0.0, 0.0), &name)
                 .filter(|(_, _, point)| point.dist(Vec3::new(105.0, 0.0, 0.0)) < 1e-6)
                 .map(|_| name)
         })
@@ -451,7 +451,7 @@ fn marker_stands_a_new_coil_on_the_face() {
     let (name, kind) = last(&h);
     let FeatureKind::Coil { base, axis, .. } = &kind else { panic!("a Coil: {kind:?}") };
     assert!(point(&h, base).dist(Vec3::new(40.0, 25.0, 10.0)) < 0.5, "{:?}", point(&h, base));
-    assert!(solidcraft_engine::doc::literal_dir(axis).is_some_and(|a| a.dist(Vec3::Z) < 1e-9), "{axis:?}");
+    assert!(orbe_engine::doc::literal_dir(axis).is_some_and(|a| a.dist(Vec3::Z) < 1e-9), "{axis:?}");
     reopened_at(&mut h, &name, [40.0, 25.0, 10.0]);
 }
 
@@ -765,7 +765,7 @@ fn editing_a_tilted_cylinder_follows_its_moved_reference_edge() {
         h.app.run("parameters.change", json!({"name": "dx", "expression": "25 mm"})).unwrap();
         h.settle();
         if strict {
-            h.app.session.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+            h.app.session.param_check = orbe_engine::schema::ParamCheck::Strict;
         }
         h.step(&json!({"call": "ui.editFeature", "params": {"feature": name}})).unwrap();
         h.settle();

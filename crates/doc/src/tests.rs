@@ -1,7 +1,7 @@
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_geom::Vec3Geom;
-use solidcraft_kernel::measure;
-use solidcraft_sketch::{ConstraintKind, Sketch};
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_geom::Vec3Geom;
+use orbe_kernel::measure;
+use orbe_sketch::{ConstraintKind, Sketch};
 
 use crate::*;
 
@@ -435,7 +435,7 @@ fn a_saved_model_with_a_long_warning_is_adopted() {
 /// (the point still on it, seen square to it) gives no warning.
 #[test]
 fn a_sketch_whose_face_point_is_on_no_face_warns() {
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
 
     // The plate is 40 x 30 mm, 20 mm tall: its top face is at z = 20.
     let sketch_on = |picked_z: f64, at: Vec3| {
@@ -1562,7 +1562,7 @@ fn edited_as_opened(seed: u64, steps: usize, before: usize, running: bool) -> us
 #[test]
 fn any_edits_leave_the_model_of_the_design_opened_afresh() {
     let env = |name: &str, or: u64| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
-    let (from, seeds, steps) = (env("SOLIDCRAFT_EDIT_SEED", 1), env("SOLIDCRAFT_EDIT_SEEDS", 8), env("SOLIDCRAFT_EDIT_STEPS", 25));
+    let (from, seeds, steps) = (env("ORBE_EDIT_SEED", 1), env("ORBE_EDIT_SEEDS", 8), env("ORBE_EDIT_STEPS", 25));
     let done: usize = (from..from + seeds).map(|seed| edited_as_opened(seed, steps as usize, 0, false)).sum();
     eprintln!("{done} edits compared");
 }
@@ -1571,7 +1571,7 @@ fn any_edits_leave_the_model_of_the_design_opened_afresh() {
 #[test]
 fn any_edits_with_checks_left_running_leave_the_model_of_the_design_opened_afresh() {
     let env = |name: &str, or: u64| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
-    let (from, seeds, steps) = (env("SOLIDCRAFT_EDIT_SEED", 1), env("SOLIDCRAFT_EDIT_SEEDS", 4), env("SOLIDCRAFT_EDIT_STEPS", 20));
+    let (from, seeds, steps) = (env("ORBE_EDIT_SEED", 1), env("ORBE_EDIT_SEEDS", 4), env("ORBE_EDIT_STEPS", 20));
     let done: usize = (from..from + seeds).map(|seed| edited_as_opened(seed, steps as usize, 0, true)).sum();
     eprintln!("{done} edits compared");
 }
@@ -1580,7 +1580,7 @@ fn any_edits_with_checks_left_running_leave_the_model_of_the_design_opened_afres
 #[test]
 fn any_edits_about_the_naming_limit_leave_the_model_of_the_design_opened_afresh() {
     let env = |name: &str, or: u64| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
-    let (from, seeds, steps) = (env("SOLIDCRAFT_EDIT_SEED", 1), env("SOLIDCRAFT_EDIT_SEEDS", 3), env("SOLIDCRAFT_EDIT_STEPS", 15));
+    let (from, seeds, steps) = (env("ORBE_EDIT_SEED", 1), env("ORBE_EDIT_SEEDS", 3), env("ORBE_EDIT_STEPS", 15));
     let done: usize = (from..from + seeds).map(|seed| edited_as_opened(seed, steps as usize, 397, false)).sum();
     eprintln!("{done} edits compared");
 }
@@ -1628,7 +1628,7 @@ fn a_construction_plane_edit_recomputes_only_its_users() {
 /// motion and a cold rebuild, while the plane's defining dimensions remain live.
 #[test]
 fn a_captured_foreign_plane_moves_with_its_part_and_follows_source_dimensions() {
-    use solidcraft_geom::PlaneGeom;
+    use orbe_geom::PlaneGeom;
     let mut doc = Document::new("plane reference");
     let source = doc.add_component(Some("Skeleton"), 0).unwrap();
     let part = doc.add_component(Some("Knob"), 0).unwrap();
@@ -2174,7 +2174,7 @@ fn input_sketches_cover_points_and_patches() {
 
 #[test]
 fn timeline_clones_share_meshes_even_when_cloned_before_tessellation() {
-    let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.)).unwrap();
+    let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.)).unwrap();
     let a = crate::eval::ModelBody::new("box".into(), body, 1);
     let b = a.clone();
     assert!(std::sync::Arc::ptr_eq(&a.mesh(), &b.mesh()));
@@ -2307,7 +2307,7 @@ fn self_referencing_construction_planes_are_errors() {
 fn a_midplane_parallel_to_a_world_plane_takes_that_world_planes_frame() {
     // A box with a top face at z = 20 and a bottom face at z = 0, both picked away from the
     // world origin.
-    let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(40., 30., 20.)).unwrap();
+    let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(40., 30., 20.)).unwrap();
     let mut st = ModelState::default();
     st.bodies.push(ModelBody::new("Box".into(), body, 1));
     let faces = st.bodies[0].body.faces(0.01).unwrap();
@@ -3063,7 +3063,7 @@ fn a_sketch_too_large_to_search_whole_says_profiles_may_be_missing() {
     let c = sk.add_point(Vec2::ZERO, None).unwrap();
     for k in 0..5 {
         let m = sk.add_point(Vec2::new(1e5 - k as f64 * 1e3, 0.0), None).unwrap();
-        sk.add_curve(solidcraft_sketch::CurveKind::Ellipse { c, m, r: 6e4 - k as f64 * 1e3 }, None).unwrap();
+        sk.add_curve(orbe_sketch::CurveKind::Ellipse { c, m, r: 6e4 - k as f64 * 1e3 }, None).unwrap();
     }
     let large = doc.add_feature(FeatureKind::Sketch { plane: PlaneRef::Origin { name: "XY".into() }, sketch: sk }, None).unwrap();
     let (plate, plate_sketch) = plate_doc();
@@ -3293,7 +3293,7 @@ fn an_extruded_ellipse_or_spline_is_one_wall_named_by_its_curve() {
             let (a, b) = (sk.add_point(Vec2::new(30., 20.), None).unwrap(), sk.add_point(Vec2::new(0., 20.), None).unwrap());
             let curve = sk
                 .add_curve(
-                    solidcraft_sketch::CurveKind::Spline {
+                    orbe_sketch::CurveKind::Spline {
                         pts: pts.clone(),
                         control: false,
                         degree: 3,
@@ -3310,7 +3310,7 @@ fn an_extruded_ellipse_or_spline_is_one_wall_named_by_its_curve() {
             curve
         } else {
             let m = sk.add_point(Vec2::new(10., 0.), None).unwrap();
-            sk.add_curve(solidcraft_sketch::CurveKind::Ellipse { c: 0, m, r: 5. }, None).unwrap()
+            sk.add_curve(orbe_sketch::CurveKind::Ellipse { c: 0, m, r: 5. }, None).unwrap()
         };
         let id = sk.curves[curve].id.clone();
         let mut doc = Document::new("one wall");
@@ -3363,7 +3363,7 @@ fn a_sketch_on_the_construction_plane_of_another_component_lies_on_it() {
     let solved = state.sketch(id).unwrap();
     // The sketch is kept in its own component's frame; placed, it lies on the plane where the
     // owner puts it (the owner is not moved): the same origin, axes, normal and line end.
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
     let want = Plane::named("XZ").unwrap().offset(60.0);
     let m = doc.component_transform(sketcher);
     let close = |a: Vec3, b: Vec3, what: &str| assert!((a - b).len() < 1e-6, "{what}: {a:?} instead of {b:?}");
@@ -3378,9 +3378,9 @@ fn a_sketch_on_the_construction_plane_of_another_component_lies_on_it() {
 /// Freeze the persisted v6 face-role encoding independently of display-mesh fields and serde layout.
 #[test]
 fn reconstructed_mesh_roles_keep_the_versioned_binary_identity() {
-    let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(1., 1., 1.)).unwrap();
+    let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(1., 1., 1.)).unwrap();
     let positions = [Vec3::new(0., -0., 0.), Vec3::X, Vec3::Y];
-    use solidcraft_kernel::services::mesh::ReconstructionKind::{Analytic, Faceted};
+    use orbe_kernel::services::mesh::ReconstructionKind::{Analytic, Faceted};
     for (kind, digest) in [
         (Analytic, "2b85ddcdb826582a9d392dd981499209eb69c06ae3f6ebacaca0c02a4e29a278"),
         (Faceted, "3cbe2d7ca4e75f8b65845f9d84844cfe94e5236c8235692f6badf053aa649856"),
@@ -3398,8 +3398,8 @@ fn reconstructed_mesh_roles_keep_the_versioned_binary_identity() {
 /// Old conversion metadata is readable, but every saved design replays the same converter.
 #[test]
 fn saved_mesh_conversion_modes_replay_the_current_converter() {
-    let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
-    let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
+    let mesh = body.mesh(&orbe_kernel::MeshTolerance::chord(0.01)).unwrap();
     let mut doc = Document::new("saved conversion");
     doc.add_feature(
         FeatureKind::MeshImport {
@@ -3453,7 +3453,7 @@ fn saved_mesh_conversion_modes_replay_the_current_converter() {
 /// A saved conversion uses the current analytic geometry; an obsolete wall attachment reports a normal broken reference.
 #[test]
 fn saved_partial_arc_conversion_rebuilds_and_reports_obsolete_wall_references() {
-    use solidcraft_geom::prelude::*;
+    use orbe_geom::prelude::*;
     let root3 = 3f64.sqrt();
     let outline = [
         Vec2::new(-4., -3.),
@@ -3468,14 +3468,14 @@ fn saved_partial_arc_conversion_rebuilds_and_reports_obsolete_wall_references() 
         Vec2::new(-2., 3.),
         Vec2::new(-4., 3.),
     ];
-    let source = solidcraft_kernel::extrude_planar_regions(
-        &solidcore_record::Plane::XY,
-        &[solidcore_record::Region2 { outer: solidcore_record::Loop2::polygon(&outline), holes: vec![] }],
+    let source = orbe_kernel::extrude_planar_regions(
+        &orbecore_record::Plane::XY,
+        &[orbecore_record::Region2 { outer: orbecore_record::Loop2::polygon(&outline), holes: vec![] }],
         0.,
         5.,
     )
     .unwrap();
-    let mesh = source.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let mesh = source.mesh(&orbe_kernel::MeshTolerance::chord(0.01)).unwrap();
     let mut doc = Document::new("legacy polygon notch");
     doc.add_feature(
         FeatureKind::MeshImport {
@@ -3514,12 +3514,12 @@ fn saved_partial_arc_conversion_rebuilds_and_reports_obsolete_wall_references() 
         .enumerate()
         .find_map(|(i, spot)| {
             let spot = spot?;
-            let solidcraft_kernel::FaceSurface::Plane { normal, .. } = spot.surface? else { return None };
+            let orbe_kernel::FaceSurface::Plane { normal, .. } = spot.surface? else { return None };
             (normal.z.abs() < 1e-8 && spot.point.x.abs() < 1.99 && spot.point.y > 0.9 && spot.point.y < 2.99).then_some((i, spot))
         })
         .unwrap();
-    let solidcraft_kernel::FaceSurface::Plane { normal, .. } = spot.surface.unwrap() else { panic!("planar wall") };
-    let plane = solidcore_record::Plane::from_normal(spot.point, normal.vec()).unwrap();
+    let orbe_kernel::FaceSurface::Plane { normal, .. } = spot.surface.unwrap() else { panic!("planar wall") };
+    let plane = orbecore_record::Plane::from_normal(spot.point, normal.vec()).unwrap();
     let sketch = doc
         .add_feature(
             FeatureKind::Sketch {
@@ -3614,7 +3614,7 @@ fn a_closed_control_spline_design_saves_and_reopens_unchanged() {
         .iter()
         .map(|&(x, y)| sk.add_point(Vec2::new(x, y), None).unwrap())
         .collect();
-    sk.add_curve(solidcraft_sketch::CurveKind::Spline { pts, control: true, degree: 3, periodic: true, nurbs: None, handles: Vec::new() }, None)
+    sk.add_curve(orbe_sketch::CurveKind::Spline { pts, control: true, degree: 3, periodic: true, nurbs: None, handles: Vec::new() }, None)
         .unwrap();
     let mut doc = Document::new("closed control");
     doc.add_feature(FeatureKind::Sketch { plane: PlaneRef::Origin { name: "XY".into() }, sketch: sk }, None).unwrap();
@@ -4288,7 +4288,7 @@ fn capture_position_invalidates_construction_axis_point_move_rotate_about_and_sk
     let cyl_face_name = crate::naming::face_names(cyl_body)
         .iter()
         .enumerate()
-        .find(|(fi, _)| matches!(solidcraft_kernel::face_surface(&cyl_body.body, *fi), Some(solidcraft_kernel::FaceSurface::Cylinder { .. })))
+        .find(|(fi, _)| matches!(orbe_kernel::face_surface(&cyl_body.body, *fi), Some(orbe_kernel::FaceSurface::Cylinder { .. })))
         .map(|(_, n)| n.clone())
         .expect("cylinder face name");
 
@@ -4371,15 +4371,15 @@ fn capture_position_invalidates_construction_axis_point_move_rotate_about_and_sk
     let p1 = sk.add_point(Vec2::new(10.0, 0.0), None).unwrap();
     sk.add_line_pts(p0, p1, None).unwrap();
     sk.add_link(
-        solidcraft_sketch::LinkKind::Project,
-        solidcraft_sketch::LinkSource::Plane { name: "PlaneA".into() },
-        &[solidcraft_sketch::LinkGeom::Line(Vec2::new(13.0, -5.0), Vec2::new(13.0, 5.0))],
+        orbe_sketch::LinkKind::Project,
+        orbe_sketch::LinkSource::Plane { name: "PlaneA".into() },
+        &[orbe_sketch::LinkGeom::Line(Vec2::new(13.0, -5.0), Vec2::new(13.0, 5.0))],
     )
     .unwrap();
     sk.add_link(
-        solidcraft_sketch::LinkKind::Project,
-        solidcraft_sketch::LinkSource::Axis { name: "AxisA".into() },
-        &[solidcraft_sketch::LinkGeom::Line(Vec2::new(10.0, -5.0), Vec2::new(10.0, 5.0))],
+        orbe_sketch::LinkKind::Project,
+        orbe_sketch::LinkSource::Axis { name: "AxisA".into() },
+        &[orbe_sketch::LinkGeom::Line(Vec2::new(10.0, -5.0), Vec2::new(10.0, 5.0))],
     )
     .unwrap();
     let sk_links = doc.add_feature(FeatureKind::Sketch { plane: PlaneRef::Origin { name: "XY".into() }, sketch: sk }, Some("SkLinks")).unwrap();
@@ -4421,8 +4421,8 @@ fn capture_position_invalidates_construction_axis_point_move_rotate_about_and_sk
         cold.state().construct.iter().find(|c| c.feature == pt_foreign).map(|c| &c.geom),
         "ConstructionPoint in root referencing foreign point must invalidate"
     );
-    let cached_bounds = solidcraft_geom::MeshGeom::bounds(&*cached.state().body("BodyB").unwrap().mesh());
-    let cold_bounds = solidcraft_geom::MeshGeom::bounds(&*cold.state().body("BodyB").unwrap().mesh());
+    let cached_bounds = orbe_geom::MeshGeom::bounds(&*cached.state().body("BodyB").unwrap().mesh());
+    let cold_bounds = orbe_geom::MeshGeom::bounds(&*cold.state().body("BodyB").unwrap().mesh());
     assert!(
         cached_bounds.min.dist(cold_bounds.min) < 1e-6 && cached_bounds.max.dist(cold_bounds.max) < 1e-6,
         "Move rotate_about must invalidate: cached={cached_bounds:?} cold={cold_bounds:?}"
@@ -4433,7 +4433,7 @@ fn capture_position_invalidates_construction_axis_point_move_rotate_about_and_sk
     let cold_sk = cold_st.sketch(sk_links).unwrap();
     assert_eq!(cached_sk.sketch.curves.len(), cold_sk.sketch.curves.len());
     for (cp, qp) in cached_sk.sketch.points.iter().zip(&cold_sk.sketch.points) {
-        assert!(solidcraft_geom::Vec2Geom::dist(cp.pos, qp.pos) < 1e-9, "linked sketch point mismatch: {:?} vs {:?}", cp.pos, qp.pos);
+        assert!(orbe_geom::Vec2Geom::dist(cp.pos, qp.pos) < 1e-9, "linked sketch point mismatch: {:?} vs {:?}", cp.pos, qp.pos);
     }
     let _ = cap_id;
 }
@@ -4506,9 +4506,9 @@ fn capture_position_is_current_saved_adopt_and_adopt_solved_sketches() {
     let p1 = sk.add_point(Vec2::new(10.0, 0.0), None).unwrap();
     sk.add_line_pts(p0, p1, None).unwrap();
     sk.add_link(
-        solidcraft_sketch::LinkKind::Project,
-        solidcraft_sketch::LinkSource::Plane { name: "PlaneA".into() },
-        &[solidcraft_sketch::LinkGeom::Line(Vec2::new(30.0, -5.0), Vec2::new(30.0, 5.0))],
+        orbe_sketch::LinkKind::Project,
+        orbe_sketch::LinkSource::Plane { name: "PlaneA".into() },
+        &[orbe_sketch::LinkGeom::Line(Vec2::new(30.0, -5.0), Vec2::new(30.0, 5.0))],
     )
     .unwrap();
     let sk_id = doc.add_feature(FeatureKind::Sketch { plane: PlaneRef::Origin { name: "XY".into() }, sketch: sk }, Some("SkB")).unwrap();
@@ -4700,15 +4700,15 @@ fn capture_position_moved_component_sketch_same_and_foreign_axis_links_match_col
     )
     .unwrap();
 
-    let make_sketch = |doc: &mut Document, link_source: solidcraft_sketch::LinkSource, name: &str| {
+    let make_sketch = |doc: &mut Document, link_source: orbe_sketch::LinkSource, name: &str| {
         let mut sk = Sketch::new();
         let p0 = sk.add_point(Vec2::new(0.0, 0.0), None).unwrap();
         let p1 = sk.add_point(Vec2::new(10.0, 0.0), None).unwrap();
         sk.add_line_pts(p0, p1, None).unwrap();
         sk.add_link(
-            solidcraft_sketch::LinkKind::Project,
+            orbe_sketch::LinkKind::Project,
             link_source,
-            &[solidcraft_sketch::LinkGeom::Line(Vec2::new(0.0, -5.0), Vec2::new(0.0, 5.0))],
+            &[orbe_sketch::LinkGeom::Line(Vec2::new(0.0, -5.0), Vec2::new(0.0, 5.0))],
         )
         .unwrap();
         let id = doc.add_feature(FeatureKind::Sketch { plane: PlaneRef::Origin { name: "XY".into() }, sketch: sk }, Some(name)).unwrap();
@@ -4716,9 +4716,9 @@ fn capture_position_moved_component_sketch_same_and_foreign_axis_links_match_col
         id
     };
 
-    let sk_same_axis = make_sketch(&mut doc, solidcraft_sketch::LinkSource::Axis { name: "AxB".into() }, "SkSameAxis");
-    let sk_same_datum = make_sketch(&mut doc, solidcraft_sketch::LinkSource::Axis { name: format!("o:{occ_b}/origin/Y") }, "SkSameDatum");
-    let sk_foreign_datum = make_sketch(&mut doc, solidcraft_sketch::LinkSource::Axis { name: format!("o:{occ_a}/origin/Y") }, "SkForeignDatum");
+    let sk_same_axis = make_sketch(&mut doc, orbe_sketch::LinkSource::Axis { name: "AxB".into() }, "SkSameAxis");
+    let sk_same_datum = make_sketch(&mut doc, orbe_sketch::LinkSource::Axis { name: format!("o:{occ_b}/origin/Y") }, "SkSameDatum");
+    let sk_foreign_datum = make_sketch(&mut doc, orbe_sketch::LinkSource::Axis { name: format!("o:{occ_a}/origin/Y") }, "SkForeignDatum");
 
     let mut cached = Model::new();
     cached.evaluate(&doc);
@@ -4746,7 +4746,7 @@ fn capture_position_moved_component_sketch_same_and_foreign_axis_links_match_col
             assert_eq!(cs.sketch.points.len(), fs.sketch.points.len(), "point count mismatch on {sk_id}");
             for (cp, fp) in cs.sketch.points.iter().zip(&fs.sketch.points) {
                 assert!(
-                    solidcraft_geom::Vec2Geom::dist(cp.pos, fp.pos) < 1e-9,
+                    orbe_geom::Vec2Geom::dist(cp.pos, fp.pos) < 1e-9,
                     "cache mismatch on sketch {sk_id} ({dx}, {bx}, {by}): cached={:?} cold={:?}",
                     cp.pos,
                     fp.pos
@@ -4987,7 +4987,7 @@ fn capture_position_20644_isolation_for_to_object_mirror_pattern_plane_and_joint
         .add_feature(
             FeatureKind::ConstructionPlane {
                 plane: PlaneRef::Face {
-                    plane: <Plane as solidcraft_geom::PlaneGeom>::new(Vec3::new(25.0, 5.0, 10.0), Vec3::X, Vec3::Y).unwrap(),
+                    plane: <Plane as orbe_geom::PlaneGeom>::new(Vec3::new(25.0, 5.0, 10.0), Vec3::X, Vec3::Y).unwrap(),
                     at: Vec3::new(25.0, 5.0, 10.0),
                     name: None,
                     anchor: None,
@@ -5069,7 +5069,7 @@ fn capture_position_20644_isolation_for_to_object_mirror_pattern_plane_and_joint
         .add_feature(
             FeatureKind::ConstructionPlane {
                 plane: PlaneRef::Face {
-                    plane: <Plane as solidcraft_geom::PlaneGeom>::new(Vec3::new(5.0, 45.0, 10.0), Vec3::X, Vec3::Y).unwrap(),
+                    plane: <Plane as orbe_geom::PlaneGeom>::new(Vec3::new(5.0, 45.0, 10.0), Vec3::X, Vec3::Y).unwrap(),
                     at: Vec3::new(5.0, 45.0, 10.0),
                     name: None,
                     anchor: None,
@@ -5091,11 +5091,11 @@ fn capture_position_20644_isolation_for_to_object_mirror_pattern_plane_and_joint
     assert!(model.results.iter().all(|r| r.error.is_none()), "{:?}", model.results);
 
     // Pre-capture ToObject stayed at x=[10..20] (volume 360), Mirror stayed at [-30..-20], Pattern stayed at [20..30], PlanePre stayed at z=10, PlaneJPre stayed at z=10.
-    let to_vol = solidcraft_kernel::measure(&model.state().body("BodyTo").unwrap().body).unwrap().volume;
+    let to_vol = orbe_kernel::measure(&model.state().body("BodyTo").unwrap().body).unwrap().volume;
     assert!((to_vol - 360.0).abs() < 1e-4, "ToObject leaked post-capture pose: {to_vol}");
-    let mir_bounds = solidcraft_kernel::measure(&model.state().body("MirroredPre").unwrap().body).unwrap().bbox;
+    let mir_bounds = orbe_kernel::measure(&model.state().body("MirroredPre").unwrap().body).unwrap().bbox;
     assert!((mir_bounds.min.x + 30.0).abs() < 1e-4 && (mir_bounds.max.x + 20.0).abs() < 1e-4, "{mir_bounds:?}");
-    let pat_bounds = solidcraft_kernel::measure(&model.state().body("PatPre1").unwrap().body).unwrap().bbox;
+    let pat_bounds = orbe_kernel::measure(&model.state().body("PatPre1").unwrap().body).unwrap().bbox;
     assert!((pat_bounds.min.x - 20.0).abs() < 1e-4 && (pat_bounds.min.y - 20.0).abs() < 1e-4, "{pat_bounds:?}");
     let plane_z = model
         .state()
@@ -5232,7 +5232,7 @@ fn extrude_start_offset_caps_are_named_consistently_across_rotations() {
         let point_ids: Vec<usize> = rotated.iter().map(|&[x, y]| sk.add_point(Vec2::new(x, y), None).unwrap()).collect();
         for i in 0..12 {
             let next = (i + 1) % 12;
-            sk.add_curve(solidcraft_sketch::CurveKind::Line { a: point_ids[i], b: point_ids[next] }, None).unwrap();
+            sk.add_curve(orbe_sketch::CurveKind::Line { a: point_ids[i], b: point_ids[next] }, None).unwrap();
         }
         let mut doc = Document::new("start offset test");
         let sketch_id = doc.add_feature(FeatureKind::Sketch { plane: PlaneRef::Origin { name: "XY".into() }, sketch: sk }, None).unwrap();

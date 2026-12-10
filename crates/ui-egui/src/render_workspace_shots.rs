@@ -2,12 +2,12 @@
 use crate::ui_kit::BackingTooltipExt as _;
 use crate::{SolveApp, ui_kit};
 use serde_json::json;
-use solidcraft_engine::{
+use orbe_engine::{
     doc::render_settings::RenderSettings,
     panels::{Direction, Flow},
     render::job::Phase,
 };
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 pub(super) const SIZE_PRESETS: [(&str, u32, u32); 3] = [("HD", 1280, 720), ("Full HD", 1920, 1080), ("4K UHD", 3840, 2160)];
 
@@ -38,7 +38,7 @@ pub(crate) fn shared_shots(app: &mut SolveApp, ui: &mut egui::Ui, flow: Flow, in
     let result_label = completed
         .as_ref()
         .map(|frame| {
-            solidcraft_ui_text::format(
+            orbe_ui_text::format(
                 "render.shots_result",
                 &[("number", &frame.job.serial.to_string()), ("width", &frame.width.to_string()), ("height", &frame.height.to_string())],
             )
@@ -46,12 +46,12 @@ pub(crate) fn shared_shots(app: &mut SolveApp, ui: &mut egui::Ui, flow: Flow, in
         .unwrap_or_else(|| app.tr("render.shots_no_result").to_string());
     let queue = app.session.render_queue_state();
     let queue_label =
-        solidcraft_ui_text::format("render.batch_status", &[("running", &queue.running.to_string()), ("waiting", &queue.waiting.to_string())]);
+        orbe_ui_text::format("render.batch_status", &[("running", &queue.running.to_string()), ("waiting", &queue.waiting.to_string())]);
     let (mut hide, mut start, mut save, mut chosen, mut size) = (false, false, false, None, None);
     let mut visible = Vec::new();
     let controls = |ui: &mut egui::Ui| {
         if inline {
-            let response = ui_kit::strip_toggle(ui, true, solidcraft_ui_text::tr_label("Hide Shots strip"));
+            let response = ui_kit::strip_toggle(ui, true, orbe_ui_text::tr_label("Hide Shots strip"));
             crate::scenario::publish_target("render:shots:hide", response.rect);
             hide = response.clicked();
         }

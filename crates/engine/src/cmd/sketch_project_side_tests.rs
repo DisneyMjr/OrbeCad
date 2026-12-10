@@ -3,8 +3,8 @@
 //! line, also past the place the point is stored at.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec2;
+use orbe_geom::prelude::*;
 
 use crate::Session;
 

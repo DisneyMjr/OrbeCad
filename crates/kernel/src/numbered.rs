@@ -5,10 +5,10 @@
 //! numbers are defined here: the segments of the caller's regions in order, each region its outer
 //! loop and then its holes ([`profile_loops`]).
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeSet;
 
-use solidcore_record::{Loop2, Region2, Seg2};
+use orbecore_record::{Loop2, Region2, Seg2};
 
 /// The loops of `regions` in profile order: each region's outer loop, then its holes.
 pub(crate) fn profile_loops(regions: &[Region2]) -> impl Iterator<Item = &Loop2> {
@@ -124,7 +124,7 @@ impl NumberedLoop {
         out
     }
 
-    /// The loop as matched for a loft (`solidcore_ops::sweep::match_loft_sections`): `segs`, each
+    /// The loop as matched for a loft (`orbecore_ops::sweep::match_loft_sections`): `segs`, each
     /// over the numbers of the segments of this loop `from` names.
     pub(crate) fn matched(&self, segs: Vec<Seg2>, from: &[Vec<usize>]) -> NumberedLoop {
         let from = from

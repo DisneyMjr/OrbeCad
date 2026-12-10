@@ -1,6 +1,6 @@
 //! Exact placement identity and session view/authoring state.
 use crate::{EngineError, Result, Sel, Session, Visibility};
-use solidcraft_doc::{FeatureKind, IDENTITY, Mat, PlaneRef, mat_mul};
+use orbe_doc::{FeatureKind, IDENTITY, Mat, PlaneRef, mat_mul};
 
 #[derive(Clone, Debug)]
 pub struct OccurrenceBody {
@@ -183,8 +183,8 @@ pub(crate) mod visibility_work {
 /// moves. The document and model are kept alive with the answers, so neither a new document nor
 /// a later allocation at the same address can reuse them.
 pub(crate) struct OccurrenceBodiesCache {
-    doc: std::sync::Arc<solidcraft_doc::Document>,
-    model: std::sync::Arc<solidcraft_doc::ModelState>,
+    doc: std::sync::Arc<orbe_doc::Document>,
+    model: std::sync::Arc<orbe_doc::ModelState>,
     pending_moves: std::collections::BTreeMap<u64, Mat>,
     pub(crate) bodies: std::collections::HashMap<(Vec<u64>, bool), std::sync::Arc<[String]>>,
 }
@@ -193,12 +193,12 @@ pub(crate) struct OccurrenceBodiesCache {
 /// new one.
 const OCCURRENCE_BODIES_CACHED: usize = 256;
 
-/// The design's name index ([`solidcraft_doc::WorldNames`]) for `doc` and `state`. Made once and
+/// The design's name index ([`orbe_doc::WorldNames`]) for `doc` and `state`. Made once and
 /// handed on: making it at every path named every body of the design again at each placement.
-fn name_index<'a>(doc: &'a solidcraft_doc::Document, state: &'a solidcraft_doc::ModelState) -> solidcraft_doc::WorldNames<'a> {
+fn name_index<'a>(doc: &'a orbe_doc::Document, state: &'a orbe_doc::ModelState) -> orbe_doc::WorldNames<'a> {
     #[cfg(test)]
     NAME_INDEXES.with(|n| n.set(n.get() + 1));
-    solidcraft_doc::WorldNames::new(doc, state)
+    orbe_doc::WorldNames::new(doc, state)
 }
 
 /// Placement identity for one document and evaluated model, worked out once per design:
@@ -207,8 +207,8 @@ fn name_index<'a>(doc: &'a solidcraft_doc::Document, state: &'a solidcraft_doc::
 /// design (#7502). Pending moves change a placement's matrices but never its component or its
 /// bodies' names, so the index is keyed on the document and model alone.
 pub(crate) struct PlacementIndex {
-    doc: std::sync::Arc<solidcraft_doc::Document>,
-    state: std::sync::Arc<solidcraft_doc::ModelState>,
+    doc: std::sync::Arc<orbe_doc::Document>,
+    state: std::sync::Arc<orbe_doc::ModelState>,
     /// The index into `doc.occurrences` of each (parent component, occurrence id).
     by_parent_id: std::collections::HashMap<(u64, u64), usize>,
     /// The occurrence ids of each parent component's children, in document order.
@@ -235,10 +235,10 @@ thread_local! {
 }
 
 /// How many placement paths [`PlacementIndex`] names before it stops remembering more.
-const PLACEMENT_PATHS_CACHED: usize = solidcraft_doc::MAX_PLACEMENTS;
+const PLACEMENT_PATHS_CACHED: usize = orbe_doc::MAX_PLACEMENTS;
 
 impl PlacementIndex {
-    fn new(doc: &std::sync::Arc<solidcraft_doc::Document>, state: &std::sync::Arc<solidcraft_doc::ModelState>) -> PlacementIndex {
+    fn new(doc: &std::sync::Arc<orbe_doc::Document>, state: &std::sync::Arc<orbe_doc::ModelState>) -> PlacementIndex {
         let mut by_parent_id = std::collections::HashMap::with_capacity(doc.occurrences.len());
         let mut children: std::collections::HashMap<u64, Vec<u64>> = std::collections::HashMap::new();
         let inactive = doc.inactive_pattern_occurrences();
@@ -264,12 +264,12 @@ impl PlacementIndex {
         }
     }
 
-    fn matches(&self, session: &Session, model: &std::sync::Arc<solidcraft_doc::ModelState>) -> bool {
+    fn matches(&self, session: &Session, model: &std::sync::Arc<orbe_doc::ModelState>) -> bool {
         std::sync::Arc::ptr_eq(&self.doc, &session.doc) && std::sync::Arc::ptr_eq(&self.state, model)
     }
 
     /// The component's bodies named at `path`, remembered until the index is replaced.
-    /// `names` is the design's name index ([`solidcraft_doc::WorldNames`] of `doc` and `state`,
+    /// `names` is the design's name index ([`orbe_doc::WorldNames`] of `doc` and `state`,
     /// the index's own), made at the first path not named yet and kept by the caller for the
     /// others: making it for every path made listing a subtree cost the subtree times the design
     /// (a 561-body assembly's active placement took about 70 ms at each model scene build).
@@ -277,9 +277,9 @@ impl PlacementIndex {
         &mut self,
         path: &[u64],
         component: u64,
-        names: &mut Option<solidcraft_doc::WorldNames<'n>>,
-        doc: &'n solidcraft_doc::Document,
-        state: &'n solidcraft_doc::ModelState,
+        names: &mut Option<orbe_doc::WorldNames<'n>>,
+        doc: &'n orbe_doc::Document,
+        state: &'n orbe_doc::ModelState,
     ) -> std::sync::Arc<[OccurrenceBody]> {
         if let Some(bodies) = self.placed.get(path) {
             return bodies.clone();
@@ -331,8 +331,8 @@ const MAX_BODY_PATHS_WALKED: usize = 100_000;
 /// 14 s of one frame on the window thread. A caller may run it beside the window
 /// (`crates/ui-egui/src/browser_model.rs`).
 pub fn body_paths(
-    doc: &std::sync::Arc<solidcraft_doc::Document>,
-    state: &std::sync::Arc<solidcraft_doc::ModelState>,
+    doc: &std::sync::Arc<orbe_doc::Document>,
+    state: &std::sync::Arc<orbe_doc::ModelState>,
 ) -> std::collections::HashMap<String, Vec<u64>> {
     let mut index = PlacementIndex::new(doc, state);
     let mut names = Some(name_index(doc, state));
@@ -360,7 +360,7 @@ pub fn body_paths(
 }
 
 impl OccurrenceBodiesCache {
-    fn matches(&self, session: &Session, model: &std::sync::Arc<solidcraft_doc::ModelState>) -> bool {
+    fn matches(&self, session: &Session, model: &std::sync::Arc<orbe_doc::ModelState>) -> bool {
         std::sync::Arc::ptr_eq(&self.doc, &session.doc) && std::sync::Arc::ptr_eq(&self.model, model) && self.pending_moves == session.pending_moves
     }
 }
@@ -381,8 +381,8 @@ impl Session {
     /// ambiguous labels and names containing slashes use the document's canonical naming.
     pub(crate) fn remap_hidden_bodies(
         &mut self,
-        previous: &solidcraft_doc::Document,
-        state: &solidcraft_doc::ModelState,
+        previous: &orbe_doc::Document,
+        state: &orbe_doc::ModelState,
         rename: Option<(&str, &str)>,
     ) {
         let selected: std::collections::BTreeSet<&str> = self.selection.iter().filter_map(|s| s.body_name()).collect();
@@ -411,7 +411,7 @@ impl Session {
             self.visibility.hidden_bodies.iter().chain(before_isolate).chain(shown_before.into_iter().flatten()).map(String::as_str).collect();
         let mut names = std::collections::BTreeMap::new();
         let mut destinations = std::collections::BTreeSet::new();
-        let (before, after) = (solidcraft_doc::WorldNames::new(previous, state), solidcraft_doc::WorldNames::new(&self.doc, &renamed));
+        let (before, after) = (orbe_doc::WorldNames::new(previous, state), orbe_doc::WorldNames::new(&self.doc, &renamed));
         for (component, path, _) in previous.placements() {
             for body in state.bodies.iter().filter(|body| previous.model_body_component(body) == component) {
                 let old = before.name(&body.name, component, &path);
@@ -456,7 +456,7 @@ impl Session {
 
     /// Visibility keeps construction names, while undo history keeps feature ids. Follow the
     /// same axis or point into the new document on rename, undo and redo (#4419).
-    pub(crate) fn follow_axis_point_renames(&mut self, previous: &solidcraft_doc::Document) {
+    pub(crate) fn follow_axis_point_renames(&mut self, previous: &orbe_doc::Document) {
         if self.visibility.hidden_origin.is_empty() {
             return;
         }
@@ -475,7 +475,7 @@ impl Session {
     }
 
     /// Where component `component`'s first placement is shown: the design's own
-    /// ([`solidcraft_doc::Document::component_transform`]) with a joint drag's shown frame over it
+    /// ([`orbe_doc::Document::component_transform`]) with a joint drag's shown frame over it
     /// ([`Session::drag_moves`]), so what is drawn in the component's frame (its construction
     /// geometry) follows the part while it is dragged.
     pub fn shown_component_transform(&self, component: u64) -> Mat {
@@ -504,7 +504,7 @@ impl Session {
     }
 
     /// Document with uncaptured occurrence positions applied, without changing saved geometry.
-    pub fn placed_document(&self) -> std::borrow::Cow<'_, solidcraft_doc::Document> {
+    pub fn placed_document(&self) -> std::borrow::Cow<'_, orbe_doc::Document> {
         if self.pending_moves.is_empty() {
             return std::borrow::Cow::Borrowed(&self.doc);
         }
@@ -530,7 +530,7 @@ impl Session {
     /// The document with the design's own uncaptured moves applied ([`Session::uncaptured_moves`]):
     /// [`Session::placed_document`] without the exploded view, for what reports the design's
     /// placements or works a new placement out from them.
-    pub fn design_document(&self) -> std::borrow::Cow<'_, solidcraft_doc::Document> {
+    pub fn design_document(&self) -> std::borrow::Cow<'_, orbe_doc::Document> {
         let moves = self.uncaptured_moves();
         if moves.is_empty() {
             return std::borrow::Cow::Borrowed(&self.doc);
@@ -649,7 +649,7 @@ impl Session {
         }
         let leaf = self.doc.occurrences.iter().find(|o| Some(&o.id) == path.last()).ok_or_else(|| invalid("occurrence path has no leaf"))?;
         let state = self.model.state();
-        let names = solidcraft_doc::WorldNames::new(&self.doc, &state);
+        let names = orbe_doc::WorldNames::new(&self.doc, &state);
         let bodies = state
             .bodies
             .iter()
@@ -965,7 +965,7 @@ impl Session {
                     && g.has_item(item)
                     // A hidden group hides the groups inside it.
                     && std::iter::successors(Some(g.id), |id| self.doc.browser_group(*id).and_then(|g| g.parent))
-                        .take(solidcraft_doc::MAX_GROUP_NESTING + 1)
+                        .take(orbe_doc::MAX_GROUP_NESTING + 1)
                         .any(|id| self.folder_hidden(&format!("{scope}/g{id}")))
             })
     }
@@ -1101,7 +1101,7 @@ impl Session {
             let scope = Self::folder_scope(&path);
             for &body in bodies {
                 if placement_hidden || self.item_folder_hidden(&scope, component, "bodies", body) {
-                    let names = names.get_or_insert_with(|| solidcraft_doc::WorldNames::new(&self.doc, &st));
+                    let names = names.get_or_insert_with(|| orbe_doc::WorldNames::new(&self.doc, &st));
                     out.insert(names.name(body, component, &path));
                 }
             }
@@ -1189,7 +1189,7 @@ impl Session {
         prior_uncaptured: Option<Mat>,
         base_transform: Option<Mat>,
         next: Mat,
-        step: solidcraft_doc::CapturedOccurrenceMove,
+        step: orbe_doc::CapturedOccurrenceMove,
     ) {
         let close = |a: &Mat, b: &Mat| a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| (x - y).abs() < 1e-9);
         if let Some(base) = base_transform {
@@ -1262,7 +1262,7 @@ impl Session {
         let inactive = self.doc.inactive_pattern_occurrences();
         let kept = |path: &Vec<u64>| {
             if path.iter().any(|id| inactive.contains(id)) {
-                path.len() <= solidcraft_doc::MAX_PLACEMENT_DEPTH && self.doc.stored_path_placement(path).is_some()
+                path.len() <= orbe_doc::MAX_PLACEMENT_DEPTH && self.doc.stored_path_placement(path).is_some()
             } else {
                 self.occurrence_placement(path).is_ok()
             }
@@ -1274,29 +1274,29 @@ impl Session {
     }
 }
 
-pub(crate) fn format_mm_expr(v: f64) -> solidcraft_doc::Expr {
-    if v == 0.0 { solidcraft_doc::Expr::new("0") } else { solidcraft_doc::Expr::new(format!("{v} mm")) }
+pub(crate) fn format_mm_expr(v: f64) -> orbe_doc::Expr {
+    if v == 0.0 { orbe_doc::Expr::new("0") } else { orbe_doc::Expr::new(format!("{v} mm")) }
 }
 
-pub(crate) fn captured_delta_move(occurrence: u64, from: &Mat, to: &Mat) -> Option<solidcraft_doc::CapturedOccurrenceMove> {
-    let inv = solidcraft_doc::mat_inverse(from)?;
+pub(crate) fn captured_delta_move(occurrence: u64, from: &Mat, to: &Mat) -> Option<orbe_doc::CapturedOccurrenceMove> {
+    let inv = orbe_doc::mat_inverse(from)?;
     let delta = mat_mul(to, &inv);
-    if !solidcraft_doc::is_placement(&delta) {
+    if !orbe_doc::is_placement(&delta) {
         return None;
     }
-    Some(captured_move_from_delta(occurrence, solidcraft_doc::MoveSpace::Local, &delta, None))
+    Some(captured_move_from_delta(occurrence, orbe_doc::MoveSpace::Local, &delta, None))
 }
 
 pub(crate) fn captured_move_from_delta(
     occurrence: u64,
-    space: solidcraft_doc::MoveSpace,
+    space: orbe_doc::MoveSpace,
     delta: &Mat,
     path: Option<Vec<u64>>,
-) -> solidcraft_doc::CapturedOccurrenceMove {
+) -> orbe_doc::CapturedOccurrenceMove {
     let mut rot = *delta;
     rot[3] = [0.0, 0.0, 0.0, 1.0];
-    let rotation = (!solidcraft_doc::is_identity(&rot)).then_some(rot);
-    solidcraft_doc::CapturedOccurrenceMove {
+    let rotation = (!orbe_doc::is_identity(&rot)).then_some(rot);
+    orbe_doc::CapturedOccurrenceMove {
         occurrence,
         space,
         translate: [format_mm_expr(delta[3][0]), format_mm_expr(delta[3][1]), format_mm_expr(delta[3][2])],

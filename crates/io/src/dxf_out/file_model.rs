@@ -19,7 +19,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use solidcore_record::Vec2;
+use orbecore_record::Vec2;
 
 use super::DxfLinetype;
 use crate::{IoError, Result};
@@ -169,7 +169,7 @@ impl DxfTextSource {
     }
 
     pub(super) fn transformed(&self, translation: Vec2, scale: f64) -> Result<Self> {
-        let first_anchor_mm = self.first_anchor_mm.map(|p| solidcraft_kernel::services::dxf::export::transform_anchor(p, scale, translation));
+        let first_anchor_mm = self.first_anchor_mm.map(|p| orbe_kernel::services::dxf::export::transform_anchor(p, scale, translation));
         let raw_group1 = self
             .raw_group1
             .as_deref()
@@ -781,7 +781,7 @@ mod tests {
 
     // Round trips exercise the real writer and layered reader, not group-code test parsers.
     use crate::DxfShape;
-    use solidcore_record::Vec2;
+    use orbecore_record::Vec2;
 
     fn read_written_file(file: &DxfFile<DxfShape>) -> DxfFile<DxfShape> {
         crate::read_dxf_file(&crate::write_dxf_file(file).unwrap()).unwrap()

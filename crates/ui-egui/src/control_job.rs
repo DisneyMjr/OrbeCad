@@ -4,9 +4,9 @@
 //!
 //! The window thread still owns the design. What leaves it is the computing:
 //! - **Design changes** (`engine.execute` of a modelling command, `engine.batch`) are evaluated
-//!   ahead on a copy of the session ([`solidcraft_engine::Session::ahead`]), as the history
+//!   ahead on a copy of the session ([`orbe_engine::Session::ahead`]), as the history
 //!   marker and undo are ([`crate::deferred`]). What that computes is kept
-//!   ([`solidcraft_engine::doc::KeptResults`]); once it is in, the request runs here for real, as
+//!   ([`orbe_engine::doc::KeptResults`]); once it is in, the request runs here for real, as
 //!   it always did (undo step, recovery autosave, crash journal, agent cursor, reply), and finds
 //!   every feature it computed there, whatever the bounded evaluation cache dropped meanwhile.
 //!   One design change computes at a time; later ones wait their turn, in order.
@@ -29,7 +29,7 @@
 //! still waiting its turn is answered as cancelled without running, and one computing off the
 //! window thread is stopped as Stop stops it. Its worker is told to stop too: the evaluation
 //! skips the features it has not reached, and the kernel starts no further boolean
-//! ([`solidcraft_engine::doc::progress`]); what it computed after that is not kept. One running
+//! ([`orbe_engine::doc::progress`]); what it computed after that is not kept. One running
 //! on the window thread can't be cancelled.
 
 use std::sync::Arc;
@@ -38,13 +38,13 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 
 use serde_json::{Value, json};
 
-use solidcraft_engine::doc::KeptResults;
-use solidcraft_engine::doc::progress::Progress;
+use orbe_engine::doc::KeptResults;
+use orbe_engine::doc::progress::Progress;
 
 use crate::SolveApp;
 use crate::control::ControlRequest;
 
-pub use solidcraft_control::{Cancel, Ticket};
+pub use orbe_control::{Cancel, Ticket};
 
 /// A stop flag for the work computing `ticket`'s request, which its cancel sets.
 pub(crate) fn progress_of(ticket: &Ticket) -> Arc<Progress> {
@@ -78,10 +78,10 @@ pub(crate) fn stopped_reply(label: &str, writes_file: bool) -> Value {
 
 /// The same stop flag reaches both evaluation and each parallel display worker.
 pub(crate) fn warm_plugin_display(
-    prepared: &solidcraft_engine::ComputedCommands,
-    quality: solidcraft_engine::doc::display_quality::DisplayQuality,
+    prepared: &orbe_engine::ComputedCommands,
+    quality: orbe_engine::doc::display_quality::DisplayQuality,
     progress: &Progress,
-) -> solidcraft_engine::Result<()> {
+) -> orbe_engine::Result<()> {
     prepared.warm_display(quality, || !progress.is_cancelled())
 }
 
@@ -163,7 +163,7 @@ const MAX_TRIES: u8 = 3;
 
 /// The command's own id (as registered), if it has one.
 fn spec_id(command: &str) -> Option<&'static str> {
-    solidcraft_engine::find_command(command).map(|c| c.id)
+    orbe_engine::find_command(command).map(|c| c.id)
 }
 
 fn names_a_file(params: &Value) -> bool {
@@ -223,7 +223,7 @@ pub(crate) fn changes_the_design(method: &str) -> bool {
 }
 
 /// Whether `doc` is the design `session` shows, as it is or edited since (an undo step away).
-fn shows_design(session: &solidcraft_engine::Session, doc: &Arc<solidcraft_engine::doc::Document>) -> bool {
+fn shows_design(session: &orbe_engine::Session, doc: &Arc<orbe_engine::doc::Document>) -> bool {
     Arc::ptr_eq(&session.doc, doc) || session.undo.iter().chain(&session.redo).any(|snap| Arc::ptr_eq(&snap.doc, doc))
 }
 
@@ -239,16 +239,16 @@ fn design_replaced(label: &str) -> Value {
 enum Work {
     /// Evaluated ahead: once in, the request runs here. `doc` and `revision` are the design it
     /// was computed for.
-    Ahead { commands: Vec<(String, Value)>, doc: Arc<solidcraft_engine::doc::Document>, revision: u64, tries: u8, kept: Arc<KeptResults> },
+    Ahead { commands: Vec<(String, Value)>, doc: Arc<orbe_engine::doc::Document>, revision: u64, tries: u8, kept: Arc<KeptResults> },
     /// Run on a copy; the reply comes from there.
     Answer { inspection: Option<(u64, usize)> },
     /// External code executes once on its worker. Stale/cancelled results are discarded.
     Plugin {
-        prepared: Receiver<Result<solidcraft_engine::ComputedCommands, String>>,
+        prepared: Receiver<Result<orbe_engine::ComputedCommands, String>>,
         disabled: std::collections::BTreeSet<String>,
-        grants: std::collections::BTreeMap<String, solidcraft_engine::plugin::Grants>,
-        limits: solidcraft_engine::plugin::HostLimits,
-        level: Option<solidcraft_engine::schema::ParamCheck>,
+        grants: std::collections::BTreeMap<String, orbe_engine::plugin::Grants>,
+        limits: orbe_engine::plugin::HostLimits,
+        level: Option<orbe_engine::schema::ParamCheck>,
         /// What the plugin reports as it runs (`control.progress`): its step and how far, in per cent.
         progress: Arc<Progress>,
         /// The plugin's name and the entry's, for the operations panel.
@@ -302,22 +302,22 @@ fn plugin_label((plugin, entry): &(String, String), step: Option<&str>) -> Strin
     let step = step.map(str::trim).filter(|s| !s.is_empty());
     match step {
         _ if entry.is_empty() || entry == plugin => match step {
-            Some(step) => solidcraft_ui_text::format("operations.plugin_job", &[("plugin", plugin), ("entry", step)]),
+            Some(step) => orbe_ui_text::format("operations.plugin_job", &[("plugin", plugin), ("entry", step)]),
             None => plugin.clone(),
         },
-        Some(step) => solidcraft_ui_text::format("operations.plugin_job_step", &[("plugin", plugin), ("entry", entry), ("step", step)]),
-        None => solidcraft_ui_text::format("operations.plugin_job", &[("plugin", plugin), ("entry", entry)]),
+        Some(step) => orbe_ui_text::format("operations.plugin_job_step", &[("plugin", plugin), ("entry", entry), ("step", step)]),
+        None => orbe_ui_text::format("operations.plugin_job", &[("plugin", plugin), ("entry", entry)]),
     }
 }
 
 fn label(app: &SolveApp, command: &str) -> String {
-    crate::agent_label::name_in(solidcraft_ui_text::Locale::for_language(&app.preferences.language), command)
+    crate::agent_label::name_in(orbe_ui_text::Locale::for_language(&app.preferences.language), command)
 }
 
 /// Run `f` on a worker thread (with the request's folder scope, stopping early once `progress`
 /// is cancelled), answering on the returned channel. `None` without threads (the web).
 pub(crate) fn spawn<T: Send + 'static>(
-    scope: Option<solidcraft_engine::io::vfs::PathScope>,
+    scope: Option<orbe_engine::io::vfs::PathScope>,
     progress: Arc<Progress>,
     f: impl FnOnce() -> T + Send + 'static,
 ) -> Option<Receiver<T>> {
@@ -325,7 +325,7 @@ pub(crate) fn spawn<T: Send + 'static>(
     std::thread::Builder::new()
         .name("agent".into())
         .spawn(move || {
-            let r = solidcraft_engine::io::vfs::scoped(scope, || solidcraft_engine::doc::progress::watch(progress, f));
+            let r = orbe_engine::io::vfs::scoped(scope, || orbe_engine::doc::progress::watch(progress, f));
             let _ = tx.send(r);
         })
         .ok()?;
@@ -343,7 +343,7 @@ pub(crate) struct Steps {
     total: usize,
     /// The evaluation's progress inside the step it is on, and its Cancel: Stop stops it at its
     /// next feature rather than leaving it to compute unseen.
-    pub(crate) progress: Arc<solidcraft_engine::doc::progress::Progress>,
+    pub(crate) progress: Arc<orbe_engine::doc::progress::Progress>,
 }
 
 impl Steps {
@@ -446,7 +446,7 @@ pub struct Ahead {
     pub(crate) steps: Arc<Steps>,
     /// What it computes, and for which design: `doc` and `revision`, as in [`Work::Ahead`].
     commands: Vec<(String, Value)>,
-    doc: Arc<solidcraft_engine::doc::Document>,
+    doc: Arc<orbe_engine::doc::Document>,
     revision: u64,
     tries: u8,
 }
@@ -514,16 +514,16 @@ fn batch_runs(p: &Value) -> Vec<Option<(String, Value)>> {
     let Some(steps) = p.get("commands").and_then(Value::as_array) else { return Vec::new() };
     // With `coalesce_parameters`, a run of parameter edits is one edit (#5822).
     let coalesce = p.get("coalesce_parameters").and_then(Value::as_bool).unwrap_or(false);
-    solidcraft_engine::batch_params::plan(steps, coalesce)
+    orbe_engine::batch_params::plan(steps, coalesce)
         .into_iter()
         .map(|run| match run {
-            solidcraft_engine::batch_params::BatchRun::Step(i) => {
+            orbe_engine::batch_params::BatchRun::Step(i) => {
                 let step = steps.get(i)?;
                 let command = step.get("command").or_else(|| step.get("id")).and_then(Value::as_str)?;
                 Some((command.to_string(), step.get("params").cloned().filter(|v| !v.is_null()).unwrap_or(json!({}))))
             }
-            solidcraft_engine::batch_params::BatchRun::Params { changes, .. } => {
-                Some(("parameters.change".to_string(), solidcraft_engine::batch_params::combined_params(&changes)))
+            orbe_engine::batch_params::BatchRun::Params { changes, .. } => {
+                Some(("parameters.change".to_string(), orbe_engine::batch_params::combined_params(&changes)))
             }
         })
         .collect()
@@ -598,7 +598,7 @@ impl SolveApp {
             if steps.len() > 1 {
                 let count = r.params.get("commands").and_then(Value::as_array).map_or(0, Vec::len);
                 let names = if count > steps.len() { steps[..3.min(steps.len())].iter().cloned().chain(["…".into()]).collect() } else { steps };
-                let language = solidcraft_ui_text::Locale::for_language(&self.preferences.language);
+                let language = orbe_ui_text::Locale::for_language(&self.preferences.language);
                 return (r.serial, crate::agent_label::batch_in(language, &names));
             }
             (r.serial, label(self, first.unwrap_or(&r.method)))
@@ -671,14 +671,14 @@ impl SolveApp {
                 return Some(req);
             }
             // Frame discovery must not add inert panel state after the worker's source snapshot.
-            solidcraft_engine::plugin::sync_panels(&mut self.session);
+            orbe_engine::plugin::sync_panels(&mut self.session);
             let mut copy = self.session.scratch();
             copy.plugin_forms_interactive = crate::plugin_menu::take_interactive_run(self, req.serial);
             copy.plugin_state.user.dialog_folders = crate::plugin_menu::take_folder_consent(self, req.serial);
             if let Some(level) = level {
                 copy.param_check = level;
             }
-            let quality = solidcraft_engine::doc::display_quality::current();
+            let quality = orbe_engine::doc::display_quality::current();
             let (tx, prepared) = std::sync::mpsc::channel();
             #[cfg(test)]
             let gate = self.apply_gate.clone();
@@ -853,7 +853,7 @@ impl SolveApp {
         }
         let export = executed(&job.req.params).and_then(|(command, _)| spec_id(command)).is_some_and(|id| ANSWERED_ON_A_COPY.contains(&id));
         if reply["ok"] == true && export {
-            let language = solidcraft_ui_text::Locale::for_language(&self.preferences.language);
+            let language = orbe_ui_text::Locale::for_language(&self.preferences.language);
             self.session.echo(language.format("ui.command_done", &[("command", job.label.as_str())]));
         }
         let _ = job.req.reply.send(reply);
@@ -937,7 +937,7 @@ impl SolveApp {
                             self.session.redo = redo;
                         }
                         replies.map_err(|error| {
-                            if let Some(solidcraft_engine::plugin::HostError::StaleRevision { expected, actual }) = error.host_error() {
+                            if let Some(orbe_engine::plugin::HostError::StaleRevision { expected, actual }) = error.host_error() {
                                 stale_revision = Some((expected.clone(), actual.clone()));
                                 error.to_string()
                             } else if error.host_error().is_some() {
@@ -983,7 +983,7 @@ impl SolveApp {
                     reply
                 }
             };
-            if let Some(reason) = reply.get("error").and_then(Value::as_str).and_then(solidcraft_engine::plugin::structured_tool_error) {
+            if let Some(reason) = reply.get("error").and_then(Value::as_str).and_then(orbe_engine::plugin::structured_tool_error) {
                 reply["plugin_error"] = reason;
             }
             if let Some(level) = level {
@@ -1064,7 +1064,7 @@ impl SolveApp {
     }
 
     /// Move the camera the way the matching button does, for the last view command the plugin called.
-    pub(crate) fn apply_plugin_view(&mut self, reply: &Value, preview_bounds: Option<solidcraft_engine::geom::Aabb3>) {
+    pub(crate) fn apply_plugin_view(&mut self, reply: &Value, preview_bounds: Option<orbe_engine::geom::Aabb3>) {
         let Some(kind) = reply.get("view").and_then(|view| view.get("kind")).and_then(Value::as_str) else { return };
         match kind {
             "fit" | "home" => {
@@ -1077,7 +1077,7 @@ impl SolveApp {
             }
             "camera" => {
                 let Some(value) = reply.pointer("/view/camera").filter(|value| !value.is_null()) else { return };
-                let Ok(camera) = serde_json::from_value::<solidcraft_viewport::Camera>(value.clone()) else { return };
+                let Ok(camera) = serde_json::from_value::<orbe_viewport::Camera>(value.clone()) else { return };
                 self.session.camera = Some(camera);
                 self.follow_view_request(true);
             }

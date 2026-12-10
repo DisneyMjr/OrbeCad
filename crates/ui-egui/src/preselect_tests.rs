@@ -3,10 +3,10 @@
 
 use crate::test_support::app_with_script as app_with;
 use serde_json::json;
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::{Sel, Session};
+use orbecore_record::{Vec2, Vec3};
+use orbe_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::geom::prelude::*;
+use orbe_engine::{Sel, Session};
 
 #[test]
 fn material_selector_starts_with_the_assigned_material() {
@@ -72,7 +72,7 @@ fn material_selector_supports_custom_materials_faces_and_default_without_editing
     let mut app = material_selector_fixture();
     app.run("material.create", json!({"name":"Synthetic material","density_g_cm3":0.8})).unwrap();
     app.run("material.assign", json!({"bodies":["Plate","Block"],"material":"Synthetic material"})).unwrap();
-    app.session = Session::new(solidcraft_engine::doc::Document::from_json(&app.session.doc.to_json()).unwrap());
+    app.session = Session::new(orbe_engine::doc::Document::from_json(&app.session.doc.to_json()).unwrap());
     for selection in [vec![material_body("Plate"), material_body("Block")], vec![Sel::Face { body: "Plate".into(), index: 0, point: Vec3::ZERO }]] {
         app.session.selection = selection;
         let before = app.session.doc.to_json();
@@ -127,7 +127,7 @@ fn confirming_coplanar_body_faces_uses_one_atomic_extrusion() {
     assert!(h.app.dialog.is_none(), "busy={}, dialog={:?}", h.app.applying.is_some(), h.app.dialog);
     assert_eq!(h.app.session.doc.features.len(), 5);
     assert_eq!(h.app.session.undo.len(), undo + 1);
-    let volume = solidcraft_engine::doc::kernel::measure(&h.app.session.model.state().body("Plate").unwrap().body).unwrap().volume;
+    let volume = orbe_engine::doc::kernel::measure(&h.app.session.model.state().body("Plate").unwrap().body).unwrap().volume;
     assert!((volume - 11_968.0).abs() < 1e-5, "{volume}");
 }
 
@@ -156,7 +156,7 @@ fn confirming_faces_in_different_planes_extrudes_each_from_the_picked_body() {
     let undo = h.app.session.undo.len();
     h.step(&json!({"key":"Enter"})).unwrap();
     assert!(h.app.dialog.is_none(), "dialog={:?}", h.app.dialog);
-    let volume = solidcraft_engine::doc::kernel::measure(&h.app.session.model.state().body("Block").unwrap().body).unwrap().volume;
+    let volume = orbe_engine::doc::kernel::measure(&h.app.session.model.state().body("Block").unwrap().body).unwrap().volume;
     // The block, and a prism of 10 mm on each of the three faces: 3000 + 10000 + 1200 + 750.
     assert!((volume - 14_950.0).abs() < 1e-5, "{volume}");
     assert_eq!(h.app.session.undo.len(), undo + 1, "one undo step");
@@ -182,7 +182,7 @@ fn feature_mirror_and_patterns_reopen_as_feature_replays_even_for_body_creators(
         app.session.execute(cmd, &params).unwrap();
         let feature = app.session.doc.features.last().unwrap().clone();
         // Exercise the save/reopen boundary as well as reopening the feature editor.
-        app.session = Session::new(solidcraft_engine::doc::Document::from_json(&app.session.doc.to_json()).unwrap());
+        app.session = Session::new(orbe_engine::doc::Document::from_json(&app.session.doc.to_json()).unwrap());
         let d = crate::dialogs::for_feature(&app, feature.id, None).unwrap();
         assert_eq!(d.inputs[0].accept, crate::selection::FEATURES, "{cmd}");
         assert_eq!(d.inputs[0].items, vec![Sel::Feature { id: app.session.doc.features[0].id }]);
@@ -207,7 +207,7 @@ fn a_body_mirror_reopens_with_its_bodies_and_operation() {
         let body = crate::open_meshing::session_world(&app.session).bodies[0].name.clone();
         app.session.execute("solid.mirror", &json!({"bodies":[body],"plane":"YZ","combine":combine})).unwrap();
         let feature = app.session.doc.features.last().unwrap().clone();
-        app.session = Session::new(solidcraft_engine::doc::Document::from_json(&app.session.doc.to_json()).unwrap());
+        app.session = Session::new(orbe_engine::doc::Document::from_json(&app.session.doc.to_json()).unwrap());
         if from_timeline {
             app.session.selection = vec![Sel::Feature { id: feature.id }];
         }
@@ -252,7 +252,7 @@ fn offset_plane_on_a_face_reopens_with_the_face() {
     assert!(app.session.model.results.iter().all(|r| r.error.is_none()), "{:?}", app.session.model.results);
     let state = app.session.model.state();
     let plane = state.construct.iter().find(|c| c.name == "Side").map(|c| c.geom.clone());
-    assert!(matches!(plane, Some(solidcraft_engine::doc::construct::ConstructGeom::Plane(pl)) if (pl.origin.y + 10.0).abs() < 1e-9), "{plane:?}");
+    assert!(matches!(plane, Some(orbe_engine::doc::construct::ConstructGeom::Plane(pl)) if (pl.origin.y + 10.0).abs() < 1e-9), "{plane:?}");
 }
 
 /// #15151: the preview used the design's YZ plane, but OK offset the active component's YZ.
@@ -273,7 +273,7 @@ fn offset_plane_in_a_rotated_component_keeps_the_picked_world_plane() {
     h.step(&json!({"key":"Enter"})).unwrap();
     h.settle();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog);
-    let planes = solidcraft_engine::view::construction_planes(&h.app.session);
+    let planes = orbe_engine::view::construction_planes(&h.app.session);
     let (_, _, plane) = planes.iter().find(|(_, name, _)| name == "Plane1").unwrap();
     assert!(plane.normal().dist(Vec3::X) < 1e-8, "{plane:?}");
     assert!(plane.origin.dist(Vec3::new(-380., 0., 0.)) < 1e-3, "{plane:?}");
@@ -296,7 +296,7 @@ fn offset_plane_in_a_rotated_component_keeps_the_picked_world_plane() {
     }
     h.settle();
     assert!(h.app.dialog.is_none() && h.app.applying.is_none(), "{:?}", h.app.dialog);
-    let planes = solidcraft_engine::view::construction_planes(&h.app.session);
+    let planes = orbe_engine::view::construction_planes(&h.app.session);
     let (_, _, plane) = planes.iter().find(|(_, name, _)| name == "Plane1").unwrap();
     assert!(plane.normal().dist(Vec3::Z) < 1e-8, "a replacement pick must discard the saved base: {plane:?}");
 }
@@ -314,8 +314,8 @@ fn offset_plane_world_bases_reopen_after_the_component_moves_again() {
         let (command, params) = apply_commands(&app, &d).unwrap().remove(0);
         app.session.execute(&command, &params).unwrap();
         let world_plane =
-            |app: &crate::SolveApp| solidcraft_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == "Plane1").unwrap().2;
-        let picked = solidcore_record::Plane::named(name).unwrap();
+            |app: &crate::SolveApp| orbe_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == "Plane1").unwrap().2;
+        let picked = orbecore_record::Plane::named(name).unwrap();
         let made = world_plane(&app);
         assert!(made.origin.dist(picked.normal() * -12.) < 1e-8, "{name}: {made:?}");
         assert!(made.normal().dist(picked.normal()) < 1e-8, "{name}: {made:?}");
@@ -343,7 +343,7 @@ fn offset_plane_local_origin_edits_keep_the_component_frame() {
         {"command":"construct.plane.offset","params":{"base":"YZ","offset":"10 mm"}}
     ]));
     let feature = app.session.doc.find_feature("Plane1").unwrap().clone();
-    let key = solidcraft_engine::origins::key(&app.session.doc.first_path(feature.component), "YZ");
+    let key = orbe_engine::origins::key(&app.session.doc.first_path(feature.component), "YZ");
     let base = app.session.origin_plane(&key).unwrap();
     let mut d = crate::dialogs::for_feature(&app, feature.id, None).unwrap();
     assert_eq!(d.inputs[0].items, vec![Sel::Plane { name: key.clone() }]);
@@ -357,7 +357,7 @@ fn offset_plane_local_origin_edits_keep_the_component_frame() {
     d.pick(&app.session, Sel::Plane { name: "YZ".into() });
     let (command, params) = apply_commands(&app, &d).unwrap().remove(0);
     app.session.execute(&command, &params).unwrap();
-    let (_, _, plane) = solidcraft_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == "Plane1").unwrap();
+    let (_, _, plane) = orbe_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == "Plane1").unwrap();
     assert!(plane.origin.dist(Vec3::X * 10.) < 1e-8);
     assert!(plane.normal().dist(Vec3::X) < 1e-8);
 
@@ -375,7 +375,7 @@ fn offset_plane_foreign_datum_edits_keep_the_reference() {
         {"command":"component.create","params":{"name":"Source","grounded":false}},
         {"command":"occurrence.move","params":{"occurrence":"Source:1","translate":[20,30,40],"axis":[0,1,0],"angle":"90 deg"}}
     ]));
-    let key = solidcraft_engine::origins::key(&app.session.doc.first_path(app.session.active_component), "YZ");
+    let key = orbe_engine::origins::key(&app.session.doc.first_path(app.session.active_component), "YZ");
     app.session.execute("component.activate", &json!({"component":0})).unwrap();
     app.session.execute("component.create", &json!({"name":"Part","grounded":false})).unwrap();
     app.session.selection = vec![Sel::Plane { name: key.clone() }];
@@ -392,7 +392,7 @@ fn offset_plane_foreign_datum_edits_keep_the_reference() {
     assert_eq!(app.session.doc.feature(feature.id).unwrap().kind, feature.kind);
     app.session.execute("occurrence.move", &json!({"occurrence":"Source:1","translate":[3,4,5]})).unwrap();
     let base = app.session.origin_plane(&key).unwrap();
-    let (_, _, plane) = solidcraft_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == "Plane1").unwrap();
+    let (_, _, plane) = orbe_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == "Plane1").unwrap();
     assert!(plane.origin.dist(base.origin + base.normal() * 10.) < 1e-8);
     assert!(plane.normal().dist(base.normal()) < 1e-8);
 }
@@ -406,7 +406,7 @@ fn offset_plane_local_origin_aliases_reopen_with_their_arrows() {
             {"command":"construct.plane.offset","params":{"base":alias,"offset":"10 mm"}}
         ]));
         let feature = app.session.doc.find_feature("Plane1").unwrap().clone();
-        let key = solidcraft_engine::origins::key(&app.session.doc.first_path(feature.component), item);
+        let key = orbe_engine::origins::key(&app.session.doc.first_path(feature.component), item);
         let d = crate::dialogs::for_feature(&app, feature.id, None).unwrap();
         assert_eq!(d.inputs[0].items, vec![Sel::Plane { name: key.clone() }]);
         let expected = app.session.origin_plane(&key).unwrap();
@@ -432,7 +432,7 @@ fn offset_plane_through_a_fixed_point_reopens_in_world_coordinates() {
     let (command, params) = apply_commands(&app, &d).unwrap().remove(0);
     assert_eq!(params["params"]["through"]["type"], "point");
     app.session.execute(&command, &params).unwrap();
-    let (_, _, plane) = solidcraft_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == "Plane1").unwrap();
+    let (_, _, plane) = orbe_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == "Plane1").unwrap();
     assert!(plane.normal().dist(Vec3::X) < 1e-8);
     assert!(plane.origin.dist(Vec3::X * 17.) < 1e-8);
     d.active = 1;
@@ -449,7 +449,7 @@ fn offset_plane_on_a_moved_face_keeps_its_through_point_when_edited() {
         {"command":"construct.plane.offset","params":{"base":{"face":[30,5,5]},"through":{"point":[25,5,5]}}}
     ]));
     let world_plane =
-        |app: &crate::SolveApp| solidcraft_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == "Plane1").unwrap().2;
+        |app: &crate::SolveApp| orbe_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == "Plane1").unwrap().2;
     let before = world_plane(&app);
     assert!((before.origin.x - 25.).abs() < 1e-8, "{before:?}");
     let id = app.session.doc.find_feature("Plane1").unwrap().id;
@@ -540,7 +540,7 @@ fn circular_body_pattern_direction_controls_preview_and_survive_reopening() {
 
     h.app.run(&command, params).unwrap();
     let feature = h.app.session.doc.features.last().unwrap().clone();
-    h.app.session = Session::new(solidcraft_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap());
+    h.app.session = Session::new(orbe_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap());
     h.app.session.selection = vec![Sel::Feature { id: feature.id }];
     let d = crate::dialogs::for_feature(&h.app, feature.id, None).unwrap();
     assert_eq!(d.inputs[0].accept, crate::selection::BODIES);
@@ -644,7 +644,7 @@ fn feature_mirror_picks_clear_preview_and_replay_the_source_cut() {
     h.step(&json!({"until":{"dialog":null,"features":4}})).unwrap();
     let state = h.app.session.world_state().unwrap();
     assert_eq!(state.bodies.len(), 1, "a mirrored hole cuts the plate instead of copying it");
-    assert_eq!(state.bodies[0].body.classify_point(Vec3::new(70.0, 25.0, 2.5)).unwrap(), solidcraft_engine::kernel::PointClass::Outside);
+    assert_eq!(state.bodies[0].body.classify_point(Vec3::new(70.0, 25.0, 2.5)).unwrap(), orbe_engine::kernel::PointClass::Outside);
     let mirror = h.app.session.doc.features.last().unwrap().id;
     let reopened = crate::dialogs::for_feature(&h.app, mirror, None).unwrap();
     assert_eq!(reopened.inputs[0].accept, crate::selection::FEATURES);
@@ -666,7 +666,7 @@ fn a_face_extrude_keeps_the_picked_body_when_faces_coincide() {
     let after = app.session.model.state();
     assert_eq!(after.bodies.len(), 2);
     assert!(after.body("Other").unwrap().body.same(&before.body("Other").unwrap().body));
-    assert_eq!(after.body("Wall").unwrap().body.classify_point(Vec3::new(49.0, 15.0, 10.0)).unwrap(), solidcraft_engine::kernel::PointClass::Inside);
+    assert_eq!(after.body("Wall").unwrap().body.classify_point(Vec3::new(49.0, 15.0, 10.0)).unwrap(), orbe_engine::kernel::PointClass::Inside);
 }
 
 /// #14456: the Sweep tool takes a planar face of a body as its profile, as Extrude and Revolve
@@ -692,8 +692,8 @@ fn a_sweep_takes_a_body_face_as_its_profile() {
     // from, and the block it stands on grows into it.
     assert_eq!(state.bodies.len(), 1);
     let block = state.body("Block").unwrap();
-    assert_eq!(block.body.classify_point(Vec3::new(0.0, 0.0, 30.0)).unwrap(), solidcraft_engine::kernel::PointClass::Inside);
-    assert_eq!(block.body.classify_point(Vec3::new(0.0, 0.0, 5.0)).unwrap(), solidcraft_engine::kernel::PointClass::Inside);
+    assert_eq!(block.body.classify_point(Vec3::new(0.0, 0.0, 30.0)).unwrap(), orbe_engine::kernel::PointClass::Inside);
+    assert_eq!(block.body.classify_point(Vec3::new(0.0, 0.0, 5.0)).unwrap(), orbe_engine::kernel::PointClass::Inside);
 }
 
 #[test]
@@ -721,10 +721,10 @@ fn path_plane_click_retains_source_and_previews_then_edits_in_place() {
     let history = h.app.session.undo.len();
     let count = h.app.session.doc.features.len();
     let preview = h.app.session.preview_visible_world(&commands).unwrap();
-    let built = crate::preview::compute(&h.app.session, &commands, crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::dark())).unwrap();
+    let built = crate::preview::compute(&h.app.session, &commands, crate::preview::Colors::from_tokens(&orbe_theme::Tokens::dark())).unwrap();
     assert!(!built.scene.xray.is_empty(), "construction preview must contain visible geometry");
     let plane = preview.after.construct.last().unwrap();
-    let solidcraft_engine::doc::construct::ConstructGeom::Plane(pl) = plane.geom else { panic!("plane") };
+    let orbe_engine::doc::construct::ConstructGeom::Plane(pl) = plane.geom else { panic!("plane") };
     assert!(pl.origin.dist(Vec3::new(20.0, 27.5, 25.0)) < 1e-6);
     assert_eq!(h.app.session.doc.features.len(), count);
     assert_eq!(h.app.session.undo.len(), history);
@@ -742,7 +742,7 @@ fn path_plane_click_retains_source_and_previews_then_edits_in_place() {
     h.step(&json!({"key":"Enter"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog);
     assert_eq!(h.app.session.doc.features.len(), count + 1);
-    let p = solidcraft_engine::view::construction_planes(&h.app.session).into_iter().find(|p| p.0 == feature.id).unwrap().2;
+    let p = orbe_engine::view::construction_planes(&h.app.session).into_iter().find(|p| p.0 == feature.id).unwrap().2;
     assert!(p.origin.dist(Vec3::new(15.0, 23.75, 17.5)) < 1e-6, "{p:?}");
     h.app.run("edit.undo", json!({})).unwrap();
     assert_eq!(h.app.session.doc.feature(feature.id).unwrap().kind, feature.kind);
@@ -761,7 +761,7 @@ fn cylinder_emboss_empty_target_face_applies_automatic_wrap_and_deboss() {
             .body("Sleeve")
             .unwrap()
             .body
-            .mesh(&solidcraft_engine::kernel::MeshTolerance::chord(1e-4))
+            .mesh(&orbe_engine::kernel::MeshTolerance::chord(1e-4))
             .unwrap()
             .measure()
             .volume;
@@ -786,7 +786,7 @@ fn cylinder_emboss_empty_target_face_applies_automatic_wrap_and_deboss() {
         let preview = h.app.session.preview_world(&commands).unwrap();
         let expected = if deboss { -19.0 } else { 21.0 };
         let preview_delta =
-            preview.after.body("Sleeve").unwrap().body.mesh(&solidcraft_engine::kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume
+            preview.after.body("Sleeve").unwrap().body.mesh(&orbe_engine::kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume
                 - initial;
         assert!(
             (preview_delta - expected).abs() < 0.05,
@@ -795,7 +795,7 @@ fn cylinder_emboss_empty_target_face_applies_automatic_wrap_and_deboss() {
         h.step(&json!({"key":"Enter"})).unwrap();
         assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog);
         let feature = h.app.session.doc.features.last().unwrap().clone();
-        let solidcraft_engine::doc::FeatureKind::Emboss { face: Some(face), deboss: actual, .. } = &feature.kind else {
+        let orbe_engine::doc::FeatureKind::Emboss { face: Some(face), deboss: actual, .. } = &feature.kind else {
             panic!("automatic Apply must save its cylinder anchor: {:?}", feature.kind)
         };
         assert_eq!(*actual, deboss);
@@ -808,7 +808,7 @@ fn cylinder_emboss_empty_target_face_applies_automatic_wrap_and_deboss() {
                 .body("Sleeve")
                 .unwrap()
                 .body
-                .mesh(&solidcraft_engine::kernel::MeshTolerance::chord(1e-4))
+                .mesh(&orbe_engine::kernel::MeshTolerance::chord(1e-4))
                 .unwrap()
                 .measure()
                 .volume
@@ -885,7 +885,7 @@ fn cylinder_emboss_edit_retains_second_source_and_author_paths_and_all_profiles(
         .as_u64()
         .unwrap();
     let before = h.app.session.doc.feature(feature).unwrap().clone();
-    let solidcraft_engine::doc::FeatureKind::Emboss { face: Some(face), .. } = &before.kind else { panic!("selected face") };
+    let orbe_engine::doc::FeatureKind::Emboss { face: Some(face), .. } = &before.kind else { panic!("selected face") };
     assert_eq!(face.path, vec![source_second]);
     assert_eq!(face.author_path, vec![author_second]);
     h.app.run("component.activate", json!({"component":"root"})).unwrap();
@@ -913,7 +913,7 @@ fn cylinder_emboss_edit_retains_second_source_and_author_paths_and_all_profiles(
     let preview = h.app.session.preview_world(&commands).unwrap();
     let volume = preview.after.body(&target).unwrap().mesh().measure().volume;
     assert!(volume > preview.before.body(&target).unwrap().mesh().measure().volume + 10.0);
-    let colors = crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get());
+    let colors = crate::preview::Colors::from_tokens(&orbe_theme::Tokens::get());
     let built = crate::preview::compute(&h.app.session, &commands, colors).unwrap();
     assert!(built.replaced.contains(&target) && !built.scene.tris.is_empty(), "{:?}", built.replaced);
     let source_first = h.app.session.doc.occurrence_of(source).unwrap().id;
@@ -1338,11 +1338,11 @@ fn fillet_face_then_press_pull_edits_its_fillet() {
     // On the front round: its axis runs along X at y 3, z 17.
     let p = Vec3::new(20.0, 3.0 - 3.0 * std::f64::consts::FRAC_1_SQRT_2, 17.0 + 3.0 * std::f64::consts::FRAC_1_SQRT_2);
     let round = |app: &SolveApp| {
-        let names = solidcraft_engine::doc::naming::face_names_at(&app.session.model.state(), &[p]);
+        let names = orbe_engine::doc::naming::face_names_at(&app.session.model.state(), &[p]);
         assert!(names[0].contains("blend"), "{names:?}");
         let st = app.session.model.state();
         let b = st.body("Body1").unwrap();
-        let index = solidcraft_engine::doc::naming::face_names(b).iter().position(|n| *n == names[0]).unwrap();
+        let index = orbe_engine::doc::naming::face_names(b).iter().position(|n| *n == names[0]).unwrap();
         Sel::Face { body: "Body1".into(), index, point: p }
     };
     let mut app = app_with(script.clone());
@@ -1374,11 +1374,11 @@ fn chamfer_face_then_press_pull_edits_its_chamfer() {
     // The middle of the chamfer's face, from (37, 0) to (40, 3).
     let p = Vec3::new(38.5, 1.5, 10.0);
     let bevel = |app: &SolveApp| {
-        let names = solidcraft_engine::doc::naming::face_names_at(&app.session.model.state(), &[p]);
+        let names = orbe_engine::doc::naming::face_names_at(&app.session.model.state(), &[p]);
         assert!(names[0].contains("blend"), "{names:?}");
         let st = app.session.model.state();
         let b = st.body("Body1").unwrap();
-        let index = solidcraft_engine::doc::naming::face_names(b).iter().position(|n| *n == names[0]).unwrap();
+        let index = orbe_engine::doc::naming::face_names(b).iter().position(|n| *n == names[0]).unwrap();
         Sel::Face { body: "Body1".into(), index, point: p }
     };
     let mut app = app_with(script.clone());
@@ -1410,7 +1410,7 @@ fn press_pull_on_a_blend_face_puts_the_arrow_on_the_clicked_edge() {
     ]);
     // The script, the body, a point on the clicked blend face, its edge, the feature's first edge.
     let cases = [
-        (solidcraft_engine::sample::script(), "Plate", Vec3::new(74.0 + r, 44.0 + r, 4.0), Vec3::new(80.0, 50.0, 4.0), Vec3::new(0.0, 0.0, 4.0)),
+        (orbe_engine::sample::script(), "Plate", Vec3::new(74.0 + r, 44.0 + r, 4.0), Vec3::new(80.0, 50.0, 4.0), Vec3::new(0.0, 0.0, 4.0)),
         (chamfered, "Body1", Vec3::new(20.0, 29.0, 19.0), Vec3::new(20.0, 30.0, 20.0), Vec3::new(20.0, 0.0, 20.0)),
     ];
     for (script, body, p, clicked, first) in cases {
@@ -1418,10 +1418,10 @@ fn press_pull_on_a_blend_face_puts_the_arrow_on_the_clicked_edge() {
             h.app.session.run_script(&script).unwrap();
             h.frames(2);
             h.step(&json!({"call": "ui.view", "params": {"view": "fit"}})).unwrap();
-            let names = solidcraft_engine::doc::naming::face_names_at(&h.app.session.model.state(), &[p]);
+            let names = orbe_engine::doc::naming::face_names_at(&h.app.session.model.state(), &[p]);
             assert!(names[0].contains("blend"), "{names:?}");
             let st = h.app.session.model.state();
-            let index = solidcraft_engine::doc::naming::face_names(st.body(body).unwrap()).iter().position(|n| *n == names[0]).unwrap();
+            let index = orbe_engine::doc::naming::face_names(st.body(body).unwrap()).iter().position(|n| *n == names[0]).unwrap();
             Sel::Face { body: body.into(), index, point: p }
         };
         // The arrow is nearer `want` than `other` on screen.
@@ -1505,7 +1505,7 @@ fn hole_at_sketch_points() {
         {"command": "sketch.point", "params": {"point": [30, 20], "id": "h2"}},
         {"command": "sketch.finish", "params": {}},
     ]));
-    let sk = app.session.doc.features.iter().find(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. })).unwrap().id;
+    let sk = app.session.doc.features.iter().find(|f| matches!(f.kind, orbe_engine::doc::FeatureKind::Sketch { .. })).unwrap().id;
     app.start("solid.hole");
     let mut d = app.dialog.clone().unwrap();
     if let Kind::Hole { opts, .. } = &mut d.kind {
@@ -1767,7 +1767,7 @@ fn fillet_radius_fit_reduces_and_shows_the_applied_radius() {
     let (id, p) = apply_commands(&app, &d).unwrap().remove(0);
     assert_eq!(p["fit"], json!("reduce"));
     let job =
-        crate::preview::compute(&app.session, &[(id.clone(), p.clone())], crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::dark()))
+        crate::preview::compute(&app.session, &[(id.clone(), p.clone())], crate::preview::Colors::from_tokens(&orbe_theme::Tokens::dark()))
             .unwrap();
     assert_eq!(job.applied, Some((3.0, 3.0)));
     // Applied and edited again, the fillet keeps its fit.
@@ -1777,7 +1777,7 @@ fn fillet_radius_fit_reduces_and_shows_the_applied_radius() {
     assert_eq!(e.extra.get("fit"), Some(&json!("reduce")));
     // Its edit preview shows the radius it uses too.
     let cmds = apply_commands(&app, &e).unwrap();
-    let job = crate::preview::compute(&app.session, &cmds, crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::dark())).unwrap();
+    let job = crate::preview::compute(&app.session, &cmds, crate::preview::Colors::from_tokens(&orbe_theme::Tokens::dark())).unwrap();
     assert_eq!(job.applied, Some((3.0, 3.0)));
 }
 
@@ -1888,11 +1888,11 @@ fn variable_fillet_mid_radii_round_trip() {
 pub(crate) fn thread_face(app: &SolveApp, body: &str) -> Sel {
     let state = app.session.world_state().unwrap();
     let body_state = state.body(body).unwrap();
-    let index = solidcraft_engine::doc::naming::face_spots(body_state)
+    let index = orbe_engine::doc::naming::face_spots(body_state)
         .into_iter()
         .enumerate()
         .find_map(|(index, spot)| {
-            spot.filter(|spot| matches!(spot.surface, Some(solidcraft_engine::kernel::FaceSurface::Cylinder { .. }))).map(|_| index)
+            spot.filter(|spot| matches!(spot.surface, Some(orbe_engine::kernel::FaceSurface::Cylinder { .. }))).map(|_| index)
         })
         .unwrap();
     let mesh = body_state.mesh();
@@ -2025,7 +2025,7 @@ fn thread_size_suggestion_reopens_without_changing_saved_thread_parameters() {
         let id = h.app.run("solid.thread", params).unwrap()["feature"].as_u64().unwrap();
         let mut before = h.app.session.doc.feature(id).unwrap().kind.clone();
         // Editing a legacy point-only selection records its body, preserving every thread option.
-        if let solidcraft_engine::doc::FeatureKind::Thread { target_bodies, single_face_selection, .. } = &mut before {
+        if let orbe_engine::doc::FeatureKind::Thread { target_bodies, single_face_selection, .. } = &mut before {
             *target_bodies = vec!["Body1".into()];
             *single_face_selection = true;
         }
@@ -2107,7 +2107,7 @@ fn modeled_thread_survives_timeline_double_click_and_ok() {
         assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog);
         assert!(h.app.applying.is_none() && !h.app.preview.active && h.app.preview.replaced.is_empty());
         assert_eq!(h.app.session.doc.marker, None);
-        assert!(matches!(h.app.session.doc.feature(id).unwrap().kind, solidcraft_engine::doc::FeatureKind::Thread { modeled: true, .. }));
+        assert!(matches!(h.app.session.doc.feature(id).unwrap().kind, orbe_engine::doc::FeatureKind::Thread { modeled: true, .. }));
         let result = h.app.session.model.result(id).unwrap();
         assert!(!result.skipped && result.error.is_none(), "{result:?}");
         let edited_volume = h.app.session.world_state().unwrap().body("Body1").unwrap().mesh().measure().volume;
@@ -2154,7 +2154,7 @@ fn a_thread_edit_switched_to_cosmetic_applies_after_a_body_is_hidden() {
     h.frames(4);
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
     assert_eq!(h.app.session.doc.marker, None);
-    assert!(matches!(h.app.session.doc.feature(id).unwrap().kind, solidcraft_engine::doc::FeatureKind::Thread { modeled: false, .. }));
+    assert!(matches!(h.app.session.doc.feature(id).unwrap().kind, orbe_engine::doc::FeatureKind::Thread { modeled: false, .. }));
 }
 
 #[test]
@@ -2217,7 +2217,7 @@ fn thread_choices_apply_a_fine_pitch_and_partial_modelled_thread() {
     assert!(before - after > 1.0, "the selected fine pitch must cut the shaft");
     let id = result["feature"].as_u64().unwrap();
     let kind = &h.app.session.doc.feature(id).unwrap().kind;
-    assert!(matches!(kind, solidcraft_engine::doc::FeatureKind::Thread { designation: Some(d), length: Some(l), modeled: true, .. }
+    assert!(matches!(kind, orbe_engine::doc::FeatureKind::Thread { designation: Some(d), length: Some(l), modeled: true, .. }
         if d == "M8x1" && l == "4 mm"));
 }
 
@@ -2266,7 +2266,7 @@ fn thread_choices_preserve_custom_saved_pairs_and_offer_large_fine_pitches() {
             let (command, params) = apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap().remove(0);
             assert_eq!(params["params"]["designation"], "M56x2");
             h.app.session.execute(&command, &params).unwrap();
-            let mut reopened = solidcraft_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap();
+            let mut reopened = orbe_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap();
             // This test submits the edit command directly; finish the editor's rollback
             // before checking the complete saved design.
             reopened.marker = None;
@@ -2297,7 +2297,7 @@ fn thread_choices_can_start_without_a_face_and_recover_from_invalid_text() {
     // The coarse pitch is written as ISO 261 writes it: without the pitch.
     assert!(matches!(&h.app.dialog.as_ref().unwrap().kind, Kind::Thread { designation, .. } if designation == "M8"));
     if let Kind::Thread { designation, .. } = &h.app.dialog.as_ref().unwrap().kind {
-        assert_eq!(solidcraft_engine::doc::parse_metric_thread(designation), Some((8.0, 1.25)));
+        assert_eq!(orbe_engine::doc::parse_metric_thread(designation), Some((8.0, 1.25)));
     }
     assert!(apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).is_err(), "a face is still required");
 }
@@ -2472,7 +2472,7 @@ fn align_takes_sketch_frames_and_joint_origins() {
     assert!(p.get("from_face").is_none() && p["angle"] == json!("45"), "{p}");
     // A sketch point is a frame too, and the command runs.
     d.inputs[2].items.clear();
-    let at = solidcore_record::Vec2::new(70.0, 5.0);
+    let at = orbecore_record::Vec2::new(70.0, 5.0);
     let point = d.candidate(&app.session, &crate::viewport::Hit::SketchPoint { sketch, id: "p".into(), at }).unwrap();
     d.pick(&app.session, point);
     assert_eq!(apply_commands(&app, &d).unwrap().remove(0).1["to_frame"], json!({"sketch": sketch, "point": "p"}));
@@ -2625,7 +2625,7 @@ fn surface_dialogs_make_their_commands() {
 
 #[test]
 fn fair_surface_dialog_defaults_picks_and_edit_values() {
-    use solidcraft_engine::doc::{BodyName, FeatureKind, IDENTITY};
+    use orbe_engine::doc::{BodyName, FeatureKind, IDENTITY};
     let mut app = app_with(json!([]));
     let mut d = start(&mut app, vec![Sel::Body { name: "Sheet".into() }], "surface.fair");
     assert_eq!(d.inputs.len(), 1);
@@ -2659,8 +2659,8 @@ fn fair_surface_dialog_defaults_picks_and_edit_values() {
 
 #[test]
 fn match_surface_dialog_defaults_picks_and_edit_values() {
-    use solidcraft_engine::doc::kernel::Continuity;
-    use solidcraft_engine::doc::{BodyName, FeatureKind, IDENTITY, Position};
+    use orbe_engine::doc::kernel::Continuity;
+    use orbe_engine::doc::{BodyName, FeatureKind, IDENTITY, Position};
     let mut app = app_with(json!([{"command":"solid.box", "params":{"length":10,"width":10,"height":10,"body_name":"Target"}}]));
     let mut d = start(&mut app, vec![Sel::Body { name: "Sheet".into() }], "surface.match");
     assert_eq!(d.inputs.len(), 3);
@@ -2727,8 +2727,8 @@ fn fair_surface_tolerance_is_a_length_in_the_design_unit() {
 /// body has geometry at the same point (here the seam the two boxes share).
 #[test]
 fn fair_and_match_picks_reopen_on_their_saved_bodies() {
-    use solidcraft_engine::doc::kernel::Continuity;
-    use solidcraft_engine::doc::{BodyName, FacePick, FeatureKind, IDENTITY, Position};
+    use orbe_engine::doc::kernel::Continuity;
+    use orbe_engine::doc::{BodyName, FacePick, FeatureKind, IDENTITY, Position};
     let app = app_with(json!([
         {"command":"solid.box", "params":{"corner":[0,0,0],"length":10,"width":10,"height":10,"body_name":"Src"}},
         {"command":"solid.box", "params":{"corner":[10,0,0],"length":10,"width":10,"height":10,"body_name":"Target","operation":"new"}}
@@ -3050,10 +3050,10 @@ fn trim_dialog_shows_why_ok_is_disabled() {
     #[cfg(not(target_arch = "wasm32"))]
     {
         // Review captures use the existing real viewport renderer; normal regression runs need no GPU.
-        if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() {
+        if std::env::var_os("ORBE_REQUIRE_GPU").is_none() {
             return;
         }
-        let Some(dir) = std::env::var_os("SOLIDCRAFT_SCENARIO_SHOTS").map(std::path::PathBuf::from) else { return };
+        let Some(dir) = std::env::var_os("ORBE_SCENARIO_SHOTS").map(std::path::PathBuf::from) else { return };
         let dir = dir.join("viewport");
         std::fs::create_dir_all(&dir).unwrap();
         for (width, height) in [(1280, 720), (640, 480)] {
@@ -3077,7 +3077,7 @@ fn trim_dialog_shows_why_ok_is_disabled() {
             h.app.start("surface.trim");
             h.ctx = egui::Context::default();
             crate::fonts::setup_bundled_fonts(&h.ctx);
-            solidcraft_theme::apply(&h.ctx);
+            orbe_theme::apply(&h.ctx);
             let mut gpu = crate::gpu::EguiFixture::new(&mut h.app, [width, height]).expect("review captures require the actual viewport renderer");
             let paint = |gpu: &mut crate::gpu::EguiFixture, h: &mut crate::scenario::Harness| {
                 gpu.frame(&h.ctx, vec![], |ui| {
@@ -3187,14 +3187,14 @@ fn extend_dialog_goes_up_to_a_picked_face_or_plane() {
     h.app.run("solid.box", json!({"corner":[30,-5,-5],"length":5,"width":20,"height":10,"body_name":"Block"})).unwrap();
     h.frames(4);
     let x_span = |h: &crate::scenario::Harness| {
-        let b = solidcraft_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox;
+        let b = orbe_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox;
         (b.min.x, b.max.x)
     };
     let to_object = |h: &crate::scenario::Harness| {
         matches!(&h.app.dialog, Some(Dialog { kind: Kind::Surface(crate::dialogs_surface::Surf::Extend { to_object: true, .. }), .. }))
     };
     let up_to = |h: &crate::scenario::Harness| match h.app.session.doc.features.last().map(|f| &f.kind) {
-        Some(solidcraft_engine::doc::FeatureKind::SurfaceExtend { up_to, .. }) => up_to.clone(),
+        Some(orbe_engine::doc::FeatureKind::SurfaceExtend { up_to, .. }) => up_to.clone(),
         _ => panic!("the last feature is an extend"),
     };
     let open = |h: &mut crate::scenario::Harness, edge: Vec3| {
@@ -3223,7 +3223,7 @@ fn extend_dialog_goes_up_to_a_picked_face_or_plane() {
     }
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
-    assert!(matches!(up_to(&h), Some(solidcraft_engine::doc::ExtendTo::Face(t)) if t.body.as_ref() == "Block"));
+    assert!(matches!(up_to(&h), Some(orbe_engine::doc::ExtendTo::Face(t)) if t.body.as_ref() == "Block"));
     let (lo, hi) = x_span(&h);
     assert!((lo - 5.0).abs() < 1e-6 && (hi - 30.0).abs() < 1e-6, "the sheet runs from 5 to 30: {lo} to {hi}");
 
@@ -3271,7 +3271,7 @@ fn extend_dialog_goes_up_to_a_picked_face_or_plane() {
     }
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
-    assert!(matches!(up_to(&h), Some(solidcraft_engine::doc::ExtendTo::Plane(_))));
+    assert!(matches!(up_to(&h), Some(orbe_engine::doc::ExtendTo::Plane(_))));
     let (lo, hi) = x_span(&h);
     assert!(lo.abs() < 1e-6 && (hi - 24.0).abs() < 1e-6, "the sheet runs from 0 to 24: {lo} to {hi}");
 
@@ -3289,7 +3289,7 @@ fn extend_dialog_goes_up_to_a_picked_face_or_plane() {
     }
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
-    assert!(matches!(up_to(&h), Some(solidcraft_engine::doc::ExtendTo::Body(b)) if b.as_ref() == "Block"));
+    assert!(matches!(up_to(&h), Some(orbe_engine::doc::ExtendTo::Body(b)) if b.as_ref() == "Block"));
     let (lo, hi) = x_span(&h);
     assert!((lo - 5.0).abs() < 1e-6 && (hi - 30.0).abs() < 1e-6, "the sheet runs from 5 to 30: {lo} to {hi}");
     let name = h.app.session.doc.features.last().unwrap().name.clone();
@@ -3489,13 +3489,13 @@ fn split_body_by_a_planar_face_follows_edits_and_reopens_on_the_saved_body() {
                 app.session.execute("occurrence.move", &json!({"occurrence":"Part:1","translate":[0,0,-20]})).unwrap();
             }
             let frame = app.session.active_component_frame();
-            let point = solidcraft_engine::doc::apply_point(&frame, Vec3::new(-2.0, -2.0, 6.0));
+            let point = orbe_engine::doc::apply_point(&frame, Vec3::new(-2.0, -2.0, 6.0));
             let d = start(&mut app, vec![Sel::Body { name: "Target".into() }, Sel::Face { body: "Tool".into(), index, point }], "solid.split_body");
             let (command, params) = apply_commands(&app, &d).unwrap().remove(0);
             let split = app.session.execute(&command, &params).unwrap()["feature"].as_u64().unwrap();
             let volumes = |app: &SolveApp| {
                 let state = app.session.model.state();
-                ["Target", "Target (1)"].map(|name| solidcraft_engine::kernel::measure(&state.body(name).unwrap().body).unwrap().volume)
+                ["Target", "Target (1)"].map(|name| orbe_engine::kernel::measure(&state.body(name).unwrap().body).unwrap().volume)
             };
             let assert_volumes = |app: &SolveApp, expected: [f64; 2]| {
                 assert!(
@@ -3511,11 +3511,11 @@ fn split_body_by_a_planar_face_follows_edits_and_reopens_on_the_saved_body() {
             app.session.execute("parameters.change", &json!({"name":"tool_height","expression":"10 mm"})).unwrap();
             assert_volumes(&app, [4000.0, 4000.0]);
 
-            app.session = Session::new(solidcraft_engine::doc::Document::from_json(&app.session.doc.to_json()).unwrap());
-            app.session.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+            app.session = Session::new(orbe_engine::doc::Document::from_json(&app.session.doc.to_json()).unwrap());
+            app.session.param_check = orbe_engine::schema::ParamCheck::Strict;
             app.edit_feature(split);
             let d = app.dialog.as_ref().unwrap();
-            let expected = solidcraft_engine::doc::apply_point(&frame, Vec3::new(-2.0, -2.0, 10.0));
+            let expected = orbe_engine::doc::apply_point(&frame, Vec3::new(-2.0, -2.0, 10.0));
             assert!(
                 matches!(d.inputs[1].items.as_slice(), [Sel::Face { body, point, .. }] if body == "Tool" && point.dist(expected) < 1e-6),
                 "restore the moved tool, not the earlier coincident face: {:?}",
@@ -3565,7 +3565,7 @@ fn split_body_by_a_planar_tool_in_another_component_follows_its_placement() {
     let check = |app: &SolveApp, expected: [f64; 2]| {
         assert!(app.session.model.results.iter().all(|r| r.error.is_none()), "{:?}", app.session.model.results);
         let state = app.session.model.state();
-        let volumes = ["Target", "Target (1)"].map(|name| solidcraft_engine::kernel::measure(&state.body(name).unwrap().body).unwrap().volume);
+        let volumes = ["Target", "Target (1)"].map(|name| orbe_engine::kernel::measure(&state.body(name).unwrap().body).unwrap().volume);
         assert!(volumes.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-6), "{volumes:?}");
     };
     check(&app, [4000.0, 4000.0]);
@@ -3586,11 +3586,11 @@ fn split_body_edit_keeps_the_side_names_of_saved_planes_and_surface_tools() {
             json!({"body":"Target","plane":{"origin":[-2,-2,6],"normal":[0,0,1]}})
         };
         let split = app.session.execute("solid.split_body", &params).unwrap()["feature"].as_u64().unwrap();
-        app.session = Session::new(solidcraft_engine::doc::Document::from_json(&app.session.doc.to_json()).unwrap());
-        app.session.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+        app.session = Session::new(orbe_engine::doc::Document::from_json(&app.session.doc.to_json()).unwrap());
+        app.session.param_check = orbe_engine::schema::ParamCheck::Strict;
         let volumes = |app: &SolveApp| {
             let state = app.session.model.state();
-            ["Target", "Target (1)"].map(|name| solidcraft_engine::kernel::measure(&state.body(name).unwrap().body).unwrap().volume)
+            ["Target", "Target (1)"].map(|name| orbe_engine::kernel::measure(&state.body(name).unwrap().body).unwrap().volume)
         };
         let before = volumes(&app);
         app.edit_feature(split);
@@ -3644,7 +3644,7 @@ fn split_body_panel_sends_picked_faces_or_the_whole_surface_body() {
     app.session.execute("surface.extrude", &json!({"sketch": "Bend", "curves": curves, "distance": 20, "body_name": "Sheet"})).unwrap();
     let pick = |app: &SolveApp, p: Vec3| {
         let st = app.session.model.state();
-        let index = solidcraft_engine::doc::appearance::face_index_at(st.body("Sheet").unwrap(), p).unwrap();
+        let index = orbe_engine::doc::appearance::face_index_at(st.body("Sheet").unwrap(), p).unwrap();
         Sel::Face { body: "Sheet".into(), index, point: p }
     };
     let first = pick(&app, Vec3::new(1.0, 5.0, 10.0));
@@ -3652,7 +3652,7 @@ fn split_body_panel_sends_picked_faces_or_the_whole_surface_body() {
     let Sel::Face { index: second_index, .. } = second.clone() else { panic!("a face") };
     let volumes = |app: &SolveApp| {
         let state = app.session.model.state();
-        let mut v = ["Cube", "Cube (1)"].map(|name| solidcraft_engine::kernel::measure(&state.body(name).unwrap().body).unwrap().volume);
+        let mut v = ["Cube", "Cube (1)"].map(|name| orbe_engine::kernel::measure(&state.body(name).unwrap().body).unwrap().volume);
         v.sort_by(f64::total_cmp);
         v
     };
@@ -3704,13 +3704,13 @@ fn split_body_panel_sends_several_whole_surface_bodies() {
     let point = Vec3::new(3.0, 2.0, 10.0);
     let tool = {
         let st = app.session.model.state();
-        let index = solidcraft_engine::doc::appearance::face_index_at(st.body("AtX3").unwrap(), point).unwrap();
+        let index = orbe_engine::doc::appearance::face_index_at(st.body("AtX3").unwrap(), point).unwrap();
         Sel::Face { body: "AtX3".into(), index, point }
     };
     let volumes = |app: &SolveApp| {
         let state = app.session.model.state();
         let mut v: Vec<f64> =
-            state.bodies.iter().filter(|b| b.name.starts_with("Cube")).map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume).collect();
+            state.bodies.iter().filter(|b| b.name.starts_with("Cube")).map(|b| orbe_engine::kernel::measure(&b.body).unwrap().volume).collect();
         v.sort_by(f64::total_cmp);
         v
     };
@@ -3860,7 +3860,7 @@ fn patch_dialog_takes_continuity_and_points_and_brings_them_back() {
     d.inputs[0].items = rim;
     d.inputs[1].items = vec![Sel::Vertex { body: "Tube".into(), point: Vec3::new(0.0, 0.0, 36.0) }];
     if let Kind::Surface(crate::dialogs_surface::Surf::Patch { continuity }) = &mut d.kind {
-        *continuity = solidcraft_engine::kernel::Continuity::G1;
+        *continuity = orbe_engine::kernel::Continuity::G1;
     }
     let (id, p) = apply_commands(&app, &d).unwrap().remove(0);
     assert_eq!((id.as_str(), &p["continuity"], &p["points"]), ("surface.patch", &json!("g1"), &json!([[0.0, 0.0, 36.0]])), "{p}");
@@ -3875,7 +3875,7 @@ fn patch_dialog_takes_continuity_and_points_and_brings_them_back() {
     // Edit Feature: G1 again, and the point (on no face) kept as it was.
     let fid = app.session.doc.features.last().unwrap().id;
     let back = crate::dialogs::for_feature(&app, fid, None).unwrap();
-    assert!(matches!(back.kind, Kind::Surface(crate::dialogs_surface::Surf::Patch { continuity: solidcraft_engine::kernel::Continuity::G1 })));
+    assert!(matches!(back.kind, Kind::Surface(crate::dialogs_surface::Surf::Patch { continuity: orbe_engine::kernel::Continuity::G1 })));
     let (_, p) = apply_commands(&app, &back).unwrap().remove(0);
     assert_eq!((&p["params"]["continuity"], &p["params"]["points"]), (&json!("g1"), &json!([[0.0, 0.0, 36.0]])), "{p}");
 }
@@ -3894,7 +3894,7 @@ fn patch_dialog_rows_are_translated() {
         assert!(h.widget(through).is_some(), "{lang}: the points input must show {through:?}");
         // The continuity in the language too, in words (the code is in the hover text).
         if let Some(crate::dialogs::Dialog { kind: Kind::Surface(crate::dialogs_surface::Surf::Patch { continuity }), .. }) = h.app.dialog.as_mut() {
-            *continuity = solidcraft_engine::kernel::Continuity::G1;
+            *continuity = orbe_engine::kernel::Continuity::G1;
         }
         h.frames(2);
         assert!(h.widget(tangent).is_some(), "{lang}: the Tangent choice must show {tangent:?}");
@@ -3919,7 +3919,7 @@ fn midplane_asks_for_two_planes_then_builds_the_one_between_them() {
     h.step(&json!({"key":"Enter"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
     let (_, _, pl) =
-        solidcraft_engine::view::construction_planes(&h.app.session).into_iter().find(|(_, name, _)| name != "Shelf").expect("the midplane");
+        orbe_engine::view::construction_planes(&h.app.session).into_iter().find(|(_, name, _)| name != "Shelf").expect("the midplane");
     assert!(pl.normal().cross(Vec3::Z).len() < 1e-6, "{pl:?}");
     assert!((pl.origin.z - 10.0).abs() < 1e-6, "{pl:?}");
 }
@@ -3943,7 +3943,7 @@ fn offset_plane_through_a_picked_vertex() {
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
     h.frames(3);
     axis_point_evidence(&mut h, "axis-point-result");
-    let (id, _, pl) = solidcraft_engine::view::construction_planes(&h.app.session).into_iter().next().expect("the plane");
+    let (id, _, pl) = orbe_engine::view::construction_planes(&h.app.session).into_iter().next().expect("the plane");
     assert!(pl.normal().cross(Vec3::Z).len() < 1e-6 && (pl.origin.z - 20.0).abs() < 1e-6, "{pl:?}");
     let reopened = crate::dialogs::for_feature(&h.app, id, None).unwrap();
     assert_eq!(reopened.inputs[0].items, vec![Sel::Plane { name: "XY".into() }]);
@@ -3995,7 +3995,7 @@ fn plane_at_angle_direction_only_shows_a_pivot_and_applies() {
     let (cmd, params) = commands.into_iter().next().unwrap();
     h.app.dialog = None;
     let id = h.app.run(&cmd, params).unwrap()["feature"].as_u64().unwrap();
-    let pl = solidcraft_engine::view::construction_planes(&h.app.session)
+    let pl = orbe_engine::view::construction_planes(&h.app.session)
         .into_iter()
         .find(|(fid, _, _)| *fid == id)
         .map(|(_, _, pl)| pl)
@@ -4055,7 +4055,7 @@ fn check_offset_plane_wire_point(index: usize, point: Vec3) {
     assert_eq!(commands[0].1["through"], json!({"sketch":sketch,"point":format!("{wire}:{index}")}));
     axis_point_evidence(&mut h, &format!("3d-node-offset-plane-{index}"));
     h.step(&json!({"key":"Enter"})).unwrap();
-    let (feature, _, plane) = solidcraft_engine::view::construction_planes(&h.app.session).into_iter().next().unwrap();
+    let (feature, _, plane) = orbe_engine::view::construction_planes(&h.app.session).into_iter().next().unwrap();
     assert!((plane.origin.z - point.z).abs() < 1e-9);
     let reopened = crate::dialogs::for_feature(&h.app, feature, None).unwrap();
     assert_eq!(reopened.inputs[1].items, vec![Sel::SketchPoint { id: format!("{sketch}:{wire}:{index}") }]);
@@ -4194,7 +4194,7 @@ fn plane_tool_opens_as_the_method_its_picks_call_for() {
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
     h.frames(2);
     let (_, _, pl) =
-        solidcraft_engine::view::construction_planes(&h.app.session).into_iter().find(|(_, name, _)| name != "Shelf").expect("the midplane");
+        orbe_engine::view::construction_planes(&h.app.session).into_iter().find(|(_, name, _)| name != "Shelf").expect("the midplane");
     assert!(pl.normal().cross(Vec3::Z).len() < 1e-6 && (pl.origin.z - 10.0).abs() < 1e-6, "{pl:?}");
 }
 
@@ -4257,7 +4257,7 @@ fn plane_at_angle_drags_the_preview_handle() {
     let (cmd, params) = commands.into_iter().next().unwrap();
     h.app.dialog = None;
     let id = h.app.run(&cmd, params).unwrap()["feature"].as_u64().unwrap();
-    let plane = solidcraft_engine::view::construction_planes(&h.app.session)
+    let plane = orbe_engine::view::construction_planes(&h.app.session)
         .into_iter()
         .find(|(fid, _, _)| *fid == id)
         .map(|(_, _, pl)| pl)
@@ -4334,7 +4334,7 @@ fn axis_through_two_preselected_planes_builds_their_intersection() {
     assert_eq!((d.inputs[0].items.len(), d.inputs[1].items.len()), (1, 1), "each plane fills one input");
     h.step(&json!({"key":"Enter"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
-    let axes = solidcraft_engine::view::construction_axes(&h.app.session);
+    let axes = orbe_engine::view::construction_axes(&h.app.session);
     let (_, _, _, dir) = axes.first().expect("the axis");
     assert!(dir.cross(Vec3::X).len() < 1e-6, "XY and XZ meet along X: {dir:?}");
 }
@@ -4352,12 +4352,12 @@ fn plane_through_two_picked_edges() {
     d.inputs[1].items = vec![edge(Vec3::new(0.0, 10.0, 20.0))];
     h.step(&json!({"key":"Enter"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
-    let (_, _, pl) = solidcraft_engine::view::construction_planes(&h.app.session).into_iter().next().expect("the plane");
+    let (_, _, pl) = orbe_engine::view::construction_planes(&h.app.session).into_iter().next().expect("the plane");
     assert!(pl.normal().cross(Vec3::Z).len() < 1e-6 && (pl.origin.z - 20.0).abs() < 1e-6, "the top face's plane: {pl:?}");
 }
 
 fn axis_point_evidence(h: &mut crate::scenario::Harness, name: &str) {
-    if let Ok(dir) = std::env::var("SOLIDCRAFT_AXIS_POINT_EVIDENCE") {
+    if let Ok(dir) = std::env::var("ORBE_AXIS_POINT_EVIDENCE") {
         // Real egui output, with the font/icon texture deltas retained for the rasteriser.
         h.ctx = egui::Context::default();
         crate::fonts::setup_bundled_fonts(&h.ctx);
@@ -4405,7 +4405,7 @@ fn plane_through_axis_and_point_preselects_creates_and_reopens_exact_references(
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
     h.frames(3);
     axis_point_evidence(&mut h, "axis-point-result");
-    let (id, _, pl) = solidcraft_engine::view::construction_planes(&h.app.session).into_iter().next().unwrap();
+    let (id, _, pl) = orbe_engine::view::construction_planes(&h.app.session).into_iter().next().unwrap();
     assert!(pl.normal().dot(Vec3::Z).abs() < 1e-6);
     assert!((Vec3::new(20., 10., 0.) - pl.origin).dot(pl.normal()).abs() < 1e-6);
     let before = h.app.session.doc.to_json();
@@ -4431,7 +4431,7 @@ fn plane_through_axis_and_point_edit_replaces_only_the_picked_saved_reference() 
     }
     h.step(&json!({"key":"Enter"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
-    let (_, _, pl) = solidcraft_engine::view::construction_planes(&h.app.session).into_iter().next().unwrap();
+    let (_, _, pl) = orbe_engine::view::construction_planes(&h.app.session).into_iter().next().unwrap();
     assert!(pl.normal().cross(Vec3::Z).len() < 1e-6, "Y and fixed [10,0,0] define XY: {pl:?}");
     let definition = h.app.run("timeline.inspect", json!({"feature":"Fence"})).unwrap();
     assert_eq!(definition["definition"]["plane"]["point"], json!({"type":"point","p":[10.,0.,0.]}));
@@ -4526,7 +4526,7 @@ fn plane_through_three_points_edit_replaces_only_the_picked_point() {
     assert_eq!(plane["a"]["type"], "vertex", "{plane}");
     assert_eq!(plane["a"]["at"], json!([0., 0., 20.]), "{plane}");
     assert_eq!(plane["c"]["at"], json!([40., 30., 0.]), "the new pick: {plane}");
-    let (_, _, pl) = solidcraft_engine::view::construction_planes(&h.app.session).into_iter().find(|(_, n, _)| n == "Lid").unwrap();
+    let (_, _, pl) = orbe_engine::view::construction_planes(&h.app.session).into_iter().find(|(_, n, _)| n == "Lid").unwrap();
     assert!(pl.normal().dot(Vec3::Z).abs() < 1. - 1e-6, "the plane tilts to the new point: {pl:?}");
 }
 
@@ -4625,7 +4625,7 @@ fn point_along_path_previews_its_position_and_edits_in_place() {
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog);
     let feature = h.app.session.doc.features.last().unwrap().clone();
     let at = |h: &crate::scenario::Harness| {
-        solidcraft_engine::view::construction_points(&h.app.session).into_iter().find(|p| p.0 == feature.id).map(|p| p.2)
+        orbe_engine::view::construction_points(&h.app.session).into_iter().find(|p| p.0 == feature.id).map(|p| p.2)
     };
     assert!(at(&h).is_some_and(|p| p.dist(Vec3::new(30.0, 0.0, 0.0)) < 1e-6), "{:?}", at(&h));
 
@@ -4661,7 +4661,7 @@ fn editing_a_point_along_an_edge_takes_a_newly_picked_edge() {
     h.call("ui.view", json!({"view":"fit"}));
     let feature = h.app.session.doc.features.last().unwrap().clone();
     let at = |h: &crate::scenario::Harness| {
-        solidcraft_engine::view::construction_points(&h.app.session).into_iter().find(|p| p.0 == feature.id).map(|p| p.2)
+        orbe_engine::view::construction_points(&h.app.session).into_iter().find(|p| p.0 == feature.id).map(|p| p.2)
     };
     assert!(at(&h).is_some_and(|p| p.dist(Vec3::new(20.0, 0.0, 20.0)) < 1e-6), "{:?}", at(&h));
     h.app.edit_feature(feature.id);
@@ -4675,9 +4675,9 @@ fn editing_a_point_along_an_edge_takes_a_newly_picked_edge() {
 }
 
 fn mesh_conversion_harness() -> crate::scenario::Harness {
-    use solidcraft_engine::doc::{Document, FeatureKind, MeshData};
-    let body = solidcraft_engine::kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
-    let mesh = body.mesh(&solidcraft_engine::kernel::MeshTolerance::chord(0.01)).unwrap();
+    use orbe_engine::doc::{Document, FeatureKind, MeshData};
+    let body = orbe_engine::kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
+    let mesh = body.mesh(&orbe_engine::kernel::MeshTolerance::chord(0.01)).unwrap();
     let mut doc = Document::default();
     doc.add_feature(
         FeatureKind::MeshImport {
@@ -4728,12 +4728,12 @@ fn mesh_conversion_direct_and_dialog_commands_use_source_bound_names() {
     let mut direct = mesh_conversion_harness();
     direct.app.run("mesh.convert", json!({"body":"Mesh"})).unwrap();
     let state = direct.app.session.model.state();
-    assert!(solidcraft_engine::doc::naming::face_names(state.body("Mesh").unwrap()).iter().all(|name| name.contains(":mesh:")));
+    assert!(orbe_engine::doc::naming::face_names(state.body("Mesh").unwrap()).iter().all(|name| name.contains(":mesh:")));
     let saved = direct.app.session.doc.to_json();
-    let cold = Session::new(solidcraft_engine::doc::Document::from_json(&saved).unwrap());
+    let cold = Session::new(orbe_engine::doc::Document::from_json(&saved).unwrap());
     assert_eq!(
-        solidcraft_engine::doc::naming::face_names(cold.model.state().body("Mesh").unwrap()),
-        solidcraft_engine::doc::naming::face_names(state.body("Mesh").unwrap())
+        orbe_engine::doc::naming::face_names(cold.model.state().body("Mesh").unwrap()),
+        orbe_engine::doc::naming::face_names(state.body("Mesh").unwrap())
     );
 
     let mut dialog = mesh_conversion_harness();
@@ -4750,13 +4750,13 @@ fn mesh_conversion_direct_and_dialog_commands_use_source_bound_names() {
     assert!(dialog.app.applying.is_none(), "Convert Mesh applies synchronously");
     assert!(dialog.app.dialog.is_none());
     let state = dialog.app.session.model.state();
-    assert!(solidcraft_engine::doc::naming::face_names(state.body("Mesh").unwrap()).iter().all(|name| name.contains(":mesh:")));
+    assert!(orbe_engine::doc::naming::face_names(state.body("Mesh").unwrap()).iter().all(|name| name.contains(":mesh:")));
 }
 
 /// Repeated OK on an unsupported open mesh keeps the dialog and the imported design.
 #[test]
 fn failed_convert_mesh_submissions_keep_the_dialog_and_original_mesh() {
-    use solidcraft_engine::doc::{Document, FeatureKind, MeshData};
+    use orbe_engine::doc::{Document, FeatureKind, MeshData};
     let mut doc = Document::default();
     doc.add_feature(
         FeatureKind::MeshImport {
@@ -4962,7 +4962,7 @@ fn face_then_revolve_turns_the_face() {
     }
     let st = crate::open_meshing::session_world(&app.session);
     let made = st.bodies.iter().find(|b| b.name != "Body1").expect("the revolve makes a new body");
-    let v = solidcraft_engine::doc::kernel::measure(&made.body).unwrap().volume;
+    let v = orbe_engine::doc::kernel::measure(&made.body).unwrap().volume;
     let want = std::f64::consts::PI * 40.0 * 40.0 * 20.0;
     assert!((v - want).abs() < want * 1e-3, "{v} vs {want}");
 }
@@ -4992,7 +4992,7 @@ fn a_loft_from_a_profile_to_a_sketch_point_is_a_pyramid() {
         app.run(&cmd, p).unwrap();
     }
     let st = crate::open_meshing::session_world(&app.session);
-    let v = solidcraft_engine::doc::kernel::measure(&st.bodies[0].body).unwrap().volume;
+    let v = orbe_engine::doc::kernel::measure(&st.bodies[0].body).unwrap().volume;
     assert!((v - 4000.0).abs() < 4.0, "{v}");
 }
 
@@ -5015,7 +5015,7 @@ fn a_pipe_cuts_from_its_window_and_keeps_the_cut_when_edited() {
     let volume = |app: &SolveApp| {
         let st = crate::open_meshing::session_world(&app.session);
         assert_eq!(st.bodies.len(), 1, "one body: {:?}", st.bodies.iter().map(|b| &b.name).collect::<Vec<_>>());
-        solidcraft_engine::doc::kernel::measure(&st.bodies[0].body).unwrap().volume
+        orbe_engine::doc::kernel::measure(&st.bodies[0].body).unwrap().volume
     };
     let before = volume(&app);
     for (cmd, p) in cmds {
@@ -5088,7 +5088,7 @@ fn construction_points_fill_three_point_plane_dialog() {
     for (cmd, params) in commands {
         h.app.run(&cmd, params).unwrap();
     }
-    let planes = solidcraft_engine::view::construction_planes(&h.app.session);
+    let planes = orbe_engine::view::construction_planes(&h.app.session);
     assert_eq!(planes.len(), 1);
     assert!((planes[0].2.origin.z - 10.0).abs() < 1e-9);
     assert!(planes[0].2.normal().dot(Vec3::Z).abs() > 1.0 - 1e-9);
@@ -5113,7 +5113,7 @@ fn extrude_takes_every_profile_of_a_sketch_clicked_in_the_browser() {
     h.frames(2);
     let d = h.app.dialog.as_ref().expect("Extrude stays open");
     let first =
-        h.app.session.doc.features.iter().find(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. })).map(|f| f.id).unwrap();
+        h.app.session.doc.features.iter().find(|f| matches!(f.kind, orbe_engine::doc::FeatureKind::Sketch { .. })).map(|f| f.id).unwrap();
     assert_eq!(
         d.inputs[0].items,
         vec![Sel::Profile { sketch: first, index: 0 }, Sel::Profile { sketch: first, index: 1 }],
@@ -5416,7 +5416,7 @@ fn hovering_a_picked_edge_keeps_it_lit_in_the_pick_colours() {
             })
             .collect()
     };
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let (core, rim) = (crate::viewport::c4(t.sel_edge), crate::viewport::c4(t.sel_edge_rim));
     let hover = crate::viewport::Hit::Edge { body: body.clone(), index: *index, mid: *point, point: *point };
     let (picked, hovered) = (drawn(None), drawn(Some(hover)));
@@ -5442,7 +5442,7 @@ fn hovering_a_picked_face_draws_hover_edges_and_preserves_selection_fill() {
     h.app.session.selection = vec![pick.clone()];
     h.frames(2);
 
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let sel_blue = crate::viewport::c4(t.sel_face);
     let hover_edge = crate::viewport::c4(t.hover_edge);
 
@@ -5688,7 +5688,7 @@ fn coincident_takes_a_point_with_a_circle() {
     let sk = h.app.session.doc.sketch(h.app.session.active_sketch.unwrap()).unwrap();
     let (q, c) = (sk.point_index("q").unwrap(), sk.curve_index(&c1).unwrap());
     assert!(
-        sk.constraints.iter().any(|k| matches!(k.kind, solidcraft_engine::sketch::ConstraintKind::PointOnCurve { p, c: on } if p == q && on == c)),
+        sk.constraints.iter().any(|k| matches!(k.kind, orbe_engine::sketch::ConstraintKind::PointOnCurve { p, c: on } if p == q && on == c)),
         "the point is put on the circle: {:?} ({:?})",
         sk.constraints,
         h.app.status
@@ -5773,7 +5773,7 @@ fn split_face_dialog_keeps_a_sketch_split_and_its_loops() {
     ]));
     let commands_for = |name: &str| {
         let feature = app.session.doc.find_feature(name).unwrap().kind.clone();
-        let (kind, inputs, extra) = crate::dialogs_surface::for_feature(&app, &feature, &solidcraft_engine::doc::IDENTITY).unwrap();
+        let (kind, inputs, extra) = crate::dialogs_surface::for_feature(&app, &feature, &orbe_engine::doc::IDENTITY).unwrap();
         let Kind::Surface(k) = kind else { panic!("expected a surface dialog") };
         crate::dialogs_surface::commands(&app, &k, &inputs, &extra).unwrap().remove(0)
     };
@@ -5847,7 +5847,7 @@ fn three_point_plane_dialog_takes_points_on_a_mesh_body() {
     for (cmd, params) in commands {
         h.app.run(&cmd, params).unwrap();
     }
-    assert_eq!(solidcraft_engine::view::construction_planes(&h.app.session).len(), 1);
+    assert_eq!(orbe_engine::view::construction_planes(&h.app.session).len(), 1);
 }
 
 /// Move Features to Component started from the command search takes the features selected in

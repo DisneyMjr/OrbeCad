@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 use serde_json::Value;
-use solidcraft_ui_text::format;
+use orbe_ui_text::format;
 
 use crate::SolveApp;
 use crate::plugins::Plugin;
@@ -140,7 +140,7 @@ fn checks_allowed(app: &SolveApp) -> bool {
     crate::plugin_install::available()
         && app.services.http_get.is_some()
         && crate::policy::check_updates(app)
-        && !std::env::var("SOLIDCRAFT_UPDATE_CHECK").is_ok_and(|v| v == "0")
+        && !std::env::var("ORBE_UPDATE_CHECK").is_ok_and(|v| v == "0")
         && unix_now() >= app.preferences.update.rate_limited_until
 }
 

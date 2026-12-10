@@ -16,14 +16,14 @@ use std::sync::Arc;
 
 use egui::{Color32, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_engine::cmd::{SplineCircle, SplinePart, SplinePreview, shaft_spline_preview};
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::{Document, Expr, Feature, FeatureKind, SplineCorner, SplineForm, SplineMake, SplineMaster};
-use solidcraft_engine::schema::shaft_spline::MasterSplineParam;
-use solidcraft_engine::{Sel, Session};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_text::{format, tr};
+use orbecore_record::Vec3;
+use orbe_engine::cmd::{SplineCircle, SplinePart, SplinePreview, shaft_spline_preview};
+use orbe_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::doc::{Document, Expr, Feature, FeatureKind, SplineCorner, SplineForm, SplineMake, SplineMaster};
+use orbe_engine::schema::shaft_spline::MasterSplineParam;
+use orbe_engine::{Sel, Session};
+use orbe_theme::Tokens;
+use orbe_ui_text::{format, tr};
 
 use crate::SolveApp;
 use crate::dialogs::{CHAMFER_TYPES, Dialog, Kind, face_sel, face_sel_on, form_row, named_refill, shown_expr};
@@ -82,10 +82,10 @@ fn face_in(inputs: &[SelInput], i: usize) -> Option<&Sel> {
 fn face_point(sel: &Sel, label: &str) -> Result<Value, Bad> {
     match sel {
         Sel::Face { index, .. } if *index == usize::MAX => {
-            Err(Bad { key: None, words: solidcraft_engine::doc::DocError::reselect(tr(label)).to_string() })
+            Err(Bad { key: None, words: orbe_engine::doc::DocError::reselect(tr(label)).to_string() })
         }
         Sel::Face { point, .. } => Ok(pt(*point)),
-        _ => Err(Bad { key: None, words: solidcraft_engine::doc::DocError::reselect(tr(label)).to_string() }),
+        _ => Err(Bad { key: None, words: orbe_engine::doc::DocError::reselect(tr(label)).to_string() }),
     }
 }
 
@@ -94,7 +94,7 @@ fn face_point(sel: &Sel, label: &str) -> Result<Value, Bad> {
 fn picked_radius(s: &Session, sel: &Sel) -> Option<f64> {
     let Sel::Face { body, point, .. } = sel else { return None };
     let st = crate::open_meshing::session_world(s);
-    solidcraft_engine::kernel::cylinder_face_at(&st.body(body)?.body, *point).filter(|c| !c.internal).map(|c| c.radius)
+    orbe_engine::kernel::cylinder_face_at(&st.body(body)?.body, *point).filter(|c| !c.internal).map(|c| c.radius)
 }
 
 /// Whether the round face picked is the inside of a bore (false: the outside of a shaft; none for a
@@ -102,7 +102,7 @@ fn picked_radius(s: &Session, sel: &Sel) -> Option<f64> {
 fn picked_inside(s: &Session, sel: &Sel) -> Option<bool> {
     let Sel::Face { body, point, .. } = sel else { return None };
     let st = crate::open_meshing::session_world(s);
-    solidcraft_engine::kernel::cylinder_face_at(&st.body(body)?.body, *point).map(|c| c.internal)
+    orbe_engine::kernel::cylinder_face_at(&st.body(body)?.body, *point).map(|c| c.internal)
 }
 
 /// What each pick row holds, in the rows' order.
@@ -199,14 +199,14 @@ pub fn next_pick(inputs: &[SelInput]) -> Option<usize> {
 fn picked_room(s: &Session, sel: &Sel, inside: bool) -> Option<f64> {
     let Sel::Face { body, point, .. } = sel else { return None };
     let st = crate::open_meshing::session_world(s);
-    solidcraft_engine::kernel::cylinder_face_at(&st.body(body)?.body, *point).filter(|c| c.internal == inside).map(|c| c.end - c.start)
+    orbe_engine::kernel::cylinder_face_at(&st.body(body)?.body, *point).filter(|c| c.internal == inside).map(|c| c.end - c.start)
 }
 
 /// The round face of the kind a pick row holds (`inside`: a bore, else the outside of a shaft) at
 /// the saved place `p`, on whichever body has one there.
 fn round_face_of_kind(s: &Session, p: Vec3, inside: bool) -> Option<Sel> {
     let st = crate::open_meshing::session_world(s);
-    let body = st.bodies.iter().find(|b| solidcraft_engine::kernel::cylinder_face_at(&b.body, p).is_some_and(|c| c.internal == inside))?;
+    let body = st.bodies.iter().find(|b| orbe_engine::kernel::cylinder_face_at(&b.body, p).is_some_and(|c| c.internal == inside))?;
     face_sel_on(s, Some(&body.name), p)
 }
 
@@ -686,7 +686,7 @@ impl Spline {
         let addendum = number("addendum")?;
         let shift = number("profile_shift").unwrap_or(0.0);
         // The kernel's own sizing: the module that puts the tips on the shaft's circle.
-        solidcraft_engine::doc::shaft_spline::module_for_major_radius(teeth, addendum, shift, diameter / 2.0)
+        orbe_engine::doc::shaft_spline::module_for_major_radius(teeth, addendum, shift, diameter / 2.0)
     }
 
     /// The command's parameters: each row as typed (its unit made explicit as the design reads
@@ -955,7 +955,7 @@ fn plain_zero(text: &str) -> bool {
     let text = text.trim();
     let digits = text.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(text.len());
     let (Some(number), Some(unit)) = (text.get(..digits), text.get(digits..)) else { return false };
-    number.parse::<f64>().is_ok_and(|v| v == 0.0) && solidcraft_engine::doc::expr::unit_info(unit).is_some()
+    number.parse::<f64>().is_ok_and(|v| v == 0.0) && orbe_engine::doc::expr::unit_info(unit).is_some()
 }
 
 /// How the expressions of a row are read.
@@ -1447,7 +1447,7 @@ fn drawing(ui: &mut egui::Ui, doc: &Document, s: &mut Spline) {
     let refused = s.refusal().cloned();
     let shown = s.preview().or(s.good.as_ref()).cloned();
     let unit = crate::length_input::unit(doc).to_string();
-    let scale = solidcraft_engine::doc::expr::unit_info(&unit).map_or(1.0, |(_, scale)| scale);
+    let scale = orbe_engine::doc::expr::unit_info(&unit).map_or(1.0, |(_, scale)| scale);
     let view = View::from_index(s.show);
     let look = Look { dim: refused.is_some(), unit: (&unit, scale) };
     match &shown {

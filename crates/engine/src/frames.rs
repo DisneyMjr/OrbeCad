@@ -10,9 +10,9 @@
 //! without moved components).
 
 use serde_json::{Map, Value};
-use solidcore_record::Vec3;
-use solidcraft_doc::{Mat, apply_point, apply_vector, is_identity, map_dir_expr, map_point_expr, map_vector_expr, mat_inverse};
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_doc::{Mat, apply_point, apply_vector, is_identity, map_dir_expr, map_point_expr, map_vector_expr, mat_inverse};
+use orbe_geom::prelude::*;
 
 use crate::Session;
 
@@ -193,7 +193,7 @@ fn pt(p: Vec3) -> Value {
 /// The frame of the body a world point lies on (the nearest), or of the named body, with the
 /// bodies whose faces meet there: the first is the body under the point, and more than one
 /// means the pick is ambiguous.
-fn frame_at(s: &Session, world: &solidcraft_doc::ModelState, f: &Frames, p: Vec3, body: Option<&str>) -> Option<(Mat, Vec<String>)> {
+fn frame_at(s: &Session, world: &orbe_doc::ModelState, f: &Frames, p: Vec3, body: Option<&str>) -> Option<(Mat, Vec<String>)> {
     if let Some(b) = body
         && let Some((_, own, m)) = f.bodies(s).iter().find(|(w, _, _)| w == b)
     {
@@ -247,7 +247,7 @@ struct Mapper<'a> {
     /// The session the body frames are read from (only when a pick needs them).
     s: &'a Session,
     /// The placed model the picks are on.
-    world: &'a solidcraft_doc::ModelState,
+    world: &'a orbe_doc::ModelState,
     f: Frames,
     /// The frame of the command's first pick (its directions turn with it).
     first: Option<Mat>,
@@ -292,11 +292,11 @@ impl Mapper<'_> {
     }
 
     /// Coordinates such as `["w / 2", 0, 0]`, mapped without evaluating their expressions.
-    fn map_expr(&mut self, m: &Mat, v: &Value, map: fn(&Mat, &mut solidcraft_doc::PointExpr)) -> Option<Value> {
+    fn map_expr(&mut self, m: &Mat, v: &Value, map: fn(&Mat, &mut orbe_doc::PointExpr)) -> Option<Value> {
         let a = v.as_array().filter(|a| a.len() == 3)?;
         let c = |i: usize| match a.get(i)? {
-            Value::Number(n) => n.as_f64().filter(|x| x.is_finite()).map(|x| solidcraft_doc::Expr::new(format!("{x}"))),
-            Value::String(e) => Some(solidcraft_doc::Expr::new(e.as_str())),
+            Value::Number(n) => n.as_f64().filter(|x| x.is_finite()).map(|x| orbe_doc::Expr::new(format!("{x}"))),
+            Value::String(e) => Some(orbe_doc::Expr::new(e.as_str())),
             _ => None,
         };
         let mut p = [c(0)?, c(1)?, c(2)?];
@@ -588,7 +588,7 @@ fn grouped_thread_faces<'a>(id: &str, params: &'a Value) -> Option<&'a [Value]> 
 
 /// Normalize a grouped Thread's explicit body identities before the existing frame mapper.
 /// The records come from the command's input prefix, never from geometry or the final model.
-fn thread_body_picks(s: &Session, input: &solidcraft_doc::ModelState, faces: &[Value]) -> crate::Result<Vec<Value>> {
+fn thread_body_picks(s: &Session, input: &orbe_doc::ModelState, faces: &[Value]) -> crate::Result<Vec<Value>> {
     let records = s.placed_document().body_frames_with_source(input);
     let mut owner = None;
     let mut normalized = Vec::with_capacity(faces.len());
@@ -663,7 +663,7 @@ pub fn to_local(s: &Session, id: &str, params: &Value) -> crate::Result<Option<V
         None
     };
     let world = match (placed, &thread_input) {
-        (true, Some(input)) => std::sync::Arc::new(solidcraft_doc::world_state(&s.placed_document(), input)?),
+        (true, Some(input)) => std::sync::Arc::new(orbe_doc::world_state(&s.placed_document(), input)?),
         (true, None) => s.world_state()?,
         (false, Some(input)) => input.clone(),
         (false, None) => s.model.state(),
@@ -748,7 +748,7 @@ fn edited_copy_frames<'a>(s: &'a Session, params: &Value) -> Option<&'a [Mat]> {
     }
     let key = params.get("feature").and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_u64().map(|id| id.to_string())))?;
     let feature = s.doc.find_feature(&key)?;
-    let solidcraft_doc::FeatureKind::Move { bodies, copy_frames, copy: true, .. } = &feature.kind else { return None };
+    let orbe_doc::FeatureKind::Move { bodies, copy_frames, copy: true, .. } = &feature.kind else { return None };
     let inner = params.get("params")?;
     let names = inner.get("bodies")?.as_array()?;
     (inner.get("copy").and_then(Value::as_bool) == Some(true)
@@ -758,7 +758,7 @@ fn edited_copy_frames<'a>(s: &'a Session, params: &Value) -> Option<&'a [Mat]> {
 }
 
 /// [`to_local`] on the placed model `world`.
-fn map_local(s: &Session, world: &solidcraft_doc::ModelState, id: &str, params: &Value) -> Option<Value> {
+fn map_local(s: &Session, world: &orbe_doc::ModelState, id: &str, params: &Value) -> Option<Value> {
     map_local_with_input(s, world, id, params, None, None)
 }
 
@@ -766,10 +766,10 @@ fn map_local(s: &Session, world: &solidcraft_doc::ModelState, id: &str, params: 
 /// A copied Move keeps the source placements captured by the existing feature.
 fn map_local_with_input(
     s: &Session,
-    world: &solidcraft_doc::ModelState,
+    world: &orbe_doc::ModelState,
     id: &str,
     params: &Value,
-    input: Option<&solidcraft_doc::ModelState>,
+    input: Option<&orbe_doc::ModelState>,
     saved_copies: Option<&[Mat]>,
 ) -> Option<Value> {
     if id == "solid.move" && ["translate", "origin", "axis"].iter().any(|k| params.get(k).is_some_and(Value::is_object)) {
@@ -815,15 +815,15 @@ fn map_local_with_input(
         // component is active. Body-relative picks still use the picked body's frame.
         let mut context = s.scratch();
         context.active_component = feature.component;
-        if let solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } = &feature.kind {
+        if let orbe_doc::FeatureKind::Emboss { face: Some(face), .. } = &feature.kind {
             context.active_occurrence_path = (!face.author_path.is_empty()).then(|| face.author_path.clone());
         }
         // Nothing to map (a surface revolve has no picks; a design with no placed component needs
         // none): an untouched explicit axis is still restored below.
         let stored_axis = match (cmd, &feature.kind) {
-            ("solid.revolve", solidcraft_doc::FeatureKind::Revolve { axis: solidcraft_doc::AxisRef::Line { origin, dir }, .. })
-            | ("surface.revolve", solidcraft_doc::FeatureKind::SurfaceRevolve { axis: solidcraft_doc::AxisRef::Line { origin, dir }, .. })
-            | ("solid.coil", solidcraft_doc::FeatureKind::Coil { axis_ref: Some(solidcraft_doc::AxisRef::Line { origin, dir }), .. }) => {
+            ("solid.revolve", orbe_doc::FeatureKind::Revolve { axis: orbe_doc::AxisRef::Line { origin, dir }, .. })
+            | ("surface.revolve", orbe_doc::FeatureKind::SurfaceRevolve { axis: orbe_doc::AxisRef::Line { origin, dir }, .. })
+            | ("solid.coil", orbe_doc::FeatureKind::Coil { axis_ref: Some(orbe_doc::AxisRef::Line { origin, dir }), .. }) => {
                 Some((origin, dir))
             }
             _ => None,
@@ -863,8 +863,8 @@ fn map_local_with_input(
             }
         }
         let points = match (&feature.kind, cmd) {
-            (solidcraft_doc::FeatureKind::Revolve { to, .. }, "solid.revolve") => [("to", *to), ("from", None), ("to2", None)],
-            (solidcraft_doc::FeatureKind::Extrude { extent, .. }, "solid.extrude") => [("to", extent.to), ("from", extent.from), ("to2", extent.to2)],
+            (orbe_doc::FeatureKind::Revolve { to, .. }, "solid.revolve") => [("to", *to), ("from", None), ("to2", None)],
+            (orbe_doc::FeatureKind::Extrude { extent, .. }, "solid.extrude") => [("to", extent.to), ("from", extent.from), ("to2", extent.to2)],
             _ => [("to", None), ("from", None), ("to2", None)],
         };
         for (key, point) in points {
@@ -900,9 +900,9 @@ fn map_local_with_input(
         // The constructor can then name local model picks and retain their exact references.
         // (Run directly, the plane goes into the active frame as a whole: `to_active_frame`.)
         let plane = crate::cmd::picked_plane(s, id, params).ok()??;
-        let mut kind = solidcraft_doc::FeatureKind::ConstructionPlane { plane };
+        let mut kind = orbe_doc::FeatureKind::ConstructionPlane { plane };
         kind.transform_geometry(&mat_inverse(&s.active_component_frame())?);
-        let solidcraft_doc::FeatureKind::ConstructionPlane { plane } = &kind else { return None };
+        let orbe_doc::FeatureKind::ConstructionPlane { plane } = &kind else { return None };
         let mut out = params.clone();
         for (key, reference) in crate::cmd::picked_plane_refs(plane)?.1 {
             out[key] = serde_json::to_value(reference).ok()?;
@@ -923,7 +923,7 @@ fn map_local_with_input(
         let key = params.get("sketch").and_then(|value| value.as_str().map(str::to_string).or_else(|| value.as_u64().map(|id| id.to_string())))?;
         let feature = s.doc.find_feature(&key)?;
         let path = crate::cmd::author_path_for_rebind(s, feature, params, id).ok()?;
-        let frame = solidcraft_doc::EmbossFace::component_frame(&s.placed_document(), feature.component, &path).ok()?;
+        let frame = orbe_doc::EmbossFace::component_frame(&s.placed_document(), feature.component, &path).ok()?;
         command_frames.active = frame;
         command_frames.sketch = frame;
     }
@@ -933,7 +933,7 @@ fn map_local_with_input(
     // frame's origin and, without `axis`, its Z, so moves written before `origin` existed land
     // where they did. A given `origin` (a matrix gives [0, 0, 0]) puts the whole turn in the
     // world: a missing axis is then world Z.
-    let first = saved_copies.and_then(|copies| copies.first()).map(|m| solidcraft_doc::mat_mul(&command_frames.active, m)).or_else(|| {
+    let first = saved_copies.and_then(|copies| copies.first()).map(|m| orbe_doc::mat_mul(&command_frames.active, m)).or_else(|| {
         (id == "solid.move")
             .then(|| obj.get("bodies").and_then(Value::as_array)?.first()?.as_str())
             .flatten()
@@ -962,7 +962,7 @@ fn map_local_with_input(
                     .map(|name| {
                         let name = name.as_str()?;
                         let frame = m.f.bodies(s).iter().find(|(world, own, _)| world == name || own == name).map(|(.., frame)| frame)?;
-                        Some(solidcraft_doc::mat_mul(&inverse, frame))
+                        Some(orbe_doc::mat_mul(&inverse, frame))
                     })
                     .collect::<Option<Vec<_>>>()?
             }
@@ -1062,7 +1062,7 @@ fn map_local_with_input(
 }
 
 /// A placement point as saved: a plain number stays a number, an expression is its text.
-fn placement_point(p: &solidcraft_doc::PointExpr) -> Value {
+fn placement_point(p: &orbe_doc::PointExpr) -> Value {
     Value::Array(
         p.iter()
             .map(|e| e.as_str().trim().parse::<f64>().ok().filter(|x| x.is_finite()).map_or_else(|| Value::from(e.as_str()), Value::from))
@@ -1071,8 +1071,8 @@ fn placement_point(p: &solidcraft_doc::PointExpr) -> Value {
 }
 
 /// A primitive's saved placement inputs, in its component's frame, for redefining it with `cmd`.
-fn primitive_placement(kind: &solidcraft_doc::FeatureKind, cmd: &str) -> Vec<(&'static str, Value)> {
-    use solidcraft_doc::FeatureKind as Feature;
+fn primitive_placement(kind: &orbe_doc::FeatureKind, cmd: &str) -> Vec<(&'static str, Value)> {
+    use orbe_doc::FeatureKind as Feature;
     let point = placement_point;
     match (kind, cmd) {
         (Feature::Box { corner, centred, .. }, "solid.box") => vec![(if *centred { "center" } else { "corner" }, point(corner))],

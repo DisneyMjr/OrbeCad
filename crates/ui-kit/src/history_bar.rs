@@ -11,7 +11,7 @@
 
 use crate::{BackingTooltipExt as _, HistoryChip, HistoryStyle};
 use egui::{Painter, Pos2, Rect, Sense, UiBuilder, pos2, vec2};
-use solidcraft_theme::{TabAccent, Tokens};
+use orbe_theme::{TabAccent, Tokens};
 
 /// Where the bar publishes its parts in the widget registry.
 #[derive(Clone, Copy, Debug)]
@@ -232,7 +232,7 @@ fn lay_out(ui: &mut egui::Ui, bar: Bar, rect: Rect, contents: &mut dyn Contents)
         }
     });
     if let (Some(mr), Some(grab)) = (marker_rect, grab) {
-        solidcraft_ui_registry::publish_rect(bar.handles.marker, mr);
+        orbe_ui_registry::publish_rect(bar.handles.marker, mr);
         let resp = ui.interact(grab, ui.scope_id().with("tl_marker"), Sense::drag());
         if resp.drag_started() {
             drag = Some(Drag::Marker);
@@ -387,8 +387,8 @@ impl Strip<'_, '_> {
         let br = Rect::from_min_size(pos2(self.x, self.rect.top() + 6.0), vec2(28.0, 28.0));
         self.x += 32.0;
         match step.handle {
-            Some(name) => solidcraft_ui_registry::publish_shared_handle(name, br.center()),
-            None => solidcraft_ui_registry::publish_handle(&format!("{}{}", self.bar.handles.step, step.label), br.center()),
+            Some(name) => orbe_ui_registry::publish_shared_handle(name, br.center()),
+            None => orbe_ui_registry::publish_handle(&format!("{}{}", self.bar.handles.step, step.label), br.center()),
         }
         let dragged = self.drag == Some(Drag::Step(step.id));
         // Out of view and not dragged, the chip is left out unless it has the focus or a popup is

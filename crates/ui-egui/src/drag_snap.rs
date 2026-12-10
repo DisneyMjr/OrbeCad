@@ -4,17 +4,17 @@
 //! a midpoint or a curve adds the matching constraint; lining up adds none. The suppress-snap
 //! chord is configurable (default Ctrl/Cmd or Alt/Option; see `prefs::suppress_sketch_snap`).
 
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::cell::{Cell, RefCell};
 
 use egui::Stroke;
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_engine::sketch::{ConstraintKind, CurveKind, Sketch};
+use orbecore_record::Vec2;
+use orbe_engine::sketch::{ConstraintKind, CurveKind, Sketch};
 
 use crate::SolveApp;
 use crate::viewport::Proj;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// What the dragged point or curve snapped to.
 #[derive(Clone, Debug, PartialEq)]
@@ -225,7 +225,7 @@ fn find_inner(
     let cursor_tol = CURSOR_PX * mm_px;
     let near_cursor = |pt: Vec2| cursor.is_none_or(|c| pt.dist(c) <= cursor_tol);
     let id = |i: usize| sk.points.get(i).map(|p| p.id.clone()).unwrap_or_default();
-    let visible = solidcraft_engine::view::SketchPointVisibility::new(sk);
+    let visible = orbe_engine::view::SketchPointVisibility::new(sk);
     let targets: Vec<(usize, Vec2)> =
         sk.points.iter().enumerate().filter(|(i, p)| !exclude.contains(i) && visible.takes(p)).map(|(i, p)| (i, p.pos)).collect();
     let free_curves: Vec<usize> =
@@ -275,7 +275,7 @@ fn find_inner(
         if filter_near
             && best.is_none()
             && let (Some(entity), Some(c)) = (dragged_entity, cursor)
-            && let Some(hit) = solidcraft_engine::sketch::find_tangent_drag(sk, entity, c, delta, exclude, CURVE_PX * mm_px, cursor_tol)
+            && let Some(hit) = orbe_engine::sketch::find_tangent_drag(sk, entity, c, delta, exclude, CURVE_PX * mm_px, cursor_tol)
         {
             offer(
                 &mut best,
@@ -378,7 +378,7 @@ pub fn satisfied_after_drag(sk: &Sketch, s: &Snap, mm_px: f64) -> bool {
             let Some(p) = sk.point_index(&s.point).and_then(|pi| sk.point(pi)) else { return false };
             s.guides.iter().all(|(from, to)| if (from.y - to.y).abs() < 1e-9 { (p.y - from.y).abs() <= tol } else { (p.x - from.x).abs() <= tol })
         }
-        Target::Tangent { dragged, target } => solidcraft_engine::sketch::curves_tangent_within(sk, dragged, target, tol),
+        Target::Tangent { dragged, target } => orbe_engine::sketch::curves_tangent_within(sk, dragged, target, tol),
     }
 }
 
@@ -473,7 +473,7 @@ pub fn show(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
         }
         Target::Mid(id) | Target::On(id) | Target::Tangent { target: id, .. } => {
             if let Some(ci) = ss.sketch.curve_index(id) {
-                let mut display_budget = solidcraft_engine::render::SamplingBudget::new(32_768, 65_536);
+                let mut display_budget = orbe_engine::render::SamplingBudget::new(32_768, 65_536);
                 crate::tools::highlight_curve(&ss.sketch, ci, &ss.plane, painter, proj, &mut display_budget);
             }
         }
@@ -512,7 +512,7 @@ mod tests {
     /// A centre rectangle 30 × 20 round `center`, as Center Rectangle draws it: the centre `p5`
     /// held at the middle of the diagonal `l5`.
     fn centre_rectangle(center: [f64; 2]) -> Sketch {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         let _ = s.execute("sketch.create", &json!({"plane": "XY"}));
         let corner = [center[0] + 15.0, center[1] + 10.0];
         let _ = s.execute("sketch.rectangle.center", &json!({"center": center, "corner": corner}));

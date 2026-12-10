@@ -1,6 +1,6 @@
 //! Shared aspect choices and camera composition guides; no document or command authority.
 use egui::{Rect, Stroke, Ui, pos2, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 pub struct AspectTile<'a> {
     pub id: &'a str,
@@ -17,7 +17,7 @@ pub fn aspect_grid(ui: &mut Ui, tiles: &[AspectTile<'_>]) -> Option<usize> {
 /// Illustrated choices with a separate caption below each label.
 pub fn aspect_grid_with_captions(ui: &mut Ui, tiles: &[AspectTile<'_>], captions: &[String], column_count: usize) -> Option<usize> {
     let t = Tokens::get();
-    let accent = solidcraft_theme::TabAccent::current(ui.ctx());
+    let accent = orbe_theme::TabAccent::current(ui.ctx());
     let mut clicked = None;
     let column_count = column_count.max(1);
     for (row, tiles) in tiles.chunks(column_count).enumerate() {
@@ -75,7 +75,7 @@ pub fn aspect_grid_with_captions(ui: &mut Ui, tiles: &[AspectTile<'_>], captions
                     );
                 }
                 response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), tile.selected, tile.label));
-                solidcraft_ui_registry::publish_target(tile.id, rect);
+                orbe_ui_registry::publish_target(tile.id, rect);
                 if response.clicked() {
                     clicked = Some(index);
                 }

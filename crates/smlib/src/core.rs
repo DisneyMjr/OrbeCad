@@ -1,17 +1,17 @@
-//! The solidcore backend: one kernel for the process (SMLib's context is process-global too),
+//! The orbecore backend: one kernel for the process (SMLib's context is process-global too),
 //! every call under its lock and a panic guard.
 //!
-//! Upstream fixes ([`fixes`]) are solidcore's opt-in corrections of SMLib defects that the C++
+//! Upstream fixes ([`fixes`]) are orbecore's opt-in corrections of SMLib defects that the C++
 //! fork fixed in its own sources; each one turned on here says which fork commit it matches.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, PoisonError};
 
-use solidcore::geom::attribute::{AttributeStore, ObjectKey};
-use solidcore::geom::vector3d::Vec3;
-use solidcore::kernel::{CancelToken, Kernel, KernelOptions, UpstreamFixes};
-use solidcore::mass::integrator::properties::{PropertyAttributes, brep_volume};
-use solidcore::primitive::api_primitives as primitives;
+use orbecore::geom::attribute::{AttributeStore, ObjectKey};
+use orbecore::geom::vector3d::Vec3;
+use orbecore::kernel::{CancelToken, Kernel, KernelOptions, UpstreamFixes};
+use orbecore::mass::integrator::properties::{PropertyAttributes, brep_volume};
+use orbecore::primitive::api_primitives as primitives;
 
 use crate::{Error, Result};
 
@@ -61,16 +61,16 @@ pub(crate) use measure::{
     mass_properties, solid_count,
 };
 
-/// A solidcore body: solidcore-ops' own, with its own lock (solidcore's operations take
+/// A orbecore body: orbecore-ops' own, with its own lock (orbecore's operations take
 /// `&mut Brep`, even to measure). The operation families that still call the kernel crate here
-/// make one with `Body::from_kernel` and lock it with `Body::kernel`, a bridge solidcore-ops
-/// keeps until the last family calls it instead (tangency-labs/solidcore#3304).
-pub(crate) use solidcore_ops::Body;
+/// make one with `Body::from_kernel` and lock it with `Body::kernel`, a bridge orbecore-ops
+/// keeps until the last family calls it instead (tangency-labs/orbecore#3304).
+pub(crate) use orbecore_ops::Body;
 
-/// The fixes this backend runs with: every one of solidcore's opt-in fixes of upstream SMLib
+/// The fixes this backend runs with: every one of orbecore's opt-in fixes of upstream SMLib
 /// defects (`UpstreamFixes`, each naming its record and issue), whether or not the C++ fork has it.
-/// A flag new to the solidcore pin is on without an edit here, and a retired flag drops out of
-/// `UpstreamFixes::all` on its own. A fix that is broken is fixed or removed in solidcore, never
+/// A flag new to the orbecore pin is on without an edit here, and a retired flag drops out of
+/// `UpstreamFixes::all` on its own. A fix that is broken is fixed or removed in orbecore, never
 /// held off here.
 pub(crate) fn fixes() -> UpstreamFixes {
     UpstreamFixes::all()
@@ -86,7 +86,7 @@ fn fresh() -> Kernel {
 /// The kernels calls run on. The lock is only held to take or put back a kernel, never during a
 /// call: a call that runs long (or never returns) holds up nothing but its own body, so one
 /// design's long operation never delays another's. Calls one after another all get the same
-/// kernel; one that starts while another runs gets one of its own (solidcore keeps no global
+/// kernel; one that starts while another runs gets one of its own (orbecore keeps no global
 /// state, and a body's identities are valid only in the kernel that issued them, so any kernel
 /// takes any body).
 ///
@@ -127,17 +127,17 @@ const MOST_RUNNING: usize = 256;
 
 static POOL: Mutex<Pool<Kernel>> = Mutex::new(Pool { idle: Vec::new(), running: 0, most_idle: 8, most_running: MOST_RUNNING });
 
-/// Names this crate's fixes ([`fixes`]) to solidcore-ops' session, once: the kernels of its
+/// Names this crate's fixes ([`fixes`]) to orbecore-ops' session, once: the kernels of its
 /// calls then run with the fixes this crate's own kernels run with ([`fresh`]). Without it
-/// solidcore-ops runs with every fix off, so a call the app makes through solidcore-ops (a
+/// orbecore-ops runs with every fix off, so a call the app makes through orbecore-ops (a
 /// measure, a planar boolean) ran on another kernel behaviour than the modelling beside it.
 pub(crate) fn start() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let fixes = fixes();
         let on = fixes.flags().filter(|(_, on)| *on).map(|(name, _)| name);
-        if let Err(e) = solidcore_ops::session::set_fixes(on) {
-            log::warn!(target: "smlib", "solidcore-ops' session did not take the fixes: {e}");
+        if let Err(e) = orbecore_ops::session::set_fixes(on) {
+            log::warn!(target: "smlib", "orbecore-ops' session did not take the fixes: {e}");
         }
     });
 }
@@ -176,22 +176,22 @@ pub(crate) fn hold_a_kernel() -> HeldKernel {
     HeldKernel(take_kernel())
 }
 
-/// Runs `f` on a kernel of its own. A panic in solidcore is caught: the kernel, which it may have
+/// Runs `f` on a kernel of its own. A panic in orbecore is caught: the kernel, which it may have
 /// left half-updated, is dropped and the call fails with [`Error::Internal`]. A token over this
 /// thread's work ([`crate::stop`]) stops it.
-pub(crate) fn run<T: dump::Answer>(call: &'static str, f: impl FnOnce(&mut Kernel) -> std::result::Result<T, solidcore::SolidError>) -> Result<T> {
+pub(crate) fn run<T: dump::Answer>(call: &'static str, f: impl FnOnce(&mut Kernel) -> std::result::Result<T, orbecore::SolidError>) -> Result<T> {
     run_on(call, &[], f)
 }
 
 thread_local! {
-    /// How many solidcore calls this thread is inside: a panic now is caught ([`run_on`]).
+    /// How many orbecore calls this thread is inside: a panic now is caught ([`run_on`]).
     static IN_CALL: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
-/// Is this thread inside a solidcore call, whose panic [`run_on`] or solidcore-ops' session
+/// Is this thread inside a orbecore call, whose panic [`run_on`] or orbecore-ops' session
 /// catches? (Crash reports mark such a panic recovered.)
 pub(crate) fn in_call() -> bool {
-    IN_CALL.with(std::cell::Cell::get) > 0 || solidcore_ops::session::in_call()
+    IN_CALL.with(std::cell::Cell::get) > 0 || orbecore_ops::session::in_call()
 }
 
 /// [`run`] for a call that reads the bodies `inputs`: should it fail while a dump folder is set,
@@ -199,7 +199,7 @@ pub(crate) fn in_call() -> bool {
 pub(crate) fn run_on<T: dump::Answer>(
     call: &'static str,
     inputs: dump::Inputs<'_>,
-    f: impl FnOnce(&mut Kernel) -> std::result::Result<T, solidcore::SolidError>,
+    f: impl FnOnce(&mut Kernel) -> std::result::Result<T, orbecore::SolidError>,
 ) -> Result<T> {
     let stop = crate::stop::token();
     if stop.as_ref().is_some_and(CancelToken::is_cancelled) {
@@ -213,16 +213,16 @@ fn call_on<T: dump::Answer>(
     call: &'static str,
     inputs: dump::Inputs<'_>,
     stop: Option<CancelToken>,
-    f: impl FnOnce(&mut Kernel) -> std::result::Result<T, solidcore::SolidError>,
+    f: impl FnOnce(&mut Kernel) -> std::result::Result<T, orbecore::SolidError>,
 ) -> Result<T> {
     let Some(mut k) = take_kernel() else {
         log::warn!(target: "smlib", "{call}: refused, {MOST_RUNNING} kernel calls are still running");
-        return Err(Error::Solidcore(format!("{call}: {MOST_RUNNING} kernel calls are still running")));
+        return Err(Error::Orbecore(format!("{call}: {MOST_RUNNING} kernel calls are still running")));
     };
     start_clean(&mut k);
     k.cancel = stop.clone();
     // A profiler span per call: where the kernel's time goes.
-    let _span = solidcraft_profile::span("solidcore", call);
+    let _span = orbe_profile::span("orbecore", call);
     let in_flight = dump::in_flight(call);
     struct Depth;
     impl Drop for Depth {
@@ -239,25 +239,25 @@ fn call_on<T: dump::Answer>(
         Ok(Ok(v)) => Ok(v),
         Ok(Err(e)) => {
             code = Some(crate::failure::FailureCode::of_kernel(call, &e));
-            Err(Error::Solidcore(format!("{call}: {e}")))
+            Err(Error::Orbecore(format!("{call}: {e}")))
         }
         Err(p) => {
             code = Some(crate::failure::FailureCode {
                 call,
                 kind: crate::failure::FailureCode::OPS,
                 operation: "Internal",
-                class: solidcore_ops::ErrorClass::Unclassed,
+                class: orbecore_ops::ErrorClass::Unclassed,
             });
             k = fresh();
             let why = p.downcast_ref::<&str>().map(|s| (*s).to_owned()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default();
-            log::warn!(target: "smlib", "solidcore panicked in {call}: {why}");
+            log::warn!(target: "smlib", "orbecore panicked in {call}: {why}");
             Err(Error::Internal(format!("{call}: {why}")))
         }
     };
     drop(in_flight);
-    // Stopped, it is no failure to look into, and solidcore may have left the kernel part way.
-    // No result either, even one solidcore finished first: the caller never has to ask whether
-    // it came in time (as solidcore-ops' session answers).
+    // Stopped, it is no failure to look into, and orbecore may have left the kernel part way.
+    // No result either, even one orbecore finished first: the caller never has to ask whether
+    // it came in time (as orbecore-ops' session answers).
     if stop.is_some_and(|s| s.is_cancelled()) {
         put_kernel(None);
         return match r {
@@ -282,16 +282,16 @@ fn call_on<T: dump::Answer>(
 }
 
 /// A call the capi checks for `SM_SUCCESS`, treating any other status as no answer: an error
-/// that stands for an SMLib status exactly ([`SolidError::sm_status`](solidcore::SolidError::sm_status),
-/// solidcore#1452) is `None`. Every other solidcore error
+/// that stands for an SMLib status exactly ([`SolidError::sm_status`](orbecore::SolidError::sm_status),
+/// orbecore#1452) is `None`. Every other orbecore error
 /// (unported code, invalid input to an adapter, a missing record...) is not a status the C++
 /// path returns, so it fails the call instead of hiding as a skipped entity. So does a status
-/// error whose cause chain holds a solidcore-side failure or a cancellation
-/// ([`SolidError::is_status_answer`](solidcore::SolidError::is_status_answer)), or a blend
+/// error whose cause chain holds a orbecore-side failure or a cancellation
+/// ([`SolidError::is_status_answer`](orbecore::SolidError::is_status_answer)), or a blend
 /// certificate that spent its work budget
-/// ([`SolidError::is_not_certified`](solidcore::SolidError::is_not_certified)), the rule of
-/// solidcore-ops' `session::answer`.
-pub(crate) fn answer<T>(r: std::result::Result<T, solidcore::SolidError>) -> std::result::Result<Option<T>, solidcore::SolidError> {
+/// ([`SolidError::is_not_certified`](orbecore::SolidError::is_not_certified)), the rule of
+/// orbecore-ops' `session::answer`.
+pub(crate) fn answer<T>(r: std::result::Result<T, orbecore::SolidError>) -> std::result::Result<Option<T>, orbecore::SolidError> {
     match r {
         Ok(v) => Ok(Some(v)),
         Err(e) if e.is_status_answer() && !std::iter::successors(Some(&e), |e| e.cause()).any(|e| e.is_not_certified()) => Ok(None),
@@ -303,13 +303,13 @@ pub(crate) fn answer<T>(r: std::result::Result<T, solidcore::SolidError>) -> std
 pub(crate) fn with_body<T: dump::Answer>(
     call: &'static str,
     body: &Body,
-    f: impl FnOnce(&mut Kernel, &mut solidcore::topology::Brep) -> std::result::Result<T, solidcore::SolidError>,
+    f: impl FnOnce(&mut Kernel, &mut orbecore::topology::Brep) -> std::result::Result<T, orbecore::SolidError>,
 ) -> Result<T> {
     // A body a panic interrupted may be half-edited: it is never used again.
     if body.kernel_left_unfinished() {
         return Err(Error::Internal(format!("{call}: the body was left unfinished by an earlier panic")));
     }
-    // No token stops it: stopped part way, solidcore may leave the body it borrows half-changed.
+    // No token stops it: stopped part way, orbecore may leave the body it borrows half-changed.
     call_on(call, &[("brep", body)], None, |k| f(k, &mut body.kernel()))
 }
 
@@ -318,7 +318,7 @@ pub(crate) fn with_body<T: dump::Answer>(
 pub(crate) fn with_own_body<T: dump::Answer>(
     call: &'static str,
     body: &Body,
-    f: impl FnOnce(&mut Kernel, &mut solidcore::topology::Brep) -> std::result::Result<T, solidcore::SolidError>,
+    f: impl FnOnce(&mut Kernel, &mut orbecore::topology::Brep) -> std::result::Result<T, orbecore::SolidError>,
 ) -> Result<T> {
     if body.kernel_left_unfinished() {
         return Err(Error::Internal(format!("{call}: the body was left unfinished by an earlier panic")));

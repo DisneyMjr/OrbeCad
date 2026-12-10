@@ -11,12 +11,12 @@
 //!   tool is extruded from.
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2};
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::drawing_view::ProjectedSide;
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::section::validate_plane;
+use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2};
+use orbe_geom::Aabb2;
+use orbe_geom::cell::Projection;
+use orbe_geom::drawing_view::ProjectedSide;
+use orbe_geom::prelude::*;
+use orbe_geom::section::validate_plane;
 
 use super::require;
 use crate::{DocError, Result};
@@ -177,7 +177,7 @@ impl CuttingLine {
 
     /// The section view's basis, looking the arrows' way across the first segment: the parent's
     /// basis turned a quarter turn about the segment, through the parent's origin, as a projected
-    /// view is turned about the edge it shares with its parent ([`solidcraft_geom::drawing_view::projected_basis`]).
+    /// view is turned about the edge it shares with its parent ([`orbe_geom::drawing_view::projected_basis`]).
     /// The turn keeps the segment's direction and takes the arrows' direction to the parent's normal
     /// (and the normal to against the arrows, the new view's viewer behind them). On a front view, a
     /// horizontal line with its arrows down gives the top view, one with its arrows up the bottom
@@ -197,7 +197,7 @@ impl CuttingLine {
 
     /// The side of its parent the section view sits on in `projection`: where the projected view
     /// looking the arrows' way sits, as the projected basis of that side
-    /// ([`solidcraft_geom::drawing_view::projected_basis`]) is [`Self::basis`]. That is away from the
+    /// ([`orbe_geom::drawing_view::projected_basis`]) is [`Self::basis`]. That is away from the
     /// arrows in third angle and towards them in first. Slanted arrows go by the paper axis nearest
     /// them, the horizontal one when they are as near both.
     pub fn side(&self, projection: Projection) -> ProjectedSide {

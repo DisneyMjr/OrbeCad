@@ -19,8 +19,8 @@
 //! - **Pictures** (shaded views, images) can't be lines: they are left out and counted in the
 //!   report.
 
-use solidcore_record::Seg2;
-use solidcraft_geom::paper::{Item, Prepared};
+use orbecore_record::Seg2;
+use orbe_geom::paper::{Item, Prepared};
 
 use crate::dxf_out::{
     DxfEntityWeight as EntityWeight, DxfFile, DxfLayerId as LayerId, DxfLinetype, DxfPath, DxfPathStyle, DxfShape,
@@ -109,7 +109,7 @@ pub fn paper_dxf(scene: &Prepared, wide_mm: &dyn Fn(u64) -> f64) -> Result<(Stri
                 Item::Stroke { path, closed, width_mm, pattern } => {
                     let on = layer(&mut file, stroke_layer(*width_mm, pattern.as_ref().map(|p| p.lengths_mm.len()), wide), wide)?;
                     let shapes = if *closed {
-                        let lp = solidcore_record::Loop2 { segs: path.clone() };
+                        let lp = orbecore_record::Loop2 { segs: path.clone() };
                         path_shapes(DxfPath::Closed(&lp), DxfPathStyle::Polyline)?
                     } else {
                         path_shapes(DxfPath::Open(path), DxfPathStyle::Polyline)?

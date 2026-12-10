@@ -12,13 +12,13 @@ use crate::ui_kit::type_face::RichTextExt as _;
 use crate::ui_kit::{choice_row, expr_row, text_row};
 use egui::{Color32, Pos2, RichText, Stroke, vec2};
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_engine::Sel;
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::joints::{Constraint, Coupling, JointKind, JointOrigin, Size, Snap, XRef};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::geom::{Aabb3, Mesh};
+use orbecore_record::Vec3;
+use orbe_engine::Sel;
+use orbe_engine::Session;
+use orbe_engine::doc::expr::Kind as ValueKind;
+use orbe_engine::doc::joints::{Constraint, Coupling, JointKind, JointOrigin, Size, Snap, XRef};
+use orbe_engine::geom::prelude::*;
+use orbe_engine::geom::{Aabb3, Mesh};
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind, combo, field, form_row};
@@ -27,7 +27,7 @@ use crate::selection::{
     AXES, BODIES, CONSTRUCTION_POINTS, EDGES, FACES, ORIGIN, PLANES, POINTS, PROFILES, SelInput, SelectionExt as _, VERTICES, items as sel_items,
     point_value as pt, polyline_mid,
 };
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 use crate::viewport::Proj;
 
@@ -77,19 +77,19 @@ pub(crate) fn kind_label(kind: JointKind) -> &'static str {
 /// What a joint type does, in the language of the UI. The id matches `TYPES`.
 fn kind_body(name: &str) -> &'static str {
     match name {
-        "rigid" => solidcraft_ui_text::tr("joint.kind.rigid"),
-        "revolute" => solidcraft_ui_text::tr("joint.kind.revolute"),
-        "slider" => solidcraft_ui_text::tr("joint.kind.slider"),
-        "cylindrical" => solidcraft_ui_text::tr("joint.kind.cylindrical"),
-        "pin_slot" => solidcraft_ui_text::tr("joint.kind.pin_slot"),
-        "planar" => solidcraft_ui_text::tr("joint.kind.planar"),
-        "ball" => solidcraft_ui_text::tr("joint.kind.ball"),
-        "parallel" => solidcraft_ui_text::tr("joint.kind.parallel"),
-        "perpendicular" => solidcraft_ui_text::tr("joint.kind.perpendicular"),
-        "angle" => solidcraft_ui_text::tr("joint.kind.angle"),
-        "point_on_plane" => solidcraft_ui_text::tr("joint.kind.point_on_plane"),
-        "point_on_line" => solidcraft_ui_text::tr("joint.kind.point_on_line"),
-        "line_on_plane" => solidcraft_ui_text::tr("joint.kind.line_on_plane"),
+        "rigid" => orbe_ui_text::tr("joint.kind.rigid"),
+        "revolute" => orbe_ui_text::tr("joint.kind.revolute"),
+        "slider" => orbe_ui_text::tr("joint.kind.slider"),
+        "cylindrical" => orbe_ui_text::tr("joint.kind.cylindrical"),
+        "pin_slot" => orbe_ui_text::tr("joint.kind.pin_slot"),
+        "planar" => orbe_ui_text::tr("joint.kind.planar"),
+        "ball" => orbe_ui_text::tr("joint.kind.ball"),
+        "parallel" => orbe_ui_text::tr("joint.kind.parallel"),
+        "perpendicular" => orbe_ui_text::tr("joint.kind.perpendicular"),
+        "angle" => orbe_ui_text::tr("joint.kind.angle"),
+        "point_on_plane" => orbe_ui_text::tr("joint.kind.point_on_plane"),
+        "point_on_line" => orbe_ui_text::tr("joint.kind.point_on_line"),
+        "line_on_plane" => orbe_ui_text::tr("joint.kind.line_on_plane"),
         _ => "",
     }
 }
@@ -128,7 +128,7 @@ fn kind_icons(ui: &mut egui::Ui, selected: &mut usize) {
                 paint_kind_icon(ui.painter(), rect, kind, color);
             }
             let label = TYPE_LABELS.get(i).copied().unwrap_or("");
-            let tip = format!("{}\n{}", solidcraft_ui_text::tr_label(label), kind_body(name));
+            let tip = format!("{}\n{}", orbe_ui_text::tr_label(label), kind_body(name));
             let response = response.on_hover_cursor(egui::CursorIcon::PointingHand).backing_on_hover_text(tip);
             if response.clicked() && *selected != i {
                 *selected = i;
@@ -139,7 +139,7 @@ fn kind_icons(ui: &mut egui::Ui, selected: &mut usize) {
 
 /// A joint as the joint lists name it: its name, and its type in the user's language.
 pub(crate) fn joint_choice(name: &str, kind: JointKind) -> String {
-    format!("{name} ({})", solidcraft_ui_text::tr_label(kind_label(kind)))
+    format!("{name} ({})", orbe_ui_text::tr_label(kind_label(kind)))
 }
 
 /// What a joint origin input accepts: snaps on faces, edges and vertices, the world origin, a
@@ -219,7 +219,7 @@ pub enum Asm {
 #[derive(Clone, Debug)]
 pub struct Check {
     reply: std::sync::Arc<std::sync::Mutex<Option<(Value, Vec<Mesh>)>>>,
-    design: std::sync::Weak<solidcraft_engine::doc::Document>,
+    design: std::sync::Weak<orbe_engine::doc::Document>,
     of: Vec<Sel>,
     started: f64,
 }
@@ -237,7 +237,7 @@ pub struct Search {
 /// The design and the joint (the commands OK would run for it) a search was for.
 #[derive(Clone, Debug)]
 pub struct Searched {
-    design: std::sync::Weak<solidcraft_engine::doc::Document>,
+    design: std::sync::Weak<orbe_engine::doc::Document>,
     joint: Vec<(String, Value)>,
 }
 
@@ -316,7 +316,7 @@ pub struct JointForm {
 }
 
 impl JointForm {
-    fn new(as_built: bool, doc: &solidcraft_engine::doc::Document) -> JointForm {
+    fn new(as_built: bool, doc: &orbe_engine::doc::Document) -> JointForm {
         JointForm {
             name: String::new(),
             as_built,
@@ -358,14 +358,14 @@ impl JointForm {
     }
 
     /// Assembly constraints keep their reference geometry until converted to a plain joint.
-    fn lateral_offsets(&self, doc: &solidcraft_engine::doc::Document) -> bool {
+    fn lateral_offsets(&self, doc: &orbe_engine::doc::Document) -> bool {
         self.editing
             .and_then(|id| doc.assembly.joints.iter().find(|j| j.id == id))
             .is_none_or(|j| j.constraint.is_none() || j.kind != self.joint_kind())
     }
 
     /// Limits rows sized to the joint's values.
-    fn fit_limits(&mut self, doc: &solidcraft_engine::doc::Document) {
+    fn fit_limits(&mut self, doc: &orbe_engine::doc::Document) {
         let k = self.joint_kind();
         let n = k.dofs().len();
         while self.limits.len() < n {
@@ -549,9 +549,9 @@ pub(crate) fn side_pick(app: &SolveApp, o: &JointOrigin) -> Option<Sel> {
         Snap::Edge { pick, edge, .. } => (*pick, None, edge.as_deref()),
         Snap::Plane { plane, .. } => {
             let name = match plane.as_ref() {
-                solidcraft_engine::doc::PlaneRef::Origin { name } => Some(name.clone()),
-                solidcraft_engine::doc::PlaneRef::Datum { datum } => Some(datum.key()),
-                solidcraft_engine::doc::PlaneRef::Construction { feature, .. } => {
+                orbe_engine::doc::PlaneRef::Origin { name } => Some(name.clone()),
+                orbe_engine::doc::PlaneRef::Datum { datum } => Some(datum.key()),
+                orbe_engine::doc::PlaneRef::Construction { feature, .. } => {
                     let id = feature.0;
                     s.doc
                         .feature(id)
@@ -560,7 +560,7 @@ pub(crate) fn side_pick(app: &SolveApp, o: &JointOrigin) -> Option<Sel> {
                 }
                 _ => None,
             }?;
-            if matches!(plane.as_ref(), solidcraft_engine::doc::PlaneRef::Datum { .. }) {
+            if matches!(plane.as_ref(), orbe_engine::doc::PlaneRef::Datum { .. }) {
                 return Some(Sel::Plane { name });
             }
             let name = if o.occurrence == 0 {
@@ -573,15 +573,15 @@ pub(crate) fn side_pick(app: &SolveApp, o: &JointOrigin) -> Option<Sel> {
         }
         Snap::Axis { axis, .. } => {
             let name = match axis.as_ref() {
-                solidcraft_engine::doc::joints::AxisRef::Name(name) => Some(name.clone()),
-                solidcraft_engine::doc::joints::AxisRef::Target(solidcraft_engine::doc::joints::AxisTarget::Origin { axis }) => Some(axis.clone()),
-                solidcraft_engine::doc::joints::AxisRef::Target(solidcraft_engine::doc::joints::AxisTarget::Construction { name }) => {
+                orbe_engine::doc::joints::AxisRef::Name(name) => Some(name.clone()),
+                orbe_engine::doc::joints::AxisRef::Target(orbe_engine::doc::joints::AxisTarget::Origin { axis }) => Some(axis.clone()),
+                orbe_engine::doc::joints::AxisRef::Target(orbe_engine::doc::joints::AxisTarget::Construction { name }) => {
                     Some(name.clone())
                 }
-                solidcraft_engine::doc::joints::AxisRef::Target(solidcraft_engine::doc::joints::AxisTarget::Datum { datum }) => Some(datum.key()),
+                orbe_engine::doc::joints::AxisRef::Target(orbe_engine::doc::joints::AxisTarget::Datum { datum }) => Some(datum.key()),
                 _ => None,
             }?;
-            if matches!(axis.as_ref(), solidcraft_engine::doc::joints::AxisRef::Target(solidcraft_engine::doc::joints::AxisTarget::Datum { .. })) {
+            if matches!(axis.as_ref(), orbe_engine::doc::joints::AxisRef::Target(orbe_engine::doc::joints::AxisTarget::Datum { .. })) {
                 return Some(Sel::Axis { name });
             }
             let name = if o.occurrence == 0 {
@@ -605,9 +605,9 @@ pub(crate) fn side_pick(app: &SolveApp, o: &JointOrigin) -> Option<Sel> {
     // The pick is in its part's coordinates; the placed bodies are in the world.
     let path = origin_placement(s, o)?;
     let (_, at) = s.doc.path_placement(&path)?;
-    let p = solidcraft_engine::doc::apply_point(&at, pick);
+    let p = orbe_engine::doc::apply_point(&at, pick);
     let st = crate::open_meshing::session_world(s);
-    let own: Vec<&solidcraft_engine::doc::ModelBody> = st.bodies.iter().filter(|b| placement_of_body(s, &b.name).as_ref() == Some(&path)).collect();
+    let own: Vec<&orbe_engine::doc::ModelBody> = st.bodies.iter().filter(|b| placement_of_body(s, &b.name).as_ref() == Some(&path)).collect();
     let named = match (face, edge) {
         (Some(name), _) => own.iter().filter_map(|b| named_face(b, name, p)).min_by(|a, b| a.0.total_cmp(&b.0)),
         (None, Some(name)) => own.iter().filter_map(|b| named_edge(b, name, p)).min_by(|a, b| a.0.total_cmp(&b.0)),
@@ -633,9 +633,9 @@ fn edge_dist(m: &Mesh, i: usize, p: Vec3) -> Option<f64> {
 }
 
 /// The face of `b` the name `name` names, the piece nearest `p` when it has several.
-fn named_face(b: &solidcraft_engine::doc::ModelBody, name: &str, p: Vec3) -> Option<(f64, Sel)> {
+fn named_face(b: &orbe_engine::doc::ModelBody, name: &str, p: Vec3) -> Option<(f64, Sel)> {
     let m = b.mesh();
-    let names = solidcraft_engine::doc::naming::face_names(b);
+    let names = orbe_engine::doc::naming::face_names(b);
     names
         .iter()
         .enumerate()
@@ -645,13 +645,13 @@ fn named_face(b: &solidcraft_engine::doc::ModelBody, name: &str, p: Vec3) -> Opt
 }
 
 /// The edge of `b` the name `name` names (a split edge: the piece nearest `p`).
-fn named_edge(b: &solidcraft_engine::doc::ModelBody, name: &str, p: Vec3) -> Option<(f64, Sel)> {
+fn named_edge(b: &orbe_engine::doc::ModelBody, name: &str, p: Vec3) -> Option<(f64, Sel)> {
     let m = b.mesh();
-    let names = solidcraft_engine::doc::naming::edge_names(b);
+    let names = orbe_engine::doc::naming::edge_names(b);
     let index = match names.iter().position(|n| n == name) {
         Some(i) => i,
         None => {
-            let at = solidcraft_engine::doc::naming::find_edge(b, name, p).ok()?;
+            let at = orbe_engine::doc::naming::find_edge(b, name, p).ok()?;
             (0..m.edges.len())
                 .min_by(|x, y| edge_dist(&m, *x, at).unwrap_or(f64::INFINITY).total_cmp(&edge_dist(&m, *y, at).unwrap_or(f64::INFINITY)))?
         }
@@ -661,7 +661,7 @@ fn named_edge(b: &solidcraft_engine::doc::ModelBody, name: &str, p: Vec3) -> Opt
 }
 
 /// The face (or edge) of the bodies `own` nearest `p`.
-fn nearest_pick(own: &[&solidcraft_engine::doc::ModelBody], p: Vec3, edges: bool) -> Option<Sel> {
+fn nearest_pick(own: &[&orbe_engine::doc::ModelBody], p: Vec3, edges: bool) -> Option<Sel> {
     let mut best: Option<(f64, Sel)> = None;
     for b in own {
         let m = b.mesh();
@@ -686,7 +686,7 @@ fn nearest_pick(own: &[&solidcraft_engine::doc::ModelBody], p: Vec3, edges: bool
 }
 
 /// Default name for a new joint based on its type (e.g. "Planar Joint1", "Revolute Joint1").
-pub(crate) fn default_joint_name(doc: &solidcraft_engine::doc::Document, kind: JointKind) -> String {
+pub(crate) fn default_joint_name(doc: &orbe_engine::doc::Document, kind: JointKind) -> String {
     let prefix = format!("{} Joint", kind_label(kind));
     let names: std::collections::BTreeSet<_> = doc.assembly.joints.iter().map(|j| j.name.as_str()).collect();
     let number = (1..=doc.assembly.joints.len().saturating_add(1)).find(|n| !names.contains(format!("{prefix}{n}").as_str())).unwrap_or(1);
@@ -834,7 +834,7 @@ pub fn edit_link(app: &SolveApp, index: usize) -> Option<Dialog> {
             vec![],
         ),
         Coupling::Cam(c) => {
-            use solidcraft_engine::doc::joints::cam::Follower;
+            use orbe_engine::doc::joints::cam::Follower;
             let follower = match &c.follower {
                 Follower::Roller { .. } => 1,
                 Follower::Flat => 2,
@@ -885,7 +885,7 @@ pub fn find_joint(app: &mut SolveApp, id: u64) {
         return;
     }
     let mut cam = app.cam;
-    cam.fit(&solidcraft_engine::render::view_bounds(&bb));
+    cam.fit(&orbe_engine::render::view_bounds(&bb));
     app.animate_to(cam);
 }
 
@@ -1060,9 +1060,9 @@ pub(crate) fn face_normal_near(m: &Mesh, f: u32, p: Vec3) -> Option<Vec3> {
 /// The hover label tag: "Plane" or "Axis" when picking planes or axes, else the snap kind's name.
 pub(crate) fn snap_tag(s: &SnapPt) -> &'static str {
     if s.param.get("plane").is_some() {
-        solidcraft_ui_text::tr("ui.plane")
+        orbe_ui_text::tr("ui.plane")
     } else if s.param.get("axis").is_some() {
-        solidcraft_ui_text::tr("ui.axis")
+        orbe_ui_text::tr("ui.axis")
     } else {
         snap_name(s.kind)
     }
@@ -1075,13 +1075,13 @@ pub fn snap_of(s: &Session, sel: &Sel) -> Option<SnapPt> {
     let (body, mut snap) = match sel {
         Sel::Plane { name } => {
             // A datum side round-trips through its key: the pick stands for that placement's datum.
-            if let Some(datum) = solidcraft_engine::doc::construct::DatumRef::parse_key(name) {
+            if let Some(datum) = orbe_engine::doc::construct::DatumRef::parse_key(name) {
                 let occ = datum.path.last().copied().unwrap_or(0);
-                let t = if occ == 0 { solidcraft_engine::doc::IDENTITY } else { solidcraft_engine::doc::joints::occurrence_world(&s.doc, occ) };
+                let t = if occ == 0 { orbe_engine::doc::IDENTITY } else { orbe_engine::doc::joints::occurrence_world(&s.doc, occ) };
                 let (at, z) = match datum.item.geom() {
-                    solidcraft_engine::doc::construct::ConstructGeom::Plane(p) => (
-                        solidcraft_engine::doc::apply_point(&t, p.origin),
-                        solidcraft_engine::doc::apply_vector(&t, p.normal()).normalized().unwrap_or(Vec3::Z),
+                    orbe_engine::doc::construct::ConstructGeom::Plane(p) => (
+                        orbe_engine::doc::apply_point(&t, p.origin),
+                        orbe_engine::doc::apply_vector(&t, p.normal()).normalized().unwrap_or(Vec3::Z),
                     ),
                     _ => return None,
                 };
@@ -1111,33 +1111,33 @@ pub fn snap_of(s: &Session, sel: &Sel) -> Option<SnapPt> {
             };
             let upper = plane_name.to_ascii_uppercase();
             let (local_origin, local_normal) = if matches!(upper.as_str(), "XY" | "XZ" | "YZ") {
-                let p = solidcore_record::Plane::named(&upper)?;
+                let p = orbecore_record::Plane::named(&upper)?;
                 (p.origin, p.normal().normalized().unwrap_or(Vec3::Z))
             } else {
                 let selected_component = if occ == 0 { 0 } else { s.doc.occurrences.iter().find(|o| o.id == occ).map(|o| o.component).unwrap_or(0) };
                 let c = model_st.construct.iter().find(|c| {
                     c.name == plane_name
                         && s.doc.feature(c.feature).map(|f| f.component) == Some(selected_component)
-                        && matches!(&c.geom, solidcraft_engine::doc::construct::ConstructGeom::Plane(_))
+                        && matches!(&c.geom, orbe_engine::doc::construct::ConstructGeom::Plane(_))
                 })?;
                 match &c.geom {
-                    solidcraft_engine::doc::construct::ConstructGeom::Plane(p) => (p.origin, p.normal().normalized().unwrap_or(Vec3::Z)),
+                    orbe_engine::doc::construct::ConstructGeom::Plane(p) => (p.origin, p.normal().normalized().unwrap_or(Vec3::Z)),
                     _ => return None,
                 }
             };
-            let t = if occ == 0 { solidcraft_engine::doc::IDENTITY } else { solidcraft_engine::doc::joints::occurrence_world(&s.doc, occ) };
-            let at = solidcraft_engine::doc::apply_point(&t, local_origin);
-            let z = solidcraft_engine::doc::apply_vector(&t, local_normal).normalized().unwrap_or(Vec3::Z);
+            let t = if occ == 0 { orbe_engine::doc::IDENTITY } else { orbe_engine::doc::joints::occurrence_world(&s.doc, occ) };
+            let at = orbe_engine::doc::apply_point(&t, local_origin);
+            let z = orbe_engine::doc::apply_vector(&t, local_normal).normalized().unwrap_or(Vec3::Z);
             ("", SnapPt { at, z, kind: SnapKind::FaceCenter, param: json!({"occurrence": occ, "plane": plane_name}) })
         }
         Sel::Axis { name } => {
-            if let Some(datum) = solidcraft_engine::doc::construct::DatumRef::parse_key(name) {
+            if let Some(datum) = orbe_engine::doc::construct::DatumRef::parse_key(name) {
                 let occ = datum.path.last().copied().unwrap_or(0);
-                let t = if occ == 0 { solidcraft_engine::doc::IDENTITY } else { solidcraft_engine::doc::joints::occurrence_world(&s.doc, occ) };
+                let t = if occ == 0 { orbe_engine::doc::IDENTITY } else { orbe_engine::doc::joints::occurrence_world(&s.doc, occ) };
                 let (at, z) = match datum.item.geom() {
-                    solidcraft_engine::doc::construct::ConstructGeom::Axis { origin, dir } => (
-                        solidcraft_engine::doc::apply_point(&t, origin),
-                        solidcraft_engine::doc::apply_vector(&t, dir).normalized().unwrap_or(Vec3::Z),
+                    orbe_engine::doc::construct::ConstructGeom::Axis { origin, dir } => (
+                        orbe_engine::doc::apply_point(&t, origin),
+                        orbe_engine::doc::apply_vector(&t, dir).normalized().unwrap_or(Vec3::Z),
                     ),
                     _ => return None,
                 };
@@ -1176,26 +1176,26 @@ pub fn snap_of(s: &Session, sel: &Sel) -> Option<SnapPt> {
             } else {
                 let c = model_st.construct.iter().find(|c| c.name == axis_name)?;
                 match &c.geom {
-                    solidcraft_engine::doc::construct::ConstructGeom::Axis { origin, dir } => (*origin, dir.normalized().unwrap_or(Vec3::Z)),
+                    orbe_engine::doc::construct::ConstructGeom::Axis { origin, dir } => (*origin, dir.normalized().unwrap_or(Vec3::Z)),
                     _ => return None,
                 }
             };
-            let t = if occ == 0 { solidcraft_engine::doc::IDENTITY } else { solidcraft_engine::doc::joints::occurrence_world(&s.doc, occ) };
-            let at = solidcraft_engine::doc::apply_point(&t, local_origin);
-            let z = solidcraft_engine::doc::apply_vector(&t, local_dir).normalized().unwrap_or(Vec3::Z);
+            let t = if occ == 0 { orbe_engine::doc::IDENTITY } else { orbe_engine::doc::joints::occurrence_world(&s.doc, occ) };
+            let at = orbe_engine::doc::apply_point(&t, local_origin);
+            let z = orbe_engine::doc::apply_vector(&t, local_dir).normalized().unwrap_or(Vec3::Z);
             ("", SnapPt { at, z, kind: SnapKind::EdgeMid, param: json!({"occurrence": occ, "axis": axis_name}) })
         }
         Sel::ConstructionPoint { name } => {
             let c = model_st.construct.iter().find(|c| c.name == *name)?;
             let p = match &c.geom {
-                solidcraft_engine::doc::construct::ConstructGeom::Point(p) => *p,
+                orbe_engine::doc::construct::ConstructGeom::Point(p) => *p,
                 _ => return None,
             };
             let comp = s.doc.feature(c.feature).map(|f| f.component).unwrap_or(0);
             let occ = if comp == 0 { 0 } else { s.doc.occurrence_of(comp).map(|o| o.id).unwrap_or(0) };
-            let t = if occ == 0 { solidcraft_engine::doc::IDENTITY } else { solidcraft_engine::doc::joints::occurrence_world(&s.doc, occ) };
-            let at = solidcraft_engine::doc::apply_point(&t, p);
-            let z = solidcraft_engine::doc::apply_vector(&t, Vec3::Z).normalized().unwrap_or(Vec3::Z);
+            let t = if occ == 0 { orbe_engine::doc::IDENTITY } else { orbe_engine::doc::joints::occurrence_world(&s.doc, occ) };
+            let at = orbe_engine::doc::apply_point(&t, p);
+            let z = orbe_engine::doc::apply_vector(&t, Vec3::Z).normalized().unwrap_or(Vec3::Z);
             ("", SnapPt { at, z, kind: SnapKind::Vertex, param: json!({"occurrence": occ, "point": pt(at), "z": pt(z)}) })
         }
         Sel::Face { body, index, point } => {
@@ -1205,7 +1205,7 @@ pub fn snap_of(s: &Session, sel: &Sel) -> Option<SnapPt> {
             match f.plane_normal {
                 Some(n) => (body.as_str(), SnapPt { at: f.centroid, z: n, kind: SnapKind::FaceCenter, param: json!({"face": pt(*point)}) }),
                 None => {
-                    let c = solidcraft_engine::kernel::cylinder_face_at(&b.body, *point)?;
+                    let c = orbe_engine::kernel::cylinder_face_at(&b.body, *point)?;
                     let sv = (*point - c.axis_point).dot(c.axis);
                     let (at, dir) = if (sv - c.start).abs() <= (c.end - sv).abs() { (c.start, -1.0) } else { (c.end, 1.0) };
                     (
@@ -1253,7 +1253,7 @@ pub fn snap_of(s: &Session, sel: &Sel) -> Option<SnapPt> {
             // The corner of the edges meeting there, kept by their names, z along the part's +Z
             // as a point's is.
             let z = occurrence_of_body(s, body)
-                .map_or(Vec3::Z, |o| solidcraft_engine::doc::apply_vector(&solidcraft_engine::doc::joints::occurrence_world(&s.doc, o), Vec3::Z));
+                .map_or(Vec3::Z, |o| orbe_engine::doc::apply_vector(&orbe_engine::doc::joints::occurrence_world(&s.doc, o), Vec3::Z));
             let mut param = json!({"edge": pt(*point), "corner": pt(*point), "z": pt(z)});
             // A woken point on a part that is no corner (an edge's middle, #11231) is kept by the
             // edge it lies on, so it follows that edge as a pick of the edge does.
@@ -1326,7 +1326,7 @@ fn placed_on(snap: &mut SnapPt, path: &[u64]) {
 /// `snaps`: whether the dialog's active input takes joint snaps ([`takes_snaps`]). The caller
 /// says so, because the overlay draws with the dialog held apart from `app`.
 pub(crate) fn woken_pick(app: &SolveApp, snaps: bool, sel: Sel) -> Sel {
-    use solidcraft_engine::snap::SnapKind as Kind;
+    use orbe_engine::snap::SnapKind as Kind;
     let woken = &app.viewport.woken;
     if !snaps {
         return sel;
@@ -1361,7 +1361,7 @@ pub(crate) fn takes_snaps(d: &Dialog) -> bool {
 }
 
 /// The flat face or round edge of `body` whose centre is at `at`, if one is.
-fn centre_source(st: &solidcraft_engine::doc::ModelState, body: &str, at: Vec3) -> Option<Sel> {
+fn centre_source(st: &orbe_engine::doc::ModelState, body: &str, at: Vec3) -> Option<Sel> {
     let b = st.body(body)?;
     let near = |p: Vec3| p.dist(at) <= 1e-6 * (1.0 + at.len());
     let m = b.mesh();
@@ -1379,8 +1379,8 @@ pub(crate) struct SnapMemo(std::sync::Mutex<Snaps>);
 
 #[derive(Default)]
 struct Snaps {
-    world: std::sync::Weak<solidcraft_engine::doc::ModelState>,
-    doc: std::sync::Weak<solidcraft_engine::doc::Document>,
+    world: std::sync::Weak<orbe_engine::doc::ModelState>,
+    doc: std::sync::Weak<orbe_engine::doc::Document>,
     active_sketch: Option<u64>,
     /// Least recently used first.
     snaps: Vec<(Sel, Option<SnapPt>)>,
@@ -1421,13 +1421,13 @@ pub(crate) fn face_point_source(
     app: &SolveApp,
     snaps: bool,
     sel: &Sel,
-) -> Option<(solidcraft_engine::snap::SnapKind, solidcraft_engine::snap::SnapSource)> {
-    use solidcraft_engine::snap::SnapKind as Kind;
+) -> Option<(orbe_engine::snap::SnapKind, orbe_engine::snap::SnapSource)> {
+    use orbe_engine::snap::SnapKind as Kind;
     let Sel::Vertex { point, .. } = sel else { return None };
     let item = app.viewport.woken.item.as_ref().filter(|i| snaps && matches!(i, Sel::Face { .. }))?;
     let tol = 1e-4 * (1.0 + point.len());
     let scratch = crate::viewport::interaction_session(app);
-    solidcraft_engine::snap::snap_points_from(scratch.as_ref().unwrap_or(&app.session), item)
+    orbe_engine::snap::snap_points_from(scratch.as_ref().unwrap_or(&app.session), item)
         .into_iter()
         .find(|(p, from)| p.at.dist(*point) <= tol && matches!(p.kind, Kind::End | Kind::Middle | Kind::Centre) && from.normal.is_some())
         .map(|(p, from)| (p.kind, from))
@@ -1436,8 +1436,8 @@ pub(crate) fn face_point_source(
 /// A face's corner, edge middle or hole centre as a joint origin that lies on the face: z along
 /// the face's outward normal, the face, edge and corner kept by name (`joint.create`'s `edge`
 /// with `on` and no `z`; a hole's `circle`).
-fn face_tied(s: &Session, sel: &Sel, kind: solidcraft_engine::snap::SnapKind, from: &solidcraft_engine::snap::SnapSource) -> Option<SnapPt> {
-    use solidcraft_engine::snap::SnapKind as Kind;
+fn face_tied(s: &Session, sel: &Sel, kind: orbe_engine::snap::SnapKind, from: &orbe_engine::snap::SnapSource) -> Option<SnapPt> {
+    use orbe_engine::snap::SnapKind as Kind;
     let Sel::Vertex { body, point } = sel else { return None };
     let (face, normal) = (from.face?, from.normal?);
     let (kind, mut param) = match kind {
@@ -1509,7 +1509,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Asm, inputs: &mut Vec
             }
         }
         Asm::NewComponent { name, activate } => {
-            enter |= text_row(ui, "Name", name, solidcraft_ui_text::tr_label("Component1")).0;
+            enter |= text_row(ui, "Name", name, orbe_ui_text::tr_label("Component1")).0;
             crate::ui_kit::options(ui, "component_options", &mut [("Activate", activate)]);
         }
         Asm::Joint(f) => {
@@ -1525,8 +1525,8 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Asm, inputs: &mut Vec
                 ui.vertical(|ui| {
                     crate::ui_kit::status_line(ui, &why, crate::ui_kit::StatusTone::Warning);
                     if !bodies.is_empty()
-                        && crate::ui_kit::button(ui, solidcraft_ui_text::tr("cmd.component_from_bodies"), crate::ui_kit::Button::Normal)
-                            .backing_on_hover_text(solidcraft_ui_text::tr("joint.from_bodies_hint"))
+                        && crate::ui_kit::button(ui, orbe_ui_text::tr("cmd.component_from_bodies"), crate::ui_kit::Button::Normal)
+                            .backing_on_hover_text(orbe_ui_text::tr("joint.from_bodies_hint"))
                             .clicked()
                     {
                         // A refusal shows on the status line; the picks stay either way.
@@ -1538,7 +1538,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Asm, inputs: &mut Vec
                 // and offer to unground the second, so the preview shows the joint placing it.
                 ui.vertical(|ui| {
                     crate::ui_kit::status_line(ui, &held.why, crate::ui_kit::StatusTone::Warning);
-                    let label = solidcraft_ui_text::format("joint.unground_part", &[("occurrence", &held.name)]);
+                    let label = orbe_ui_text::format("joint.unground_part", &[("occurrence", &held.name)]);
                     let r = crate::ui_kit::button(ui, label, crate::ui_kit::Button::Normal);
                     crate::scenario::publish_handle("joint:unground", r.rect.center());
                     if r.clicked() {
@@ -1579,7 +1579,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Asm, inputs: &mut Vec
                 });
                 if let Some(problem) = f.alignment_origin_problem {
                     form_row(ui, "", |ui| {
-                        ui.label(RichText::new(solidcraft_ui_text::tr(problem)).color(t.warning));
+                        ui.label(RichText::new(orbe_ui_text::tr(problem)).color(t.warning));
                     });
                 }
                 enter |= expr_row(ui, "Angle", &mut f.angle);
@@ -1607,9 +1607,9 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Asm, inputs: &mut Vec
             let kind = f.joint_kind();
             if kind != JointKind::Rigid {
                 form_row(ui, "Animate", |ui| {
-                    let label = solidcraft_ui_text::tr(if f.animate { "ui.joint_stop" } else { "ui.joint_play" });
+                    let label = orbe_ui_text::tr(if f.animate { "ui.joint_stop" } else { "ui.joint_play" });
                     if crate::ui_kit::button(ui, label, crate::ui_kit::Button::Normal)
-                        .backing_on_hover_text(solidcraft_ui_text::tr_label("Play the joint's motion in the view"))
+                        .backing_on_hover_text(orbe_ui_text::tr_label("Play the joint's motion in the view"))
                         .clicked()
                     {
                         f.animate = !f.animate;
@@ -1666,8 +1666,8 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Asm, inputs: &mut Vec
             }
         }
         Asm::JointOrigin { name, frame, .. } => {
-            enter |= text_row(ui, "Name", name, solidcraft_ui_text::tr_label("Joint Origin1")).0;
-            crate::ui_kit::checkbox(ui, solidcraft_ui_text::tr_label("Export as a robot frame"), frame);
+            enter |= text_row(ui, "Name", name, orbe_ui_text::tr_label("Joint Origin1")).0;
+            crate::ui_kit::checkbox(ui, orbe_ui_text::tr_label("Export as a robot frame"), frame);
         }
         Asm::RigidGroup => {}
         Asm::Drive { joint, values, focus } => {
@@ -1679,9 +1679,9 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Asm, inputs: &mut Vec
             if let Some((id, name)) = &rigid {
                 let mut edit = false;
                 ui.vertical(|ui| {
-                    let why = solidcraft_ui_text::format("drive.rigid", &[("joint", name.as_str())]);
+                    let why = orbe_ui_text::format("drive.rigid", &[("joint", name.as_str())]);
                     crate::ui_kit::status_line(ui, &why, crate::ui_kit::StatusTone::Warning);
-                    let r = crate::ui_kit::button(ui, solidcraft_ui_text::tr_label("Edit Joint"), crate::ui_kit::Button::Normal);
+                    let r = crate::ui_kit::button(ui, orbe_ui_text::tr_label("Edit Joint"), crate::ui_kit::Button::Normal);
                     crate::scenario::publish_handle("drive:edit_joint", r.rect.center());
                     edit = r.clicked();
                 });
@@ -1698,7 +1698,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Asm, inputs: &mut Vec
             if list.is_empty() {
                 if rigid.is_none() {
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(solidcraft_ui_text::tr_label("no joint that moves yet")).color(t.text_dim));
+                        ui.label(RichText::new(orbe_ui_text::tr_label("no joint that moves yet")).color(t.text_dim));
                     });
                 }
                 return false;
@@ -1772,7 +1772,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Asm, inputs: &mut Vec
                 ui.vertical(|ui| {
                     ui.label(
                         RichText::new(format!("{} … {}{}", fmt(lo), fmt(hi), if limited { "  (limits)" } else { "  (no limits)" }))
-                            .size(solidcraft_theme::Tokens::get().font_small)
+                            .size(orbe_theme::Tokens::get().font_small)
                             .color(if limited { t.text } else { t.text_dim }),
                     );
                 });
@@ -1844,14 +1844,14 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Asm, inputs: &mut Vec
                         let seconds = ((crate::now_ms() - started) / 1000.0).floor().max(0.0);
                         ui.add(egui::Spinner::new().size(t.font_small));
                         ui.label(
-                            RichText::new(solidcraft_ui_text::format("dialog.computing", &[("seconds", &format!("{seconds:.0}"))])).color(t.text_dim),
+                            RichText::new(orbe_ui_text::format("dialog.computing", &[("seconds", &format!("{seconds:.0}"))])).color(t.text_dim),
                         );
                     });
                 });
             }
             form_row(ui, "", |ui| {
                 if check.is_some() {
-                    if crate::ui_kit::button(ui, solidcraft_ui_text::tr("ui.cancel"), crate::ui_kit::Button::Normal).clicked() {
+                    if crate::ui_kit::button(ui, orbe_ui_text::tr("ui.cancel"), crate::ui_kit::Button::Normal).clicked() {
                         // Its thread finishes the check; the reply is left unread.
                         *check = None;
                     }
@@ -1860,7 +1860,7 @@ pub fn rows(app: &mut SolveApp, ui: &mut egui::Ui, k: &mut Asm, inputs: &mut Vec
                 let stale = result.is_some() && *of != picked;
                 if crate::ui_kit::button(
                     ui,
-                    solidcraft_ui_text::tr(if stale { "dialog.compute_again" } else { "dialog.compute" }),
+                    orbe_ui_text::tr(if stale { "dialog.compute_again" } else { "dialog.compute" }),
                     crate::ui_kit::Button::Normal,
                 )
                 .clicked()
@@ -1893,7 +1893,7 @@ fn find_limits_row(app: &mut SolveApp, ui: &mut egui::Ui, f: &mut JointForm, id:
     if let Some(search) = &f.search {
         // A poisoned lock: the search's thread panicked.
         let reply =
-            search.reply.lock().map(|mut r| r.take()).unwrap_or_else(|_| Some(Err(solidcraft_ui_text::tr("joint.find_limits_failed").to_string())));
+            search.reply.lock().map(|mut r| r.take()).unwrap_or_else(|_| Some(Err(orbe_ui_text::tr("joint.find_limits_failed").to_string())));
         match reply {
             Some(reply) => {
                 // Found for a design changed since (by a script, the control channel, undo), or
@@ -1904,7 +1904,7 @@ fn find_limits_row(app: &mut SolveApp, ui: &mut egui::Ui, f: &mut JointForm, id:
                     f.searched = Some(searched);
                     fill_limits(&app.session.doc, f, reply);
                 } else {
-                    f.found_note = Some(solidcraft_ui_text::tr("joint.find_limits_stale").to_string());
+                    f.found_note = Some(orbe_ui_text::tr("joint.find_limits_stale").to_string());
                 }
                 // The rows above were drawn before this: once more, with what was found.
                 ui.ctx().request_repaint();
@@ -1920,20 +1920,20 @@ fn find_limits_row(app: &mut SolveApp, ui: &mut egui::Ui, f: &mut JointForm, id:
     {
         f.searched = None;
         f.found.clear();
-        f.found_note = Some(solidcraft_ui_text::tr("joint.find_limits_stale").to_string());
+        f.found_note = Some(orbe_ui_text::tr("joint.find_limits_stale").to_string());
     }
     form_row(ui, "", |ui| {
         if f.search.is_some() {
             ui.horizontal(|ui| {
                 ui.add(egui::Spinner::new().size(t.font_small));
-                ui.label(RichText::new(solidcraft_ui_text::tr("joint.finding_limits")).color(t.text_dim));
-                if crate::ui_kit::button(ui, solidcraft_ui_text::tr("ui.cancel"), crate::ui_kit::Button::Normal).clicked() {
+                ui.label(RichText::new(orbe_ui_text::tr("joint.finding_limits")).color(t.text_dim));
+                if crate::ui_kit::button(ui, orbe_ui_text::tr("ui.cancel"), crate::ui_kit::Button::Normal).clicked() {
                     // Its thread finishes within its work budget; the reply is left unread.
                     f.search = None;
                 }
             });
-        } else if crate::ui_kit::button(ui, solidcraft_ui_text::tr("joint.find_limits"), crate::ui_kit::Button::Normal)
-            .backing_on_hover_text(solidcraft_ui_text::tr("joint.find_limits_hint"))
+        } else if crate::ui_kit::button(ui, orbe_ui_text::tr("joint.find_limits"), crate::ui_kit::Button::Normal)
+            .backing_on_hover_text(orbe_ui_text::tr("joint.find_limits_hint"))
             .clicked()
         {
             find_limits(app, f, id, inputs);
@@ -2009,7 +2009,7 @@ fn find_limits(app: &SolveApp, f: &mut JointForm, id: u64, inputs: &[SelInput]) 
 /// tenth of a degree, a hundredth of the design's length unit), and its row ticked once both
 /// are; a side with nothing to meet keeps what it had. A line under each row says what stopped
 /// each side.
-fn fill_limits(doc: &solidcraft_engine::doc::Document, f: &mut JointForm, reply: Result<Value, String>) {
+fn fill_limits(doc: &orbe_engine::doc::Document, f: &mut JointForm, reply: Result<Value, String>) {
     let r = match reply {
         Ok(r) => r,
         Err(e) => {
@@ -2019,7 +2019,7 @@ fn fill_limits(doc: &solidcraft_engine::doc::Document, f: &mut JointForm, reply:
     };
     let kind = f.joint_kind();
     let unit = crate::length_input::unit(doc).to_string();
-    let scale = solidcraft_engine::doc::expr::unit_info(&unit).map(|(_, scale)| scale).filter(|s| *s > 0.0).unwrap_or(1.0);
+    let scale = orbe_engine::doc::expr::unit_info(&unit).map(|(_, scale)| scale).filter(|s| *s > 0.0).unwrap_or(1.0);
     f.found = vec![String::new(); f.limits.len()];
     for v in r["values"].as_array().into_iter().flatten() {
         let Some(i) = v["index"].as_u64().and_then(|i| usize::try_from(i).ok()) else { continue };
@@ -2039,20 +2039,20 @@ fn fill_limits(doc: &solidcraft_engine::doc::Document, f: &mut JointForm, reply:
         let (min, max) = (lo.map(shown), hi.map(shown));
         let mut lines = Vec::new();
         for (label, found, by) in [("Minimum", &min, &v["min_by"]), ("Maximum", &max, &v["max_by"])] {
-            let which = solidcraft_ui_text::tr_label(label);
+            let which = orbe_ui_text::tr_label(label);
             let value = found.as_ref().map(|(_, shown)| shown.as_str()).unwrap_or_default();
             lines.push(match by.as_str() {
-                Some("loop") => solidcraft_ui_text::format("joint.limit_loop", &[("side", which), ("value", value)]),
-                Some("limit") => solidcraft_ui_text::format("joint.limit_limit", &[("side", which), ("value", value)]),
-                Some("turn") => solidcraft_ui_text::format("joint.limit_turn", &[("side", which), ("value", value)]),
+                Some("loop") => orbe_ui_text::format("joint.limit_loop", &[("side", which), ("value", value)]),
+                Some("limit") => orbe_ui_text::format("joint.limit_limit", &[("side", which), ("value", value)]),
+                Some("turn") => orbe_ui_text::format("joint.limit_turn", &[("side", which), ("value", value)]),
                 Some(_) => {
                     // Down to a tenth, so it never claims more than was searched.
                     let range = (v["range"].as_f64().filter(|x| x.is_finite()).unwrap_or(0.0) / scale * 10.0).floor() / 10.0;
-                    solidcraft_ui_text::format("joint.limit_range", &[("side", which), ("range", &num(range, &unit))])
+                    orbe_ui_text::format("joint.limit_range", &[("side", which), ("range", &num(range, &unit))])
                 }
                 None => {
                     let (a, b) = (by["a"].as_str().unwrap_or_default(), by["b"].as_str().unwrap_or_default());
-                    solidcraft_ui_text::format("joint.limit_contact", &[("side", which), ("value", value), ("a", a), ("b", b)])
+                    orbe_ui_text::format("joint.limit_contact", &[("side", which), ("value", value), ("a", a), ("b", b)])
                 }
             });
         }
@@ -2073,7 +2073,7 @@ fn fill_limits(doc: &solidcraft_engine::doc::Document, f: &mut JointForm, reply:
         .map(|o| format!("{} / {}", o["a"].as_str().unwrap_or_default(), o["b"].as_str().unwrap_or_default()))
         .collect();
     if !overlapping.is_empty() {
-        f.found_note = Some(solidcraft_ui_text::format("joint.limits_overlapping", &[("pairs", &overlapping.join(", "))]));
+        f.found_note = Some(orbe_ui_text::format("joint.limits_overlapping", &[("pairs", &overlapping.join(", "))]));
     }
 }
 
@@ -2096,7 +2096,7 @@ fn interference(app: &SolveApp, picked: &[Sel], clearance: &str) -> Check {
             if app.apply_off_thread.is_some() {
                 let (ahead, world, out, params) =
                     (app.session.ahead(), crate::open_meshing::session_world(&app.session), check.reply.clone(), p.clone());
-                let spawned = solidcraft_engine::kernel::kernel_thread("interference").spawn(move || {
+                let spawned = orbe_engine::kernel::kernel_thread("interference").spawn(move || {
                     let r = check_now(ahead, &world, params);
                     if let Ok(mut slot) = out.lock() {
                         *slot = Some(r);
@@ -2108,7 +2108,7 @@ fn interference(app: &SolveApp, picked: &[Sel], clearance: &str) -> Check {
             }
             check_now(app.session.ahead(), &crate::open_meshing::session_world(&app.session), p)
         }
-        _ => (json!({ "error": solidcraft_ui_text::tr("dialog.clearance_invalid") }), Vec::new()),
+        _ => (json!({ "error": orbe_ui_text::tr("dialog.clearance_invalid") }), Vec::new()),
     };
     if let Ok(mut slot) = check.reply.lock() {
         *slot = Some(reply);
@@ -2118,7 +2118,7 @@ fn interference(app: &SolveApp, picked: &[Sel], clearance: &str) -> Check {
 
 /// `inspect.clearance` with `p` on a copy of the session, and the volume each pair it finds
 /// overlapping shares ([`overlap_meshes`]).
-fn check_now(ahead: solidcraft_engine::Ahead, world: &solidcraft_engine::doc::ModelState, p: Value) -> (Value, Vec<Mesh>) {
+fn check_now(ahead: orbe_engine::Ahead, world: &orbe_engine::doc::ModelState, p: Value) -> (Value, Vec<Mesh>) {
     // One reply for the one command.
     match ahead.replies(&[("inspect.clearance".to_string(), p)]).pop() {
         Some(Ok(r)) => {
@@ -2133,8 +2133,8 @@ fn check_now(ahead: solidcraft_engine::Ahead, world: &solidcraft_engine::doc::Mo
 /// The volume each pair in an `inspect.clearance` reply's `overlaps` shares, meshed in world
 /// placement. Each pair runs on a kernel worker with the kernel's stack, whatever thread asks
 /// (the window thread's is 1 MiB on Windows).
-fn overlap_meshes(st: &solidcraft_engine::doc::ModelState, r: &Value) -> Vec<Mesh> {
-    use solidcraft_engine::kernel;
+fn overlap_meshes(st: &orbe_engine::doc::ModelState, r: &Value) -> Vec<Mesh> {
+    use orbe_engine::kernel;
     let pairs: Vec<_> =
         r["overlaps"].as_array().into_iter().flatten().filter_map(|hit| Some((st.body(hit["a"].as_str()?)?, st.body(hit["b"].as_str()?)?))).collect();
     kernel::map_with_local_pools(&pairs, usize::MAX, |&(a, b)| {
@@ -2157,7 +2157,7 @@ fn interference_rows(app: &SolveApp, ui: &mut egui::Ui, r: &Value) {
     }
     let hits = r["overlaps"].as_array().cloned().unwrap_or_default();
     form_row(ui, "Checked", |ui| {
-        ui.label(solidcraft_ui_text::format("dialog.bodies_count", &[("count", &r["bodies"].as_u64().unwrap_or(0).to_string())]));
+        ui.label(orbe_ui_text::format("dialog.bodies_count", &[("count", &r["bodies"].as_u64().unwrap_or(0).to_string())]));
     });
     let unchecked = r["unchecked"].as_array().cloned().unwrap_or_default();
     let near = r["near"].as_array().cloned().unwrap_or_default();
@@ -2168,7 +2168,7 @@ fn interference_rows(app: &SolveApp, ui: &mut egui::Ui, r: &Value) {
     // Pairs closer than the clearance, nearest first.
     if !near.is_empty() {
         form_row(ui, "Too close", |ui| {
-            ui.label(RichText::new(solidcraft_ui_text::tr("ui.distance")).semibold().color(solidcraft_theme::Tokens::get().text));
+            ui.label(RichText::new(orbe_ui_text::tr("ui.distance")).semibold().color(orbe_theme::Tokens::get().text));
         });
     }
     for h in &near {
@@ -2180,7 +2180,7 @@ fn interference_rows(app: &SolveApp, ui: &mut egui::Ui, r: &Value) {
     let nearest = r["nearest"].as_object().cloned().unwrap_or_default();
     if !nearest.is_empty() {
         form_row(ui, "Nearest", |ui| {
-            ui.label(RichText::new(solidcraft_ui_text::tr("ui.distance")).semibold().color(solidcraft_theme::Tokens::get().text));
+            ui.label(RichText::new(orbe_ui_text::tr("ui.distance")).semibold().color(orbe_theme::Tokens::get().text));
         });
     }
     for (body, list) in &nearest {
@@ -2194,7 +2194,7 @@ fn interference_rows(app: &SolveApp, ui: &mut egui::Ui, r: &Value) {
     }
     if !hits.is_empty() {
         form_row(ui, "Interferes", |ui| {
-            ui.label(RichText::new(solidcraft_ui_text::tr_label("Volume")).semibold().color(solidcraft_theme::Tokens::get().text));
+            ui.label(RichText::new(orbe_ui_text::tr_label("Volume")).semibold().color(orbe_theme::Tokens::get().text));
         });
     }
     for h in hits {
@@ -2205,7 +2205,7 @@ fn interference_rows(app: &SolveApp, ui: &mut egui::Ui, r: &Value) {
     // Pairs the check could not work out: not clear, not known to interfere.
     for u in unchecked {
         form_row(ui, &format!("{} · {}", u["a"].as_str().unwrap_or(""), u["b"].as_str().unwrap_or("")), |ui| {
-            ui.label(RichText::new(solidcraft_ui_text::tr("dialog.could_not_be_checked")).color(t.warning))
+            ui.label(RichText::new(orbe_ui_text::tr("dialog.could_not_be_checked")).color(t.warning))
                 .backing_on_hover_text(u["reason"].as_str().unwrap_or(""));
         });
     }
@@ -2340,7 +2340,7 @@ pub(crate) fn resolve_alignment_order(s: &Session, d: &mut Dialog, interaction: 
             let frames = s.doc.body_frames_with_source(&raw);
             let moved = origins.map(|o| {
                 frames.iter().any(|(body, _, _, path, _)| {
-                    path.first().copied().unwrap_or(0) == o && view.to_document.get(body).is_some_and(|m| !solidcraft_engine::doc::is_identity(m))
+                    path.first().copied().unwrap_or(0) == o && view.to_document.get(body).is_some_and(|m| !orbe_engine::doc::is_identity(m))
                 })
             });
             match moved {
@@ -2462,11 +2462,11 @@ fn primary_alignment_frame(s: &Session, d: &Dialog, side: usize) -> Option<(Vec3
     {
         *x = None;
     }
-    let frame = solidcraft_engine::doc::joints::resolve_origin(&s.doc, &s.model.state(), &origin).ok()?;
-    let placement = if origin.occurrence == 0 { solidcraft_engine::doc::IDENTITY } else { s.occurrence_placement(&[origin.occurrence]).ok()?.world };
+    let frame = orbe_engine::doc::joints::resolve_origin(&s.doc, &s.model.state(), &origin).ok()?;
+    let placement = if origin.occurrence == 0 { orbe_engine::doc::IDENTITY } else { s.occurrence_placement(&[origin.occurrence]).ok()?.world };
     Some((
-        solidcraft_engine::doc::apply_point(&placement, Vec3::new(frame[3][0], frame[3][1], frame[3][2])),
-        solidcraft_engine::doc::apply_vector(&placement, Vec3::new(frame[2][0], frame[2][1], frame[2][2])),
+        orbe_engine::doc::apply_point(&placement, Vec3::new(frame[3][0], frame[3][1], frame[3][2])),
+        orbe_engine::doc::apply_vector(&placement, Vec3::new(frame[2][0], frame[2][1], frame[2][2])),
     ))
 }
 
@@ -2491,11 +2491,11 @@ fn alignment_pick(s: &Session, sel: &Sel, center: bool) -> Result<Value, String>
                 return Err("secondary alignment on nested occurrence paths is not supported yet".into());
             }
             let b = model.body(source).ok_or("alignment body no longer exists")?;
-            let names = solidcraft_engine::doc::naming::face_names(b);
+            let names = orbe_engine::doc::naming::face_names(b);
             let face_name = |i: usize| -> Result<String, String> {
                 names
                     .get(i)
-                    .filter(|n| !n.is_empty() && solidcraft_engine::doc::naming::face_name_exact(b, i))
+                    .filter(|n| !n.is_empty() && orbe_engine::doc::naming::face_name_exact(b, i))
                     .cloned()
                     .ok_or_else(|| "alignment face has no exact persistent name".into())
             };
@@ -2512,14 +2512,14 @@ fn alignment_pick(s: &Session, sel: &Sel, center: bool) -> Result<Value, String>
                     Ok(names.join("|"))
                 };
                 match &edge.curve {
-                    solidcore_record::brep::Curve::Circle { .. } => {
+                    orbecore_record::brep::Curve::Circle { .. } => {
                         let cylinders: Vec<_> = faces
                             .iter()
                             .copied()
                             .filter(|i| {
                                 matches!(
-                                    solidcraft_engine::kernel::face_surface(&b.body, *i),
-                                    Some(solidcraft_engine::kernel::FaceSurface::Cylinder { .. })
+                                    orbe_engine::kernel::face_surface(&b.body, *i),
+                                    Some(orbe_engine::kernel::FaceSurface::Cylinder { .. })
                                 )
                             })
                             .collect();
@@ -2534,13 +2534,13 @@ fn alignment_pick(s: &Session, sel: &Sel, center: bool) -> Result<Value, String>
                             _ => return Err("select a circular rim with one cylindrical wall and one end face".into()),
                         }
                     }
-                    solidcore_record::brep::Curve::Line { .. } => json!({"reference":{"type":"edge","name":edge_name()?}}),
+                    orbecore_record::brep::Curve::Line { .. } => json!({"reference":{"type":"edge","name":edge_name()?}}),
                     _ => return Err("alignment edge must be an exact line or circle".into()),
                 }
             } else {
-                match solidcraft_engine::kernel::face_surface(&b.body, *index) {
-                    Some(solidcraft_engine::kernel::FaceSurface::Plane { .. }) => json!({"face":face_name(*index)?}),
-                    Some(solidcraft_engine::kernel::FaceSurface::Cylinder { .. }) if !center => {
+                match orbe_engine::kernel::face_surface(&b.body, *index) {
+                    Some(orbe_engine::kernel::FaceSurface::Plane { .. }) => json!({"face":face_name(*index)?}),
+                    Some(orbe_engine::kernel::FaceSurface::Cylinder { .. }) if !center => {
                         json!({"reference":{"type":"cylinder","name":face_name(*index)?}})
                     }
                     _ => return Err("select a planar face or cylindrical axis, or a circular rim for Center".into()),
@@ -2552,7 +2552,7 @@ fn alignment_pick(s: &Session, sel: &Sel, center: bool) -> Result<Value, String>
         Sel::ExternalSketchCurve { sketch, id } => feature_ref(*sketch, json!({"type":"sketch_line","sketch":sketch,"curve":id})),
         Sel::Axis { name } | Sel::Plane { name } => {
             let axis = matches!(sel, Sel::Axis { .. });
-            if let Some(datum) = solidcraft_engine::doc::construct::DatumRef::parse_key(name) {
+            if let Some(datum) = orbe_engine::doc::construct::DatumRef::parse_key(name) {
                 let [occurrence] = datum.path.as_slice() else {
                     return Err("secondary alignment on nested occurrence paths is not supported yet".into());
                 };
@@ -2633,7 +2633,7 @@ fn joint_problem(app: &SolveApp, k: &Asm, inputs: &[SelInput]) -> Option<(String
     // held through that copy, so picks on the same part in two copies are two sides (#11426).
     let doc = &app.session.doc;
     let occs: Vec<Option<u64>> =
-        bodies.iter().map(|b| placement_of_body(&app.session, b).map(|path| solidcraft_engine::doc::joints::origin_anchor(doc, &path).0)).collect();
+        bodies.iter().map(|b| placement_of_body(&app.session, b).map(|path| orbe_engine::doc::joints::origin_anchor(doc, &path).0)).collect();
     // As-built: one component picked whole is one side, and the second is still to come (#21842).
     let whole = f.as_built && f.whole_components.iter().any(|w| w.iter().all(|b| bodies.contains(b)) && bodies.iter().all(|b| w.contains(b)));
     if whole {
@@ -2644,8 +2644,8 @@ fn joint_problem(app: &SolveApp, k: &Asm, inputs: &[SelInput]) -> Option<(String
     // another is still a two-part joint.
     if picks.iter().all(|p| body_of(p).is_some()) && occs.first().is_some_and(|first| first.is_some() && occs.iter().all(|o| o == first)) {
         return Some(match bodies.as_slice() {
-            [body] => (solidcraft_ui_text::format("joint.one_body", &[("body", body.as_str())]), Vec::new()),
-            _ => (solidcraft_ui_text::format("joint.one_component", &[("bodies", &bodies.join(", "))]), bodies),
+            [body] => (orbe_ui_text::format("joint.one_body", &[("body", body.as_str())]), Vec::new()),
+            _ => (orbe_ui_text::format("joint.one_component", &[("bodies", &bodies.join(", "))]), bodies),
         });
     }
     commands(app, k, inputs).err().map(|e| (e, Vec::new()))
@@ -2684,11 +2684,11 @@ pub(crate) fn grounded_sides(app: &SolveApp, f: &JointForm, inputs: &[SelInput])
     let (why, free) = match (*a, *b) {
         (0, o) | (o, 0) => {
             let free = grounded(o)?;
-            (solidcraft_ui_text::format("joint.moves_neither_root", &[("joint", &joint), ("occurrence", &free.name)]), free)
+            (orbe_ui_text::format("joint.moves_neither_root", &[("joint", &joint), ("occurrence", &free.name)]), free)
         }
         (a, b) => {
             let (oa, ob) = (grounded(a)?, grounded(b)?);
-            (solidcraft_ui_text::format("joint.moves_neither", &[("joint", &joint), ("a", &oa.name), ("b", &ob.name)]), ob)
+            (orbe_ui_text::format("joint.moves_neither", &[("joint", &joint), ("a", &oa.name), ("b", &ob.name)]), ob)
         }
     };
     Some(GroundedSides { why, occurrence: free.id, name: free.name.clone() })
@@ -2700,7 +2700,7 @@ pub(crate) fn grounded_sides(app: &SolveApp, f: &JointForm, inputs: &[SelInput])
 fn side_occurrence(s: &Session, pick: &Sel) -> Option<u64> {
     match pick {
         Sel::Plane { .. } | Sel::Axis { .. } => snap_of(s, pick)?.param.get("occurrence")?.as_u64(),
-        _ => placement_of_body(s, body_of(pick)?).map(|path| solidcraft_engine::doc::joints::origin_anchor(&s.doc, &path).0),
+        _ => placement_of_body(s, body_of(pick)?).map(|path| orbe_engine::doc::joints::origin_anchor(&s.doc, &path).0),
     }
 }
 
@@ -2746,7 +2746,7 @@ pub fn commands(app: &SolveApp, k: &Asm, inputs: &[SelInput]) -> Result<Vec<(Str
         Asm::FromBodies => {
             let bodies = sel_items(inputs, 0).body_names();
             if bodies.is_empty() {
-                return Err(solidcraft_ui_text::tr("ui.components_from_bodies_required").into());
+                return Err(orbe_ui_text::tr("ui.components_from_bodies_required").into());
             }
             cmd("component.from_bodies", json!({ "bodies": bodies }))
         }
@@ -2826,7 +2826,7 @@ pub fn commands(app: &SolveApp, k: &Asm, inputs: &[SelInput]) -> Result<Vec<(Str
                     for (key, text) in ["effort", "velocity", "damping", "friction"].into_iter().zip(row) {
                         if !text.trim().is_empty() {
                             let x = text.trim().parse::<f64>().ok().filter(|x| x.is_finite());
-                            let x = x.ok_or_else(|| format!("{}: {text}", solidcraft_ui_text::tr_label("Not a number")))?;
+                            let x = x.ok_or_else(|| format!("{}: {text}", orbe_ui_text::tr_label("Not a number")))?;
                             p[key] = json!(x);
                         }
                     }
@@ -2890,12 +2890,12 @@ pub fn commands(app: &SolveApp, k: &Asm, inputs: &[SelInput]) -> Result<Vec<(Str
             let occs = occurrences(s, items);
             if occs.len() < 2 {
                 if occs.len() == 1 && items.len() > 1 && items.iter().all(|x| matches!(x, Sel::Body { .. })) {
-                    return Err(solidcraft_ui_text::format(
+                    return Err(orbe_ui_text::format(
                         "joint.rigid_group_one_component",
-                        &[("count", &items.len().to_string()), ("command", solidcraft_ui_text::tr("cmd.component_from_bodies"))],
+                        &[("count", &items.len().to_string()), ("command", orbe_ui_text::tr("cmd.component_from_bodies"))],
                     ));
                 }
-                return Err(solidcraft_ui_text::tr("joint.rigid_group_select_components").into());
+                return Err(orbe_ui_text::tr("joint.rigid_group_select_components").into());
             }
             cmd("joint.rigid_group", json!({ "occurrences": occs }))
         }
@@ -2903,7 +2903,7 @@ pub fn commands(app: &SolveApp, k: &Asm, inputs: &[SelInput]) -> Result<Vec<(Str
             let j = s.doc.assembly.joints.get(*joint).ok_or("no joint that moves yet")?;
             // A rigid joint has nothing to drive: the dialog says why and offers Edit Joint (#6981).
             if j.kind == JointKind::Rigid {
-                return Err(solidcraft_ui_text::format("drive.rigid", &[("joint", &j.name)]));
+                return Err(orbe_ui_text::format("drive.rigid", &[("joint", &j.name)]));
             }
             cmd("joint.drive", json!({"joint": j.id, "values": values}))
         }
@@ -2985,7 +2985,7 @@ pub fn world_preview(s: &Session, cmds: &[(String, Value)], colors: Colors) -> O
     // Any feature, when components are placed away from their frames: the preview must show
     // the world the viewport shows.
     let moves = cmds.iter().all(|(c, _)| MOVES.contains(&c.as_str()));
-    let was_placed = moves || solidcraft_engine::frames::placed(s);
+    let was_placed = moves || orbe_engine::frames::placed(s);
     // A plugin's run can make a component and move it, in a design that has none placed yet:
     // only its result says so, and that is where the component has to show.
     let plugin = cmds.iter().any(|(c, _)| c == "plugin.run");
@@ -3027,8 +3027,8 @@ pub fn world_preview(s: &Session, cmds: &[(String, Value)], colors: Colors) -> O
             let mut to_document = std::collections::HashMap::new();
             for (name, _, _, _, frame) in preview.doc.body_frames_with_source(&raw) {
                 if let Some((_, _, _, _, before)) = before_frames.iter().find(|(old, ..)| old == &name)
-                    && let Ok(inverse) = solidcraft_kernel::affine::inverse(&frame)
-                    && let Ok(mapping) = solidcraft_kernel::affine::then(&inverse, before)
+                    && let Ok(inverse) = orbe_kernel::affine::inverse(&frame)
+                    && let Ok(mapping) = orbe_kernel::affine::then(&inverse, before)
                 {
                     to_document.insert(name, mapping);
                 }
@@ -3054,7 +3054,7 @@ pub fn world_preview(s: &Session, cmds: &[(String, Value)], colors: Colors) -> O
         if plugin {
             // Match committed Fit with every sketch shown after the run, even unchanged ones.
             // The preview diff separately retains changed geometry, including hidden sketches.
-            built.bounds = shown_after.iter().fold(built.bounds, |b, sketch| b.union(&solidcraft_engine::view::sketch_bounds(sketch)));
+            built.bounds = shown_after.iter().fold(built.bounds, |b, sketch| b.union(&orbe_engine::view::sketch_bounds(sketch)));
         }
         // Deleting the last body still draws its removed-material ghost.
         if plugin && built.bounds.is_empty() && !built.replaced.is_empty() {
@@ -3066,11 +3066,11 @@ pub fn world_preview(s: &Session, cmds: &[(String, Value)], colors: Colors) -> O
 }
 
 /// Draw a placed model before and after an assembly edit using the common preview scene.
-pub(crate) fn build_world_preview(preview: solidcraft_engine::Preview, colors: Colors) -> Result<Built, String> {
+pub(crate) fn build_world_preview(preview: orbe_engine::Preview, colors: Colors) -> Result<Built, String> {
     build_world_scene(&preview, colors, false)
 }
 
-fn build_world_scene(preview: &solidcraft_engine::Preview, colors: Colors, joint_motion: bool) -> Result<Built, String> {
+fn build_world_scene(preview: &orbe_engine::Preview, colors: Colors, joint_motion: bool) -> Result<Built, String> {
     let (before, after) = (&preview.before, &preview.after);
     let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         if joint_motion { crate::preview::build_motion(before, after, colors) } else { crate::preview::build(before, after, colors) }
@@ -3094,7 +3094,7 @@ fn build_world_scene(preview: &solidcraft_engine::Preview, colors: Colors, joint
 /// joined to nothing grounded moves nothing, and says which part that is.
 pub fn drive_stop(reply: &Value) -> Option<String> {
     if let Some(part) = reply.get("unconnected").and_then(Value::as_str) {
-        return Some(solidcraft_ui_text::format("drive.unconnected", &[("part", part)]));
+        return Some(orbe_ui_text::format("drive.unconnected", &[("part", part)]));
     }
     // The values come as joint.list gives them: degrees and millimetres.
     let at: Vec<String> = reply
@@ -3108,10 +3108,10 @@ pub fn drive_stop(reply: &Value) -> Option<String> {
     let at = at.join(", ");
     let name = |v: &Value| v.as_str().unwrap_or_default().to_string();
     if let Some(l) = reply.get("stopped_by_loop").filter(|v| v.is_object()) {
-        return Some(solidcraft_ui_text::format("drive.stopped_by_loop", &[("value", &at), ("joint", &name(&l["joint"]))]));
+        return Some(orbe_ui_text::format("drive.stopped_by_loop", &[("value", &at), ("joint", &name(&l["joint"]))]));
     }
     let c = reply.get("stopped_by_contact").filter(|v| v.is_object())?;
-    Some(solidcraft_ui_text::format("drive.stopped_by_contact", &[("value", &at), ("a", &name(&c["a"])), ("b", &name(&c["b"]))]))
+    Some(orbe_ui_text::format("drive.stopped_by_contact", &[("value", &at), ("a", &name(&c["a"])), ("b", &name(&c["b"]))]))
 }
 
 // ---- overlay ----
@@ -3214,7 +3214,7 @@ fn authored_hover(app: &SolveApp, sel: &Sel) -> Sel {
         match &mut authored {
             Sel::Face { body, point, .. } | Sel::Edge { body, point, .. } | Sel::Vertex { body, point } => {
                 if let Some(frame) = interaction.to_document.get(body) {
-                    *point = solidcraft_engine::doc::apply_point(frame, *point);
+                    *point = orbe_engine::doc::apply_point(frame, *point);
                 }
             }
             _ => {}
@@ -3230,19 +3230,19 @@ fn alignment_marker(app: &SolveApp, sel: &Sel, center_frame: Option<(Vec3, Vec3)
         let state = app.session.model.state();
         let ss = state.sketch(*sketch)?;
         let curve = ss.sketch.curves.get(ss.sketch.curve_index(id)?)?;
-        let solidcraft_engine::sketch::CurveKind::Line { a, b } = curve.kind else { return None };
+        let orbe_engine::sketch::CurveKind::Line { a, b } = curve.kind else { return None };
         let (a, b) = (ss.plane.to_world(ss.sketch.point(a)?), ss.plane.to_world(ss.sketch.point(b)?));
         let occurrence = feature_occurrence(&app.session, *sketch)?;
-        let frame = solidcraft_engine::doc::joints::occurrence_world(&app.session.doc, occurrence);
+        let frame = orbe_engine::doc::joints::occurrence_world(&app.session.doc, occurrence);
         Some(SnapPt {
-            at: solidcraft_engine::doc::apply_point(&frame, (a + b) * 0.5),
-            z: solidcraft_engine::doc::apply_vector(&frame, b - a).normalized()?,
+            at: orbe_engine::doc::apply_point(&frame, (a + b) * 0.5),
+            z: orbe_engine::doc::apply_vector(&frame, b - a).normalized()?,
             kind: SnapKind::EdgeMid,
             param: json!({}),
         })
     })?;
     if let Some((origin, z)) = center_frame
-        && let Some(frame) = solidcraft_engine::doc::joints::frame_of(origin, z, Some(snap.at - origin))
+        && let Some(frame) = orbe_engine::doc::joints::frame_of(origin, z, Some(snap.at - origin))
     {
         snap.z = Vec3::new(frame[0][0], frame[0][1], frame[0][2]);
     }
@@ -3256,17 +3256,17 @@ fn placed_snap(app: &SolveApp, sel: &Sel, mut snap: SnapPt) -> SnapPt {
     {
         let frame = body_of(sel)
             .and_then(|body| interaction.to_document.get(body))
-            .and_then(|frame| solidcraft_kernel::affine::inverse(frame).ok())
+            .and_then(|frame| orbe_kernel::affine::inverse(frame).ok())
             .or_else(|| {
                 let occurrence = alignment_occurrence(&app.session, sel)?;
-                let before = solidcraft_engine::doc::joints::occurrence_world(&app.session.doc, occurrence);
-                let after = solidcraft_engine::doc::joints::occurrence_world(&interaction.document, occurrence);
-                let inverse = solidcraft_kernel::affine::inverse(&before).ok()?;
-                solidcraft_kernel::affine::then(&inverse, &after).ok()
+                let before = orbe_engine::doc::joints::occurrence_world(&app.session.doc, occurrence);
+                let after = orbe_engine::doc::joints::occurrence_world(&interaction.document, occurrence);
+                let inverse = orbe_kernel::affine::inverse(&before).ok()?;
+                orbe_kernel::affine::then(&inverse, &after).ok()
             });
         if let Some(frame) = frame {
-            snap.at = solidcraft_engine::doc::apply_point(&frame, snap.at);
-            snap.z = solidcraft_engine::doc::apply_vector(&frame, snap.z);
+            snap.at = orbe_engine::doc::apply_point(&frame, snap.at);
+            snap.z = orbe_engine::doc::apply_vector(&frame, snap.z);
         }
     }
     snap
@@ -3318,7 +3318,7 @@ pub(crate) fn snap_name(k: SnapKind) -> &'static str {
 pub(crate) fn joint_look(kind: JointKind, constraint: Option<Constraint>) -> (&'static str, String) {
     match constraint {
         Some(c) => {
-            (crate::dialogs_constrain::rule_icon(c), solidcraft_ui_text::format("constrain.row_tip", &[("rule", crate::dialogs_constrain::label(c))]))
+            (crate::dialogs_constrain::rule_icon(c), orbe_ui_text::format("constrain.row_tip", &[("rule", crate::dialogs_constrain::label(c))]))
         }
         None => ("joint", format!("{kind:?} joint")),
     }
@@ -3340,23 +3340,23 @@ pub(crate) fn joint_menu(
     run: &mut Option<(&'static str, Value)>,
 ) {
     let tagged = app.session.doc.assembly.joints.iter().any(|j| j.id == id && j.constraint.is_some());
-    let edit = if tagged { solidcraft_ui_text::tr("cmd.assembly_constraint_edit") } else { solidcraft_ui_text::tr_label("Edit Joint") };
+    let edit = if tagged { orbe_ui_text::tr("cmd.assembly_constraint_edit") } else { orbe_ui_text::tr_label("Edit Joint") };
     if crate::ui_kit::button(ui, edit, crate::ui_kit::Button::Normal).clicked() {
         *open = open_joint(app, id);
         ui.close();
     }
-    if kind != JointKind::Rigid && crate::ui_kit::button(ui, solidcraft_ui_text::tr_label("Drive Joint"), crate::ui_kit::Button::Normal).clicked() {
+    if kind != JointKind::Rigid && crate::ui_kit::button(ui, orbe_ui_text::tr_label("Drive Joint"), crate::ui_kit::Button::Normal).clicked() {
         *open = drive_joint(app, id);
         ui.close();
     }
-    if crate::ui_kit::button(ui, solidcraft_ui_text::tr_label(if suppressed { "Unsuppress" } else { "Suppress" }), crate::ui_kit::Button::Normal)
+    if crate::ui_kit::button(ui, orbe_ui_text::tr_label(if suppressed { "Unsuppress" } else { "Suppress" }), crate::ui_kit::Button::Normal)
         .clicked()
     {
         *run = Some(("joint.edit", json!({"joint": id, "suppressed": !suppressed})));
         ui.close();
     }
     ui.separator();
-    if crate::ui_kit::button(ui, solidcraft_ui_text::tr_label("Delete"), crate::ui_kit::Button::Normal).clicked() {
+    if crate::ui_kit::button(ui, orbe_ui_text::tr_label("Delete"), crate::ui_kit::Button::Normal).clicked() {
         *run = Some(("selection.delete", json!({ "joints": [id] })));
         ui.close();
     }
@@ -3448,7 +3448,7 @@ fn joint_group_button(
     at: egui::Pos2,
     count: usize,
     open: bool,
-    accent: solidcraft_theme::TabAccent,
+    accent: orbe_theme::TabAccent,
     run: JointRun,
 ) -> (f32, bool) {
     let chip = crate::ui_kit::HistoryGroupChip {
@@ -3494,7 +3494,7 @@ pub(crate) fn joint_chips(app: &mut SolveApp, ui: &mut egui::Ui, p: &egui::Paint
     let wanted: HashSet<u64> = ids.iter().copied().collect();
     // The design held, not its joints copied: this runs at every frame, for every joint.
     let doc = app.session.doc.clone();
-    let joints: Vec<&solidcraft_engine::doc::joints::Joint> = doc.assembly.joints.iter().filter(|j| wanted.contains(&j.id)).collect();
+    let joints: Vec<&orbe_engine::doc::joints::Joint> = doc.assembly.joints.iter().filter(|j| wanted.contains(&j.id)).collect();
     if joints.is_empty() {
         return x;
     }
@@ -3584,7 +3584,7 @@ pub(crate) fn timeline_joint_rows(app: &mut SolveApp, ui: &mut egui::Ui, ids: Op
                     let (rect, _) = ui.allocate_exact_size(vec2(t.form_section_icon_size, t.form_section_icon_size), egui::Sense::hover());
                     let fold = crate::ui_kit::disclosure_button_at(ui, rect, shown, &header);
                     let response = ui.add(
-                        egui::Label::new(egui::RichText::new(&header).size(solidcraft_theme::Tokens::get().font_micro).semibold().color(t.text_dim))
+                        egui::Label::new(egui::RichText::new(&header).size(orbe_theme::Tokens::get().font_micro).semibold().color(t.text_dim))
                             .sense(egui::Sense::click()),
                     );
                     crate::scenario::publish_handle("timeline:joints", response.rect.center());
@@ -3598,7 +3598,7 @@ pub(crate) fn timeline_joint_rows(app: &mut SolveApp, ui: &mut egui::Ui, ids: Op
                 return;
             }
         } else {
-            ui.label(egui::RichText::new("JOINTS").size(solidcraft_theme::Tokens::get().font_micro).semibold().color(t.text_dim));
+            ui.label(egui::RichText::new("JOINTS").size(orbe_theme::Tokens::get().font_micro).semibold().color(t.text_dim));
         }
     }
     let mut open = None;
@@ -3625,7 +3625,7 @@ pub(crate) fn timeline_joint_rows(app: &mut SolveApp, ui: &mut egui::Ui, ids: Op
             egui::pos2(icon.right() + 7.0, rect.center().y),
             egui::Align2::LEFT_CENTER,
             &name,
-            egui::FontId::proportional(solidcraft_theme::Tokens::get().font_body),
+            egui::FontId::proportional(orbe_theme::Tokens::get().font_body),
             if suppressed { t.text_dim } else { t.text },
         );
         let response = response.backing_on_hover_text(format!("{name}  ({kind:?} joint)\nDouble-click to edit · right-click for more"));
@@ -3782,8 +3782,8 @@ pub fn browser_joints(app: &mut SolveApp, rows: &mut crate::ui_kit::browser::Row
 }
 
 /// A motion link's kind: the word its Browser row starts with and the icon it shows.
-fn coupling_kind(c: Option<&solidcraft_engine::doc::joints::Coupling>) -> (&'static str, &'static str) {
-    use solidcraft_engine::doc::joints::Coupling as C;
+fn coupling_kind(c: Option<&orbe_engine::doc::joints::Coupling>) -> (&'static str, &'static str) {
+    use orbe_engine::doc::joints::Coupling as C;
     match c {
         Some(C::Gear { .. }) => ("Gear", "gear"),
         Some(C::RackPinion { .. }) => ("Rack and Pinion", "rack_pinion"),
@@ -3804,7 +3804,7 @@ fn link_rows(s: &Session) -> Vec<(usize, String, &'static str, Option<String>)> 
         .enumerate()
         .map(|(i, l)| {
             let (word, icon) = coupling_kind(l.coupling.as_ref());
-            let label = format!("{}: {} → {}", solidcraft_ui_text::tr_label(word), name(l.a), name(l.b));
+            let label = format!("{}: {} → {}", orbe_ui_text::tr_label(word), name(l.a), name(l.b));
             (i, label, icon, link_tip(s, l))
         })
         .collect()
@@ -3812,9 +3812,9 @@ fn link_rows(s: &Session) -> Vec<(usize, String, &'static str, Option<String>)> 
 
 /// A link row's tooltip: a cam's travel over a turn of the cam, which its row else has no room
 /// for (`joint.list` says the same). The other links say all they have to in their label.
-fn link_tip(s: &Session, l: &solidcraft_engine::doc::joints::MotionLink) -> Option<String> {
+fn link_tip(s: &Session, l: &orbe_engine::doc::joints::MotionLink) -> Option<String> {
     let joint = |id: u64| s.doc.assembly.joints.iter().find(|j| j.id == id);
-    if !matches!(l.coupling, Some(solidcraft_engine::doc::joints::Coupling::Cam(_))) {
+    if !matches!(l.coupling, Some(orbe_engine::doc::joints::Coupling::Cam(_))) {
         return None;
     }
     let angle = joint(l.b).is_some_and(|j| j.kind.is_angle(l.ib));
@@ -3832,15 +3832,15 @@ fn link_tip(s: &Session, l: &solidcraft_engine::doc::joints::MotionLink) -> Opti
         }
     }
     if !min.is_finite() || !max.is_finite() {
-        return Some(solidcraft_ui_text::tr("browser.link.no_profile").to_string());
+        return Some(orbe_ui_text::tr("browser.link.no_profile").to_string());
     }
     let (min, max) = (show(min), show(max));
     Some(format!(
         "{} {}…{} {unit} ({} {})",
-        solidcraft_ui_text::tr("browser.link.lift"),
+        orbe_ui_text::tr("browser.link.lift"),
         crate::dialogs_coupling::trim(min),
         crate::dialogs_coupling::trim(max),
-        solidcraft_ui_text::tr("browser.link.rise"),
+        orbe_ui_text::tr("browser.link.rise"),
         crate::dialogs_coupling::trim(max - min)
     ))
 }
@@ -3996,7 +3996,7 @@ pub(crate) struct PlacementJoint {
 /// Made once per design version for every placement (see [`placement_joints`]): the Browser asks
 /// for each expanded placement's joints at every frame, and each ask went through every joint of
 /// the design, naming the other placement by a search of every occurrence.
-pub(crate) fn placement_joints(doc: &std::sync::Arc<solidcraft_engine::doc::Document>, path: &[u64]) -> std::sync::Arc<[PlacementJoint]> {
+pub(crate) fn placement_joints(doc: &std::sync::Arc<orbe_engine::doc::Document>, path: &[u64]) -> std::sync::Arc<[PlacementJoint]> {
     let Some(&occ) = path.last() else { return std::sync::Arc::from([]) };
     PLACEMENT_JOINTS.with(|cache| {
         let mut cache = cache.borrow_mut();
@@ -4010,12 +4010,12 @@ pub(crate) fn placement_joints(doc: &std::sync::Arc<solidcraft_engine::doc::Docu
 thread_local! {
     /// [`placement_joint_index`] of the document it holds.
     #[allow(clippy::type_complexity)]
-    static PLACEMENT_JOINTS: std::cell::RefCell<Option<(std::sync::Arc<solidcraft_engine::doc::Document>, std::collections::HashMap<u64, std::sync::Arc<[PlacementJoint]>>)>> =
+    static PLACEMENT_JOINTS: std::cell::RefCell<Option<(std::sync::Arc<orbe_engine::doc::Document>, std::collections::HashMap<u64, std::sync::Arc<[PlacementJoint]>>)>> =
         const { std::cell::RefCell::new(None) };
 }
 
 /// Each occurrence's joints, in the design's joint order, in one pass over the joints.
-fn placement_joint_index(doc: &solidcraft_engine::doc::Document) -> std::collections::HashMap<u64, std::sync::Arc<[PlacementJoint]>> {
+fn placement_joint_index(doc: &orbe_engine::doc::Document) -> std::collections::HashMap<u64, std::sync::Arc<[PlacementJoint]>> {
     let names: std::collections::HashMap<u64, &str> = doc.occurrences.iter().rev().map(|o| (o.id, o.name.as_str())).collect();
     let name_of = |o: u64| names.get(&o).map(|n| (*n).to_string()).unwrap_or_default();
     let mut by: std::collections::HashMap<u64, Vec<PlacementJoint>> = std::collections::HashMap::new();
@@ -4042,12 +4042,12 @@ mod tests;
 
 thread_local! {
     /// Named joint origins in the world, for the design state they were found in.
-    static ORIGINS: std::cell::RefCell<Option<(String, Vec<(String, solidcraft_engine::doc::Mat)>)>> = const { std::cell::RefCell::new(None) };
+    static ORIGINS: std::cell::RefCell<Option<(String, Vec<(String, orbe_engine::doc::Mat)>)>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Where the view shows the occurrences moved from where the design has them (in their parents):
 /// moves not captured yet, and a joint drag's frame over them (#6325).
-fn shown_moves(s: &Session) -> std::collections::BTreeMap<u64, solidcraft_engine::doc::Mat> {
+fn shown_moves(s: &Session) -> std::collections::BTreeMap<u64, orbe_engine::doc::Mat> {
     let mut moves = s.pending_moves.clone();
     moves.extend(s.drag_moves().iter().map(|(o, m)| (*o, *m)));
     moves
@@ -4055,7 +4055,7 @@ fn shown_moves(s: &Session) -> std::collections::BTreeMap<u64, solidcraft_engine
 
 /// Named joint origins in the world: on their occurrence's component, so they move with it
 /// (joint drives, free moves not captured yet, a joint drag's frame, Capture Position).
-pub fn origins_world(s: &Session) -> Vec<(String, solidcraft_engine::doc::Mat)> {
+pub fn origins_world(s: &Session) -> Vec<(String, orbe_engine::doc::Mat)> {
     if s.doc.assembly.origins.is_empty() {
         return Vec::new();
     }
@@ -4064,7 +4064,7 @@ pub fn origins_world(s: &Session) -> Vec<(String, solidcraft_engine::doc::Mat)> 
     if let Some(v) = ORIGINS.with(|o| o.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, v)| v.clone())) {
         return v;
     }
-    let doc: std::borrow::Cow<solidcraft_engine::doc::Document> = if moves.is_empty() {
+    let doc: std::borrow::Cow<orbe_engine::doc::Document> = if moves.is_empty() {
         std::borrow::Cow::Borrowed(&*s.doc)
     } else {
         let mut d = (*s.doc).clone();
@@ -4106,10 +4106,10 @@ pub fn origins(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
         if !origin_drawn(&app.session, &name) {
             continue;
         }
-        let at = solidcraft_engine::doc::apply_point(&m, Vec3::ZERO);
+        let at = orbe_engine::doc::apply_point(&m, Vec3::ZERO);
         let Some(c) = proj.to_screen(at) else { continue };
         for (axis, col) in [(Vec3::X, t.axis_x), (Vec3::Y, t.axis_y), (Vec3::Z, t.axis_z)] {
-            if let Some(tip) = proj.to_screen(at + solidcraft_engine::doc::apply_vector(&m, axis) * len) {
+            if let Some(tip) = proj.to_screen(at + orbe_engine::doc::apply_vector(&m, axis) * len) {
                 painter.line_segment([c, tip], Stroke::new(2.0, col));
             }
         }
@@ -4119,12 +4119,12 @@ pub fn origins(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
 
 thread_local! {
     /// Joint frames in the world (joint id → A's frame), for the design state they were found in.
-    static JOINT_FRAMES: std::cell::RefCell<Option<(String, Vec<(u64, solidcraft_engine::doc::Mat)>)>> = const { std::cell::RefCell::new(None) };
+    static JOINT_FRAMES: std::cell::RefCell<Option<(String, Vec<(u64, orbe_engine::doc::Mat)>)>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Each joint's frame in the world (where its glyph sits): the frame of its first origin, on
 /// its occurrence as placed (including moves not captured yet).
-pub fn joint_frames_world(s: &Session) -> Vec<(u64, solidcraft_engine::doc::Mat)> {
+pub fn joint_frames_world(s: &Session) -> Vec<(u64, orbe_engine::doc::Mat)> {
     if s.doc.assembly.joints.is_empty() {
         return Vec::new();
     }
@@ -4133,7 +4133,7 @@ pub fn joint_frames_world(s: &Session) -> Vec<(u64, solidcraft_engine::doc::Mat)
     if let Some(v) = JOINT_FRAMES.with(|o| o.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, v)| v.clone())) {
         return v;
     }
-    let doc: std::borrow::Cow<solidcraft_engine::doc::Document> = if moves.is_empty() {
+    let doc: std::borrow::Cow<orbe_engine::doc::Document> = if moves.is_empty() {
         std::borrow::Cow::Borrowed(&*s.doc)
     } else {
         let mut d = (*s.doc).clone();
@@ -4243,7 +4243,7 @@ pub(crate) fn joint_glyph_plan(app: &SolveApp, proj: &Proj) -> Vec<JointGlyph> {
     let sizes = occurrence_sizes(&app.session);
     let view_len = app.cam.half_height() * 2.0 * GLYPH_VIEW_SHARE;
     let badge = crate::joint_symbols::badge_reach(app.preferences.joint_symbols);
-    let at = |m: &solidcraft_engine::doc::Mat, x: f64, y: f64, z: f64| solidcraft_engine::doc::apply_point(m, Vec3::new(x, y, z));
+    let at = |m: &orbe_engine::doc::Mat, x: f64, y: f64, z: f64| orbe_engine::doc::apply_point(m, Vec3::new(x, y, z));
     let mut plan = Vec::new();
     for (id, picked) in drawn {
         let Some(j) = app.session.doc.assembly.joints.iter().find(|j| j.id == id) else { continue };
@@ -4259,7 +4259,7 @@ pub(crate) fn joint_glyph_plan(app: &SolveApp, proj: &Proj) -> Vec<JointGlyph> {
     }
     plan.sort_by_key(|(g, _)| (!g.picked, g.rigid));
     // Screen reach of each glyph: its badge, or its ring (or a rigid mark), for the overlap test.
-    let reach = |g: &JointGlyph, m: &solidcraft_engine::doc::Mat| -> f32 {
+    let reach = |g: &JointGlyph, m: &orbe_engine::doc::Mat| -> f32 {
         if let Some(radius) = badge {
             return radius;
         }
@@ -4342,7 +4342,7 @@ pub fn joint_glyphs(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
         let Some((_, m)) = frames.iter().find(|(f, _)| *f == g.id) else { continue };
         crate::scenario::publish_handle(&format!("joint-glyph:{}", j.name), g.centre);
         let (stroke, rim) = glyph_strokes(app, g.id, g.picked, j.suppressed);
-        let screen = |x: f64, y: f64, z: f64| proj.to_screen(solidcraft_engine::doc::apply_point(m, Vec3::new(x, y, z)));
+        let screen = |x: f64, y: f64, z: f64| proj.to_screen(orbe_engine::doc::apply_point(m, Vec3::new(x, y, z)));
         if rings {
             painter.extend(ring_shapes(&screen, j.kind, &j.limits, g, stroke, rim, &t));
             continue;

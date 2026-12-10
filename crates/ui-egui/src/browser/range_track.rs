@@ -16,7 +16,7 @@ use egui::{Color32, Mesh, Pos2, Rect, Sense, Stroke, Ui, vec2};
 
 use crate::ui_kit;
 
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// The part of a range a gesture moves, and that playing moves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -208,7 +208,7 @@ fn paint_bars(painter: &egui::Painter, rect: Rect, axis: [f64; 2], bars: &Bars, 
             }
             let colour = match bars.ramp {
                 Some([a, z]) if z > a => {
-                    crate::theme::model_color(solidcraft_engine::doc::point_cloud::height_ramp((lo + width / 2.0 - a) / (z - a)))
+                    crate::theme::model_color(orbe_engine::doc::point_cloud::height_ramp((lo + width / 2.0 - a) / (z - a)))
                 }
                 _ => bars.colours.get(s).copied().unwrap_or(ink),
             };

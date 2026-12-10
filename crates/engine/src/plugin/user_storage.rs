@@ -17,20 +17,20 @@ pub fn settings_dir() -> Option<PathBuf> {
     if cfg!(target_arch = "wasm32") {
         return None;
     }
-    if let Some(path) = std::env::var_os("SOLIDCRAFT_SETTINGS_DIR") {
+    if let Some(path) = std::env::var_os("ORBE_SETTINGS_DIR") {
         let path = PathBuf::from(path);
         return path.is_absolute().then_some(path);
     }
     if cfg!(windows) {
-        std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("SolidCraft/data"))
+        std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("OrbeCad/data"))
     } else if cfg!(target_os = "macos") {
-        std::env::home_dir().map(|p| p.join("Library/Application Support/SolidCraft"))
+        std::env::home_dir().map(|p| p.join("Library/Application Support/OrbeCad"))
     } else {
         std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
             .or_else(|| std::env::home_dir().map(|p| p.join(".local/share")))
-            .map(|p| p.join("solidcraft"))
+            .map(|p| p.join("orbe"))
     }
 }
 
@@ -121,7 +121,7 @@ fn save_locked(settings: &Path, id: &str, data: &Data) -> Result<()> {
     let folder = path.parent().ok_or_else(|| invalid("missing user data folder"))?;
     std::fs::create_dir_all(folder).map_err(invalid)?;
     let bytes = serde_json::to_vec(data).map_err(invalid)?;
-    solidcraft_io::safe_write::write_atomic_no_follow(&path, &bytes).map_err(invalid)
+    orbe_io::safe_write::write_atomic_no_follow(&path, &bytes).map_err(invalid)
 }
 
 /// Explicit uninstall choice. An absent record is already removed; other failures are reported.
@@ -229,7 +229,7 @@ pub(crate) fn publish_all(pending: &BTreeMap<String, (PathBuf, Pending)>) -> Res
             for (id, settings, old) in previous.iter().take(position + 1).rev() {
                 let _ = match old {
                     // The original bytes, not a re-serialised map, so the record hashes as before.
-                    Some(old) => path(settings, id).and_then(|p| solidcraft_io::safe_write::write_atomic_no_follow(&p, old).map_err(invalid)),
+                    Some(old) => path(settings, id).and_then(|p| orbe_io::safe_write::write_atomic_no_follow(&p, old).map_err(invalid)),
                     None => path(settings, id).and_then(|p| match std::fs::remove_file(p) {
                         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(invalid(e)),
                         _ => Ok(()),

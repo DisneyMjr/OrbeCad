@@ -11,7 +11,7 @@ fn commands() -> Vec<(String, serde_json::Value)> {
 fn acceptance_preserves_file_history_and_prepared_world_without_evaluation() {
     let mut session = Session::default();
     session.execute("solid.box", &json!({"length":1,"width":1,"height":1})).unwrap();
-    session.path = Some("working.solidcraft".into());
+    session.path = Some("working.orbe".into());
     let saved = session.saved.clone();
     let checkpoint = session.checkpoint();
     let history = session.undo.len();
@@ -21,7 +21,7 @@ fn acceptance_preserves_file_history_and_prepared_world_without_evaluation() {
     let before = session.evaluations;
     session.accept_commands(prepared).unwrap();
     assert_eq!(session.evaluations, before);
-    assert_eq!(session.path.as_deref(), Some("working.solidcraft"));
+    assert_eq!(session.path.as_deref(), Some("working.orbe"));
     assert!(Arc::ptr_eq(&saved, &session.saved));
     assert_eq!(session.undo.len(), history + 1);
     assert!(Arc::ptr_eq(&world, &session.world_state().unwrap()));
@@ -63,9 +63,9 @@ fn prepared_model_commands_preserve_live_sheet_focus_and_selection() {
     session.execute("solid.box", &json!({"length":1,"width":1,"height":1})).unwrap();
     session.execute("drawing.create", &json!({})).unwrap();
     let drawing = session.open_drawing.unwrap();
-    let sheet = solidcraft_doc::ids::encode(session.doc.drawing(drawing).unwrap().sheets[0].id);
+    let sheet = orbe_doc::ids::encode(session.doc.drawing(drawing).unwrap().sheets[0].id);
     let note = session.execute("drawing.note.add", &json!({"anchor":{"sheet":sheet},"at":[20,20],"content":"Selected note"})).unwrap();
-    let note = solidcraft_doc::ids::decode(note["note"].as_str().unwrap()).unwrap();
+    let note = orbe_doc::ids::decode(note["note"].as_str().unwrap()).unwrap();
     session.model_focus = true;
     let prepared = session.scratch().compute_commands(&commands(), None).unwrap();
     session.model_focus = false;
@@ -86,10 +86,10 @@ fn prepared_model_commands_keep_authoring_and_selection_stale_guards_after_sheet
         session.execute("solid.box", &json!({"length":1,"width":1,"height":1})).unwrap();
         session.execute("drawing.create", &json!({})).unwrap();
         let drawing = session.open_drawing.unwrap();
-        let sheet = solidcraft_doc::ids::encode(session.doc.drawing(drawing).unwrap().sheets[0].id);
+        let sheet = orbe_doc::ids::encode(session.doc.drawing(drawing).unwrap().sheets[0].id);
         let note_params = json!({"anchor":{"sheet":sheet},"at":[20,20],"content":"Selected note"});
         let note = session.execute("drawing.note.add", &note_params).unwrap();
-        let note = solidcraft_doc::ids::decode(note["note"].as_str().unwrap()).unwrap();
+        let note = orbe_doc::ids::decode(note["note"].as_str().unwrap()).unwrap();
         let other = if change == 5 {
             let made = session.execute("drawing.create", &json!({"name":"Other drawing"})).unwrap();
             let other_drawing = session.open_drawing.unwrap();
@@ -97,7 +97,7 @@ fn prepared_model_commands_keep_authoring_and_selection_stale_guards_after_sheet
                 .execute("drawing.note.add", &json!({"anchor":{"sheet":made["sheets"][0]["id"]},"at":[20,20],"content":"Other selection"}))
                 .unwrap();
             session.open_drawing = Some(drawing);
-            Some((other_drawing, solidcraft_doc::ids::decode(other_note["note"].as_str().unwrap()).unwrap()))
+            Some((other_drawing, orbe_doc::ids::decode(other_note["note"].as_str().unwrap()).unwrap()))
         } else {
             None
         };
@@ -354,7 +354,7 @@ fn visibility_does_not_make_a_stale_editor_current() {
                 session.execute("solid.box", &json!({"length":1,"width":1,"height":1})).unwrap();
             }
             5 => {
-                session.pending_moves.insert(1, solidcraft_doc::IDENTITY);
+                session.pending_moves.insert(1, orbe_doc::IDENTITY);
             }
             _ => session = Session::default(),
         }
@@ -472,13 +472,13 @@ fn an_editor_accepts_the_joint_values_rolling_the_marker_solves() {
     assert_eq!(session.doc.marker, None);
 }
 
-/// Cancel on a computing OK (solidcore#3247): a dialog's computation of a long Combine Cut (a
+/// Cancel on a computing OK (orbecore#3247): a dialog's computation of a long Combine Cut (a
 /// coil cut from a cylinder, as in #3962) stops within 500 ms of Cancel and says it was
 /// cancelled. Nothing it computed is kept in the evaluation cache the session shares: OK again
 /// computes the cut anew, and finishes.
 #[test]
 fn a_cancelled_computation_stops_promptly_and_is_never_cached() {
-    use solidcraft_doc::progress::{Progress, watch};
+    use orbe_doc::progress::{Progress, watch};
     use std::time::{Duration, Instant};
     let mut session = Session::default();
     session.execute("solid.cylinder", &json!({"radius": 20, "height": 120, "body_name": "Stock"})).unwrap();
@@ -507,7 +507,7 @@ fn a_cancelled_computation_stops_promptly_and_is_never_cached() {
 #[test]
 fn computed_sketch_ownership_rejects_closed_targets_and_keeps_live_view_metadata() {
     use crate::{ViewContext, ViewDescriptor};
-    use solidcraft_views::ViewKind;
+    use orbe_views::ViewKind;
     let context = |window| {
         ViewContext::new(
             vec![
@@ -578,7 +578,7 @@ fn edit_start_transactions_are_atomic_and_adoption_never_replays_consumed_events
 
 #[test]
 fn edit_start_cache_catchup_is_receiver_explicit_and_never_adopts_authoring_state() {
-    use solidcraft_doc::display_quality::DisplayQuality;
+    use orbe_doc::display_quality::DisplayQuality;
     let mut s = Session::default();
     let id = s.execute("sketch.create", &json!({"name":"Catch up"})).unwrap()["sketch"].as_u64().unwrap();
     s.execute("sketch.line", &json!({"points":[[0,0],[10,0]]})).unwrap();
@@ -613,7 +613,7 @@ fn edit_start_cache_catchup_is_receiver_explicit_and_never_adopts_authoring_stat
 
 #[test]
 fn edit_start_cache_catchup_rejects_changed_editor_or_document_source() {
-    use solidcraft_doc::display_quality::DisplayQuality;
+    use orbe_doc::display_quality::DisplayQuality;
     for changed in 0..3 {
         let mut s = Session::default();
         let id = s.execute("sketch.create", &json!({})).unwrap()["sketch"].as_u64().unwrap();
@@ -644,7 +644,7 @@ fn edit_start_cache_catchup_rejects_changed_editor_or_document_source() {
 
 #[test]
 fn edit_start_cache_catchup_keeps_worker_prepared_occurrences() {
-    use solidcraft_doc::display_quality::DisplayQuality;
+    use orbe_doc::display_quality::DisplayQuality;
     let mut s = Session::default();
     s.execute("component.create", &json!({"name":"Part"})).unwrap();
     s.execute("solid.box", &json!({"length":2,"width":3,"height":4})).unwrap();

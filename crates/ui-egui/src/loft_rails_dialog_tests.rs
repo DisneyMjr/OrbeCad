@@ -7,8 +7,8 @@ use crate::dialogs_surface::Surf;
 use crate::scenario::Harness;
 use crate::viewport::Hit;
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::{FeatureKind, RailFit, SketchId, SweepRail};
+use orbe_engine::Sel;
+use orbe_engine::doc::{FeatureKind, RailFit, SketchId, SweepRail};
 
 /// Circles `Base` (z = 0) and `Top` (z = 40) and in `R` on XZ a rail `out` from (10, 0, 0) out to
 /// x = 15 halfway and back to (10, 0, 40); the circles' and the rail's sketch ids.
@@ -98,7 +98,7 @@ fn curves_that_share_an_id_are_picked_from_their_own_sketches() {
     h.app.run("sketch.arc.three_point", json!({"start": [-10, 0], "end": [-10, -40], "through": [-15, -20], "id": "out"})).unwrap();
     h.app.run("sketch.finish", json!({})).unwrap();
     let left = h.app.session.doc.find_feature("L").unwrap().id;
-    let hit = |sketch: u64, id: &str| Hit::SketchCurve { sketch, id: id.into(), straight: false, point: solidcore_record::Vec3::ZERO };
+    let hit = |sketch: u64, id: &str| Hit::SketchCurve { sketch, id: id.into(), straight: false, point: orbecore_record::Vec3::ZERO };
     h.step(&json!({"call":"ui.start","params":{"command":"solid.loft"}})).unwrap();
     h.frames(3);
     let d = h.app.dialog.as_mut().unwrap();
@@ -245,7 +245,7 @@ fn loft_profiles_picked_together_in_one_sketch_are_one_section() {
     let ws = h.app.session.world_state().unwrap();
     assert_eq!(ws.bodies.len(), 1, "{:?}", h.app.session.log);
     // Frustum of a 40 mm square to a 30 mm one, 30 mm tall: h/3 (A + B + sqrt(AB)) = 37000 mm³.
-    let volume = solidcraft_engine::doc::kernel::measure(&ws.bodies[0].body).unwrap().volume;
+    let volume = orbe_engine::doc::kernel::measure(&ws.bodies[0].body).unwrap().volume;
     assert!((volume - 37000.0).abs() < 1.0, "{volume}");
     let name = h.app.session.doc.features.last().unwrap().name.clone();
     h.step(&json!({"call":"ui.editFeature","params":{"feature":name}})).unwrap();
@@ -271,7 +271,7 @@ fn an_unchanged_loft_edit_keeps_a_section_of_all_profiles() {
         k => panic!("{k:?}"),
     };
     let stored = sections(&h);
-    assert_eq!(stored[0], solidcraft_engine::doc::ProfileSel::All);
+    assert_eq!(stored[0], orbe_engine::doc::ProfileSel::All);
     h.step(&json!({"call":"ui.editFeature","params":{"feature":name}})).unwrap();
     h.frames(8);
     let commands = crate::dialogs::apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
@@ -501,6 +501,6 @@ fn a_loft_of_five_rails_edits_with_five_filled_rows_and_one_empty() {
 #[test]
 fn loft_rail_row_labels_are_translated() {
     crate::i18n::install();
-    let _de = solidcraft_ui_text::scope("de");
-    assert_eq!(solidcraft_ui_text::tr_label("Rail 3"), "Leitkurve 3");
+    let _de = orbe_ui_text::scope("de");
+    assert_eq!(orbe_ui_text::tr_label("Rail 3"), "Leitkurve 3");
 }

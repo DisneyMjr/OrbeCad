@@ -93,7 +93,7 @@ fn list_signing_keys(app: &mut SolveApp) {
     {
         let (tx, rx) = std::sync::mpsc::channel();
         let spawned = std::thread::Builder::new().name("gpg-keys".into()).spawn(move || {
-            let result = solidcraft_engine::Session::default()
+            let result = orbe_engine::Session::default()
                 .execute("file.gpg_keys", &serde_json::json!({}))
                 .map_err(|error| SigningKeysError::Message(error.to_string()))
                 .and_then(signing_keys_from_reply);

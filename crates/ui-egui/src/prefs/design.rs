@@ -105,7 +105,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
         });
         // When SMLib's full check runs while features are computed (`diagnostics.validation`).
         ui_kit::settings_section(ui, "validation", app.tr("prefs.validation"), |ui| {
-            use solidcraft_engine::kernel::Validation;
+            use orbe_engine::kernel::Validation;
             let label = |v: &Validation| match v {
                 Validation::EachStep => "prefs.validation.each_step",
                 Validation::EachFeature => "prefs.validation.each_feature",
@@ -150,14 +150,14 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                     if let Some(file) = &file {
                         let shown = std::path::Path::new(file).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| file.clone());
                         names.insert(0, file.clone());
-                        titles.insert(0, solidcraft_ui_text::format("ui.template_file_entry", &[("name", &shown)]));
+                        titles.insert(0, orbe_ui_text::format("ui.template_file_entry", &[("name", &shown)]));
                     }
                     let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
                     // Choose File… at the right, as the folder rows' Browse; the dropdown fills the rest.
-                    ui_kit::row(ui, solidcraft_ui_text::tr(label), |ui| {
+                    ui_kit::row(ui, orbe_ui_text::tr(label), |ui| {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if can_browse {
-                                let response = ui_kit::button(ui, solidcraft_ui_text::tr("ui.template_file_choose"), ui_kit::Button::Normal);
+                                let response = ui_kit::button(ui, orbe_ui_text::tr("ui.template_file_choose"), ui_kit::Button::Normal);
                                 crate::scenario::publish_target(&format!("prefs:{id}:choose_file"), response.rect);
                                 if response.clicked() {
                                     browse = Some(assembly);
@@ -263,7 +263,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                     match app.run("file.import_cache_clear", serde_json::json!({})) {
                         Ok(reply) => {
                             let count = reply.get("removed").and_then(serde_json::Value::as_u64).unwrap_or(0).to_string();
-                            app.set_status(solidcraft_ui_text::format("prefs.clear_imports_done", &[("count", &count)]), false);
+                            app.set_status(orbe_ui_text::format("prefs.clear_imports_done", &[("count", &count)]), false);
                         }
                         Err(e) => app.set_status(e.to_string(), true),
                     }
@@ -321,7 +321,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
 fn export_name(app: &mut SolveApp, ui: &mut egui::Ui, label_width: f32) {
     ui_kit::settings_section(ui, "export_name", app.tr("prefs.export"), |ui| {
         ui_kit::settings_form(ui, label_width, |ui| {
-            let tip = solidcraft_ui_text::format("prefs.export_name_tip", &[("placeholders", &crate::export_name::placeholder_list())]);
+            let tip = orbe_ui_text::format("prefs.export_name_tip", &[("placeholders", &crate::export_name::placeholder_list())]);
             ui_kit::settings_row_help(ui, app.tr("prefs.export_name"), &tip, |ui| {
                 let hint = app.tr("prefs.export_name_hint").to_string();
                 let (_, response) = ui_kit::text_field_reserving(ui, &mut app.preferences.export_name, &hint, 0.0);
@@ -333,7 +333,7 @@ fn export_name(app: &mut SolveApp, ui: &mut egui::Ui, label_width: f32) {
             let sample = crate::export_name::offered(app, body.as_deref(), &app.session.doc.name);
             ui_kit::text(
                 ui,
-                &solidcraft_ui_text::format("prefs.export_name_sample", &[("name", &format!("{sample}.step"))]),
+                &orbe_ui_text::format("prefs.export_name_sample", &[("name", &format!("{sample}.step"))]),
                 ui_kit::Text::Hint("export_name"),
             );
         }

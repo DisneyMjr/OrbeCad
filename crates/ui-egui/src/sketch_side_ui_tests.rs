@@ -3,9 +3,9 @@
 
 use crate::scenario::Harness;
 use serde_json::json;
-use solidcore_record::{Plane, Vec3};
-use solidcraft_engine::doc::{FeatureKind, PlaneRef};
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::{Plane, Vec3};
+use orbe_engine::doc::{FeatureKind, PlaneRef};
+use orbe_engine::geom::prelude::*;
 
 fn sketch_from(yaw: f64, pitch: f64, name: &str) -> (Harness, Vec3, Plane) {
     let mut h = Harness::new();
@@ -65,7 +65,7 @@ fn a_flipped_sketch_extrudes_toward_the_viewer_and_reopens_the_same() {
     let bounds = |h: &Harness| h.app.session.world_state().unwrap().body("Block").map(|b| b.mesh().bounds()).expect("an extruded body");
     let before = bounds(&h);
     assert!(before.min.y < -3.9 && before.max.y < 1e-6, "extruded away from the viewer: {before:?}");
-    let path = h.dir.join("flipped-sketch.solidcraft");
+    let path = h.dir.join("flipped-sketch.orbe");
     h.app.run("file.save", json!({"path":path})).unwrap();
     h.app.run("doc.open", json!({"path":path})).unwrap();
     assert_eq!(bounds(&h), before);
@@ -78,7 +78,7 @@ fn a_construction_plane_seen_from_below_gets_a_sketch_facing_down() {
     h.app.run("construct.plane.offset", json!({"base":"XY","offset":"5 mm","name":"P"})).unwrap();
     h.app.cam.yaw = -0.6;
     h.app.cam.pitch = -0.5;
-    h.app.session.selection = vec![solidcraft_engine::Sel::Plane { name: "P".into() }];
+    h.app.session.selection = vec![orbe_engine::Sel::Plane { name: "P".into() }];
     h.step(&json!({"key":"L"})).unwrap();
     h.settle();
     let sketch = h.app.session.active_sketch.expect("a sketch on P");

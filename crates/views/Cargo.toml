@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-views"
+name = "orbe-views"
 description = "The views of a design as plain data: the kinds of view, the set a design keeps open with its closed stack, and the saved form; no UI toolkit, so commands, strips and windows read one model"
 version.workspace = true
 edition.workspace = true
@@ -12,4 +12,4 @@ workspace = true
 schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-solidcraft-viewport = { workspace = true }
+orbe-viewport = { workspace = true }

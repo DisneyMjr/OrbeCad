@@ -1,0 +1,15 @@
+[package]
+name = "orbecore-ssi"
+description = "orbecore's surfaces through the ssi crate's surface/surface intersection: patches in, B-rep intersection curves out"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+orbecore = { path = "../orbecore" }
+ssi = { path = "../ssi" }
+
+[lints]
+workspace = true

@@ -1,21 +1,21 @@
 //! `drawing.balloon.add`, `.edit`, `.delete`, `.repair` and `.inspect` (W26, #3874; B5, #4892): a balloon on a
 //! saved view of the open drawing, pointing at a placed part by an edge of it, a new name for the
 //! edge when it is lost, and where it stands with the model now. The edge is picked as a
-//! dimension's is and saved by name ([`solidcraft_doc::Document::edge_reference`]); its path is the
+//! dimension's is and saved by name ([`orbe_doc::Document::edge_reference`]); its path is the
 //! part the balloon numbers, and a repair keeps it. Adding, editing and repairing are one undo step
 //! of the drawing each, and none of the commands evaluates the model.
 //!
 //! The number it shows is its row's item in the parts list it reads
-//! ([`solidcraft_doc::drawing::Drawing::parts_list_for`]), worked out on each read and never saved,
+//! ([`orbe_doc::drawing::Drawing::parts_list_for`]), worked out on each read and never saved,
 //! by the one rule the sheet draws it with ([`balloon_rows`]).
 
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_doc::bom::Unlisted;
-use solidcraft_doc::drawing::OnSheet;
-use solidcraft_doc::drawing::balloon::{Balloon, RowRead, balloon_rows};
-use solidcraft_doc::ids;
+use orbe_doc::bom::Unlisted;
+use orbe_doc::drawing::OnSheet;
+use orbe_doc::drawing::balloon::{Balloon, RowRead, balloon_rows};
+use orbe_doc::ids;
 
 use super::CommandSpec;
 use super::drawing_dimension::{Slot, repair_reference, status_words};
@@ -152,7 +152,7 @@ fn repair(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.drawing(REPAIR)?;
     let view = d.balloons.by_id(id).ok_or_else(unknown)?.view;
     let read = crate::drawing_view::ViewSessions::new(s)
-        .read_on(d, &[(id, view)], solidcraft_doc::Document::resolve_balloons)
+        .read_on(d, &[(id, view)], orbe_doc::Document::resolve_balloons)
         .map_err(|e| bad(REPAIR, e.to_string()))?;
     let now = read.into_iter().next().map(|r| r.status).ok_or_else(unknown)?;
     repair_reference(s, REPAIR, now, |s, copy| {
@@ -172,7 +172,7 @@ fn answer(s: &Session, cmd: &str, id: u64) -> Result<Value> {
     let d = s.drawing(cmd)?;
     let balloon = d.balloons.by_id(id).ok_or_else(|| bad(cmd, format!("the drawing has no balloon {}", ids::encode(id))))?;
     let resolved = crate::drawing_view::ViewSessions::new(s)
-        .read_on(d, &[(id, balloon.view)], solidcraft_doc::Document::resolve_balloons)
+        .read_on(d, &[(id, balloon.view)], orbe_doc::Document::resolve_balloons)
         .map_err(|e| bad(cmd, e.to_string()))?;
     let r = resolved.into_iter().next().ok_or_else(|| bad(cmd, format!("balloon {} wasn't read", ids::encode(id))))?;
     let (status, why, candidates) = status_words(r.status);

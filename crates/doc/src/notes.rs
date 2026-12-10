@@ -3,7 +3,7 @@
 //! warnings — saved with the design, not collaboration.
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 /// Longest text a note may hold (characters).
 pub const MAX_NOTE_CHARS: usize = 4000;

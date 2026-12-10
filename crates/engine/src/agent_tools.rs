@@ -1,6 +1,6 @@
 //! What an agent's MCP tools are called to a person: the command a tool stands for, or (for a
 //! tool that is no command) a catalog message `ui.agent_tool.<tool>`. The UI reads both
-//! (`solidcraft_ui_egui::agent_label`); the MCP server's tests check that every tool it offers is
+//! (`orbe_ui_egui::agent_label`); the MCP server's tests check that every tool it offers is
 //! listed here.
 
 /// Tools that are one command: the tool reads as that command's label.

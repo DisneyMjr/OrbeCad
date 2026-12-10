@@ -1,20 +1,20 @@
-//! solidcore's planar projection ([`Projections`]): each the solidcore-ops call this crate's
+//! orbecore's planar projection ([`Projections`]): each the orbecore-ops call this crate's
 //! callers made before the interface existed, its refusal's words kept whole.
 
-use solidcore_ops::{conic_projection as conic, outline, spline_projection as spline};
-use solidcore_record::brep::{Brep, Curve};
-use solidcore_record::projection::{OutlinePiece, PlanarPiece, PlaneRelation, Projection};
-use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_kernel_api::{ProjectionRefused, Projections};
+use orbecore_ops::{conic_projection as conic, outline, spline_projection as spline};
+use orbecore_record::brep::{Brep, Curve};
+use orbecore_record::projection::{OutlinePiece, PlanarPiece, PlaneRelation, Projection};
+use orbecore_record::{Plane, Seg2, Vec2, Vec3};
+use orbe_kernel_api::{ProjectionRefused, Projections};
 
-use super::Solidcore;
+use super::Orbecore;
 
-/// solidcore's refusal, in its words.
-fn refused(e: solidcore_ops::Error) -> ProjectionRefused {
+/// orbecore's refusal, in its words.
+fn refused(e: orbecore_ops::Error) -> ProjectionRefused {
     ProjectionRefused(e.to_string())
 }
 
-impl Projections for Solidcore {
+impl Projections for Orbecore {
     fn plane_relation(&self, source: &Plane, target: &Plane) -> PlaneRelation {
         conic::plane_relation(source, target)
     }

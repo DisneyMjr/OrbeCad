@@ -1,28 +1,28 @@
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::tess::EvaluateMesh as _;
-use solidcraft_kernel::{Body, BoolOp};
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
+use orbe_geom::tess::EvaluateMesh as _;
+use orbe_kernel::{Body, BoolOp};
 
-use solidcraft_kernel::services::tess::EvalSurface;
-use solidcraft_kernel::services::tess::TessPlan;
-use solidcraft_viewport_gpu::{GpuError, PackedPlans, SHADER, TessGpu, VERTEX_STRIDE, open_headless};
+use orbe_kernel::services::tess::EvalSurface;
+use orbe_kernel::services::tess::TessPlan;
+use orbe_viewport_gpu::{GpuError, PackedPlans, SHADER, TessGpu, VERTEX_STRIDE, open_headless};
 
 /// The adapter policy this crate's GPU tests run under: the host's, from its environment.
-pub(crate) fn policy() -> solidcraft_viewport_gpu::select::Policy {
+pub(crate) fn policy() -> orbe_viewport_gpu::select::Policy {
     crate::env::policy().unwrap_or_else(|e| panic!("{e}"))
 }
 
-/// The kernel's plan; the GPU evaluates it in solidcore-tess's form, made by the model.
-type GeomPlan = solidcraft_geom::tess::TessPlan;
+/// The kernel's plan; the GPU evaluates it in orbecore-tess's form, made by the model.
+type GeomPlan = orbe_geom::tess::TessPlan;
 
-/// `plan` as the model hands it to the GPU ([`solidcraft_engine::doc::gpu_plan`]).
+/// `plan` as the model hands it to the GPU ([`orbe_engine::doc::gpu_plan`]).
 fn gpu_form(plan: &GeomPlan) -> TessPlan {
-    solidcraft_engine::doc::gpu_plan::gpu_plan(plan)
+    orbe_engine::doc::gpu_plan::gpu_plan(plan)
 }
 
 /// The GPU, or `None` with a note when the machine has no adapter (CI runners without a GPU).
 /// A device that cannot build the pipeline fails the test: that is a shader the device rejects
-/// (as D3D12's FXC once did), not a missing GPU. `SOLIDCRAFT_REQUIRE_GPU=1` (the Windows CI job,
+/// (as D3D12's FXC once did), not a missing GPU. `ORBE_REQUIRE_GPU=1` (the Windows CI job,
 /// on the WARP software adapter) fails without an adapter too.
 fn gpu() -> Option<TessGpu> {
     match TessGpu::headless(crate::tests::policy()) {
@@ -31,7 +31,7 @@ fn gpu() -> Option<TessGpu> {
             Some(g)
         }
         Err(e @ GpuError::Pipeline(_)) => panic!("{e}"),
-        Err(e) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_some() => panic!("a GPU is required here: {e}"),
+        Err(e) if std::env::var_os("ORBE_REQUIRE_GPU").is_some() => panic!("a GPU is required here: {e}"),
         Err(e) => {
             eprintln!("skipping the GPU comparison: {e}");
             None
@@ -42,7 +42,7 @@ fn gpu() -> Option<TessGpu> {
 /// Native teardown can fail after the test body returns, so verify a fresh process's exit too.
 #[test]
 fn fresh_headless_devices_finish_and_their_process_exits() {
-    const CHILD: &str = "SOLIDCRAFT_GPU_LIFETIME_TEST_CHILD";
+    const CHILD: &str = "ORBE_GPU_LIFETIME_TEST_CHILD";
     const COMPLETE: &str = "headless GPU lifetimes completed: 10";
     const UNAVAILABLE: &str = "headless GPU lifetimes unavailable";
     if std::env::var_os(CHILD).as_deref() == Some(std::ffi::OsStr::new("1")) {
@@ -61,7 +61,7 @@ fn fresh_headless_devices_finish_and_their_process_exits() {
             let second = scope.spawn(create);
             [ok(first.join()), ok(second.join())]
         });
-        if made == [0, 0] && std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() {
+        if made == [0, 0] && std::env::var_os("ORBE_REQUIRE_GPU").is_none() {
             println!("{UNAVAILABLE}");
             return;
         }
@@ -154,7 +154,7 @@ fn fresh_headless_devices_finish_and_their_process_exits() {
         "native GPU child timed_out={timed_out}, status={status:?}, poll={poll_error:?}, kill={kill_error:?}, stdout={stdout_read:?}, stderr={stderr_read:?}, truncated=({stdout_truncated},{stderr_truncated}):\n{stdout}\n{stderr}"
     );
     assert!(
-        stdout.contains(COMPLETE) || (std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() && stdout.contains(UNAVAILABLE)),
+        stdout.contains(COMPLETE) || (std::env::var_os("ORBE_REQUIRE_GPU").is_none() && stdout.contains(UNAVAILABLE)),
         "the child must execute the scoped GPU lifetimes: {stdout}\n{stderr}"
     );
 }
@@ -178,7 +178,7 @@ fn a_pipeline_the_device_rejects_is_an_error_not_a_crash() {
     let (adapter, device, queue) = match open_headless(crate::tests::policy()) {
         Ok(d) => d,
         Err(e) => {
-            assert!(std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none(), "a GPU is required here: {e}");
+            assert!(std::env::var_os("ORBE_REQUIRE_GPU").is_none(), "a GPU is required here: {e}");
             eprintln!("skipping: {e}");
             return;
         }
@@ -193,8 +193,8 @@ fn a_pipeline_the_device_rejects_is_an_error_not_a_crash() {
     assert!(matches!(TessGpu::with_shader(name.clone(), device.clone(), queue.clone(), "fn main( {"), Err(GpuError::Pipeline(_))));
     // The same device then builds the real pipeline and evaluates on it.
     let gpu = ok(TessGpu::new(name, device, queue));
-    let body = ok(solidcraft_kernel::torus(Vec3::ZERO, 6.0, 1.5));
-    let plan = ok(body.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(0.01)));
+    let body = ok(orbe_kernel::torus(Vec3::ZERO, 6.0, 1.5));
+    let plan = ok(body.mesh_plan(&orbe_kernel::MeshTolerance::chord(0.01)));
     assert_eq!(ok(gpu.evaluate(&gpu_form(&plan))).positions.len(), plan.evaluate_mesh().positions.len());
 }
 
@@ -206,7 +206,7 @@ fn a_pipeline_the_device_rejects_is_an_error_not_a_crash() {
 /// the CPU evaluates the GPU evaluates too.
 #[test]
 fn the_shader_takes_every_degree_the_cpu_evaluator_does() {
-    let slots = format!("const W: u32 = {}u;", solidcraft_geom::bspline::MAX_SPLINE_DEGREE + 1);
+    let slots = format!("const W: u32 = {}u;", orbe_geom::bspline::MAX_SPLINE_DEGREE + 1);
     assert!(SHADER.contains(&slots), "tess.wgsl must declare `{slots}`");
 }
 
@@ -310,20 +310,20 @@ fn ok<T, E: std::fmt::Debug>(r: std::result::Result<T, E>) -> T {
 }
 
 fn bodies() -> Vec<(&'static str, Body)> {
-    let bx = ok(solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 4.0)));
-    let pin = ok(solidcraft_kernel::cylinder(Vec3::new(5.0, 5.0, -1.0), Vec3::Z, 2.0, 6.0));
-    let cross = ok(solidcraft_kernel::cylinder(Vec3::new(5.0, -1.0, 2.0), Vec3::Y, 1.0, 12.0));
-    let cut = |a: &Body, b: &Body| ok(solidcraft_kernel::boolean(a, b, BoolOp::Cut)).unwrap_or_else(|| a.clone());
+    let bx = ok(orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 4.0)));
+    let pin = ok(orbe_kernel::cylinder(Vec3::new(5.0, 5.0, -1.0), Vec3::Z, 2.0, 6.0));
+    let cross = ok(orbe_kernel::cylinder(Vec3::new(5.0, -1.0, 2.0), Vec3::Y, 1.0, 12.0));
+    let cut = |a: &Body, b: &Body| ok(orbe_kernel::boolean(a, b, BoolOp::Cut)).unwrap_or_else(|| a.clone());
     let edges = [Vec3::new(5.0, 0.0, 4.0), Vec3::new(10.0, 5.0, 4.0), Vec3::new(5.0, 10.0, 4.0), Vec3::new(0.0, 5.0, 4.0)];
     vec![
         ("box with a hole", cut(&bx, &pin)),
         ("cross hole", cut(&pin, &cross)),
-        ("torus", ok(solidcraft_kernel::torus(Vec3::ZERO, 6.0, 1.5))),
-        ("fillets", ok(solidcraft_kernel::fillet(&bx, &edges, 1.5))),
-        ("sphere", ok(solidcraft_kernel::sphere(Vec3::ZERO, 12.0))),
+        ("torus", ok(orbe_kernel::torus(Vec3::ZERO, 6.0, 1.5))),
+        ("fillets", ok(orbe_kernel::fillet(&bx, &edges, 1.5))),
+        ("sphere", ok(orbe_kernel::sphere(Vec3::ZERO, 12.0))),
         (
             "mirrored",
-            ok(solidcraft_kernel::transform_matrix(&pin, [[-1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [3.0, 0.0, 1.0, 1.0]])),
+            ok(orbe_kernel::transform_matrix(&pin, [[-1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [3.0, 0.0, 1.0, 1.0]])),
         ),
     ]
 }
@@ -332,7 +332,7 @@ fn bodies() -> Vec<(&'static str, Body)> {
 fn gpu_evaluation_matches_the_cpu() {
     let Some(gpu) = gpu() else { return };
     for (name, body) in bodies() {
-        let plan = ok(body.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(0.01)));
+        let plan = ok(body.mesh_plan(&orbe_kernel::MeshTolerance::chord(0.01)));
         let cpu = plan.evaluate_mesh();
         let got = ok(gpu.evaluate(&gpu_form(&plan)));
         assert_eq!(got.triangles, cpu.triangles, "{name}");
@@ -363,8 +363,8 @@ fn gpu_evaluation_matches_the_cpu() {
 #[test]
 fn a_spheres_pole_normal_is_the_surfaces_normal_on_the_gpu() {
     let Some(gpu) = gpu() else { return };
-    let body = ok(solidcraft_kernel::sphere(Vec3::ZERO, 12.0));
-    let plan = ok(body.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(0.01)));
+    let body = ok(orbe_kernel::sphere(Vec3::ZERO, 12.0));
+    let plan = ok(body.mesh_plan(&orbe_kernel::MeshTolerance::chord(0.01)));
     let got = ok(gpu.evaluate(&gpu_form(&plan)));
     let mut poles = 0;
     for (p, n) in got.positions.iter().zip(&got.normals) {
@@ -383,7 +383,7 @@ fn a_spheres_pole_normal_is_the_surfaces_normal_on_the_gpu() {
 fn a_resident_mesh_matches_the_cpu() {
     let Some(gpu) = gpu() else { return };
     for (name, body) in bodies() {
-        let plan = ok(body.mesh_plan(&solidcraft_kernel::MeshTolerance { chord: 0.01, angle: Some(std::f64::consts::PI / 9.0) }));
+        let plan = ok(body.mesh_plan(&orbe_kernel::MeshTolerance { chord: 0.01, angle: Some(std::f64::consts::PI / 9.0) }));
         let cpu = plan.evaluate_mesh();
         let mesh = ok(gpu.prepare(&gpu_form(&plan)));
         assert_eq!(mesh.vertex_count as usize, cpu.positions.len(), "{name}");
@@ -426,7 +426,7 @@ fn a_scene_in_one_dispatch_matches_each_body_on_the_cpu() {
     let Some(gpu) = gpu() else { return };
     let plans: Vec<GeomPlan> = bodies()
         .iter()
-        .map(|(_, b)| ok(b.mesh_plan(&solidcraft_kernel::MeshTolerance { chord: 0.01, angle: Some(std::f64::consts::PI / 9.0) })))
+        .map(|(_, b)| ok(b.mesh_plan(&orbe_kernel::MeshTolerance { chord: 0.01, angle: Some(std::f64::consts::PI / 9.0) })))
         .collect();
     let gpu_plans: Vec<TessPlan> = plans.iter().map(gpu_form).collect();
     let refs: Vec<&TessPlan> = gpu_plans.iter().collect();
@@ -461,11 +461,11 @@ fn a_scene_in_one_dispatch_matches_each_body_on_the_cpu() {
 }
 
 /// Display meshing of a 400-hole plate (#303's benchmark): reference mesher, plan, CPU and GPU
-/// evaluation. `cargo test --release -p solidcraft-gpu bench_plate -- --ignored --nocapture`.
+/// evaluation. `cargo test --release -p orbe-gpu bench_plate -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn bench_plate() {
-    use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2};
+    use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2};
     let rect = |w: f64| Loop2 {
         segs: vec![
             Seg2::Line { a: Vec2::new(0.0, 0.0), b: Vec2::new(w, 0.0) },
@@ -480,7 +480,7 @@ fn bench_plate() {
             Loop2 { segs: vec![Seg2::Arc { center: c, radius: 3.0, start: 0.0, sweep: -std::f64::consts::TAU }] }
         })
         .collect();
-    let plate = ok(solidcraft_kernel::extrude(&Plane::XY, &[Region2 { outer: rect(200.0), holes }], 0.0, 5.0)).remove(0);
+    let plate = ok(orbe_kernel::extrude(&Plane::XY, &[Region2 { outer: rect(200.0), holes }], 0.0, 5.0)).remove(0);
     let gpu = gpu();
     let ms = |t: std::time::Instant| t.elapsed().as_secs_f64() * 1e3;
     let median = |mut v: Vec<f64>| {
@@ -494,11 +494,11 @@ fn bench_plate() {
         let (mut nr, mut np) = (0, 0);
         for _ in 0..5 {
             let t = std::time::Instant::now();
-            let m = ok(plate.mesh(&solidcraft_kernel::MeshTolerance::chord(tol)));
+            let m = ok(plate.mesh(&orbe_kernel::MeshTolerance::chord(tol)));
             r.push(ms(t));
             nr = m.triangles.len();
             let t = std::time::Instant::now();
-            let plan = ok(plate.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(tol)));
+            let plan = ok(plate.mesh_plan(&orbe_kernel::MeshTolerance::chord(tol)));
             p.push(ms(t));
             let t = std::time::Instant::now();
             let m = plan.evaluate_mesh();
@@ -518,7 +518,7 @@ fn bench_plate() {
 /// Plans that use every packed field: a plane face with a pinned node, a flipped rational NURBS
 /// face closed along u, and a revolved face with its parameters swapped under a mirroring transform.
 fn synthetic_plans() -> Vec<GeomPlan> {
-    use solidcraft_geom::tess::{EvalCurve, EvalSurface, FacePlan, to_kernel};
+    use orbe_geom::tess::{EvalCurve, EvalSurface, FacePlan, to_kernel};
     let plane = EvalSurface::Plane {
         origin: to_kernel(Vec3::new(1.0, 2.0, 3.0)),
         du: to_kernel(Vec3::new(0.5, 0.0, 0.0)),
@@ -596,7 +596,7 @@ fn packed_digest(plans: &[&TessPlan]) -> u64 {
 /// x86-64 and arm64, so real bodies are only required to pack, and to pack the same way twice.
 #[test]
 fn plans_pack_to_the_same_bytes() {
-    let tol = solidcraft_kernel::MeshTolerance::chord(0.05);
+    let tol = orbe_kernel::MeshTolerance::chord(0.05);
     let real: Vec<TessPlan> = bodies().into_iter().map(|(_, b)| gpu_form(&ok(b.mesh_plan(&tol)))).collect();
     for plan in &real {
         assert_eq!(packed_digest(&[plan]), packed_digest(&[plan]), "packing a plan twice gives the same bytes");
@@ -616,7 +616,7 @@ fn plans_pack_to_the_same_bytes() {
 fn a_plan_with_pole_nodes_is_refused_by_name() {
     let mut plan = gpu_form(&synthetic_plans()[0]);
     let face = plan.faces.get_mut(1).map(|f| {
-        f.poles.push(solidcraft_kernel::services::tess::PoleNode { node: 0, rule: solidcraft_kernel::services::tess::PoleRule::Averaged });
+        f.poles.push(orbe_kernel::services::tess::PoleNode { node: 0, rule: orbe_kernel::services::tess::PoleRule::Averaged });
         f.face
     });
     assert_eq!(face, Some(1));

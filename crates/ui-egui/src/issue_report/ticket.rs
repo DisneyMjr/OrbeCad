@@ -1,4 +1,4 @@
-//! Report a problem: the in-app report that files a private ticket on tickets.solidcraft.io.
+//! Report a problem: the in-app report that files a private ticket on tickets.orbe.io.
 //! Submit sends the report as a draft, uploads the ticked attachments and opens the draft's
 //! page in the browser, where the person signs in if needed and files it. Each attachment is a
 //! box with what it holds said in plain words and shown before it goes; the design is never
@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use egui::{ColorImage, Id, Ui, vec2};
 use serde_json::{Value, json};
-use solidcraft_ui_text::{format, tr};
+use orbe_ui_text::{format, tr};
 
 use super::Draft;
 use crate::tickets::{self, Outcome, api, payload};
@@ -86,7 +86,7 @@ pub fn system(app: &SolveApp, ctx: Option<&egui::Context>) -> (serde_json::Map<S
         s.push_str(&format!("Window: {w}\n"));
         f.insert("window".into(), json!(w));
     }
-    let locale = solidcraft_ui_text::language();
+    let locale = orbe_ui_text::language();
     f.insert("locale".into(), json!(locale));
     (f, s)
 }
@@ -207,7 +207,7 @@ pub(crate) fn record_step(app: &mut SolveApp, id: &str, r: &Result<Value, String
 
 /// The parameters of the step just recorded ([`record_step`]), when it was command `id`.
 pub(crate) fn step_params(app: &mut SolveApp, id: &str, params: &Value) {
-    let id = solidcraft_engine::find_command(id).map_or(id, |spec| spec.id);
+    let id = orbe_engine::find_command(id).map_or(id, |spec| spec.id);
     let Some(last) = app.issue_report.steps.back_mut() else { return };
     if last.get("command").and_then(Value::as_str) != Some(id) || last.get("params").is_some() || last.get("file").is_some() {
         return;
@@ -252,7 +252,7 @@ type DesignChoice = (Option<(String, Vec<u8>)>, Option<&'static str>, Option<&'s
 fn design_for(app: &SolveApp, crash: Option<&Value>) -> DesignChoice {
     if let Some(report) = crash {
         let path = report.get("design_path").and_then(Value::as_str).map(std::path::PathBuf::from);
-        let Some(bytes) = path.and_then(|p| read_bounded(&p, solidcraft_engine::crash::MAX_DESIGN_BYTES)) else {
+        let Some(bytes) = path.and_then(|p| read_bounded(&p, orbe_engine::crash::MAX_DESIGN_BYTES)) else {
             return (None, Some("report.design_none_crash"), Some("none: the crashed session left no saved copy of its design"));
         };
         let base = report.get("base").and_then(|b| b.get("file")).and_then(Value::as_str);
@@ -266,15 +266,15 @@ fn design_for(app: &SolveApp, crash: Option<&Value>) -> DesignChoice {
     if blank && let Some(dir) = app.autosave.as_ref().map(|a| a.dir.as_path()) {
         let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
         let left = app.recoverable.first().cloned().or_else(|| {
-            solidcraft_engine::recovery::orphans(dir).into_iter().next().filter(|e| now.saturating_sub(e.saved_at) <= RECOVERY_FRESH_SECS)
+            orbe_engine::recovery::orphans(dir).into_iter().next().filter(|e| now.saturating_sub(e.saved_at) <= RECOVERY_FRESH_SECS)
         });
         if let Some(entry) = left
-            && let Ok((doc, _)) = solidcraft_engine::recovery::load(dir, &entry.id)
+            && let Ok((doc, _)) = orbe_engine::recovery::load(dir, &entry.id)
         {
             let name: String = entry.name.chars().filter(|c| !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')).take(80).collect();
             let name = format!("{}.sc", if name.trim().is_empty() { "recovered" } else { name.trim() });
             // A container, as the design's own file is: it carries binary data a JSON design can't.
-            if let Ok(bytes) = solidcraft_engine::io::write_design_container(&doc) {
+            if let Ok(bytes) = orbe_engine::io::write_design_container(&doc) {
                 return (
                     Some((name, bytes)),
                     Some("report.design_from_recovery"),
@@ -284,7 +284,7 @@ fn design_for(app: &SolveApp, crash: Option<&Value>) -> DesignChoice {
         }
     }
     // A container, as the design's own file is: it carries binary data a JSON design can't.
-    (solidcraft_engine::io::write_design_container(&app.session.doc).ok().map(|bytes| (design_name(app), bytes)), None, None)
+    (orbe_engine::io::write_design_container(&app.session.doc).ok().map(|bytes| (design_name(app), bytes)), None, None)
 }
 
 /// A failed importer reads a separate file; its error does not require the open design.
@@ -333,7 +333,7 @@ pub fn evidence(
     if let Some(said) = design_said {
         session.insert("design".into(), json!(said));
     }
-    session.insert("format_version".into(), json!(solidcraft_engine::doc::format::FORMAT));
+    session.insert("format_version".into(), json!(orbe_engine::doc::format::FORMAT));
     if report.is_none() {
         session.insert("undo_steps".into(), json!(app.session.undo.len()));
         session.insert("redo_steps".into(), json!(app.session.redo.len()));
@@ -372,7 +372,7 @@ fn failing_of(app: &SolveApp, draft: &Draft) -> Option<payload::Failing> {
         // panic the kernel caught is the kernel's, one in a command the app's.
         let kind = v.get("kind").and_then(Value::as_str).unwrap_or_default();
         let origin = match kind {
-            "kernel_panic_recovered" => Some("solidcore-kernel".to_string()),
+            "kernel_panic_recovered" => Some("orbecore-kernel".to_string()),
             "command_panic" => Some("app".to_string()),
             _ => None,
         };
@@ -383,7 +383,7 @@ fn failing_of(app: &SolveApp, draft: &Draft) -> Option<payload::Failing> {
     let (command, params) = draft.failed_command.clone().map_or((None, None), |(c, p)| (Some(c), Some(p)));
     // The kernel call the error was made from, by its stable code: as a failed command or a
     // preview gave it, else as a feature of the timeline that fails with this error keeps it.
-    let failure_code = solidcraft_engine::failure_code_of(error).or_else(|| {
+    let failure_code = orbe_engine::failure_code_of(error).or_else(|| {
         let error = error.trim();
         app.session
             .model
@@ -435,7 +435,7 @@ pub fn crop(image: &Arc<ColorImage>, view: Option<egui::Rect>, pixels_per_point:
 }
 
 pub fn png(image: &ColorImage) -> Option<Vec<u8>> {
-    solidcraft_control_egui::screenshot::encode(image, "view.png").ok()
+    orbe_control_egui::screenshot::encode(image, "view.png").ok()
 }
 
 /// The report to send: the form and the ticked boxes only.
@@ -446,7 +446,7 @@ pub fn outgoing(draft: &Draft, ticket: &TicketDraft) -> payload::Outgoing {
     }
     // An agent's report sent from this dialog: the person pressed Send, with what they ticked.
     let via = if ticket.agent.is_some() { payload::Via::Agent { confirmed_by: Some("user".into()) } } else { payload::Via::Dialog };
-    payload::build_via(&ticket.form, ticket.ticks, &evidence, &format!("solidcraft {}", crate::help::VERSION), &via)
+    payload::build_via(&ticket.form, ticket.ticks, &evidence, &format!("orbe {}", crate::help::VERSION), &via)
 }
 
 /// The form for a draft, pre-filled with what the app knows.
@@ -712,7 +712,7 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
     };
     let mut retake = false;
     let mut github = false;
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let screen = ctx.content_rect();
     let cards = ((screen.width() - 2.0 * t.space_16) / t.form_card_width).clamp(0.5, 2.0);
     let current = phase(app, ticket.id);

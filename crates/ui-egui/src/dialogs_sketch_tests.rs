@@ -25,7 +25,7 @@ fn a_context_error_offers_no_create_issue_button_10181() {
     h.app.run("solid.box", json!({"length":40,"width":30,"height":20,"body_name":"Body1"})).unwrap();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     h.settle();
-    h.app.session.selection = vec![Sel::Face { body: "Body1".into(), index: 5, point: solidcore_record::Vec3::new(20.0, 15.0, 20.0) }];
+    h.app.session.selection = vec![Sel::Face { body: "Body1".into(), index: 5, point: orbecore_record::Vec3::new(20.0, 15.0, 20.0) }];
     h.app.start("sketch.project");
     h.frames(4);
     assert!(h.app.dialog.as_ref().is_some_and(|d| matches!(d.kind, Kind::SketchProject { .. })), "the Project panel opens for the live sketch");
@@ -94,7 +94,7 @@ fn form(command: &str, labels: &[&str]) {
         let rect = scenario::rect_of(&format!("dialog:row:{label}")).unwrap_or_else(|| panic!("{command}: missing {label}"));
         assert_eq!(rect.height(), Tokens::get().control_height);
     }
-    let spec = solidcraft_engine::find_command(command).unwrap();
+    let spec = orbe_engine::find_command(command).unwrap();
     assert!(h.widget(spec.label).is_some(), "header uses command label");
     assert!(!spec.icon.is_empty());
     h.step(&json!({"click":{"handle":"dialog:cancel"}})).unwrap();
@@ -160,7 +160,7 @@ fn equation_curve_window_draws_and_reopens_on_its_formulas() {
 /// window reopens with it ticked, and unticking it reaches the curve too.
 #[test]
 fn equation_curve_window_gives_the_variable_its_ranges_unit() {
-    use solidcraft_engine::sketch::VariableUnit;
+    use orbe_engine::sketch::VariableUnit;
     let mut h = fixture();
     h.app.session.execute("parameters.add", &json!({"name": "a", "expression": "10 mm"})).unwrap();
     h.app.start("sketch.equation_curve");
@@ -174,7 +174,7 @@ fn equation_curve_window_gives_the_variable_its_ranges_unit() {
     *start = "a".into();
     *end = "3 * a".into();
     h.settle();
-    let handle = format!("dialog:{}", solidcraft_ui_text::tr("ui.equation_variable_unit"));
+    let handle = format!("dialog:{}", orbe_ui_text::tr("ui.equation_variable_unit"));
     h.step(&json!({"click": {"handle": handle}})).unwrap();
     h.settle();
     let Some(Kind::SketchModify(Mod::Equation { range_unit, .. })) = h.app.dialog.as_ref().map(|d| &d.kind) else { panic!("no equation window") };
@@ -255,7 +255,7 @@ fn intersect_dialog_filters_geometry_or_whole_bodies_and_controls_projection_lin
     );
     // A model edge is cut with the plane too (#10484).
     let d = h.app.dialog.as_mut().unwrap();
-    d.inputs[0].items = vec![Sel::Edge { body: "Post".into(), index: 0, point: solidcore_record::Vec3::new(0.0, 0.0, 10.0) }];
+    d.inputs[0].items = vec![Sel::Edge { body: "Post".into(), index: 0, point: orbecore_record::Vec3::new(0.0, 0.0, 10.0) }];
     let cmds = apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
     assert_eq!(
         cmds,
@@ -303,7 +303,7 @@ fn intersect_dialog_takes_a_line_of_another_sketch() {
     let link = &sk.sketch.links[0].id;
     let at: Vec<_> = sk.sketch.link_points(link).iter().filter_map(|p| sk.sketch.point(*p)).map(|p| sk.plane.to_world(p)).collect();
     assert_eq!(at.len(), 1, "{at:?}");
-    assert!(at[0].dist(solidcore_record::Vec3::new(20.0, 0.0, 0.0)) < 1e-6, "{at:?}");
+    assert!(at[0].dist(orbecore_record::Vec3::new(20.0, 0.0, 0.0)) < 1e-6, "{at:?}");
 }
 
 /// A Project of an edge and a vertex beside it names both in the status line: the curve, and
@@ -319,8 +319,8 @@ fn project_status_names_a_lone_point_beside_a_curve() {
     {
         let d = h.app.dialog.as_mut().expect("Project opens its dialog");
         d.inputs[0].items = vec![
-            Sel::Edge { body: "Post".into(), index: 0, point: solidcore_record::Vec3::new(20.0, 0.0, 20.0) },
-            Sel::Vertex { body: "Post".into(), point: solidcore_record::Vec3::new(40.0, 30.0, 20.0) },
+            Sel::Edge { body: "Post".into(), index: 0, point: orbecore_record::Vec3::new(20.0, 0.0, 20.0) },
+            Sel::Vertex { body: "Post".into(), point: orbecore_record::Vec3::new(40.0, 30.0, 20.0) },
         ];
     }
     h.app.status = None;
@@ -448,7 +448,7 @@ fn project_dialog_takes_a_construction_point() {
     let state = crate::open_meshing::session_world(&h.app.session);
     let sketch = &state.sketch(sketch).unwrap().sketch;
     assert_eq!(sketch.links.len(), 1);
-    assert_eq!(sketch.links[0].source, solidcraft_engine::sketch::LinkSource::ConstructionPoint { name: "Point1".into() });
+    assert_eq!(sketch.links[0].source, orbe_engine::sketch::LinkSource::ConstructionPoint { name: "Point1".into() });
     assert_eq!(sketch.link_points(&sketch.links[0].id).len(), 1);
 }
 
@@ -813,7 +813,7 @@ fn transform_scales_about_a_picked_center() {
     h.settle();
     let (ids, corner) = {
         let sk = h.app.session.doc.sketch(h.app.session.active_sketch.unwrap()).unwrap();
-        let corner = sk.points.iter().find(|p| p.id != "origin" && p.pos.dist(solidcore_record::Vec2::new(10.0, 10.0)) < 1e-9).unwrap().id.clone();
+        let corner = sk.points.iter().find(|p| p.id != "origin" && p.pos.dist(orbecore_record::Vec2::new(10.0, 10.0)) < 1e-9).unwrap().id.clone();
         (sk.curves.iter().map(|c| c.id.clone()).collect::<Vec<_>>(), corner)
     };
     let mut d = Dialog::for_command(&h.app, "sketch.transform").unwrap();
@@ -860,7 +860,7 @@ fn transform_turns_only_the_rectangle_clicked_inside_not_the_one_inside_it() {
     h.app.run("sketch.rectangle.two_point", json!({"p0":[20,15],"p1":[30,25]})).unwrap();
     h.step(&json!({"call": "ui.view", "params": {"view": "top"}})).unwrap();
     h.settle();
-    let corners = |h: &Harness, lines: &[&str]| -> Vec<solidcore_record::Vec2> {
+    let corners = |h: &Harness, lines: &[&str]| -> Vec<orbecore_record::Vec2> {
         let state = h.app.session.world_state().unwrap();
         let sk = &state.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
         lines.iter().map(|l| sk.point(sk.resolve_point(&format!("{l}.start")).unwrap()).unwrap()).collect()
@@ -1153,8 +1153,8 @@ fn projection_dialog_preview_and_apply_keep_explicit_policy_and_displayed_copy()
             let expected = enhanced.then_some(vec![a1]);
             assert_eq!(h.app.session.doc.sketch(receiver).unwrap().link(link).unwrap().placement.as_ref().map(|p| p.source.clone()), expected);
             h.app.run("sketch.finish", json!({})).unwrap();
-            let mut reopened = solidcraft_engine::Session::default();
-            reopened.doc = solidcraft_engine::doc::format::read(&h.app.session.doc.to_json()).unwrap().into();
+            let mut reopened = orbe_engine::Session::default();
+            reopened.doc = orbe_engine::doc::format::read(&h.app.session.doc.to_json()).unwrap().into();
             reopened.refresh();
             let st = reopened.model.state();
             let stored = st.sketch(receiver).unwrap().sketch.link(link).unwrap();
@@ -1328,7 +1328,7 @@ fn project_tangent_chain_projects_the_smooth_outline() {
     h.app.start("sketch.project");
     h.frames(3);
     assert_eq!(h.app.dialog.as_ref().unwrap().inputs[0].chain, Some(false), "Geometry offers the switch, off");
-    let pick = Sel::Edge { body: "B".into(), index, point: solidcore_record::Vec3::new(20.0, 0.0, 10.0) };
+    let pick = Sel::Edge { body: "B".into(), index, point: orbecore_record::Vec3::new(20.0, 0.0, 10.0) };
     h.app.dialog.as_mut().unwrap().pick(&h.app.session, pick.clone());
     h.frames(2);
     h.step(&json!({"click":{"handle":"dialog:Tangent Chain"}})).unwrap();

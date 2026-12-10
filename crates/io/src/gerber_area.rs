@@ -11,8 +11,8 @@
 use std::collections::HashMap;
 
 use cavalier_contours::polyline::{BooleanOp, BooleanResultInfo, PlineSource, PlineSourceMut, Polyline};
-use solidcore_record::Vec2;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec2;
+use orbe_geom::prelude::*;
 
 use crate::Geom2;
 

@@ -25,13 +25,13 @@ use crate::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::profile::coordinates;
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
+use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
 
 /// Aggregate input records/references, and the selected conversion's output items, at most.
 /// Input counts curves, wires, regions, contacts, curve uses and hole references together.
 pub const MAX_ITEMS: usize = 100_000;
 /// The largest coordinate or length a section, or a drawing measurement
-/// (`solidcraft_doc::drawing::measure`), takes.
+/// (`orbe_doc::drawing::measure`), takes.
 pub const MAX_NUMBER: f64 = 1e12;
 const FRAME_TOLERANCE: f64 = 1e-8;
 
@@ -58,7 +58,7 @@ pub struct SectionCurve {
 
 /// How the producer represents its source: the hidden-line drawing's accuracy, which a section
 /// shares.
-pub use solidcore_record::CurveAccuracy;
+pub use orbecore_record::CurveAccuracy;
 
 /// An ordered connected chain. `closed` is explicit, never inferred or repaired.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

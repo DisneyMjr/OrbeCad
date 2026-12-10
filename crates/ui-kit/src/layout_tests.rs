@@ -2,8 +2,8 @@ use crate::test_support::*;
 use crate::*;
 
 use egui::Ui;
-use solidcraft_theme::Tokens;
-use solidcraft_ui_registry as registry;
+use orbe_theme::Tokens;
+use orbe_ui_registry as registry;
 
 #[test]
 fn theme_browser_has_equal_end_padding_and_screenful_arrows_without_selecting() {
@@ -67,9 +67,9 @@ fn theme_browser_has_equal_end_padding_and_screenful_arrows_without_selecting() 
 
 #[test]
 fn axis_gain_invert_and_source_stay_inside_the_same_row_when_it_stacks() {
-    let previous = solidcraft_theme::is_dark();
+    let previous = orbe_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        orbe_theme::set_dark(dark);
         for width in [180.0, 280.0, 646.0] {
             let ctx = crate::test_support::context();
             let mut reverse = false;
@@ -138,14 +138,14 @@ fn axis_gain_invert_and_source_stay_inside_the_same_row_when_it_stacks() {
             assert_eq!((reverse, gain, source), (false, 1.0, 0));
         }
     }
-    solidcraft_theme::set_dark(previous);
+    orbe_theme::set_dark(previous);
 }
 
 #[test]
 fn mouse_mapping_chords_and_actions_wrap_without_overpainting_each_other() {
-    let previous = solidcraft_theme::is_dark();
+    let previous = orbe_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        orbe_theme::set_dark(dark);
         for width in [160.0, 280.0, 528.0] {
             let ctx = crate::test_support::context();
             let mut bounds = egui::Rect::NOTHING;
@@ -195,7 +195,7 @@ fn mouse_mapping_chords_and_actions_wrap_without_overpainting_each_other() {
             }
         }
     }
-    solidcraft_theme::set_dark(previous);
+    orbe_theme::set_dark(previous);
 }
 
 #[test]
@@ -221,13 +221,13 @@ fn mouse_mapping_search_keeps_main_gesture_chords_and_actions() {
 
 #[test]
 fn status_lines_wrap_at_form_width_and_leave_room_for_the_next_row() {
-    let previous_dark = solidcraft_theme::is_dark();
+    let previous_dark = orbe_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        orbe_theme::set_dark(dark);
         let base = Tokens::get();
         for width in [160.0, 280.0] {
             for font_label in [base.font_label, base.font_label * 1.8] {
-                let _theme = solidcraft_theme::scoped_tokens(Tokens { font_label, ..base });
+                let _theme = orbe_theme::scoped_tokens(Tokens { font_label, ..base });
                 for (tone, ink) in [(StatusTone::Dim, base.text_dim), (StatusTone::Warning, base.warning), (StatusTone::Error, base.error)] {
                     let ctx = crate::test_support::context();
                     let message = "needs a joint that turns and one that slides";
@@ -272,7 +272,7 @@ fn status_lines_wrap_at_form_width_and_leave_room_for_the_next_row() {
             }
         }
     }
-    solidcraft_theme::set_dark(previous_dark);
+    orbe_theme::set_dark(previous_dark);
 }
 
 #[test]
@@ -283,7 +283,7 @@ fn shared_picture_choices_wrap_inside_the_row_and_reserve_their_height() {
         PictureChoice { key: "third", label: "Third", figure: |_, _| {} },
     ];
     for dark in [false, true] {
-        let _theme = solidcraft_theme::scoped_tokens(if dark { Tokens::dark() } else { Tokens::light() });
+        let _theme = orbe_theme::scoped_tokens(if dark { Tokens::dark() } else { Tokens::light() });
         for width in [120.0, 260.0, 600.0] {
             for sized in [false, true] {
                 let ctx = crate::test_support::context();
@@ -359,9 +359,9 @@ fn shared_picture_choices_return_clicks_and_respect_both_disabled_states() {
 /// #11434: an arrow moves by the cards that fit, not by one, and the last page ends on the last card.
 #[test]
 fn layout_picture_choices_wrap_inside_the_indexed_row_and_keep_real_targets() {
-    let previous = solidcraft_theme::is_dark();
+    let previous = orbe_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        orbe_theme::set_dark(dark);
         for width in [140.0, 280.0, 646.0] {
             let ctx = crate::test_support::context();
             let options = [
@@ -392,7 +392,7 @@ fn layout_picture_choices_wrap_inside_the_indexed_row_and_keep_real_targets() {
             }
         }
     }
-    solidcraft_theme::set_dark(previous);
+    orbe_theme::set_dark(previous);
 }
 
 #[test]

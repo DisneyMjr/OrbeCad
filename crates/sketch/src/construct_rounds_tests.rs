@@ -5,8 +5,8 @@
 //! and its sweep, every line its direction, every point its side of its lines.
 //! Deterministic (fixed LCG seeds), no timing.
 
-use solidcore_record::Vec2;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec2;
+use orbe_geom::prelude::*;
 
 use crate::construct::{Placement, seed};
 use crate::decompose::Budget;

@@ -7,14 +7,14 @@
 
 use std::collections::BTreeSet;
 
-use solidcore_record::Vec2;
-use solidcraft_doc::drawing::SolvedSheetSketch;
-use solidcraft_doc::ids;
-use solidcraft_geom::EPS;
-use solidcraft_geom::drawing_view::ViewFrame;
-use solidcraft_geom::paper::{Group, Item, MAX_LINE_MM, MAX_RECORDS, ObjectKind, Scene};
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{Curve, CurveKind, MAX_CONSTRAINTS, MAX_COORD, MAX_CURVES, MAX_POINTS, MAX_SPLINE_POINTS, Sketch};
+use orbecore_record::Vec2;
+use orbe_doc::drawing::SolvedSheetSketch;
+use orbe_doc::ids;
+use orbe_geom::EPS;
+use orbe_geom::drawing_view::ViewFrame;
+use orbe_geom::paper::{Group, Item, MAX_LINE_MM, MAX_RECORDS, ObjectKind, Scene};
+use orbe_geom::prelude::*;
+use orbe_sketch::{Curve, CurveKind, MAX_CONSTRAINTS, MAX_COORD, MAX_CURVES, MAX_POINTS, MAX_SPLINE_POINTS, Sketch};
 
 use crate::Result;
 use crate::params::bad;
@@ -102,7 +102,7 @@ fn check_arc_sweep(solved: &SolvedSheetSketch, curve: &Curve) -> Result<()> {
     let point = |index| solved.sketch.point(index).ok_or_else(|| error(solved, Some(&curve.id), "arc references an unknown point"));
     let (center, start, end) = (point(c)?, point(a)?, point(b)?);
     if start != end {
-        let sweep = solidcraft_kernel::affine::counterclockwise_sweep(center, start, end)
+        let sweep = orbe_kernel::affine::counterclockwise_sweep(center, start, end)
             .ok_or_else(|| error(solved, Some(&curve.id), "arc has no finite nonzero radial directions"))?;
         // Sketch::segs adds a full turn at this cutoff, including across atan2's branch seam.
         if sweep <= 1e-12 {

@@ -30,7 +30,7 @@ const NOT_A_BUG = /^\s*\[(feat|feature|change|enhancement)|feature request|sugge
 const APP_TITLE = /^([A-Z][A-Z ]+|Modeling|Part|Sketch|Surface|Sheet Metal|Plastic|Mesh|Render):\s*\S/;
 // A report this long describes what it saw; only short ones are asked.
 const SHORT = 300;
-const ATTACHMENT = /user-attachments\/|\.(sc|solidcraft)\b|repro\.json|\.(step|stp|3mf|stl)\b/i;
+const ATTACHMENT = /user-attachments\/|\.(sc|orbe)\b|repro\.json|\.(step|stp|3mf|stl)\b/i;
 const COMMAND = /["`][a-z_]+\.[a-z_][a-z_.]*["`]/;
 const VERSION = /\b\d+\.\d+\.\d+\b|\b[0-9a-f]{7,40}\b/i;
 
@@ -52,7 +52,7 @@ function missing(title, body) {
 function askBody(asks) {
   if (asks.includes('paste')) {
     return [
-      'Thanks for the report! It arrived empty: when a report is too long for the link, SolidCraft copies it to the clipboard instead.',
+      'Thanks for the report! It arrived empty: when a report is too long for the link, OrbeCad copies it to the clipboard instead.',
       'Please paste it here (or use **Report an Issue** again and paste before submitting).',
       '',
       `If we don't hear back within ${INFO_DAYS} days this is closed; reopen it any time.`,
@@ -61,9 +61,9 @@ function askBody(asks) {
   const lines = ['Thanks for the report! To reproduce it we need a little more:'];
   lines.push(
     '- **Steps to reproduce**: what you clicked or typed, in order. For a problem on a particular design, ' +
-      '`solidcraft-cli script design.sc --out repro.json` turns its history into a script; attach that, or the design.',
+      '`orbe-cli script design.sc --out repro.json` turns its history into a script; attach that, or the design.',
   );
-  if (asks.includes('version')) lines.push('- **SolidCraft version** (Help → About) and your OS.');
+  if (asks.includes('version')) lines.push('- **OrbeCad version** (Help → About) and your OS.');
   lines.push(
     '',
     `Reply here or edit the issue and it goes back to the triage queue. If we don't hear back within ${INFO_DAYS} days it is closed; reopen it any time.`,

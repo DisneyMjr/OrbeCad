@@ -2,23 +2,23 @@
 //! pipelines: the zebra's bars along a direction of the caller's (+Z stands them upright, as the
 //! picture always was; +X lays them down, turning the stripes a quarter turn) and its white
 //! share; and a mesh coloured by its vertices' values. Skipped, with the reason printed, on a
-//! machine without a GPU adapter (`SOLIDCRAFT_REQUIRE_GPU=1` makes that a failure).
+//! machine without a GPU adapter (`ORBE_REQUIRE_GPU=1` makes that a failure).
 // Test helpers outside #[test] functions print what they skip or measure; clippy.toml
 // `allow-print-in-tests` covers only #[test] functions and #[cfg(test)] code.
 #![allow(clippy::print_stderr)]
 
-use solidcore_record::Vec3;
-use solidcraft_color::AnalysisColors;
-use solidcraft_engine::geom::Mesh;
-use solidcraft_viewport::{AnalysisMode, Camera, Rgb, Scene, SceneAnalysis, SceneMesh, StandardView};
-use solidcraft_viewport_gpu::GpuError;
-use solidcraft_viewport_gpu::capture::{self, Capturer};
+use orbecore_record::Vec3;
+use orbe_color::AnalysisColors;
+use orbe_engine::geom::Mesh;
+use orbe_viewport::{AnalysisMode, Camera, Rgb, Scene, SceneAnalysis, SceneMesh, StandardView};
+use orbe_viewport_gpu::GpuError;
+use orbe_viewport_gpu::capture::{self, Capturer};
 use std::sync::Arc;
 
 fn capturer() -> Option<&'static Capturer> {
-    match capture::shared(solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
+    match capture::shared(orbe_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
         Ok(c) => Some(c),
-        Err(e @ GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
+        Err(e @ GpuError::NoAdapter(_)) if std::env::var_os("ORBE_REQUIRE_GPU").is_none() => {
             eprintln!("skipping: {e}");
             None
         }

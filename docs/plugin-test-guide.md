@@ -21,7 +21,7 @@ WebAssembly **component**, not just a core Wasm module.
 Use only a separately supplied test distribution built for this host's `craft:plugin@0.2.0` WIT, or
 for `craft:plugin@0.1.0`, which the host still runs. Its manifests say
 `"capabilities": ["commands@0.2"]` (or `commands@0.1`). Kits from the earlier
-`solidcraft:plugin@1.0.0` preview are refused at inspection with a message saying what they were
+`orbe:plugin@1.0.0` preview are refused at inspection with a message saying what they were
 built for; editing their manifest alone does not update compiled components, which must be rebuilt
 against the new WIT. Check the distribution's `BUILD-INFO.json`
 and file checksums before starting. This guide does not supply that distribution.
@@ -29,7 +29,7 @@ and file checksums before starting. This guide does not supply that distribution
 ## Run the Windows test distribution
 
 1. Extract the ZIP. In File Explorer, open the extracted folder that contains
-   `Run-Plugin-Test.cmd` and `Start-SolidCraft-Test.cmd`.
+   `Run-Plugin-Test.cmd` and `Start-OrbeCad-Test.cmd`.
 2. Open `plugins/example-box/plugin.json` in a text editor. It needs the capability
    `commands@0.1`, and its only command is `solid.box`; this example cannot read the existing
    design's mesh. Close the editor
@@ -60,14 +60,14 @@ and file checksums before starting. This guide does not supply that distribution
    path from `Results:` into File Explorer's address bar, press **Enter**, right-click
    `test.log`, choose **Open with**, and select Notepad.
 
-5. In the extracted folder, double-click `Start-SolidCraft-Test.cmd`. In the test GUI,
+5. In the extracted folder, double-click `Start-OrbeCad-Test.cmd`. In the test GUI,
    press **Ctrl+O**, enter the full path to `plugin-box.sc` in the results folder you
    recorded, and open it. The box should appear as an ordinary editable native feature.
 
 The command-line test creates a fresh results folder each time. The GUI launcher uses an
 isolated application data and recovery profile under `results/gui-profile` and places the
 sample in its isolated plugin folder.
-Neither launcher replaces your normal SolidCraft settings or installed plugins.
+Neither launcher replaces your normal OrbeCad settings or installed plugins.
 
 The test GUI retains its settings under `results/gui-profile` between launches.
 The English starter profile is copied only on first launch, so changes to plugin ceilings persist.
@@ -100,7 +100,7 @@ relative to the directory from which you run the CLI:
 [{"command":"plugin.inspect","params":{"path":"plugins/example-box"}}]
 ```
 
-Run `bin\solidcraft-cli.exe run inspect.json --results --json-out inspection.json`.
+Run `bin\orbe-cli.exe run inspect.json --results --json-out inspection.json`.
 Copy the `approval` value from the first result into a separate `run.json`:
 
 ```json
@@ -115,7 +115,7 @@ Copy the `approval` value from the first result into a separate `run.json`:
 }]
 ```
 
-Then run `bin\solidcraft-cli.exe run run.json --results --save box.sc`.
+Then run `bin\orbe-cli.exe run run.json --results --save box.sc`.
 Changing even whitespace in the manifest requires inspecting and reviewing it again.
 A desktop control client must send `plugin.run` as a standalone `engine.execute`
 request; desktop batches and scripts refuse it before applying any earlier edits.
@@ -142,7 +142,7 @@ box sample does not request that grant.
 
 The API identifier is the package declaration in the
 [shared WIT](../crates/craft-plugin/wit/plugin.wit). `craft-plugin` defines the app-independent
-manifest and `PluginHost` trait; `craft-plugin-wasm` supplies the native runtime. The SolidCraft
+manifest and `PluginHost` trait; `craft-plugin-wasm` supplies the native runtime. The OrbeCad
 engine supplies its command schemas and transaction implementation. Defaults are 10 million fuel,
 64 MiB guest memory and a 5000 ms execution deadline. Component compilation and native
 CAD work are outside the guest execution budget. Browser execution, automatic
@@ -200,7 +200,7 @@ For a standalone CLI:
    command that should use these ceilings, for example:
 
    ```text
-   bin\solidcraft-cli.exe --plugin-limits plugin-limits.json run inspect-plugin.json --results
+   bin\orbe-cli.exe --plugin-limits plugin-limits.json run inspect-plugin.json --results
    ```
 
    Here `inspect-plugin.json` is the inspection script for the package you are reviewing,
@@ -213,7 +213,7 @@ For a standalone CLI:
 Fuel, host calls and deadline milliseconds accept positive integers through 18446744073709551615.
 Memory accepts 1..4096 MiB because
 this runtime uses Wasm32. These are guest limits; component compilation, native CAD work and
-other SolidCraft memory are separate. Choose values suitable for available machine resources.
+other OrbeCad memory are separate. Choose values suitable for available machine resources.
 The guest compute deadline pauses during native host work. Command plugins still request
 256 calls and 5000 ms when the manifest omits limits; larger host ceilings do not increase
 those requests. Importers retain their 600000 ms default ceiling, or a raised
@@ -224,7 +224,7 @@ those requests. Importers retain their 600000 ms default ceiling, or a raised
 Build the native GUI/CLI following [the build guide](building.md):
 
 ```sh
-cargo build --locked --profile ci -p solidcraft -p solidcraft-cli
+cargo build --locked --profile ci -p orbe -p orbe-cli
 ```
 
 Plugin examples and converters, including the `example-box` guest and its distribution
@@ -248,8 +248,8 @@ paths depend on Cargo's target configuration.
 - **Command needs the `file` (or `doc`, `app`, `plugin`) permission:** that command reaches past
   the open design. The manifest must request the group in `runtime.permissions.command_groups`,
   and the user must grant it. This test build has no grant UI, so such commands are refused.
-- **"needs commands 0.2; update SolidCraft or the plugin":** the plugin was built for a newer
-  capability than this build has. Use a matching build. "was built for solidcraft:plugin@1.0.0"
+- **"needs commands 0.2; update OrbeCad or the plugin":** the plugin was built for a newer
+  capability than this build has. Use a matching build. "was built for orbe:plugin@1.0.0"
   means a kit from the earlier preview: rebuild it against `craft:plugin@0.1.0`.
 - **Desktop asks for a standalone request:** send one `engine.execute` containing
   `plugin.run`, outside `engine.batch` and `engine.script`.

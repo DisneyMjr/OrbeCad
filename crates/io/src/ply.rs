@@ -5,7 +5,7 @@
 //! and property (normals, intensity, edges, …) is passed over. The file is untrusted: counts are
 //! checked against its size and capped.
 
-use solidcore_record::Vec3;
+use orbecore_record::Vec3;
 
 use crate::threemf::MeshObject;
 use crate::{IoError, Result};
@@ -275,7 +275,7 @@ impl<'a> Rows<'a> {
     pub(crate) fn count(&mut self, t: Scalar) -> Result<usize> {
         let n = self.value(t)?;
         if !(n >= 0.0 && n <= MAX_FACE as f64 && n.fract() == 0.0) {
-            return Err(invalid("a list is longer than SolidCraft reads"));
+            return Err(invalid("a list is longer than OrbeCad reads"));
         }
         Ok(n as usize)
     }

@@ -25,7 +25,7 @@ fn shaded(positions: &[f64], triangles: &[u32], normals: &[f64]) -> Vec<u8> {
 fn manifest(entries: &[(usize, usize, Option<[f32; 3]>)]) -> Vec<u8> {
     let meshes: Vec<_> =
         entries.iter().map(|(offset, length, color)| serde_json::json!({"name":"Body","offset":offset,"length":length,"color":color})).collect();
-    serde_json::to_vec(&serde_json::json!({"format":"solidcraft-preview/1","build":"0.1.0","document":"x","payload":"y","meshes":meshes})).unwrap()
+    serde_json::to_vec(&serde_json::json!({"format":"orbe-preview/1","build":"0.1.0","document":"x","payload":"y","meshes":meshes})).unwrap()
 }
 
 /// A unit right triangle in the XY plane, at `x` along X.

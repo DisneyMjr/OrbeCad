@@ -5,7 +5,7 @@
 use crate::dialogs::{Dialog, pick_depth};
 use crate::selection::{BODIES, OCCURRENCES};
 use crate::ui_kit;
-use solidcraft_engine::{Sel, Session};
+use orbe_engine::{Sel, Session};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// What [`whole_placements`] said for one selection of one design.
@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 #[derive(Clone, Debug)]
 pub(crate) struct WholeCache {
     objects: Vec<Sel>,
-    doc: std::sync::Arc<solidcraft_engine::doc::Document>,
+    doc: std::sync::Arc<orbe_engine::doc::Document>,
     pub(crate) revision: u64,
     pub(crate) placements: Vec<Vec<u64>>,
 }
@@ -86,11 +86,11 @@ pub(crate) fn offer_row(d: &mut Dialog, ui: &mut egui::Ui, s: &Session) {
         return;
     }
     let note = match placements.len() {
-        1 => solidcraft_ui_text::tr("pattern.whole_component").to_string(),
-        n => solidcraft_ui_text::format("pattern.whole_components", &[("count", &n.to_string())]),
+        1 => orbe_ui_text::tr("pattern.whole_component").to_string(),
+        n => orbe_ui_text::format("pattern.whole_components", &[("count", &n.to_string())]),
     };
     ui.add(egui::Label::new(note).wrap());
-    if ui_kit::button(ui, solidcraft_ui_text::tr("pattern.use_components"), ui_kit::Button::Normal).clicked()
+    if ui_kit::button(ui, orbe_ui_text::tr("pattern.use_components"), ui_kit::Button::Normal).clicked()
         && let Some(inp) = d.inputs.first_mut()
     {
         let bodies = std::mem::replace(&mut inp.items, placements.into_iter().map(|path| Sel::Occurrence { path }).collect());

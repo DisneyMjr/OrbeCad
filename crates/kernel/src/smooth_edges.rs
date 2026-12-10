@@ -14,11 +14,11 @@
 //! display-only: the edge keeps its identity, stays pickable and stays in the wireframe, and its
 //! faces stay apart (pieces of one surface are [`crate::topo::seam_flags`]'s business). Unknown
 //! geometry (a station that does not evaluate) keeps its existing presentation.
-use solidcore_record::Vec3;
-use solidcore_record::brep::{Brep, Loop, Shell};
-use solidcraft_geom::Mesh;
-use solidcraft_geom::brep::eval::{CurveEval, SurfaceEval};
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbecore_record::brep::{Brep, Loop, Shell};
+use orbe_geom::Mesh;
+use orbe_geom::brep::eval::{CurveEval, SurfaceEval};
+use orbe_geom::prelude::*;
 
 use crate::body::Body;
 
@@ -32,8 +32,8 @@ const WORK: usize = 2_000_000;
 /// face, #13542). An end where the normal is undefined (a pole, an apex) or that does not
 /// evaluate says nothing and is skipped; the middles keep their rule. This is still sampling:
 /// a join that departs from G2 only between stations reads smooth. The certified decision is a
-/// whole-edge G2 enclosure (tangency-labs/solidcraft#13914); moving these stations onto
-/// solidcore's continuity measure is tangency-labs/solidcraft#14171.
+/// whole-edge G2 enclosure (tangency-labs/orbe#13914); moving these stations onto
+/// orbecore's continuity measure is tangency-labs/orbe#14171.
 const STATIONS: usize = 8;
 /// Largest angle between the faces' normals, in radians, that still counts as tangent: half a
 /// degree. Shading is the visible trace of a join: across a crease of angle θ the lit intensity
@@ -41,7 +41,7 @@ const STATIONS: usize = 8;
 /// 1–2% step the eye tells apart on a smooth gradient. So a join this close to tangent shows no
 /// line in the shading. Exact tangency (fillets, analytic seams) reads 1e-12 or so, far inside
 /// it; real creases a model means are degrees. Tangency alone does not hide an edge ([`BEND`]).
-/// It is SolidCraft's one angle for smooth: a blend finds nothing to round below it too.
+/// It is OrbeCad's one angle for smooth: a blend finds nothing to round below it too.
 pub(crate) const ANGLE: f64 = 0.5 * std::f64::consts::PI / 180.0;
 /// Largest difference of the two faces' normal curvatures across an edge, relative to the
 /// larger one (or to 1 / the edge's length where both are flatter), that still counts as one
@@ -171,7 +171,7 @@ fn join(record: &Brep, faces: &[Option<FaceEval>], e: usize, length: f64, work: 
     let unknown = Join::default();
     let Some(edge) = record.edges.get(e) else { return unknown };
     let [a, b] = edge.uses.as_slice() else { return unknown };
-    let side = |u: &solidcore_record::brep::EdgeUseRef| {
+    let side = |u: &orbecore_record::brep::EdgeUseRef| {
         let face = faces.get(u.face as usize)?.as_ref()?;
         let Loop::Edges { edges } = record.faces.get(u.face as usize)?.loops.get(u.r#loop as usize)? else { return None };
         let used = edges.get(u.position as usize)?;
@@ -190,7 +190,7 @@ fn join(record: &Brep, faces: &[Option<FaceEval>], e: usize, length: f64, work: 
         let Some(left) = work.checked_sub(2) else { return unknown };
         *work = left;
         let evaluated =
-            solidcore_ops::pcurve::eval(pa, t).zip(solidcore_ops::pcurve::eval(pb, t)).and_then(|(ua, ub)| station(fa, ua).zip(station(fb, ub)));
+            orbecore_ops::pcurve::eval(pa, t).zip(orbecore_ops::pcurve::eval(pb, t)).and_then(|(ua, ub)| station(fa, ua).zip(station(fb, ub)));
         let (sa, sb) = match evaluated {
             Some((Some(sa), Some(sb))) => (sa, sb),
             Some(_) => continue,
@@ -358,8 +358,8 @@ fn whole_joins(record: &Brep, measured: &[usize], smooth: &mut [bool], mut work:
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use solidcore_record::brep::Surface;
-    use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2};
+    use orbecore_record::brep::Surface;
+    use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2};
 
     fn circle(radius: f64, count: usize) -> Loop2 {
         let step = std::f64::consts::TAU / count as f64;
@@ -445,7 +445,7 @@ mod tests {
     }
 
     /// A G2 corner patch's sides are G2 to their rounds except near the faces they end on: each
-    /// side is one join, drawn whole (the 20 mm box's r3 corner). Since tangency-labs/solidcore#2988 the
+    /// side is one join, drawn whole (the 20 mm box's r3 corner). Since tangency-labs/orbecore#2988 the
     /// corner SMLib leaves open is the blend corner's Setback, whose sections are not split, so
     /// each side is one edge (the N x N patch before it held each side as two).
     #[test]
@@ -465,7 +465,7 @@ mod tests {
         for round in rounds {
             let side: Vec<usize> =
                 (0..mesh.edges.len()).filter(|e| mesh.edge_faces[*e].contains(&patch) && mesh.edge_faces[*e].contains(&round)).collect();
-            assert_eq!(side.len(), 1, "the Setback's section is one edge (tangency-labs/solidcore#2988): {side:?}");
+            assert_eq!(side.len(), 1, "the Setback's section is one edge (tangency-labs/orbecore#2988): {side:?}");
             assert!(side.iter().all(|e| mesh.shaded_edge_visible(*e)), "the side to round {round} is drawn whole: {side:?}");
         }
     }
@@ -645,7 +645,7 @@ mod tests {
     fn a_degenerate_normal_says_nothing() {
         let face = FaceEval {
             surface: SurfaceEval::new(&Surface::Sphere {
-                frame: solidcore_record::brep::Frame { origin: [0.; 3], x_axis: [1., 0., 0.], y_axis: [0., 1., 0.] },
+                frame: orbecore_record::brep::Frame { origin: [0.; 3], x_axis: [1., 0., 0.], y_axis: [0., 1., 0.] },
                 radius: 2.,
             })
             .unwrap(),

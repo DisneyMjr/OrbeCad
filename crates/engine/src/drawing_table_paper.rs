@@ -20,17 +20,17 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use solidcore_record::Vec2;
-use solidcraft_doc::bom::{self, Tree};
-use solidcraft_doc::drawing::balloon::balloons_by_row;
-use solidcraft_doc::drawing::table::{Corner, Kind, Place, SheetTable};
-use solidcraft_doc::drawing::{Drawing, Sheet};
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::cell::{HAlign, Part};
-use solidcraft_geom::paper::text::Font;
-use solidcraft_geom::paper::{Group, Item, ObjectKind};
-use solidcraft_geom::table::{BALLOONED, Heading, Row, Table, TableLayout};
-use solidcraft_sketch::{Outcome, PaperFonts, PaperLines, TextStyle};
+use orbecore_record::Vec2;
+use orbe_doc::bom::{self, Tree};
+use orbe_doc::drawing::balloon::balloons_by_row;
+use orbe_doc::drawing::table::{Corner, Kind, Place, SheetTable};
+use orbe_doc::drawing::{Drawing, Sheet};
+use orbe_geom::Aabb2;
+use orbe_geom::cell::{HAlign, Part};
+use orbe_geom::paper::text::Font;
+use orbe_geom::paper::{Group, Item, ObjectKind};
+use orbe_geom::table::{BALLOONED, Heading, Row, Table, TableLayout};
+use orbe_sketch::{Outcome, PaperFonts, PaperLines, TextStyle};
 
 use crate::Session;
 

@@ -5,24 +5,24 @@
 # kernel-case folder (recipe.json, expected.json, input.step) per example design and per STEP
 # file. Every input comes from where it lives, at run time; nothing downloaded is committed:
 #
-#   examples     SolidCraft's example designs: examples/*.json, acceptance/, clean-up/, regressions/
+#   examples     OrbeCad's example designs: examples/*.json, acceptance/, clean-up/, regressions/
 #                (each is a command script; the recipe is the file itself)
-#   step-sc      SolidCraft's tests/step-conformance and tests/step-regressions
-#   step-core    the step fixtures in solidcore (rod_doubled_edge, discord-2026-10-30-fillet)
+#   step-sc      OrbeCad's tests/step-conformance and tests/step-regressions
+#   step-core    the step fixtures in orbecore (rod_doubled_edge, discord-2026-10-30-fillet)
 #   step-conf    github.com/dan335/step-conformance at $CONFORMANCE_REV, corpus/ (CC0 1.0)
 #   step-nist    nine NIST PMI files, through scripts/fetch-nist-pmi-corpus.sh (SHA-256 pinned)
 #   step-mc      eight models from github.com/tangency-labs/models (CC0), from the pull requests
 #                that add them, until those merge
 #
-# The kernel-case folders (SolidCraft's own tests/kernel-cases) are read in place by dump.sh.
+# The kernel-case folders (OrbeCad's own tests/kernel-cases) are read in place by dump.sh.
 #
-# Usage: tools/bench/tess/fetch.sh [DEST]      (run inside a SolidCraft tree)
+# Usage: tools/bench/tess/fetch.sh [DEST]      (run inside a OrbeCad tree)
 set -euo pipefail
 
 CONFORMANCE_REV=96f30bb
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP="$(cd "$HERE/../../.." && pwd)"
-CORE="$APP/solidcore"
+CORE="$APP/orbecore"
 DEST="${1:-$HERE/corpus}"
 mkdir -p "$DEST"
 DEST="$(cd "$DEST" && pwd)"

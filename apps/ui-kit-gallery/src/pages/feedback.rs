@@ -4,7 +4,7 @@
 use super::{Group, Page};
 use crate::state;
 use egui::vec2;
-use solidcraft_ui_kit as ui_kit;
+use orbe_ui_kit as ui_kit;
 
 pub const STATUS_LINE: Page = Page {
     id: "status-line",

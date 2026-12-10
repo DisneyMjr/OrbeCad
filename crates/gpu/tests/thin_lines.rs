@@ -1,26 +1,26 @@
 //! Lines thinner than a pixel (the grid's minor lines are 0.7 px) are drawn wherever they fall,
 //! without multisampling (#2823). A quad narrower than a pixel covers no pixel centre when it
 //! falls between two rows, so such lines came and went as the view zoomed. Skipped, with the
-//! reason printed, without a GPU adapter (`SOLIDCRAFT_REQUIRE_GPU=1` makes that a failure).
+//! reason printed, without a GPU adapter (`ORBE_REQUIRE_GPU=1` makes that a failure).
 // Test helpers outside #[test] functions print what they skip or measure; clippy.toml
 // `allow-print-in-tests` covers only #[test] functions and #[cfg(test)] code.
 #![allow(clippy::print_stderr)]
 
-use solidcore_record::Vec3;
-use solidcraft_viewport::{Camera, Rgb, Scene, SceneLine, StandardView};
-use solidcraft_viewport_gpu::GpuError;
-use solidcraft_viewport_gpu::capture::Capturer;
+use orbecore_record::Vec3;
+use orbe_viewport::{Camera, Rgb, Scene, SceneLine, StandardView};
+use orbe_viewport_gpu::GpuError;
+use orbe_viewport_gpu::capture::Capturer;
 
 /// Pictures drawn with one sample per pixel: with 4× multisampling a thin line covers some
 /// samples wherever it falls, which hides the fault.
 fn capturer() -> Option<&'static Capturer> {
-    static SINGLE: std::sync::OnceLock<solidcraft_viewport_gpu::Result<Capturer>> = std::sync::OnceLock::new();
-    match SINGLE.get_or_init(|| Capturer::headless_single_sample(solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}")))).as_ref() {
+    static SINGLE: std::sync::OnceLock<orbe_viewport_gpu::Result<Capturer>> = std::sync::OnceLock::new();
+    match SINGLE.get_or_init(|| Capturer::headless_single_sample(orbe_gpu::env::policy().unwrap_or_else(|e| panic!("{e}")))).as_ref() {
         Ok(c) => {
             assert_eq!(c.samples(), 1);
             Some(c)
         }
-        Err(e @ GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
+        Err(e @ GpuError::NoAdapter(_)) if std::env::var_os("ORBE_REQUIRE_GPU").is_none() => {
             eprintln!("skipping: {e}");
             None
         }

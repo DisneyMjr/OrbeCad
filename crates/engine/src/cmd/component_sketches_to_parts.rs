@@ -2,9 +2,9 @@
 //! keeps its place on the face, and `component.move_sketches.to_parts` (#10218) moves sketches
 //! to the part whose face they are drawn on.
 use serde_json::{Value, json};
-use solidcore_record::Plane;
-use solidcraft_doc::{EmbossFace, FeatureKind, PlaneRef, apply_point, apply_vector, mat_inverse, mat_mul};
-use solidcraft_geom::prelude::*;
+use orbecore_record::Plane;
+use orbe_doc::{EmbossFace, FeatureKind, PlaneRef, apply_point, apply_vector, mat_inverse, mat_mul};
+use orbe_geom::prelude::*;
 
 use crate::params::{bad, name_or_id_values};
 use crate::schema::component::{MoveSketchesToPartsResult, SketchKeptInPlace, SketchMovedToPart};
@@ -32,7 +32,7 @@ pub(super) fn reauthor(s: &mut Session, id: u64, to: u64, cmd: &str) -> Result<(
     let Some(feature) = s.doc.feature(id) else { return Ok(()) };
     let from = feature.component;
     let FeatureKind::Sketch { plane, .. } = &feature.kind else { return Ok(()) };
-    let Some(anchor) = solidcraft_doc::face_anchor::plane_face_anchor(plane) else { return Ok(()) };
+    let Some(anchor) = orbe_doc::face_anchor::plane_face_anchor(plane) else { return Ok(()) };
     if from == to {
         return Ok(());
     }
@@ -54,7 +54,7 @@ pub(super) fn reauthor(s: &mut Session, id: u64, to: u64, cmd: &str) -> Result<(
     let Some(feature) = s.doc_mut().feature_mut(id) else { return Ok(()) };
     let FeatureKind::Sketch { plane, .. } = &mut feature.kind else { return Ok(()) };
     if let (Some(relative), PlaneRef::AtAngle { axis_origin, axis_dir, .. }) = (relative, &mut *plane) {
-        solidcraft_doc::map_point_expr(&relative, axis_origin);
+        orbe_doc::map_point_expr(&relative, axis_origin);
         *axis_dir = apply_vector(&relative, *axis_dir);
     }
     let Some(PlaneRef::Face { plane: picked, at, anchor: Some(anchor), .. }) = face_mut(plane) else { return Ok(()) };

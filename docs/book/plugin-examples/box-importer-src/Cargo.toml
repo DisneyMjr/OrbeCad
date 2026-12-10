@@ -3,7 +3,7 @@ name = "box-importer-src"
 version = "0.1.0"
 edition = "2024"
 
-# A crate of its own, not part of the SolidCraft workspace around it.
+# A crate of its own, not part of the OrbeCad workspace around it.
 [workspace]
 
 [dependencies]

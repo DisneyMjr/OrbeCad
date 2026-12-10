@@ -6,9 +6,9 @@ use crate::SolveApp;
 use crate::ui_kit::IconBadge;
 use egui::Color32;
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::DesignLink;
-use solidcraft_theme::{Tokens, contrast_ratio};
+use orbe_engine::Session;
+use orbe_engine::doc::DesignLink;
+use orbe_theme::{Tokens, contrast_ratio};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
@@ -70,9 +70,9 @@ pub(crate) struct LinkBadge {
 
 impl LinkBadge {
     pub(crate) fn tooltip(&self) -> String {
-        let source = format!("{} {}", solidcraft_ui_text::tr("ui.link_source"), self.file);
+        let source = format!("{} {}", orbe_ui_text::tr("ui.link_source"), self.file);
         match self.note {
-            Some(note) => format!("{source}\n{}", solidcraft_ui_text::tr(note)),
+            Some(note) => format!("{source}\n{}", orbe_ui_text::tr(note)),
             None => source,
         }
     }

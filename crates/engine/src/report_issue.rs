@@ -1,4 +1,4 @@
-//! `diagnostics.report_issue`: an agent driving SolidCraft files a problem report. The engine
+//! `diagnostics.report_issue`: an agent driving OrbeCad files a problem report. The engine
 //! only checks the request and hands it to the app, which gathers what the report's dialog would
 //! (system info, the failed operation, the log, a screenshot), sends it as a draft and opens the
 //! draft in the person's browser, where they review and file it. The app answers with the report's
@@ -51,7 +51,7 @@ pub fn host_attached() -> bool {
 /// Queue a request; its id.
 pub(crate) fn submit(session: u64, params: Value) -> String {
     let id = format!("r{}", NEXT.fetch_add(1, Ordering::SeqCst));
-    let status = serde_json::json!({"report": id, "status": "pending", "message": "Waiting for SolidCraft to gather the report."});
+    let status = serde_json::json!({"report": id, "status": "pending", "message": "Waiting for OrbeCad to gather the report."});
     with(|m| {
         m.requests.push(Request { id: id.clone(), session, params });
         m.statuses.insert(id.clone(), status);

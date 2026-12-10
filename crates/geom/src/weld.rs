@@ -12,7 +12,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use solidcore_record::{Loop2, Region2, Seg2, Vec2};
+use orbecore_record::{Loop2, Region2, Seg2, Vec2};
 
 use crate::paper::{Dashes, Item};
 
@@ -405,7 +405,7 @@ impl Weld {
                     } else {
                         (Vec2::new(x + w / 2.0, y + sign * height), Vec2::new(1.0, 0.0), Vec2::new(0.0, sign))
                     };
-                    let path = solidcore_tess::weld_symbol::weld_contour_mark(face, tangent, outward, g, mark_contour(contour))
+                    let path = orbecore_tess::weld_symbol::weld_contour_mark(face, tangent, outward, g, mark_contour(contour))
                         .map_err(|_| Invalid("contour mark geometry is out of range"))?;
                     stroke(&mut drawing.items, vec![path], false, d);
                 }
@@ -501,8 +501,8 @@ fn stroke(items: &mut Vec<Item>, path: Vec<Seg2>, closed: bool, width_mm: f64) {
     items.push(Item::Stroke { path, closed, width_mm, pattern: None });
 }
 
-fn mark_contour(contour: Contour) -> solidcore_tess::weld_symbol::WeldContour {
-    use solidcore_tess::weld_symbol::WeldContour;
+fn mark_contour(contour: Contour) -> orbecore_tess::weld_symbol::WeldContour {
+    use orbecore_tess::weld_symbol::WeldContour;
     match contour {
         Contour::Flush => WeldContour::Flush,
         Contour::Convex => WeldContour::Convex,
@@ -516,7 +516,7 @@ fn elementary_size(kind: Kind, aws: bool, g: f64) -> Result<(f64, f64)> {
         (Kind::SquareButt, true) => (0.6 * g, 1.2 * g),
         (Kind::SquareButt, false) => (0.5 * g, g),
         (Kind::SingleVButt, true) => (2.0 * g, g),
-        (Kind::SingleVButt, false) => (g, solidcore_tess::weld_symbol::v_groove_height(g).map_err(|_| Invalid("V groove height is out of range"))?),
+        (Kind::SingleVButt, false) => (g, orbecore_tess::weld_symbol::v_groove_height(g).map_err(|_| Invalid("V groove height is out of range"))?),
     })
 }
 

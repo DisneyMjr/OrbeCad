@@ -5,7 +5,7 @@
 const { ensureLabel, labelNames } = require('./triage.js');
 
 const LABEL = 'needs-screenshot';
-const MARKER = '<!-- solidcraft-needs-screenshot -->';
+const MARKER = '<!-- orbe-needs-screenshot -->';
 const IMAGE = /!\[[^\]\n]*\]\s*(?:\(|\[)|<img\b|https:\/\/(?:github\.com\/(?:user-attachments\/|[^/\s]+\/[^/\s]+\/assets\/)|user-images\.githubusercontent\.com\/)/i;
 
 async function handleOpened({ github, context }) {

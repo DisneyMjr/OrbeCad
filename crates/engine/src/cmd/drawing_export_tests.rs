@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
-use solidcraft_doc::MAX_PLACEMENT_DEPTH;
-use solidcraft_geom::Vec2Geom;
-use solidcraft_geom::paper::NoPictures;
-use solidcraft_io::paper::{PngColour, paper_png};
+use orbe_doc::MAX_PLACEMENT_DEPTH;
+use orbe_geom::Vec2Geom;
+use orbe_geom::paper::NoPictures;
+use orbe_io::paper::{PngColour, paper_png};
 
 use super::*;
 use crate::drawing_scene::tests::{front_and_top, in_the_model, milestone_plate_script, nest, reopened};
@@ -35,14 +35,14 @@ fn refused(s: &mut Session, p: Value) -> String {
 }
 
 /// The scene of sheet `sheet` of the drawing open, built at once.
-fn sheet_scene(s: &Session, sheet: u64) -> solidcraft_geom::paper::Scene {
+fn sheet_scene(s: &Session, sheet: u64) -> orbe_geom::paper::Scene {
     let d = s.drawing("test").unwrap().clone();
     crate::drawing_scene::build(s, &d, sheet).unwrap().scene
 }
 
 /// The SVG of sheet `sheet` of the drawing open, written straight from its built scene.
 fn scene_svg(s: &Session, sheet: u64) -> Vec<u8> {
-    solidcraft_io::paper::paper_svg(&sheet_scene(s, sheet).prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap().0
+    orbe_io::paper::paper_svg(&sheet_scene(s, sheet).prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap().0
 }
 
 /// The PNG of sheet `sheet` of the drawing open, written straight from its built scene.
@@ -95,10 +95,10 @@ fn a_sheet_exports_as_its_scenes_svg() {
 #[test]
 fn a_title_blocks_text_is_written_as_filled_outlines() {
     let (mut s, sheet, _) = front_and_top();
-    let block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let block = serde_json::to_value(orbe_geom::title_block::default_block()).unwrap();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": block}));
     let scene = sheet_scene(&s, sheet);
-    let runs = scene.groups.iter().flat_map(|g| &g.items).filter(|item| matches!(item, solidcraft_geom::paper::Item::Text(_))).count();
+    let runs = scene.groups.iter().flat_map(|g| &g.items).filter(|item| matches!(item, orbe_geom::paper::Item::Text(_))).count();
     let svg = run(&mut s, CMD, json!({"sheet": ids::encode(sheet)}))["svg"].as_str().unwrap().to_string();
     assert!(runs > 12, "each label and value: {runs}");
     assert_eq!(svg.matches("<path fill=\"#000\" stroke=\"none\" d=\"M").count(), runs);
@@ -129,7 +129,7 @@ fn a_cancelled_png_export_writes_no_file() {
     /// Cancels as soon as the sheet PNG has reported a band, so nothing before it is stopped.
     #[derive(Default)]
     struct AfterABand(std::sync::atomic::AtomicBool);
-    impl solidcraft_kernel::watch::Watch for AfterABand {
+    impl orbe_kernel::watch::Watch for AfterABand {
         fn cancelled(&self) -> bool {
             self.0.load(std::sync::atomic::Ordering::Relaxed)
         }
@@ -145,7 +145,7 @@ fn a_cancelled_png_export_writes_no_file() {
     // A3 at 300 dpi draws in 5 bands.
     let p = json!({"sheet": ids::encode(sheet), "format": "png", "path": path});
     let watch = std::sync::Arc::new(AfterABand::default());
-    let why = solidcraft_kernel::watch::watching(watch.clone(), || s.execute(CMD, &p)).unwrap_err().to_string();
+    let why = orbe_kernel::watch::watching(watch.clone(), || s.execute(CMD, &p)).unwrap_err().to_string();
     assert!(why.contains("the sheet PNG: cancelled") && watch.0.load(std::sync::atomic::Ordering::Relaxed), "{why}");
     assert!(!std::path::Path::new(&path).exists());
     run(&mut s, CMD, p);
@@ -324,9 +324,9 @@ fn each_format_agrees_with_the_sheet_and_exports_the_same_once_reopened() {
     }
     let drawing = ids::encode(s.drawing("test").unwrap().id);
     let folder = Folder::new("drawing-export-agree");
-    run(&mut s, "file.save", json!({"path": folder.path("sheet.solidcraft")}));
+    run(&mut s, "file.save", json!({"path": folder.path("sheet.orbe")}));
     let mut opened = Session::default();
-    run(&mut opened, "doc.open", json!({"path": folder.path("sheet.solidcraft")}));
+    run(&mut opened, "doc.open", json!({"path": folder.path("sheet.orbe")}));
     run(&mut opened, "drawing.open", json!({"drawing": drawing}));
     assert!(exports(&mut opened) == before, "a format exports differently once reopened");
 }
@@ -606,7 +606,7 @@ fn the_milestone_plate_exports_the_same_after_it_is_saved_and_opened() {
     let (mut s, _, dimensions) = milestone_plate();
     let svg = run(&mut s, CMD, json!({"sheet": "Sheet 1"}))["svg"].clone();
     let drawing = s.drawing("test").unwrap().id;
-    let mut opened = reopened(&mut s, drawing, "plate.solidcraft");
+    let mut opened = reopened(&mut s, drawing, "plate.orbe");
     assert_eq!(run(&mut opened, CMD, json!({"sheet": "Sheet 1"}))["svg"], svg);
     for (dimension, value, text) in dimensions {
         let read = run(&mut opened, "drawing.dimension.inspect", json!({"dimension": dimension}));
@@ -684,7 +684,7 @@ fn the_milestone_plate_follows_its_model_and_undo_brings_its_sheet_back() {
         // The sheet the edit gives, and the same from the file.
         let after = sheet(&mut s);
         assert_ne!(after, before, "case {case}");
-        let mut opened = reopened(&mut s, drawing, &format!("case-{case}.solidcraft"));
+        let mut opened = reopened(&mut s, drawing, &format!("case-{case}.orbe"));
         assert_eq!(sheet(&mut opened), after, "case {case}: opened again");
         in_the_model(&mut s, "edit.undo", json!({}));
         assert_eq!(sheet(&mut s), before, "case {case}: undone");
@@ -792,7 +792,7 @@ fn the_milestone_plate_runs_the_m2_checkpoint_by_commands_alone() {
     assert!(updated(&mut s) == (fixed.clone(), 0), "the repair redone");
 
     // Saved, and opened in a new session: it waits for an update, then exports and reads the same.
-    let mut opened = reopened(&mut s, drawing, "plate.solidcraft");
+    let mut opened = reopened(&mut s, drawing, "plate.orbe");
     let status = run(&mut opened, "drawing.status", json!({}));
     assert_eq!((&status["held"], &status["waiting"]), (&json!(true), &json!(3)), "opened again: {status}");
     assert!(updated(&mut opened) == (fixed, 0), "opened again and updated");
@@ -856,7 +856,7 @@ fn pdf_pages(bytes: &[u8]) -> Vec<([f64; 4], String)> {
 #[test]
 fn a_sheet_exports_as_a_vector_pdf_at_its_paper_size() {
     let (mut s, sheet, _) = front_and_top();
-    let block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let block = serde_json::to_value(orbe_geom::title_block::default_block()).unwrap();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": block}));
     assert!(refused(&mut s, json!({"sheet": ids::encode(sheet), "format": "pdf"})).contains("a PDF is written to a file: give `path`"));
     let (reply, bytes) = export_file(&mut s, json!({"sheet": ids::encode(sheet), "format": "pdf"}));
@@ -999,7 +999,7 @@ fn a_sheet_exports_as_dxf_with_a_layer_for_each_kind_of_line() {
     run(&mut s, "solid.box", json!({"length": 40, "width": 10, "height": 10, "corner": [30, 40, 5], "operation": "cut", "targets": ["Block"]}));
     run(&mut s, "drawing.open", json!({"drawing": drawing}));
     run(&mut s, "drawing.view.edit", json!({"view": ids::encode(front), "set": {"visual_style": "visible_hidden"}}));
-    let block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let block = serde_json::to_value(orbe_geom::title_block::default_block()).unwrap();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": block}));
     let reply = run(&mut s, CMD, json!({"sheet": ids::encode(sheet), "format": "dxf"}));
     let schema = output_schema_for::<ExportResult>();
@@ -1085,22 +1085,22 @@ fn a_plate_with_a_grid_of_holes_exports_as_dxf() {
         let reply = s.execute(CMD, &json!({"sheet": ids::encode(sheet), "format": "dxf"}));
         let reply = reply.unwrap_or_else(|e| panic!("{nx} x {nz} holes: {e}"));
         let text = reply["dxf"].as_str().unwrap();
-        let file = solidcraft_io::read_dxf_file(text).unwrap_or_else(|e| panic!("{nx} x {nz} holes: {e}"));
+        let file = orbe_io::read_dxf_file(text).unwrap_or_else(|e| panic!("{nx} x {nz} holes: {e}"));
         // Every arc as written: an ARC's ends apart, a bulge at most a half turn (|bulge| <= 1); each
         // hole, a whole turn, a CIRCLE.
         let (mut round, mut circles) = (0, 0);
         for e in file.entities() {
             match e.geometry() {
-                solidcraft_io::DxfShape::Circle { r, .. } => {
+                orbe_io::DxfShape::Circle { r, .. } => {
                     assert!((r - 2.0).abs() < 1e-9, "{nx} x {nz} holes: circle of {r}");
                     circles += 1;
                 }
-                solidcraft_io::DxfShape::Arc { a0, a1, .. } => {
+                orbe_io::DxfShape::Arc { a0, a1, .. } => {
                     let sweep = (a1 - a0).rem_euclid(360.0);
                     assert!(sweep.is_finite() && sweep > 0.0 && sweep < 360.0, "{nx} x {nz} holes: arc {a0}..{a1}");
                     round += 1;
                 }
-                solidcraft_io::DxfShape::BulgedPolyline { vertices, .. } => {
+                orbe_io::DxfShape::BulgedPolyline { vertices, .. } => {
                     for v in vertices {
                         assert!(v.bulge.is_finite() && v.bulge.abs() <= 1.0, "{nx} x {nz} holes: bulge {}", v.bulge);
                         round += usize::from(v.bulge != 0.0);
@@ -1111,12 +1111,12 @@ fn a_plate_with_a_grid_of_holes_exports_as_dxf() {
         }
         assert_eq!((circles, round), (nx * nz, 0), "{nx} x {nz} holes: circles and other round pieces");
         // The sketch reader's view of the same file: every arc's ends on its circle and apart.
-        let read = solidcraft_io::read_dxf(text).unwrap_or_else(|e| panic!("{nx} x {nz} holes: {e}"));
+        let read = orbe_io::read_dxf(text).unwrap_or_else(|e| panic!("{nx} x {nz} holes: {e}"));
         let mut holes = 0;
         for g in &read {
             match g {
-                solidcraft_io::Geom2::Circle(_, r) => holes += usize::from((r - 2.0).abs() < 1e-6),
-                solidcraft_io::Geom2::Arc { c, a, b } => {
+                orbe_io::Geom2::Circle(_, r) => holes += usize::from((r - 2.0).abs() < 1e-6),
+                orbe_io::Geom2::Arc { c, a, b } => {
                     assert!(a.dist(*b) > 1e-9 && (a.dist(*c) - b.dist(*c)).abs() < 1e-6, "{nx} x {nz} holes: {g:?}");
                 }
                 _ => {}

@@ -15,11 +15,11 @@
 //! are looked up on the input's faces. Those names are marked unverified, and references that
 //! resolve through them say so. Names are worked out lazily, on first request.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::sync::{Arc, OnceLock};
 
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_geom::{Aabb3, Mesh};
+use orbecore_record::{Vec2, Vec3};
+use orbe_geom::{Aabb3, Mesh};
 
 use crate::history_names::Names;
 use crate::lineage::Lineage;
@@ -546,7 +546,7 @@ pub(crate) fn warm_names<'a>(bodies: impl Iterator<Item = &'a ModelBody>) {
         [body] => {
             let _ = names(body);
         }
-        _ => solidcraft_kernel::for_each_on_threads(&bodies, 16, |b| {
+        _ => orbe_kernel::for_each_on_threads(&bodies, 16, |b| {
             let _ = names(b);
         }),
     }
@@ -572,7 +572,7 @@ fn predecessor(b: &ModelBody) -> Option<&ModelBody> {
 /// The input of a non-copy rigid transform whose exact history keeps every face and edge
 /// one-to-one. Compatibility names may cross these steps, never a copy or a topology edit.
 pub(crate) fn rigid_predecessor(b: &ModelBody) -> Option<&ModelBody> {
-    use solidcraft_kernel::history::{EdgeOrigin, FaceOrigin};
+    use orbe_kernel::history::{EdgeOrigin, FaceOrigin};
 
     let origin = b.names.origin.as_ref()?;
     let bodies = match &origin.feature.kind {
@@ -616,7 +616,7 @@ pub(crate) fn rigid_predecessor(b: &ModelBody) -> Option<&ModelBody> {
 pub(crate) fn inherited_edge_predecessor(b: &ModelBody, edge: usize) -> Option<(&ModelBody, usize)> {
     use crate::Operation;
     use crate::lineage::Operand;
-    use solidcraft_kernel::history::EdgeOrigin;
+    use orbe_kernel::history::EdgeOrigin;
 
     let origin = b.names.origin.as_ref()?;
     match &origin.feature.kind {
@@ -982,7 +982,7 @@ pub(crate) fn along_spread(cs: Vec<(usize, Vec3)>) -> Vec<usize> {
     // the centre is the mean of a tessellated boundary, and that depends on where the loop's
     // polyline starts, which can differ between processes. Comparing the keys with a tolerance
     // makes those pieces equal, so the stable sort keeps the order they arrived in and a name
-    // keeps its number across runs (solidcraft#569).
+    // keeps its number across runs (orbe#569).
     let tol = ext.x.max(ext.y).max(ext.z).max(1.0) * 1e-9;
     let bucket = |c: Vec3| {
         let k = key(c);
@@ -998,7 +998,7 @@ pub(crate) fn along_spread(cs: Vec<(usize, Vec3)>) -> Vec<usize> {
 }
 
 /// Each face's centre: the area-weighted centroid from the kernel.
-pub(crate) fn face_centres(b: &ModelBody) -> solidcraft_kernel::Result<Vec<Vec3>> {
+pub(crate) fn face_centres(b: &ModelBody) -> orbe_kernel::Result<Vec<Vec3>> {
     let fs = b.body.faces(0.01)?;
     Ok(fs.into_iter().map(|f| f.centroid).collect())
 }
@@ -1222,7 +1222,7 @@ pub fn edge_names_at(b: &ModelBody, pts: &[Vec3]) -> Vec<String> {
 }
 
 /// Incident face indices (sorted, deduplicated) for each B-rep vertex in `record`.
-pub(crate) fn vertex_incident_faces(record: &solidcore_record::brep::Brep) -> Vec<Vec<u32>> {
+pub(crate) fn vertex_incident_faces(record: &orbecore_record::brep::Brep) -> Vec<Vec<u32>> {
     let mut per_vertex = vec![Vec::new(); record.vertices.len()];
     for edge in &record.edges {
         for &v in &edge.vertices {
@@ -1250,7 +1250,7 @@ pub fn vertex_names(b: &ModelBody) -> Vec<String> {
 }
 
 /// Names of `record`'s vertices from `incident` face indices and face names `faces`.
-pub(crate) fn vertex_names_from_record(record: &solidcore_record::brep::Brep, incident: &[Vec<u32>], faces: &[String]) -> Vec<String> {
+pub(crate) fn vertex_names_from_record(record: &orbecore_record::brep::Brep, incident: &[Vec<u32>], faces: &[String]) -> Vec<String> {
     let mut names: Vec<String> = incident
         .iter()
         .map(|fs| {
@@ -1368,7 +1368,7 @@ pub fn has_tie_numbered_link_face(name: &str, feature: u64) -> bool {
 /// most of its faces lie on, face by face: the same geometry, so a point well inside a face lies
 /// on the face it was written from (and on a face of another solid only where two touch). Of
 /// solids that hold as many (two alike in one place), the one the file names it after.
-pub fn carried_face_names(part: &ModelState, imported: &[solidcraft_kernel::ImportedBody]) -> Vec<Vec<String>> {
+pub fn carried_face_names(part: &ModelState, imported: &[orbe_kernel::ImportedBody]) -> Vec<Vec<String>> {
     let solids: Vec<&ModelBody> = part.bodies.iter().filter(|b| !b.body.is_mesh()).collect();
     let indices: Vec<OnceLock<Option<FaceIndex>>> = solids.iter().map(|_| OnceLock::new()).collect();
     imported
@@ -1409,7 +1409,7 @@ pub fn carried_face_names(part: &ModelState, imported: &[solidcraft_kernel::Impo
 #[derive(Clone, Copy, Debug)]
 pub struct FaceSpot {
     pub point: Vec3,
-    pub surface: Option<solidcraft_kernel::FaceSurface>,
+    pub surface: Option<orbe_kernel::FaceSurface>,
 }
 
 /// The incentre and inradius of the roomiest triangle (greatest inradius) of each face of a mesh,
@@ -1445,7 +1445,7 @@ fn roomiest(m: &Mesh, only: Option<usize>) -> Vec<Option<(f64, Vec3)>> {
 /// of a curved face lies inside it by its sag), as far as that stays well inside the triangle.
 fn spot(b: &ModelBody, index: usize, roomiest: Option<(f64, Vec3)>) -> Option<FaceSpot> {
     let (radius, centre) = roomiest?;
-    let surface = solidcraft_kernel::face_surface(&b.body, index);
+    let surface = orbe_kernel::face_surface(&b.body, index);
     let point = surface.and_then(|s| s.nearest(centre)).filter(|q| q.dist(centre) <= radius * 0.5).unwrap_or(centre);
     Some(FaceSpot { point, surface })
 }
@@ -1470,7 +1470,7 @@ pub fn named_face_point(st: &ModelState, body: Option<&str>, name: &str) -> Resu
     // face-name capture; a non-analytic curved face has no analytic projection in `spot`.
     // When the exact projection finds nothing, the spot itself is returned, as it always was.
     let spot = face_spot(b, hit.face).ok_or_else(|| format!("face `{name}` has no surface to pick"))?;
-    match solidcraft_kernel::point_closest(spot.point, &b.body, solidcraft_kernel::Members::Faces(&[hit.face])) {
+    match orbe_kernel::point_closest(spot.point, &b.body, orbe_kernel::Members::Faces(&[hit.face])) {
         Ok(Some(nearest)) => Ok(nearest.to),
         _ => Ok(spot.point),
     }
@@ -1507,7 +1507,7 @@ mod tests {
     }
 
     fn lookup_bodies() -> ModelState {
-        let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
+        let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
         let mut st = ModelState::default();
         st.bodies = (0..13).map(|i| ModelBody::new(format!("Part{i}"), body.clone(), i + 1)).collect();
         st
@@ -1521,7 +1521,7 @@ mod tests {
     #[test]
     fn rigid_predecessor_requires_a_non_copy_transform_and_bijective_history() {
         use crate::lineage::Operand;
-        let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
+        let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
         let source = ModelBody::new("Box".into(), body.clone(), 1);
         let before = Arc::new(ModelState::default().with_bodies(vec![source.clone()]));
         let feature: Feature = serde_json::from_value(serde_json::json!({
@@ -1611,7 +1611,7 @@ mod tests {
     /// Pieces lying almost level along the sort axis must keep the order they arrived in, whatever
     /// the low bits of their centres do. The centre is the mean of a tessellated boundary, so those
     /// bits depend on where the loop's polyline starts and can differ between processes — which is
-    /// how a name's number used to swap between runs (solidcraft#569).
+    /// how a name's number used to swap between runs (orbe#569).
     #[test]
     fn level_pieces_keep_their_input_order() {
         let piece = |dx: f64| vec![Vec3::new(10.0 + dx, 0.0, 0.0), Vec3::new(10.0 + dx, 0.0, 5.0)];
@@ -1673,7 +1673,7 @@ mod tests {
     #[test]
     fn blend_seams_reads_a_face_name_with_a_non_ascii_curve_id() {
         for curve in ["曲", "é"] {
-            let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
+            let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
             let mut body = ModelBody::new("Blend".into(), body, 1);
             let faces = face_count(&body);
             // The blend face names the edge it replaced; the other faces are the sides of it.
@@ -1712,7 +1712,7 @@ mod tests {
 
     #[test]
     fn merged_face_votes_collectively_for_pieces_of_one_source() {
-        let body = ModelBody::new("Input".into(), solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 1., 1.)).unwrap(), 1);
+        let body = ModelBody::new("Input".into(), orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 1., 1.)).unwrap(), 1);
         let mut mesh = Mesh::default();
         let mut points = Vec::new();
         for i in 0..3u32 {
@@ -1732,7 +1732,7 @@ mod tests {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn release_fixture(count: usize) -> (Arc<ModelState>, Vec<std::sync::Weak<ModelState>>) {
-        let body = ModelBody::new("Original release fixture".into(), solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(1., 1., 1.)).unwrap(), 1);
+        let body = ModelBody::new("Original release fixture".into(), orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(1., 1., 1.)).unwrap(), 1);
         let feature: Feature = serde_json::from_value(serde_json::json!({
             "id":1,"name":"Original naming boundary","type":"body_transfer","bodies":[],
             "from":0,"to":1,"transform":crate::IDENTITY
@@ -1765,7 +1765,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn long_placed_copy_chain_reclaims_every_source_on_a_small_stack() {
-        let mut body = ModelBody::new("Original copied fixture".into(), solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(1., 1., 1.)).unwrap(), 1);
+        let mut body = ModelBody::new("Original copied fixture".into(), orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(1., 1., 1.)).unwrap(), 1);
         let mut weak = Vec::new();
         for _ in 0..20_000 {
             let names = NameCell::same(&body);
@@ -1808,7 +1808,7 @@ mod tests {
     /// same curve as measuring every one, the first of equally near ones included.
     #[test]
     fn the_curve_index_finds_the_curve_a_full_scan_finds() {
-        use solidcraft_sketch::{Sketch, find_profiles, solve};
+        use orbe_sketch::{Sketch, find_profiles, solve};
         let mut sketch = Sketch::new();
         for i in 0..6 {
             for j in 0..4 {
@@ -1824,7 +1824,7 @@ mod tests {
         let ss = crate::SolvedSketch {
             feature: 1,
             name: "S".into(),
-            plane: solidcore_record::Plane::XY,
+            plane: orbecore_record::Plane::XY,
             sketch,
             report,
             profiles,
@@ -1857,7 +1857,7 @@ mod tests {
 
     #[test]
     fn mesh_adjacency_uses_exact_brep_edges() {
-        let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
+        let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
         let body = ModelBody::new("Cube".into(), body, 1);
         let pairs = mesh_adjacency(&body);
         assert_eq!(pairs.len(), 12);
@@ -1865,10 +1865,10 @@ mod tests {
 
     #[test]
     fn face_names_at_chooses_nearest_face_across_all_bodies() -> Result<(), Box<dyn std::error::Error>> {
-        let body1 = solidcraft_kernel::box_solid(Vec3::new(-22.3, 0.0, 0.0), Vec3::new(-22.3 + 200.0, 100.0, 20.0))?;
+        let body1 = orbe_kernel::box_solid(Vec3::new(-22.3, 0.0, 0.0), Vec3::new(-22.3 + 200.0, 100.0, 20.0))?;
         let mb1 = ModelBody::new("Body1".into(), body1, 1);
 
-        let body2 = solidcraft_kernel::box_solid(Vec3::new(-37.5, 0.0, 0.0), Vec3::new(-37.5 + 15.0, 100.0, 20.0))?;
+        let body2 = orbe_kernel::box_solid(Vec3::new(-37.5, 0.0, 0.0), Vec3::new(-37.5 + 15.0, 100.0, 20.0))?;
         let mb2 = ModelBody::new("Body2".into(), body2, 2);
 
         let st = ModelState::default().with_bodies(vec![mb1.clone(), mb2.clone()]);

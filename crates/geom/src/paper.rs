@@ -64,7 +64,7 @@ use std::f64::consts::FRAC_PI_2;
 
 use crate::pixel_grid::{GridWindow, PixelGrid, PixelGridError};
 use crate::{Aabb2, EPS};
-use solidcore_record::{Region2, Seg2, Vec2};
+use orbecore_record::{Region2, Seg2, Vec2};
 
 pub mod annotate;
 pub mod clip;

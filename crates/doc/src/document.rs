@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::Continuity;
-use solidcraft_sketch::Sketch;
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_geom::prelude::*;
+use orbe_kernel::Continuity;
+use orbe_sketch::Sketch;
 
 use crate::construct::{AxisDef, GeoRef, PointDef};
 use crate::expr::{self, Expr, Kind};
@@ -297,23 +297,23 @@ pub enum CellGridMode {
 }
 
 /// The smallest cell size and web of a cell grid, in mm.
-pub const CELL_GRID_MIN_SIZE: f64 = solidcraft_kernel::CELL_GRID_LIMITS.min_size;
+pub const CELL_GRID_MIN_SIZE: f64 = orbe_kernel::CELL_GRID_LIMITS.min_size;
 
 /// The most sides of a polygon cell.
-pub const CELL_GRID_MAX_SIDES: u32 = solidcraft_kernel::CELL_GRID_LIMITS.max_sides;
+pub const CELL_GRID_MAX_SIDES: u32 = orbe_kernel::CELL_GRID_LIMITS.max_sides;
 /// The most lattice lines a snapped field edge may be moved in.
-pub const CELL_GRID_MAX_SNAP_INSET: u32 = solidcraft_kernel::CELL_GRID_LIMITS.max_snap_inset;
+pub const CELL_GRID_MAX_SNAP_INSET: u32 = orbe_kernel::CELL_GRID_LIMITS.max_snap_inset;
 
-fn default_cell_shape() -> solidcore_record::cell_grid::CellShape {
-    solidcore_record::cell_grid::CellShape::Hexagon
+fn default_cell_shape() -> orbecore_record::cell_grid::CellShape {
+    orbecore_record::cell_grid::CellShape::Hexagon
 }
 
-fn default_cell_dot_grid() -> solidcore_record::cell_grid::DotGrid {
-    solidcore_record::cell_grid::DotGrid::Hexagonal
+fn default_cell_dot_grid() -> orbecore_record::cell_grid::DotGrid {
+    orbecore_record::cell_grid::DotGrid::Hexagonal
 }
 
-fn default_cell_clip() -> solidcore_record::cell_grid::Clip {
-    solidcore_record::cell_grid::Clip::Snap
+fn default_cell_clip() -> orbecore_record::cell_grid::Clip {
+    orbecore_record::cell_grid::Clip::Snap
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -395,7 +395,7 @@ impl ExtrudeConvention {
 }
 
 /// Extent of an extrude.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct Extent {
     #[walk(length = "Distance")]
     pub distance: Expr,
@@ -432,12 +432,12 @@ pub struct Extent {
     #[walk(angle = "Taper angle")]
     pub taper: Option<Expr>,
     /// How a taper closes the profile's sharp corners, when the user chose
-    /// ([`solidcraft_kernel::draft_corners`] says what each rule gives at each corner). Without
+    /// ([`orbe_kernel::draft_corners`] says what each rule gives at each corner). Without
     /// it each profile takes preserve curvature where the kernel can build it exactly and the
     /// tangent rule where a curve that is neither a line nor an arc has a corner, and the
     /// feature's warning says so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub corner: Option<solidcraft_kernel::DraftCorner>,
+    pub corner: Option<orbe_kernel::DraftCorner>,
     /// To Object: end at the face (or vertex/point) at this point, instead of `distance`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<FacePick>,
@@ -496,7 +496,7 @@ pub struct PickedPlacement {
 }
 
 /// Thin Extrude: a wall of constant thickness along sketch curves instead of the profiles.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct ThinWall {
     /// The sketch curves the wall follows: open chains and closed loops, joined where they
     /// meet end to end.
@@ -516,7 +516,7 @@ pub struct ThinWall {
 /// or a curve of another sketch, saved with that sketch (#16168). A path may join the curves of
 /// several sketches: each curve is taken where it is drawn, and the chain is put in order from
 /// whichever end the picks begin at.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(untagged)]
 pub enum PathEntry {
     /// A curve of the feature's `path_sketch`, as designs before cross-sketch paths saved.
@@ -537,7 +537,7 @@ impl PathEntry {
 }
 
 /// How a swept profile turns as it follows its path.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(rename_all = "snake_case")]
 pub enum SweepOrientation {
     /// Square to the path, turning with it (a rotation-minimising frame).
@@ -558,7 +558,7 @@ impl SweepOrientation {
 
 /// A sweep's or a loft's guide rail: a chain of curves of a sketch, followed from the end nearest
 /// the path's start (the loft's first section).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct SweepRail {
     pub sketch: SketchId,
     pub curves: Vec<String>,
@@ -642,7 +642,7 @@ pub enum ScaleAbout {
 }
 
 /// Revolve axis.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AxisRef {
     /// A line of a sketch. `sketch` names the sketch that owns the line (#6548); without it
@@ -672,7 +672,7 @@ pub enum AxisRef {
 }
 
 /// Persistent cylindrical Emboss selection, authored in the feature component frame.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct EmbossFace {
     pub body: BodyName,
     #[walk(pinned)]
@@ -794,7 +794,7 @@ impl Document {
 /// edge's own angle and height (expressions) in place of the feature's. In a design file an
 /// edge with neither is the point `[x, y, z]`, as every edge was before; one with its own
 /// values is `{"point": [x, y, z], "angle": "…", "height": "…"}`.
-#[derive(Clone, Debug, Default, PartialEq, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, Default, PartialEq, orbe_derive::Walk)]
 pub struct FlangeEdge {
     pub point: Position,
     #[walk(angle = "Edge angle")]
@@ -816,7 +816,7 @@ impl FlangeEdge {
 /// One segment of an edge flange's edge: a stretch of the edge as fractions of the stretch the
 /// sheet still has (`from`, `to`, 0…1), with its own angle, height and side where given (the
 /// edge's, then the feature's, where left out). See `eval_more::segment_runs`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(deny_unknown_fields)]
 pub struct FlangeSegment {
     pub from: f64,
@@ -890,7 +890,7 @@ impl<'de> Deserialize<'de> for FlangeEdge {
 
 /// One side of an Align by frames (#6257): an origin and a z direction, found again from the
 /// geometry each time the design is evaluated, so the bodies follow it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AlignFrame {
     /// A joint origin on the model (its component's coordinates): its origin and z.
@@ -916,7 +916,7 @@ impl AlignFrame {
                 (ss.plane.to_world(q.ok_or_else(|| DocError::Unknown(format!("sketch point `{point}`")))?), ss.plane.normal())
             }
             AlignFrame::SketchCurve { sketch: id, curve } => {
-                use solidcraft_sketch::CurveKind;
+                use orbe_sketch::CurveKind;
                 let ss = sketch(id)?;
                 let kind = ss.sketch.curve_index(curve).and_then(|i| ss.sketch.curves.get(i)).map(|c| &c.kind);
                 let centre = match kind.ok_or_else(|| DocError::Unknown(format!("sketch curve `{curve}`")))? {
@@ -958,10 +958,10 @@ impl FoldSide {
 // A Shaft Spline keeps every number of its teeth as an expression (28 of them), so it is larger than the
 // other variants. Boxing them would cost an allocation each, and a design holds one value per feature.
 #[allow(clippy::large_enum_variant)]
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FeatureKind {
-    /// A feature a newer SolidCraft saved that this build can't read ([`crate::newer_file`]): it
+    /// A feature a newer OrbeCad saved that this build can't read ([`crate::newer_file`]): it
     /// holds its place on the timeline, reports an error when evaluated, and goes back into the
     /// file as it came.
     NewerFileFeature {
@@ -1859,8 +1859,8 @@ pub enum FeatureKind {
     /// A cell grid (#14044): the cells of one shape that fill the closed profiles of a sketch (an
     /// outer loop is the field, a loop inside it a keep-out), cut from the targets `depth` deep
     /// (or through all) along the sketch normal, or with `mode: raised` standing `depth` high
-    /// from the sketch plane and joined to the targets. The cells are planned by solidcore
-    /// (`solidcraft_kernel::plan_cell_grid`) and cut in one boolean.
+    /// from the sketch plane and joined to the targets. The cells are planned by orbecore
+    /// (`orbe_kernel::plan_cell_grid`) and cut in one boolean.
     CellGrid {
         /// Feature id of the sketch.
         sketch: SketchId,
@@ -1870,14 +1870,14 @@ pub enum FeatureKind {
         #[serde(default)]
         mode: CellGridMode,
         #[serde(default = "default_cell_shape")]
-        shape: solidcore_record::cell_grid::CellShape,
+        shape: orbecore_record::cell_grid::CellShape,
         /// Sides of a polygon cell.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[walk(unitless = "Sides")]
         sides: Option<Expr>,
         /// The centres' grid for circles and polygons.
         #[serde(default = "default_cell_dot_grid")]
-        dot_grid: solidcore_record::cell_grid::DotGrid,
+        dot_grid: orbecore_record::cell_grid::DotGrid,
         /// A cell's inscribed diameter.
         #[walk(length = "Cell size")]
         size: Expr,
@@ -1895,10 +1895,10 @@ pub enum FeatureKind {
         anchor: Option<PointExpr>,
         /// What happens to a cell the field's edge crosses.
         #[serde(default = "default_cell_clip")]
-        clip: solidcore_record::cell_grid::Clip,
+        clip: orbecore_record::cell_grid::Clip,
         /// What happens to a cell a keep-out's edge crosses (default: the same as `clip`).
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        keepout_clip: Option<solidcore_record::cell_grid::Clip>,
+        keepout_clip: Option<orbecore_record::cell_grid::Clip>,
         /// With `clip: snap`, how many lattice lines further in each straight field edge moves
         /// after it snaps (default 0).
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1923,7 +1923,7 @@ pub enum FeatureKind {
     },
     /// A spline on a shaft, in a bore, or both (#17693): tooth spaces cut into the picked round faces, or, with
     /// no face picked, a new splined shaft and hub at the origin. The teeth come from the kernel's tooth outlines
-    /// (`solidcraft_kernel::services::shaft_spline`), so every number here is one of their inputs and stays a parameter.
+    /// (`orbe_kernel::services::shaft_spline`), so every number here is one of their inputs and stays a parameter.
     ShaftSpline {
         /// A point on the outside of the shaft the tooth spaces are cut into.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3000,7 +3000,7 @@ pub enum FeatureKind {
         step: std::sync::Arc<str>,
         /// The file's product/assembly tree, kept for components.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        components: Vec<solidcraft_kernel::StepNode>,
+        components: Vec<orbe_kernel::StepNode>,
         /// The file's bodies (by index) this feature does not build: later instances of a part
         /// the file places more than once, shown by the other occurrences of that part's
         /// component (#1386). Empty in designs from before format 22: every body is built.
@@ -3010,7 +3010,7 @@ pub enum FeatureKind {
         /// through cadmpeg's neutral model), `step` then empty; shared like `step`. Designs
         /// from before `format/v60/import-records.rs` have none.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        records: Option<std::sync::Arc<solidcraft_kernel::ImportRecords>>,
+        records: Option<std::sync::Arc<orbe_kernel::ImportRecords>>,
     },
     /// Rebuild a closed mesh as a solid with analytic faces where certified and planar facets otherwise.
     MeshConvert {
@@ -3056,7 +3056,7 @@ fn zero_translate() -> [Expr; 3] {
 }
 
 /// One occurrence's captured position change inside [`FeatureKind::CapturePosition`].
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct CapturedOccurrenceMove {
     pub occurrence: u64,
     #[serde(default, skip_serializing_if = "crate::MoveSpace::is_local")]
@@ -3097,7 +3097,7 @@ impl crate::walk::Walk for CapturedJoint {}
 /// A fillet corner set back: the vertex at `vertex`, where every edge is rounded, has its corner
 /// patch start `distance` along each of its edges from the vertex, the rounds running whole up to
 /// their sections there. One distance for all of a corner's edges.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct CornerSetback {
     pub vertex: Position,
     #[walk(length = "Setback")]
@@ -3113,7 +3113,7 @@ pub enum FilletCorner {
     Rolling,
     /// The corner set back (its distance from the fillet's `setbacks`, else 1.5 × the radius)
     /// and filled with a patch meeting the rounds and the faces round it to the second order
-    /// (`solidcraft_kernel::fillet_g2_corners`).
+    /// (`orbe_kernel::fillet_g2_corners`).
     G2,
 }
 
@@ -3132,10 +3132,10 @@ pub enum FilletTurn {
     #[default]
     Mitre,
     /// The rounds end at the side edge and the corner is their section revolved about it, a
-    /// torus tangent to both (`solidcraft_kernel::FilletTurn::Swept`).
+    /// torus tangent to both (`orbe_kernel::FilletTurn::Swept`).
     Swept,
     /// Each turn swept where the swept turn builds (the rolling ball can pass the side edge) and
-    /// mitred where it does not, decided per corner (`solidcraft_kernel::FilletTurn::Auto`):
+    /// mitred where it does not, decided per corner (`orbe_kernel::FilletTurn::Auto`):
     /// never refused where the mitre builds, and taking every option the mitre takes.
     Auto,
 }
@@ -3157,11 +3157,11 @@ impl FilletTurn {
     }
 
     /// The kernel's turn.
-    pub fn kernel(self) -> solidcraft_kernel::FilletTurn {
+    pub fn kernel(self) -> orbe_kernel::FilletTurn {
         match self {
-            FilletTurn::Mitre => solidcraft_kernel::FilletTurn::Mitre,
-            FilletTurn::Swept => solidcraft_kernel::FilletTurn::Swept,
-            FilletTurn::Auto => solidcraft_kernel::FilletTurn::Auto,
+            FilletTurn::Mitre => orbe_kernel::FilletTurn::Mitre,
+            FilletTurn::Swept => orbe_kernel::FilletTurn::Swept,
+            FilletTurn::Auto => orbe_kernel::FilletTurn::Auto,
         }
     }
 }
@@ -3186,7 +3186,7 @@ impl ExtendMode {
 }
 
 /// Where a thread runs up to instead of a length.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(rename_all = "snake_case")]
 pub enum ThreadLimit {
     /// Where this point lies along the thread's axis (a point on a face, such as a shoulder).
@@ -3197,7 +3197,7 @@ pub enum ThreadLimit {
 
 /// A thread's runout length at one end: a length, or ISO 3508's standard (2.5 P) or short
 /// (1.25 P) runout.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(rename_all = "snake_case")]
 pub enum ThreadRunout {
     Standard,
@@ -3209,7 +3209,7 @@ pub enum ThreadRunout {
 }
 
 /// What Extend extends up to instead of a distance.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(rename_all = "snake_case")]
 pub enum ExtendTo {
     /// A plane.
@@ -3223,7 +3223,7 @@ pub enum ExtendTo {
 }
 
 /// How a fillet's size is given.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FilletStyle {
     #[default]
@@ -3292,16 +3292,16 @@ impl FilletStyle {
 
     /// The spline of a [`FilletStyle::Spline`] with its control radii `values` (the first is
     /// the feature's `radius`).
-    pub fn spline(knots: &[f64], values: Vec<f64>) -> solidcraft_kernel::RadiusSpline {
+    pub fn spline(knots: &[f64], values: Vec<f64>) -> orbe_kernel::RadiusSpline {
         let degree = knots.len().saturating_sub(values.len() + 1);
-        solidcraft_kernel::RadiusSpline { degree, knots: knots.to_vec(), radii: values }
+        orbe_kernel::RadiusSpline { degree, knots: knots.to_vec(), radii: values }
     }
 }
 
 /// Sketch curves a trim cuts with: chains of the curves `curves` (every curve of the sketch
 /// that is not construction geometry when empty) swept along `direction` (the sketch's normal
 /// when none) onto the surface, or with `face_normal` dropped square onto it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct TrimCurves {
     pub sketch: SketchId,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -3335,7 +3335,7 @@ impl SplitSheet {
 }
 
 /// A face picked by a point on it, on a named body.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct FaceAt {
     pub body: BodyName,
     pub point: Position,
@@ -3344,7 +3344,7 @@ pub struct FaceAt {
 /// One end of a blend: a body and the points that pick the edges of its boundary chain. With two
 /// picks on the same edge the chain is that one edge; more pick a chain that runs on from pick to
 /// pick (the order of the picks does not matter).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct BlendSide {
     pub body: BodyName,
     pub edges: Vec<Position>,
@@ -3355,7 +3355,7 @@ pub struct BlendSide {
 /// on them (`edges`), or a side collapsed to the point `point` (the apex of a three-sided patch).
 /// A chain of a surface's open edges may carry `continuity` with the face beside it (G0, the
 /// default, G1 or G2).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct NetworkCurve {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sketch: Option<SketchId>,
@@ -3373,7 +3373,7 @@ pub struct NetworkCurve {
 
 /// How a patch on a loop of edges meets the faces beside the loop: every edge with `all`, but the
 /// edges picked in `edges` with their own.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct PatchContinuity {
     #[serde(default = "patch_g0", skip_serializing_if = "is_g0")]
     pub all: Continuity,
@@ -3382,7 +3382,7 @@ pub struct PatchContinuity {
 }
 
 /// One edge of a patch's loop (a point on it) and how the patch meets the face beside it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct EdgeContinuity {
     pub edge: Position,
     pub g: Continuity,
@@ -3487,11 +3487,11 @@ impl MeshData {
         let allocation = |_| crate::DocError::Invalid("could not reserve mesh normal generation".into());
         let mut positions = Vec::new();
         positions.try_reserve_exact(self.positions.len() / 3).map_err(allocation)?;
-        positions.extend(self.positions.as_chunks::<3>().0.iter().map(|p| solidcore_record::Vec3::new(p[0], p[1], p[2])));
+        positions.extend(self.positions.as_chunks::<3>().0.iter().map(|p| orbecore_record::Vec3::new(p[0], p[1], p[2])));
         let mut triangles = Vec::new();
         triangles.try_reserve_exact(self.triangles.len() / 3).map_err(allocation)?;
         triangles.extend_from_slice(self.triangles.as_chunks::<3>().0);
-        let mesh = solidcraft_geom::Mesh { positions, triangles, ..Default::default() };
+        let mesh = orbe_geom::Mesh { positions, triangles, ..Default::default() };
         let normals = mesh.crease_corner_normals(angle_degrees.to_radians(), None).map_err(crate::DocError::Invalid)?;
         let count = normals.len().checked_mul(9).ok_or_else(|| crate::DocError::Invalid("mesh normal count overflow".into()))?;
         let mut values = Vec::new();
@@ -3503,7 +3503,7 @@ impl MeshData {
 }
 
 /// Points of a sketch, by id.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct SketchPoints {
     pub sketch: SketchId,
     pub ids: Vec<String>,
@@ -3650,7 +3650,7 @@ impl PhysicalOverride {
 }
 
 /// One loft section: profiles of a sketch.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct LoftSection {
     pub sketch: SketchId,
     #[walk(profiles_of = sketch, when = point.is_none())]
@@ -3662,7 +3662,7 @@ pub struct LoftSection {
 
 /// A section of a surface loft: one chain from a sketch (one profile's boundary, or curves
 /// meeting end to end).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct SheetSection {
     pub sketch: SketchId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3732,7 +3732,7 @@ fn is_zero(v: &f64) -> bool {
 }
 
 /// Hole shapes.
-#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum HoleKind {
     /// Plain hole; blind holes get a drill point when `tip_angle` is set.
@@ -3774,7 +3774,7 @@ pub enum HoleKind {
 /// callout or table can name it: its kind, its thread as written (`M3`), its length when it has
 /// one (a stud's or a standoff's) and the id of the part (`nut.m3`, see
 /// [`crate::hardware_catalog::HardwareSize::part`]) that a component can stand for it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct Hardware {
     pub kind: crate::hardware_catalog::HardwareKind,
     pub thread: String,
@@ -3786,7 +3786,7 @@ pub struct Hardware {
 
 /// A Single hole's reference edge (#37): a point on a straight edge of the hole's face, and the
 /// distance of the hole's centre from that edge's line, in the face's plane.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 pub struct HoleReference {
     pub edge: Position,
     #[walk(length = "Reference distance")]
@@ -3794,7 +3794,7 @@ pub struct HoleReference {
 }
 
 /// Pattern layouts.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, orbe_derive::Walk)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PatternKind {
     Rectangular {
@@ -3812,9 +3812,9 @@ pub enum PatternKind {
         #[walk(length = "Spacing 2")]
         spacing2: Option<Expr>,
         #[serde(default, skip_serializing_if = "default_pattern_alignment")]
-        alignment: solidcraft_sketch::PatternAlignment,
+        alignment: orbe_sketch::PatternAlignment,
         #[serde(default, skip_serializing_if = "default_pattern_alignment")]
-        alignment2: solidcraft_sketch::PatternAlignment,
+        alignment2: orbe_sketch::PatternAlignment,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         reversed: bool,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -3856,7 +3856,7 @@ pub enum PatternKind {
         #[walk(angle = "Total angle")]
         angle: Expr,
         #[serde(default, skip_serializing_if = "default_pattern_alignment")]
-        alignment: solidcraft_sketch::PatternAlignment,
+        alignment: orbe_sketch::PatternAlignment,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         reversed: bool,
         /// The edge or round face of the model the copies turn about, found again on each
@@ -3964,8 +3964,8 @@ impl PatternDistance {
     }
 }
 
-fn default_pattern_alignment(alignment: &solidcraft_sketch::PatternAlignment) -> bool {
-    *alignment == solidcraft_sketch::PatternAlignment::Right
+fn default_pattern_alignment(alignment: &orbe_sketch::PatternAlignment) -> bool {
+    *alignment == orbe_sketch::PatternAlignment::Right
 }
 
 fn z_axis() -> Dir {
@@ -4000,9 +4000,9 @@ pub fn literal_dir(d: &DirExpr) -> Option<Vec3> {
 
 /// `v` as a unit direction, however short it is: scaled by its largest component first, so
 /// only a vector that is exactly zero (or not finite) has none (#18822). The kernel makes it
-/// unit (`solidcore_ops::unit_direction`).
+/// unit (`orbecore_ops::unit_direction`).
 pub fn unit_direction(v: Vec3) -> Option<Vec3> {
-    solidcraft_kernel::services::unit_direction([v.x, v.y, v.z]).map(Vec3::from)
+    orbe_kernel::services::unit_direction([v.x, v.y, v.z]).map(Vec3::from)
 }
 
 fn z_axis_expr() -> DirExpr {
@@ -4792,7 +4792,7 @@ impl LinkImporter {
     /// The `format` of the built-in KiCad board reader, which has no plugin.
     pub const KICAD: &'static str = "kicad";
 
-    /// Whether this is the built-in KiCad reader's record: a board SolidCraft reads itself, with
+    /// Whether this is the built-in KiCad reader's record: a board OrbeCad reads itself, with
     /// the options it was opened with.
     pub fn is_kicad(&self) -> bool {
         self.plugin.is_none() && self.format == Self::KICAD
@@ -4846,7 +4846,7 @@ pub fn is_counted_body_name(name: &str) -> bool {
 /// The document.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Document {
-    /// Set when a newer SolidCraft saved the file this came from: what to tell the user, and what
+    /// Set when a newer OrbeCad saved the file this came from: what to tell the user, and what
     /// this build couldn't read and keeps for the next save ([`crate::newer_file`]).
     #[serde(skip)]
     pub newer_file: Option<std::sync::Arc<crate::newer_file::NewerFile>>,
@@ -5094,7 +5094,7 @@ impl Visibility {
 pub struct NamedView {
     #[serde(default)]
     pub name: String,
-    pub target: solidcore_record::Vec3,
+    pub target: orbecore_record::Vec3,
     pub yaw: f64,
     pub pitch: f64,
     pub distance: f64,
@@ -5103,7 +5103,7 @@ pub struct NamedView {
     #[serde(default)]
     pub roll: f64,
     #[serde(default)]
-    pub up: solidcraft_viewport::UpAxis,
+    pub up: orbe_viewport::UpAxis,
 }
 
 /// A browser group: items of one folder (`bodies`, `sketches` or `construction`) of a
@@ -5600,14 +5600,14 @@ impl Document {
         for b in &mut st.bodies {
             let c = self.body_color(b);
             let face_colors = if authored_faces { self.face_colors(b) } else { self.imported_face_colors(b) };
-            let faces: Vec<solidcraft_kernel::FacePaint> = face_colors
+            let faces: Vec<orbe_kernel::FacePaint> = face_colors
                 .into_iter()
-                .map(|(face, l)| solidcraft_kernel::FacePaint { face, color: l.rgb(), opacity: l.opacity as f32, name: l.file_name() })
+                .map(|(face, l)| orbe_kernel::FacePaint { face, color: l.rgb(), opacity: l.opacity as f32, name: l.file_name() })
                 .collect();
             let opacity = self.model_body_opacity(b) as f32;
             // The look's name goes with its colour (a STEP `COLOUR_RGB` name), so it comes back on import.
             let name = c.and_then(|_| self.model_display_look(b)).and_then(|l| l.file_name());
-            let paint = solidcraft_kernel::Paint { opacity, faces, name };
+            let paint = orbe_kernel::Paint { opacity, faces, name };
             if c != b.body.color() || b.body.paint() != Some(&paint) {
                 b.body = b.body.clone().with_color(c).with_paint(Some(paint));
             }
@@ -6702,7 +6702,7 @@ impl Document {
                     let v = vals.get(p).copied().ok_or_else(|| DocError::Unknown(format!("parameter `{p}`")))?.to_kind(kind)?;
                     c.kind.set_value(v);
                 }
-                if let solidcraft_sketch::WireConstraintKind::Fix { at, exprs: Some(e), .. } = &mut c.kind {
+                if let orbe_sketch::WireConstraintKind::Fix { at, exprs: Some(e), .. } = &mut c.kind {
                     let [x, y, z] = e.by_axis();
                     let value = |e: Option<&String>, keep: f64| -> Result<f64> {
                         match e {
@@ -6710,7 +6710,7 @@ impl Document {
                             None => Ok(keep),
                         }
                     };
-                    *at = solidcore_record::Vec3::new(value(x, at.x)?, value(y, at.y)?, value(z, at.z)?);
+                    *at = orbecore_record::Vec3::new(value(x, at.x)?, value(y, at.y)?, value(z, at.z)?);
                 }
             }
             Ok(())
@@ -6730,7 +6730,7 @@ impl Document {
             .filter_map(|p| p.count_expression.as_ref().map(|e| (p.id.clone(), e)))
             .map(|(id, e)| {
                 let n = crate::eval::val(vals, e, Kind::Unitless)?;
-                Ok((id, solidcraft_sketch::SketchPattern::circular_quantity(n)?))
+                Ok((id, orbe_sketch::SketchPattern::circular_quantity(n)?))
             })
             .collect::<Result<_>>()?;
         for (id, count) in counts {
@@ -6741,7 +6741,7 @@ impl Document {
 
     /// Evaluate the retained pattern inputs before solving its associative relations.
     pub fn apply_pattern_values(&self, vals: &std::collections::BTreeMap<String, expr::Value>, sk: &mut Sketch) -> Result<()> {
-        use solidcraft_sketch::SketchPatternKind;
+        use orbe_sketch::SketchPatternKind;
         self.apply_pattern_quantities(vals, sk)?;
         for index in 0..sk.patterns.len() {
             let Some(pattern) = sk.patterns.get(index) else { continue };
@@ -6809,7 +6809,7 @@ impl Document {
                 (x, y)
             };
             let pos = Vec2::new(x, y);
-            if !(pos.is_finite() && pos.x.abs() < solidcraft_sketch::MAX_COORD && pos.y.abs() < solidcraft_sketch::MAX_COORD) {
+            if !(pos.is_finite() && pos.x.abs() < orbe_sketch::MAX_COORD && pos.y.abs() < orbe_sketch::MAX_COORD) {
                 return Err(DocError::Invalid(format!("point {} is placed out of range", id)));
             }
             sk.points[i].pos = pos;
@@ -6825,7 +6825,7 @@ impl Document {
     pub fn apply_text_values(&self, vals: &std::collections::BTreeMap<String, expr::Value>, sk: &mut Sketch) -> Result<()> {
         use crate::eval::val;
         for link in &mut sk.links {
-            let solidcraft_sketch::LinkSource::Text { text, at, height, angle, style, exprs, .. } = &mut link.source else { continue };
+            let orbe_sketch::LinkSource::Text { text, at, height, angle, style, exprs, .. } = &mut link.source else { continue };
             let number = |e: &Option<String>, kind: Kind, what: &str| -> Result<Option<f64>> {
                 match e {
                     None => Ok(None),
@@ -6861,7 +6861,7 @@ impl Document {
             }
             if let Some(e) = &exprs.text {
                 let words = self.eval_words(e, vals).map_err(|error| DocError::Expr(format!("text: {error}")))?;
-                if words.trim().is_empty() || words.chars().count() > solidcraft_sketch::MAX_TEXT_CHARS {
+                if words.trim().is_empty() || words.chars().count() > orbe_sketch::MAX_TEXT_CHARS {
                     return Err(DocError::Invalid(format!("text: `{e}` gives no words, or too many")));
                 }
                 *text = words;
@@ -6882,20 +6882,20 @@ impl Document {
     /// those of the stored state ([`Sketch::positions_in`]), not the ones read beside a line
     /// that has moved past a point. Where the links moved so far that the solve fails or turns
     /// part of the sketch over, they are walked there in steps
-    /// ([`solidcraft_sketch::solve_after_link_move`]).
+    /// ([`orbe_sketch::solve_after_link_move`]).
     pub fn solve_sketch(
         &self,
         vals: &std::collections::BTreeMap<String, expr::Value>,
         sk: &mut Sketch,
-        stored: &solidcraft_sketch::DrivingValues,
+        stored: &orbe_sketch::DrivingValues,
         moved_from: Option<&Sketch>,
-    ) -> Result<solidcraft_sketch::SolveReport> {
-        self.solve_sketch_with_analysis(vals, sk, stored, moved_from, solidcraft_sketch::Analysis::Full)
+    ) -> Result<orbe_sketch::SolveReport> {
+        self.solve_sketch_with_analysis(vals, sk, stored, moved_from, orbe_sketch::Analysis::Full)
     }
 
     /// Take out of sketch `id`'s 3D report the freedoms of its motion traces' curves (#10608):
     /// the motion places them and they take no 3D constraints, so they are no freedoms to show.
-    pub fn discount_traces(&self, id: u64, sk: &Sketch, report: &mut solidcraft_sketch::SolveReport) {
+    pub fn discount_traces(&self, id: u64, sk: &Sketch, report: &mut orbe_sketch::SolveReport) {
         let Some(w) = report.wires.as_mut() else { return };
         let fits: usize = self
             .assembly
@@ -6915,13 +6915,13 @@ impl Document {
         &self,
         vals: &std::collections::BTreeMap<String, expr::Value>,
         sk: &mut Sketch,
-        stored: &solidcraft_sketch::DrivingValues,
+        stored: &orbe_sketch::DrivingValues,
         moved_from: Option<&Sketch>,
-        analysis: solidcraft_sketch::Analysis,
-    ) -> Result<solidcraft_sketch::SolveReport> {
+        analysis: orbe_sketch::Analysis,
+    ) -> Result<orbe_sketch::SolveReport> {
         // The solve stops with the evaluation it runs for: the app's Cancel, a design that closed.
-        match solidcraft_kernel::stop_token() {
-            Some(token) => solidcraft_sketch::cancel::within(&token, || self.solve_sketch_now(vals, sk, stored, moved_from, analysis)),
+        match orbe_kernel::stop_token() {
+            Some(token) => orbe_sketch::cancel::within(&token, || self.solve_sketch_now(vals, sk, stored, moved_from, analysis)),
             None => self.solve_sketch_now(vals, sk, stored, moved_from, analysis),
         }
     }
@@ -6930,10 +6930,10 @@ impl Document {
         &self,
         vals: &std::collections::BTreeMap<String, expr::Value>,
         sk: &mut Sketch,
-        stored: &solidcraft_sketch::DrivingValues,
+        stored: &orbe_sketch::DrivingValues,
         moved_from: Option<&Sketch>,
-        analysis: solidcraft_sketch::Analysis,
-    ) -> Result<solidcraft_sketch::SolveReport> {
+        analysis: orbe_sketch::Analysis,
+    ) -> Result<orbe_sketch::SolveReport> {
         self.apply_dimension_values(vals, sk)?;
         // A text built anew since it was stored (an expression gave it other words) has other
         // outline entities: the stored sketch is taken with this sketch's, so the points still
@@ -6944,23 +6944,23 @@ impl Document {
         let offsets = !sk.offsets.is_empty() || !sk.freeform_offsets.is_empty() || !sk.freeform_chain_offsets.is_empty();
         // Offsets always require another solve after refresh. Only that last report is
         // published; the first report only decides which state the second solve starts from.
-        let first_analysis = if offsets { solidcraft_sketch::Analysis::StatusOnly } else { analysis };
+        let first_analysis = if offsets { orbe_sketch::Analysis::StatusOnly } else { analysis };
         // A linked or fixed point is not where the stored sketch has it.
         let given_moved = moved_from
             .is_some_and(|from| sk.points.iter().zip(&from.points).any(|(p, q)| (p.fixed || p.link.is_some()) && p.id == q.id && p.pos != q.pos));
-        let mut report = solidcraft_sketch::solve_after_edit_with_analysis(sk, stored, was(sk).as_deref(), first_analysis);
+        let mut report = orbe_sketch::solve_after_edit_with_analysis(sk, stored, was(sk).as_deref(), first_analysis);
         // Links that moved far (a large change of a size upstream): when the jump fails, or
         // lands on the mirror image of a side or turn the stored sketch has, or turns a line
         // parallel or square to another end for end, walked there in steps; a side or turn the
         // walk cannot avoid either is reported as one. A sense is not: the links may run its
         // line through zero length, which turns it end for end as the only solution.
         if let Some(from) = moved_from.filter(|_| given_moved) {
-            let flips = if report.ok() { solidcraft_sketch::flips_from_stored(sk, from) } else { Vec::new() };
+            let flips = if report.ok() { orbe_sketch::flips_from_stored(sk, from) } else { Vec::new() };
             if !report.keeps_orientation() || !flips.is_empty() {
-                match solidcraft_sketch::solve_after_link_move(sk, from, stored, first_analysis) {
+                match orbe_sketch::solve_after_link_move(sk, from, stored, first_analysis) {
                     Some(walked) => report = walked,
                     None => {
-                        let sides = if flips.is_empty() { Vec::new() } else { solidcraft_sketch::side_flips_from_stored(sk, from) };
+                        let sides = if flips.is_empty() { Vec::new() } else { orbe_sketch::side_flips_from_stored(sk, from) };
                         for id in sides {
                             if !report.failing.contains(&id) {
                                 report.failing.push(id.clone());
@@ -6977,9 +6977,9 @@ impl Document {
             // Source dimensions may have moved curves during the solve.
             sk.refresh_offsets()?;
             report = if report.ok() {
-                solidcraft_sketch::solve_with(sk, &solidcraft_sketch::Hold::default(), None, analysis, None)
+                orbe_sketch::solve_with(sk, &orbe_sketch::Hold::default(), None, analysis, None)
             } else {
-                solidcraft_sketch::solve_after_edit_with_analysis(sk, stored, was(sk).as_deref(), analysis)
+                orbe_sketch::solve_after_edit_with_analysis(sk, stored, was(sk).as_deref(), analysis)
             };
             // An attachment to the old offset can prevent the source from moving at all.
             // Retry from a source-only seed, adopting it only if every constraint still holds.
@@ -6993,7 +6993,7 @@ impl Document {
         // The 3D constraints (#10608), reported apart: the planar report is the planar sketch's,
         // which planar edits compare their freedoms and conflicts with.
         if sk.wires.iter().any(|w| w.link.is_none() && !w.fit.is_empty()) {
-            report.wires = Some(sk.solve_wires_with(None, analysis != solidcraft_sketch::Analysis::StatusOnly));
+            report.wires = Some(sk.solve_wires_with(None, analysis != orbe_sketch::Analysis::StatusOnly));
         }
         Ok(report)
     }

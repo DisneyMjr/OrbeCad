@@ -1,6 +1,6 @@
-//! `cargo xtask app-geometry [--print]`: apps compute no geometry (`solidcore/docs/layers.md` §4,
+//! `cargo xtask app-geometry [--print]`: apps compute no geometry (`orbecore/docs/layers.md` §4,
 //! RFC 0003 row 0.1). Vector maths on coordinates, solves and mesh queries belong in the kernel
-//! (solidcore); the crates here hold state and call it. The check keeps a ledger of the functions
+//! (orbecore); the crates here hold state and call it. The check keeps a ledger of the functions
 //! that still compute geometry, [`LIST`], and the ledger only shrinks: a refactor PR deletes its
 //! lines and no PR adds one.
 //!
@@ -51,8 +51,8 @@ use crate::mesh_decisions::{module_files, relative, test_only, type_name};
 pub const LIST: &str = "xtask/app-geometry.txt";
 
 /// The crates that are apps or sit between an app and the kernel: the document, the engine, the
-/// UI, file formats, and SolidCraft's own kernel and geometry layers, whose geometry moves into
-/// solidcore.
+/// UI, file formats, and OrbeCad's own kernel and geometry layers, whose geometry moves into
+/// orbecore.
 pub const CRATES: &[&str] = &["crates/doc", "crates/engine", "crates/ui-egui", "crates/io", "crates/kernel", "crates/geom"];
 
 /// The geometry operation `call` is, if it is one.
@@ -359,7 +359,7 @@ fn grade(list: &str, found: &BTreeMap<String, Vec<&'static str>>, base: Option<&
             ));
         } else {
             new.push(format!(
-                "NEW: {site} computes geometry ({}): call the kernel (solidcore ops) for it instead; apps hold state and compute no geometry",
+                "NEW: {site} computes geometry ({}): call the kernel (orbecore ops) for it instead; apps hold state and compute no geometry",
                 uses.join(", ")
             ));
         }

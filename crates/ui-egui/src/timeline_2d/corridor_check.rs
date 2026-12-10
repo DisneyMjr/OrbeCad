@@ -95,7 +95,7 @@ pub(crate) struct Checks {
 
 impl Checks {
     /// The checks of the design open in `session`, kept in the window's memory.
-    pub(crate) fn of(ctx: &egui::Context, session: &solidcraft_engine::Session) -> Arc<std::sync::Mutex<Checks>> {
+    pub(crate) fn of(ctx: &egui::Context, session: &orbe_engine::Session) -> Arc<std::sync::Mutex<Checks>> {
         let id = egui::Id::unique("timeline_2d_corridor_checks").with(session.uid);
         ctx.data_mut(|d| d.get_temp_mut_or_insert_with(id, || Arc::new(std::sync::Mutex::new(Checks::default()))).clone())
     }
@@ -105,7 +105,7 @@ impl Checks {
     /// else. Takes in what the checks found.
     pub(crate) fn follow(
         &mut self,
-        session: &solidcraft_engine::Session,
+        session: &orbe_engine::Session,
         feature: Option<(u64, (usize, usize), usize)>,
         now: f64,
         wake: &egui::Context,
@@ -139,7 +139,7 @@ impl Checks {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn start(&mut self, session: &solidcraft_engine::Session, id: u64, known: (usize, usize), current: usize, now: f64, wake: &egui::Context) {
+    fn start(&mut self, session: &orbe_engine::Session, id: u64, known: (usize, usize), current: usize, now: f64, wake: &egui::Context) {
         let cancel = Arc::new(AtomicBool::new(false));
         let (send, found) = mpsc::channel();
         for side in [Side::Low, Side::High] {
@@ -154,7 +154,7 @@ impl Checks {
                     match copy.execute("timeline.reorder", &serde_json::json!({"feature": id, "position": step})) {
                         Ok(_) => Some(true),
                         // The design is going away: no answer, rather than a wrong one.
-                        Err(solidcraft_engine::EngineError::Cancelled(_)) => None,
+                        Err(orbe_engine::EngineError::Cancelled(_)) => None,
                         Err(_) => Some(false),
                     }
                 };
@@ -177,7 +177,7 @@ impl Checks {
     /// In the browser there is no thread to check on: the graph's corridor stands, and the engine
     /// still checks the drop.
     #[cfg(target_arch = "wasm32")]
-    fn start(&mut self, _: &solidcraft_engine::Session, _: u64, _: (usize, usize), _: usize, _: f64, _: &egui::Context) {}
+    fn start(&mut self, _: &orbe_engine::Session, _: u64, _: (usize, usize), _: usize, _: f64, _: &egui::Context) {}
 
     fn stop(&mut self) {
         if let Some(r) = self.running.take() {
@@ -235,7 +235,7 @@ impl Checks {
 }
 
 /// A hash of what a move's outcome depends on: every feature and the history marker.
-fn design_key(doc: &solidcraft_engine::doc::Document) -> u64 {
+fn design_key(doc: &orbe_engine::doc::Document) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     serde_json::to_vec(&(&doc.features, doc.marker)).unwrap_or_default().hash(&mut h);

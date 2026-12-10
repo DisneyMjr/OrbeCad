@@ -7,9 +7,9 @@
 use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_doc::{FeatureKind, Mat, ModelState};
-use solidcraft_geom::Aabb3;
+use orbecore_record::Vec3;
+use orbe_doc::{FeatureKind, Mat, ModelState};
+use orbe_geom::Aabb3;
 
 use crate::params::bad;
 use crate::{Result, Session};
@@ -42,7 +42,7 @@ impl Envelopes {
             .iter()
             .filter_map(|(name, source, _, _, m)| {
                 let b = model.body(source).filter(|b| made.contains(&b.feature))?;
-                Some((name.as_str(), (b.body.exact_bounds().ok()?, solidcraft_doc::mat_inverse(m)?)))
+                Some((name.as_str(), (b.body.exact_bounds().ok()?, orbe_doc::mat_inverse(m)?)))
             })
             .collect();
         let mut envelopes: Vec<(String, Vec<u64>)> = world
@@ -109,7 +109,7 @@ fn inside(bb: Aabb3, env: &Aabb3, into: &Mat, tol: f64) -> bool {
             if k & 2 == 0 { bb.min.y } else { bb.max.y },
             if k & 4 == 0 { bb.min.z } else { bb.max.z },
         );
-        env.contains(solidcraft_doc::apply_point(into, corner))
+        env.contains(orbe_doc::apply_point(into, corner))
     })
 }
 

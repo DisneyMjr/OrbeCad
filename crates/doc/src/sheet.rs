@@ -11,9 +11,9 @@
 //! keep ([`sheet_face_name`]) are read here too; no sheet names a face so now.
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Loop2, Region2, Seg2, Vec2, Vec3};
+use orbe_geom::Aabb2;
+use orbe_geom::prelude::*;
 
 use crate::expr::{self, Kind, Value};
 use crate::{DocError, Document, Result};

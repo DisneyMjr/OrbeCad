@@ -1,6 +1,6 @@
 //! Validated runtime view identities supplied by a host. No UI or window toolkit state.
 
-use solidcraft_views::{MAX_POPOUTS, MAX_VIEWS, ViewKind};
+use orbe_views::{MAX_POPOUTS, MAX_VIEWS, ViewKind};
 
 const MAX_ID: u64 = 1 << 53;
 const MAX_SUBJECT: usize = 256;
@@ -24,9 +24,9 @@ impl crate::Session {
         self.active_sketch.and(self.sketching_view).or_else(|| self.active_sheet_sketch.as_ref().and_then(|entry| entry.view))
     }
 
-    pub(crate) fn sheet_view_matches(context: &ViewContext, document: &solidcraft_doc::Document, view: u64, drawing: u64, sheet: u64) -> bool {
-        let drawing_id = solidcraft_doc::ids::encode(drawing);
-        let sheet_id = solidcraft_doc::ids::encode(sheet);
+    pub(crate) fn sheet_view_matches(context: &ViewContext, document: &orbe_doc::Document, view: u64, drawing: u64, sheet: u64) -> bool {
+        let drawing_id = orbe_doc::ids::encode(drawing);
+        let sheet_id = orbe_doc::ids::encode(sheet);
         let canonical = format!("{drawing_id}/{sheet_id}");
         context.descriptors().iter().any(|descriptor| {
             descriptor.id == view
@@ -64,7 +64,7 @@ impl crate::Session {
         &self,
         context: &ViewContext,
         entry: Option<&crate::SheetSketchEdit>,
-        document: &solidcraft_doc::Document,
+        document: &orbe_doc::Document,
     ) -> crate::Result<()> {
         let Some(entry) = entry else { return Ok(()) };
         let valid_record = document.drawing(entry.drawing).is_some_and(|drawing| {

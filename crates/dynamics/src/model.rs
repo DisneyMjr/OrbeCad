@@ -2,8 +2,8 @@
 //! and the solver's settings. Everything is checked by [`Model::validate`] before a run.
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use orbecore_record::Vec3;
+use orbe_geom::prelude::*;
 
 use crate::math::{Mat3, Quat};
 use crate::{DynamicsError, Result};

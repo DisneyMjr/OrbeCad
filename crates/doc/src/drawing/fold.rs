@@ -3,8 +3,8 @@
 //! toward any side, square to an edge or a face it shows as a line ([`auxiliary_side`],
 //! [`auxiliary_basis`]).
 //!
-//! This is drawing-only maths, so it lives in the drawing code and not in solidcore or geom (the
-//! maintainers' ruling on #16038 and #14114: "solidcore holds what more than one client app needs").
+//! This is drawing-only maths, so it lives in the drawing code and not in orbecore or geom (the
+//! maintainers' ruling on #16038 and #14114: "orbecore holds what more than one client app needs").
 //!
 //! Sources: ISO 5456-3:1996, *Technical drawings, projection methods, part 3: axonometric
 //! representations* (the isometric view's plane equally inclined to the three axes, the dimetric's
@@ -13,10 +13,10 @@
 //! (2nd ed.), §27.8 (a length scaled by its largest component before squaring, so that it can't
 //! overflow).
 
-use solidcore_record::{Plane, Vec2, Vec3};
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::section::validate_plane;
+use orbecore_record::{Plane, Vec2, Vec3};
+use orbe_geom::cell::Projection;
+use orbe_geom::prelude::*;
+use orbe_geom::section::validate_plane;
 
 use crate::{DocError, Result};
 
@@ -53,7 +53,7 @@ pub fn axonometric(frame: &Plane, corner: [f64; 3]) -> Result<Plane> {
 /// The basis of the pictorial view on `parent`'s diagonal `(right, up)` (each ±1: which way along
 /// the parent's paper x and y it sits), in `projection`: an isometric view through the parent's
 /// origin, its paper x horizontal in the parent. As a projected view does
-/// (`solidcraft_geom::drawing_view::projected_basis`), it looks from the corner it sits by in third
+/// (`orbe_geom::drawing_view::projected_basis`), it looks from the corner it sits by in third
 /// angle and from the opposite one in first: the corner `(right, up, 1)` along the parent's paper
 /// x, paper y and normal, each paper sign times 1 in third angle and -1 in first.
 ///
@@ -191,7 +191,7 @@ pub fn auxiliary_side(parent: &Plane, what: FoldFor, side: FoldSide) -> std::res
 
 /// 1 when a view made from its parent in `projection` looks from the side it sits on (third angle),
 /// -1 when from the side away from it (first angle), as
-/// `solidcraft_geom::drawing_view::projected_basis` turns a side view.
+/// `orbe_geom::drawing_view::projected_basis` turns a side view.
 fn facing(projection: Projection) -> f64 {
     match projection {
         Projection::Third => 1.0,

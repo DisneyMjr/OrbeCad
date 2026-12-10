@@ -9,8 +9,8 @@ view generation, annotations, tables, reference updates or paper exports.
 
 The implementation branch `codex/drawing-workspace-ui` starts at the freshly fetched
 `drawings` commit `3b982ca371ceded6a8f4695bc46e4b3618de0ac9`. The Drawing workspace
-claim remains [PR #4895](https://github.com/tangency-labs/solidcraft/pull/4895), based
-on [#4894](https://github.com/tangency-labs/solidcraft/issues/4894). This UI-only slice
+claim remains [PR #4895](https://github.com/tangency-labs/orbe/pull/4895), based
+on [#4894](https://github.com/tangency-labs/orbe/issues/4894). This UI-only slice
 does not replace its end-to-end drawing acceptance milestone or create another claim.
 
 The baseline has no Drawing file/session or paper renderer. The storage, paper,

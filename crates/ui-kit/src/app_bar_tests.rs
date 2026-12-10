@@ -9,7 +9,7 @@ fn app_bar_cursor_policy_and_done_use_the_shared_native_controls() {
     // Exercise the active primary-label palette and its shared contrast correction,
     // rather than the formerly forced dark-theme ink.
     let t = Tokens { on_accent: Tokens::light().form_ink, ..Tokens::dark() };
-    let _theme = solidcraft_theme::scoped_panel_tokens(t);
+    let _theme = orbe_theme::scoped_panel_tokens(t);
     let rect = Rect::from_min_size(pos2(20.0, 20.0), vec2(90.0, 32.0));
     let render = || {
         crate::test_support::raw_frame(&ctx, egui::RawInput::default(), |ui| {
@@ -201,7 +201,7 @@ fn app_bar_old_canonical_quick_layout_loses_only_its_automatic_third_divider() {
 /// (`app_bar_edit_palette_reads_on_onyx`), since the theme files are the look's.
 #[test]
 fn app_bar_edit_palette_has_three_distinct_levels_and_readable_foreground() {
-    use solidcraft_theme::contrast_ratio;
+    use orbe_theme::contrast_ratio;
     for (name, t) in [("dark", Tokens::dark()), ("light", Tokens::light())] {
         let p = edit_palette(t);
         let a = contrast_ratio(p.card, p.item);
@@ -832,7 +832,7 @@ impl BarRig {
 
     /// A frame: what was chosen, and what was drawn.
     fn frame_output(&self, events: Vec<egui::Event>) -> (Vec<BarAction>, egui::FullOutput) {
-        solidcraft_ui_registry::clear_handles();
+        orbe_ui_registry::clear_handles();
         self.time.set(self.time.get() + 1.0 / 60.0);
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(self.width, 400.0))),
@@ -874,7 +874,7 @@ impl BarRig {
     }
 
     fn click(&self, name: &str) -> Vec<BarAction> {
-        let at = solidcraft_ui_registry::handle_at(name).or_else(|| solidcraft_ui_registry::rect_of(name).map(|r| r.center()));
+        let at = orbe_ui_registry::handle_at(name).or_else(|| orbe_ui_registry::rect_of(name).map(|r| r.center()));
         let at = at.unwrap_or_else(|| panic!("{name} is drawn"));
         self.time.set(self.time.get() + 1.0);
         let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
@@ -891,7 +891,7 @@ impl BarRig {
 fn the_bar_returns_what_was_clicked() {
     let rig = BarRig::new(1200.0);
     assert_eq!(rig.click("t:home"), vec![BarAction::Home]);
-    let file = solidcraft_ui_registry::rect_of("t:file").expect("File is drawn");
+    let file = orbe_ui_registry::rect_of("t:file").expect("File is drawn");
     assert_eq!(rig.click("t:file"), vec![BarAction::File { rect: file }]);
     assert_eq!(rig.click("t:save"), vec![BarAction::Button { id: "save".into() }]);
     assert_eq!(rig.click("t:undo"), Vec::new(), "a disabled button runs nothing");
@@ -911,12 +911,12 @@ fn the_bar_returns_what_was_clicked() {
 #[test]
 fn a_compact_bar_keeps_only_what_fits() {
     let rig = BarRig::new(480.0);
-    assert!(solidcraft_ui_registry::rect_of("t:save").is_some());
-    assert!(solidcraft_ui_registry::rect_of("t:undo").is_some(), "Undo fits after lower priorities give way");
+    assert!(orbe_ui_registry::rect_of("t:save").is_some());
+    assert!(orbe_ui_registry::rect_of("t:undo").is_some(), "Undo fits after lower priorities give way");
     assert!(rig.out.borrow().as_ref().is_some_and(|out| out.quick.is_some() && out.quick_count == 2));
     assert!(rig.out.borrow().as_ref().is_some_and(|out| out.overflow.contains(&"version".to_string())));
-    assert!(solidcraft_ui_registry::rect_of("appbar:overflow").is_some());
-    assert!(solidcraft_ui_registry::handle_at("t:version").is_none(), "no version on a narrow bar");
+    assert!(orbe_ui_registry::rect_of("appbar:overflow").is_some());
+    assert!(orbe_ui_registry::handle_at("t:version").is_none(), "no version on a narrow bar");
 }
 
 /// A long app name ends before Home: Home follows the name as drawn, not a place sized for one
@@ -930,7 +930,7 @@ fn home_follows_a_long_app_name() {
         .find(|shape| shape.galley.text() == name)
         .map(|shape| shape.visual_bounding_rect())
         .expect("the name is drawn");
-    let home = solidcraft_ui_registry::rect_of("t:home").expect("Home is drawn");
+    let home = orbe_ui_registry::rect_of("t:home").expect("Home is drawn");
     assert!(text.right() < home.left(), "the name ends at {}, Home starts at {}", text.right(), home.left());
 }
 
@@ -942,7 +942,7 @@ fn home_follows_a_long_app_name() {
 /// quick/captions and long-name/quick; crowded mixes (188, 254, 255) cover space pressure.
 #[test]
 fn app_bar_old_show_golden() {
-    let recapture = std::env::var_os("SOLIDCRAFT_RECAPTURE_APP_BAR").as_deref() == Some(std::ffi::OsStr::new("1"));
+    let recapture = std::env::var_os("ORBE_RECAPTURE_APP_BAR").as_deref() == Some(std::ffi::OsStr::new("1"));
     let mut rows = Vec::new();
     let mut case = 0;
 
@@ -989,7 +989,7 @@ fn app_bar_old_show_golden() {
                 version: has(2).then_some(Version { text: "v1.0", url: "https://example.invalid/notes" }),
                 handles: HANDLES,
             };
-            solidcraft_ui_registry::clear_handles();
+            orbe_ui_registry::clear_handles();
             let mut snapshot = Vec::new();
             let number = |v: f32| (v * 1000.0).round() as i32;
             let rect = |r: Option<Rect>| r.map_or_else(Vec::new, |r| vec![number(r.min.x), number(r.min.y), number(r.max.x), number(r.max.y)]);
@@ -1018,8 +1018,8 @@ fn app_bar_old_show_golden() {
                     "version",
                 ] {
                     let name = format!("t:{name}");
-                    snapshot.push(rect(solidcraft_ui_registry::rect_of(&name)));
-                    snapshot.push(solidcraft_ui_registry::handle_at(&name).map_or_else(Vec::new, |p| vec![number(p.x), number(p.y)]));
+                    snapshot.push(rect(orbe_ui_registry::rect_of(&name)));
+                    snapshot.push(orbe_ui_registry::handle_at(&name).map_or_else(Vec::new, |p| vec![number(p.x), number(p.y)]));
                 }
                 snapshot.push(out.quick.map_or_else(Vec::new, |(x, step)| vec![number(x), number(step)]));
                 snapshot.push(rect(Some(out.offer)));
@@ -1220,7 +1220,7 @@ impl TabsRig {
     }
 
     fn frame_output(&self, events: Vec<egui::Event>) -> (Vec<TabAction>, egui::FullOutput) {
-        solidcraft_ui_registry::clear_handles();
+        orbe_ui_registry::clear_handles();
         self.time.set(self.time.get() + 1.0 / 60.0);
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, self.screen_height))),
@@ -1309,9 +1309,9 @@ impl TabsRig {
     }
 
     fn at(&self, name: &str) -> Pos2 {
-        solidcraft_ui_registry::rect_of(name)
+        orbe_ui_registry::rect_of(name)
             .map(|r| r.center())
-            .or_else(|| solidcraft_ui_registry::handle_at(name))
+            .or_else(|| orbe_ui_registry::handle_at(name))
             .unwrap_or_else(|| panic!("{name} is drawn"))
     }
 }
@@ -1361,7 +1361,7 @@ fn the_tab_strip_returns_what_was_clicked_and_dragged() {
     assert_eq!(rig.press(rig.at("t:menu:others"), egui::PointerButton::Primary), vec![TabAction::Menu { tab: 2, id: "others".into() }]);
     // Drag the first tab past the last.
     let from = rig.at("t:tab:0");
-    let to = solidcraft_ui_registry::rect_of("t:tab:2").map(|r| r.right_center() - vec2(4.0, 0.0)).expect("tab 2 is drawn");
+    let to = orbe_ui_registry::rect_of("t:tab:2").map(|r| r.right_center() - vec2(4.0, 0.0)).expect("tab 2 is drawn");
     let button = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
     let mut actions = rig.frame(vec![egui::Event::PointerMoved(from)]);
     actions.extend(rig.frame(vec![button(from, true)]));
@@ -1481,7 +1481,7 @@ fn the_workspace_switcher_returns_its_click() {
         crate::test_support::raw_frame(&ctx, input, |ui| clicked.push(switcher(ui, &data, ws)));
     }
     assert_eq!(clicked, [false, false, true]);
-    assert_eq!(solidcraft_ui_registry::rect_of("t:ws"), Some(ws));
+    assert_eq!(orbe_ui_registry::rect_of("t:ws"), Some(ws));
 }
 
 fn press(pos: Pos2, pressed: bool) -> egui::Event {
@@ -1562,9 +1562,9 @@ fn the_sub_tabs_return_what_was_clicked_and_dragged() {
     rig.frame(Vec::new());
     assert_eq!(rig.press(rig.at("t:menu:vclose"), egui::PointerButton::Primary), vec![TabAction::ViewMenu { view: 2, id: "vclose".into() }]);
     // Drag the first sub-tab past the last.
-    let origin = solidcraft_ui_registry::rect_of("t:view:0").expect("view 0 is drawn");
+    let origin = orbe_ui_registry::rect_of("t:view:0").expect("view 0 is drawn");
     let from = origin.center();
-    let to = solidcraft_ui_registry::rect_of("t:view:2").map(|r| r.right_center() - vec2(4.0, 0.0)).expect("view 2 is drawn");
+    let to = orbe_ui_registry::rect_of("t:view:2").map(|r| r.right_center() - vec2(4.0, 0.0)).expect("view 2 is drawn");
     let mut actions = rig.frame(vec![egui::Event::PointerMoved(from)]);
     actions.extend(rig.frame(vec![press(from, true)]));
     actions.extend(rig.frame(vec![egui::Event::PointerMoved(from + vec2(3.0, 0.0))]));
@@ -1581,7 +1581,7 @@ fn the_sub_tabs_return_what_was_clicked_and_dragged() {
 #[test]
 fn a_view_drag_reports_release_outside_the_client_and_escape_cancels_it() {
     let rig = TabsRig::with(Some(true));
-    let origin = solidcraft_ui_registry::rect_of("t:view:0").expect("view 0 is drawn");
+    let origin = orbe_ui_registry::rect_of("t:view:0").expect("view 0 is drawn");
     let from = origin.center();
     let outside = pos2(850.0, from.y);
     let escape = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
@@ -1607,7 +1607,7 @@ fn a_view_drag_reports_release_outside_the_client_and_escape_cancels_it() {
 #[test]
 fn touch_lifts_a_view_tab_only_after_the_hold_threshold() {
     let rig = TabsRig::with(Some(true));
-    let origin = solidcraft_ui_registry::rect_of("t:view:0").expect("view 0 is drawn");
+    let origin = orbe_ui_registry::rect_of("t:view:0").expect("view 0 is drawn");
     let pointer = origin.center();
     let touch = |phase| egui::Event::Touch { device_id: egui::TouchDeviceId(1), id: egui::TouchId(1), phase, pos: pointer, force: None };
     rig.frame(vec![egui::Event::PointerMoved(pointer)]);
@@ -1625,7 +1625,7 @@ fn touch_lifts_a_view_tab_only_after_the_hold_threshold() {
 #[test]
 fn space_lifts_a_focused_local_view_tab_without_selecting_it() {
     let rig = TabsRig::with(Some(true));
-    let origin = solidcraft_ui_registry::rect_of("t:view:1").expect("view 1 is drawn");
+    let origin = orbe_ui_registry::rect_of("t:view:1").expect("view 1 is drawn");
     assert_eq!(rig.press(origin.center(), egui::PointerButton::Primary), vec![TabAction::SelectView(1)]);
     let space = egui::Event::Key { key: egui::Key::Space, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
     assert_eq!(rig.frame(vec![space]), vec![TabAction::LiftView { view: 1, origin }]);
@@ -1638,7 +1638,7 @@ fn a_view_drop_slot_shifts_only_neighbours_at_or_after_the_local_index() {
     let strip = egui::Id::unique("test_tabs");
     let first = rig.at("t:view:0");
     let second = rig.at("t:view:1");
-    let second_rect = solidcraft_ui_registry::rect_of("t:view:1").unwrap();
+    let second_rect = orbe_ui_registry::rect_of("t:view:1").unwrap();
     let plus = rig.at("t:vnew");
     set_view_drag_slot(&rig.ctx, strip, Some(1), 38.0);
     rig.frame(Vec::new());
@@ -1664,17 +1664,17 @@ fn the_chevron_folds_a_designs_sub_tabs_into_its_tab() {
         let mut rig = TabsRig::with(Some(true));
         rig.clear = clear;
         rig.frame(Vec::new());
-        let plus = solidcraft_ui_registry::rect_of("t:vnew").expect("the + is drawn");
-        let chevron = solidcraft_ui_registry::rect_of("t:vcollapse").expect("clear={clear}: the chevron is drawn");
+        let plus = orbe_ui_registry::rect_of("t:vnew").expect("the + is drawn");
+        let chevron = orbe_ui_registry::rect_of("t:vcollapse").expect("clear={clear}: the chevron is drawn");
         assert!(chevron.left() >= plus.right() - 0.5, "clear={clear}: the chevron is right after the +");
         assert_eq!(rig.press(chevron.center(), egui::PointerButton::Primary), vec![TabAction::CollapseViews(true)]);
         rig.collapsed.set(true);
         rig.frame(Vec::new());
-        assert!(solidcraft_ui_registry::rect_of("t:view:0").is_none(), "clear={clear}: folded, no sub-tabs");
-        let tab = solidcraft_ui_registry::rect_of("t:tab:0").expect("the design's tab");
-        let chevron = solidcraft_ui_registry::rect_of("t:vcollapse").expect("folded, the chevron stays to show them again");
-        let plus = solidcraft_ui_registry::rect_of("t:vnew").expect("and its +");
-        let close = solidcraft_ui_registry::rect_of("t:close:0").expect("and its ×");
+        assert!(orbe_ui_registry::rect_of("t:view:0").is_none(), "clear={clear}: folded, no sub-tabs");
+        let tab = orbe_ui_registry::rect_of("t:tab:0").expect("the design's tab");
+        let chevron = orbe_ui_registry::rect_of("t:vcollapse").expect("folded, the chevron stays to show them again");
+        let plus = orbe_ui_registry::rect_of("t:vnew").expect("and its +");
+        let close = orbe_ui_registry::rect_of("t:close:0").expect("and its ×");
         assert!(tab.contains_rect(chevron) && plus.right() <= chevron.left() + 0.5 && chevron.right() <= close.left() + 0.5, "between the + and ×");
         assert_eq!(rig.press(chevron.center(), egui::PointerButton::Primary), vec![TabAction::CollapseViews(false)]);
     }
@@ -1683,22 +1683,22 @@ fn the_chevron_folds_a_designs_sub_tabs_into_its_tab() {
     rig.room = Some(260.0);
     rig.collapsed.set(true);
     rig.frame(Vec::new());
-    let tab = solidcraft_ui_registry::rect_of("t:tab:0").expect("the design's tab");
+    let tab = orbe_ui_registry::rect_of("t:tab:0").expect("the design's tab");
     for handle in ["t:vnew", "t:vcollapse", "t:close:0"] {
-        let rect = solidcraft_ui_registry::rect_of(handle).unwrap_or_else(|| panic!("{handle} is drawn"));
+        let rect = orbe_ui_registry::rect_of(handle).unwrap_or_else(|| panic!("{handle} is drawn"));
         assert!(tab.contains_rect(rect), "{handle} fits in the folded tab {tab:?}: {rect:?}");
     }
     let mut rig = TabsRig::with(Some(true));
     rig.pop_out = true;
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::rect_of("t:vcollapse").is_none(), "a pop-out's strip has no chevron");
+    assert!(orbe_ui_registry::rect_of("t:vcollapse").is_none(), "a pop-out's strip has no chevron");
 }
 
 /// With a view switcher the views list in a menu: a row picks a view, the footer's rows are the app's.
 #[test]
 fn the_view_switcher_lists_every_view() {
     let rig = TabsRig::with(Some(false));
-    assert!(solidcraft_ui_registry::rect_of("t:view:0").is_none(), "no sub-tabs behind a switcher");
+    assert!(orbe_ui_registry::rect_of("t:view:0").is_none(), "no sub-tabs behind a switcher");
     rig.press(rig.at("t:switcher"), egui::PointerButton::Primary);
     rig.frame(Vec::new());
     rig.frame(Vec::new());
@@ -1718,9 +1718,9 @@ fn a_single_view_tab_opens_the_add_view_menu_with_either_tab_preference() {
             rig.single_view = true;
             rig.clear = clear;
             rig.frame(Vec::new());
-            let plus = solidcraft_ui_registry::rect_of("t:vnew").expect("a single-view design has an add-view button");
+            let plus = orbe_ui_registry::rect_of("t:vnew").expect("a single-view design has an add-view button");
             if !as_tabs || !clear {
-                let close = solidcraft_ui_registry::rect_of("t:close:0").expect("the plain tab retains its close button");
+                let close = orbe_ui_registry::rect_of("t:close:0").expect("the plain tab retains its close button");
                 assert!(!plus.intersects(close), "add-view and close keep separate hit targets");
             }
             assert!(rig.press(plus.center(), egui::PointerButton::Primary).is_empty());
@@ -1737,11 +1737,11 @@ fn a_single_view_tab_opens_the_add_view_menu_with_either_tab_preference() {
 #[test]
 fn the_plus_menu_stays_open_after_its_click() {
     let rig = TabsRig::build(Some(true), true, None);
-    let plus = solidcraft_ui_registry::rect_of("t:vnew").expect("the + is drawn");
+    let plus = orbe_ui_registry::rect_of("t:vnew").expect("the + is drawn");
     rig.press(rig.at("t:vnew"), egui::PointerButton::Primary);
     rig.frame(Vec::new());
     rig.frame(Vec::new());
-    let row = solidcraft_ui_registry::handle_at("t:menu:plus_render").expect("the menu's row is drawn");
+    let row = orbe_ui_registry::handle_at("t:menu:plus_render").expect("the menu's row is drawn");
     assert!(row.y > HEIGHT && row.x >= plus.left(), "the menu opens under the + at {row:?}");
     assert_eq!(rig.press(row, egui::PointerButton::Primary), vec![TabAction::PlusMenu { id: "plus_render".into() }]);
     // A press and release in one frame (a click driven by a script) leaves the menu open too.
@@ -1749,7 +1749,7 @@ fn the_plus_menu_stays_open_after_its_click() {
     let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
     rig.frame(vec![button(true), button(false)]);
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::handle_at("t:menu:plus_render").is_some());
+    assert!(orbe_ui_registry::handle_at("t:menu:plus_render").is_some());
 }
 
 /// The + menu's header is drawn but never chosen, every row (with a glyph or without) returns its
@@ -1760,7 +1760,7 @@ fn the_plus_menu_has_a_header_icon_rows_and_a_separator() {
     rig.press(rig.at("t:vnew"), egui::PointerButton::Primary);
     rig.frame(Vec::new());
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::handle_at("t:menu:Open as a view").is_none(), "the header is not a row");
+    assert!(orbe_ui_registry::handle_at("t:menu:Open as a view").is_none(), "the header is not a row");
     let (render, dup) = (rig.at("t:menu:plus_render"), rig.at("t:menu:plus_dup"));
     assert!(dup.y - render.y > 32.0, "a separator sits above Duplicate: {render:?} {dup:?}");
     assert_eq!(rig.press(dup, egui::PointerButton::Primary), vec![TabAction::PlusMenu { id: "plus_dup".into() }]);
@@ -1784,8 +1784,8 @@ fn plus_sheet_submenu_hover_survives_the_gap_and_returns_the_child_action() {
     assert!(rig.frame(vec![egui::Event::PointerMoved(parent)]).is_empty(), "hovering Sheet opens its children without choosing the parent");
     rig.frame(Vec::new());
     rig.frame(Vec::new());
-    let parent_rect = solidcraft_ui_registry::rect_of("t:menu:sheet").expect("Sheet parent stays drawn");
-    let child_rect = solidcraft_ui_registry::rect_of("t:menu:sheet.open:drawing/sheet").expect("the existing Sheet child is drawn");
+    let parent_rect = orbe_ui_registry::rect_of("t:menu:sheet").expect("Sheet parent stays drawn");
+    let child_rect = orbe_ui_registry::rect_of("t:menu:sheet.open:drawing/sheet").expect("the existing Sheet child is drawn");
     let gap_x = if child_rect.left() > parent_rect.right() {
         (parent_rect.right() + child_rect.left()) * 0.5
     } else {
@@ -1794,11 +1794,11 @@ fn plus_sheet_submenu_hover_survives_the_gap_and_returns_the_child_action() {
     };
     let gap = pos2(gap_x, parent_rect.center().y);
     assert!(rig.frame(vec![egui::Event::PointerMoved(gap)]).is_empty());
-    assert!(solidcraft_ui_registry::rect_of("t:menu:sheet.open:drawing/sheet").is_some(), "crossing the gap keeps the same flyout open");
+    assert!(orbe_ui_registry::rect_of("t:menu:sheet.open:drawing/sheet").is_some(), "crossing the gap keeps the same flyout open");
     let child = rig.at("t:menu:sheet.open:drawing/sheet");
     assert_eq!(rig.press(child, egui::PointerButton::Primary), vec![TabAction::PlusMenu { id: "sheet.open:drawing/sheet".into() }]);
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::rect_of("t:menu:sheet.open:drawing/sheet").is_none(), "choosing a child closes the menu");
+    assert!(orbe_ui_registry::rect_of("t:menu:sheet.open:drawing/sheet").is_none(), "choosing a child closes the menu");
 }
 
 #[test]
@@ -1810,7 +1810,7 @@ fn plus_sheet_submenu_arrow_right_and_enter_choose_the_child_action() {
     rig.frame(Vec::new());
     rig.frame(vec![egui::Event::PointerGone]);
     let key = |key, pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE };
-    let parent_rect = solidcraft_ui_registry::rect_of("t:menu:sheet").expect("Sheet parent is drawn");
+    let parent_rect = orbe_ui_registry::rect_of("t:menu:sheet").expect("Sheet parent is drawn");
     let focused_rect = || rig.ctx.memory(|m| m.focused()).and_then(|id| rig.ctx.read_response(id)).map(|response| response.rect);
     for _ in 0..32 {
         if focused_rect() == Some(parent_rect) {
@@ -1825,7 +1825,7 @@ fn plus_sheet_submenu_arrow_right_and_enter_choose_the_child_action() {
     // read_response reports the previous paint; let the flyout's invisible sizing pass
     // settle before comparing its focused response with the published visible row.
     rig.frame(Vec::new());
-    let child_rect = solidcraft_ui_registry::rect_of("t:menu:sheet.new").expect("the first Sheet child is drawn");
+    let child_rect = orbe_ui_registry::rect_of("t:menu:sheet.new").expect("the first Sheet child is drawn");
     assert_eq!(focused_rect(), Some(child_rect), "ArrowRight transfers keyboard focus to the first child");
     assert_eq!(rig.frame(vec![key(egui::Key::Enter, true)]), vec![TabAction::PlusMenu { id: "sheet.new".into() }]);
 }
@@ -1849,11 +1849,11 @@ fn menu_row_builders_and_glyphs() {
 #[test]
 fn a_view_menu_opens_under_its_view_and_turns_off_rows_that_do_not_apply() {
     let rig = TabsRig::with(Some(true));
-    let view = solidcraft_ui_registry::rect_of("t:view:1").expect("view 1 is drawn");
+    let view = orbe_ui_registry::rect_of("t:view:1").expect("view 1 is drawn");
     rig.press(rig.at("t:view:1"), egui::PointerButton::Secondary);
     rig.frame(Vec::new());
     rig.frame(Vec::new());
-    let close = solidcraft_ui_registry::handle_at("t:menu:vclose").expect("the menu is drawn");
+    let close = orbe_ui_registry::handle_at("t:menu:vclose").expect("the menu is drawn");
     assert!(close.y > HEIGHT && close.x >= view.left(), "the menu opens under view 1 at {close:?}");
     assert_eq!(rig.press(rig.at("t:menu:vright"), egui::PointerButton::Primary), vec![TabAction::ViewMenu { view: 1, id: "vright".into() }]);
     // The last view has no views to its right: that row does nothing.
@@ -1875,18 +1875,18 @@ fn shift_f10_opens_the_menu_of_the_focused_view_tab() {
     rig.press(rig.at("t:view:0"), egui::PointerButton::Primary);
     rig.frame(vec![egui::Event::Key { key: egui::Key::F10, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::SHIFT }]);
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::rect_of("t:menu:vclose").is_some());
+    assert!(orbe_ui_registry::rect_of("t:menu:vclose").is_some());
 }
 
 #[test]
 fn detached_view_has_a_window_mark_and_retains_its_own_click_targets() {
     let mut rig = TabsRig::with(Some(true));
-    let normal = solidcraft_ui_registry::rect_of("t:view:1").expect("view is drawn");
+    let normal = orbe_ui_registry::rect_of("t:view:1").expect("view is drawn");
     rig.detached = true;
     rig.frame(Vec::new());
-    let detached = solidcraft_ui_registry::rect_of("t:view:1").expect("detached view stays in the strip");
-    let mark = solidcraft_ui_registry::rect_of("t:view:1:window").expect("detached view has a window mark");
-    let close = solidcraft_ui_registry::rect_of("t:vclose:1").expect("detached view can still be closed");
+    let detached = orbe_ui_registry::rect_of("t:view:1").expect("detached view stays in the strip");
+    let mark = orbe_ui_registry::rect_of("t:view:1:window").expect("detached view has a window mark");
+    let close = orbe_ui_registry::rect_of("t:vclose:1").expect("detached view can still be closed");
     assert!(detached.width() > normal.width());
     assert!(detached.contains_rect(mark) && detached.contains_rect(close));
     assert!(mark.right() < close.left(), "the window mark does not cover the close button");
@@ -1895,8 +1895,8 @@ fn detached_view_has_a_window_mark_and_retains_its_own_click_targets() {
     rig.press(mark.center(), egui::PointerButton::Secondary);
     rig.frame(Vec::new());
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::handle_at("t:menu:vclose").is_some());
-    assert!(solidcraft_ui_registry::handle_at("t:menu:move_to_window").is_none());
+    assert!(orbe_ui_registry::handle_at("t:menu:vclose").is_some());
+    assert!(orbe_ui_registry::handle_at("t:menu:move_to_window").is_none());
 }
 
 #[test]
@@ -1904,11 +1904,11 @@ fn pop_out_pill_keeps_one_visible_view_with_no_design_close() {
     let mut rig = TabsRig::with(Some(false));
     rig.pop_out = true;
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::rect_of("t:view:0").is_some());
-    assert!(solidcraft_ui_registry::rect_of("t:vclose:0").is_some());
-    assert!(solidcraft_ui_registry::rect_of("t:vnew").is_some());
-    assert!(solidcraft_ui_registry::rect_of("t:close:0").is_none());
-    assert!(solidcraft_ui_registry::handle_at("t:new").is_none());
+    assert!(orbe_ui_registry::rect_of("t:view:0").is_some());
+    assert!(orbe_ui_registry::rect_of("t:vclose:0").is_some());
+    assert!(orbe_ui_registry::rect_of("t:vnew").is_some());
+    assert!(orbe_ui_registry::rect_of("t:close:0").is_none());
+    assert!(orbe_ui_registry::handle_at("t:new").is_none());
 }
 
 #[test]
@@ -1933,7 +1933,7 @@ fn a_view_is_renamed_in_its_sub_tab() {
     let key = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
     let rig = TabsRig::build(Some(true), false, Some((1, "A much longer name")));
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::rect_of("t:rename").is_some(), "the field is drawn in the sub-tab");
+    assert!(orbe_ui_registry::rect_of("t:rename").is_some(), "the field is drawn in the sub-tab");
     assert_eq!(rig.text.borrow().chars().count(), 8, "the name is cut to the longest taken");
     assert_eq!(rig.frame(vec![key(egui::Key::Enter)]), vec![TabAction::ViewRenameDone { view: 1 }]);
     let rig = TabsRig::build(Some(true), false, Some((2, "Sheet 1")));
@@ -1947,8 +1947,8 @@ fn a_narrow_switcher_keeps_its_targets_inside_the_tab() {
     rig.room = Some(304.0);
     rig.name = "A design name much wider than the space left for its tab";
     rig.frame(Vec::new());
-    let switcher = solidcraft_ui_registry::rect_of("t:switcher").expect("switcher remains available");
-    let close = solidcraft_ui_registry::rect_of("t:close:0").expect("close remains available");
+    let switcher = orbe_ui_registry::rect_of("t:switcher").expect("switcher remains available");
+    let close = orbe_ui_registry::rect_of("t:close:0").expect("close remains available");
     assert!(switcher.is_positive() && switcher.left() >= 20.0 && switcher.right() <= 108.0);
     assert!(close.right() <= 108.0 && !close.intersects(switcher));
     assert!(rig.press(switcher.center(), egui::PointerButton::Primary).is_empty());
@@ -1962,20 +1962,20 @@ fn renaming_a_view_remains_editable_in_the_switcher_fallback() {
     let mut rig = TabsRig::build(Some(true), false, Some((1, "Sketch")));
     rig.room = Some(304.0);
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::rect_of("t:switcher").is_some(), "the narrow strip falls back to its switcher");
-    let field = solidcraft_ui_registry::rect_of("t:rename").expect("the requested editor remains visible");
-    let switcher = solidcraft_ui_registry::rect_of("t:switcher").unwrap();
+    assert!(orbe_ui_registry::rect_of("t:switcher").is_some(), "the narrow strip falls back to its switcher");
+    let field = orbe_ui_registry::rect_of("t:rename").expect("the requested editor remains visible");
+    let switcher = orbe_ui_registry::rect_of("t:switcher").unwrap();
     assert!(switcher.contains_rect(field));
     let key = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
     assert_eq!(rig.frame(vec![key(egui::Key::Enter)]), vec![TabAction::ViewRenameDone { view: 1 }]);
     let mut single = TabsRig::build(Some(false), false, Some((0, "Model")));
     single.single_view = true;
     single.frame(Vec::new());
-    assert!(solidcraft_ui_registry::rect_of("t:rename").is_some(), "the single-view tab exposes its requested rename field");
+    assert!(orbe_ui_registry::rect_of("t:rename").is_some(), "the single-view tab exposes its requested rename field");
     assert_eq!(single.frame(vec![key(egui::Key::Enter)]), vec![TabAction::ViewRenameDone { view: 0 }]);
     let rig = TabsRig::build(Some(false), false, Some((2, "Sheet")));
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::rect_of("t:rename").is_some(), "switcher mode can rename too");
+    assert!(orbe_ui_registry::rect_of("t:rename").is_some(), "switcher mode can rename too");
     assert_eq!(rig.frame(vec![key(egui::Key::Escape)]), vec![TabAction::ViewRenameCancelled]);
 }
 
@@ -1985,10 +1985,10 @@ fn changing_the_design_discards_its_open_view_popup() {
     rig.press(rig.at("t:view:1"), egui::PointerButton::Secondary);
     rig.frame(Vec::new());
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::handle_at("t:menu:vclose").is_some());
+    assert!(orbe_ui_registry::handle_at("t:menu:vclose").is_some());
     clear_view_popup(&rig.ctx, egui::Id::unique("test_tabs"));
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::handle_at("t:menu:vclose").is_none());
+    assert!(orbe_ui_registry::handle_at("t:menu:vclose").is_none());
 }
 
 // The layout engine: pure arithmetic over a spec, no egui.
@@ -2370,7 +2370,7 @@ fn app_bar_projected_pills_return_clicks_and_hide_clicks() {
     };
     let time = std::cell::Cell::new(0.0);
     let frame = |events| {
-        solidcraft_ui_registry::clear_handles();
+        orbe_ui_registry::clear_handles();
         time.set(time.get() + 1.0 / 60.0);
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1920.0, 400.0))),
@@ -2392,7 +2392,7 @@ fn app_bar_projected_pills_return_clicks_and_hide_clicks() {
     for id in ["donate", "discord"] {
         for hide in [false, true] {
             let name = format!("t:{id}{}", if hide { ":hide" } else { "" });
-            let at = solidcraft_ui_registry::handle_at(&name).expect("pill target");
+            let at = orbe_ui_registry::handle_at(&name).expect("pill target");
             frame(vec![egui::Event::PointerMoved(at)]);
             frame(vec![press(at, true)]);
             let actions = frame(vec![press(at, false)]);
@@ -2790,7 +2790,7 @@ fn app_bar_random_sanitized_layouts_never_overlap() {
 }
 
 // Re-captured to give the End stack the same four-point gap before window chrome as
-// between other neighbours. Regenerate with SOLIDCRAFT_RECAPTURE_APP_BAR=1 and the app_bar test
+// between other neighbours. Regenerate with ORBE_RECAPTURE_APP_BAR=1 and the app_bar test
 // filter. Each of the same 120 cases records field lengths and millipoint positions/widths.
 #[rustfmt::skip]
 const APP_BAR_ROWS: &[&[i32]] = &[
@@ -2956,14 +2956,14 @@ fn elsewhere_view_has_only_a_return_button_on_hover() {
     rig.detached = true;
     rig.clear = true;
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::rect_of("t:vclose:0").is_some());
-    assert!(solidcraft_ui_registry::rect_of("t:vclose:1").is_none());
-    assert!(solidcraft_ui_registry::rect_of("t:view:1:return").is_none());
-    assert!(solidcraft_ui_registry::rect_of("t:view:1:window").is_some());
+    assert!(orbe_ui_registry::rect_of("t:vclose:0").is_some());
+    assert!(orbe_ui_registry::rect_of("t:vclose:1").is_none());
+    assert!(orbe_ui_registry::rect_of("t:view:1:return").is_none());
+    assert!(orbe_ui_registry::rect_of("t:view:1:window").is_some());
     let elsewhere = rig.at("t:view:1");
     rig.frame(vec![egui::Event::PointerMoved(elsewhere)]);
-    assert!(solidcraft_ui_registry::rect_of("t:view:1:window").is_none());
-    assert!(solidcraft_ui_registry::rect_of("t:vclose:1").is_none());
+    assert!(orbe_ui_registry::rect_of("t:view:1:window").is_none());
+    assert!(orbe_ui_registry::rect_of("t:vclose:1").is_none());
     assert_eq!(rig.press(rig.at("t:view:1:return"), egui::PointerButton::Primary), vec![TabAction::ReturnView(1)]);
 }
 
@@ -3049,11 +3049,11 @@ fn layout_menu_keeps_glyph_choices_open_and_escape_restores_the_button() {
     assert_eq!(rig.frame(vec![key(egui::Key::Enter)]), vec![TabAction::LayoutMenu { id: "layout.single".into() }]);
     let side_by_side = rig.at("layout.side_by_side");
     assert_eq!(rig.press(side_by_side, egui::PointerButton::Primary), vec![TabAction::LayoutMenu { id: "layout.side_by_side".into() }]);
-    assert!(solidcraft_ui_registry::rect_of("layout.side_by_side").is_some());
+    assert!(orbe_ui_registry::rect_of("layout.side_by_side").is_some());
     rig.frame(vec![key(egui::Key::Escape)]);
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::rect_of("layout.side_by_side").is_none());
+    assert!(orbe_ui_registry::rect_of("layout.side_by_side").is_none());
     assert!(rig.frame(vec![key(egui::Key::Enter)]).is_empty());
     rig.frame(Vec::new());
-    assert!(solidcraft_ui_registry::rect_of("layout.side_by_side").is_some());
+    assert!(orbe_ui_registry::rect_of("layout.side_by_side").is_some());
 }

@@ -1,9 +1,9 @@
 # Experimental command plugin runtime
 
 This is the implemented one-shot native runtime. It does not implement every part of
-[issue #1221](https://github.com/tangency-labs/solidcraft/issues/1221), the broader
-[interface proposal #4980](https://github.com/tangency-labs/solidcraft/pull/4980), or
-[Utilities placement proposal #4933](https://github.com/tangency-labs/solidcraft/pull/4933).
+[issue #1221](https://github.com/tangency-labs/orbe/issues/1221), the broader
+[interface proposal #4980](https://github.com/tangency-labs/orbe/pull/4980), or
+[Utilities placement proposal #4933](https://github.com/tangency-labs/orbe/pull/4933).
 The [current plugin RFC](rfcs/0002-plugins.md), especially its Decisions section, takes
 precedence over these earlier proposals. The shared command world is defined in
 [`craft-plugin`'s WIT](../crates/craft-plugin/wit/plugin.wit). The package
@@ -15,9 +15,9 @@ not as a claim that the outstanding design proposals have been accepted.
 
 `craft-plugin` owns the manifest, typed errors, permissions and `PluginHost` trait.
 `craft-plugin-wasm` runs components against that trait without app dependencies.
-SolidCraft's engine implements the trait with its command schemas and transaction surface.
+OrbeCad's engine implements the trait with its command schemas and transaction surface.
 The runtime takes ownership of a host and returns `(host, result)` on success and failure.
-This satisfies Wasmtime's requirement for store data without borrowed references. SolidCraft
+This satisfies Wasmtime's requirement for store data without borrowed references. OrbeCad
 supplies an owned scratch session and adopts its edits only after a successful call.
 
 1. Install a plugin zip through **Preferences > Plugins** or `plugin.install`. Its `dry_run: true`
@@ -38,7 +38,7 @@ supplies an owned scratch session and adopts its edits only after a successful c
    limiter, and links only the published component interfaces. No WASI is linked. Reserved
    sockets, HTTP and fetch imports are refused even if unused. Instantiation and the entry
    share the same execution budget, including component start functions.
-5. `commands.run` reaches `PluginHost::run_command`, which SolidCraft implements with
+5. `commands.run` reaches `PluginHost::run_command`, which OrbeCad implements with
    `Session::execute` on a scratch session, under an empty file scope (a granted `file` or
    `doc` command sees only the granted folders; see below).
    Explicit paths and implicit reads during feature evaluation cannot inherit the caller's broader
@@ -65,9 +65,9 @@ characters and unknown fields are refused. The manifest has a 16 KiB byte cap.
 `capabilities` lists the host capabilities the plugin needs, as `name@major.minor`. A package with
 a `runtime` needs `"commands@0.1"`. The host checks the list when it reads the manifest
 (inspection, listing, running) and refuses an unknown or newer capability with a typed
-`unsupported_capability` error in plain words, for example `needs commands 0.2; update SolidCraft
+`unsupported_capability` error in plain words, for example `needs commands 0.2; update OrbeCad
 or the plugin`. Nothing crashes and no code runs. A manifest from the earlier preview, which named
-`runtime.api: "solidcraft:plugin@1.0.0"`, is told what it was built for. A component importing
+`runtime.api: "orbe:plugin@1.0.0"`, is told what it was built for. A component importing
 another version of the `craft:plugin` interfaces is refused the same way before it is instantiated.
 
 `runtime` is optional for metadata-only packages. Executable packages declare:
@@ -82,7 +82,7 @@ another version of the `craft:plugin` interfaces is refused the same way before 
 
 Entry inputs are object schemas; selection and target fields are arrays. Named slots use
 `{"kind":"menu","name":"…"}` or `{"kind":"ribbon","name":"…"}`; the app decides which
-slots exist. SolidCraft matches File and Help menu names ignoring case; other menu names draw no
+slots exist. OrbeCad matches File and Help menu names ignoring case; other menu names draw no
 host menu items. The Model tab's Plugins group (and its Plugins menu) lists every installed entry regardless of its slots.
 Ribbon names match the existing Design tabs ignoring case; other names use the Plugins tab.
 Only enabled plugins contribute host slots. Each plugin's ribbon group carries its name, and every
@@ -131,7 +131,7 @@ the user grants it, as folders are:
 A manifest that lists a grouped command without its group is refused when it is read. A refused
 call is a typed `permission_denied` error naming the group, and it poisons the transaction like
 any other refusal. Ungrouped commands run under an empty file scope, so even a feature that names
-an external font or linked design gets no file access. A granted `file` or `doc` command runs within the approved folders requested by its manifest. Known input-only commands (`file.insert_step`, `file.insert_mesh`, `file.insert_gerber`, `file.gerber_files`, `sketch.insert_dxf`, `sketch.insert_svg`) may read files from read-only grants. Commands that can write files, and commands that have not been reviewed as input-only, keep the stricter scope requiring both read and write approval. A read-only grant never authorizes a save, export, copy, move or delete. In such a command's parameters, any string `grant:<name>/<path>` names a file in the folder granted as `<name>`. The host replaces it with that file's absolute path before the command runs (`SolidCraftHost::run_command`, `solidcraft_io::vfs::grant_path`), so the scope checks above, including links, judge it like any other path. Only the folders this command may use resolve: read grants for an input-only command, read-and-write grants otherwise. The rest must be plain names. Anything else is a `permission_denied` refusal. Outside a plugin's `file` and `doc` commands, `grant:` has no meaning: it is an ordinary path, as before.
+an external font or linked design gets no file access. A granted `file` or `doc` command runs within the approved folders requested by its manifest. Known input-only commands (`file.insert_step`, `file.insert_mesh`, `file.insert_gerber`, `file.gerber_files`, `sketch.insert_dxf`, `sketch.insert_svg`) may read files from read-only grants. Commands that can write files, and commands that have not been reviewed as input-only, keep the stricter scope requiring both read and write approval. A read-only grant never authorizes a save, export, copy, move or delete. In such a command's parameters, any string `grant:<name>/<path>` names a file in the folder granted as `<name>`. The host replaces it with that file's absolute path before the command runs (`OrbeCadHost::run_command`, `orbe_io::vfs::grant_path`), so the scope checks above, including links, judge it like any other path. Only the folders this command may use resolve: read grants for an input-only command, read-and-write grants otherwise. The rest must be plain names. Anything else is a `permission_denied` refusal. Outside a plugin's `file` and `doc` commands, `grant:` has no meaning: it is an ordinary path, as before.
 `plugin.install` validates its optional `approve` object against the manifest and stores grants
 by plugin id after successful publication. Each folder approval has `name`, absolute local `path`,
 `read` and `write`. Omitting `approve` leaves no grants, including after replacement. Explicit approvals
@@ -167,7 +167,7 @@ the bindings by the version the component's imports and exports name, so plugins
 A design container reserves `plugins/<plugin-id>/` for files a plugin keeps with that design, one
 part each, held as their bytes while the design is open. A plain JSON design can't carry them:
 saving one that has plugin data as `.json` is refused, and an older JSON design's base64
-`plugin_data` is decoded as it opens and never written again. SolidCraft
+`plugin_data` is decoded as it opens and never written again. OrbeCad
 keeps those files and saves them back byte for byte whether or not the plugin is installed;
 opening a design never needs, loads or runs a plugin. A plugin with the `storage@0.1` capability
 reads and writes its own folder through the `storage.*` commands (see
@@ -251,8 +251,8 @@ explicit startup file:
 ```
 
 ```text
-solidcraft-cli --plugin-limits plugin-limits.json run inspect-plugin.json --results
-solidcraft-cli --plugin-limits plugin-limits.json mcp --headless --allow-path /path/to/plugins
+orbe-cli --plugin-limits plugin-limits.json run inspect-plugin.json --results
+orbe-cli --plugin-limits plugin-limits.json mcp --headless --allow-path /path/to/plugins
 ```
 
 This UTF-8 JSON file is at most 16 KiB; a UTF-8 BOM is accepted for Windows editors. Its keys are
@@ -325,7 +325,7 @@ model data or package paths.
 
 Plugins install from a `.zip` with `plugin.install` (see [Plugins](plugins.md#installing)).
 Compiled components are kept between sessions in Wasmtime's own compilation cache, in
-`plugin-compile/wasmtime` under the per-user cache folder (`solidcraft_engine::plugin::configure_compile_cache`).
+`plugin-compile/wasmtime` under the per-user cache folder (`orbe_engine::plugin::configure_compile_cache`).
 Only Cranelift's code is cached. `plugin-compile/optimized` holds one empty file per cached component
 (named for a hash of its bytes and the compile settings), which tells the next session to load
 Cranelift's code instead of starting with Winch; it lives outside Wasmtime's folder because Wasmtime's
@@ -335,7 +335,7 @@ epoch interruption included; an entry that fails Wasmtime's checks is compiled a
 entry's format and settings, not its machine code, so whoever can write that folder can change the code
 a plugin call runs: it is the user's own folder, as trusted as the app's files.
 
-There is no unsafe deserialization in SolidCraft's code, no WASI filesystem/clock/socket/process API,
+There is no unsafe deserialization in OrbeCad's code, no WASI filesystem/clock/socket/process API,
 network integration, persistent guest store, signed index or plugin-supplied icons.
 The optional `ui@0.1` capability provides host-drawn panels, with declarations in `runtime.ui`
 and the matching `ui-provider.describe` export. Panel updates use the command transaction and
@@ -347,7 +347,7 @@ A plugin keeps data in a design through the `storage.*` commands, not a WIT inte
 
 Plugin packages, examples and converters live outside this repository, as specified in
 [the plugin RFC](rfcs/0002-plugins.md). This repository contains the host, WIT and synthetic test
-fixtures. The host compiles no plugin algorithm into SolidCraft. Rust first builds a core module with WIT metadata; `wasm-tools component new`
+fixtures. The host compiles no plugin algorithm into OrbeCad. Rust first builds a core module with WIT metadata; `wasm-tools component new`
 wraps it as a component without a WASI adapter. Other languages may use the same published
 [WIT](../crates/craft-plugin/wit/plugin.wit) if they produce compatible components without unsupported imports;
 JavaScript works with `jco componentize` with its WASI features turned off (`stdio`, `random`,

@@ -1,23 +1,23 @@
 //! `shaft_spline.insert`: a spline on a picked shaft, in a picked bore, or both, or with nothing picked a new
-//! splined shaft, its hub, or both, from the kernel's exact tooth outlines (`solidcore::teeth`), with a
+//! splined shaft, its hub, or both, from the kernel's exact tooth outlines (`orbecore::teeth`), with a
 //! master spline when asked for.
 //!
 //! The command adds ONE feature, `FeatureKind::ShaftSpline` (#17693): it stores the picked faces and every number
 //! as an expression, so the numbers stay parameters, and the rebuild cuts the spline again each time
 //! (`crates/doc`). The checks and the outlines are the kernel's, asked through the doc crate
-//! ([`solidcraft_doc::shaft_spline::plan`]): the command works the expressions out to numbers and asks the same
+//! ([`orbe_doc::shaft_spline::plan`]): the command works the expressions out to numbers and asks the same
 //! plan first, so it refuses a bad value with the same words the rebuild would give, before anything is added.
 //! It is edited through `timeline.redefine`.
 
 use std::collections::HashMap;
 
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_doc::expr::{Kind, is_bare_number};
-use solidcraft_doc::shaft_spline::{
+use orbecore_record::Vec3;
+use orbe_doc::expr::{Kind, is_bare_number};
+use orbe_doc::shaft_spline::{
     MasterArc, SplineCorner, SplineForm, SplineMake, SplineMaster as MasterKind, SplineNumbers, SplinePlan, ToothOutline, outline_points, plan,
 };
-use solidcraft_doc::{Expr, FacePick, FeatureKind};
+use orbe_doc::{Expr, FacePick, FeatureKind};
 
 use super::CommandSpec;
 use super::features::add_feature;
@@ -30,7 +30,7 @@ use crate::{EngineError, Result, Session};
 
 /// Why the numbers make nothing: the parameter the refusal names, when it names one, and the words. The doc
 /// crate's type, which the rebuild gives too.
-pub use solidcraft_doc::shaft_spline::SplineRefusal;
+pub use orbe_doc::shaft_spline::SplineRefusal;
 
 const CMD: &str = "shaft_spline.insert";
 const CONTRACT: TypedContract<ShaftSplineParams> = TypedContract::new();
@@ -406,8 +406,8 @@ fn add_spline(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let mut known = true;
     if let Some(at) = shaft {
-        match solidcraft_doc::shaft_radius_at(&s.model.state(), at) {
-            Some(radius) => asked.numbers = solidcraft_doc::shaft_spline::fit_to_shaft_within(&asked.numbers, radius),
+        match orbe_doc::shaft_radius_at(&s.model.state(), at) {
+            Some(radius) => asked.numbers = orbe_doc::shaft_spline::fit_to_shaft_within(&asked.numbers, radius),
             None => known = !fitting,
         }
     }
@@ -420,8 +420,8 @@ fn add_spline(s: &mut Session, p: &Value) -> Result<Value> {
     let (shaft_start, bore_start) = {
         let state = s.model.state();
         (
-            shaft_start.or_else(|| shaft.and_then(|at| solidcraft_doc::spline_start_at(&state, at, false))),
-            bore_start.or_else(|| bore.and_then(|at| solidcraft_doc::spline_start_at(&state, at, true))),
+            shaft_start.or_else(|| shaft.and_then(|at| orbe_doc::spline_start_at(&state, at, false))),
+            bore_start.or_else(|| bore.and_then(|at| orbe_doc::spline_start_at(&state, at, true))),
         )
     };
     let mut take = |key: &str| exprs.remove(key);

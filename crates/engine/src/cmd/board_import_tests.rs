@@ -1,8 +1,8 @@
 use std::f64::consts::PI;
 
 use serde_json::{Value, json};
-use solidcore_record::{Vec2, Vec3};
-use solidcraft_io::{DrillArc, DrillHit, DrillSlot, Drills, Geom2};
+use orbecore_record::{Vec2, Vec3};
+use orbe_io::{DrillArc, DrillHit, DrillSlot, Drills, Geom2};
 
 use super::{Board, Finish, Origin, build_board, trace_steps};
 use crate::Session;
@@ -96,7 +96,7 @@ fn a_board_with_four_holes_has_the_volume_of_the_board_less_the_holes() {
     let board = st.bodies.iter().find(|b| b.name == "Board").unwrap_or_else(|| panic!("no Board"));
     let colours = s.doc.face_colors(board);
     for (z, want) in [(1.6, [0x1d, 0x6b, 0x40]), (0.0, [0x1d, 0x6b, 0x40])] {
-        let face = solidcraft_doc::appearance::face_index_at(board, Vec3::new(15.0, 10.0, z)).unwrap_or_else(|| panic!("no face at z {z}"));
+        let face = orbe_doc::appearance::face_index_at(board, Vec3::new(15.0, 10.0, z)).unwrap_or_else(|| panic!("no face at z {z}"));
         let look = colours.iter().find(|(i, _)| *i == face).map(|(_, l)| l.color);
         assert_eq!(look, Some(want), "the mask at z {z}: {colours:?}");
     }
@@ -123,7 +123,7 @@ const CORNER_DRILLS: &str = "M48\nMETRIC\nT1C3.200\n%\nG90\nG05\nT1\nX103.5Y53.5
 /// component behind.
 #[test]
 fn inserting_a_board_from_its_files_is_one_undo_step() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-board-import-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-board-import-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     let outline = dir.join("pcb-Edge_Cuts.gm1");
     let drills = dir.join("pcb-PTH.drl");
@@ -181,7 +181,7 @@ fn inserting_a_board_from_its_files_is_one_undo_step() {
 /// says beforehand what will be used. A file named in `outline` is looked up in the set.
 #[test]
 fn a_boards_folder_is_inserted_as_one_set() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-board-set-{}", std::process::id())).join("Treasure");
+    let dir = std::env::temp_dir().join(format!("orbe-board-set-{}", std::process::id())).join("Treasure");
     let _ = std::fs::create_dir_all(&dir);
     let head = "%FSLAX46Y46*%%MOMM*%";
     let copper = format!("{head}%ADD10R,2X2*%D10*X110000000Y60000000D03*M02*");

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use solidcraft_doc::DesignLink;
+use orbe_doc::DesignLink;
 
 use super::{
     BreakLinkParams, BreakLinkResult, CopiesParams, CopiesResult, ExtractParams, ExtractResult, InsertDesignParams, InsertDesignResult, LinksParams,
@@ -53,9 +53,9 @@ fn strict_keeps_todays_errors() {
         ("component.insert_design", json!({"path": "x".repeat(4096)})),
         ("component.insert_design", json!({"document": 5})),
         ("component.insert_design", json!({"document": ""})),
-        ("component.insert_design", json!({"path": "plate.solidcraft", "translate": [1, 2]})),
-        ("component.insert_design", json!({"path": "plate.solidcraft", "translate": null})),
-        ("component.insert_design", json!({"path": "plate.solidcraft", "translate": [1e9, 0, 0]})),
+        ("component.insert_design", json!({"path": "plate.orbe", "translate": [1, 2]})),
+        ("component.insert_design", json!({"path": "plate.orbe", "translate": null})),
+        ("component.insert_design", json!({"path": "plate.orbe", "translate": [1e9, 0, 0]})),
         ("component.update_links", json!({"component": 0, "components": [0]})),
         ("component.update_links", json!({"component": true})),
         ("component.update_links", json!({"component": null})),
@@ -64,13 +64,13 @@ fn strict_keeps_todays_errors() {
         ("component.update_links", json!({"components": [true]})),
         ("component.update_links", json!({"component": "Nope"})),
         ("component.relink", json!({})),
-        ("component.relink", json!({"component": null, "path": "plate.solidcraft"})),
-        ("component.relink", json!({"component": [1], "path": "plate.solidcraft"})),
+        ("component.relink", json!({"component": null, "path": "plate.orbe"})),
+        ("component.relink", json!({"component": [1], "path": "plate.orbe"})),
         ("component.break_link", json!({})),
         ("component.break_link", json!({"component": [1]})),
         ("component.extract", json!({})),
         ("component.extract", json!({"component": 0})),
-        ("component.extract", json!({"component": true, "path": "plate.solidcraft"})),
+        ("component.extract", json!({"component": true, "path": "plate.orbe"})),
         ("component.copies", json!({})),
         ("component.copies", json!({"component": false})),
         ("component.replace_with_link", json!({})),
@@ -105,17 +105,17 @@ fn the_schemas_take_what_the_handlers_read() {
     takes(
         input_schema_for::<InsertDesignParams>(),
         &[
-            (json!({"path": "plate.solidcraft"}), true),
+            (json!({"path": "plate.orbe"}), true),
             (json!({"document": "{\"format\":65}"}), true),
             (json!({"document": ""}), false),
-            (json!({"path": "plate.solidcraft", "name": "P", "parent": "Arm", "translate": [1, 2, 3], "reuse": true}), true),
-            (json!({"path": "plate.solidcraft", "parent": 4, "translate": {"x": 1, "y": 2, "z": 3}}), true),
-            (json!({"path": "plate.solidcraft", "axis": [0, 0, 1], "angle": "90 deg"}), true),
-            (json!({"path": "plate.solidcraft", "to_matrix": [1, 0, 0, 10, 0, 1, 0, 20, 0, 0, 1, 30]}), true),
-            (json!({"path": "plate.solidcraft", "matrix": [1, 0, 0, "10 mm", 0, 1, 0, 0, 0, 0, 1, 0]}), true),
+            (json!({"path": "plate.orbe", "name": "P", "parent": "Arm", "translate": [1, 2, 3], "reuse": true}), true),
+            (json!({"path": "plate.orbe", "parent": 4, "translate": {"x": 1, "y": 2, "z": 3}}), true),
+            (json!({"path": "plate.orbe", "axis": [0, 0, 1], "angle": "90 deg"}), true),
+            (json!({"path": "plate.orbe", "to_matrix": [1, 0, 0, 10, 0, 1, 0, 20, 0, 0, 1, 30]}), true),
+            (json!({"path": "plate.orbe", "matrix": [1, 0, 0, "10 mm", 0, 1, 0, 0, 0, 0, 1, 0]}), true),
             (json!({}), false),
-            (json!({"path": "plate.solidcraft", "parent": true}), false),
-            (json!({"path": "plate.solidcraft", "translate": [1, 2]}), false),
+            (json!({"path": "plate.orbe", "parent": true}), false),
+            (json!({"path": "plate.orbe", "translate": [1, 2]}), false),
         ],
     );
     takes(
@@ -132,27 +132,27 @@ fn the_schemas_take_what_the_handlers_read() {
     takes(
         input_schema_for::<RelinkParams>(),
         &[
-            (json!({"component": "Plate", "path": "b.solidcraft"}), true),
-            (json!({"component": "Plate", "path": "b.solidcraft", "occurrence": 4}), true),
-            (json!({"component": "Plate", "path": "b.solidcraft", "names": "sync"}), true),
-            (json!({"component": "Plate", "path": "b.solidcraft", "names": "keep"}), true),
-            (json!({"component": "Plate", "path": "b.solidcraft", "names": "both"}), false),
-            (json!({"component": "Plate", "path": "b.solidcraft", "occurrence": "Plate:2"}), false),
+            (json!({"component": "Plate", "path": "b.orbe"}), true),
+            (json!({"component": "Plate", "path": "b.orbe", "occurrence": 4}), true),
+            (json!({"component": "Plate", "path": "b.orbe", "names": "sync"}), true),
+            (json!({"component": "Plate", "path": "b.orbe", "names": "keep"}), true),
+            (json!({"component": "Plate", "path": "b.orbe", "names": "both"}), false),
+            (json!({"component": "Plate", "path": "b.orbe", "occurrence": "Plate:2"}), false),
             (json!({"component": "Plate"}), false),
-            (json!({"path": "b.solidcraft"}), false),
+            (json!({"path": "b.orbe"}), false),
         ],
     );
     takes(input_schema_for::<BreakLinkParams>(), &[(json!({"component": 2}), true), (json!({}), false), (json!({"component": null}), false)]);
     takes(
         input_schema_for::<ExtractParams>(),
-        &[(json!({"component": "Plate", "path": "plate.solidcraft"}), true), (json!({"component": "Plate"}), false), (json!({"path": "p"}), false)],
+        &[(json!({"component": "Plate", "path": "plate.orbe"}), true), (json!({"component": "Plate"}), false), (json!({"path": "p"}), false)],
     );
     takes(input_schema_for::<CopiesParams>(), &[(json!({"component": 2}), true), (json!({}), false)]);
     takes(
         input_schema_for::<ReplaceWithLinkParams>(),
         &[
             (json!({"component": "Copy", "with": "Plate"}), true),
-            (json!({"components": ["A", 2], "path": "plate.solidcraft"}), true),
+            (json!({"components": ["A", 2], "path": "plate.orbe"}), true),
             (json!({"with": "Plate"}), false),
             (json!({"component": "Copy"}), false),
             (json!({"component": "Copy", "with": true}), false),
@@ -199,16 +199,16 @@ fn configuration_selectors_accept_names_ids_and_null() {
 #[test]
 fn the_check_names_what_is_wrong_with_a_key() {
     let issues = |id: &str, p: Value| crate::schema::issues(id, &p).into_iter().map(|i| i.message).collect::<Vec<_>>();
-    assert_eq!(issues("component.insert_design", json!({"path": "p.solidcraft", "translate": [1]})), ["`translate` must be [x, y, z] in mm"]);
-    assert_eq!(issues("component.insert_design", json!({"path": "p.solidcraft", "parent": true})), ["`parent` must be a component id or name"]);
+    assert_eq!(issues("component.insert_design", json!({"path": "p.orbe", "translate": [1]})), ["`translate` must be [x, y, z] in mm"]);
+    assert_eq!(issues("component.insert_design", json!({"path": "p.orbe", "parent": true})), ["`parent` must be a component id or name"]);
     assert_eq!(
-        issues("component.insert_design", json!({"path": "p.solidcraft", "to_matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], "translate": [1, 0, 0]})),
+        issues("component.insert_design", json!({"path": "p.orbe", "to_matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], "translate": [1, 0, 0]})),
         ["give either to_matrix or translate, not both"]
     );
     assert_eq!(
         issues(
             "component.insert_design",
-            json!({"path": "p.solidcraft", "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], "to_matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]})
+            json!({"path": "p.orbe", "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], "to_matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]})
         ),
         ["give either to_matrix or matrix, not both"]
     );
@@ -216,15 +216,15 @@ fn the_check_names_what_is_wrong_with_a_key() {
     assert_eq!(issues("component.update_links", json!({"components": [true]})), ["`component` must be a component id or name"]);
     assert_eq!(issues("component.replace_with_link", json!({"component": 1})), Vec::<String>::new());
     assert_eq!(issues("component.replace_with_link", json!({"component": 1, "path": 3})), ["`with` or `path` is required"]);
-    assert_eq!(issues("component.relink", json!({"component": 1, "path": "b.solidcraft", "paths": 1})).len(), 1);
+    assert_eq!(issues("component.relink", json!({"component": 1, "path": "b.orbe", "paths": 1})).len(), 1);
     assert_eq!(
-        issues("component.relink", json!({"component": 1, "path": "b.solidcraft", "occurrence": -1})),
+        issues("component.relink", json!({"component": 1, "path": "b.orbe", "occurrence": -1})),
         ["`occurrence` must be a placement id"]
     );
 }
 
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("solidcraft-link-schema-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-link-schema-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
     dir
@@ -249,7 +249,7 @@ fn matches(schema: schemars::Schema, id: &str, reply: &Value) {
 #[test]
 fn link_replies_match_the_output_schema() {
     let dir = folder("links");
-    let (a, b, c) = (dir.join("a.solidcraft"), dir.join("b.solidcraft"), dir.join("c.solidcraft"));
+    let (a, b, c) = (dir.join("a.orbe"), dir.join("b.orbe"), dir.join("c.orbe"));
     for (file, height) in [(&a, 10), (&b, 20), (&c, 30)] {
         save_box(file, height);
     }
@@ -315,7 +315,7 @@ fn link_replies_match_the_output_schema() {
     // Links the network or a device refuses are not looked for, and say why.
     let (feature, component) =
         (s.doc.links[&third["component"].as_u64().unwrap_or_default()].feature, third["component"].as_u64().unwrap_or_default());
-    for (link, host) in [(r"\\evil.example\share\c.solidcraft", true), (r"\\.\COM1", false)] {
+    for (link, host) in [(r"\\evil.example\share\c.orbe", true), (r"\\.\COM1", false)] {
         s.doc_mut().links.insert(component, DesignLink { path: link.to_string(), feature, ..Default::default() });
         let listed = s.execute("component.links", &json!({})).unwrap_or_else(|e| panic!("{e}"));
         let entry = listed["links"].as_array().and_then(|l| l.iter().find(|e| e["component"] == third["component"])).cloned().unwrap_or_default();
@@ -338,7 +338,7 @@ fn extract_copies_and_replace_replies_match_the_output_schema() {
     run("solid.box", json!({"length": 40, "width": 30, "height": 12, "body_name": "PlateBody"}));
     run("component.activate", json!({"component": 0}));
     let copy = run("component.paste_new", json!({"component": plate, "occurrence": occurrence, "translate": [0, 80, 0]}));
-    let file = dir.join("plate.solidcraft");
+    let file = dir.join("plate.orbe");
     let extracted = run("component.extract", json!({"component": "Plate", "path": file}));
     assert_eq!(extracted["bodies"], json!(["PlateBody"]), "{extracted}");
     assert_eq!(extracted["copies"].as_array().map(Vec::len), Some(1), "{extracted}");

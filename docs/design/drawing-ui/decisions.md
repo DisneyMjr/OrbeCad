@@ -27,7 +27,7 @@ departs from a decided row says so.
 
 | # | Decision | Status | Boards |
 |---|---|---|---|
-| D12 | Base View stays on after the first view and places projected views. The cursor's side of the placed view picks the view (the drawing's first- or third-angle setting decides); a diagonal gives a pictorial view; Esc or Finish ends. The preview asks `drawing.view.projection_for` ([#13044](https://github.com/tangency-labs/solidcraft/issues/13044)) | decided | placing-views |
+| D12 | Base View stays on after the first view and places projected views. The cursor's side of the placed view picks the view (the drawing's first- or third-angle setting decides); a diagonal gives a pictorial view; Esc or Finish ends. The preview asks `drawing.view.projection_for` ([#13044](https://github.com/tangency-labs/orbe/issues/13044)) | decided | placing-views |
 | D13 | No separate Projected View button. A selected view offers Add projected view | decided | view-selected |
 | D14 | "Standard views" places the front view, the right view and an isometric view up and to the right of the front, in one go. The top view is added with Add projected view when a part needs it (confirmed by the drawings team) | decided | base-view-first, placing-views |
 | D15 | A selection card sits above a selected view or dimension (Edit, Add projected view, Section, Delete); a selected view has a drag handle on three sides | decided | view-selected |

@@ -114,7 +114,7 @@ mod tests {
         ];
         d.apply_configuration("Long").unwrap();
         let mut old: Value = serde_json::from_str(&d.to_json()).unwrap();
-        old["format"] = Value::from("solidcraft/6");
+        old["format"] = Value::from("orbe/6");
         for row in old["configs"]["rows"].as_array_mut().unwrap() {
             row.as_object_mut().unwrap().remove("id");
         }

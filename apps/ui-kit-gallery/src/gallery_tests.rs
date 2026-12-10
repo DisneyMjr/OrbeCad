@@ -6,7 +6,7 @@ use super::*;
 fn context() -> egui::Context {
     install_tables();
     let ctx = egui::Context::default();
-    solidcraft_look::fonts::install(&ctx);
+    orbe_look::fonts::install(&ctx);
     ctx
 }
 
@@ -93,7 +93,7 @@ fn pages_name_only_public_kit_items() {
                 Some((module, name)) => sources.iter().any(|(file, source)| file == module && declares(source, name)),
                 None => sources.iter().any(|(_, source)| declares(source, item)),
             };
-            assert!(found, "{}: `{item}` is not a public item of solidcraft-ui-kit", page.id);
+            assert!(found, "{}: `{item}` is not a public item of orbe-ui-kit", page.id);
         }
     }
 }
@@ -106,15 +106,15 @@ fn an_edited_accent_reaches_the_examples_and_exports_as_a_theme_file() {
     gallery.theme.tokens.accent = accent;
     assert!(gallery.theme.edited());
     frame(&ctx, &mut gallery, Vec::new());
-    solidcraft_theme::set_dark(gallery.theme.dark);
+    orbe_theme::set_dark(gallery.theme.dark);
     {
         // As the gallery's frame does around every example.
-        let _tokens = solidcraft_theme::scoped_tokens(gallery.theme.tokens);
+        let _tokens = orbe_theme::scoped_tokens(gallery.theme.tokens);
         assert_eq!(Tokens::get().accent, accent, "the examples draw with the edited tokens");
     }
     assert_ne!(Tokens::get().accent, accent, "the override ends with the frame");
-    let file = solidcraft_ui_kit::theme_files::parse(&gallery.theme.export()).expect("the export is a theme file");
-    assert_eq!(solidcraft_ui_kit::theme_files::resolve(&file).accent, accent);
+    let file = orbe_ui_kit::theme_files::parse(&gallery.theme.export()).expect("the export is a theme file");
+    assert_eq!(orbe_ui_kit::theme_files::resolve(&file).accent, accent);
     gallery.theme.tokens = gallery.theme.shipped();
     assert!(!gallery.theme.edited(), "Reset gives back the theme as it ships");
 }

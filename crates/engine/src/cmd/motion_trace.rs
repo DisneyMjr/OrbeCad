@@ -1,15 +1,15 @@
 //! Associative trace definitions and dependency checks. Sampling uses the existing motion
 //! driver on a scratch session; only a changed generated wire is handed to the evaluator.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::joints::{self, JointOrigin, Snap};
-use solidcraft_doc::motion::{MotionTrace, TraceMotion};
-use solidcraft_doc::{IDENTITY, apply_point};
+use orbecore_record::Vec3;
+use orbe_doc::joints::{self, JointOrigin, Snap};
+use orbe_doc::motion::{MotionTrace, TraceMotion};
+use orbe_doc::{IDENTITY, apply_point};
 
 use crate::params::{bad, bool_};
 use crate::{Result, Session};
@@ -115,7 +115,7 @@ fn local(s: &Session, t: &MotionTrace) -> Result<Vec3> {
     Ok(p)
 }
 
-fn placed_world(s: &Session, path: &[u64]) -> Result<solidcraft_doc::Mat> {
+fn placed_world(s: &Session, path: &[u64]) -> Result<orbe_doc::Mat> {
     s.doc.path_placement(path).map(|(_, world)| world).ok_or_else(|| bad(CMD, "the trace occurrence path is missing"))
 }
 
@@ -357,7 +357,7 @@ pub(crate) fn refresh(s: &mut Session) {
                     if let Ok(sk) = s.doc_mut().sketch_mut(t.sketch)
                         && let Some(wire) = sk.wires.iter_mut().find(|w| w.id == t.wire)
                     {
-                        wire.pts = solidcraft_sketch::fit_polyline(&points);
+                        wire.pts = orbe_sketch::fit_polyline(&points);
                         wire.fit = points;
                         // Its points are new: 3D constraints on the old ones go (#10608).
                         sk.drop_wire_constraints_on(&t.wire);

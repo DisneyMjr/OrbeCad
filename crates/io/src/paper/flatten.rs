@@ -8,9 +8,9 @@
 //! floors an arc's tolerance at a millionth of its radius and caps a piece at 4096 steps, both
 //! coarser than asked, without a word.
 
-use solidcore_record::{Seg2, Vec2};
-use solidcraft_geom::paper::{GridPath, GridPoint, Invalid, Piece};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Seg2, Vec2};
+use orbe_geom::paper::{GridPath, GridPoint, Invalid, Piece};
+use orbe_geom::prelude::*;
 
 type Result<T> = std::result::Result<T, Invalid>;
 
@@ -77,7 +77,7 @@ mod tests {
     use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
     use super::*;
-    use solidcraft_geom::paper::{Grid, GridItem, Group, Item, ObjectKind, Scene};
+    use orbe_geom::paper::{Grid, GridItem, Group, Item, ObjectKind, Scene};
 
     /// The scene's one stroke along `seg` on the nanometre grid.
     fn on_grid(seg: Seg2) -> GridPath {

@@ -1,9 +1,9 @@
 use serde_json::json;
-use solidcraft_doc::drawing::view::{View, ViewKind, ViewPlace};
-use solidcraft_doc::drawing_view::{ViewDirection, ViewOverrides};
-use solidcraft_geom::drawing_view::NamedView;
-use solidcraft_geom::table::BALLOONED;
-use solidcraft_sketch::PaperFonts;
+use orbe_doc::drawing::view::{View, ViewKind, ViewPlace};
+use orbe_doc::drawing_view::{ViewDirection, ViewOverrides};
+use orbe_geom::drawing_view::NamedView;
+use orbe_geom::table::BALLOONED;
+use orbe_sketch::PaperFonts;
 
 use super::*;
 use crate::drawing_scene::tests::in_the_model;
@@ -652,9 +652,9 @@ fn a_balloon_on_a_list_of_a_linked_design_is_never_numbered() {
     assert_eq!(read(&mut s, &balloon)["row_status"], json!("ok"), "read from this design while it lists it");
     let mut d = (**s.drawing("test").unwrap()).clone();
     let linked = d.sources.iter().map(|source| source.id).max().unwrap() + 1;
-    d.sources.push(solidcraft_doc::drawing::Source { id: linked, path: Some("plate.solidcraft".into()) });
+    d.sources.push(orbe_doc::drawing::Source { id: linked, path: Some("plate.orbe".into()) });
     let at = d.tables.index_of(ids::decode(&table).unwrap()).unwrap();
-    if let solidcraft_doc::drawing::table::Kind::PartsList(list) = &mut Arc::make_mut(d.tables.get_mut(at).unwrap()).kind {
+    if let orbe_doc::drawing::table::Kind::PartsList(list) = &mut Arc::make_mut(d.tables.get_mut(at).unwrap()).kind {
         list.of.source = linked;
     }
     s.doc_mut().put_drawing(Arc::new(d));
@@ -842,7 +842,7 @@ fn settled(s: &mut Session, sheet: u64) -> crate::drawing_scene::SheetView {
     crate::drawing_scene::extract(s, sheet).unwrap()
 }
 
-fn built(s: &Session, sheet: u64) -> solidcraft_geom::paper::Scene {
+fn built(s: &Session, sheet: u64) -> orbe_geom::paper::Scene {
     crate::drawing_scene::build(s, &s.drawing("test").unwrap().clone(), sheet).unwrap().scene
 }
 
@@ -892,7 +892,7 @@ fn a_centre_line_and_balloon_keep_their_groups_and_table_in_the_cached_sheet() {
         .to_owned();
     let (balloon_id, line_id, table_id) = (ids::decode(&balloon).unwrap(), ids::decode(&line).unwrap(), ids::decode(&table).unwrap());
     let sheet = s.drawing("test").unwrap().sheets[0].id;
-    let group = |scene: &solidcraft_geom::paper::Scene, id| scene.groups.iter().find(|group| group.object == id).unwrap().clone();
+    let group = |scene: &orbe_geom::paper::Scene, id| scene.groups.iter().find(|group| group.object == id).unwrap().clone();
     let first = settled(&mut s, sheet);
     assert_eq!(*first.scene, built(&s, sheet));
     assert!(first.balloons.iter().any(|b| b.balloon == balloon_id && b.drawn && b.row.item() == Some("1")));
@@ -938,7 +938,7 @@ fn a_held_drawing_keeps_its_balloons_and_exports_them_from_a_scratch_copy() {
     run(&mut s, "solid.box", more);
     run(&mut s, "drawing.open", drawing);
 
-    let group = |scene: &solidcraft_geom::paper::Scene| serde_json::to_string(scene.groups.iter().find(|g| g.object == id).unwrap()).unwrap();
+    let group = |scene: &orbe_geom::paper::Scene| serde_json::to_string(scene.groups.iter().find(|g| g.object == id).unwrap()).unwrap();
     let held = settled(&mut s, sheet);
     assert_eq!(group(&held.scene), group(&before.scene), "as it was");
     let svg = json!({"sheet": ids::encode(sheet), "format": "svg"});

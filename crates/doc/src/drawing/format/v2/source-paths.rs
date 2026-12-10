@@ -6,5 +6,5 @@
 //! drawings: it opens the design with a warning about its newer format and keeps the drawings, paths
 //! and all, as it keeps any part it can't read (read in its code, not tried). A build with drawings
 //! from before this change opens a drawing with such a source, keeps it and writes it back, unless
-//! its views, sheets or tables name it: then it refuses the design as saved by a newer SolidCraft,
+//! its views, sheets or tables name it: then it refuses the design as saved by a newer OrbeCad,
 //! rather than drop the drawing.

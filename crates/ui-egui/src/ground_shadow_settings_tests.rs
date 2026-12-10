@@ -3,11 +3,11 @@ use super::*;
 #[test]
 fn ground_shadow_preserves_legacy_preferences_and_validates_the_style() {
     for (saved, expected) in [(json!({}), "ellipse"), (json!({"ground_shadow":true}), "ellipse"), (json!({"ground_shadow":false}), "off")] {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
         app.load_prefs(&saved.to_string());
         assert_eq!(ground_shadow_mode(&app), expected);
     }
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), Default::default());
     assert!(set(&mut app, &json!({"ground_shadow_style":"height_bands"})).is_err());
     assert_eq!(ground_shadow_mode(&app), "ellipse");
     app.load_prefs(&json!({"ground_shadow":true,"preferences":{"ground_shadow_style":"unknown","msaa":1}}).to_string());
@@ -36,7 +36,7 @@ fn ground_shadow_selector_is_shared_persistent_and_cancelable_without_changing_a
     reveal_preference(&mut h, "view:ground_shadow_selector");
     let label = h.app.tr("ui.ground_shadow_style");
     let label_rect = crate::scenario::rect_of(&format!("dialog:label:{label}")).unwrap();
-    let label_font = egui::FontId::proportional(solidcraft_theme::Tokens::get().font_label);
+    let label_font = egui::FontId::proportional(orbe_theme::Tokens::get().font_label);
     let text_width = h.ctx.fonts_mut(|fonts| fonts.layout_no_wrap(label.to_owned(), label_font, egui::Color32::WHITE).size().x);
     assert!(label_rect.width() >= text_width, "the Graphics row must fit the full shadow style label");
     let p = crate::scenario::handle_at("view:ground_shadow_selector").unwrap();
@@ -51,7 +51,7 @@ fn ground_shadow_selector_is_shared_persistent_and_cancelable_without_changing_a
     assert_eq!(ground_shadow_mode(&h.app), "ellipse");
     h.call("ui.prefs", json!({"button":"cancel"}));
     assert_eq!(ground_shadow_mode(&h.app), "projected");
-    let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
     restored.load_prefs(&h.app.prefs());
     assert_eq!(ground_shadow_mode(&restored), "projected");
     for preset in ["quality", "performance"] {

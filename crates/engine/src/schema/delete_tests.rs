@@ -108,7 +108,7 @@ fn the_types_read_like_the_handler() {
 fn the_schema_takes_every_selection_item() {
     let schema = input_schema_for::<SelectionDeleteParams>();
     let schema = schema.as_value();
-    let point = solidcore_record::Vec3::new(1.0, 2.0, 3.0);
+    let point = orbecore_record::Vec3::new(1.0, 2.0, 3.0);
     let all = [
         Sel::Occurrence { path: vec![1, 2] },
         Sel::Body { name: "B".into() },
@@ -241,7 +241,7 @@ fn replies_match_the_output_schema() {
     check(&r);
     assert!(s.doc.canvases.is_empty());
     // A point cloud, by id.
-    let dir = std::env::temp_dir().join(format!("solidcraft-delete-schema-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-delete-schema-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("two.xyz");
     std::fs::write(&path, "0 0 0\n1 0 0\n").unwrap();

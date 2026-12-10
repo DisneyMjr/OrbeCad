@@ -9,10 +9,10 @@ use crate::schema::drawing_auto_mark::{ExcludeParams, ExclusionResult, IncludePa
 use crate::schema::{TypedContract, output_schema_for};
 use crate::{EngineError, Result, Session};
 use serde_json::Value;
-use solidcraft_doc::drawing::auto_marks::resolve_exclusions;
-use solidcraft_doc::drawing::dimension::ModelEdge;
-use solidcraft_doc::drawing::view::AutoMarks;
-use solidcraft_doc::ids;
+use orbe_doc::drawing::auto_marks::resolve_exclusions;
+use orbe_doc::drawing::dimension::ModelEdge;
+use orbe_doc::drawing::view::AutoMarks;
+use orbe_doc::ids;
 
 const SET: &str = "drawing.auto_center_mark.set";
 const INSPECT: &str = "drawing.auto_center_mark.inspect";

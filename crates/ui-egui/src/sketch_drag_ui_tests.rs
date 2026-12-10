@@ -2,9 +2,9 @@
 //! brings the model up to date in the drag's one undo step, and the grab stays on the geometry.
 
 use serde_json::{Value, json};
-use solidcore_record::Vec2;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use orbecore_record::Vec2;
+use orbe_engine::Sel;
+use orbe_engine::geom::prelude::*;
 
 use crate::scenario::Harness;
 use crate::test_support::play;
@@ -47,7 +47,7 @@ fn text_move_drag_is_one_editable_unit_and_escape_restores_the_gesture() {
         } else {
             assert_eq!(h.app.session.undo.len(), undo + 1);
             let sk = h.app.session.doc.sketch(1).unwrap();
-            let solidcraft_engine::sketch::LinkSource::Text { at, .. } = &sk.links[0].source else { panic!() };
+            let orbe_engine::sketch::LinkSource::Text { at, .. } = &sk.links[0].source else { panic!() };
             assert!(at.dist(Vec2::new(3.0, 2.0)) < 0.02, "{at:?}");
             run(&mut h, "edit.undo", json!({}));
             assert_eq!(h.app.session.doc.to_json(), before);
@@ -115,7 +115,7 @@ fn two_letters(selected: bool) -> (Harness, Vec2) {
 /// Where the text of sketch 1 is placed.
 fn text_at(h: &Harness) -> Vec2 {
     let sk = h.app.session.doc.sketch(1).expect("the sketch");
-    let solidcraft_engine::sketch::LinkSource::Text { at, .. } = &sk.links[0].source else { panic!("a text") };
+    let orbe_engine::sketch::LinkSource::Text { at, .. } = &sk.links[0].source else { panic!("a text") };
     *at
 }
 
@@ -307,17 +307,17 @@ fn associated_spline_offset_hides_fit_nodes_and_follows_a_source_drag_live() {
     let derived = original.curve_index(&output).unwrap();
     // The source's fit points; its tangent handles (#6502) show only while it is selected.
     let source_points = match &original.curves[source].kind {
-        solidcraft_engine::sketch::CurveKind::Spline { pts, .. } => pts.clone(),
+        orbe_engine::sketch::CurveKind::Spline { pts, .. } => pts.clone(),
         kind => kind.point_ids(),
     };
     let derived_points = original.curves[derived].kind.point_ids();
     assert!(derived_points.len() > 100, "exercise the crowded generated fit nodes");
     for &i in &source_points {
-        assert!(solidcraft_engine::view::sketch_point_visible(&original, i));
+        assert!(orbe_engine::view::sketch_point_visible(&original, i));
     }
     let snaps = crate::dialogs::SnapPoints::of(&original);
     for &i in &derived_points {
-        assert!(!solidcraft_engine::view::sketch_point_visible(&original, i));
+        assert!(!orbe_engine::view::sketch_point_visible(&original, i));
         assert!(!snaps.takes(&original.points[i]));
     }
     let p = original.points[derived_points[32]].pos;
@@ -356,7 +356,7 @@ fn associated_spline_offset_hides_fit_nodes_and_follows_a_source_drag_live() {
         assert_eq!(sk.freeform_offsets[0].distance, 2.0);
         sk.validate_freeform_offsets().unwrap();
         let points = sk.curves[derived].kind.point_ids();
-        assert!(points.iter().all(|i| !solidcraft_engine::view::sketch_point_visible(sk, *i)));
+        assert!(points.iter().all(|i| !orbe_engine::view::sketch_point_visible(sk, *i)));
         for piece in sk.exact_segs(derived).unwrap() {
             for t in [0.0, 0.25, 0.5, 0.75, 1.0] {
                 let p = piece.point_at(t);
@@ -374,11 +374,11 @@ fn associated_spline_offset_hides_fit_nodes_and_follows_a_source_drag_live() {
     run(&mut h, "sketch.offset.break", json!({"curve":output}));
     let state = h.app.session.world_state().unwrap();
     let sk = &state.sketch(sid).unwrap().sketch;
-    assert!(sk.curves[derived].kind.point_ids().iter().all(|i| solidcraft_engine::view::sketch_point_visible(sk, *i)));
+    assert!(sk.curves[derived].kind.point_ids().iter().all(|i| orbe_engine::view::sketch_point_visible(sk, *i)));
     run(&mut h, "edit.undo", json!({}));
     let state = h.app.session.world_state().unwrap();
     let sk = &state.sketch(sid).unwrap().sketch;
-    assert!(sk.curves[derived].kind.point_ids().iter().all(|i| !solidcraft_engine::view::sketch_point_visible(sk, *i)));
+    assert!(sk.curves[derived].kind.point_ids().iter().all(|i| !orbe_engine::view::sketch_point_visible(sk, *i)));
 }
 
 #[test]
@@ -549,14 +549,14 @@ fn a_shown_tangent_handle_is_stored_and_turned_by_a_drag() {
     let shown = {
         let st = h.app.session.world_state().unwrap();
         let sk = &st.sketch(sid).unwrap().sketch;
-        solidcraft_engine::view::spline_tangent_guides(sk, sk.curve_index("s1").unwrap())
+        orbe_engine::view::spline_tangent_guides(sk, sk.curve_index("s1").unwrap())
     };
     assert_eq!(shown.len(), 4, "a guide at each fit point");
     assert!(shown.iter().all(|g| g.point.is_none()), "shown, not stored");
     let stored = |h: &Harness| {
         let sk = h.app.session.doc.sketch(sid).expect("the sketch");
         match &sk.curves[sk.curve_index("s1").unwrap()].kind {
-            solidcraft_engine::sketch::CurveKind::Spline { handles, .. } => handles.iter().map(|i| sk.points[*i].id.clone()).collect::<Vec<_>>(),
+            orbe_engine::sketch::CurveKind::Spline { handles, .. } => handles.iter().map(|i| sk.points[*i].id.clone()).collect::<Vec<_>>(),
             _ => panic!("a fit spline"),
         }
     };

@@ -1,41 +1,41 @@
-//! The router's points and picks ([`solidcraft_kernel_api::Points`]), as
-//! `solidcraft_kernel::points`: distances and centroids of points, a polyline's closest point,
+//! The router's points and picks ([`orbe_kernel_api::Points`]), as
+//! `orbe_kernel::points`: distances and centroids of points, a polyline's closest point,
 //! stored picks checked against their face or edge, and flush contacts between bodies.
 
-use solidcore_record::brep::Brep;
-use solidcraft_kernel_api::{OpKind, Points};
+use orbecore_record::brep::Brep;
+use orbe_kernel_api::{OpKind, Points};
 
-pub use solidcraft_kernel_api::points::{Distance, PointSetSummary, PointsRefused};
+pub use orbe_kernel_api::points::{Distance, PointSetSummary, PointsRefused};
 
 use super::{Which, which};
-use crate::backend::Solidcore;
+use crate::backend::Orbecore;
 use crate::body::Body;
 
 /// The distance from `a` to `b`, with its proved rounding bound.
 pub fn point_distance(a: [f64; 3], b: [f64; 3]) -> Result<Distance, PointsRefused> {
     match which(OpKind::Points) {
-        Which::Solidcore => Solidcore.point_distance(a, b),
+        Which::Orbecore => Orbecore.point_distance(a, b),
     }
 }
 
 /// Whether `a` and `b` meet: their rounded distance is not more than `tol`.
 pub fn points_meet(a: [f64; 3], b: [f64; 3], tol: f64) -> Result<bool, PointsRefused> {
     match which(OpKind::Points) {
-        Which::Solidcore => Solidcore.points_meet(a, b, tol),
+        Which::Orbecore => Orbecore.points_meet(a, b, tol),
     }
 }
 
 /// The vector from `from` to `to`.
 pub fn point_displacement(from: [f64; 2], to: [f64; 2]) -> Result<[f64; 2], PointsRefused> {
     match which(OpKind::Points) {
-        Which::Solidcore => Solidcore.point_displacement(from, to),
+        Which::Orbecore => Orbecore.point_displacement(from, to),
     }
 }
 
 /// The centroid and mean radial distance of a non-empty planar point set.
 pub fn centroid_and_mean_radius(points: &[[f64; 2]]) -> Result<PointSetSummary, PointsRefused> {
     match which(OpKind::Points) {
-        Which::Solidcore => Solidcore.centroid_and_mean_radius(points),
+        Which::Orbecore => Orbecore.centroid_and_mean_radius(points),
     }
 }
 
@@ -43,7 +43,7 @@ pub fn centroid_and_mean_radius(points: &[[f64; 2]]) -> Result<PointSetSummary, 
 /// for a polyline of no points.
 pub fn polyline_2d_closest_point(point: [f64; 2], points: &[[f64; 2]]) -> Result<Option<(f64, [f64; 2])>, PointsRefused> {
     match which(OpKind::Points) {
-        Which::Solidcore => Solidcore.polyline_2d_closest_point(point, points),
+        Which::Orbecore => Orbecore.polyline_2d_closest_point(point, points),
     }
 }
 
@@ -51,7 +51,7 @@ pub fn polyline_2d_closest_point(point: [f64; 2], points: &[[f64; 2]]) -> Result
 /// to a thousandth of the body's box diagonal.
 pub fn stored_face(record: &Brep, face: usize, point: [f64; 3]) -> Result<bool, PointsRefused> {
     match which(OpKind::Points) {
-        Which::Solidcore => Solidcore.stored_face(record, face, point),
+        Which::Orbecore => Orbecore.stored_face(record, face, point),
     }
 }
 
@@ -59,7 +59,7 @@ pub fn stored_face(record: &Brep, face: usize, point: [f64; 3]) -> Result<bool, 
 /// thousandth of the body's box diagonal.
 pub fn stored_edge(record: &Brep, edge: usize, point: [f64; 3]) -> Result<bool, PointsRefused> {
     match which(OpKind::Points) {
-        Which::Solidcore => Solidcore.stored_edge(record, edge, point),
+        Which::Orbecore => Orbecore.stored_edge(record, edge, point),
     }
 }
 
@@ -67,17 +67,17 @@ pub fn stored_edge(record: &Brep, edge: usize, point: [f64; 3]) -> Result<bool, 
 /// where either record doesn't convert or the kernel fails.
 pub fn flush_contact_points(target: &Body, tool: &Body) -> Option<Vec<[f64; 3]>> {
     match which(OpKind::Points) {
-        Which::Solidcore => Solidcore.flush_contact_points(target.record(), tool.record()),
+        Which::Orbecore => Orbecore.flush_contact_points(target.record(), tool.record()),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_ops::measure;
+    use orbecore_ops::measure;
 
     #[test]
-    fn routed_points_are_solidcores() {
+    fn routed_points_are_orbecores() {
         let d = point_distance([0.0; 3], [3.0, 4.0, 0.0]).unwrap();
         let k = measure::point_distance([0.0; 3], [3.0, 4.0, 0.0]).unwrap();
         assert_eq!((d.value, d.bound), (k.value, k.bound));
@@ -90,7 +90,7 @@ mod tests {
         let k = measure::centroid_and_mean_radius(&pts).unwrap();
         assert_eq!((s.centroid, s.mean_distance), (k.centroid, k.mean_distance));
         assert_eq!(polyline_2d_closest_point([1.0, 1.0], &pts).unwrap(), measure::polyline_2d_closest_point([1.0, 1.0], &pts).unwrap());
-        // a refusal carries solidcore's words whole
+        // a refusal carries orbecore's words whole
         let words = measure::point_distance([f64::NAN, 0.0, 0.0], [0.0; 3]).unwrap_err().to_string();
         assert_eq!(point_distance([f64::NAN, 0.0, 0.0], [0.0; 3]), Err(PointsRefused(words)));
     }

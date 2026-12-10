@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-panel-layout"
+name = "orbe-panel-layout"
 description = "Panel placement core for any host of the UI kit: panels registered by id, their dock, floating and window placement, stacking, allocation into rects, and the saved layout as a value"
 version.workspace = true
 edition.workspace = true

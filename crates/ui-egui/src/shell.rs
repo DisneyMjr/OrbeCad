@@ -3,7 +3,7 @@ use crate::ui_kit::{Container, Surface, within};
 use egui::{Rect, pos2};
 
 use crate::SolveApp;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// Shell panels measured after drawing the full-bleed viewport. No design or preferences data.
 #[derive(Default)]
@@ -53,7 +53,7 @@ pub(crate) fn covered_rects(app: &SolveApp) -> Vec<Rect> {
 
 /// Actual persistent workspace footprints for the shared host. Transient menus
 /// remain input shields, without becoming targets for framing or control placement.
-pub(crate) fn host_usable(app: &SolveApp) -> solidcraft_engine::panels::PanelResult<crate::panel_runtime::HostUsableRegion> {
+pub(crate) fn host_usable(app: &SolveApp) -> orbe_engine::panels::PanelResult<crate::panel_runtime::HostUsableRegion> {
     host_usable_in(app, None)
 }
 
@@ -61,9 +61,9 @@ pub(crate) fn host_usable(app: &SolveApp) -> solidcraft_engine::panels::PanelRes
 pub(crate) fn host_usable_in(
     app: &SolveApp,
     viewport: Option<Rect>,
-) -> solidcraft_engine::panels::PanelResult<crate::panel_runtime::HostUsableRegion> {
+) -> orbe_engine::panels::PanelResult<crate::panel_runtime::HostUsableRegion> {
     use crate::panel_runtime::{MAX_USABLE_OBSTACLES, egui_rect, logical_rect, resolve_usable_region};
-    use solidcraft_engine::panels::{Rule, error};
+    use orbe_engine::panels::{Rule, error};
     let frame = app.universal_panel_frame().ok_or_else(|| error(Rule::Lifecycle, "universal host geometry is unavailable"))?;
     let windows = app.viewport.host_windows.as_ref().ok_or_else(|| error(Rule::CollectionLimit, "persistent window footprint limit"))?;
     let mut obstacles = frame.layout.usable.obstacles.clone();
@@ -148,7 +148,7 @@ pub(crate) fn workspace_content(app: &SolveApp, content: Rect) -> Rect {
 
 /// Keep bottom readouts above the current shared-host bottom panels.
 pub(crate) fn bottom_readout_rect(app: &SolveApp, mut viewport: Rect) -> Rect {
-    use solidcraft_engine::panels::Zone;
+    use orbe_engine::panels::Zone;
     let Some(frame) = app.universal_panel_frame() else { return viewport };
     let gap = Tokens::get().space_8;
     for section in &frame.layout.sections {

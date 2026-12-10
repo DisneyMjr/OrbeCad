@@ -5,9 +5,9 @@
 //! 1. The packages to test are the ones the change itself touches: the files that differ from
 //!    the base (`origin/main`, else `main`), committed, uncommitted or untracked, mapped to
 //!    packages by `scripts/ci/affected.py --owners` (CI's own mapping, without the packages
-//!    that depend on them). `solidcore/` is a workspace of its own: its files map to its crates
+//!    that depend on them). `orbecore/` is a workspace of its own: its files map to its crates
 //!    here.
-//! 2. Format (`cargo xtask fmt`, and solidcore/ when it changed).
+//! 2. Format (`cargo xtask fmt`, and orbecore/ when it changed).
 //! 3. The quick repository checks of `cargo xtask ci`: assets, lists, skills, layers,
 //!    ui-containers, mesh-decisions; shared when a selected package is a shared crate or a
 //!    manifest or the lockfile changed, licences when one of those changed, icons when an icon
@@ -15,10 +15,10 @@
 //! 4. `cargo clippy --workspace --all-targets --profile ci -- -D warnings`, as `cargo xtask ci`
 //!    runs it (and reusing its build), so a change that breaks a dependent crate still fails.
 //! 5. The selected packages' tests, with nextest's `ci` profile (no heavy tests).
-//! 6. When solidcore/ code changed, as solidcore/AGENTS.md §4 asks: clippy over the whole
-//!    solidcore workspace; the tests of every solidcore crate except `goldens` and
-//!    `solidcore-ops` (the slow ones), which are tested only when the change touches them (a
-//!    break often shows in a crate the change did not touch); solidcore's wasm check; and, for
+//! 6. When orbecore/ code changed, as orbecore/AGENTS.md §4 asks: clippy over the whole
+//!    orbecore workspace; the tests of every orbecore crate except `goldens` and
+//!    `orbecore-ops` (the slow ones), which are tested only when the change touches them (a
+//!    break often shows in a crate the change did not touch); orbecore's wasm check; and, for
 //!    a kernel change, the goldens of the units named with `--units` (a hint when none are).
 //!    The kernel rig and the publish dry run are left to CI.
 //!
@@ -36,12 +36,12 @@ const USAGE: &str = "usage: cargo xtask fast [--base REF] [-p PACKAGE]... [--uni
 /// to the merge queue too (.github/workflows/ci.yml, "Run tests").
 const WORKSPACE_NEXTEST: [&str; 6] = ["--cargo-profile", "ci", "--profile", "ci", "-E", "not (binary(action_matrix) & test(=action_matrix_sample))"];
 
-/// solidcore crates whose tests are slow (the goldens crate's own tests are about three quarters of
-/// the suite's time, solidcore-ops' about a tenth): tested only when the change touches them.
-const SOLIDCORE_SLOW: [&str; 2] = ["goldens", "solidcore-ops"];
+/// orbecore crates whose tests are slow (the goldens crate's own tests are about three quarters of
+/// the suite's time, orbecore-ops' about a tenth): tested only when the change touches them.
+const ORBECORE_SLOW: [&str; 2] = ["goldens", "orbecore-ops"];
 
-/// solidcore crates that no goldens run reads: a change to only these is not a kernel change.
-const SOLIDCORE_TOOLS: [&str; 2] = ["diagnostics", "xtask"];
+/// orbecore crates that no goldens run reads: a change to only these is not a kernel change.
+const ORBECORE_TOOLS: [&str; 2] = ["diagnostics", "xtask"];
 
 /// The parsed command line.
 #[derive(Debug, Default, PartialEq)]
@@ -91,31 +91,31 @@ struct Selection {
     full: bool,
     /// Workspace packages to test.
     packages: BTreeSet<String>,
-    /// solidcore/ crates to check and test.
-    solidcore: BTreeSet<String>,
-    /// A solidcore/ file outside its crates and docs changed (its manifest, lockfile, fixtures).
-    solidcore_other: bool,
+    /// orbecore/ crates to check and test.
+    orbecore: BTreeSet<String>,
+    /// A orbecore/ file outside its crates and docs changed (its manifest, lockfile, fixtures).
+    orbecore_other: bool,
 }
 
 pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let o = parse(args)?;
-    let sc_root = root.join("solidcore");
+    let sc_root = root.join("orbecore");
     let paths = changed_paths(root, o.base.as_deref())?;
-    let sc_dirs = if sc_root.join("Cargo.toml").is_file() { package_dirs(&metadata_of(solidcore_cargo(&sc_root))?)? } else { Vec::new() };
+    let sc_dirs = if sc_root.join("Cargo.toml").is_file() { package_dirs(&metadata_of(orbecore_cargo(&sc_root))?)? } else { Vec::new() };
     let mut sel = if o.packages.is_empty() {
-        let (sc_paths, rest): (Vec<String>, Vec<String>) = paths.iter().cloned().partition(|p| p.starts_with("solidcore/"));
+        let (sc_paths, rest): (Vec<String>, Vec<String>) = paths.iter().cloned().partition(|p| p.starts_with("orbecore/"));
         let (full, packages) = if rest.is_empty() { (false, BTreeSet::new()) } else { owners(root, &rest)? };
-        let (solidcore, solidcore_other) = solidcore_owners(&sc_dirs, &sc_paths);
-        Selection { full, packages, solidcore, solidcore_other }
+        let (orbecore, orbecore_other) = orbecore_owners(&sc_dirs, &sc_paths);
+        Selection { full, packages, orbecore, orbecore_other }
     } else {
         explicit(&package_dirs(&crate::metadata()?)?, &sc_dirs, &o.packages)?
     };
-    if sel.solidcore_other && sel.solidcore.is_empty() {
-        // solidcore/AGENTS.md §4 tests solidcore itself for any kernel change.
-        sel.solidcore.insert("solidcore".into());
+    if sel.orbecore_other && sel.orbecore.is_empty() {
+        // orbecore/AGENTS.md §4 tests orbecore itself for any kernel change.
+        sel.orbecore.insert("orbecore".into());
     }
     let sc_names: BTreeSet<String> = sc_dirs.iter().map(|(_, n)| n.clone()).collect();
-    let sc_tests = if o.packages.is_empty() { solidcore_suite(&sc_names, &sel.solidcore) } else { sel.solidcore.clone() };
+    let sc_tests = if o.packages.is_empty() { orbecore_suite(&sc_names, &sel.orbecore) } else { sel.orbecore.clone() };
     let kernel = kernel_changed(&sel);
     report(&paths, &sel, &sc_tests, kernel, &o.units);
     if o.list {
@@ -135,8 +135,8 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let changed = |prefix: &str| paths.iter().any(|p| p.starts_with(prefix));
 
     step("fmt", crate::rustfmt::run(root, false));
-    if !sel.solidcore.is_empty() {
-        step("solidcore fmt", crate::rustfmt::run(&sc_root, false));
+    if !sel.orbecore.is_empty() {
+        step("orbecore fmt", crate::rustfmt::run(&sc_root, false));
     }
     step("assets", crate::assets::run(root));
     step("lists", crate::lists::run(root, false));
@@ -144,7 +144,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     step("layers", crate::cmd_layers());
     step("ui-containers", crate::ui_containers::run(root));
     step("mesh-decisions", crate::mesh_decisions::run(root));
-    let manifests = paths.iter().any(|p| p == "Cargo.lock" || p == "Cargo.toml" || (p.ends_with("/Cargo.toml") && !p.starts_with("solidcore/")));
+    let manifests = paths.iter().any(|p| p == "Cargo.lock" || p == "Cargo.toml" || (p.ends_with("/Cargo.toml") && !p.starts_with("orbecore/")));
     if manifests || sel.packages.iter().any(|p| matches!(crate::layers::classify(p), Some(crate::layers::Class::Shared))) {
         step("shared", crate::shared::run(root));
     }
@@ -155,7 +155,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         step("icons", crate::icons::run(root));
     }
 
-    let code_changed = sel.full || !sel.packages.is_empty() || !sel.solidcore.is_empty();
+    let code_changed = sel.full || !sel.packages.is_empty() || !sel.orbecore.is_empty();
     if code_changed {
         let mut c = crate::cargo();
         c.args(["clippy", "--workspace", "--all-targets", "--profile", "ci", "--", "-D", "warnings"]);
@@ -174,18 +174,18 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         println!("fast: the change can also affect packages whose files did not change: CI tests them all; name some with -p");
     }
 
-    if !sel.solidcore.is_empty() {
-        let mut c = solidcore_cargo(&sc_root);
+    if !sel.orbecore.is_empty() {
+        let mut c = orbecore_cargo(&sc_root);
         c.args(["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]);
-        step("solidcore clippy", crate::run(c, "(solidcore) cargo clippy --workspace --all-targets -- -D warnings"));
+        step("orbecore clippy", crate::run(c, "(orbecore) cargo clippy --workspace --all-targets -- -D warnings"));
         if !o.no_tests {
-            // CI's profile for solidcore's tests: optimised, with debug assertions.
-            let nextest = has_nextest(solidcore_cargo(&sc_root));
+            // CI's profile for orbecore's tests: optimised, with debug assertions.
+            let nextest = has_nextest(orbecore_cargo(&sc_root));
             step(
-                "solidcore tests",
+                "orbecore tests",
                 run_tests(
-                    solidcore_cargo(&sc_root),
-                    "(solidcore) ",
+                    orbecore_cargo(&sc_root),
+                    "(orbecore) ",
                     nextest,
                     &["--cargo-profile", "goldens"],
                     &["--profile", "goldens"],
@@ -194,14 +194,14 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
                 ),
             );
         }
-        let mut c = solidcore_cargo(&sc_root);
-        c.args(["check", "-p", "solidcore", "--target", "wasm32-unknown-unknown"]);
-        step("solidcore wasm", crate::run(c, "(solidcore) cargo check -p solidcore --target wasm32-unknown-unknown"));
+        let mut c = orbecore_cargo(&sc_root);
+        c.args(["check", "-p", "orbecore", "--target", "wasm32-unknown-unknown"]);
+        step("orbecore wasm", crate::run(c, "(orbecore) cargo check -p orbecore --target wasm32-unknown-unknown"));
     }
     if !o.units.is_empty() && !o.no_tests {
-        let mut c = solidcore_cargo(&sc_root);
+        let mut c = orbecore_cargo(&sc_root);
         c.args(goldens_args(&o.units));
-        step("solidcore goldens", crate::run(c, &format!("(solidcore) cargo {}", goldens_args(&o.units).join(" "))));
+        step("orbecore goldens", crate::run(c, &format!("(orbecore) cargo {}", goldens_args(&o.units).join(" "))));
     } else if kernel && o.units.is_empty() {
         println!("{}", units_hint());
     }
@@ -221,34 +221,34 @@ fn report(paths: &[String], sel: &Selection, sc_tests: &BTreeSet<String>, kernel
         println!("fast: workspace: the change can affect every package (a manifest, the lockfile, scripts/, ...)");
     }
     println!("fast: workspace packages to test: {}", list(&sel.packages));
-    if !sel.solidcore.is_empty() {
-        println!("fast: solidcore crates changed: {}", list(&sel.solidcore));
-        println!("fast: solidcore: clippy --workspace, wasm check, and the tests of: {}", list(sc_tests));
+    if !sel.orbecore.is_empty() {
+        println!("fast: orbecore crates changed: {}", list(&sel.orbecore));
+        println!("fast: orbecore: clippy --workspace, wasm check, and the tests of: {}", list(sc_tests));
     }
     if !units.is_empty() {
-        println!("fast: solidcore goldens of the units: {}", units.join(" "));
+        println!("fast: orbecore goldens of the units: {}", units.join(" "));
     } else if kernel {
         println!("{}", units_hint());
     }
 }
 
-/// The solidcore crates to test: every crate of its workspace except the slow ones
-/// ([`SOLIDCORE_SLOW`]), which are tested only when they changed.
-fn solidcore_suite(all: &BTreeSet<String>, changed: &BTreeSet<String>) -> BTreeSet<String> {
+/// The orbecore crates to test: every crate of its workspace except the slow ones
+/// ([`ORBECORE_SLOW`]), which are tested only when they changed.
+fn orbecore_suite(all: &BTreeSet<String>, changed: &BTreeSet<String>) -> BTreeSet<String> {
     if changed.is_empty() {
         return BTreeSet::new();
     }
-    all.iter().filter(|c| !SOLIDCORE_SLOW.contains(&c.as_str()) || changed.contains(*c)).cloned().collect()
+    all.iter().filter(|c| !ORBECORE_SLOW.contains(&c.as_str()) || changed.contains(*c)).cloned().collect()
 }
 
-/// Whether the change is a kernel change, one whose goldens solidcore/AGENTS.md §4 asks for: a
-/// solidcore crate other than its tools changed, or a code file outside its crates (manifest,
+/// Whether the change is a kernel change, one whose goldens orbecore/AGENTS.md §4 asks for: a
+/// orbecore crate other than its tools changed, or a code file outside its crates (manifest,
 /// lockfile, unit statuses, fixtures).
 fn kernel_changed(sel: &Selection) -> bool {
-    sel.solidcore_other || sel.solidcore.iter().any(|c| !SOLIDCORE_TOOLS.contains(&c.as_str()))
+    sel.orbecore_other || sel.orbecore.iter().any(|c| !ORBECORE_TOOLS.contains(&c.as_str()))
 }
 
-/// `cargo` arguments, in solidcore/, that check the goldens of `units` (one run for all of them).
+/// `cargo` arguments, in orbecore/, that check the goldens of `units` (one run for all of them).
 fn goldens_args(units: &[String]) -> Vec<String> {
     let mut a: Vec<String> = ["run", "--profile", "goldens", "-p", "goldens", "--"].iter().map(|s| s.to_string()).collect();
     for u in units {
@@ -262,7 +262,7 @@ fn goldens_args(units: &[String]) -> Vec<String> {
 fn units_hint() -> String {
     "fast: kernel files changed, but no --units, so no goldens run: name the units you touched (your PR's `Units:` line) with\n  \
      cargo xtask fast --units <id,...>\n\
-     fast: solidcore/AGENTS.md §4 asks for the goldens of every unit you touched; CI runs them all."
+     fast: orbecore/AGENTS.md §4 asks for the goldens of every unit you touched; CI runs them all."
         .to_string()
 }
 
@@ -316,9 +316,9 @@ fn parse_owners(out: &str) -> Result<(bool, BTreeSet<String>), String> {
     Ok((full, field("packages=")?.split_whitespace().map(str::to_string).collect()))
 }
 
-/// solidcore/ files that no build, test or goldens run reads (solidcore/scripts/ci/changes.sh's
-/// DOCS_ONLY), relative to solidcore/.
-fn solidcore_docs_only(path: &str) -> bool {
+/// orbecore/ files that no build, test or goldens run reads (orbecore/scripts/ci/changes.sh's
+/// DOCS_ONLY), relative to orbecore/.
+fn orbecore_docs_only(path: &str) -> bool {
     path.starts_with("plan/findings/")
         || path.starts_with("plan/upstream-issues/")
         || path.strip_prefix("plan/").is_some_and(|p| !p.contains('/') && p.ends_with(".md"))
@@ -326,31 +326,31 @@ fn solidcore_docs_only(path: &str) -> bool {
         || (!path.contains('/') && path.ends_with(".md"))
 }
 
-/// The solidcore crates the `solidcore/...` paths change, and whether another code file
+/// The orbecore crates the `orbecore/...` paths change, and whether another code file
 /// (a manifest, the lockfile, fixtures, harness) changed.
-fn solidcore_owners(dirs: &[(String, String)], paths: &[String]) -> (BTreeSet<String>, bool) {
+fn orbecore_owners(dirs: &[(String, String)], paths: &[String]) -> (BTreeSet<String>, bool) {
     let mut crates = BTreeSet::new();
     let mut other = false;
-    for path in paths.iter().filter_map(|p| p.strip_prefix("solidcore/")) {
+    for path in paths.iter().filter_map(|p| p.strip_prefix("orbecore/")) {
         if let Some((_, name)) = dirs.iter().filter(|(d, _)| !d.is_empty() && path.starts_with(d.as_str())).max_by_key(|(d, _)| d.len()) {
             crates.insert(name.clone());
-        } else if !solidcore_docs_only(path) {
+        } else if !orbecore_docs_only(path) {
             other = true;
         }
     }
     (crates, other)
 }
 
-/// The packages named with -p, each found in the workspace or in solidcore/.
+/// The packages named with -p, each found in the workspace or in orbecore/.
 fn explicit(ws: &[(String, String)], sc: &[(String, String)], names: &[String]) -> Result<Selection, String> {
     let mut sel = Selection::default();
     for n in names {
         if ws.iter().any(|(_, w)| w == n) {
             sel.packages.insert(n.clone());
         } else if sc.iter().any(|(_, s)| s == n) {
-            sel.solidcore.insert(n.clone());
+            sel.orbecore.insert(n.clone());
         } else {
-            return Err(format!("no package `{n}` in the workspace or in solidcore/"));
+            return Err(format!("no package `{n}` in the workspace or in orbecore/"));
         }
     }
     Ok(sel)
@@ -380,9 +380,9 @@ fn metadata_of(mut c: Command) -> Result<serde_json::Value, String> {
     serde_json::from_slice(&out.stdout).map_err(|e| format!("cargo metadata: bad JSON: {e}"))
 }
 
-/// Cargo in solidcore/, with solidcore/rust-toolchain.toml choosing the toolchain: the toolchain
+/// Cargo in orbecore/, with orbecore/rust-toolchain.toml choosing the toolchain: the toolchain
 /// rustup chose for `cargo xtask` would otherwise win.
-fn solidcore_cargo(dir: &Path) -> Command {
+fn orbecore_cargo(dir: &Path) -> Command {
     let mut c = Command::new("cargo");
     c.current_dir(dir);
     for var in ["RUSTUP_TOOLCHAIN", "CARGO", "RUSTC", "CARGO_MANIFEST_DIR"] {
@@ -484,36 +484,36 @@ mod tests {
     }
 
     #[test]
-    fn solidcore_paths_map_to_their_crate_and_docs_to_nothing() {
+    fn orbecore_paths_map_to_their_crate_and_docs_to_nothing() {
         let dirs =
-            vec![("crates/solidcore/".to_string(), "solidcore".to_string()), ("crates/solidcore-ops/".to_string(), "solidcore-ops".to_string())];
+            vec![("crates/orbecore/".to_string(), "orbecore".to_string()), ("crates/orbecore-ops/".to_string(), "orbecore-ops".to_string())];
         let paths = |ps: &[&str]| ps.iter().map(|p| p.to_string()).collect::<Vec<_>>();
-        let (crates, other) = solidcore_owners(
+        let (crates, other) = orbecore_owners(
             &dirs,
-            &paths(&["solidcore/crates/solidcore-ops/src/lib.rs", "solidcore/docs/x.md", "solidcore/plan/findings/y.md", "solidcore/README.md"]),
+            &paths(&["orbecore/crates/orbecore-ops/src/lib.rs", "orbecore/docs/x.md", "orbecore/plan/findings/y.md", "orbecore/README.md"]),
         );
-        assert_eq!(crates, set(&["solidcore-ops"]));
+        assert_eq!(crates, set(&["orbecore-ops"]));
         assert!(!other);
-        let (crates, other) = solidcore_owners(&dirs, &paths(&["solidcore/Cargo.lock", "solidcore/plan/units/z.toml"]));
+        let (crates, other) = orbecore_owners(&dirs, &paths(&["orbecore/Cargo.lock", "orbecore/plan/units/z.toml"]));
         assert!(crates.is_empty());
         assert!(other);
     }
 
     #[test]
-    fn solidcore_tests_every_crate_but_the_slow_ones_unless_they_changed() {
-        let all = set(&["goldens", "solidcore", "solidcore-convert", "solidcore-ops", "ssi", "xtask"]);
+    fn orbecore_tests_every_crate_but_the_slow_ones_unless_they_changed() {
+        let all = set(&["goldens", "orbecore", "orbecore-convert", "orbecore-ops", "ssi", "xtask"]);
         // A change to one small crate tests the others too (a break often shows elsewhere).
-        assert_eq!(solidcore_suite(&all, &set(&["ssi"])), set(&["solidcore", "solidcore-convert", "ssi", "xtask"]));
-        assert_eq!(solidcore_suite(&all, &set(&["solidcore-ops"])), set(&["solidcore", "solidcore-convert", "solidcore-ops", "ssi", "xtask"]));
-        assert_eq!(solidcore_suite(&all, &set(&["goldens", "solidcore-ops"])), all);
-        assert!(solidcore_suite(&all, &set(&[])).is_empty());
+        assert_eq!(orbecore_suite(&all, &set(&["ssi"])), set(&["orbecore", "orbecore-convert", "ssi", "xtask"]));
+        assert_eq!(orbecore_suite(&all, &set(&["orbecore-ops"])), set(&["orbecore", "orbecore-convert", "orbecore-ops", "ssi", "xtask"]));
+        assert_eq!(orbecore_suite(&all, &set(&["goldens", "orbecore-ops"])), all);
+        assert!(orbecore_suite(&all, &set(&[])).is_empty());
     }
 
     #[test]
     fn a_kernel_change_wants_goldens_and_a_tool_change_does_not() {
-        let sel = |crates: &[&str], other: bool| Selection { solidcore: set(crates), solidcore_other: other, ..Selection::default() };
-        assert!(kernel_changed(&sel(&["solidcore"], false)));
-        assert!(kernel_changed(&sel(&["xtask", "solidcore-ops"], false)));
+        let sel = |crates: &[&str], other: bool| Selection { orbecore: set(crates), orbecore_other: other, ..Selection::default() };
+        assert!(kernel_changed(&sel(&["orbecore"], false)));
+        assert!(kernel_changed(&sel(&["xtask", "orbecore-ops"], false)));
         assert!(kernel_changed(&sel(&[], true)));
         assert!(!kernel_changed(&sel(&["xtask", "diagnostics"], false)));
         assert!(!kernel_changed(&sel(&[], false)));
@@ -538,10 +538,10 @@ mod tests {
 
     #[test]
     fn named_packages_are_found_in_either_workspace() {
-        let ws = vec![("crates/engine/".to_string(), "solidcraft-engine".to_string())];
-        let sc = vec![("crates/solidcore/".to_string(), "solidcore".to_string())];
-        let sel = explicit(&ws, &sc, &["solidcraft-engine".into(), "solidcore".into()]).unwrap();
-        assert_eq!((sel.packages, sel.solidcore), (set(&["solidcraft-engine"]), set(&["solidcore"])));
+        let ws = vec![("crates/engine/".to_string(), "orbe-engine".to_string())];
+        let sc = vec![("crates/orbecore/".to_string(), "orbecore".to_string())];
+        let sel = explicit(&ws, &sc, &["orbe-engine".into(), "orbecore".into()]).unwrap();
+        assert_eq!((sel.packages, sel.orbecore), (set(&["orbe-engine"]), set(&["orbecore"])));
         assert!(explicit(&ws, &sc, &["nope".into()]).is_err());
     }
 

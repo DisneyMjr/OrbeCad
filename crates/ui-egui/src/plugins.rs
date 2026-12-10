@@ -14,11 +14,11 @@ use crate::SolveApp;
 use crate::ui_kit::BackingTooltipExt as _;
 
 /// Route namespaced entries through the existing approval gate and dedicated transaction worker.
-pub(crate) fn normalize_request(session: &solidcraft_engine::Session, method: &str, params: &mut serde_json::Value) -> Result<(), String> {
-    fn normalize(session: &solidcraft_engine::Session, step: &mut serde_json::Value) -> Result<(), String> {
+pub(crate) fn normalize_request(session: &orbe_engine::Session, method: &str, params: &mut serde_json::Value) -> Result<(), String> {
+    fn normalize(session: &orbe_engine::Session, step: &mut serde_json::Value) -> Result<(), String> {
         let Some(command) = step.get("command").or_else(|| step.get("id")).and_then(serde_json::Value::as_str) else { return Ok(()) };
         let inputs = step.get("params").unwrap_or(&serde_json::Value::Null);
-        let Some(resolved) = solidcraft_engine::plugin::resolve_call(session, command, inputs).map_err(|e| e.to_string())? else { return Ok(()) };
+        let Some(resolved) = orbe_engine::plugin::resolve_call(session, command, inputs).map_err(|e| e.to_string())? else { return Ok(()) };
         if let Some(step) = step.as_object_mut() {
             step.remove("id");
             step.insert("command".into(), "plugin.run".into());
@@ -29,7 +29,7 @@ pub(crate) fn normalize_request(session: &solidcraft_engine::Session, method: &s
     match method {
         "engine.execute" | "command" => normalize(session, params),
         "engine.batch" | "engine.script" => {
-            solidcraft_engine::script_steps(params).map_err(|e| e.to_string())?;
+            orbe_engine::script_steps(params).map_err(|e| e.to_string())?;
             let steps = if params.is_array() { params.as_array_mut() } else { params.get_mut("commands").and_then(serde_json::Value::as_array_mut) };
             if let Some(steps) = steps {
                 for step in steps.iter_mut() {
@@ -47,13 +47,13 @@ pub(crate) fn normalize_request(session: &solidcraft_engine::Session, method: &s
 /// `file.export` through an installed exporter, alone or as a batch step. The chat asks before
 /// such a request in every mode, whatever was allowed before: running a plugin's code needs the
 /// user's go each time.
-pub(crate) fn runs_plugin_code(session: &solidcraft_engine::Session, method: &str, params: &serde_json::Value) -> bool {
+pub(crate) fn runs_plugin_code(session: &orbe_engine::Session, method: &str, params: &serde_json::Value) -> bool {
     let step = |step: &serde_json::Value| {
         let Some(command) = step.get("command").or_else(|| step.get("id")).and_then(serde_json::Value::as_str) else { return false };
         let params = step.get("params").unwrap_or(&serde_json::Value::Null);
         command.eq_ignore_ascii_case("plugin.run")
-            || solidcraft_engine::cmd::runs_plugin_importer(session, command, params)
-            || solidcraft_engine::cmd::runs_plugin_exporter(session, command, params)
+            || orbe_engine::cmd::runs_plugin_importer(session, command, params)
+            || orbe_engine::cmd::runs_plugin_exporter(session, command, params)
     };
     match method {
         "engine.execute" | "command" => step(params),
@@ -71,7 +71,7 @@ pub const MAX_DISABLED: usize = 256;
 pub const MAX_PICTURES: usize = 64;
 pub const MAX_PICTURE_PATH: usize = 1024;
 /// `plugin.json` larger than this is refused.
-const MAX_MANIFEST_BYTES: u64 = solidcraft_engine::plugin::MAX_MANIFEST_BYTES as u64;
+const MAX_MANIFEST_BYTES: u64 = orbe_engine::plugin::MAX_MANIFEST_BYTES as u64;
 
 /// One installed plugin, as its manifest describes it.
 #[derive(Clone, Debug)]
@@ -85,8 +85,8 @@ pub struct Plugin {
     pub approval: String,
     pub disabled: bool,
     pub groups: std::collections::BTreeSet<String>,
-    pub entries: Vec<solidcraft_engine::plugin::Entry>,
-    pub ribbon_groups: Vec<solidcraft_engine::plugin::RibbonGroup>,
+    pub entries: Vec<orbe_engine::plugin::Entry>,
+    pub ribbon_groups: Vec<orbe_engine::plugin::RibbonGroup>,
     /// The images its entries and ribbon groups name, read from the package (`plugin_images`): each relative path
     /// with the icon name it is drawn by.
     pub images: std::collections::BTreeMap<String, String>,
@@ -98,7 +98,7 @@ pub struct Plugin {
     /// Its panel shaders (`shaders@0.2`), as `shaders`.
     pub panels: Vec<(String, String)>,
     /// The sliders of its shaders that have any, by the same key.
-    pub shader_settings: std::collections::BTreeMap<String, Vec<solidcraft_engine::plugin::shader::ShaderSetting>>,
+    pub shader_settings: std::collections::BTreeMap<String, Vec<orbe_engine::plugin::shader::ShaderSetting>>,
     /// Its textures a person chooses (`choose` in the manifest): `plugin/shader/<texture name>` and the label.
     pub pictures: Vec<(String, String)>,
     /// The GitHub `owner/repo` its updates come from (`plugin_updates`).
@@ -191,11 +191,11 @@ type ListedKey = (Vec<u8>, Option<(u64, std::time::SystemTime)>);
 /// (Preferences, menus, ribbon slots). Hashing a large component stalls the thread that does it
 /// (#21228), so an unchanged manifest and component reuse the hash worked out before. Running a
 /// plugin never takes this path: it reads and hashes the package again (`read_package`).
-fn read_package_listed(dir: &Path, folder: &str) -> Result<(solidcraft_engine::plugin::Manifest, String), String> {
+fn read_package_listed(dir: &Path, folder: &str) -> Result<(orbe_engine::plugin::Manifest, String), String> {
     static LISTED: std::sync::Mutex<Option<std::collections::HashMap<std::path::PathBuf, (ListedKey, String)>>> = std::sync::Mutex::new(None);
-    let key = || -> Option<(solidcraft_engine::plugin::Manifest, ListedKey)> {
+    let key = || -> Option<(orbe_engine::plugin::Manifest, ListedKey)> {
         let bytes = std::fs::read(dir.join("plugin.json")).ok()?;
-        let manifest = solidcraft_engine::plugin::parse_manifest(&bytes, folder).ok()?;
+        let manifest = orbe_engine::plugin::parse_manifest(&bytes, folder).ok()?;
         let component = match &manifest.runtime {
             Some(runtime) => {
                 let meta = std::fs::metadata(dir.join(&runtime.module)).ok()?;
@@ -213,7 +213,7 @@ fn read_package_listed(dir: &Path, folder: &str) -> Result<(solidcraft_engine::p
     {
         return Ok((manifest.clone(), approval.clone()));
     }
-    let package = solidcraft_engine::plugin::read_package(&dir.to_string_lossy()).map_err(|e| e.to_string())?;
+    let package = orbe_engine::plugin::read_package(&dir.to_string_lossy()).map_err(|e| e.to_string())?;
     if let Some((_, key)) = known
         && let Ok(mut listed) = LISTED.lock()
     {
@@ -229,11 +229,11 @@ fn read_plugin(dir: &Path, folder: &str) -> Result<(Plugin, bool), String> {
         return Err("plugin.json is missing or larger than 64 KiB".into());
     }
     let (parsed, approval) = read_package_listed(dir, folder)?;
-    let of = |kind: solidcraft_engine::plugin::shader::ShaderKind| -> Vec<(String, String)> {
+    let of = |kind: orbe_engine::plugin::shader::ShaderKind| -> Vec<(String, String)> {
         parsed.shaders.iter().filter(|s| s.kind == kind).map(|shader| (format!("{}/{}", parsed.id, shader.id), shader.name.clone())).collect()
     };
-    let (shaders, tints) = (of(solidcraft_engine::plugin::shader::ShaderKind::Background), of(solidcraft_engine::plugin::shader::ShaderKind::Tint));
-    let panels = of(solidcraft_engine::plugin::shader::ShaderKind::Panel);
+    let (shaders, tints) = (of(orbe_engine::plugin::shader::ShaderKind::Background), of(orbe_engine::plugin::shader::ShaderKind::Tint));
+    let panels = of(orbe_engine::plugin::shader::ShaderKind::Panel);
     let shader_settings =
         parsed.shaders.iter().filter(|s| !s.settings.is_empty()).map(|s| (format!("{}/{}", parsed.id, s.id), s.settings.clone())).collect();
     let pictures = parsed
@@ -353,14 +353,14 @@ pub(crate) fn inventory<'a>(dir: Option<&Path>, inspected: impl Iterator<Item = 
 
 /// Exact integer controls retain all u64 ceilings, without a float slider conversion.
 pub(crate) struct LimitInputs {
-    applied: solidcraft_engine::plugin::HostLimits,
+    applied: orbe_engine::plugin::HostLimits,
     fuel: String,
     memory: String,
     host_calls: String,
     deadline_ms: String,
 }
-impl From<solidcraft_engine::plugin::HostLimits> for LimitInputs {
-    fn from(applied: solidcraft_engine::plugin::HostLimits) -> Self {
+impl From<orbe_engine::plugin::HostLimits> for LimitInputs {
+    fn from(applied: orbe_engine::plugin::HostLimits) -> Self {
         Self {
             fuel: applied.max_fuel.to_string(),
             memory: applied.max_memory_mib.to_string(),
@@ -370,8 +370,8 @@ impl From<solidcraft_engine::plugin::HostLimits> for LimitInputs {
         }
     }
 }
-pub(crate) fn host_limits(p: &crate::prefs::Prefs) -> solidcraft_engine::plugin::HostLimits {
-    solidcraft_engine::plugin::HostLimits {
+pub(crate) fn host_limits(p: &crate::prefs::Prefs) -> orbe_engine::plugin::HostLimits {
+    orbe_engine::plugin::HostLimits {
         max_fuel: p.plugin_max_fuel,
         max_memory_mib: p.plugin_max_memory_mib,
         max_host_calls: p.plugin_max_host_calls,
@@ -404,7 +404,7 @@ pub(crate) fn persist_grants(app: &mut SolveApp) -> Result<(), String> {
 /// Start sharing grants through the plugins folder's grant store ([`SolveApp::share_plugin_grants`]).
 pub(crate) fn share_grants(app: &mut SolveApp) {
     let Some(dir) = app.session.plugin_state.plugins_dir() else { return };
-    let mut synced = solidcraft_engine::plugin::grant_store::Synced::default();
+    let mut synced = orbe_engine::plugin::grant_store::Synced::default();
     if let Err(e) = synced.adopt(&dir, &mut app.preferences.plugin_grants) {
         log::warn!("plugins: approvals could not be shared with the command line: {e}");
     }
@@ -425,18 +425,18 @@ fn sync_store(app: &mut SolveApp) -> Result<(), String> {
 }
 
 /// Bound persisted grants as strictly as manifest permissions, including host folder paths.
-pub(crate) fn valid_grants(grants: &solidcraft_engine::plugin::Grants) -> bool {
-    solidcraft_engine::plugin::grant_store::valid_record(grants)
+pub(crate) fn valid_grants(grants: &orbe_engine::plugin::Grants) -> bool {
+    orbe_engine::plugin::grant_store::valid_record(grants)
 }
 
 pub(crate) enum PackageAction {
     Describe { path: String },
     Install,
     Remove,
-    Control { request: crate::control::ControlRequest, level: Option<solidcraft_engine::schema::ParamCheck> },
+    Control { request: crate::control::ControlRequest, level: Option<orbe_engine::schema::ParamCheck> },
 }
 
-type PackageReply = Result<(serde_json::Value, solidcraft_engine::plugin::AppState), String>;
+type PackageReply = Result<(serde_json::Value, orbe_engine::plugin::AppState), String>;
 
 /// How long a package job may run before the app gives up on it and takes the next one (#20814).
 /// Reading, checking and unpacking even the largest package takes seconds; a job still silent after
@@ -492,7 +492,7 @@ fn job_subject(command: &str, params: &serde_json::Value) -> Option<String> {
 pub(crate) struct PackageJob {
     command: &'static str,
     action: PackageAction,
-    grants_before: std::collections::BTreeMap<String, solidcraft_engine::plugin::Grants>,
+    grants_before: std::collections::BTreeMap<String, orbe_engine::plugin::Grants>,
     /// `PrefsWindow::grants_revision` when the job started.
     revision: u64,
     done: std::sync::mpsc::Receiver<PackageReply>,
@@ -515,7 +515,7 @@ impl PackageJob {
         command: &'static str,
         subject: Option<String>,
         action: PackageAction,
-        grants_before: std::collections::BTreeMap<String, solidcraft_engine::plugin::Grants>,
+        grants_before: std::collections::BTreeMap<String, orbe_engine::plugin::Grants>,
         revision: u64,
         done: std::sync::mpsc::Receiver<PackageReply>,
     ) -> Self {
@@ -543,7 +543,7 @@ fn busy_message_at(app: &SolveApp, now: web_time::Instant) -> String {
     };
     let running = now.saturating_duration_since(job.started).as_secs().to_string();
     // The saved language, as `SolveApp::tr` reads it: the control channel has no render scope.
-    solidcraft_ui_text::Locale::for_language(&app.preferences.language)
+    orbe_ui_text::Locale::for_language(&app.preferences.language)
         .format("prefs.plugin_busy_running", &[("what", &what), ("seconds", &running), ("limit", &PACKAGE_DEADLINE.as_secs().to_string())])
 }
 
@@ -552,15 +552,15 @@ pub(crate) fn busy(app: &SolveApp) -> bool {
 }
 
 pub(crate) fn start_package(app: &mut SolveApp, command: &'static str, params: serde_json::Value, action: PackageAction) -> Result<(), String> {
-    spawn_package(app, command, params, solidcraft_engine::io::vfs::current_scope(), None, action)
+    spawn_package(app, command, params, orbe_engine::io::vfs::current_scope(), None, action)
 }
 
 fn spawn_package(
     app: &mut SolveApp,
     command: &'static str,
     params: serde_json::Value,
-    scope: Option<solidcraft_engine::io::vfs::PathScope>,
-    level: Option<solidcraft_engine::schema::ParamCheck>,
+    scope: Option<orbe_engine::io::vfs::PathScope>,
+    level: Option<orbe_engine::schema::ParamCheck>,
     action: PackageAction,
 ) -> Result<(), String> {
     if busy(app) {
@@ -579,7 +579,7 @@ fn spawn_package(
         std::thread::Builder::new()
             .name("plugin-package".into())
             .spawn(move || {
-                let reply = solidcraft_engine::io::vfs::scoped(scope, || {
+                let reply = orbe_engine::io::vfs::scoped(scope, || {
                     copy.execute(command, &params).map(|reply| (reply, copy.plugin_state)).map_err(|e| e.to_string())
                 });
                 let _ = send.send(reply);
@@ -617,7 +617,7 @@ fn tick_at(app: &mut SolveApp, ctx: &egui::Context, wait: bool, now: web_time::I
                 ctx.request_repaint_after(std::time::Duration::from_millis(50));
                 return;
             }
-            Err(std::sync::mpsc::TryRecvError::Empty) => Err(solidcraft_ui_text::Locale::for_language(&app.preferences.language)
+            Err(std::sync::mpsc::TryRecvError::Empty) => Err(orbe_ui_text::Locale::for_language(&app.preferences.language)
                 .format("prefs.plugin_job_abandoned", &[("command", job.command), ("seconds", &PACKAGE_DEADLINE.as_secs().to_string())])),
             Err(error) => Err(error.to_string()),
         }
@@ -707,7 +707,7 @@ pub(crate) fn offload_control(
     }
     let Ok(execute) = crate::control_params::parse::<crate::control_params::Execute>(&request.params) else { return Some(request) };
     let Some(command) =
-        solidcraft_engine::find_command(&execute.command).map(|spec| spec.id).filter(|id| matches!(*id, "plugin.install" | "plugin.remove"))
+        orbe_engine::find_command(&execute.command).map(|spec| spec.id).filter(|id| matches!(*id, "plugin.install" | "plugin.remove"))
     else {
         return Some(request);
     };
@@ -738,7 +738,7 @@ pub(crate) fn offload_control(
 
 fn remove_confirmation(app: &mut SolveApp, ctx: &egui::Context) {
     let Some((id, name)) = app.prefs_window.plugin_remove.clone() else { return };
-    let title = solidcraft_ui_text::format("prefs.plugin_remove_title", &[("name", &name)]);
+    let title = orbe_ui_text::format("prefs.plugin_remove_title", &[("name", &name)]);
     let data_label = app.tr("prefs.plugin_remove_user_data").to_owned();
     let (closed, action) = crate::ui_kit::Confirm::new(egui::Id::unique("plugin_remove"), "delete", &title)
         .tone(crate::ui_kit::Tone::Danger)
@@ -763,8 +763,8 @@ fn remove_confirmation(app: &mut SolveApp, ctx: &egui::Context) {
     }
 }
 
-fn parsed_limits(input: &LimitInputs) -> Option<solidcraft_engine::plugin::HostLimits> {
-    let limits = solidcraft_engine::plugin::HostLimits {
+fn parsed_limits(input: &LimitInputs) -> Option<orbe_engine::plugin::HostLimits> {
+    let limits = orbe_engine::plugin::HostLimits {
         max_fuel: input.fuel.trim().parse().ok()?,
         max_memory_mib: input.memory.trim().parse().ok()?,
         max_host_calls: input.host_calls.trim().parse().ok()?,
@@ -846,9 +846,9 @@ pub fn page(app: &mut SolveApp, ui: &mut egui::Ui) {
 
 pub(crate) fn page_in_dir(app: &mut SolveApp, ui: &mut egui::Ui, dir: Option<&Path>) {
     crate::ui_kit::settings_page(ui, |ui| {
-        crate::ui_kit::settings_heading(ui, solidcraft_ui_text::tr("ui.plugins"), solidcraft_ui_text::tr("prefs.plugins_intro"));
+        crate::ui_kit::settings_heading(ui, orbe_ui_text::tr("ui.plugins"), orbe_ui_text::tr("prefs.plugins_intro"));
         let Some(dir) = dir else {
-            ui.label(solidcraft_ui_text::tr("ui.plugins_desktop"));
+            ui.label(orbe_ui_text::tr("ui.plugins_desktop"));
             return;
         };
         let plugins = crate::plugin_slots::preferences_inventory(app, dir);
@@ -856,18 +856,18 @@ pub(crate) fn page_in_dir(app: &mut SolveApp, ui: &mut egui::Ui, dir: Option<&Pa
             // First-time users need the package format and a way to find the guide before
             // global host resource limits, which are rarely useful without a plugin (#18764).
             let intro =
-                crate::ui_kit::text(ui, solidcraft_ui_text::tr("prefs.plugins_get_started"), crate::ui_kit::Text::Hint("plugins_get_started"));
+                crate::ui_kit::text(ui, orbe_ui_text::tr("prefs.plugins_get_started"), crate::ui_kit::Text::Hint("plugins_get_started"));
             crate::scenario::publish_rect("prefs:plugins:get_started", intro.rect);
             ui.add_space(8.0);
         }
         // Install plugin…: pick a .zip, review what it asks for, install it.
-        let install = crate::ui_kit::icon_label_button(ui, solidcraft_ui_text::tr("plugin_install.menu"), "import", !busy(app), false);
+        let install = crate::ui_kit::icon_label_button(ui, orbe_ui_text::tr("plugin_install.menu"), "import", !busy(app), false);
         crate::scenario::publish_target("prefs:plugins:install", install.rect);
         if install.clicked() {
             crate::plugin_install::start(app);
         }
         ui.add_space(8.0);
-        let t = solidcraft_theme::Tokens::get();
+        let t = orbe_theme::Tokens::get();
         let path = dir.display().to_string();
         let searching = crate::ui_kit::settings_search::querying(ui);
         // The page's own box is for browsing Plugins. The dialog search is the filter while it is active.
@@ -876,7 +876,7 @@ pub(crate) fn page_in_dir(app: &mut SolveApp, ui: &mut egui::Ui, dir: Option<&Pa
                 ui,
                 ui.scope_id().with("plugins_search"),
                 &mut app.prefs_window.plugin_query,
-                solidcraft_ui_text::tr("ui.plugins_search"),
+                orbe_ui_text::tr("ui.plugins_search"),
             );
             ui.add_space(8.0);
         }
@@ -885,11 +885,11 @@ pub(crate) fn page_in_dir(app: &mut SolveApp, ui: &mut egui::Ui, dir: Option<&Pa
         crate::ui_kit::settings_list_section(
             ui,
             "plugins_installed",
-            solidcraft_ui_text::tr("prefs.plugins_installed"),
+            orbe_ui_text::tr("prefs.plugins_installed"),
             Some(&plugins.len().to_string()),
             |ui| {
                 if plugins.is_empty() && (!searching || crate::ui_kit::settings_search::shows_all(ui)) {
-                    crate::ui_kit::text(ui, solidcraft_ui_text::tr("ui.plugins_empty"), crate::ui_kit::Text::Hint("plugins_empty"));
+                    crate::ui_kit::text(ui, orbe_ui_text::tr("ui.plugins_empty"), crate::ui_kit::Text::Hint("plugins_empty"));
                 }
                 ui.spacing_mut().item_spacing.y = t.space_8;
                 let mut shown = 0usize;
@@ -911,14 +911,14 @@ pub(crate) fn page_in_dir(app: &mut SolveApp, ui: &mut egui::Ui, dir: Option<&Pa
                     }
                 }
                 if !searching && !plugins.is_empty() && shown == 0 {
-                    ui.label(solidcraft_ui_text::tr("ui.plugins_none"));
+                    ui.label(orbe_ui_text::tr("ui.plugins_none"));
                 }
             },
         );
         if !searching && query.trim().is_empty() && !skipped.is_empty() {
             ui.add_space(6.0);
             ui.label(
-                RichText::new(solidcraft_ui_text::format("ui.plugins_skipped", &[("count", &skipped.len().to_string())]))
+                RichText::new(orbe_ui_text::format("ui.plugins_skipped", &[("count", &skipped.len().to_string())]))
                     .size(t.font_small)
                     .color(t.text_dim),
             );
@@ -930,7 +930,7 @@ pub(crate) fn page_in_dir(app: &mut SolveApp, ui: &mut egui::Ui, dir: Option<&Pa
         ui.add_space(8.0);
         let was_expanded = app.preferences.plugin_limits_expanded;
         let advanced =
-            crate::ui_kit::checkbox(ui, solidcraft_ui_text::tr("prefs.plugins_advanced_limits"), &mut app.preferences.plugin_limits_expanded);
+            crate::ui_kit::checkbox(ui, orbe_ui_text::tr("prefs.plugins_advanced_limits"), &mut app.preferences.plugin_limits_expanded);
         crate::scenario::publish_target("prefs:plugins:advanced_limits", advanced.rect);
         if was_expanded && !app.preferences.plugin_limits_expanded {
             // Do not leave a hidden, unfinished fuel or memory change pending for Apply.
@@ -941,15 +941,15 @@ pub(crate) fn page_in_dir(app: &mut SolveApp, ui: &mut egui::Ui, dir: Option<&Pa
         }
         crate::ui_kit::checkbox(
             ui,
-            solidcraft_ui_text::tr("prefs.plugin_remember_dialog_position"),
+            orbe_ui_text::tr("prefs.plugin_remember_dialog_position"),
             &mut app.preferences.plugin_remember_dialog_position,
         )
-        .on_hover_text(solidcraft_ui_text::tr("prefs.plugin_remember_dialog_position_help"));
+        .on_hover_text(orbe_ui_text::tr("prefs.plugin_remember_dialog_position_help"));
         ui.add_space(8.0);
         if !searching {
             ui.horizontal(|ui| {
-                let button = crate::ui_kit::icon_label_button(ui, solidcraft_ui_text::tr("prefs.plugins_show_folder"), "folder", true, false)
-                    .backing_on_hover_text(solidcraft_ui_text::format("ui.plugins_note", &[("path", &path)]));
+                let button = crate::ui_kit::icon_label_button(ui, orbe_ui_text::tr("prefs.plugins_show_folder"), "folder", true, false)
+                    .backing_on_hover_text(orbe_ui_text::format("ui.plugins_note", &[("path", &path)]));
                 crate::scenario::publish_target("prefs:plugins:folder", button.rect);
                 if button.clicked() {
                     if let Err(e) = std::fs::create_dir_all(dir) {
@@ -968,7 +968,7 @@ pub(crate) fn page_in_dir(app: &mut SolveApp, ui: &mut egui::Ui, dir: Option<&Pa
 /// What was approved at install for `plugin`'s current package, in plain words: command groups,
 /// folders with their access, fuel and memory. Grants made for another version count for nothing.
 pub(crate) fn approved_text(app: &SolveApp, plugin: &Plugin) -> String {
-    use solidcraft_ui_text::{format, tr};
+    use orbe_ui_text::{format, tr};
     let Some(grants) = app.session.plugin_state.grants.get(&plugin.id).filter(|g| g.package_hash.as_deref() == Some(plugin.approval.as_str())) else {
         return tr("prefs.plugin_approved_nothing").to_string();
     };
@@ -1005,10 +1005,10 @@ fn plugin_card(app: &mut SolveApp, ui: &mut egui::Ui, dir: &Path, plugin: &Plugi
     let mut on = enabled(app, &plugin.id);
     let was_on = on;
     let offer = crate::plugin_updates::offered(app, plugin).map(|offer| offer.version.clone());
-    let update_label = offer.as_ref().map(|version| solidcraft_ui_text::format("plugin_update.button", &[("version", version)]));
+    let update_label = offer.as_ref().map(|version| orbe_ui_text::format("plugin_update.button", &[("version", version)]));
     let labels = ui_kit::PluginCardLabels {
-        show_in_folder: solidcraft_ui_text::tr_label("Show in folder"),
-        enabled: solidcraft_ui_text::tr("prefs.plugins_enabled"),
+        show_in_folder: orbe_ui_text::tr_label("Show in folder"),
+        enabled: orbe_ui_text::tr("prefs.plugins_enabled"),
         update: update_label.as_deref(),
     };
     let remove_label = app.tr("prefs.plugin_remove").to_owned();
@@ -1023,7 +1023,7 @@ fn plugin_card(app: &mut SolveApp, ui: &mut egui::Ui, dir: &Path, plugin: &Plugi
                 |ui| {
                     #[cfg(not(target_arch = "wasm32"))]
                     plugin_settings(app, ui, plugin, was_on);
-                    ui.add_space(solidcraft_theme::Tokens::get().space_8);
+                    ui.add_space(orbe_theme::Tokens::get().space_8);
                     ui_kit::icon_label_button(ui, &remove_label, "delete", can_remove, false)
                 },
             )
@@ -1032,15 +1032,15 @@ fn plugin_card(app: &mut SolveApp, ui: &mut egui::Ui, dir: &Path, plugin: &Plugi
     let response = card.response;
     let ((folder, check, update), remove) = card.inner;
     // What the user approved for this exact package, under its card.
-    ui.add_space(solidcraft_theme::Tokens::get().space_2);
+    ui.add_space(orbe_theme::Tokens::get().space_2);
     let approved = approved_text(app, plugin);
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     ui.horizontal_wrapped(|ui| {
         ui.add_space(t.space_12);
         ui.label(RichText::new(approved).size(t.font_small).color(t.text_dim));
     });
     if let Some(error) = app.session.plugin_state.listener_failures.get(&plugin.id) {
-        let text = solidcraft_ui_text::format("prefs.plugin_listener_failed", &[("error", error)]);
+        let text = orbe_ui_text::format("prefs.plugin_listener_failed", &[("error", error)]);
         ui.horizontal_wrapped(|ui| {
             ui.add_space(t.space_12);
             ui.label(RichText::new(text).size(t.font_small).color(t.text_dim));
@@ -1243,7 +1243,7 @@ mod tests {
     }
 
     fn capture_page_sized(app: &mut SolveApp, dir: &Path, name: &str, size: egui::Vec2) {
-        let Ok(output_dir) = std::env::var("SOLIDCRAFT_PLUGINS_EVIDENCE") else { return };
+        let Ok(output_dir) = std::env::var("ORBE_PLUGINS_EVIDENCE") else { return };
         let ctx = crate::fonts::test_context();
         let mut textures = std::collections::HashMap::new();
         for frame in 0..6 {
@@ -1320,9 +1320,9 @@ mod tests {
         h.app.session.plugin_state.plugins_dir = Some(root.clone());
         let path = package(&h, "workshop-helper");
         hand_install(&path, &root, "workshop-helper");
-        let package = solidcraft_engine::plugin::install::unpack(&std::fs::read(zip_package(&path)).unwrap()).unwrap();
-        let grants = solidcraft_engine::plugin::Grants { command_groups: ["file".into()].into(), ..Default::default() };
-        solidcraft_engine::plugin::store_grants(&mut h.app.session, &package, grants).unwrap();
+        let package = orbe_engine::plugin::install::unpack(&std::fs::read(zip_package(&path)).unwrap()).unwrap();
+        let grants = orbe_engine::plugin::Grants { command_groups: ["file".into()].into(), ..Default::default() };
+        orbe_engine::plugin::store_grants(&mut h.app.session, &package, grants).unwrap();
         let grants = h.app.session.plugin_state.grants["workshop-helper"].clone();
         persist_grants(&mut h.app).unwrap();
         let ctx = crate::fonts::test_context();
@@ -1335,7 +1335,7 @@ mod tests {
         crate::prefs::control(&mut h.app, &json!({"button":"cancel"})).unwrap();
         assert_eq!(h.app.preferences.plugin_grants["workshop-helper"], grants);
         capture_page(&mut h.app, &root, "plugin-list-remove.png");
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert_eq!(restored.session.plugin_state.grants["workshop-helper"], grants);
         crate::prefs::control(&mut h.app, &json!({"open":"Plugins"})).unwrap();
@@ -1388,8 +1388,8 @@ mod tests {
             h.app.session.plugin_state.user.user_settings_dir = Some(settings.clone());
             let path = package(&h, "workshop-helper");
             hand_install(&path, &root, "workshop-helper");
-            let store = solidcraft_engine::plugin::user_storage::Data::from([("hinge".into(), json!(42))]);
-            solidcraft_engine::plugin::user_storage::save(&settings, "workshop-helper", &store).unwrap();
+            let store = orbe_engine::plugin::user_storage::Data::from([("hinge".into(), json!(42))]);
+            orbe_engine::plugin::user_storage::save(&settings, "workshop-helper", &store).unwrap();
             let ctx = crate::fonts::test_context();
             crate::prefs::control(&mut h.app, &json!({"open":"Plugins"})).unwrap();
             for _ in 0..3 {
@@ -1406,7 +1406,7 @@ mod tests {
             click_page(&mut h.app, &ctx, &root, "dialog:ok");
             tick(&mut h.app, &ctx, true);
             assert!(!root.join("workshop-helper").exists());
-            let data = solidcraft_engine::plugin::user_storage::load(&settings, "workshop-helper").unwrap();
+            let data = orbe_engine::plugin::user_storage::load(&settings, "workshop-helper").unwrap();
             assert_eq!(data.is_empty(), remove_data);
         }
     }
@@ -1465,7 +1465,7 @@ mod tests {
         assert!(request.ticket.take());
         let ticket = request.ticket.clone();
         assert!(offload_control(&mut h.app, &h.ctx, request).is_none());
-        assert!(matches!(ticket.cancel(), solidcraft_control::Cancel::Running));
+        assert!(matches!(ticket.cancel(), orbe_control::Cancel::Running));
         let (concurrent, refused) = crate::control::ControlRequest::new(
             "engine.execute",
             json!({"command":"plugin.remove","params":{"id":"controlled-plugin","remove_user_data":false}}),
@@ -1523,7 +1523,7 @@ mod tests {
             h.app.session.plugin_state.plugins_dir = Some(root.clone());
             let path = package(&h, "workshop-helper");
             let zip = zip_package(&path);
-            let package = solidcraft_engine::plugin::install::unpack(&std::fs::read(&zip).unwrap()).unwrap();
+            let package = orbe_engine::plugin::install::unpack(&std::fs::read(&zip).unwrap()).unwrap();
             if change != "revoked_first" {
                 crate::prefs::set(&mut h.app, &json!({"plugin_grants":{"workshop-helper":{"command_groups":["file"]}}})).unwrap();
             }
@@ -1559,7 +1559,7 @@ mod tests {
             }
             assert_eq!(h.app.session.plugin_state.grants.get("other-plugin"), before.get("other-plugin"));
             assert_eq!(h.app.preferences.plugin_grants, h.app.session.plugin_state.grants, "{change}: persist the merged grants");
-            let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+            let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
             restored.load_prefs(&h.app.prefs());
             assert_eq!(restored.session.plugin_state.grants, h.app.session.plugin_state.grants, "{change}: reload preserves the merge");
         }
@@ -1649,11 +1649,11 @@ mod tests {
         std::fs::create_dir_all(&inside).unwrap();
         std::fs::create_dir_all(&outside).unwrap();
         let grants = |folder: &std::path::Path| json!({"plugin_grants":{"workshop-helper":{"folders":[{"name":"work","folder":folder,"read":true,"write":false}]}}});
-        let scope = || Some(solidcraft_engine::io::vfs::PathScope::new([inside.clone()]));
-        let refused = solidcraft_engine::io::vfs::scoped(scope(), || crate::prefs::set(&mut h.app, &grants(&outside)));
+        let scope = || Some(orbe_engine::io::vfs::PathScope::new([inside.clone()]));
+        let refused = orbe_engine::io::vfs::scoped(scope(), || crate::prefs::set(&mut h.app, &grants(&outside)));
         assert!(refused.is_err(), "a folder outside the caller's scope is refused");
         assert!(h.app.preferences.plugin_grants.is_empty());
-        solidcraft_engine::io::vfs::scoped(scope(), || crate::prefs::set(&mut h.app, &grants(&inside))).unwrap();
+        orbe_engine::io::vfs::scoped(scope(), || crate::prefs::set(&mut h.app, &grants(&inside))).unwrap();
         assert_eq!(h.app.preferences.plugin_grants.len(), 1, "a folder inside it is accepted");
     }
 
@@ -1702,7 +1702,7 @@ mod tests {
     #[test]
     fn shared_approvals_move_to_the_grant_store_once_and_then_follow_it() {
         use serde_json::json;
-        use solidcraft_engine::plugin::{Grants, grant_store};
+        use orbe_engine::plugin::{Grants, grant_store};
         let mut h = crate::scenario::Harness::new();
         let root = h.dir.join("installed");
         h.app.session.plugin_state.plugins_dir = Some(root.clone());
@@ -1726,7 +1726,7 @@ mod tests {
         assert_eq!(h.app.run("plugin.revoke", json!({"id":"bolts"})).unwrap()["revoked"], true);
         assert!(grant_store::read_all(&root).is_empty() && h.app.preferences.plugin_grants.is_empty());
         // Once the store exists it is the whole truth: a record left in older preferences stays gone.
-        let mut restarted = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restarted = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restarted.session.plugin_state.plugins_dir = Some(root.clone());
         restarted.preferences.plugin_grants.insert("gears".into(), approved(&["file"]));
         restarted.share_plugin_grants();
@@ -1736,12 +1736,12 @@ mod tests {
     #[test]
     fn a_shared_revocation_holds_through_a_running_install_and_a_failed_shared_write_fails_the_revoke() {
         use serde_json::json;
-        use solidcraft_engine::plugin::grant_store;
+        use orbe_engine::plugin::grant_store;
         let mut h = crate::scenario::Harness::new();
         let root = h.dir.join("installed");
         h.app.session.plugin_state.plugins_dir = Some(root.clone());
         let zip = zip_package(&package(&h, "workshop-helper"));
-        let package = solidcraft_engine::plugin::install::unpack(&std::fs::read(&zip).unwrap()).unwrap();
+        let package = orbe_engine::plugin::install::unpack(&std::fs::read(&zip).unwrap()).unwrap();
         let approved = json!({"plugin_grants":{"workshop-helper":{"command_groups":["file"]}}});
         crate::prefs::set(&mut h.app, &approved).unwrap();
         h.app.share_plugin_grants();
@@ -1765,8 +1765,8 @@ mod tests {
         assert!(grant_store::read_all(&root).contains_key("workshop-helper"));
         let elsewhere = h.dir.join("elsewhere");
         std::fs::create_dir_all(&elsewhere).unwrap();
-        let scope = Some(solidcraft_engine::io::vfs::PathScope::new([elsewhere]));
-        let refused = solidcraft_engine::io::vfs::scoped(scope, || h.app.run("plugin.revoke", json!({"id":"workshop-helper"})));
+        let scope = Some(orbe_engine::io::vfs::PathScope::new([elsewhere]));
+        let refused = orbe_engine::io::vfs::scoped(scope, || h.app.run("plugin.revoke", json!({"id":"workshop-helper"})));
         assert!(refused.unwrap_err().to_string().contains("shared"));
         assert!(grant_store::read_all(&root).contains_key("workshop-helper"));
     }
@@ -1802,9 +1802,9 @@ mod tests {
 
     #[test]
     fn plugins_production_composition_publishes_page_heading_and_section_geometry() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = orbe_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             let mut h = crate::scenario::Harness::new();
             let dir = h.dir.join("page-geometry");
             let ctx = crate::fonts::test_context();
@@ -1816,14 +1816,14 @@ mod tests {
             let heading = crate::scenario::rect_of("prefs:page_heading").unwrap();
             let section = crate::scenario::rect_of("prefs:section:plugins_installed").unwrap();
             let body = crate::scenario::rect_of("prefs:section:plugins_installed:body").unwrap();
-            let t = solidcraft_theme::Tokens::get();
+            let t = orbe_theme::Tokens::get();
             assert!(heading.height() >= t.space_24 && heading.bottom() < section.top());
             assert!((section.left() - heading.left()).abs() <= 1.0 && (section.right() - heading.right()).abs() <= 1.0);
             assert!((section.height() - (t.control_height + t.space_2)).abs() <= 1.0);
             assert!((body.top() - section.bottom() - t.space_10).abs() <= 1.0);
             assert!(!dir.exists(), "production layout does not create the plugin folder");
         }
-        solidcraft_theme::set_dark(previous);
+        orbe_theme::set_dark(previous);
     }
 
     /// A new user's Plugins page leads with installation help. Resource controls remain
@@ -1848,7 +1848,7 @@ mod tests {
         assert!(h.app.preferences.plugin_limits_expanded);
         assert!(h.app.prefs_window.plugin_limit_inputs.is_some(), "Advanced shows the old resource fields");
 
-        let mut reopened = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut reopened = SolveApp::new(orbe_engine::Session::default(), Default::default());
         reopened.load_prefs(&h.app.prefs());
         assert!(reopened.preferences.plugin_limits_expanded, "the old layout remains a saved preference");
         click_page(&mut h.app, &ctx, &dir, "prefs:plugins:advanced_limits");
@@ -1859,11 +1859,11 @@ mod tests {
 
     #[test]
     fn plugin_card_actions_share_a_row_at_normal_width_and_stay_inside_narrow_cards() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = orbe_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             for language in ["en", "de"] {
-                let _language = solidcraft_ui_text::scope(language);
+                let _language = orbe_ui_text::scope(language);
                 for width in [646.0, 200.0] {
                     let mut h = crate::scenario::Harness::new();
                     let dir = h.dir.join("plugin-action-layout");
@@ -1903,7 +1903,7 @@ mod tests {
                         assert!(card.height() > 62.0 && remove.top() > folder.bottom(), "host removal action stays in its own row inside the card");
                         assert_eq!(folder.height(), 24.0);
                         assert_eq!(checkbox.size(), egui::vec2(32.0, 18.0), "on and off is a slide switch, not a check box");
-                        let t = solidcraft_theme::Tokens::get();
+                        let t = orbe_theme::Tokens::get();
                         let icon = crate::scenario::rect_of("prefs:plugin:public-one:icon").unwrap();
                         assert_eq!(icon.size(), egui::vec2(36.0, 36.0));
                         assert!((icon.left() - card.left() - 13.0).abs() <= 1.0, "12 pt padding inside the border");
@@ -1934,7 +1934,7 @@ mod tests {
                 }
             }
         }
-        solidcraft_theme::set_dark(previous);
+        orbe_theme::set_dark(previous);
     }
 
     #[test]
@@ -2068,9 +2068,9 @@ mod tests {
     #[test]
     fn plugin_cards_open_their_own_folder_and_cancel_restores_enabled_state() {
         use std::{cell::RefCell, rc::Rc};
-        let previous = solidcraft_theme::is_dark();
+        let previous = orbe_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             let mut h = crate::scenario::Harness::new();
             let dir = h.dir.join("public-plugins");
             write(&dir, "public-one", r#"{"id":"public-one","name":"Public one","version":"1.2.3","description":"Public fixture."}"#);
@@ -2095,7 +2095,7 @@ mod tests {
             crate::prefs::control(&mut h.app, &serde_json::json!({"button":"cancel"})).unwrap();
             assert!(enabled(&h.app, "public-one") && enabled(&h.app, "public-two"));
         }
-        solidcraft_theme::set_dark(previous);
+        orbe_theme::set_dark(previous);
     }
 
     #[test]
@@ -2154,7 +2154,7 @@ mod tests {
 
     #[test]
     fn a_folder_with_plugin_json_is_listed_and_a_bad_one_is_skipped() {
-        let dir = std::env::temp_dir().join(format!("solidcraft-plugins-scan-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbe-plugins-scan-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         write(
@@ -2266,14 +2266,14 @@ mod tests {
     #[test]
     fn turning_a_plugin_off_is_saved_and_restore_defaults_turns_it_back_on() {
         use serde_json::json;
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         assert!(enabled(&app, "ftc-frc-parts"));
         crate::prefs::set(&mut app, &json!({"disabled_plugins": ["ftc-frc-parts"]})).unwrap();
         assert!(!enabled(&app, "ftc-frc-parts"));
         let err = crate::prefs::set(&mut app, &json!({"disabled_plugins": ["Bad Id"]})).unwrap_err();
         assert!(err.contains("disabled_plugins"), "{err}");
         assert!(!enabled(&app, "ftc-frc-parts"), "a refused list leaves the previous choice");
-        let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = crate::SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
         other.load_prefs(&app.prefs());
         assert!(!enabled(&other, "ftc-frc-parts"));
         crate::prefs::control(&mut app, &json!({"open": "Plugins", "button": "defaults"})).unwrap();
@@ -2287,7 +2287,7 @@ mod tests {
         use serde_json::json;
         let mut h = crate::scenario::Harness::new();
         let initial = host_limits(&h.app.preferences);
-        assert_eq!(initial, solidcraft_engine::plugin::HostLimits::default());
+        assert_eq!(initial, orbe_engine::plugin::HostLimits::default());
         let before = h.app.session.doc.to_json();
         let changed = json!({"plugin_max_fuel":u64::MAX,"plugin_max_memory_mib":512});
         let reply = h.call("ui.prefs", changed.clone());
@@ -2304,7 +2304,7 @@ mod tests {
             assert_eq!(h.call("ui.prefs", bad)["ok"], false);
             assert_eq!(h.app.preferences.plugin_max_fuel, u64::MAX);
         }
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert_eq!(host_limits(&restored.preferences), host_limits(&h.app.preferences));
         assert_eq!(restored.session.plugin_limits.max_fuel, u64::MAX);
@@ -2336,7 +2336,7 @@ mod tests {
         let saved: serde_json::Value = serde_json::from_str(&h.app.prefs()).unwrap();
         assert_eq!(saved["preferences"]["plugin_max_host_calls"], 2048);
         assert_eq!(saved["preferences"]["plugin_max_deadline_ms"], 120000);
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(orbe_engine::Session::default(), Default::default());
         restored.load_prefs(&saved.to_string());
         assert_eq!(host_limits(&restored.preferences), host_limits(&h.app.preferences));
         for bad in [
@@ -2360,7 +2360,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<serde_json::Value>(&h.app.prefs()).unwrap()["preferences"]["plugin_max_host_calls"], 2048);
         assert_eq!(serde_json::from_str::<serde_json::Value>(&h.app.prefs()).unwrap()["preferences"]["plugin_max_deadline_ms"], 120000);
         let read = crate::prefs::lenient(&json!({"plugin_max_host_calls":0,"plugin_max_deadline_ms":0,"language":"en"}));
-        assert_eq!(host_limits(&read), solidcraft_engine::plugin::HostLimits::default());
+        assert_eq!(host_limits(&read), orbe_engine::plugin::HostLimits::default());
         assert!(h.app.session.undo.is_empty());
     }
     #[test]

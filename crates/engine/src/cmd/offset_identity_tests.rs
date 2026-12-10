@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 use serde_json::{Value, json};
-use solidcraft_doc::{Document, FeatureKind, ProfileSel};
-use solidcraft_geom::{MeshGeom, Vec2Geom};
+use orbe_doc::{Document, FeatureKind, ProfileSel};
+use orbe_geom::{MeshGeom, Vec2Geom};
 
 use crate::Session;
 
@@ -27,7 +27,7 @@ fn rounded_offset(radius: f64) -> (Session, u64, String, String) {
 fn volume(session: &Session, feature: u64) -> f64 {
     let state = session.model.state();
     let body = state.bodies.iter().find(|body| body.feature == feature).unwrap();
-    solidcraft_kernel::measure(&body.body).unwrap().volume
+    orbe_kernel::measure(&body.body).unwrap().volume
 }
 
 fn healthy(session: &Session) {
@@ -42,13 +42,13 @@ fn legacy_offset_capture_persists_reserved_curves_without_a_transient_associatio
     let reserved = raw.offsets[0].outputs.clone();
     assert_eq!(reserved.len(), 8);
     raw.offsets[0].topology = None;
-    document.format = "solidcraft/11".into();
+    document.format = "orbe/11".into();
     let mut session = Session::new(Document::from_json(&document.to_json()).unwrap());
     assert!(session.doc.sketch(sketch).unwrap().offsets[0].topology.is_none());
     let state = session.model.state();
     let solved = state.sketch(sketch).unwrap();
     assert!(solved.sketch.offsets[0].topology.is_some(), "legacy upgrade belongs only to the evaluated copy");
-    let index = solidcraft_doc::profile_selection_indices(solved, &ProfileSel::Curves { loops: vec![reserved.clone()] }).unwrap()[0];
+    let index = orbe_doc::profile_selection_indices(solved, &ProfileSel::Curves { loops: vec![reserved.clone()] }).unwrap()[0];
     let extrusion = run(&mut session, "solid.extrude", json!({"sketch":sketch,"profiles":[index],"distance":2,"name":"Legacy inner"}))["feature"]
         .as_u64()
         .unwrap();
@@ -136,7 +136,7 @@ fn pasted_offset_boundary_has_scoped_identity_and_independent_dimensions_and_mat
     assert!((bounds.max.x - (100. + 37.6)).abs() < 1e-6);
 }
 
-/// A design saved by the released SolidCraft 0.46.2, before picks that close a shape offset as one
+/// A design saved by the released OrbeCad 0.46.2, before picks that close a shape offset as one
 /// joined outline (#14788): `sketch-offsets-0.46.2.sc`, with the face and edge names 0.46.2 gave
 /// its bodies in `sketch-offsets-0.46.2.names.txt`. Sketch Arch holds a 20 × 20 mm rectangle and an
 /// arc across its top line, offset inwards by `gap` with the arc and the three lines below it
@@ -159,7 +159,7 @@ fn offsets_of_a_design_saved_before_closed_picks_joined_replay_as_saved() {
         let mut chains = Vec::new();
         for feature in saved["features"].as_array().unwrap().iter().filter(|f| f["type"] == "sketch") {
             let name = feature["name"].as_str().unwrap();
-            let mut was: solidcraft_sketch::Sketch = serde_json::from_value(feature["sketch"].clone()).unwrap();
+            let mut was: orbe_sketch::Sketch = serde_json::from_value(feature["sketch"].clone()).unwrap();
             let mut now = state.sketch(feature["id"].as_u64().unwrap()).unwrap().sketch.clone();
             assert_eq!(now.points.len(), was.points.len(), "{name}");
             for (p, q) in now.points.iter_mut().zip(&mut was.points) {
@@ -185,8 +185,8 @@ fn offsets_of_a_design_saved_before_closed_picks_joined_replay_as_saved() {
             .bodies
             .iter()
             .flat_map(|b| {
-                let faces = solidcraft_doc::naming::face_names(b).iter().map(|n| format!("{} face {n}", b.name)).collect::<Vec<_>>();
-                let edges = solidcraft_doc::naming::edge_names(b).iter().map(|n| format!("{} edge {n}", b.name)).collect::<Vec<_>>();
+                let faces = orbe_doc::naming::face_names(b).iter().map(|n| format!("{} face {n}", b.name)).collect::<Vec<_>>();
+                let edges = orbe_doc::naming::edge_names(b).iter().map(|n| format!("{} edge {n}", b.name)).collect::<Vec<_>>();
                 [faces, edges].concat()
             })
             .collect();
@@ -212,7 +212,7 @@ fn offsets_of_a_design_saved_before_closed_picks_joined_replay_as_saved() {
         let ring = 400. - (20. - 2. * gap).powi(2);
         for (name, area) in [("Frame", frame), ("Cap", cap), ("Ring", ring)] {
             let body = session.model.state().bodies.iter().find(|b| b.name == name).unwrap().clone();
-            let volume = solidcraft_kernel::measure(&body.body).unwrap().volume;
+            let volume = orbe_kernel::measure(&body.body).unwrap().volume;
             assert!((volume - 10. * area).abs() < 1e-6, "{name}: {volume}, want {}", 10. * area);
         }
     };

@@ -162,7 +162,7 @@ case(T2, "022-cylinder-grazing-a-hole-edge",
      "part 12x12x5.1 = 734.4 minus the hole pi*1.6^2*4.1 = 32.97 (hole z -4..0.1, part top z 0.1). The tool (z -3.9..3.2, the square 1.5x1.5 where r >= 1.5) overlaps solid only where r >= 1.6: "
      "area A1 = integral_0^1.5 (1.5 - min(1.5, sqrt(2.56-x^2))) dx = 0.31409, over the 4.0 mm of shared z: 1.25638 mm3 (the 0.0003 offset moves this by about 3e-3). "
      "V = 734.4 - 32.9662 - 1.2564 = 700.1695. Reduced from the report's STEP geometry (no pocket or rotation); the answer is for this geometry",
-     sources=["tangency-labs/solidcraft#1279"])
+     sources=["tangency-labs/orbe#1279"])
 def arc_c(center, start, sweep):
     return C("sketch.arc.center_point", center=center, start=start, sweep=sweep)
 case(T2, "023-lips-1e-4-off-the-walls-joined",
@@ -181,7 +181,7 @@ case(T2, "023-lips-1e-4-off-the-walls-joined",
      {"body_count": 1, "volume_mm3": 160 + 194 * PI},
      "base area = 2 straight rails (2 x 20) x 2 + full annulus pi(25-9) = 80 + 16 pi, times 2 mm = 160 + 32 pi. Each lip is a half annulus pi(25-16)/2 = 4.5 pi, two lips x 18 mm = 162 pi. "
      "The lips sit above z=2, the base is below, so nothing overlaps (the crescent overhang is above z=2 too): V = 160 + 194 pi = 769.469. One body",
-     sources=["tangency-labs/solidcraft#2928"])
+     sources=["tangency-labs/orbe#2928"])
 case(T2, "024-wall-halves-merged-into-a-flange",
      "the flange top annulus of a freshly revolved hub (z = 6, r 18..30) picked by a point and extruded 5 mm (the pick found a third of the face: \"the selected planar face no longer exists\")",
      sketch(vplane([0.0, 0.0, 0.0]), C("sketch.line", points=[[8, 0], [30, 0], [30, 6], [18, 6], [18, 22], [8, 22]], infer=False, closed=True), name="P")
@@ -190,7 +190,7 @@ case(T2, "024-wall-halves-merged-into-a-flange",
      {"body_count": 1, "volume_mm3": PI * ((900 - 64) * 6 + (324 - 64) * 16) + PI * (900 - 324) * 5},
      "hub = revolve of (8,0) (30,0) (30,6) (18,6) (18,22) (8,22) about Z: V = pi [(30^2 - 8^2) 6 + (18^2 - 8^2) 16] = 28826.6. "
      "Extruding the whole annulus z = 6, r 18..30 outward (upward) 5 mm adds pi (30^2 - 18^2) 5 = 9047.8 (the new ring sits on the flange and touches the hub wall r = 18).",
-     sources=["tangency-labs/solidcraft#726", "tangency-labs/solidcraft#494", "tangency-labs/solidcraft#2114"])
+     sources=["tangency-labs/orbe#726", "tangency-labs/orbe#494", "tangency-labs/orbe#2114"])
 # 18 chords across a disc r37; the layers' regions between them, four bands left out of the second layer.
 CHORD_Y = [-32, -29, -24, -21, -16, -13, -8, -5, 0, 3, 8, 11, 16, 19, 24, 27, 32, 35]
 BANDS = [(-29, -24), (-13, -8), (8, 11), (24, 27)]
@@ -214,7 +214,7 @@ case(T2, "025-flush-chord-layers-joined",
      {"body_count": 1, "shells": 1, "volume_mm3": PI * 1369 * 1.2 + (PI * 1369 - band_area) * 2.4 + PI * (1369 - 1225) * 2 + PI * 1369 * 2.4},
      "the layers only meet face to face, so V is their sum: Body1 = pi 37^2 1.2 + (pi 37^2 - the four bands y -29..-24, -13..-8, 8..11, 24..27 of the disc, Int 2 sqrt(37^2 - y^2) dy) 2.4; "
      "Body2 = pi (37^2-35^2) 2; Body3 = pi 37^2 2.4. The bands run out to the rim, so the space inside r35 under Body1 opens to the outside: one shell (the reporter's 52-command script, generic dimensions)",
-     sources=["tangency-labs/solidcraft#5197", "tangency-labs/solidcraft#3396"])
+     sources=["tangency-labs/orbe#5197", "tangency-labs/orbe#3396"])
 
 # ---------------------------------------------------------------- 03 analytic profiles
 A = 2400 + PI * 400 / 2
@@ -268,7 +268,7 @@ case(T3, "010-revolve-horn-torus-270",
      {"body_count": 1, "volume_mm3": 270 / 360 * 2 * PI * (14 + 4 * 14 / (3 * PI)) * PI * 196 / 2},
      "Pappus: the half disc (the side away from the axis) has area pi 14^2 / 2 and centroid at 14 + 4 * 14 / (3 pi) from the axis: "
      "V = (270/360) 2 pi (14 + 4*14/(3 pi)) pi 14^2 / 2 = 28932.2 (the design measures 28930.7).",
-     sources=["tangency-labs/solidcraft#4007"])
+     sources=["tangency-labs/orbe#4007"])
 
 # ---------------------------------------------------------------- 04 spline profiles
 P = [[40, 10], [30, 30], [10, 30], [0, 10]]
@@ -433,7 +433,7 @@ case(T4, "011-crossing-pleated-loft-skins-joined",
      "(cut where edges cross, exact triangles), integrated over z by Gauss: %.6f. V = cone + lip - common. Faces: the four sets of 48 sides each cut in two by the crossing, + the "
      "four end annuli (the two bottoms at z = -1 apart: r 114.69..115.79 and 113.35..114.44). Bbox: the lip's top outline reaches r 120 on the axes, the cone runs z -1..88.3"
      % (Vc, Vl, Vov),
-     source="analytic", sources=["tangency-labs/solidcraft#4623", "tangency-labs/solidcraft#4180", "tangency-labs/solidcraft#4881"])
+     source="analytic", sources=["tangency-labs/orbe#4623", "tangency-labs/orbe#4180", "tangency-labs/orbe#4881"])
 # 012: the union's length along y at each (x, z), integrated over x and z (Gauss on panels split at the pieces' bounds).
 # rib outline in (y, z): corners rounded r1.5; pieces: ('l', p, q) or ('a', centre)
 RIB = [((18.0, 37.5), (19.5, 36.0), (19.5, 37.5)), ((19.5, 36.0), (24.4516191451179, 36.0), None),
@@ -503,7 +503,7 @@ case(T4, "012-loft-ribs-joined-to-a-rounded-pad", "the same without the top flan
      "the chamber (ellipse 30 x 20, z 38..64); the ring (disc r12 about y 30, z 47, x -5..5); the two ribs (x -8..-4 and 4..8; their outline of three lines and three r1.5 corner arcs is convex); "
      "the pad (y 18..25, x -8..8, z 36..59, r3 corners). V = 2 int_0^30 int_0^64 |union of the intervals| dz dx (Gauss on panels split at x 4, 5, 8, 18 and the z bounds; "
      "it converges to 1e-6) = %.6f. Bbox: the chamber's ellipse (x +-30, y -20), the ring's top y 42, z 0..64" % Vcap,
-     source="analytic", sources=["tangency-labs/solidcraft#4092"])
+     source="analytic", sources=["tangency-labs/orbe#4092"])
 
 # ---------------------------------------------------------------- 05 holes and taps
 def H(**p):
@@ -1188,7 +1188,7 @@ case(T9, "014-drafted-box-with-rounds-shelled",
      "c(r) = p^2 - a b atan(a/b), p = sqrt((a^2 + b^2)/2), is constant (r^2 (1 - pi/4) undrafted). Outside: int_0^40 (120 - 2 z tan5)(80 - 2 z tan5) dz - 4 c(4) 40; the cavity "
      "(sides moved in 2 sqrt(1 + tan^2 5) level, floor z = 2, rounds 4 - 2 = 2): int_2^40 ... - 4 c(2) 38; V = outside - cavity, the centre of mass on the axis at the moments' "
      "z. Faces 9 outside, 9 inside, the rim; vertices 8 per loop of four; edges 48 (the rim has two loops)",
-     source="analytic", sources=["tangency-labs/solidcraft#3576", "tangency-labs/solidcraft#3573"])
+     source="analytic", sources=["tangency-labs/orbe#3576", "tangency-labs/orbe#3573"])
 case(T9, "015-shelled-dome-ring-joined-back",
      "a dome (a quarter disc r20 revolved) shelled 2 mm from its flat base, then the base ring (r 18..20) face-extruded 10 mm back into the dome as a join: ~120 s, then 'boolean Union: no result'",
      sketch(vplane([0, 0, 0]), line([[0, 0], [20, 0]]), C("sketch.arc.three_point", start=[20, 0], through=[14.142136, 14.142136], end=[0, 20]), line([[0, 20], [0, 0]]), name="Quarter")
@@ -1197,7 +1197,7 @@ case(T9, "015-shelled-dome-ring-joined-back",
      {"body_count": 1, "volume_mm3": 2 / 3 * PI * (20 ** 3 - 18 ** 3) + 760 * PI - 2 * PI / 3 * 76 ** 1.5},
      "shell: (2/3) pi (20^3 - 18^3). The ring's prism r 18..20, z 0..10 lies inside the dome's wall where r^2 + z^2 <= 20^2 (r >= 18 keeps it outside the cavity) and pokes out elsewhere: "
      "it adds 760 pi - Int_18^20 2 pi r sqrt(400 - r^2) dr = 760 pi - (2 pi/3) 76^1.5",
-     sources=["tangency-labs/solidcraft#4847"])
+     sources=["tangency-labs/orbe#4847"])
 
 # ---------------------------------------------------------------- 10 patterns and mirrors
 case(T10, "001-rect-pattern-holes", "a d5 hole patterned 3 x 2 at 20 mm in a 60x40x10 plate",

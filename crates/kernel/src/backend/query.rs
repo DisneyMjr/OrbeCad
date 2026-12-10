@@ -1,14 +1,14 @@
-//! solidcore's exact record queries ([`Queries`]): ops' `Query` itself, each method the call
+//! orbecore's exact record queries ([`Queries`]): ops' `Query` itself, each method the call
 //! this crate's callers made before the interface existed.
 
-use solidcore_ops::query::Query;
-use solidcore_record::Vec3;
-use solidcore_record::brep::Brep;
-use solidcraft_kernel_api::query::{OutlineStretch, Queries, QueryRefused};
+use orbecore_ops::query::Query;
+use orbecore_record::Vec3;
+use orbecore_record::brep::Brep;
+use orbe_kernel_api::query::{OutlineStretch, Queries, QueryRefused};
 
-use super::Solidcore;
+use super::Orbecore;
 
-impl Queries for Solidcore {
+impl Queries for Orbecore {
     type Query<'a> = Query<'a>;
 
     fn query<'a>(&self, record: &'a Brep) -> Query<'a> {

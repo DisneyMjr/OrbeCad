@@ -2,8 +2,8 @@
 //! CAD topology, selection, or any modeling decision.
 use std::collections::{BTreeMap, btree_map::Entry};
 
-use solidcore_record::Vec3;
-use solidcraft_geom::{Mesh, prelude::*};
+use orbecore_record::Vec3;
+use orbe_geom::{Mesh, prelude::*};
 
 /// A hard memory ceiling, in addition to the caller's scene-wide budget.
 const MAX_EDGES: usize = 250_000;

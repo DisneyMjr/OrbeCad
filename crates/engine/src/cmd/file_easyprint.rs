@@ -4,7 +4,7 @@
 //! answer; see [`crate::easyprint`].
 
 use serde_json::{Value, json};
-use solidcraft_io::Format;
+use orbe_io::Format;
 
 use crate::easyprint::{self, MAX_BYTES};
 use crate::params::{bad, bool_, str_, string_list};
@@ -40,7 +40,7 @@ pub(super) fn export_bodies(s: &Session, cmd: &str, named: &[String], format: Fo
     let mut laid = super::print_face::lay_on_print_faces(s, &mut doc, &bodies, &[]);
     // What meshing the bodies reported goes with the print-face warnings.
     let write = |format| {
-        solidcraft_io::export_with_parts_noted(&doc, &bodies, &[], format, &s.doc.name, &s.doc.metadata, solidcraft_io::MeshQuality::Standard, None)
+        orbe_io::export_with_parts_noted(&doc, &bodies, &[], format, &s.doc.name, &s.doc.metadata, orbe_io::MeshQuality::Standard, None)
     };
     let mut fell_back = false;
     let ((bytes, notes), ext) = match (format, write(format)) {

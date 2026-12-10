@@ -17,7 +17,7 @@ import struct
 import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
-MODEL = ROOT / 'assets/render/selene/models/SELENE-functional.solidcraft'
+MODEL = ROOT / 'assets/render/selene/models/SELENE-functional.orbe'
 MODEL_SHA = '3bd2bfa1c6336394c4a4208d30b52c80d06658a3bd7ea57cc93b774411d1bd68'
 EXPORT = ROOT / 'assets/render/selene/exports/SELENE-studio-4k.png'
 MANIFEST = ROOT / 'assets/render/selene/scenes/studio-hero.json'
@@ -148,7 +148,7 @@ def publish(session: Path, name: str, visual_review: bool) -> dict:
     require(not EXPORT.exists() and not MANIFEST.exists(), 'Never overwrite an existing showcase without a separate reviewed replacement')
     recipe = ROOT/'tools/render-library/selene_recipe.py'
     manifest = {
-        'schema': 'solidcraft-native-selene-showcase/1', 'title': 'SELENE — full-detail native studio render',
+        'schema': 'orbe-native-selene-showcase/1', 'title': 'SELENE — full-detail native studio render',
         'source': {'path': MODEL.relative_to(ROOT).as_posix(), 'sha256': MODEL_SHA,
                    'functional_master_commit': 'cf8e651022deee528b26c303fde58bf3eb8a22a5',
                    'original_author': '0xlillith', 'showcase_author': 'SychPL / Mateusz Sych',

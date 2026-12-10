@@ -1,5 +1,5 @@
 //! Each ribbon feature form keeps its parameter builder while sharing the dense layout.
-#[path = "../../../solidcore/crates/solidcore/tests/support/annular_samples.rs"]
+#[path = "../../../orbecore/crates/orbecore/tests/support/annular_samples.rs"]
 mod annular_samples;
 
 use super::*;
@@ -27,8 +27,8 @@ fn profile_refill_resolves_each_region_once_for_extrude_and_sweep() {
         assert_eq!(ss.profiles.len(), 2);
         // Distinct saved places can name the same region after a divider disappears: two places
         // in the square at x 4..6, two in the square at x 0..2, alternating.
-        let points: Vec<_> = [(5.0, 1.0), (1.01, 1.0), (5.02, 1.0), (1.03, 1.0)].map(|(x, y)| solidcore_record::Vec2::new(x, y)).to_vec();
-        let order: Vec<usize> = points.iter().map(|q| solidcraft_engine::doc::sketch::profile_at_point(&ss.profiles, *q).unwrap()).collect();
+        let points: Vec<_> = [(5.0, 1.0), (1.01, 1.0), (5.02, 1.0), (1.03, 1.0)].map(|(x, y)| orbecore_record::Vec2::new(x, y)).to_vec();
+        let order: Vec<usize> = points.iter().map(|q| orbe_engine::doc::sketch::profile_at_point(&ss.profiles, *q).unwrap()).collect();
         let (right, left) = (order[0], order[1]);
         assert_ne!(right, left);
         let loops = order.iter().map(|&i| ss.profiles[i].outer_curves.clone()).collect();
@@ -155,11 +155,11 @@ fn measure_input_fits_external_sketch_geometry() {
     assert!(fits(accept, &point));
     assert_eq!(d.items(), vec![curve.clone(), point.clone()]);
     assert_eq!(
-        d.candidate(&h.app.session, &Hit::SketchCurve { sketch: 17, id: "line1".into(), straight: true, point: solidcore_record::Vec3::ZERO }),
+        d.candidate(&h.app.session, &Hit::SketchCurve { sketch: 17, id: "line1".into(), straight: true, point: orbecore_record::Vec3::ZERO }),
         Some(curve.clone())
     );
     assert_eq!(
-        d.candidate(&h.app.session, &Hit::SketchPoint { sketch: 17, id: "p1".into(), at: solidcore_record::Vec2::new(0.0, 0.0) }),
+        d.candidate(&h.app.session, &Hit::SketchPoint { sketch: 17, id: "p1".into(), at: orbecore_record::Vec2::new(0.0, 0.0) }),
         Some(point.clone())
     );
     d.take_box(&h.app.session, vec![curve.clone(), point.clone()], false);
@@ -201,7 +201,7 @@ fn point_at_edge_and_plane_accepts_preselected_axes() {
         for (command, params) in commands {
             h.app.run(&command, params).unwrap();
         }
-        let points = solidcraft_engine::view::construction_points(&h.app.session);
+        let points = orbe_engine::view::construction_points(&h.app.session);
         assert_eq!(points.len(), 1);
         assert!(points[0].2.dist(expected) < 1e-9, "{name}: {:?}", points[0].2);
     }
@@ -228,7 +228,7 @@ fn point_at_edge_and_plane_picks_a_construction_axis() {
         h.step(&json!({"click":{"handle":"dialog:ok"}})).unwrap();
         h.settle();
         assert!(h.app.dialog.is_none());
-        let points = solidcraft_engine::view::construction_points(&h.app.session);
+        let points = orbe_engine::view::construction_points(&h.app.session);
         assert_eq!(points.len(), 1);
         assert!(points[0].2.dist(Vec3::new(20.0, 10.0, 0.0)) < 1e-9, "{:?}", points[0].2);
     }
@@ -553,7 +553,7 @@ fn check_form_with(command: &str, labels: &[&str], absent: &[&str], set: impl Fn
     let mut d = representative(&h, command);
     set(&mut d);
     assert_eq!(super::command(&d.kind), Some(command));
-    let spec = solidcraft_engine::find_command(command).unwrap();
+    let spec = orbe_engine::find_command(command).unwrap();
     assert!(!spec.icon.is_empty());
     let expected = apply_commands(&h.app, &d).unwrap_or_else(|e| panic!("{command}: representative parameters: {e}"));
     // Rendering must never discard an optional/default value or add a new parameter.
@@ -577,7 +577,7 @@ fn check_form_with(command: &str, labels: &[&str], absent: &[&str], set: impl Fn
     for input in &d.inputs {
         assert!(scenario::rect_of(&format!("dialog:field:{}", input.label)).is_some(), "{command}: selection field {}", input.label);
         assert!(
-            nodes.iter().any(|(_, n)| n.role() == egui::accesskit::Role::Button && n.label() == Some(solidcraft_ui_text::tr_label(input.label))),
+            nodes.iter().any(|(_, n)| n.role() == egui::accesskit::Role::Button && n.label() == Some(orbe_ui_text::tr_label(input.label))),
             "{command}: picker {} is a button",
             input.label
         );
@@ -707,7 +707,7 @@ fn motion_dialog_hints_are_translated() {
     }
     let mut h = fixture();
     h.app.preferences.language = "ja".into();
-    let _japanese = solidcraft_ui_text::scope("ja");
+    let _japanese = orbe_ui_text::scope("ja");
     for (command, english) in [("motion.study", "add a key for a joint first"), ("motion.trace", "select a point on a component")] {
         let mut d = Dialog::for_command(&h.app, command).unwrap();
         let mut painted = Vec::new();
@@ -726,7 +726,7 @@ fn motion_dialog_hints_are_translated() {
             out.shapes.iter().for_each(|shape| texts(&shape.shape, &mut painted));
         }
         assert!(!painted.iter().any(|p| p == english), "{command} paints {english:?} in Japanese");
-        assert!(painted.iter().any(|p| p == solidcraft_ui_text::tr_label(english)), "{command} paints {painted:?}");
+        assert!(painted.iter().any(|p| p == orbe_ui_text::tr_label(english)), "{command} paints {painted:?}");
     }
 }
 
@@ -1185,7 +1185,7 @@ fn cell_grid_anchor_takes_a_construction_point_of_a_moved_component_where_it_sho
     h.app.run("sketch.rectangle.two_point", json!({"p0": [0, 0], "p1": [40, 40]})).unwrap();
     h.app.run("sketch.finish", json!({})).unwrap();
     h.app.run("occurrence.move", json!({"occurrence": occurrence, "translate": [20, 0, 0]})).unwrap();
-    let shown = solidcraft_engine::view::construction_points(&h.app.session).into_iter().find(|(_, n, _)| n == "Peg").map(|(_, _, p)| p).unwrap();
+    let shown = orbe_engine::view::construction_points(&h.app.session).into_iter().find(|(_, n, _)| n == "Peg").map(|(_, _, p)| p).unwrap();
     assert!((shown.x - 25.0).abs() < 1e-9, "the point is placed by the move: {shown:?}");
     let mut d = Dialog::for_command(&h.app, "solid.cell_grid").unwrap();
     d.inputs[0].items = vec![Sel::Profile { sketch, index: 0 }];
@@ -1511,7 +1511,7 @@ form_case!(trace, "motion.trace", ["Joint", "From", "To", "Samples"]);
 #[test]
 fn registry_dialog_inventory_has_no_unclassified_feature_forms() {
     let h = fixture();
-    for spec in solidcraft_engine::command_specs() {
+    for spec in orbe_engine::command_specs() {
         let Some(d) = Dialog::for_command(&h.app, spec.id) else { continue };
         assert!(super::command(&d.kind).is_some(), "{}: {:?}", spec.id, d.kind);
     }
@@ -1530,7 +1530,7 @@ fn hand_drawn_dialog_texts_are_translated() {
     }
     let mut h = fixture();
     h.app.preferences.language = "ja".into();
-    let _japanese = solidcraft_ui_text::scope("ja");
+    let _japanese = orbe_ui_text::scope("ja");
     for (command, english) in [
         ("joint.gear", "▶ Play"),
         ("motion.study", "Loop"),
@@ -1855,7 +1855,7 @@ fn blend_editor_refills_named_edges_after_sketch_resize() {
         let names = &s.doc.feature(id).unwrap().edge_names;
         for (pick, name) in picks.iter().zip(names) {
             let Sel::Edge { point, index, .. } = pick else { panic!("{pick:?}") };
-            let hit = solidcraft_engine::doc::naming::locate_edge(&body, name, *point).unwrap();
+            let hit = orbe_engine::doc::naming::locate_edge(&body, name, *point).unwrap();
             assert_eq!(*index, hit.edge);
             assert!(hit.on_point, "{command}: {point:?} must lie on the resized edge");
         }
@@ -1892,11 +1892,11 @@ fn face_editor_refills_named_faces_after_sketch_resize() {
 
 #[test]
 fn draft_uses_the_picked_solid_beside_a_hidden_overlapping_mesh() {
-    use solidcraft_engine::doc::{Document, MeshData, naming};
+    use orbe_engine::doc::{Document, MeshData, naming};
 
-    let mesh = solidcraft_engine::kernel::box_solid(Vec3::ZERO, Vec3::new(20.0, 20.0, 10.0))
+    let mesh = orbe_engine::kernel::box_solid(Vec3::ZERO, Vec3::new(20.0, 20.0, 10.0))
         .unwrap()
-        .mesh(&solidcraft_engine::kernel::MeshTolerance::chord(0.01))
+        .mesh(&orbe_engine::kernel::MeshTolerance::chord(0.01))
         .unwrap();
     let mut doc = Document::default();
     doc.add_feature(
@@ -1949,7 +1949,7 @@ fn draft_uses_the_picked_solid_beside_a_hidden_overlapping_mesh() {
 /// The Offset Face dialog sends the body clicked where two bodies touch flush, so that body moves.
 #[test]
 fn offset_face_dialog_moves_the_body_clicked_where_two_bodies_touch_flush() {
-    use solidcraft_engine::doc::naming;
+    use orbe_engine::doc::naming;
     let mut h = Harness::new();
     // Big (40 × 30 × 20, made first) and Small (10 × 10 × 5) touch flush at Y=0.
     h.app.run("solid.box", json!({"length": 40, "width": 30, "height": 20, "operation": "new", "body_name": "Big"})).unwrap();
@@ -1969,7 +1969,7 @@ fn offset_face_dialog_moves_the_body_clicked_where_two_bodies_touch_flush() {
     assert_eq!(params["body"], "Small");
     h.app.run(command, params.clone()).unwrap();
     let state = h.app.session.model.state();
-    let volume = |n: &str| solidcraft_engine::kernel::measure(&state.body(n).unwrap().body).unwrap().volume;
+    let volume = |n: &str| orbe_engine::kernel::measure(&state.body(n).unwrap().body).unwrap().volume;
     // Small grows to 10 × 12 × 5; Big keeps 40 × 30 × 20.
     assert!((volume("Small") - 600.0).abs() < 1e-6, "{}", volume("Small"));
     assert!((volume("Big") - 24000.0).abs() < 1e-6, "{}", volume("Big"));
@@ -1979,7 +1979,7 @@ fn offset_face_dialog_moves_the_body_clicked_where_two_bodies_touch_flush() {
 /// neither name capture nor evaluation asks the approximate point to pick another face.
 #[test]
 fn offset_face_dialog_accepts_a_curved_display_triangle_hit() {
-    use solidcraft_engine::doc::naming;
+    use orbe_engine::doc::naming;
     let mut h = Harness::new();
     h.app.run("solid.cylinder", json!({"radius": 10, "height": 20, "body_name": "Cylinder"})).unwrap();
     let state = crate::open_meshing::session_world(&h.app.session);
@@ -2003,8 +2003,8 @@ fn offset_face_dialog_accepts_a_curved_display_triangle_hit() {
     let body = &state.body("Cylinder").unwrap().body;
     assert!(h.app.session.model.results.iter().all(|r| r.error.is_none()), "{:?}", h.app.session.model.results);
     assert!((0..body.face_count()).any(|f| matches!(
-        solidcraft_engine::kernel::face_surface(body, f),
-        Some(solidcraft_engine::kernel::FaceSurface::Cylinder { radius, .. }) if (radius - 12.0).abs() < 1e-6
+        orbe_engine::kernel::face_surface(body, f),
+        Some(orbe_engine::kernel::FaceSurface::Cylinder { radius, .. }) if (radius - 12.0).abs() < 1e-6
     )));
 }
 
@@ -2301,7 +2301,7 @@ fn coil_keeps_the_selected_edge_and_occurrence_when_the_occurrence_moves() {
     let component = h.app.run("component.create", json!({"name":"Block"})).unwrap()["component"].as_u64().unwrap();
     h.app.run("solid.box", json!({"length":10,"width":10,"height":10,"body_name":"Box"})).unwrap();
     h.app.run("component.activate", json!({"component":"root"})).unwrap();
-    let mut frame = solidcraft_engine::doc::IDENTITY;
+    let mut frame = orbe_engine::doc::IDENTITY;
     frame[3][0] = 150.0;
     let occurrence = h.app.session.doc_mut().add_occurrence(component, 0, frame).unwrap();
     let state = h.app.session.model.state();
@@ -2313,7 +2313,7 @@ fn coil_keeps_the_selected_edge_and_occurrence_when_the_occurrence_moves() {
     let (first, _) = incident.next().unwrap();
     let (index, _) = incident.find(|(_, points)| points.contains(&Vec3::new(0., 0., 10.))).unwrap();
     assert!(index > first);
-    let axial_span = |body: &solidcraft_engine::doc::ModelBody| {
+    let axial_span = |body: &orbe_engine::doc::ModelBody| {
         let bounds = body.body.exact_bounds().unwrap();
         bounds.max.z - bounds.min.z
     };
@@ -2345,7 +2345,7 @@ fn coil_keeps_the_selected_edge_and_occurrence_when_the_occurrence_moves() {
         assert_eq!(apply_commands(&h.app, &d).unwrap()[0].1["params"]["axis"], axis);
     }
 
-    let name = solidcraft_engine::doc::naming::edge_names(body)[index].clone();
+    let name = orbe_engine::doc::naming::edge_names(body)[index].clone();
     let legacy = h
         .app
         .run(
@@ -2469,7 +2469,7 @@ fn coil_edits_keep_the_expressions_of_an_axis_origin() {
 
 #[test]
 fn coil_keeps_face_placement_until_the_user_picks_an_axis() {
-    use solidcraft_engine::doc::naming;
+    use orbe_engine::doc::naming;
     let mut h = Harness::new();
     h.app.run("solid.cylinder", json!({"radius": 5, "height": 10, "body_name": "Pin"})).unwrap();
     let point = Vec3::new(5.0, 0.0, 4.0);
@@ -2649,7 +2649,7 @@ fn coil_from_a_profile_hides_and_never_sends_the_section_options() {
 /// profile too. The axis is sent as written with `reversed`, so a picked axis stays linked.
 #[test]
 fn coil_reverse_direction_winds_the_coil_down_its_axis() {
-    use solidcraft_engine::doc::FeatureKind;
+    use orbe_engine::doc::FeatureKind;
     let mut h = fixture();
     let mut d = Dialog::for_command(&h.app, "solid.coil").unwrap();
     d.extra.insert("reversed".into(), json!(true));
@@ -2675,7 +2675,7 @@ fn coil_reverse_direction_winds_the_coil_down_its_axis() {
 /// `reversed`, so the reversed coil still follows its parameter.
 #[test]
 fn coil_reverse_direction_keeps_an_axis_of_expressions() {
-    use solidcraft_engine::doc::FeatureKind;
+    use orbe_engine::doc::FeatureKind;
     let mut h = fixture();
     h.app.run("parameters.add", json!({"name": "t", "expression": "45 deg"})).unwrap();
     let mut d = Dialog::for_command(&h.app, "solid.coil").unwrap();
@@ -2688,7 +2688,7 @@ fn coil_reverse_direction_keeps_an_axis_of_expressions() {
         FeatureKind::Coil { axis, .. } => Some(axis.clone()),
         _ => None,
     });
-    assert!(axis.as_ref().is_some_and(|a| solidcraft_engine::doc::literal_dir(a).is_none()), "still expressions: {axis:?}");
+    assert!(axis.as_ref().is_some_and(|a| orbe_engine::doc::literal_dir(a).is_none()), "still expressions: {axis:?}");
 }
 
 /// A square-ended coil edited onto a sketch profile is accepted: the profile's plane is the
@@ -2986,7 +2986,7 @@ fn extrude_dialog_keyboard_selects_symmetric_and_applies() {
     h.step(&json!({"key": "Enter"})).unwrap();
     h.settle();
     assert!(h.app.dialog.is_none(), "Enter from Distance applies Extrude");
-    let bounds = solidcraft_engine::view::bounds(&h.app.session).unwrap();
+    let bounds = orbe_engine::view::bounds(&h.app.session).unwrap();
     assert!((bounds.min.z + 15.0).abs() < 1e-7 && (bounds.max.z - 15.0).abs() < 1e-7, "{bounds:?}");
 }
 
@@ -3001,7 +3001,7 @@ fn extrude_dialog_keyboard_reverses_and_applies() {
     h.step(&json!({"key": "Enter"})).unwrap();
     h.settle();
     assert!(h.app.dialog.is_none(), "Enter from Distance applies Extrude");
-    let bounds = solidcraft_engine::view::bounds(&h.app.session).unwrap();
+    let bounds = orbe_engine::view::bounds(&h.app.session).unwrap();
     assert!((bounds.min.z + 30.0).abs() < 1e-7 && bounds.max.z.abs() < 1e-7, "{bounds:?}");
 }
 
@@ -3094,7 +3094,7 @@ fn extrude_builds_the_one_region_clicked_where_the_face_outline_cuts_a_profile()
         let state = h.app.session.world_state().unwrap();
         let ss = state.sketch(sketch).unwrap();
         assert_eq!(ss.profiles.len(), 3, "the lens, the crescent past the face and the rest of the face");
-        let index = ss.profiles.iter().position(|p| p.region.contains(solidcore_record::Vec2::new(x, 0.0))).unwrap();
+        let index = ss.profiles.iter().position(|p| p.region.contains(orbecore_record::Vec2::new(x, 0.0))).unwrap();
         let area = ss.profiles[index].area;
         let mut d = Dialog::for_command(&h.app, "solid.extrude").unwrap();
         if let Kind::Extrude { distance, .. } = &mut d.kind {
@@ -3110,7 +3110,7 @@ fn extrude_builds_the_one_region_clicked_where_the_face_outline_cuts_a_profile()
         let made = h.app.run(id, p.clone()).unwrap()["feature"].as_u64().unwrap();
         let Some(FeatureKind::Extrude { profiles, .. }) = h.app.session.doc.feature(made).map(|f| f.kind.clone()) else { panic!("an extrude") };
         let after = h.app.session.world_state().unwrap();
-        let used = solidcraft_engine::doc::profile_selection_indices(after.sketch(sketch).unwrap(), &profiles).unwrap();
+        let used = orbe_engine::doc::profile_selection_indices(after.sketch(sketch).unwrap(), &profiles).unwrap();
         assert_eq!(used, vec![index], "the region clicked at x = {x}, and only it");
         let volume = h.app.run("inspect.measure", json!({})).unwrap()["total"]["volume_mm3"].as_f64().unwrap();
         assert!(((volume - before) - area * 5.0).abs() < 5e-3 * area * 5.0, "x = {x}: {volume} - {before} vs {}", area * 5.0);
@@ -3123,13 +3123,13 @@ fn extrude_builds_the_one_region_clicked_where_the_face_outline_cuts_a_profile()
 #[test]
 fn every_selection_field_label_is_translated() {
     let h = fixture();
-    let _japanese = solidcraft_ui_text::scope("ja");
+    let _japanese = orbe_ui_text::scope("ja");
     let mut missing = std::collections::BTreeSet::new();
-    for spec in solidcraft_engine::command_specs() {
+    for spec in orbe_engine::command_specs() {
         let Some(d) = Dialog::for_command(&h.app, spec.id) else { continue };
         for input in &d.inputs {
             let label = input.label.trim();
-            if label.chars().any(|c| c.is_ascii_alphabetic()) && solidcraft_ui_text::tr_label(label) == label {
+            if label.chars().any(|c| c.is_ascii_alphabetic()) && orbe_ui_text::tr_label(label) == label {
                 missing.insert(format!("{}: {label}", spec.id));
             }
         }
@@ -3292,9 +3292,9 @@ fn pattern_says_why_a_clicked_sketch_is_not_taken() {
         }
     }
     assert!(crate::dialogs::missing_pick(crate::dialogs::SKETCH_NOT_OBJECT), "shown as what to pick, with no Create Issue");
-    let _japanese = solidcraft_ui_text::scope("ja");
-    assert!(!solidcraft_ui_text::tr_label(crate::dialogs::SKETCH_NOT_OBJECT).is_ascii(), "the hint reads in the user's language");
-    assert!(!solidcraft_ui_text::tr("ui.pattern_object_type_tip").is_ascii(), "so does the Object Type tooltip");
+    let _japanese = orbe_ui_text::scope("ja");
+    assert!(!orbe_ui_text::tr_label(crate::dialogs::SKETCH_NOT_OBJECT).is_ascii(), "the hint reads in the user's language");
+    assert!(!orbe_ui_text::tr("ui.pattern_object_type_tip").is_ascii(), "so does the Object Type tooltip");
 }
 
 /// Features stored with bare numbers edit with their units written out, as the Plastic ones do
@@ -3404,7 +3404,7 @@ fn dialog_sketch_selection_labels_translate_and_keep_identifiers() {
         (Sel::SketchConstraint { id: "k3".into() }, "Constraint k3", "Bedingung k3"),
     ] {
         for (language, expected) in [("en", english), ("de", german)] {
-            let _language = solidcraft_ui_text::scope(language);
+            let _language = orbe_ui_text::scope(language);
             assert_eq!(selection_label(&h.app.session, h.app.preferences.origin_plane_names, &d, &d.inputs[0], &sel), expected);
         }
     }

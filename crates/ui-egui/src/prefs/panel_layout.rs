@@ -1,12 +1,12 @@
 //! Registered panel arrangements, edited live under the Preferences snapshot.
 use egui::{Align2, FontId, Id, Rect, Response, Sense, Stroke, Ui, UiBuilder, pos2, vec2};
 use serde_json::json;
-use solidcraft_engine::panels::{Layout, SectionLocation, Zone, commands};
+use orbe_engine::panels::{Layout, SectionLocation, Zone, commands};
 
 use crate::SolveApp;
 use crate::panel_runtime::{LayoutPreferenceEntry, LayoutPreferencesView};
 use crate::ui_kit::{self, BackingTooltipExt as _, Container, Surface};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 use std::sync::Arc;
 
 const STATE: &str = "sc_preferences_panel_layout";
@@ -179,7 +179,7 @@ fn workspace_selector(app: &mut SolveApp, ui: &mut Ui, view: &LayoutPreferencesV
                 });
                 let response = reset_button(ui, reset_label, !view.default_matches);
                 let workspace = labels.get(current).map(String::as_str).unwrap_or_default();
-                let hint = solidcraft_ui_text::format("ui.panel_layout.reset_hint", &[("workspace", workspace)]);
+                let hint = orbe_ui_text::format("ui.panel_layout.reset_hint", &[("workspace", workspace)]);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, response.enabled(), &hint));
                 crate::scenario::publish_target("prefs:panel_layout:reset", response.rect);
                 reset = response.backing_on_hover_text(hint).clicked();
@@ -448,7 +448,7 @@ fn tile(app: &SolveApp, ui: &mut Ui, item: Tile<'_>, view: &LayoutPreferencesVie
     let kind = if matches!(item, Tile::Saved(entry) if entry.user) { app.tr("ui.panel_layout.your_layout") } else { "" };
     let hint = if custom {
         let source = state.source_name.as_deref().unwrap_or(app.tr("ui.panel_layout.current"));
-        solidcraft_ui_text::format("ui.panel_layout.custom_hint", &[("name", source)])
+        orbe_ui_text::format("ui.panel_layout.custom_hint", &[("name", source)])
     } else {
         name.to_owned()
     };
@@ -546,7 +546,7 @@ fn confirm(app: &mut SolveApp, ctx: &egui::Context, view: &LayoutPreferencesView
             (name, "delete", app.tr("ui.panel_layout.delete_layout"), ui_kit::Tone::Danger, "Delete", "ui.panel_layout.confirm_delete")
         }
     };
-    let message = solidcraft_ui_text::format(question, &[("name", name)]);
+    let message = orbe_ui_text::format(question, &[("name", name)]);
     let (closed, action) = ui_kit::Confirm::new(Id::unique(("sc_panel_layout_confirm", icon, name)), icon, title)
         .tone(tone)
         .actions(ok, "Cancel", None)
@@ -569,7 +569,7 @@ fn confirm(app: &mut SolveApp, ctx: &egui::Context, view: &LayoutPreferencesView
                     if state.source_name.as_ref().is_some_and(|source| commands::preset_names_equal(source, &name)) {
                         state.source_name = None;
                     }
-                    app.set_status(solidcraft_ui_text::format("ui.panel_layout.deleted", &[("name", &name)]), false);
+                    app.set_status(orbe_ui_text::format("ui.panel_layout.deleted", &[("name", &name)]), false);
                 }
             }
         }
@@ -585,7 +585,7 @@ fn confirm(app: &mut SolveApp, ctx: &egui::Context, view: &LayoutPreferencesView
 
 fn open_save(ctx: &egui::Context, state: &mut State, tile: &Response, view: &LayoutPreferencesView) {
     let name = (1..=2 * commands::MAX_USER_PRESETS + 1)
-        .map(|n| solidcraft_ui_text::format("ui.panel_layout.suggested_name", &[("n", &n.to_string())]))
+        .map(|n| orbe_ui_text::format("ui.panel_layout.suggested_name", &[("n", &n.to_string())]))
         .find(|name| {
             !view.entries.iter().any(|entry| commands::preset_names_equal(&entry.name, name))
                 && !view.builtin_names.iter().any(|builtin| commands::preset_names_equal(builtin, name))
@@ -758,7 +758,7 @@ fn save_field(
         let (enter, response) = ui_kit::text_field_reserving(ui, name, "", t.space_24 * 2.0);
         ids.push(response.id);
         response.widget_info(|| {
-            let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), solidcraft_ui_text::tr("ui.panel_layout.save_as"));
+            let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), orbe_ui_text::tr("ui.panel_layout.save_as"));
             info.current_text_value = Some(name.clone());
             info
         });
@@ -871,7 +871,7 @@ fn run(app: &mut SolveApp, command: &str, params: serde_json::Value, applied: Op
                     .find(|workspace| workspace.id == view.selected_workspace)
                     .map(|workspace| app.tr(&workspace.title_key))
                     .unwrap_or_default();
-                app.set_status(solidcraft_ui_text::format("ui.panel_layout.applied", &[("name", name), ("workspace", workspace)]), false);
+                app.set_status(orbe_ui_text::format("ui.panel_layout.applied", &[("name", name), ("workspace", workspace)]), false);
             }
             true
         }
@@ -888,7 +888,7 @@ fn thumbnail(painter: &egui::Painter, rect: Rect, layout: &Layout) {
     painter.rect(rect, 3, t.figure_accent.gamma_multiply(0.16), Stroke::new(0.7, t.figure_accent.gamma_multiply(0.5)), egui::StrokeKind::Inside);
     let sx = rect.width() / 1000.0;
     let sy = rect.height() / 700.0;
-    let shown = |section: &&solidcraft_engine::panels::Section| {
+    let shown = |section: &&orbe_engine::panels::Section| {
         section.tabs.iter().any(|id| layout.instance(id).is_ok_and(|instance| instance.requested_open))
     };
     let bottom = layout

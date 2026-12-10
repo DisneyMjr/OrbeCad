@@ -63,7 +63,7 @@ fn jpeg_q(w: usize, h: usize, q: u8, paint: impl Fn(usize, usize) -> [u8; 3]) ->
 
 /// Write a reference into the temp dir and return its path.
 fn reference(name: &str, bytes: &[u8]) -> String {
-    let path = std::env::temp_dir().join(format!("solidcraft-compare-picture-{}-{name}", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orbe-compare-picture-{}-{name}", std::process::id()));
     std::fs::write(&path, bytes).unwrap();
     path.to_string_lossy().into_owned()
 }
@@ -98,7 +98,7 @@ fn a_matching_picture_scores_high_with_flat_edges() {
     }
     assert!(out.get("overlay").is_none(), "no overlay unless asked for");
     // Asked for, the overlay is a PNG file; the reply names it and never holds the picture.
-    let overlay = std::env::temp_dir().join(format!("solidcraft-compare-picture-{}-overlay.png", std::process::id())).to_string_lossy().into_owned();
+    let overlay = std::env::temp_dir().join(format!("orbe-compare-picture-{}-overlay.png", std::process::id())).to_string_lossy().into_owned();
     let out = run(&mut s, "inspect.compare_picture", json!({"reference": path, "view": "front", "overlay": overlay}));
     assert_eq!(out["overlay"], json!(overlay));
     assert!(std::fs::read(&overlay).unwrap().starts_with(b"\x89PNG\r\n\x1a\n"));

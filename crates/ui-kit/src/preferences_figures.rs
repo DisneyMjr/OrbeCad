@@ -2,7 +2,7 @@
 //! faces, ground contact, rotation cues and axes consistent at their small display size.
 use crate::BackingTooltipExt as _;
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, Vec2, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 struct Canvas {
     rect: Rect,
@@ -151,7 +151,7 @@ pub fn paint_orientation(p: &Painter, rect: Rect, y_up: bool) {
         p.line_segment([centre, end], Stroke::new(c.width(4.2), t.viewport_top));
         arrow(&p, centre, end, colour, c.width(2.3), c.width(6.5));
         let text_pos = if y < 20.0 { c.at(x, y - 6.0) } else { c.at(x + if x < 60.0 { -7.0 } else { 7.0 }, y + 3.0) };
-        let ink = if solidcraft_theme::contrast_ratio(colour, t.viewport_top) >= 4.5 { colour } else { t.form_ink };
+        let ink = if orbe_theme::contrast_ratio(colour, t.viewport_top) >= 4.5 { colour } else { t.form_ink };
         p.text(text_pos, egui::Align2::CENTER_CENTER, label, crate::type_face::semibold(t.font_small), ink);
     }
     p.circle_filled(centre, c.width(2.7), t.form_ink);
@@ -216,7 +216,7 @@ pub fn paint_layout(ui: &mut egui::Ui, state: super::preferences::LayoutPreview,
             p.with_clip_rect(rect.intersect(p.clip_rect())).text(
                 centre,
                 egui::Align2::CENTER_CENTER,
-                solidcraft_ui_text::tr_label(label),
+                orbe_ui_text::tr_label(label),
                 egui::FontId::proportional(t.font_small),
                 t.form_dim,
             );
@@ -225,7 +225,7 @@ pub fn paint_layout(ui: &mut egui::Ui, state: super::preferences::LayoutPreview,
     };
     panel(inset, inset, 120.0 - inset * 2.0, ribbon_height, "", t.toolbar);
     let browser = panel(bx, top, bw, browser_height, "Browser", t.panel);
-    solidcraft_ui_registry::publish_rect("prefs:layout_preview:browser", browser);
+    orbe_ui_registry::publish_rect("prefs:layout_preview:browser", browser);
     // A full row of quiet tool symbols, with label marks only when labels are enabled.
     let quiet = t.form_dim.lerp_to_gamma(t.viewport_top, 0.55);
     for index in 0..10 {
@@ -249,11 +249,11 @@ pub fn paint_layout(ui: &mut egui::Ui, state: super::preferences::LayoutPreview,
     p.circle_filled(c.at(110.0 - inset, top + 7.0), c.width(3.5), quiet);
     if !state.history_in_browser {
         let history = panel(inset, bottom - 10.0, 120.0 - inset * 2.0, 10.0, "History", t.selected_bg);
-        solidcraft_ui_registry::publish_rect("prefs:layout_preview:history", history);
+        orbe_ui_registry::publish_rect("prefs:layout_preview:history", history);
     }
     let dialog = panel(120.0 - inset - bw, top, bw, (viewport_bottom - top) * 0.65, "Dialogs", t.dialog_footer);
-    solidcraft_ui_registry::publish_rect("prefs:layout_preview:dialog", dialog);
-    solidcraft_ui_registry::publish_rect("prefs:layout_preview", outer);
+    orbe_ui_registry::publish_rect("prefs:layout_preview:dialog", dialog);
+    orbe_ui_registry::publish_rect("prefs:layout_preview", outer);
     ui.interact(outer, ui.make_persistent_id("layout_preview_help"), egui::Sense::hover()).backing_on_hover_text(note);
 }
 
@@ -325,10 +325,10 @@ mod tests {
     #[test]
     fn live_layout_preview_follows_each_choice_in_both_themes() {
         use crate::LayoutPreview;
-        let previous = solidcraft_theme::is_dark();
+        let previous = orbe_theme::is_dark();
         let baseline = LayoutPreview { compact: false, labels: true, history_in_browser: false };
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             let draw = |state| {
                 let ctx = crate::test_support::context();
                 let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -347,13 +347,13 @@ mod tests {
                 assert_ne!(original, draw(state), "each actual choice changes the schematic");
             }
             let _ = draw(baseline);
-            let browser = solidcraft_ui_registry::rect_of("prefs:layout_preview:browser").unwrap();
-            let history = solidcraft_ui_registry::rect_of("prefs:layout_preview:history").unwrap();
-            let dialog = solidcraft_ui_registry::rect_of("prefs:layout_preview:dialog").unwrap();
+            let browser = orbe_ui_registry::rect_of("prefs:layout_preview:browser").unwrap();
+            let history = orbe_ui_registry::rect_of("prefs:layout_preview:history").unwrap();
+            let dialog = orbe_ui_registry::rect_of("prefs:layout_preview:dialog").unwrap();
             assert!(dialog.left() > browser.right(), "the floating editor opens at the right edge");
             assert!(dialog.bottom() < history.top(), "the editor leaves the History strip visible");
         }
-        solidcraft_theme::set_dark(previous);
+        orbe_theme::set_dark(previous);
     }
 
     /// The layout preview shows the view's background as the view paints it (#9230): with a
@@ -363,11 +363,11 @@ mod tests {
     fn layout_preview_shows_the_views_own_gradient() {
         use crate::LayoutPreview;
         use egui::Color32;
-        let previous = solidcraft_theme::is_dark();
+        let previous = orbe_theme::is_dark();
         let (top, middle, bottom) = ([250, 200, 120], [90, 160, 60], [20, 40, 90]);
-        solidcraft_theme::set_viewport_background(Some(solidcraft_theme::ViewBackground { top, middle: Some(middle), bottom }));
+        orbe_theme::set_viewport_background(Some(orbe_theme::ViewBackground { top, middle: Some(middle), bottom }));
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             let ctx = crate::test_support::context();
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 ui.set_width(262.0);
@@ -388,8 +388,8 @@ mod tests {
             assert_eq!(at(low), vec![Color32::from_rgb(20, 40, 90); 2], "dark {dark}: the bottom colour at the bottom");
             assert_eq!(at((high + low) / 2.0), vec![Color32::from_rgb(90, 160, 60); 2], "dark {dark}: the middle colour halfway down");
         }
-        solidcraft_theme::set_viewport_background(None);
-        solidcraft_theme::set_dark(previous);
+        orbe_theme::set_viewport_background(None);
+        orbe_theme::set_dark(previous);
     }
 
     /// Both orientation figures draw right-handed axes (#5680): seen from above, the turn from X
@@ -413,7 +413,7 @@ mod tests {
     use super::{ThemeSample, paint_theme_thumbnail, paint_theme_thumbnail_rounded};
     use crate::preferences_figure_data::FIGURES;
     use egui::{Pos2, Rect, vec2};
-    use solidcraft_theme::Tokens;
+    use orbe_theme::Tokens;
 
     /// Shapes a figure paints into `rect` on a fresh frame, in the given theme.
     fn shapes(rect: Rect, paint: impl Fn(&egui::Painter, Rect)) -> Vec<egui::epaint::ClippedShape> {
@@ -475,9 +475,9 @@ mod tests {
     /// panicking, and at a normal size stays inside its rectangle with a bounded number of shapes.
     #[test]
     fn every_preference_figure_paints_safely_at_any_size_in_both_themes() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = orbe_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             assert!(!FIGURES.is_empty());
             for (name, size, paint) in FIGURES {
                 for rect in rects() {
@@ -494,16 +494,16 @@ mod tests {
                 }
             }
         }
-        solidcraft_theme::set_dark(previous);
+        orbe_theme::set_dark(previous);
     }
 
     /// The figures read the theme: the same figure paints different colours in light and dark.
     #[test]
     fn preference_figures_follow_the_theme() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = orbe_theme::is_dark();
         let rect = Rect::from_min_size(Pos2::ZERO, vec2(120.0, 64.0));
         let colours = |dark: bool| {
-            solidcraft_theme::set_dark(dark);
+            orbe_theme::set_dark(dark);
             let mut all = Vec::new();
             for shape in shapes(rect, super::super::preferences_figure_data::paint_orbit_origin) {
                 if let egui::Shape::Rect(r) = shape.shape {
@@ -514,7 +514,7 @@ mod tests {
         };
         let (light, dark) = (colours(false), colours(true));
         assert!(!light.is_empty() && light != dark);
-        solidcraft_theme::set_dark(previous);
+        orbe_theme::set_dark(previous);
     }
 
     #[test]

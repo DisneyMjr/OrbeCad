@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
-use solidcraft_doc::drawing::view::ViewPlace;
-use solidcraft_doc::drawing_view::ViewSettings;
+use orbe_doc::drawing::view::ViewPlace;
+use orbe_doc::drawing_view::ViewSettings;
 
 use super::{BaseParams, CopyParams, EditParams, InspectParams, MoveParams, PlaceParam, ProjectedParams, ScaleParam, SnapshotParams, ViewSet};
 use crate::schema::input_schema_for;
@@ -57,7 +57,7 @@ fn schemas_and_the_key_check_agree() {
 /// view draws (`occurrences`) are its `source`, as `drawing.view.snapshot` takes them.
 #[test]
 fn the_edit_contract_lists_a_saved_views_settings() {
-    let all = solidcraft_doc::drawing_view::ViewOverrides {
+    let all = orbe_doc::drawing_view::ViewOverrides {
         scale: "1:2".parse().ok(),
         visual_style: Some(Default::default()),
         reference_style: Some(Default::default()),
@@ -165,7 +165,7 @@ fn strict_keeps_todays_errors() {
 fn exact_sheet_segments_do_not_broaden_projected_view_paths() {
     use crate::schema::drawing_scene::SheetPathSegResult;
     use crate::schema::output_schema_for;
-    use solidcore_record::{MAX_BEZIER_CTRL, Seg2, Vec2};
+    use orbecore_record::{MAX_BEZIER_CTRL, Seg2, Vec2};
     let projected = output_schema_for::<super::PathSegResult>();
     let sheet = output_schema_for::<SheetPathSegResult>();
     let accepts = |schema: &schemars::Schema, value: &Value| conforms(schema.as_value(), schema.as_value(), value);

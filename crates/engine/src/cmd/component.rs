@@ -1,16 +1,16 @@
-//! Components and occurrences: the design as a tree (see `solidcraft_doc` assembly docs).
+//! Components and occurrences: the design as a tree (see `orbe_doc` assembly docs).
 //! New sketches and features go into the active component, authored in its frame; bodies
 //! belong to their feature's component unless moved; occurrences place components (instances
 //! share contents, "paste new" copies them) and can be grounded and moved.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::bom;
-use solidcraft_doc::metadata::{BOM_QUANTITY, VIRTUAL};
-use solidcraft_doc::{CapturedJoint, CapturedOccurrenceMove, Document, Expr, Feature, FeatureKind, Mat, MoveSpace, Occurrence};
+use orbecore_record::Vec3;
+use orbe_doc::bom;
+use orbe_doc::metadata::{BOM_QUANTITY, VIRTUAL};
+use orbe_doc::{CapturedJoint, CapturedOccurrenceMove, Document, Expr, Feature, FeatureKind, Mat, MoveSpace, Occurrence};
 
 use super::CommandSpec;
 use crate::params::{bad, bool_, name_or_id_values, str_, string_list, vec3};
@@ -129,7 +129,7 @@ pub static COMMANDS: &[CommandSpec] = &[
             "component: id or name of a linked component; path?: its placement (occurrence ids, default its first) → in the app \
              window: open the design it links in a tab of its own with the assembly drawn around it (component.finish_edit goes \
              back); fails when it is not linked, the assembly has no file yet, something is open or running in it, or the file is \
-             missing, on a network location not allowed yet or open in another SolidCraft; asked during the agent's turn it opens \
+             missing, on a network location not allowed yet or open in another OrbeCad; asked during the agent's turn it opens \
              once the turn ends (queued: true); elsewhere it only checks",
         ),
     CommandSpec::new("component.finish_edit", "Finish Edit", crate::checked!("component.finish_edit", finish_edit))
@@ -361,7 +361,7 @@ pub(super) fn occurrence(s: &Session, p: &Value, cmd: &str) -> Result<u64> {
 }
 
 fn translation(t: Vec3) -> Mat {
-    solidcraft_doc::rigid(t, Vec3::ZERO, Vec3::Z, 0.0)
+    orbe_doc::rigid(t, Vec3::ZERO, Vec3::Z, 0.0)
 }
 
 pub(crate) fn move_vector(p: &Value, key: &str, default: Vec3, coordinate: bool, cmd: &str) -> Result<Vec3> {
@@ -377,7 +377,7 @@ pub(crate) fn move_vector(p: &Value, key: &str, default: Vec3, coordinate: bool,
 
 fn set_part_property(s: &mut Session, id: u64, key: &str, value: Value) -> Result<()> {
     if let Some(c) = s.doc_mut().components.iter_mut().find(|c| c.id == id) {
-        c.metadata.set(solidcraft_doc::metadata::Owner::Component, key, value)?;
+        c.metadata.set(orbe_doc::metadata::Owner::Component, key, value)?;
     }
     Ok(())
 }
@@ -409,8 +409,8 @@ fn expressed_point(s: &Session, p: &Value, key: &str, cmd: &str) -> Result<(Vec3
         *slot = match entry {
             Value::Number(n) => n.as_f64().ok_or_else(|| bad(cmd, format!("{key} entries must be numbers or length expressions")))?,
             Value::String(e) => {
-                let x = s.doc.eval(e, solidcraft_doc::expr::Kind::Length).map_err(|err| bad(cmd, format!("{key}: {err}")))?;
-                if !solidcraft_doc::expr::references(e).is_empty() {
+                let x = s.doc.eval(e, orbe_doc::expr::Kind::Length).map_err(|err| bad(cmd, format!("{key}: {err}")))?;
+                if !orbe_doc::expr::references(e).is_empty() {
                     *keep = Some(e.trim().to_string());
                 }
                 x
@@ -431,8 +431,8 @@ fn kept_move(
     origin: [Option<String>; 3],
     origin_at: [f64; 3],
     rotation: Mat,
-) -> solidcraft_doc::ExpressedMove {
-    solidcraft_doc::ExpressedMove { translate, at, frame: solidcraft_doc::IDENTITY, world: false, origin, origin_at, rotation, grounded_ok: false }
+) -> orbe_doc::ExpressedMove {
+    orbe_doc::ExpressedMove { translate, at, frame: orbe_doc::IDENTITY, world: false, origin, origin_at, rotation, grounded_ok: false }
 }
 
 /// Move the occurrences whose expressed moves a parameter change moved (#8192), pending moves of
@@ -448,11 +448,11 @@ pub(crate) fn follow_expressed_moves(s: &mut Session) -> bool {
             .collect();
         for shift in shifts.iter().filter(|x| x.shift != Vec3::ZERO) {
             if let Some(m) = s.pending_moves.get_mut(&shift.occurrence) {
-                *m = solidcraft_doc::mat_mul(&translation(shift.shift), m);
+                *m = orbe_doc::mat_mul(&translation(shift.shift), m);
             }
             // The exploded view's entry is what makes a pending move display only: it moves with it.
             if let Some(m) = s.exploded.get_mut(&shift.occurrence) {
-                *m = solidcraft_doc::mat_mul(&translation(shift.shift), m);
+                *m = orbe_doc::mat_mul(&translation(shift.shift), m);
             }
         }
         s.doc_mut().apply_expressed_shifts(&shifts);
@@ -506,39 +506,39 @@ fn replay_pending_move_records(s: &mut Session) -> bool {
                     if last != occ.id {
                         return None;
                     }
-                    let (mut m, mut c) = (solidcraft_doc::IDENTITY, 0);
+                    let (mut m, mut c) = (orbe_doc::IDENTITY, 0);
                     for id in prefix {
                         let o = occs.iter().find(|o| o.id == *id && o.parent == c)?;
                         let t = transforms.get(&o.id).copied().unwrap_or(o.transform);
-                        m = solidcraft_doc::mat_mul(&m, &t);
+                        m = orbe_doc::mat_mul(&m, &t);
                         c = o.component;
                     }
                     (c == occ.parent).then_some(m)
                 })
                 .unwrap_or_else(|| {
-                    let mut m = solidcraft_doc::IDENTITY;
+                    let mut m = orbe_doc::IDENTITY;
                     let mut c = occ.parent;
-                    for _ in 0..solidcraft_doc::MAX_PLACEMENT_DEPTH {
+                    for _ in 0..orbe_doc::MAX_PLACEMENT_DEPTH {
                         if c == 0 {
                             break;
                         }
                         let Some(&p_idx) = first_of.get(&c) else { break };
                         let Some(p_occ) = occs.get(p_idx) else { break };
                         let t = transforms.get(&p_occ.id).copied().unwrap_or(p_occ.transform);
-                        m = solidcraft_doc::mat_mul(&t, &m);
+                        m = orbe_doc::mat_mul(&t, &m);
                         c = p_occ.parent;
                     }
                     m
                 });
-            let Some(inv) = solidcraft_doc::mat_inverse(&parent_world) else {
+            let Some(inv) = orbe_doc::mat_inverse(&parent_world) else {
                 transforms.insert(record.occurrence, record.after);
                 latest.insert(record.occurrence, record.after);
                 continue;
             };
-            solidcraft_doc::mat_mul(&solidcraft_doc::mat_mul(&inv, &delta), &parent_world)
+            orbe_doc::mat_mul(&orbe_doc::mat_mul(&inv, &delta), &parent_world)
         };
-        let next = solidcraft_doc::mat_mul(&local_delta, &cur);
-        if solidcraft_doc::is_placement(&next) {
+        let next = orbe_doc::mat_mul(&local_delta, &cur);
+        if orbe_doc::is_placement(&next) {
             if record.after != next {
                 record.after = next;
                 changed = true;
@@ -560,7 +560,7 @@ fn replay_pending_move_records(s: &mut Session) -> bool {
 }
 
 pub(super) fn valid_position(m: &Mat) -> bool {
-    solidcraft_doc::is_placement(m)
+    orbe_doc::is_placement(m)
 }
 
 pub(super) fn new_component(s: &mut Session, p: &Value) -> Result<Value> {
@@ -699,7 +699,7 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
         if !compact {
             return PlacementEntry::Full(PlacementInfo::from(o));
         }
-        let moved = o.transform.iter().flatten().zip(solidcraft_doc::IDENTITY.iter().flatten()).any(|(a, b)| (a - b).abs() > 1e-12);
+        let moved = o.transform.iter().flatten().zip(orbe_doc::IDENTITY.iter().flatten()).any(|(a, b)| (a - b).abs() > 1e-12);
         PlacementEntry::Compact(CompactPlacement {
             id: o.id,
             name: o.name.clone(),
@@ -807,7 +807,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     let prev_links: Vec<(u64, Vec<String>)> =
         s.doc.links.iter().map(|(&c, l)| (c, l.inherited.iter().map(|p| p.material.clone()).collect())).collect();
     let removed = s.doc_mut().remove_component_tree(id).map_err(|e| match e {
-        solidcraft_doc::DocError::Invalid(msg) => bad(cmd, msg),
+        orbe_doc::DocError::Invalid(msg) => bad(cmd, msg),
         e => e.into(),
     })?;
     let d = s.doc_mut();
@@ -965,7 +965,7 @@ fn copy_bodies(s: &mut Session, p: &Value) -> Result<Value> {
         if made.len() == bodies.len() {
             for (copy, original) in made.iter_mut().zip(&bodies) {
                 let state = scratch.model.state();
-                let name = solidcraft_doc::copy_name(original, |n| n != copy.as_str() && state.body(n).is_some());
+                let name = orbe_doc::copy_name(original, |n| n != copy.as_str() && state.body(n).is_some());
                 drop(state);
                 if name != *copy {
                     scratch.execute("body.rename", &json!({"body": copy, "name": name}))?;
@@ -1049,7 +1049,7 @@ pub(super) fn copy_occurrence(s: &mut Session, p: &Value) -> Result<Value> {
         placing::in_place(s, &occurrence_path(s, p, src.id, cmd)?, parent, placing::parent_path(p, cmd)?.as_deref(), t, cmd)?
     } else {
         let base = s.uncaptured_moves().get(&src.id).copied().unwrap_or(src.transform);
-        solidcraft_doc::mat_mul(&translation(t), &base)
+        orbe_doc::mat_mul(&translation(t), &base)
     };
     if !valid_position(&m) {
         return Err(bad(cmd, "copy transform exceeds supported numeric range"));
@@ -1087,8 +1087,8 @@ fn paste_new(s: &mut Session, p: &Value) -> Result<Value> {
     let transform = match occ.as_ref().filter(|_| bool_(p, "in_place") == Some(true)) {
         Some(o) => placing::in_place(s, &occurrence_path(s, p, o.id, cmd)?, parent, placing::parent_path(p, cmd)?.as_deref(), t, cmd)?,
         None => {
-            let base = occ.as_ref().map(|o| s.uncaptured_moves().get(&o.id).copied().unwrap_or(o.transform)).unwrap_or(solidcraft_doc::IDENTITY);
-            solidcraft_doc::mat_mul(&translation(t), &base)
+            let base = occ.as_ref().map(|o| s.uncaptured_moves().get(&o.id).copied().unwrap_or(o.transform)).unwrap_or(orbe_doc::IDENTITY);
+            orbe_doc::mat_mul(&translation(t), &base)
         }
     };
     if !valid_position(&transform) {
@@ -1101,7 +1101,7 @@ fn paste_new(s: &mut Session, p: &Value) -> Result<Value> {
 pub(crate) fn path_ids(value: &Value) -> std::result::Result<Vec<u64>, &'static str> {
     value
         .as_array()
-        .filter(|a| !a.is_empty() && a.len() <= solidcraft_doc::MAX_PLACEMENT_DEPTH)
+        .filter(|a| !a.is_empty() && a.len() <= orbe_doc::MAX_PLACEMENT_DEPTH)
         .and_then(|a| a.iter().map(Value::as_u64).collect::<Option<Vec<_>>>())
         .ok_or("`path` must list 1..64 occurrence ids")
 }
@@ -1180,18 +1180,18 @@ fn move_occurrence(s: &mut Session, p: &Value) -> Result<Value> {
     let target = absolute_target(s, p, cmd)?;
     // Expressions in `translate`, `origin` or the translation column of `matrix` that name
     // parameters: the occurrence keeps them and follows them.
-    let mut expressed: Option<solidcraft_doc::ExpressedMove> = None;
+    let mut expressed: Option<orbe_doc::ExpressedMove> = None;
     let mut pending_builder: Option<([Expr; 3], Option<[Expr; 3]>, Option<[f64; 3]>, Option<Expr>, Option<Mat>)> = None;
     let delta = if target.is_some() {
-        solidcraft_doc::IDENTITY
+        orbe_doc::IDENTITY
     } else if let Some(m) = p.get("matrix") {
         if let Some(k) = ["translate", "axis", "angle", "origin"].into_iter().find(|k| p.get(*k).is_some()) {
             return Err(bad(cmd, format!("give either matrix or {k}, not both")));
         }
-        let (numbers, kept) = matrix::with_exprs(m, |e| s.doc.eval(e, solidcraft_doc::expr::Kind::Length).map_err(|err| err.to_string()), cmd)?;
+        let (numbers, kept) = matrix::with_exprs(m, |e| s.doc.eval(e, orbe_doc::expr::Kind::Length).map_err(|err| err.to_string()), cmd)?;
         let delta = matrix::rigid(&numbers, matrix::tolerance(p, cmd)?, cmd)?;
         if kept.iter().any(Option::is_some) {
-            expressed = Some(kept_move(kept, [delta[3][0], delta[3][1], delta[3][2]], Default::default(), [0.0; 3], solidcraft_doc::IDENTITY));
+            expressed = Some(kept_move(kept, [delta[3][0], delta[3][1], delta[3][2]], Default::default(), [0.0; 3], orbe_doc::IDENTITY));
         }
         if !capture {
             let raw_exprs = matrix::translation_exprs(m);
@@ -1199,7 +1199,7 @@ fn move_occurrence(s: &mut Session, p: &Value) -> Result<Value> {
                 std::array::from_fn(|i| raw_exprs[i].as_deref().map(Expr::new).unwrap_or_else(|| crate::occurrences::format_mm_expr(delta[3][i])));
             let mut rot = delta;
             rot[3] = [0.0, 0.0, 0.0, 1.0];
-            let rotation = (!solidcraft_doc::is_identity(&rot)).then_some(rot);
+            let rotation = (!orbe_doc::is_identity(&rot)).then_some(rot);
             pending_builder = Some((translate, None, None, None, rotation));
         }
         delta
@@ -1208,7 +1208,7 @@ fn move_occurrence(s: &mut Session, p: &Value) -> Result<Value> {
         let (origin, origin_kept) = expressed_point(s, p, "origin", cmd)?;
         let axis = move_vector(p, "axis", Vec3::Z, false, cmd)?;
         let angle = match p.get("angle") {
-            Some(Value::String(e)) => s.doc.eval(e, solidcraft_doc::expr::Kind::Angle).map_err(|e| bad(cmd, e.to_string()))?,
+            Some(Value::String(e)) => s.doc.eval(e, orbe_doc::expr::Kind::Angle).map_err(|e| bad(cmd, e.to_string()))?,
             None => 0.0,
             Some(value) => value.as_f64().ok_or_else(|| bad(cmd, "angle must be a number or angle expression"))?,
         };
@@ -1220,10 +1220,10 @@ fn move_occurrence(s: &mut Session, p: &Value) -> Result<Value> {
         }
         let has_origin_expr = origin_kept.iter().any(Option::is_some);
         if kept.iter().chain(&origin_kept).any(Option::is_some) {
-            let mut turn = solidcraft_doc::rigid(Vec3::ZERO, Vec3::ZERO, axis, angle);
+            let mut turn = orbe_doc::rigid(Vec3::ZERO, Vec3::ZERO, axis, angle);
             turn[3] = [0.0, 0.0, 0.0, 1.0];
             // Only an origin that follows a parameter needs the turn and where it is kept.
-            let (rotation, at) = if has_origin_expr { (turn, [origin.x, origin.y, origin.z]) } else { (solidcraft_doc::IDENTITY, [0.0; 3]) };
+            let (rotation, at) = if has_origin_expr { (turn, [origin.x, origin.y, origin.z]) } else { (orbe_doc::IDENTITY, [0.0; 3]) };
             expressed = Some(kept_move(kept, [t.x, t.y, t.z], origin_kept, at, rotation));
         }
         if !capture {
@@ -1237,17 +1237,17 @@ fn move_occurrence(s: &mut Session, p: &Value) -> Result<Value> {
             let origin_exprs = (p.get("origin").is_some() && (angle_expr.is_some() || has_origin_expr)).then(|| raw_point_exprs(p, "origin", origin));
             pending_builder = Some((translate, origin_exprs, rotate_axis, angle_expr, None));
         }
-        solidcraft_doc::rigid(t, origin, axis, angle)
+        orbe_doc::rigid(t, origin, axis, angle)
     };
-    if expressed.is_some() && capture && o.expressed_moves.len() >= solidcraft_doc::MAX_EXPRESSED_MOVES {
-        return Err(bad(cmd, format!("{} already follows {} moves by expressions", o.name, solidcraft_doc::MAX_EXPRESSED_MOVES)));
+    if expressed.is_some() && capture && o.expressed_moves.len() >= orbe_doc::MAX_EXPRESSED_MOVES {
+        return Err(bad(cmd, format!("{} already follows {} moves by expressions", o.name, orbe_doc::MAX_EXPRESSED_MOVES)));
     }
     let path = if p.get("path").is_some() || space == "world" { Some(occurrence_path(s, p, id, cmd)?) } else { None };
     if let Some(target) = target {
         let local = if space == "world" {
             let placement = s.occurrence_placement_with(path.as_deref().unwrap_or(&[]), &s.uncaptured_moves())?;
-            let inverse = solidcraft_doc::mat_inverse(&placement.parent_world).ok_or_else(|| bad(cmd, "parent frame is singular"))?;
-            solidcraft_doc::mat_mul(&inverse, &target)
+            let inverse = orbe_doc::mat_inverse(&placement.parent_world).ok_or_else(|| bad(cmd, "parent frame is singular"))?;
+            orbe_doc::mat_mul(&inverse, &target)
         } else {
             target
         };
@@ -1260,13 +1260,13 @@ fn move_occurrence(s: &mut Session, p: &Value) -> Result<Value> {
         return place_occurrence(s, p, id, local, None, pending_step, cmd);
     }
     // Takes a translation along the axes it was given in into the parent's frame.
-    let mut frame = solidcraft_doc::IDENTITY;
+    let mut frame = orbe_doc::IDENTITY;
     let delta = if space == "world" {
         let placement = s.occurrence_placement_with(path.as_deref().unwrap_or(&[]), &s.uncaptured_moves())?;
-        let inverse = solidcraft_doc::mat_inverse(&placement.parent_world).ok_or_else(|| bad(cmd, "parent frame is singular"))?;
+        let inverse = orbe_doc::mat_inverse(&placement.parent_world).ok_or_else(|| bad(cmd, "parent frame is singular"))?;
         frame = inverse;
         frame[3] = [0.0, 0.0, 0.0, 1.0];
-        solidcraft_doc::mat_mul(&solidcraft_doc::mat_mul(&inverse, &delta), &placement.parent_world)
+        orbe_doc::mat_mul(&orbe_doc::mat_mul(&inverse, &delta), &placement.parent_world)
     } else {
         delta
     };
@@ -1275,8 +1275,8 @@ fn move_occurrence(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         s.uncaptured_moves().get(&id).copied().unwrap_or(o.transform)
     };
-    let next = solidcraft_doc::mat_mul(&delta, &cur);
-    let kept = expressed.map(|m| solidcraft_doc::ExpressedMove {
+    let next = orbe_doc::mat_mul(&delta, &cur);
+    let kept = expressed.map(|m| orbe_doc::ExpressedMove {
         frame,
         world: space == "world",
         grounded_ok: o.grounded && bool_(p, "move_grounded") == Some(true),
@@ -1323,7 +1323,7 @@ fn absolute_target(s: &Session, p: &Value, cmd: &str) -> Result<Option<Mat>> {
     let position = move_vector(&to, "position", Vec3::ZERO, true, cmd)?;
     let axis = move_vector(&to, "axis", Vec3::Z, false, cmd)?;
     let angle = match to.get("angle") {
-        Some(Value::String(e)) => s.doc.eval(e, solidcraft_doc::expr::Kind::Angle).map_err(|e| bad(cmd, e.to_string()))?,
+        Some(Value::String(e)) => s.doc.eval(e, orbe_doc::expr::Kind::Angle).map_err(|e| bad(cmd, e.to_string()))?,
         None => 0.0,
         Some(value) => value.as_f64().ok_or_else(|| bad(cmd, "to.angle must be a number or angle expression"))?,
     };
@@ -1333,7 +1333,7 @@ fn absolute_target(s: &Session, p: &Value, cmd: &str) -> Result<Option<Mat>> {
     if angle != 0.0 && axis.normalized().is_none() {
         return Err(bad(cmd, "to.axis must have a finite nonzero length"));
     }
-    Ok(Some(solidcraft_doc::rigid(position, Vec3::ZERO, axis, angle)))
+    Ok(Some(orbe_doc::rigid(position, Vec3::ZERO, axis, angle)))
 }
 
 /// Make `next` the occurrence's placement in its parent: captured (and the joints solved) or
@@ -1344,7 +1344,7 @@ fn place_occurrence(
     p: &Value,
     id: u64,
     next: Mat,
-    expressed: Option<solidcraft_doc::ExpressedMove>,
+    expressed: Option<orbe_doc::ExpressedMove>,
     pending_step: Option<CapturedOccurrenceMove>,
     cmd: &str,
 ) -> Result<Value> {
@@ -1384,7 +1384,7 @@ fn place_occurrence(
         }
         repin_after_move(s, id);
     } else {
-        let doc_transform = s.doc.occurrences.iter().find(|o| o.id == id).map(|o| o.transform).unwrap_or(solidcraft_doc::IDENTITY);
+        let doc_transform = s.doc.occurrences.iter().find(|o| o.id == id).map(|o| o.transform).unwrap_or(orbe_doc::IDENTITY);
         let prior_uncaptured = s.uncaptured_moves().get(&id).copied();
         let base_opt = p.get("base_transform").map(base_transform).transpose().map_err(|message| bad(cmd, message))?;
         s.pending_moves.insert(id, next);
@@ -1405,7 +1405,7 @@ pub(crate) fn base_transform(value: &Value) -> std::result::Result<Mat, &'static
         || base[1][3].abs() > 1e-12
         || base[2][3].abs() > 1e-12
         || (base[3][3] - 1.0).abs() > 1e-12
-        || solidcraft_doc::mat_inverse(&base).is_none()
+        || orbe_doc::mat_inverse(&base).is_none()
     {
         return Err("base_transform must be finite, affine and invertible");
     }
@@ -1501,8 +1501,8 @@ fn capture(s: &mut Session, p: &Value) -> Result<Value> {
         if raw_moves.is_empty() && raw_joints.is_empty() {
             return Err(bad(cmd, "explicit capture requires at least one move or joint"));
         }
-        if raw_moves.len() > solidcraft_doc::MAX_PLACEMENTS {
-            return Err(bad(cmd, format!("too many moves (at most {})", solidcraft_doc::MAX_PLACEMENTS)));
+        if raw_moves.len() > orbe_doc::MAX_PLACEMENTS {
+            return Err(bad(cmd, format!("too many moves (at most {})", orbe_doc::MAX_PLACEMENTS)));
         }
         if raw_joints.len() > 10_000 {
             return Err(bad(cmd, "too many joints (at most 10000)"));
@@ -1519,7 +1519,7 @@ fn capture(s: &mut Session, p: &Value) -> Result<Value> {
                 s.occurrence_placement(&path.0).map_err(|e| bad(cmd, e.to_string()))?;
             }
             if let Some(rot) = m.rotation
-                && (!solidcraft_doc::is_placement(&rot) || rot[3][..3].iter().any(|v| v.abs() >= 1e-9))
+                && (!orbe_doc::is_placement(&rot) || rot[3][..3].iter().any(|v| v.abs() >= 1e-9))
             {
                 return Err(bad(cmd, "invalid rotation matrix"));
             }
@@ -1547,7 +1547,7 @@ fn capture(s: &mut Session, p: &Value) -> Result<Value> {
             let Some(doc_joint) = s.doc.assembly.joints.iter().find(|dj| dj.id == j.joint) else {
                 return Err(bad(cmd, format!("no joint `{}`", j.joint)));
             };
-            if doc_joint.kind == solidcraft_doc::joints::JointKind::Rigid {
+            if doc_joint.kind == orbe_doc::joints::JointKind::Rigid {
                 return Err(bad(cmd, format!("joint `{}` is rigid", doc_joint.name)));
             }
             if j.values.len() > 64 || j.exprs.len() > 64 {
@@ -1565,7 +1565,7 @@ fn capture(s: &mut Session, p: &Value) -> Result<Value> {
         let updates = s.doc.compute_capture_position_step(&vals, &captured_moves).map_err(|e| bad(cmd, e.to_string()))?;
         let resolved_joints: Vec<CapturedJoint> = captured_joints
             .iter()
-            .map(|cj| solidcraft_doc::eval_captured_joint(&s.doc, &vals, cj))
+            .map(|cj| orbe_doc::eval_captured_joint(&s.doc, &vals, cj))
             .collect::<std::result::Result<_, _>>()
             .map_err(|e| bad(cmd, e.to_string()))?;
 
@@ -1600,7 +1600,7 @@ fn capture(s: &mut Session, p: &Value) -> Result<Value> {
                     }
                     let mut q = cj.values.clone();
                     q.resize(dofs, 0.0);
-                    solidcraft_doc::joints::clamp(j, &mut q);
+                    orbe_doc::joints::clamp(j, &mut q);
                     j.captured = Some(cj.values.clone());
                     if j.values.len() < dofs {
                         j.values.resize(dofs, 0.0);
@@ -1706,11 +1706,11 @@ fn capture(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
 
-    let current_joints = solidcraft_doc::joints::joint_values(&s.doc.assembly);
+    let current_joints = orbe_doc::joints::joint_values(&s.doc.assembly);
     let resolved_joints = s.doc.has_capture_position_timeline().then(|| s.model.resolved_joints());
     let mut captured_joints = Vec::new();
     let mut any_joint_changed = false;
-    for j in s.doc.assembly.joints.iter().filter(|j| j.kind != solidcraft_doc::joints::JointKind::Rigid) {
+    for j in s.doc.assembly.joints.iter().filter(|j| j.kind != orbe_doc::joints::JointKind::Rigid) {
         let dofs = j.kind.dofs().len();
         let mut q = current_joints.get(&j.id).cloned().unwrap_or_else(|| j.values.clone());
         q.resize(dofs, 0.0);
@@ -1825,10 +1825,10 @@ pub fn to_active_frame_geometry(s: &Session, kind: &mut FeatureKind) {
         return;
     }
     let m = s.active_component_frame();
-    if solidcraft_doc::is_identity(&m) {
+    if orbe_doc::is_identity(&m) {
         return;
     }
-    if let Some(inv) = solidcraft_doc::mat_inverse(&m) {
+    if let Some(inv) = orbe_doc::mat_inverse(&m) {
         kind.transform_geometry(&inv);
     }
 }
@@ -1845,20 +1845,20 @@ pub fn pin_picked_placements(s: &Session, kind: &mut FeatureKind) {
 /// [`pin_picked_placements`] for a feature of `own`, with the bodies of `state` (the model
 /// before the feature when an edit picks again). Placements are the design's as shown: the
 /// uncaptured moves count, the exploded view does not.
-pub fn pin_picked_placements_in(s: &Session, kind: &mut FeatureKind, own: u64, state: &solidcraft_doc::ModelState) {
+pub fn pin_picked_placements_in(s: &Session, kind: &mut FeatureKind, own: u64, state: &orbe_doc::ModelState) {
     let FeatureKind::Extrude { extent, .. } = kind else { return };
     extent.picked_placements.clear();
     if (extent.to.is_none() && extent.from.is_none() && extent.to2.is_none()) || s.doc.occurrences.is_empty() {
         return;
     }
     let doc = s.design_document();
-    let Some(inverse) = solidcraft_doc::mat_inverse(&doc.component_transform(own)) else { return };
+    let Some(inverse) = orbe_doc::mat_inverse(&doc.component_transform(own)) else { return };
     let mut owners = s.doc.model_body_components(state);
     owners.sort_unstable();
     owners.dedup();
     for component in owners.into_iter().filter(|c| *c != own) {
-        let placement = solidcraft_doc::mat_mul(&inverse, &doc.component_transform(component));
-        extent.picked_placements.push(solidcraft_doc::PickedPlacement { component, placement });
+        let placement = orbe_doc::mat_mul(&inverse, &doc.component_transform(component));
+        extent.picked_placements.push(orbe_doc::PickedPlacement { component, placement });
     }
 }
 
@@ -1888,23 +1888,23 @@ fn repin_after_move(s: &mut Session, occurrence: u64) {
 }
 
 /// [`to_active_frame`] for one plane, of a feature whose other planes are already in the frame.
-pub fn plane_to_active_frame(s: &Session, plane: &mut solidcraft_doc::PlaneRef) {
+pub fn plane_to_active_frame(s: &Session, plane: &mut orbe_doc::PlaneRef) {
     if s.active_component == 0 || crate::frames::mapped() {
         return;
     }
     let m = s.active_component_frame();
-    if solidcraft_doc::is_identity(&m) {
+    if orbe_doc::is_identity(&m) {
         return;
     }
-    if let Some(inv) = solidcraft_doc::mat_inverse(&m) {
-        solidcraft_doc::map_plane_ref(&inv, plane);
+    if let Some(inv) = orbe_doc::mat_inverse(&m) {
+        orbe_doc::map_plane_ref(&inv, plane);
     }
 }
 
 fn cycle_color(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "component.cycle_color";
     let id = component(s, p, "component", cmd)?;
-    let next = solidcraft_doc::component_color::next_color(s.doc.component_identification_color(id));
+    let next = orbe_doc::component_color::next_color(s.doc.component_identification_color(id));
     let c = s.doc_mut().components.iter_mut().find(|c| c.id == id).ok_or_else(|| bad(cmd, "choose a component below the design root"))?;
     c.identification_color = Some(next);
     s.colored_components = Some(());

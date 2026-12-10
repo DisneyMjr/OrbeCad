@@ -14,7 +14,7 @@ pub fn default_dir() -> Option<PathBuf> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        solidcraft_engine::recovery::data_dir().map(|d| d.join("report-queue"))
+        orbe_engine::recovery::data_dir().map(|d| d.join("report-queue"))
     }
 }
 

@@ -14,8 +14,8 @@
 //! analysis runs only on what remains.
 
 use serde::{Deserialize, Serialize};
-use solidcore_record::{Seg2, Vec2};
-use solidcraft_geom::prelude::*;
+use orbecore_record::{Seg2, Vec2};
+use orbe_geom::prelude::*;
 
 use crate::decompose::Budget;
 use crate::linalg::{Mat, determined_vars, solve as lin_solve, solve_unless};
@@ -374,10 +374,10 @@ impl State<'_> {
                 // A general weighted spline has no Seg2 form. Its display chords pull an
                 // on-curve point off the spline, including points used as Break/Trim boundaries.
                 if let Some(record) = nurbs.as_ref().and_then(|n| n.rational_record(&p, *degree)) {
-                    let Some(hit) = solidcraft_kernel::curves::closest_point(&record, [q.x, q.y, 0.0], 1e-9).ok().flatten() else {
+                    let Some(hit) = orbe_kernel::curves::closest_point(&record, [q.x, q.y, 0.0], 1e-9).ok().flatten() else {
                         return f64::INFINITY;
                     };
-                    let Some((_, tangent)) = solidcraft_geom::brep::eval::CurveEval::new(&record).ok().and_then(|c| c.derivs(hit.parameter)) else {
+                    let Some((_, tangent)) = orbe_geom::brep::eval::CurveEval::new(&record).ok().and_then(|c| c.derivs(hit.parameter)) else {
                         return f64::INFINITY;
                     };
                     let delta = q - Vec2::new(hit.point[0], hit.point[1]);
@@ -440,10 +440,10 @@ impl State<'_> {
                     nurbs.segs(&p, *degree).unwrap_or_default()
                 } else if *control && *periodic {
                     let pieces = crate::nurbs::closed_control_beziers(&p, *degree).unwrap_or_default();
-                    pieces.iter().filter_map(|span| solidcraft_geom::bezier(span)).collect()
+                    pieces.iter().filter_map(|span| orbe_geom::bezier(span)).collect()
                 } else if *control {
-                    let k = (*degree as usize).min(solidcore_record::MAX_BEZIER_DEGREE).min(p.len().saturating_sub(1)).max(1);
-                    crate::curves::bspline_beziers(&p, k).iter().filter_map(|span| solidcraft_geom::bezier(span)).collect()
+                    let k = (*degree as usize).min(orbecore_record::MAX_BEZIER_DEGREE).min(p.len().saturating_sub(1)).max(1);
+                    crate::curves::bspline_beziers(&p, k).iter().filter_map(|span| orbe_geom::bezier(span)).collect()
                 } else if !handles.is_empty() {
                     let handles: Vec<Vec2> = handles.iter().map(|point| self.p(*point)).collect();
                     crate::curves::fit_beziers_with_handles(&p, &handles, *periodic)

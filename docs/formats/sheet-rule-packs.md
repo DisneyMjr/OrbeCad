@@ -4,16 +4,16 @@ A rule pack is a small file of sheet metal rules that you or your fabrication sh
 match real stock and tooling. Import one from the Sheet Metal Rules manager (Standard library >
 Import pack…): its rules join your personal rules, which every design's manager offers.
 Export pack… writes your personal rules as a pack. Packs are read only from local files
-you choose; SolidCraft never fetches one.
+you choose; OrbeCad never fetches one.
 
-SolidCraft's standard library (`assets/sheet-metal/standard-library.json`) is itself a pack in
+OrbeCad's standard library (`assets/sheet-metal/standard-library.json`) is itself a pack in
 this format.
 
 ## JSON (version 1)
 
 ```json
 {
-  "format": "solidcraft-sheet-rules",
+  "format": "orbe-sheet-rules",
   "version": 1,
   "name": "Acme Fab press brake 2",
   "note": "Air bent on 1T punches; ask for anything thicker than 10 ga.",
@@ -36,7 +36,7 @@ this format.
 }
 ```
 
-- `format` must be `solidcraft-sheet-rules`. `version` is a whole number; left out, it is 1.
+- `format` must be `orbe-sheet-rules`. `version` is a whole number; left out, it is 1.
 - `name` and `note` describe the pack. `sources` lists where the values come from; a rule's
   `source` names their ids (one id or a list), and an id not in `sources` is refused.
 - Each rule needs `name` and `thickness`. The thickness is the data: `gauge` is only a label,
@@ -52,7 +52,7 @@ this format.
 - A rule may also give `relief_width`, `relief_depth`, `corner_relief`, `corner_relief_shape`
   (`notch`, `round`, `rectangular` or `tear`), `hem_gap`, `gap` and `angle_display` (`bend` or
   `included`), the values of `sheet.manage_rules`. Imported into personal rules, what a rule
-  leaves out takes SolidCraft's default rule's value.
+  leaves out takes OrbeCad's default rule's value.
 - Values are expressions, as in the manager. Lengths carry their unit (`1.5 mm`, `0.0598 in`),
   since a pack goes into designs of any unit, and may use the rule's own `Thickness`
   (`0.8 * Thickness`). They may not use a design's parameters.
@@ -69,7 +69,7 @@ CRS 16 ga,Mild steel (cold-rolled),16 ga,Acme Fab stock list,0.0598 in,0.42,0.8 
 AL 3 mm,Aluminium 5052-H32,,,3 mm,0.45,3 mm
 ```
 
-Fields with commas or quotes are quoted as spreadsheets write them. A field SolidCraft writes
+Fields with commas or quotes are quoted as spreadsheets write them. A field OrbeCad writes
 that a spreadsheet would read as a formula starts with `'`, which is taken off again on import.
 
 ## What is refused

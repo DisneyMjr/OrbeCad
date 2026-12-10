@@ -1,5 +1,5 @@
 //! Live operation previews. While a feature dialog is open, its commands are evaluated on a
-//! scratch copy of the session ([`solidcraft_engine::Session::preview`]), off the UI thread
+//! scratch copy of the session ([`orbe_engine::Session::preview`]), off the UI thread
 //! where threads exist, and the result is drawn in place of the bodies it changes: new surface
 //! tinted (unless Graphics' Tint new surface in a preview is off, when a changed body is drawn
 //! as itself), removed material as a translucent ghost. The last good preview stays up while
@@ -16,23 +16,23 @@
 //! A Mirror of bodies shows its copies as green see-through ghosts, joined or not, and says
 //! whether a copy meets the body it was made from: the dialog sets its operation from that.
 
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::ModelState;
-use solidcraft_engine::doc::progress::Progress;
-use solidcraft_engine::geom::{Aabb3, Mesh, Ring};
-use solidcraft_engine::kernel::history::Change;
+use orbecore_record::Vec3;
+use orbe_engine::Session;
+use orbe_engine::doc::ModelState;
+use orbe_engine::doc::progress::Progress;
+use orbe_engine::geom::{Aabb3, Mesh, Ring};
+use orbe_engine::kernel::history::Change;
 
 use crate::SolveApp;
 use crate::gpu::{GpuScene, SceneSlot};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// Colours a preview is drawn with (straight sRGBA).
 #[derive(Clone, Copy, Debug)]
@@ -111,7 +111,7 @@ impl Colors {
 }
 
 pub struct SketchPreview {
-    pub sketch: std::sync::Arc<solidcraft_engine::doc::SolvedSketch>,
+    pub sketch: std::sync::Arc<orbe_engine::doc::SolvedSketch>,
     pub curves: Vec<usize>,
     pub points: Vec<usize>,
     /// The drawn 3D curves that are new or changed (a Fillet on two 3D lines, #21319).
@@ -139,7 +139,7 @@ pub struct Built {
     /// (`fit: reduce`).
     pub applied: Option<(f64, f64)>,
     /// The radius spline of each edge a fillet tapered (`fit: taper`), with a point on the edge.
-    pub tapered: Vec<(Vec3, solidcraft_engine::kernel::Taper)>,
+    pub tapered: Vec<(Vec3, orbe_engine::kernel::Taper)>,
     /// The reply of a previewed drive that stopped short of the asked values (the dialog says
     /// where and why, in the UI's language).
     pub stopped: Option<serde_json::Value>,
@@ -158,7 +158,7 @@ pub struct Built {
     /// The joints the preview posed, with their effective values now: the ones it drove and the
     /// ones it moved (a motion link's follower, a joint a closed loop moved). Empty when the
     /// preview posed no joint.
-    pub joints: Vec<solidcraft_engine::schema::joints::ReachedJoint>,
+    pub joints: Vec<orbe_engine::schema::joints::ReachedJoint>,
     /// The last view command from a previewed plugin run, applied with its first drawn result.
     pub plugin_view: Option<Value>,
     /// The members of a previewed Frame Member (`dialogs_frame::centrelines`).
@@ -174,7 +174,7 @@ pub struct JointPose {
     /// The generation of the completed pose: each pose applied to the preview a new one.
     pub generation: u64,
     /// The joints the pose posed, with their effective values now.
-    pub joints: Vec<solidcraft_engine::schema::joints::ReachedJoint>,
+    pub joints: Vec<orbe_engine::schema::joints::ReachedJoint>,
 }
 
 /// What a preview only moves, as a layer of its own ([`crate::gpu::MovingLayer`]): scenes built
@@ -187,7 +187,7 @@ pub struct Layer {
     /// when the preview already shows the scenes of `key` ([`PreviewState::layer_shown`]).
     pub scenes: Option<(GpuScene, GpuScene)>,
     /// From where the moving scene was built to where it is drawn.
-    pub motion: solidcraft_engine::doc::Mat,
+    pub motion: orbe_engine::doc::Mat,
 }
 
 type Job = Result<Built, String>;
@@ -210,9 +210,9 @@ pub struct JointInteraction {
     pub source_revision: u64,
     /// The solver's actual fixed roots, including its implicit root for a floating assembly.
     pub fixed_occurrences: Vec<u64>,
-    pub document: std::sync::Arc<solidcraft_engine::doc::Document>,
+    pub document: std::sync::Arc<orbe_engine::doc::Document>,
     pub state: std::sync::Arc<ModelState>,
-    pub to_document: std::collections::HashMap<String, solidcraft_engine::doc::Mat>,
+    pub to_document: std::collections::HashMap<String, orbe_engine::doc::Mat>,
 }
 
 #[derive(Default)]
@@ -271,7 +271,7 @@ pub struct PreviewState {
     /// The reply of a previewed assembly constraint (see [`Built::placed`]).
     pub placed: Option<serde_json::Value>,
     /// The radius splines the previewed fillet tapered its edges with.
-    pub tapered: Vec<(Vec3, solidcraft_engine::kernel::Taper)>,
+    pub tapered: Vec<(Vec3, orbe_engine::kernel::Taper)>,
     /// Whether the previewed Mirror's copy meets its body (see [`Built::mirror_meets`]).
     pub mirror_meets: Option<(u64, bool)>,
     /// The construction points the preview shows (see [`Built::points`]).
@@ -294,7 +294,7 @@ pub struct PreviewState {
     /// holds while the scenes do: `key` names what they are built from (the bodies, the colours,
     /// the ghost), and the renderer keeps the moving one only as long as every frame draws it
     /// ([`PreviewState::layer_not_drawn`]).
-    layer: Option<(u64, solidcraft_engine::doc::Mat)>,
+    layer: Option<(u64, orbe_engine::doc::Mat)>,
     /// The solved joint pose the preview shows: the joints it posed, with what posed them and
     /// the generation that counts the completed poses. `None`: no joint preview is up.
     pub pose: Option<JointPose>,
@@ -366,7 +366,7 @@ impl PreviewState {
     #[cfg(test)]
     pub(crate) fn show_layer_for_tests(&mut self, key: u64) {
         self.active = true;
-        self.layer = Some((key, solidcraft_engine::doc::IDENTITY));
+        self.layer = Some((key, orbe_engine::doc::IDENTITY));
     }
 
     /// The moving scene waiting in the layer's slot for the renderer, if one is.
@@ -476,7 +476,7 @@ impl PreviewState {
 
     /// The pose a completed preview shows: the joints it posed. A preview that poses no joint
     /// leaves no pose: what it shows is the design as it was.
-    fn set_pose(&mut self, joints: Vec<solidcraft_engine::schema::joints::ReachedJoint>) {
+    fn set_pose(&mut self, joints: Vec<orbe_engine::schema::joints::ReachedJoint>) {
         self.pose = self.completed_joint_pose(self.source, joints);
     }
 
@@ -484,7 +484,7 @@ impl PreviewState {
     pub(crate) fn completed_joint_pose(
         &mut self,
         source: Option<&'static str>,
-        joints: Vec<solidcraft_engine::schema::joints::ReachedJoint>,
+        joints: Vec<orbe_engine::schema::joints::ReachedJoint>,
     ) -> Option<JointPose> {
         if joints.is_empty() {
             return None;
@@ -882,7 +882,7 @@ fn insert_preview_bounds(app: &mut SolveApp) {
             (mx + w / 2.0 - ax, my + h / 2.0 - ay),
             (mx - w / 2.0 - ax, my + h / 2.0 - ay),
         ] {
-            b.add(plane.to_world(crate::dialogs_insert_drawing::placed(solidcore_record::Vec2::new(x, y), p)));
+            b.add(plane.to_world(crate::dialogs_insert_drawing::placed(orbecore_record::Vec2::new(x, y), p)));
         }
         b
     };
@@ -909,7 +909,7 @@ fn spawn(pv: &mut PreviewState, key: u64, scratch: Session, cmds: Vec<(String, V
     let spawned = std::thread::Builder::new().name("preview".into()).spawn(move || {
         let job = scratch
             .stop_token()
-            .within(|| solidcraft_engine::doc::progress::watch(watched, || compute_candidate(&scratch, &cmds, colors, tool, fallback.as_deref())));
+            .within(|| orbe_engine::doc::progress::watch(watched, || compute_candidate(&scratch, &cmds, colors, tool, fallback.as_deref())));
         let _ = tx.send(job);
     });
     match spawned {
@@ -1140,7 +1140,7 @@ fn compute_mirror(s: &Session, p: &Value, colors: Colors) -> Job {
         m.insert("combine".into(), Value::Bool(false));
     }
     let preview = s.preview_world(&[("solid.mirror".to_string(), apart)]).map_err(|e| e.to_string())?;
-    let sources: Vec<String> = solidcraft_engine::params::string_list_or_default(p, "bodies");
+    let sources: Vec<String> = orbe_engine::params::string_list_or_default(p, "bodies");
     let mut b = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| build_copies(&preview.before, &preview.after, &sources, colors)))
         .map_err(|_| "the preview failed".to_string())?;
     b.bounds = state_bounds(&preview.after);
@@ -1300,7 +1300,7 @@ fn combine_of(cmds: &[(String, Value)]) -> Option<Combine> {
         Some(Combine {
             op: p.get("operation").and_then(Value::as_str).unwrap_or("join").to_string(),
             target: p.get("target").and_then(Value::as_str)?.to_string(),
-            tools: solidcraft_engine::params::string_list_or_default(p, "tools"),
+            tools: orbe_engine::params::string_list_or_default(p, "tools"),
         })
     })
 }
@@ -1332,7 +1332,7 @@ fn build_as(before: &ModelState, after: &ModelState, c: Colors, combine: Option<
 /// The colour each body the previewed commands make has once they are applied (its look,
 /// material or imported colour), by name: a plugin's live preview shows them as Run will
 /// (#19707). Bodies without one keep the New Body colour.
-fn new_body_looks(p: &solidcraft_engine::Preview) -> HashMap<String, [u8; 4]> {
+fn new_body_looks(p: &orbe_engine::Preview) -> HashMap<String, [u8; 4]> {
     let to8 = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
     p.after
         .bodies
@@ -1369,10 +1369,10 @@ fn build_scene(
         if before.construct.iter().any(|old| old == construct) {
             continue;
         }
-        if let solidcraft_engine::doc::construct::ConstructGeom::Point(p) = construct.geom {
+        if let orbe_engine::doc::construct::ConstructGeom::Point(p) = construct.geom {
             points.push(p);
         }
-        if let solidcraft_engine::doc::construct::ConstructGeom::Plane(plane) = construct.geom {
+        if let orbe_engine::doc::construct::ConstructGeom::Plane(plane) = construct.geom {
             let (o, x, y) = (plane.origin, plane.x * 10.0, plane.y * 10.0);
             let quad = [o - x - y, o + x - y, o + x + y, o - x + y];
             for triangle in [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]] {
@@ -1597,8 +1597,8 @@ const FACE_SAMPLES: usize = 24;
 /// or points moved, the points that moved and the drawn 3D curves that changed (`None`: nothing
 /// did).
 pub(crate) fn sketch_changes(
-    old: Option<&solidcraft_engine::doc::SolvedSketch>,
-    sketch: &std::sync::Arc<solidcraft_engine::doc::SolvedSketch>,
+    old: Option<&orbe_engine::doc::SolvedSketch>,
+    sketch: &std::sync::Arc<orbe_engine::doc::SolvedSketch>,
 ) -> Option<SketchPreview> {
     let old_curves = old.into_iter().flat_map(|s| s.sketch.curves.iter().map(|c| (c.id.as_str(), c))).collect::<std::collections::HashMap<_, _>>();
     let old_points =
@@ -1797,7 +1797,7 @@ pub fn paint_sketches(app: &SolveApp, painter: &egui::Painter, proj: &crate::vie
         Some(crate::dialogs::Kind::InsertDrawing(p)) => Some(p),
         _ => None,
     };
-    let mut budget = solidcraft_engine::render::SamplingBudget::new(32_768, 65_536);
+    let mut budget = orbe_engine::render::SamplingBudget::new(32_768, 65_536);
     let curves: usize = app.preview.sketches.iter().map(|preview| paint_sketch(preview, painter, proj, &mut budget, place)).sum();
     crate::scenario::publish_count("sketch_preview_curves", curves as f64);
 }
@@ -1808,14 +1808,14 @@ pub(crate) fn paint_sketch(
     preview: &SketchPreview,
     painter: &egui::Painter,
     proj: &crate::viewport::Proj,
-    budget: &mut solidcraft_engine::render::SamplingBudget,
+    budget: &mut orbe_engine::render::SamplingBudget,
     place: Option<&crate::dialogs_insert_drawing::Place>,
 ) -> usize {
     let stroke = egui::Stroke::new(2.5, Tokens::get().preview_sketch);
     let sketch = &preview.sketch;
     // An Insert SVG/DXF drawing's preview is imported at the sketch's origin and put down where
     // the window has it, so its curves and its points move together and stay what OK adds.
-    let placed: Option<Box<dyn Fn(solidcore_record::Seg2) -> solidcore_record::Seg2>> =
+    let placed: Option<Box<dyn Fn(orbecore_record::Seg2) -> orbecore_record::Seg2>> =
         place.map(|p| Box::new(move |seg| crate::dialogs_insert_drawing::placed_seg(seg, p)) as Box<dyn Fn(_) -> _>);
     for index in &preview.curves {
         crate::tools::paint_curve_placed(&sketch.sketch, *index, &sketch.plane, painter, proj, stroke, budget, placed.as_deref());
@@ -1848,7 +1848,7 @@ mod tests {
     #[test]
     fn tool_preview_follows_tab_without_recolouring_removal_or_idle_previews() {
         for dark in [false, true] {
-            for vision in solidcraft_theme::ColorVision::ALL {
+            for vision in orbe_theme::ColorVision::ALL {
                 let t = Tokens::themed(dark, vision);
                 let base = Colors::from_tokens(&t);
                 for tab in ["MODEL", "SKETCH", "SURFACE", "ASSEMBLE", "INSERT", "INSPECT", "MANAGE", "VIEW", "SHEET METAL", "RENDER"] {
@@ -2062,7 +2062,7 @@ mod tests {
 
     /// A result drawn as a layer of scenes `key`, handed over when `scenes`, moved `x` along X.
     fn layered(key: u64, scenes: bool, x: f64) -> Built {
-        let mut motion = solidcraft_engine::doc::IDENTITY;
+        let mut motion = orbe_engine::doc::IDENTITY;
         motion[3][0] = x;
         Built { layer: Some(Layer { key, scenes: scenes.then(|| (GpuScene::default(), GpuScene::default())), motion }), ..pose() }
     }
@@ -2376,8 +2376,8 @@ mod tests {
             let sketch = &mut std::sync::Arc::make_mut(sketch).sketch;
             for curve in &mut sketch.curves {
                 match &mut curve.kind {
-                    solidcraft_engine::sketch::CurveKind::Circle { r, .. } => *r = 3.0,
-                    solidcraft_engine::sketch::CurveKind::Line { a, b } => std::mem::swap(a, b),
+                    orbe_engine::sketch::CurveKind::Circle { r, .. } => *r = 3.0,
+                    orbe_engine::sketch::CurveKind::Line { a, b } => std::mem::swap(a, b),
                     _ => {}
                 }
             }
@@ -2397,7 +2397,7 @@ mod tests {
     /// intersect".
     #[test]
     fn combine_previews_its_result_without_an_error() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20, "body_name": "Cube"})).unwrap();
         s.execute("solid.cylinder", &json!({"base": [10, 10, -5], "diameter": 6, "height": 30, "body_name": "Pin"})).unwrap();
         for op in ["cut", "join", "intersect"] {
@@ -2430,7 +2430,7 @@ mod tests {
     /// not drawn as a new body.
     #[test]
     fn combine_fills_only_what_it_takes_away() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20, "center": [10, 10, 10], "body_name": "Cube"})).unwrap();
         s.execute("solid.cylinder", &json!({"base": [10, 10, -5], "diameter": 6, "height": 30, "body_name": "Pin"})).unwrap();
         s.execute("solid.box", &json!({"length": 40, "width": 40, "height": 4, "center": [10, 10, 10], "body_name": "Slab"})).unwrap();
@@ -2561,7 +2561,7 @@ mod tests {
     #[test]
     fn the_mirror_dialog_joins_a_copy_that_meets_its_body() {
         use crate::scenario::Harness;
-        use solidcraft_engine::Sel;
+        use orbe_engine::Sel;
         let mut h = Harness::new();
         h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Block"})).unwrap();
         h.app.run("construct.plane.offset", json!({"base": "YZ", "offset": 30, "name": "Far"})).unwrap();
@@ -2603,7 +2603,7 @@ mod tests {
     #[test]
     fn a_mirror_ok_before_its_preview_sets_the_operation_the_preview_would() {
         use crate::scenario::Harness;
-        use solidcraft_engine::Sel;
+        use orbe_engine::Sel;
         let mut h = Harness::new();
         h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Block"})).unwrap();
         h.app.run("construct.plane.offset", json!({"base": "YZ", "offset": 30, "name": "Far"})).unwrap();
@@ -2646,7 +2646,7 @@ mod tests {
     /// lands in the view, not where it lies in the component's own frame.
     #[test]
     fn a_point_along_a_path_in_a_moved_component_previews_where_it_lands() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10, "body_name": "Block"})).unwrap();
         s.execute("occurrence.move", &json!({"occurrence": "Part:1", "translate": [50, 0, 0]})).unwrap();
@@ -2658,7 +2658,7 @@ mod tests {
 
     #[test]
     fn a_hole_shows_its_cut_through_the_body() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
         let p = s.preview(&[("solid.hole".to_string(), json!({"position": [20, 15, 20], "diameter": 5, "depth": 10}))]).unwrap();
         let b = build(&p.before, &p.after, colors());
@@ -2674,7 +2674,7 @@ mod tests {
     /// feature replaces are left out, and the body itself is still drawn.
     #[test]
     fn removed_material_can_be_left_fully_transparent() {
-        let mut s = solidcraft_engine::Session::default();
+        let mut s = orbe_engine::Session::default();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
         let cmds = [("solid.hole".to_string(), json!({"position": [20, 15, 20], "diameter": 5, "depth": 10}))];
         let p = s.preview(&cmds).unwrap();
@@ -2995,7 +2995,7 @@ mod tests {
         let cmds = vec![("solid.extrude".to_string(), params.clone())];
         assert_eq!(extrusion_target_error(&s, &cmds, &s.model.state()), None);
         s.execute("solid.extrude", &params).unwrap();
-        let volume = s.model.state().body("Block").map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
+        let volume = s.model.state().body("Block").map(|b| orbe_engine::kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
         assert!((volume - (1000.0 - 160.0)).abs() < 1e-6, "{volume}");
     }
 

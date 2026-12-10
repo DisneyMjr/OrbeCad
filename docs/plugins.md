@@ -16,14 +16,14 @@ are staged and published only after the guest succeeds and the app commits. A ro
 deletes staged files without replacing their targets. A filesystem failure during publication
 after app commit is reported and may leave some files changed. App commands remain
 JSON data rather than app-specific WIT types. Both crates are Shared crates;
-`cargo xtask layers` forbids direct and indirect SolidCraft dependencies.
+`cargo xtask layers` forbids direct and indirect OrbeCad dependencies.
 
-SolidCraft's adapter lives in `crates/engine` and uses the same command surface
+OrbeCad's adapter lives in `crates/engine` and uses the same command surface
 as MCP. Entries appear as `plugin_id.function`; `plugin.list` and
 `engine.describe` expose their declared inputs. Selection and target inputs
 are lists. Entries may declare named menu or ribbon slots; each app decides
 which slots exist and draws forms from the input schemas. Plugins ship no UI
-code. SolidCraft retains approval, cancellation and plugin preferences.
+code. OrbeCad retains approval, cancellation and plugin preferences.
 
 ## Design revisions and notifications
 
@@ -236,13 +236,13 @@ The response includes name, version, description, required `capabilities`, `min_
 namespaced `entries`, declared `entry_points` with input schemas and slots, replacement information,
 the target `folder` and whether it was `installed`. A dry run reports `installed: false`.
 Dry-run description is the package review path; there is no separate review command or folder installer.
-Review `min_host_version` for the oldest supported SolidCraft and compare `optional_capabilities`
+Review `min_host_version` for the oldest supported OrbeCad and compare `optional_capabilities`
 with `granted_capabilities` to see which optional features this host supports. Capability grants
 describe host API availability; the separate `approve` object still controls command groups,
 folders and memory. `extensions` contains inert plugin metadata.
 
 A zip holds one plugin, with `plugin.json` and its component at the top or inside one top-level folder.
-The existing `solidcraft_io::safe_zip` reader refuses absolute paths, `..`, symlinks and device entries.
+The existing `orbe_io::safe_zip` reader refuses absolute paths, `..`, symlinks and device entries.
 The installer limits the archive to 256 entries, each file to 16 MiB (an importer component may be up to 64 MiB), and input and unpacked content to
 64 MiB. The manifest has a separate 64 KiB cap. Before publication, the host checks
 `min_host_version`, then parses and validates the manifest. It refuses unknown or incompatible
@@ -252,14 +252,14 @@ The entries resolve immediately, with no restart.
 
 ## Updates
 
-A plugin can name the GitHub repository it is released from, and SolidCraft 0.49 and later offer its
+A plugin can name the GitHub repository it is released from, and OrbeCad 0.49 and later offer its
 new versions on its card. Older versions refuse a manifest with this field.
 
 ```json
 {"id": "gears", "name": "Gears", "version": "1.0.0", "updates": {"github": "maker/gears"}}
 ```
 
-- At every start, and once a day while SolidCraft stays open, one background request per such
+- At every start, and once a day while OrbeCad stays open, one background request per such
   plugin (at most 20) asks GitHub for that repository's latest release. Nothing else is sent, and a
   failed request (offline, rate limited) says nothing. The app's **Check at start and once a day**
   update setting, or the organization's policy over it, turns these checks off too.
@@ -304,21 +304,21 @@ Direct requests use a worker to keep the window responsive.
 
 ## Headless use
 
-`solidcraft-cli` (`run`, `exec`, `eval` and the other local commands) and `solidcraft-cli mcp --headless`
+`orbe-cli` (`run`, `exec`, `eval` and the other local commands) and `orbe-cli mcp --headless`
 use the same installed plugins as the desktop app. By default the approvals given in a run last for
 that run only. With `--keep-plugin-approvals` they use the same approvals as the desktop app: a
 plugin installed and approved in one such run, or in the desktop app, is used by a later one without
 installing it again:
 
 ```sh
-solidcraft-cli exec plugin.install '{"path":"importer.zip","dry_run":true}'      # review: permissions, limits, approval
-solidcraft-cli --keep-plugin-approvals exec plugin.install '{"path":"importer.zip","approval":"…","archive":"…","approve":{"memory_mib":2048,"input_folder":true}}'
-solidcraft-cli --keep-plugin-approvals run import.json                           # a later run: file.import uses those approvals
+orbe-cli exec plugin.install '{"path":"importer.zip","dry_run":true}'      # review: permissions, limits, approval
+orbe-cli --keep-plugin-approvals exec plugin.install '{"path":"importer.zip","approval":"…","archive":"…","approve":{"memory_mib":2048,"input_folder":true}}'
+orbe-cli --keep-plugin-approvals run import.json                           # a later run: file.import uses those approvals
 ```
 
 - **Where they are kept.** Installed plugins are in the per-user plugins folder (`plugins` in
-  SolidCraft's data folder: `%LOCALAPPDATA%\SolidCraft`, `~/Library/Application Support/SolidCraft`, or
-  on Linux `$XDG_DATA_HOME/solidcraft`, which is `~/.local/share/solidcraft` when `XDG_DATA_HOME` is
+  OrbeCad's data folder: `%LOCALAPPDATA%\OrbeCad`, `~/Library/Application Support/OrbeCad`, or
+  on Linux `$XDG_DATA_HOME/orbe`, which is `~/.local/share/orbe` when `XDG_DATA_HOME` is
   not set), and their approvals in its hidden `.grants` folder, one `<plugin id>.json` record per
   plugin. `--plugins-dir DIR` points a run at another folder: a CI job or a script can keep its own
   plugins, and with `--keep-plugin-approvals` its own approvals, there, apart from the user's. With
@@ -333,11 +333,11 @@ solidcraft-cli --keep-plugin-approvals run import.json                          
 - **Listing and revoking.** `plugin.grants` lists every record with its `status`: `current`, `changed`
   (install and approve again), `not_installed` or `unreadable`. `plugin.revoke {id}` deletes a plugin's
   record and keeps the plugin installed; `plugin.remove {id}` deletes both. Both are commands, so the
-  same calls work from `solidcraft-cli exec`, a `run` script, MCP and the desktop app's control channel:
+  same calls work from `orbe-cli exec`, a `run` script, MCP and the desktop app's control channel:
 
   ```sh
-  solidcraft-cli --keep-plugin-approvals exec plugin.grants
-  solidcraft-cli --keep-plugin-approvals --plugins-dir ci/plugins exec plugin.revoke '{"id":"dutchman"}'
+  orbe-cli --keep-plugin-approvals exec plugin.grants
+  orbe-cli --keep-plugin-approvals --plugins-dir ci/plugins exec plugin.revoke '{"id":"dutchman"}'
   ```
 - **Several programs at once.** A record is written whole and renamed into place, so a program
   reading the store sees the old record or the new one. A running desktop app or MCP server takes in
@@ -438,7 +438,7 @@ capability:
 ```json
 "parts": {
   "type": "string", "title": "Part",
-  "x-solidcraft-visible-when": {"file": "extension", "in": ["asm", "assembly"]}
+  "x-orbe-visible-when": {"file": "extension", "in": ["asm", "assembly"]}
 }
 ```
 
@@ -517,7 +517,7 @@ Preferences and the Plugins menu share `plugin_install::start(app)` in
 draws the confirmation screen and submits `plugin.install` with the reviewed `approval` and `archive` hashes and selected `approve` object.
 Successful installation persists grants in desktop preferences and the shared grant store; successful
 removal and `plugin.revoke` delete them. `SolveApp::share_plugin_grants`, called once after the
-preferences load, starts sharing; `solidcraft_engine::plugin::configure_process_plugins` does the
+preferences load, starts sharing; `orbe_engine::plugin::configure_process_plugins` does the
 same for every session of a headless process started with `--keep-plugin-approvals`.
 There is one package reader and one installation confirmation screen.
 
@@ -534,9 +534,9 @@ execution consent or the manifest-and-component identity checked by `plugin.run`
 
 The default is unchanged: dialog fields show required fields in `required` array order, then
 optional fields alphabetically. To use the order of `input_schema.properties` in the manifest, set
-`"x-solidcraft-field-order": "declared"` on the root `input_schema` object. Any other value for
+`"x-orbe-field-order": "declared"` on the root `input_schema` object. Any other value for
 this annotation is invalid. With this opt-in, required and optional fields follow declaration
-order. Fields hidden by `x-solidcraft-visible-when` return to their declared positions when shown
+order. Fields hidden by `x-orbe-visible-when` return to their declared positions when shown
 again; the remaining fields keep their relative order. Field ordering also determines which
 visible, enabled selection field receives the current viewport picks when the dialog opens.
 
@@ -565,39 +565,39 @@ A long dialog can be grouped and explained with four annotations. They change on
 is drawn: input checks, tool schemas and the values the plugin receives stay the same.
 
 ```json
-"input_schema": {"type": "object", "x-solidcraft-field-order": "declared", "x-solidcraft-sections": "collapsible",
+"input_schema": {"type": "object", "x-orbe-field-order": "declared", "x-orbe-sections": "collapsible",
   "properties": {
-    "units": {"type": "string", "enum": ["mm", "in"], "default": "mm", "x-solidcraft-section": "Carcass"},
-    "width": {"type": "number", "title": "Width", "default": 600, "x-solidcraft-unit-from": "units",
-              "x-solidcraft-help": "https://example.com/woodwork/width"},
-    "drawers": {"type": "integer", "title": "Drawers", "default": 2, "x-solidcraft-section": "Drawers"}
+    "units": {"type": "string", "enum": ["mm", "in"], "default": "mm", "x-orbe-section": "Carcass"},
+    "width": {"type": "number", "title": "Width", "default": 600, "x-orbe-unit-from": "units",
+              "x-orbe-help": "https://example.com/woodwork/width"},
+    "drawers": {"type": "integer", "title": "Drawers", "default": 2, "x-orbe-section": "Drawers"}
   }}
 ```
 
-- `x-solidcraft-section` on a field draws a heading above it, or a divider line when it is `""`.
+- `x-orbe-section` on a field draws a heading above it, or a divider line when it is `""`.
   The heading belongs to its field, so it hides when a condition hides that field. Headings follow
-  the dialog's field order, so use them with `"x-solidcraft-field-order": "declared"`.
-- `"x-solidcraft-sections": "collapsible"` on the root lets each heading fold away the fields under
+  the dialog's field order, so use them with `"x-orbe-field-order": "declared"`.
+- `"x-orbe-sections": "collapsible"` on the root lets each heading fold away the fields under
   it, down to the next heading or divider. Sections start open each time the dialog
   opens. Folded fields keep their values and are still sent. A folded field with an error is
   still drawn.
-- `x-solidcraft-unit-from` on a number field names a string choice in the same schema. The
+- `x-orbe-unit-from` on a number field names a string choice in the same schema. The
   choice's current value (for example `mm` or `in`) is drawn after the number instead of `unit`.
-- `x-solidcraft-help` on a field adds a "More about this field" link under it, opening the page
+- `x-orbe-help` on a field adds a "More about this field" link under it, opening the page
   in the browser. It must be an https URL with a domain name (not an IP address), and nothing opens
   until the link is clicked.
 
 The manifest is refused when a heading is not text or is longer than 80 characters, when
-`x-solidcraft-sections` is anything but `"collapsible"`, when `x-solidcraft-unit-from` is not on a
+`x-orbe-sections` is anything but `"collapsible"`, when `x-orbe-unit-from` is not on a
 number field naming another field that is a string choice, or when a help link is not an https URL with a domain name.
 
 ### Font fields
 
-Mark a string property with `"x-solidcraft-font": true` to offer installed font families in the
+Mark a string property with `"x-orbe-font": true` to offer installed font families in the
 entry dialog:
 
 ```json
-"font": {"type": "string", "title": "Font", "x-solidcraft-font": true,
+"font": {"type": "string", "title": "Font", "x-orbe-font": true,
          "default": "Liberation Sans"}
 ```
 
@@ -682,13 +682,13 @@ A string property with `"format": "directory"` has a text box and, on a desktop 
 folder picker, a **Browse…** button. Without an annotation it passes a path and keeps its existing
 install-grant check. It grants no new access.
 
-Add `"x-solidcraft-grant": "read"` to ask for read access to a selected directory and its
+Add `"x-orbe-grant": "read"` to ask for read access to a selected directory and its
 subdirectories for this entry invocation:
 
 ```json
 "library": {
   "type": "string", "title": "Parts library", "format": "directory",
-  "x-solidcraft-grant": "read"
+  "x-orbe-grant": "read"
 }
 ```
 
@@ -779,24 +779,24 @@ For example, a cabinet command can show either shelves or drawers:
     },
     "shelf_count": {
       "type": "integer", "title": "Shelves", "default": 3, "minimum": 1,
-      "x-solidcraft-visible-when": {"field": "storage", "eq": "shelves"}
+      "x-orbe-visible-when": {"field": "storage", "eq": "shelves"}
     },
     "drawer_count": {
       "type": "integer", "title": "Drawers", "default": 4, "minimum": 1,
-      "x-solidcraft-visible-when": {"field": "storage", "eq": "drawers"}
+      "x-orbe-visible-when": {"field": "storage", "eq": "drawers"}
     },
     "has_back": {"type": "boolean", "title": "Back panel", "default": true},
     "back_thickness": {
       "type": "number", "title": "Back thickness", "default": 6.0,
-      "x-solidcraft-enabled-when": {"field": "has_back", "eq": true}
+      "x-orbe-enabled-when": {"field": "has_back", "eq": true}
     }
   }
 }
 ```
 
-A false `x-solidcraft-visible-when` hides the row and omits its key from Run and live preview,
+A false `x-orbe-visible-when` hides the row and omits its key from Run and live preview,
 including when a program supplies that hidden key. A hidden property is not required. A false
-`x-solidcraft-enabled-when` leaves the row visible and greyed; its value is kept and sent.
+`x-orbe-enabled-when` leaves the row visible and greyed; its value is kept and sent.
 
 Conditions have exactly one of these forms, with no expression parser:
 
@@ -810,7 +810,7 @@ A missing or hidden controller matches neither `eq` nor `in`. Controllers must b
 properties with scalar types (`string`, `boolean`, `number`, `integer` or `null`). Conditions
 cannot name nested paths. Missing properties, non-scalar controllers, values outside a
 controller's type, enum, `oneOf` or bounds, malformed conditions and dependency cycles are
-rejected when loading the plugin. `solidcraft-cli plugin check` reports these errors without
+rejected when loading the plugin. `orbe-cli plugin check` reports these errors without
 running Wasm. An invalid schema leaves the dialog's Run button off with the existing CLI/agent
 note. Conditions are bounded in depth and size.
 
@@ -821,7 +821,7 @@ with disjoint `const` or `enum` values. The parent or every branch must declare 
 for these discriminators. This makes the applicable branch unambiguous before hidden keys are
 removed. Conditional object rules inside ambiguous compositions or `allOf` are rejected
 at load time with an `invalid_manifest` error naming the composition's schema location. Scalar
-choice options using `x-solidcraft-when` remain supported. The 1,024-property condition limit
+choice options using `x-orbe-when` remain supported. The 1,024-property condition limit
 applies only to object scopes declaring conditional rules; plain object scopes skip that limit.
 
 All applicable scopes share the same visible controller values. When any scope hides a
@@ -830,13 +830,13 @@ use that same view. Loading checks visibility dependency cycles across each comb
 enclosing scopes and selected branches, including nested objects and array items. Mutually
 exclusive branches are checked separately.
 
-Put `x-solidcraft-when` on a `oneOf` option to offer it only when its condition is true. If the
+Put `x-orbe-when` on a `oneOf` option to offer it only when its condition is true. If the
 current choice becomes unavailable, the dialog selects a matching conditional default, or the
 first available option in schema order. With no available option, the choice is empty; a required
 choice keeps Run off. A program supplying an unavailable choice gets an `invalid_input` error
 naming that field.
 
-Conditional defaults use the first matching rule in `x-solidcraft-defaults`. The dialog applies
+Conditional defaults use the first matching rule in `x-orbe-defaults`. The dialog applies
 it on opening and when a controlling value changes, until the user edits that field. Custom
 values survive later controller changes, except that unavailable choices must still reset.
 Programs provide their own values; conditional defaults do not overwrite program inputs.
@@ -849,13 +849,13 @@ For example:
 "units": {"type": "string", "enum": ["mm", "in"], "default": "mm"},
 "size": {
   "type": "string", "default": "metric", "oneOf": [
-    {"const": "metric", "title": "M6", "x-solidcraft-when": {"field": "units", "eq": "mm"}},
-    {"const": "imperial", "title": "1/4 inch", "x-solidcraft-when": {"field": "units", "eq": "in"}}
+    {"const": "metric", "title": "M6", "x-orbe-when": {"field": "units", "eq": "mm"}},
+    {"const": "imperial", "title": "1/4 inch", "x-orbe-when": {"field": "units", "eq": "in"}}
   ]
 },
 "clearance": {
   "type": "number", "default": 6.5,
-  "x-solidcraft-defaults": [
+  "x-orbe-defaults": [
     {"when": {"field": "units", "eq": "mm"}, "value": 6.5},
     {"when": {"field": "units", "eq": "in"}, "value": 0.25}
   ]
@@ -923,16 +923,16 @@ a typed `exhausted` error, and the entry does not run. Programmatic calls never 
 ### Selection fields
 
 A field can take geometry picked in the viewport, with the same pick control as Extrude's
-Profiles and Chamfer's Edges. Mark an array property with `x-solidcraft-selection`; the property's
+Profiles and Chamfer's Edges. Mark an array property with `x-orbe-selection`; the property's
 key is the argument the plugin receives. The design follows the
-[native selection proposal](https://github.com/tangency-labs/solidcraft/pull/16281)
-([#16274](https://github.com/tangency-labs/solidcraft/issues/16274)).
+[native selection proposal](https://github.com/tangency-labs/orbe/pull/16281)
+([#16274](https://github.com/tangency-labs/orbe/issues/16274)).
 
 ```json
 "edges": {"type": "array", "title": "Edges", "description": "The rims to seat", "minItems": 1,
-          "x-solidcraft-selection": {"version": 1, "accept": ["edge"]}},
+          "x-orbe-selection": {"version": 1, "accept": ["edge"]}},
 "body":  {"type": "array", "title": "Body to modify", "maxItems": 1,
-          "x-solidcraft-selection": {"version": 1, "accept": ["body"]}}
+          "x-orbe-selection": {"version": 1, "accept": ["body"]}}
 ```
 
 - **What it takes.** `accept` lists one or more of `profile`, `edge`, `face`, `body`,
@@ -978,14 +978,14 @@ joint to attach its seating point to the bore. Declare both commands in the plug
 
 ### Icons and pictures
 
-A plugin can ship vector images in its package and name them with `x-solidcraft-icon`, a
+A plugin can ship vector images in its package and name them with `x-orbe-icon`, a
 relative path to an `.svg` file inside the package:
 
 ```json
-"input_schema": {"type": "object", "x-solidcraft-icon": "icons/seat.svg", "properties": {
+"input_schema": {"type": "object", "x-orbe-icon": "icons/seat.svg", "properties": {
   "series": {"type": "string", "title": "Type", "default": "standard", "oneOf": [
-    {"const": "standard", "title": "Standard", "x-solidcraft-icon": "icons/standard.svg"},
-    {"const": "short", "title": "Short", "x-solidcraft-icon": "icons/short.svg"}
+    {"const": "standard", "title": "Standard", "x-orbe-icon": "icons/standard.svg"},
+    {"const": "short", "title": "Short", "x-orbe-icon": "icons/short.svg"}
   ]}}}
 ```
 
@@ -994,7 +994,7 @@ relative path to an `.svg` file inside the package:
   entry has the generic plugin icon. Importers use the same image checks and fallback as commands.
 - On a `oneOf` option it is that option's picture in the dropdown. Pictures show when every option
   of the choice names one that passed the check below; otherwise the dropdown shows the titles alone.
-- The image is drawn like the app's own icons, and must be one: SolidCraft's icon SVG subset
+- The image is drawn like the app's own icons, and must be one: OrbeCad's icon SVG subset
   (the check the built-in icons pass, see `crates/look/icons/design/tools/lint_icons.py`).
   `viewBox="0 0 64 64"`; absolute `M L C Q A Z` paths, circles, groups with a clip or opacity,
   masks and clip paths. Every colour is one of the icon palette's role colours
@@ -1009,12 +1009,12 @@ relative path to an `.svg` file inside the package:
   and importers.
 - Images are not part of the `approval` hash: changing one changes only what is drawn.
 
-An option may also name a material swatch with `x-solidcraft-swatch`. This is a separate
+An option may also name a material swatch with `x-orbe-swatch`. This is a separate
 annotation for PNG or JPEG artwork whose own colours are preserved, including transparency;
 the icon palette rules do not apply. For example:
 
 ```json
-{"const": "oak", "title": "Natural oak", "x-solidcraft-swatch": "swatches/oak.png"}
+{"const": "oak", "title": "Natural oak", "x-orbe-swatch": "swatches/oak.png"}
 ```
 
 Ship the image inside the plugin package. Paths follow the icon rules: plain relative paths,
@@ -1026,10 +1026,10 @@ when it loads the package, then caches its texture. A missing, corrupt, wrongly 
 swatch is omitted with a warning in `plugin check` and the install review; the plugin still works.
 
 An option may instead name a picture of the thing it stands for, such as a manufacturer's part,
-with `x-solidcraft-image`:
+with `x-orbe-image`:
 
 ```json
-{"const": "elbow90", "title": "Elbow 90° PVC d63", "x-solidcraft-image": "parts/elbow90.png"}
+{"const": "elbow90", "title": "Elbow 90° PVC d63", "x-orbe-image": "parts/elbow90.png"}
 ```
 
 It follows the swatch rules (a plain relative path inside the package, no `.`, `..`, absolute path
@@ -1116,16 +1116,16 @@ The WIT package is `craft:plugin@0.2.0`. Its capability `commands@0.2` runs app 
 reports progress and cancellation, reads named files and a clock, and exports the entry. A plugin's
 `plugin.json` lists what it needs in `capabilities`, for example `"capabilities": ["commands@0.2"]`;
 the host refuses an unknown or incompatible required capability when it reads the manifest, with
-a plain message such as "needs commands 0.3; update SolidCraft or the plugin". `formats@0.2`
+a plain message such as "needs commands 0.3; update OrbeCad or the plugin". `formats@0.2`
 adds file-format slots: importers and exporters; `evaluate@0.2` lets an importer check its result,
 `dialog@0.1` supplies bounded field patches and file-aware form updates, `storage@0.1` keeps data
 in a design, `user-storage@0.1` keeps per-user settings for command plugins and importers
 (below), and `ui@0.1` adds host-drawn docked panels. `viewport` arrives later as its own
 versioned interface. While a version is 0.x, a minor version may break the one before it.
 
-Starting with SolidCraft 0.45.0, manifests may also declare:
+Starting with OrbeCad 0.45.0, manifests may also declare:
 
-- `min_host_version`: the oldest SolidCraft release the plugin supports, as a strict semantic
+- `min_host_version`: the oldest OrbeCad release the plugin supports, as a strict semantic
   version such as `"0.45.0"` (including a patch number, with optional prerelease or build metadata).
   This is the host version, independent of the plugin's own `version` and its capability versions.
   An older host refuses the package before unknown-field or capability errors, naming both the
@@ -1202,12 +1202,12 @@ defer opening until the entry succeeds, and programmatic hosts return `interacti
 the required capabilities and opts in with `dialog_hook`.
 
 `themes@0.1` lets a plugin add colour themes to Preferences > Appearance > Theme from
-`solidcraft-theme/1` files it ships; it needs no runtime. A plugin that does not list it is not
+`orbe-theme/1` files it ships; it needs no runtime. A plugin that does not list it is not
 affected. See [plugin themes](plugin-themes.md).
 
 0.2 added one error, `plugin-error.unsupported(string)`: the input is valid, but this plugin does
 not handle it, such as a file with no solids or a newer version of its format. Use it instead of
-`invalid-input`, which means the input is broken; SolidCraft then says "Sample does not support
+`invalid-input`, which means the input is broken; OrbeCad then says "Sample does not support
 bracket.smp: ..." instead of an "invalid" file. Plugins built against 0.1 (`commands@0.1`,
 `formats@0.1`, `evaluate@0.1`) still run unchanged: the host reads the WIT version from the
 component's own imports and exports, and serves the frozen 0.1 WIT
@@ -1357,7 +1357,7 @@ refusal names it. The files a plugin reads or writes stay within its grants and 
 [Writing a plugin](book/src/dev/plugins.md) walks from an empty folder to a working command
 plugin and importer.
 
-- `plugin.check` (`solidcraft-cli plugin check <folder|plugin.zip>`) checks a package without
+- `plugin.check` (`orbe-cli plugin check <folder|plugin.zip>`) checks a package without
   running it, through the code Install and a call use: the installer's reader and limits, the
   manifest, the permissions (`net` is refused), the limits against the app's ceilings, and the
   component against its world (`command-plugin`, `importer-plugin`,
@@ -1365,12 +1365,12 @@ plugin and importer.
   with no WASI or network import. Each problem has a severity, the field, what is wrong and how to
   fix it. In a folder, `tests/` and hidden files are left out. It runs no plugin code, installs
   nothing and never opens a dialog.
-- `solidcraft-cli plugin test <folder|plugin.zip> [--json] [--out DIR] [--require-cases]` checks
+- `orbe-cli plugin test <folder|plugin.zip> [--json] [--out DIR] [--require-cases]` checks
   the package, installs it into a scratch plugins folder with the app's installer, and runs its
   test cases, `tests/*.json`, through `plugin.run`, `file.import` and `file.export` with the
   app's limits. An exporter writes into the scratch folder. A
   case uses its own temporary user-settings folder, removed after the run. Cases never read or
-  write the native settings folder or the folder named by `SOLIDCRAFT_SETTINGS_DIR`. A
+  write the native settings folder or the folder named by `ORBE_SETTINGS_DIR`. A
   folder's cases are in its `tests/` folder; a `.zip`'s are the `tests/` folder it holds, so a
   `.zip` made without one has none. A case names the entry, its parameters or file, the grants
   (default: everything the manifest asks for, stored in the scratch folder's grant store as an
@@ -1384,7 +1384,7 @@ plugin and importer.
 
 ## Importers
 
-An importer turns a file of another format into a SolidCraft design. Its manifest says
+An importer turns a file of another format into a OrbeCad design. Its manifest says
 `"capabilities": ["formats@0.2"]`, and each of its entries has `"kind": "importer"` and the
 extensions it claims, lowercase without the dot. An importer's effect is `open`: it opens a file
 as a new design and leaves the open one as it is. It need not say so; `plugin.list` and
@@ -1415,17 +1415,17 @@ dialog for the chosen file, from schema defaults. With it on, File > Open and dr
 that entry's dialog, filled in with the remembered values, for the file just chosen. The dialog's
 **Open file** button opens that file without asking for it again. If the form cannot render the
 importer's schema, the file still opens directly with schema defaults. Native readers retain
-priority for formats SolidCraft already supports.
+priority for formats OrbeCad already supports.
 Removing a plugin forgets all of its entries' remembered values, including when Preferences is cancelled.
 
 Scripts, CLI and MCP opens never read or update this memory and never open an options dialog.
 They receive only their explicit `options`, with schema defaults filling omitted fields; explicit
 values always take precedence. Automated imports therefore do not depend on earlier interactive runs.
 
-- **Opening.** `doc.open` opens a file SolidCraft does not read itself with the installed, enabled
+- **Opening.** `doc.open` opens a file OrbeCad does not read itself with the installed, enabled
   importer that claims its extension. `file.import` always uses an importer, and `format`
   (`plugin_id.entry`, listed in `plugin.list`'s `importers`) picks one for either command, for
-  example for a `.fcstd` file SolidCraft also reads. `options` passes the entry's declared options.
+  example for a `.fcstd` file OrbeCad also reads. `options` passes the entry's declared options.
   Two importers claiming one extension need `format`. An entry's optional `label` names its group
   in the Open dialog (default: the plugin's name), as for an export slot. File › Open offers the
   claimed extensions, and the Plugins menu has each importer's entry. With the file-first
@@ -1433,7 +1433,7 @@ values always take precedence. Automated imports therefore do not depend on earl
   [File-aware importer forms](#file-aware-importer-forms)).
 - **The world.** The component implements `importer-plugin`: it exports
   `importer.import-file(entry, file, options)` and imports `source` (the file, read in chunks of at
-  most 1 MiB), `design` (where it writes a SolidCraft design file), `log`, `control` and `clock`.
+  most 1 MiB), `design` (where it writes a OrbeCad design file), `log`, `control` and `clock`.
   It has no `commands` import: an importer makes a design, it does not edit the open one.
   To keep per-user preferences, add `"user-storage@0.1"` beside `"formats@0.2"` in the manifest
   and build against the additive `importer-plugin-with-storage` world in `craft:plugin@0.2.0`.
@@ -1490,13 +1490,13 @@ values always take precedence. Automated imports therefore do not depend on earl
   alongside `ok: false` and the readable `error` text. Scripts and MCP do not open a dialog;
   their error responses carry the readable text, not a stable importer refusal kind. Control
   responses use `ok` and `error`; MCP tool responses use `isError` and text content.
-- **Compiled plugins are kept.** A plugin compiles once per version: SolidCraft keeps the compiled
+- **Compiled plugins are kept.** A plugin compiles once per version: OrbeCad keeps the compiled
   code with Wasmtime's compilation cache in the `plugin-compile` folder of its per-user cache folder
-  (`%LOCALAPPDATA%\SolidCraft\plugin-compile`, `~/Library/Caches/SolidCraft/plugin-compile`, or
-  `~/.cache/solidcraft/plugin-compile`), never in the plugin's or a design's folder. It is safe to
-  delete: the next session compiles again. A changed plugin, SolidCraft version or setting gets its own
+  (`%LOCALAPPDATA%\OrbeCad\plugin-compile`, `~/Library/Caches/OrbeCad/plugin-compile`, or
+  `~/.cache/orbe/plugin-compile`), never in the plugin's or a design's folder. It is safe to
+  delete: the next session compiles again. A changed plugin, OrbeCad version or setting gets its own
   entry; a damaged entry is compiled again, and a folder that can't be written only means compiling
-  each session. The folder holds machine code SolidCraft runs, so it is as trusted as the app itself.
+  each session. The folder holds machine code OrbeCad runs, so it is as trusted as the app itself.
 - **First file of a new plugin version.** When nothing is cached yet, the first call compiles the
   component with Wasmtime's quick baseline compiler (Winch), so a large importer starts in a second
   or two rather than half a minute. Once that call is done, the optimising compiler (Cranelift)
@@ -1525,7 +1525,7 @@ are listed in `runtime.commands`:
    "limits": {"fuel": 100000000000, "memory_mib": 512, "deadline_ms": 120000}}}
 ```
 
-- **Exporting.** `file.export` writes a file whose extension SolidCraft does not write itself with
+- **Exporting.** `file.export` writes a file whose extension OrbeCad does not write itself with
   the installed, enabled exporter that claims it; `format` (`plugin_id.entry`, listed in
   `plugin.list`'s `exporters`) picks one for any path, and `options` passes the slot's options.
   Two exporters claiming one extension need `format`. File › Export lists each slot as
@@ -1562,10 +1562,10 @@ message catalog (`plugin_error.*`) in the window's language; the command line an
 |---|---|
 | `unsupported` from the plugin | Sample does not support sketch.smp: the model has no solids |
 | `invalid-input` from the plugin | Sample could not open broken.smp: (its reason) |
-| More memory than plugins may use | Sample could not open big.smp: it asks for 2048 MiB of memory, and plugins may use 128 MiB. Install the plugin again and allow its memory request, or raise Max plugin memory (MiB) in Preferences › Plugins (in solidcraft-cli, max_memory_mib in the --plugin-limits file). |
-| More fuel than plugins may use | ... it asks for N fuel, and plugins may use M. Install the plugin again and allow its fuel request, or raise Max plugin fuel in Preferences › Plugins (in solidcraft-cli, max_fuel in the --plugin-limits file). |
-| More command host calls than plugins may use | ... it asks for N host calls, and plugins may use M. Raise Max plugin host calls in Preferences › Plugins (in solidcraft-cli, max_host_calls in the --plugin-limits file). |
-| More guest compute time than plugins may use | ... it asks for N ms of guest time, and plugins may use M ms. Raise Max plugin guest time (ms) in Preferences › Plugins (in solidcraft-cli, max_deadline_ms in the --plugin-limits file). |
+| More memory than plugins may use | Sample could not open big.smp: it asks for 2048 MiB of memory, and plugins may use 128 MiB. Install the plugin again and allow its memory request, or raise Max plugin memory (MiB) in Preferences › Plugins (in orbe-cli, max_memory_mib in the --plugin-limits file). |
+| More fuel than plugins may use | ... it asks for N fuel, and plugins may use M. Install the plugin again and allow its fuel request, or raise Max plugin fuel in Preferences › Plugins (in orbe-cli, max_fuel in the --plugin-limits file). |
+| More command host calls than plugins may use | ... it asks for N host calls, and plugins may use M. Raise Max plugin host calls in Preferences › Plugins (in orbe-cli, max_host_calls in the --plugin-limits file). |
+| More guest compute time than plugins may use | ... it asks for N ms of guest time, and plugins may use M ms. Raise Max plugin guest time (ms) in Preferences › Plugins (in orbe-cli, max_deadline_ms in the --plugin-limits file). |
 | It ran out of fuel, memory, host calls, stack or guest compute time | ... it used all N fuel it asks for and was stopped. Ask its author to raise its fuel limit. (memory in MiB, host calls as a count, stack in KiB, time in seconds) |
 | Its design is over 256 MiB | ... the design it made is larger than 256 MiB, the most a plugin can hand over. |
 | A trap | ... it stopped on an error inside the plugin (details). Report this to its author. |
@@ -1628,12 +1628,12 @@ failure after settings have committed. A user-settings write **does not edit the
 an undo step**. Undoing a modelling operation does not undo the user's settings. A settings-only entry declares `edit`, since it
 writes, but its successful run leaves the design unchanged.
 
-SolidCraft saves one `plugin-user-data/<plugin-id>.json` file in the user's settings folder,
+OrbeCad saves one `plugin-user-data/<plugin-id>.json` file in the user's settings folder,
 using an atomic replacement. It never embeds these settings in a design or shares them with
 another plugin. Desktop, scripts, MCP and CLI plugin calls use the same folder:
-`$XDG_DATA_HOME/solidcraft` (default `~/.local/share/solidcraft`) on Linux,
-`~/Library/Application Support/SolidCraft` on macOS, and `%APPDATA%/SolidCraft/data` on Windows.
-`SOLIDCRAFT_SETTINGS_DIR` selects an isolated settings folder for desktop and headless runs;
+`$XDG_DATA_HOME/orbe` (default `~/.local/share/orbe`) on Linux,
+`~/Library/Application Support/OrbeCad` on macOS, and `%APPDATA%/OrbeCad/data` on Windows.
+`ORBE_SETTINGS_DIR` selects an isolated settings folder for desktop and headless runs;
 `--plugins-dir` changes installed packages, not the settings folder.
 `plugin test` gives each case a temporary settings folder and removes it after the run.
 
@@ -1665,7 +1665,7 @@ reads and writes its files' bytes through the `storage` interface (`plugin.wit`)
 - **What it keeps.** One main JSON document (`data.json`, at most 16 MiB) and files of its own
   (`blobs/<name>`; with `cache: true`, `cache/<name>`, files it can make again). Files are at most
   256 MiB per plugin per design, and all plugin data in a design at most 256 MiB.
-  SolidCraft writes `meta.json` beside them: the plugin's id, name and version and the data's format.
+  OrbeCad writes `meta.json` beside them: the plugin's id, name and version and the data's format.
 - **Reading.** `storage.get` returns the main document, the data's `format`, the running plugin's
   `plugin_format`, `read_only` and the list of files with their sizes. A main document larger
   than the 1 MiB a command result may be is read in parts as its saved JSON bytes:

@@ -59,7 +59,7 @@ fn extrude_to_a_planar_face_boundary_follows_it_after_reload() {
         run(&mut s, "solid.extrude", json!({"to": to, "to_offset": 2, "operation": "new", "body_name": "Post"}));
         let b = body(&mut s, "Post");
         assert!((b["bbox"]["min"][2].as_f64().unwrap() - 18.0).abs() < 1e-6, "{b}");
-        let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let doc = orbe_doc::Document::from_json(&s.doc.to_json()).unwrap();
         let mut cold = Session::new(doc);
         for current in [&mut s, &mut cold] {
             run(current, "parameters.change", json!({"name": "step_height", "expression": "15 mm"}));
@@ -143,13 +143,13 @@ fn revolve_to_a_cylinder_follows_it() {
         }
         let st = s.model.state();
         let (arc, post) = (st.body("Arc").unwrap(), st.body("Post").unwrap());
-        let overlap = solidcraft_kernel::boolean(&arc.body, &post.body, solidcraft_kernel::BoolOp::Intersect)
+        let overlap = orbe_kernel::boolean(&arc.body, &post.body, orbe_kernel::BoolOp::Intersect)
             .ok()
             .flatten()
-            .map(|b| solidcraft_kernel::measure(&b).map(|m| m.volume).unwrap_or(0.0))
+            .map(|b| orbe_kernel::measure(&b).map(|m| m.volume).unwrap_or(0.0))
             .unwrap_or(0.0);
         assert!(overlap < 1e-3, "no overlap: {overlap}");
-        let v = solidcraft_kernel::measure(&arc.body).unwrap().volume;
+        let v = orbe_kernel::measure(&arc.body).unwrap().volume;
         let full = PI * (225.0 - 100.0) * 5.0;
         // The post is at a quarter turn one way (three quarters the other): the ring stops
         // short of the post's centre line, within its half-width of it.
@@ -757,13 +757,13 @@ fn a_to_vertex_saved_with_the_walls_name_still_ends_at_its_height() {
     let f = s.doc.features.last().unwrap().clone();
     let mut kind = f.kind.clone();
     for p in kind.face_points_mut() {
-        *p = solidcore_record::Vec3::new(100.0, 35.0, 630.0);
+        *p = orbecore_record::Vec3::new(100.0, 35.0, 630.0);
     }
-    let wall = solidcraft_doc::face_point_names(&s.doc, &s.model.state(), &kind, f.component).unwrap();
+    let wall = orbe_doc::face_point_names(&s.doc, &s.model.state(), &kind, f.component).unwrap();
     assert_eq!(wall, ["F1:+x"]);
-    let mut doc: solidcraft_doc::Document = (*s.doc).clone();
+    let mut doc: orbe_doc::Document = (*s.doc).clone();
     doc.features.last_mut().unwrap().face_names = wall;
-    let mut cold = Session::new(solidcraft_doc::Document::from_json(&doc.to_json()).unwrap());
+    let mut cold = Session::new(orbe_doc::Document::from_json(&doc.to_json()).unwrap());
     let b = body(&mut cold, "T");
     let z = |k: &str| b["bbox"][k][2].as_f64().unwrap_or(f64::NAN);
     assert!((z("min") - 640.0).abs() < 1e-6 && (z("max") - 650.0).abs() < 1e-6, "{b}");
@@ -774,8 +774,8 @@ fn a_to_vertex_saved_with_the_walls_name_still_ends_at_its_height() {
 /// sketch plane or from a From Object face, take a sketch that follows the offset.
 #[test]
 fn the_faces_of_an_extrude_with_a_taper_of_zero_and_a_start_offset_take_a_sketch() {
-    use solidcraft_doc::config::FaceCertificate;
-    use solidcraft_geom::PlaneGeom;
+    use orbe_doc::config::FaceCertificate;
+    use orbe_geom::PlaneGeom;
     for from in [None, Some(json!([20, 15, 10]))] {
         let mut s = Session::default();
         run(&mut s, "parameters.add", json!({"name": "lift", "expression": "20 mm"}));
@@ -798,7 +798,7 @@ fn the_faces_of_an_extrude_with_a_taper_of_zero_and_a_start_offset_take_a_sketch
             let p = json!({"plane": {"face": [x, 15.0, level + 20.0 + rise]}, "name": name});
             let id = s.execute("sketch.create", &p).unwrap_or_else(|e| panic!("from {from:?}, {name}: {e}"))["sketch"].as_u64().unwrap();
             run(&mut s, "sketch.finish", json!({}));
-            let solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { anchor: Some(anchor), .. }, .. } =
+            let orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Face { anchor: Some(anchor), .. }, .. } =
                 &s.doc.feature(id).unwrap().kind
             else {
                 panic!("from {from:?}, {name}: the sketch is not attached to the face");
@@ -814,7 +814,7 @@ fn the_faces_of_an_extrude_with_a_taper_of_zero_and_a_start_offset_take_a_sketch
         }
         // A bigger lift moves the pad up 5 mm: each sketch goes with its face, also in the reopened design.
         run(&mut s, "parameters.change", json!({"name": "lift", "expression": "25 mm"}));
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
         reopened.refresh();
         for current in [&s, &reopened] {
             assert!(current.model.results.iter().all(|r| r.error.is_none()), "from {from:?}: {:?}", current.model.results);

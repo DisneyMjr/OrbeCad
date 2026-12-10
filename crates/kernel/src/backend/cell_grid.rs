@@ -1,20 +1,20 @@
-//! solidcore's cell grids ([`CellGrid`]): each the solidcore-ops call this crate made before the
+//! orbecore's cell grids ([`CellGrid`]): each the orbecore-ops call this crate made before the
 //! interface existed, its refusal's words kept whole.
 
-use solidcore_ops::cell_grid as ops;
-use solidcore_record::cell_grid::{CellGridPlan, CellGridSpec, GridCell};
-use solidcore_record::{Loop2, Region2};
-use solidcraft_kernel_api::{CellGrid, CellGridLimits};
+use orbecore_ops::cell_grid as ops;
+use orbecore_record::cell_grid::{CellGridPlan, CellGridSpec, GridCell};
+use orbecore_record::{Loop2, Region2};
+use orbe_kernel_api::{CellGrid, CellGridLimits};
 
-use super::Solidcore;
+use super::Orbecore;
 use crate::{KernelError, Result};
 
-/// solidcore's refusal, its words as the kernel states them.
+/// orbecore's refusal, its words as the kernel states them.
 fn refused(e: ops::CellGridError) -> KernelError {
     KernelError::Invalid(e.to_string())
 }
 
-impl CellGrid for Solidcore {
+impl CellGrid for Orbecore {
     const LIMITS: CellGridLimits = CellGridLimits { min_size: ops::MIN_SIZE, max_sides: ops::MAX_SIDES, max_snap_inset: ops::MAX_SNAP_INSET };
 
     fn default_cell_grid(&self) -> CellGridSpec {

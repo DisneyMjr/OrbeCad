@@ -1,7 +1,7 @@
 {
  "sources": [
-  "tangency-labs/solidcraft#560",
-  "tangency-labs/solidcraft#656"
+  "tangency-labs/orbe#560",
+  "tangency-labs/orbe#656"
  ],
  "what": "solid.hole square to a flat sheet metal panel was refused as sheet machining that cannot be preserved",
  "source": "analytic",

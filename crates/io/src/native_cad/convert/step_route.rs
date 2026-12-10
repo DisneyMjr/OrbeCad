@@ -1,5 +1,5 @@
 //! The STEP route a FreeCAD or Rhino file takes by default: cadmpeg decodes the file into its
-//! neutral model and writes that as STEP AP214, which SolidCraft's STEP reader then reads and the
+//! neutral model and writes that as STEP AP214, which OrbeCad's STEP reader then reads and the
 //! Import feature keeps like any STEP file. The records route ([`crate::StepReader::Cadmpeg`],
 //! the Preferences switch "Import with cadmpeg", off by default) reads the same model straight
 //! into B-rep records instead.
@@ -15,8 +15,8 @@ use super::{ACCEPTED, decode_at, hide_body_members, policy};
 /// and warnings cadmpeg reported. Panics inside cadmpeg become errors.
 pub fn native_cad_to_step(bytes: &[u8], file: &str) -> Result<(String, Vec<String>), String> {
     let name = std::path::Path::new(file).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
-    solidcraft_kernel::guard("cadmpeg import", || to_step(&name, bytes).map_err(solidcraft_kernel::KernelError::Invalid)).map_err(|e| match e {
-        solidcraft_kernel::KernelError::Invalid(m) => m,
+    orbe_kernel::guard("cadmpeg import", || to_step(&name, bytes).map_err(orbe_kernel::KernelError::Invalid)).map_err(|e| match e {
+        orbe_kernel::KernelError::Invalid(m) => m,
         e => e.to_string(),
     })
 }
@@ -88,5 +88,5 @@ fn to_step(name: &str, bytes: &[u8]) -> Result<(String, Vec<String>), String> {
 pub(crate) fn name_unnamed_products(step: String, file: &str) -> String {
     const PLACEHOLDER: &str = "'cadmpeg_model'";
     let stem = std::path::Path::new(file).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-    if stem.trim().is_empty() || !step.contains(PLACEHOLDER) { step } else { step.replace(PLACEHOLDER, &solidcraft_kernel::step_string(&stem)) }
+    if stem.trim().is_empty() || !step.contains(PLACEHOLDER) { step } else { step.replace(PLACEHOLDER, &orbe_kernel::step_string(&stem)) }
 }

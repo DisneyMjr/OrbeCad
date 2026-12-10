@@ -2,10 +2,10 @@
 
 Report a bug (the title bar's button), Help › Report an Issue, a dialog's Create Issue and the
 Crash Reports window open **Report a problem**: an in-app form for a ticket on
-[tickets.solidcraft.io](https://tickets.solidcraft.io). Only the reporter, triagers and admins
+[tickets.orbe.io](https://tickets.orbe.io). Only the reporter, triagers and admins
 can see a ticket unless the reporter makes it public.
 
-The form has the app (SolidCraft unless another is picked), the type (bug, feature or question),
+The form has the app (OrbeCad unless another is picked), the type (bug, feature or question),
 a title and a description. From a failed operation it arrives filled in: the title is
 "<Command>: <error>", the description names the failed command, its key settings and the error,
 and ends with "What were you trying to do?" (dropped on Send when nothing was written after it).
@@ -24,7 +24,7 @@ attachment is a checkbox with what it holds, shown before it goes:
 | Attachment | Default | What it holds |
 | --- | --- | --- |
 | Screenshot of the 3D view | on | The view as it was when the report opened (Retake updates it). |
-| Log | on | The last 500 lines (at most 128 KB) of the app's log file, `<data folder>/logs/solidcraft.log`, after the end of the run before's (`solidcraft.previous.log`) when this run has fewer; the home folder shown as `~`. The log has SolidCraft's info lines and other libraries' warnings: every command and how it went, and every message shown. The web build, which has no log file, sends the command log and the Messages. |
+| Log | on | The last 500 lines (at most 128 KB) of the app's log file, `<data folder>/logs/orbe.log`, after the end of the run before's (`orbe.previous.log`) when this run has fewer; the home folder shown as `~`. The log has OrbeCad's info lines and other libraries' warnings: every command and how it went, and every message shown. The web build, which has no log file, sends the command log and the Messages. |
 | System info | on | App version, commit, target, renderer, graphics card and driver, window size, language. Nothing about the design. |
 | Failed operation details | on | `session_start` (new, opened, recovered or crashed), the attached design's SHA-256 (not the file) or why there is none, its format version, undo and redo steps, the recent `steps` (the last 50 commands of the session, or the crash report's, with whether each worked; their parameters, which name things in the design, go only when the model is included, and a command about files keeps only the file's name) and the failed command with its exact parameters and error. |
 | Crash report | off | Offered for a report made from a crash report. |
@@ -42,7 +42,7 @@ link), or the exact reason it failed with Retry and Copy details. Each step is w
 log. Send is never refused for an empty title: the description's first line, or "Problem report",
 stands in.
 
-SolidCraft keeps no account details: no sign-in and no token. A keyring entry "SolidCraft
+OrbeCad keeps no account details: no sign-in and no token. A keyring entry "OrbeCad
 tickets" left by a test build is deleted once at startup.
 
 A report that cannot reach the server (offline, a timeout, a busy or failing server) is kept in
@@ -51,7 +51,7 @@ Retry. A report the server refuses leaves no files behind.
 
 ## From an agent
 
-An agent driving SolidCraft (MCP or the control channel) files a report with
+An agent driving OrbeCad (MCP or the control channel) files a report with
 `diagnostics.report_issue {title, description?, type?, app?, system?, repro?, log?, screenshot?,
 design?, crash?}`; it should ask the person first. The app gathers what the dialog would (the
 screenshot is a render of the view), sends it as a draft, opens it in the person's browser and
@@ -71,7 +71,7 @@ The attached `.sc` holds the design's whole history, so a failure replays on the
 
 ```sh
 echo '{"commands":[{"command":"solid.fillet","params":{...}}]}' > replay.json
-solidcraft-cli run replay.json --in design.sc
+orbe-cli run replay.json --in design.sc
 ```
 
 ## Network use
@@ -94,5 +94,5 @@ Every path the app uses is in `crates/ui-egui/src/tickets/api.rs`: report drafts
 draft's upload token (`POST /api/uploads` with the file's size and SHA-256, `PUT
 /api/uploads/:id/parts/:n` in the parts the server asks for, `GET /api/uploads/:id` to resume,
 `POST /api/uploads/:id/complete`). The draft and its page must be on the ticket server itself
-(host compared exactly). `SOLIDCRAFT_TICKETS_URL` points a desktop build at a test server
+(host compared exactly). `ORBE_TICKETS_URL` points a desktop build at a test server
 (`https://`, or `http://` to 127.0.0.1 or localhost).

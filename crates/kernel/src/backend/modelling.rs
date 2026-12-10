@@ -1,14 +1,14 @@
-//! solidcore's body-making operations ([`Modelling`]): each the call this crate made before the
+//! orbecore's body-making operations ([`Modelling`]): each the call this crate made before the
 //! interface existed.
 
-use solidcore_record::{Plane, Region2, Vec3};
-use solidcraft_kernel_api::{Axis2, BoolOp, ChamferSide, FilletTurn, Modelling, Primitive};
+use orbecore_record::{Plane, Region2, Vec3};
+use orbe_kernel_api::{Axis2, BoolOp, ChamferSide, FilletTurn, Modelling, Primitive};
 
-use super::Solidcore;
+use super::Orbecore;
 use crate::Result;
 use crate::body::Body;
 
-impl Modelling for Solidcore {
+impl Modelling for Orbecore {
     fn primitive(&self, p: &Primitive) -> Result<Body> {
         match *p {
             Primitive::Box { a, b } => crate::build::box_solid(a, b),

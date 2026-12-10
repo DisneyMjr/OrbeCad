@@ -67,7 +67,7 @@ pub(crate) fn locked(app: &SolveApp, id: &str) -> bool {
 pub(crate) fn run(app: &mut SolveApp, p: &Value) {
     let id = p.get("item").and_then(Value::as_str).unwrap_or("");
     if p.get("action").and_then(Value::as_str) == Some("hide") && locked(app, id) {
-        app.set_status(solidcraft_ui_text::tr("policy.set_by_organization").to_string(), false);
+        app.set_status(orbe_ui_text::tr("policy.set_by_organization").to_string(), false);
         return;
     }
     let defaults = defaults(app);
@@ -214,7 +214,7 @@ fn zones(content: Rect, out: &app_bar::BarOut) -> [(Zone, Rect); 2] {
 
 /// Cards use existing gaps only and never reserve layout space.
 pub(crate) fn backing(ui: &egui::Ui, content: Rect, out: &app_bar::BarOut, shapes: [egui::layers::ShapeIdx; 2]) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     for ((zone, rect), shape) in zones(content, out).into_iter().zip(shapes) {
         if out.cards.into_iter().flatten().all(|card| card != rect) {
             continue;
@@ -380,13 +380,13 @@ pub(crate) fn menu(app: &mut SolveApp, ui: &egui::Ui, content: Rect, out: &app_b
             .edit_items
             .iter()
             .find(|item| p.x >= item.left && p.x <= item.right)
-            .filter(|item| item.id != "tabs" || solidcraft_ui_registry::rects("tab:").iter().any(|(_, rect)| rect.contains(p)))
+            .filter(|item| item.id != "tabs" || orbe_ui_registry::rects("tab:").iter().any(|(_, rect)| rect.contains(p)))
             .map(|item| item.id.clone());
         context_menu::open_for(app, p, context_menu::Target::AppBar { id });
     }
 }
 fn label_icon(app: &SolveApp, id: &str) -> (String, String) {
-    if let Some(c) = id.strip_prefix("quick:").and_then(solidcraft_engine::find_command) {
+    if let Some(c) = id.strip_prefix("quick:").and_then(orbe_engine::find_command) {
         return (app.tr_command(c.id, c.label).into(), c.info(&app.session).icon.into());
     }
     let (key, icon) = match id {
@@ -435,7 +435,7 @@ fn control<'a>(app: &'a SolveApp, id: &'a str, version: &'a str) -> Control<'a> 
                         name: app.tr(link.name),
                         hide_name: app.tr(link.hide_name),
                         fill: link.fill,
-                        ink: solidcraft_theme::Tokens::get().on_accent,
+                        ink: orbe_theme::Tokens::get().on_accent,
                     },
                     lift: 0.0,
                     veil: 0.0,
@@ -453,7 +453,7 @@ fn control<'a>(app: &'a SolveApp, id: &'a str, version: &'a str) -> Control<'a> 
                 "redo" => "redo",
                 "settings" => "settings",
                 "help" => "help",
-                _ => id.strip_prefix("quick:").and_then(solidcraft_engine::find_command).map_or("help", |c| c.info(&app.session).icon),
+                _ => id.strip_prefix("quick:").and_then(orbe_engine::find_command).map_or("help", |c| c.info(&app.session).icon),
             };
             if id.starts_with("quick:") { Control::Command { icon, enabled: true } } else { Control::Icon { icon, size: 18.0, enabled: true } }
         }
@@ -463,7 +463,7 @@ const TILE_WIDTH: f32 = 86.0;
 const TILE_HEIGHT: f32 = 72.0;
 
 fn tile(app: &mut SolveApp, ui: &mut egui::Ui, id: &str, version: &str) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let (rect, _) = ui.allocate_exact_size(vec2(TILE_WIDTH, TILE_HEIGHT), Sense::hover());
     let response = ui.interact(rect, Id::unique(("appbar_tile", id)), Sense::click_and_drag());
     let cell = Rect::from_min_size(rect.min + vec2(0.0, t.space_6), vec2(TILE_WIDTH, 46.0));
@@ -544,7 +544,7 @@ fn tile(app: &mut SolveApp, ui: &mut egui::Ui, id: &str, version: &str) {
 }
 
 fn header(app: &mut SolveApp, ui: &mut egui::Ui, width: f32) -> bool {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let options = [app.tr("app_bar.default"), app.tr("app_bar.minimal"), app.tr("app_bar.full"), app.tr("app_bar.compact"), app.tr("app_bar.custom")];
     let done_label = app.tr("app_bar.done");
     let done_width =
@@ -622,11 +622,11 @@ fn header(app: &mut SolveApp, ui: &mut egui::Ui, width: f32) -> bool {
 
 fn tiles_per_row(width: f32) -> usize {
     // Leave room for the six-pixel badge overlap and inward rounding at the column edge.
-    ((width - 7.0 + solidcraft_theme::Tokens::get().space_8) / (TILE_WIDTH + solidcraft_theme::Tokens::get().space_8)).floor().max(1.0) as usize
+    ((width - 7.0 + orbe_theme::Tokens::get().space_8) / (TILE_WIDTH + orbe_theme::Tokens::get().space_8)).floor().max(1.0) as usize
 }
 
 fn section_height(width: f32, count: usize) -> f32 {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let rows = count.div_ceil(tiles_per_row(width));
     (t.control_height + t.space_14 + rows as f32 * TILE_HEIGHT + rows.saturating_sub(1) as f32 * t.space_14).ceil() + 1.0
 }
@@ -635,7 +635,7 @@ fn section(app: &mut SolveApp, ui: &mut egui::Ui, width: f32, key: &str, ids: &[
     if ids.is_empty() {
         return;
     }
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let (rect, _) = ui.allocate_exact_size(vec2(width, section_height(width, ids.len())), Sense::hover());
     crate::scenario::publish_rect(&format!("appbar:section:{key}"), rect);
     let heading = Rect::from_min_size(rect.min, vec2(width, t.control_height));
@@ -658,7 +658,7 @@ fn section(app: &mut SolveApp, ui: &mut egui::Ui, width: f32, key: &str, ids: &[
 }
 
 fn body(app: &mut SolveApp, ui: &mut egui::Ui, width: f32, version: &str) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let gap = t.space_24 + t.space_2;
     let sections = [
         ("app_bar.commands", &["documents", "home", "save", "undo", "redo", "assistant", "settings", "help"][..]),
@@ -666,7 +666,7 @@ fn body(app: &mut SolveApp, ui: &mut egui::Ui, width: f32, version: &str) {
         ("app_bar.layout", &["separator", "space"][..]),
     ];
     let quick: Vec<_> =
-        app.toolbar_custom.quick_access.iter().filter(|id| solidcraft_engine::find_command(id).is_some()).map(|id| format!("quick:{id}")).collect();
+        app.toolbar_custom.quick_access.iter().filter(|id| orbe_engine::find_command(id).is_some()).map(|id| format!("quick:{id}")).collect();
     let quick_ids: Vec<_> = quick.iter().map(String::as_str).collect();
     // At narrow window sizes sections stack; a tile never shrinks below its cell width.
     if width < (TILE_WIDTH + 7.0) * 3.0 + gap * 2.0 {
@@ -700,7 +700,7 @@ fn body(app: &mut SolveApp, ui: &mut egui::Ui, width: f32, version: &str) {
 }
 
 fn divider(ui: &mut egui::Ui, width: f32) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     ui.add_space(t.space_8);
     let (line, _) = ui.allocate_exact_size(vec2(width, 1.0), Sense::hover());
     ui.painter().hline(line.x_range(), line.center().y, Stroke::new(1.0, t.border));
@@ -708,7 +708,7 @@ fn divider(ui: &mut egui::Ui, width: f32) {
 }
 
 fn footer(app: &mut SolveApp, ui: &mut egui::Ui, width: f32) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let font = FontId::proportional(t.font_small);
     let measure = |s: &str| ui.painter().layout_no_wrap(s.into(), font.clone(), t.text).size().x;
     let reset_width = measure(app.tr("app_bar.reset"));
@@ -750,7 +750,7 @@ pub(crate) fn shield(app: &SolveApp, ctx: &egui::Context) {
             if response.clicked() {
                 response.surrender_focus();
             }
-            let t = solidcraft_theme::Tokens::get();
+            let t = orbe_theme::Tokens::get();
             ui.painter().rect_filled(below, 0, t.overlay.lerp_to_gamma(t.figure_shadow, 0.85).to_opaque().gamma_multiply(0.7 * fade));
         });
 }
@@ -763,7 +763,7 @@ pub(crate) fn show(app: &mut SolveApp, ctx: &egui::Context) {
         });
         return;
     }
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let screen = ctx.content_rect();
     let width = 1040.0_f32.min((screen.width() - t.space_12 * 2.0).max(120.0));
     let at = pos2(screen.center().x - width / 2.0, screen.top() + app_bar::height(true) + t.space_12);

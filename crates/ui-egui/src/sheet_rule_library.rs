@@ -7,10 +7,10 @@
 //! A rule pack (a JSON or CSV file of rules, `docs/formats/sheet-rule-packs.md`) is imported
 //! from a local file into the personal rules, and the personal rules export as one.
 
-use solidcraft_engine::doc::Document;
-use solidcraft_engine::doc::expr;
-use solidcraft_engine::doc::sheet_library::{self as library, BendMethod, PackRule, RulePack};
-use solidcraft_ui_text::tr;
+use orbe_engine::doc::Document;
+use orbe_engine::doc::expr;
+use orbe_engine::doc::sheet_library::{self as library, BendMethod, PackRule, RulePack};
+use orbe_ui_text::tr;
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind};
@@ -73,7 +73,7 @@ fn radius_mm(values: &[String], doc: &Document, thickness: f64) -> Option<f64> {
         if n == "Thickness" {
             Ok(expr::Value::length(thickness))
         } else {
-            vals.get(n).copied().ok_or_else(|| solidcraft_engine::doc::DocError::Expr(format!("unknown parameter `{n}`")))
+            vals.get(n).copied().ok_or_else(|| orbe_engine::doc::DocError::Expr(format!("unknown parameter `{n}`")))
         }
     };
     expr::eval_with(&text, &look).and_then(|v| v.to_kind(expr::Kind::Length)).ok()
@@ -258,7 +258,7 @@ pub(crate) fn run_request(ctx: &egui::Context, app: &mut SolveApp) {
 }
 
 fn import(app: &mut SolveApp, path: &str) -> (String, bool) {
-    let bytes = match solidcraft_engine::io::vfs::read(path, library::MAX_PACK_BYTES) {
+    let bytes = match orbe_engine::io::vfs::read(path, library::MAX_PACK_BYTES) {
         Ok(bytes) => bytes,
         Err(e) => return (format!("{}: {e}", tr("sheet.library.import_failed")), true),
     };
@@ -289,7 +289,7 @@ fn export(app: &mut SolveApp, path: &str) -> (String, bool) {
     }
     let pack = RulePack { rules: rules.into_iter().map(PackRule::of).collect(), ..RulePack::default() };
     let text = if path.to_lowercase().ends_with(".csv") { library::write_csv(&pack) } else { library::write_json(&pack) };
-    match solidcraft_engine::io::vfs::write(path, text.as_bytes()) {
+    match orbe_engine::io::vfs::write(path, text.as_bytes()) {
         Ok(()) => {
             let mut message = tr("sheet.library.exported").replace("{count}", &count.to_string());
             if !left_out.is_empty() {

@@ -1,1 +1,1 @@
-| assets/locales/pending/czech-translation-completion.json | SolidCraft contributors | Original Czech translations of existing UI messages | MIT OR Apache-2.0 |
+| assets/locales/pending/czech-translation-completion.json | OrbeCad contributors | Original Czech translations of existing UI messages | MIT OR Apache-2.0 |

@@ -72,7 +72,7 @@ pub(crate) fn evaluate(doc: &Document, st: &mut ModelState, bodies: &[String], f
         if doc.model_body_component(old) != from {
             return Err(DocError::Invalid(format!("body `{name}` no longer belongs to transfer source component {from}")));
         }
-        let shape = if crate::is_identity(&transform) { old.body.clone() } else { solidcraft_kernel::transform_matrix(&old.body, transform)? };
+        let shape = if crate::is_identity(&transform) { old.body.clone() } else { orbe_kernel::transform_matrix(&old.body, transform)? };
         let mut body = ModelBody::new(old.name.clone(), shape, old.feature);
         body.component = to;
         body.transferred = true;
@@ -98,7 +98,7 @@ mod tests {
     #[test]
     fn a_transferred_coil_keeps_its_recorded_profile_frame() {
         use crate::{AxisRef, BodyName, FeatureKind, Model, PlaneRef, rigid, world_state};
-        use solidcore_record::{Vec2, Vec3};
+        use orbecore_record::{Vec2, Vec3};
 
         for use_sketch_axis in [false, true] {
             let mut doc = Document::new("transferred coil");
@@ -153,7 +153,7 @@ mod tests {
     #[test]
     fn a_transferred_coil_keeps_a_separate_axis_in_the_profile_component_frame() {
         use crate::{BodyName, FeatureKind, Model, PlaneRef, rigid, world_state};
-        use solidcore_record::{Vec2, Vec3};
+        use orbecore_record::{Vec2, Vec3};
 
         for independent_axis in [false, true] {
             let mut doc = Document::new("transferred coil with a separate axis sketch");
@@ -203,7 +203,7 @@ mod tests {
     #[test]
     fn a_transferred_coil_keeps_a_construction_axis_in_the_profile_component_frame() {
         use crate::{BodyName, FeatureKind, Model, PlaneRef, rigid, world_state};
-        use solidcore_record::{Vec2, Vec3};
+        use orbecore_record::{Vec2, Vec3};
 
         for independent_axis in [false, true] {
             let mut doc = Document::new("transferred coil on a construction axis");

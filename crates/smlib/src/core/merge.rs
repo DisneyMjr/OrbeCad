@@ -1,14 +1,14 @@
-//! Sewing and merging on solidcore: the C API's `smlib_stitch` (the fork's
+//! Sewing and merging on orbecore: the C API's `smlib_stitch` (the fork's
 //! `capi/src/smlib_sheets.cpp`) and `smlib_merge_faces` (`capi/src/smlib_ops.cpp`, with
 //! `capi/src/smlib_pick.h`'s `pick_edges`).
 //!
-//! As there, each works on a copy of its body (`SmApiBrepCopy`). A stitch is solidcore-ops'
-//! ([`solidcore_ops::stitch::stitch`]): `SmBrep::StitchFaces` at the caller's tolerance, once,
+//! As there, each works on a copy of its body (`SmApiBrepCopy`). A stitch is orbecore-ops'
+//! ([`orbecore_ops::stitch::stitch`]): `SmBrep::StitchFaces` at the caller's tolerance, once,
 //! edges still lamina glued onto the edges they lie on as the fork's e5d9bba, then
 //! `SmBrep::OrientTrimmedSurfaces`.
 
-use solidcore::topology::brep::p2::is_manifold_solid;
-use solidcore::topology::brep::p5::remove_topological_edges_and_vertices;
+use orbecore::topology::brep::p2::is_manifold_solid;
+use orbecore::topology::brep::p5::remove_topological_edges_and_vertices;
 
 use super::Body;
 use super::blend::{edge_miss, finish, on_copy, pick_edges, points_ok, status, tolerance_ok};
@@ -25,7 +25,7 @@ pub(crate) fn stitch(body: &Body, tolerance: f64) -> Result<(Body, bool)> {
     if body.kernel_left_unfinished() {
         return Err(Error::Internal("SmBrep::StitchFaces: the body was left unfinished by an earlier panic".into()));
     }
-    ops_as("SmBrep::StitchFaces", &[("brep", body)], super::blend::refused, || solidcore_ops::stitch::stitch(body.copy()?, tolerance))
+    ops_as("SmBrep::StitchFaces", &[("brep", body)], super::blend::refused, || orbecore_ops::stitch::stitch(body.copy()?, tolerance))
 }
 
 enum Keep<'a> {

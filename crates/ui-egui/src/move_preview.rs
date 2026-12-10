@@ -9,13 +9,13 @@
 //! ([`Layer`]), so a step of the triad's drag builds and uploads nothing. Building every moved
 //! triangle again at each step, with the ghost of where the bodies were, took a large assembly
 //! to ten frames a second.
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_engine::doc::{Document, IDENTITY, Mat, apply_point, apply_vector, expr::Kind, mat_inverse, mat_mul, rigid};
-use solidcraft_engine::geom::{Aabb3, Mesh};
+use orbecore_record::Vec3;
+use orbe_engine::doc::{Document, IDENTITY, Mat, apply_point, apply_vector, expr::Kind, mat_inverse, mat_mul, rigid};
+use orbe_engine::geom::{Aabb3, Mesh};
 
 use crate::{
     SolveApp,
@@ -215,7 +215,7 @@ impl MovePreview {
                 let key = params.get("feature").and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_u64().map(|id| id.to_string())))?;
                 // Copies can use a captured placement or legacy local geometry, neither
                 // necessarily where today's source mesh is shown. Evaluate the saved move.
-                if app.session.doc.find_feature(&key).is_some_and(|f| matches!(&f.kind, solidcraft_engine::doc::FeatureKind::Move { copy: true, .. }))
+                if app.session.doc.find_feature(&key).is_some_and(|f| matches!(&f.kind, orbe_engine::doc::FeatureKind::Move { copy: true, .. }))
                 {
                     return None;
                 }
@@ -286,7 +286,7 @@ impl MovePreview {
             c.revision != app.session.revision || !Arc::ptr_eq(&c.document, &app.session.doc) || c.names != names || c.hidden_edges != hidden_edges
         }) {
             let state = crate::open_meshing::session_world(&app.session);
-            let drawn: Vec<&solidcraft_engine::doc::ModelBody> = names.iter().map(|n| state.body(n)).collect::<Option<_>>()?;
+            let drawn: Vec<&orbe_engine::doc::ModelBody> = names.iter().map(|n| state.body(n)).collect::<Option<_>>()?;
             let meshes: Vec<Arc<Mesh>> = drawn.iter().map(|b| b.mesh()).collect();
             let looks: Vec<Look> = drawn.iter().map(|b| crate::viewport::body_face_rgba(app, b)).collect();
             let triangles = meshes.iter().map(|m| m.triangles.len()).sum();
@@ -424,7 +424,7 @@ mod tests {
     use super::*;
     use crate::{Services, SolveApp};
     use serde_json::json;
-    use solidcraft_engine::Session;
+    use orbe_engine::Session;
 
     fn app() -> SolveApp {
         let mut s = Session::default();
@@ -434,7 +434,7 @@ mod tests {
 
     fn colors(app: &SolveApp) -> Colors {
         let _ = app;
-        Colors::from_tokens(&solidcraft_theme::Tokens::get())
+        Colors::from_tokens(&orbe_theme::Tokens::get())
     }
 
     fn near(a: Vec3, b: Vec3) -> bool {
@@ -612,7 +612,7 @@ mod tests {
         assert!(built(&plate_and_pin(), &cmds).layer.is_none(), "no GPU");
         let mut curves = on_gpu(plate_and_pin());
         assert!(layered(&curves) && built(&curves, &cmds).layer.is_some());
-        curves.session.isocurves.push(solidcraft_engine::IsoPick { body: "Plate".into(), at: Vec3::new(15.0, 10.0, 10.0), count: 3 });
+        curves.session.isocurves.push(orbe_engine::IsoPick { body: "Plate".into(), at: Vec3::new(15.0, 10.0, 10.0), count: 3 });
         assert!(!layered(&curves));
         let whole = built(&curves, &cmds);
         assert!(whole.layer.is_none() && !whole.scene.tris.is_empty() && !whole.scene.ghost.is_empty(), "isocurves shown");
@@ -774,7 +774,7 @@ mod tests {
         let mut app = plate_and_pin();
         app.run("appearance.assign", json!({"bodies": ["Plate"], "color": "#3fa66a"})).unwrap();
         app.run("appearance.assign", json!({"faces": [[45.0, 10.0, 25.0]], "body": "Pin", "color": "#d9483b"})).unwrap();
-        let t = solidcraft_theme::Tokens::get();
+        let t = orbe_theme::Tokens::get();
         let cmds = [("solid.move".to_string(), json!({"bodies": ["Plate", "Pin"], "translate": ["30 mm", "0 mm", "0 mm"]}))];
         let check = |palette: &[[u8; 4]], how: &str| {
             for (rgba, what) in [

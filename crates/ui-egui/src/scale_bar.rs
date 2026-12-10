@@ -7,8 +7,8 @@
 //! of the view. An orthographic view has that scale everywhere; in a perspective view nearer
 //! things look larger, so the label says where the scale holds.
 use egui::{Rect, Stroke, pos2, vec2};
-use solidcraft_theme::Tokens;
-use solidcraft_viewport::Camera;
+use orbe_theme::Tokens;
+use orbe_viewport::Camera;
 
 use crate::SolveApp;
 use crate::prefs::unit_scale;
@@ -60,7 +60,7 @@ pub(crate) fn bar(mm_per_point: f64, units: &str, longest: f32) -> Option<Bar> {
 /// The bar's label: the length, and in a perspective view where that length holds.
 pub(crate) fn label(bar: &Bar, perspective: bool) -> String {
     let length = format!("{} {}", bar.value, bar.unit);
-    if perspective { solidcraft_ui_text::format("view.scale_bar_at_centre", &[("length", &length)]) } else { length }
+    if perspective { orbe_ui_text::format("view.scale_bar_at_centre", &[("length", &length)]) } else { length }
 }
 
 /// Draw the scale bar in the bottom left corner of `view`, moved clear of `taken` (panels, the

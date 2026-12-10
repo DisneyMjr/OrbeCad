@@ -1,16 +1,16 @@
 # Browser command API
 
-After the browser app starts, `window.solidcraft` controls the design open in that tab.
+After the browser app starts, `window.orbe` controls the design open in that tab.
 Calls use the same command ids, parameters, control handlers and undo history as the desktop
 control channel. No separate engine or server is started.
 
 | Call | Result |
 |---|---|
-| `solidcraft.request(method, params?)` | Any [control method](control-protocol.md), such as `ui.inspect`, `document.inspect` or `engine.batch` |
-| `solidcraft.execute(command, params?)` | Run an engine command without opening its interactive dialog |
-| `solidcraft.commands()` | Discover commands, their parameters and current enablement |
-| `solidcraft.inspect(params?)` | Inspect the active document, optionally with `{measure: true}` |
-| `solidcraft.buttons()` | The mouse buttons the app holds now, as a pointer event's `buttons` bitmask (1 primary, 2 secondary, 4 middle); returns at once, not a promise |
+| `orbe.request(method, params?)` | Any [control method](control-protocol.md), such as `ui.inspect`, `document.inspect` or `engine.batch` |
+| `orbe.execute(command, params?)` | Run an engine command without opening its interactive dialog |
+| `orbe.commands()` | Discover commands, their parameters and current enablement |
+| `orbe.inspect(params?)` | Inspect the active document, optionally with `{measure: true}` |
+| `orbe.buttons()` | The mouse buttons the app holds now, as a pointer event's `buttons` bitmask (1 primary, 2 secondary, 4 middle); returns at once, not a promise |
 
 Every call but `buttons()` returns a promise. It resolves to the control reply's `result`, or rejects with an
 `Error`. Omitted or `null` parameters become `{}`. Parameters must be JSON serializable and
@@ -21,15 +21,15 @@ completion; keep it active while driving the app. A reload ends the session and 
 In the browser's developer console, on an empty design:
 
 ```js
-await solidcraft.commands();
-await solidcraft.request("ui.home", {open: false});
-await solidcraft.execute("solid.box", {
+await orbe.commands();
+await orbe.request("ui.home", {open: false});
+await orbe.execute("solid.box", {
   length: 30, width: 20, height: 10, body_name: "Browser API box"
 });
-await solidcraft.inspect({measure: true});
-await solidcraft.execute("edit.undo");
-await solidcraft.execute("edit.redo");
-await solidcraft.request("ui.inspect");
+await orbe.inspect({measure: true});
+await orbe.execute("edit.undo");
+await orbe.execute("edit.redo");
+await orbe.request("ui.inspect");
 ```
 
 An agent with JavaScript evaluation access to this tab can make the same calls. The API does
@@ -38,7 +38,7 @@ the API with the page's browser permissions. File paths refer to the browser's v
 system, not arbitrary files on the user's computer. Native-only operations remain subject to
 the browser host's limitations; this API does not grant desktop filesystem or window access.
 
-Call `file.save` and `file.save_as` with standalone `solidcraft.execute` requests. For a file in
+Call `file.save` and `file.save_as` with standalone `orbe.execute` requests. For a file in
 browser storage or on the computer, the promise settles after the host finishes writing.
 Explicit virtual paths such as `/upload/` stay in memory for the current page.
 
@@ -46,11 +46,11 @@ Explicit virtual paths such as `/upload/` stay in memory for the current page.
 
 `?embed=editor` runs the app as an editing embed: the ribbon, browser, timeline and properties,
 without the application bar or start page, and with nothing kept in the browser. A page that
-frames it from the same origin reaches this API as `frame.contentWindow.solidcraft`, keeps the
+frames it from the same origin reaches this API as `frame.contentWindow.orbe`, keeps the
 designs itself and moves them with three [control methods](control-protocol.md):
 
 ```js
-const app = frame.contentWindow.solidcraft;
+const app = frame.contentWindow.orbe;
 const kept = await app.request("document.export"); // {name, revision, dirty, format: "json", text}
 // ...the page stores kept.text, and says so:
 await app.request("document.saved", {revision: kept.revision});
@@ -63,7 +63,7 @@ design files keeps those links as paths; the files themselves are not in `text`.
 
 ## Verify a browser build
 
-Build the app with `trunk build` in `apps/solidcraft-web`, then run from the repository root:
+Build the app with `trunk build` in `apps/orbe-web`, then run from the repository root:
 
 ```sh
 cargo xtask web-api-test --site dist/web

@@ -7,20 +7,20 @@
 //! one of its corner overrides (#17854).
 //! `frame.trim` trims or extends members to other members, planes and planar faces.
 
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
-use solidcore_record::{Loop2, Seg2, Vec2};
-use solidcraft_doc::construct::{DatumItem, GeoRef};
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::frame::sizes::{self, Family};
-use solidcraft_doc::frame::{
+use orbecore_record::{Loop2, Seg2, Vec2};
+use orbe_doc::construct::{DatumItem, GeoRef};
+use orbe_doc::expr::Kind;
+use orbe_doc::frame::sizes::{self, Family};
+use orbe_doc::frame::{
     self, Anchor, CornerOverride, CornerType, MemberGroup, MemberPair, MemberProfile, MemberRef, Profile, ProfileSpec, Side, TrimEnd, TrimMemberRef,
     TrimTarget, UpAxis,
 };
-use solidcraft_doc::{Feature, FeatureKind, ModelState, SketchId};
-use solidcraft_sketch::Sketch;
+use orbe_doc::{Feature, FeatureKind, ModelState, SketchId};
+use orbe_sketch::Sketch;
 
 use super::features::{add_feature, check_expr, sketch_id};
 use super::sketch::edit;
@@ -108,7 +108,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         .doc_only()
         .contract(&LIST_CONTRACT)
         .output(output_schema_for::<ProfileListResult>)
-        .params("family?: RSC|PFC|RSA|SHS|RHS|CHS (list only that family's sizes). Returns kinds: [{kind, label, required, optional, example}]: the built-in profiles, each SolidCraft's own parametric definition; and sizes: [{family, kind, standard, source, names, additional?}]: the standard steel sizes by name, each family with the published table its dimensions come from (frame.profile.properties with {profile: {size}} gives a size's dimensions and section)"),
+        .params("family?: RSC|PFC|RSA|SHS|RHS|CHS (list only that family's sizes). Returns kinds: [{kind, label, required, optional, example}]: the built-in profiles, each OrbeCad's own parametric definition; and sizes: [{family, kind, standard, source, names, additional?}]: the standard steel sizes by name, each family with the published table its dimensions come from (frame.profile.properties with {profile: {size}} gives a size's dimensions and section)"),
     CommandSpec::new("frame.profile.properties", "Profile Properties", crate::checked!("frame.profile.properties", properties))
         .icon("measure")
         .noundo()
@@ -147,7 +147,7 @@ pub static COMMANDS: &[CommandSpec] = &[
 
 /// `frame.plate`: a separate plate body on a planar face, attached to the member that made the face.
 fn plate(s: &mut Session, p: &Value) -> Result<Value> {
-    use solidcraft_doc::frame::{PlateHoles, PlateShape};
+    use orbe_doc::frame::{PlateHoles, PlateShape};
     let cmd = "frame.plate";
     let args: PlateParams = serde_json::from_value(p.clone()).map_err(|e| bad(cmd, e.to_string()))?;
     let required = |value: Option<crate::schema::LengthExpr>, name: &str| {
@@ -239,7 +239,7 @@ fn profile_spec(cmd: &str, p: &Value) -> Result<ProfileSpec> {
 fn resolve(s: &Session, cmd: &str, spec: &ProfileSpec) -> Result<Profile> {
     let doc = &s.doc;
     spec.resolve(|name, e, kind| {
-        doc.eval(&doc.with_design_unit(e, kind), kind).map_err(|err| solidcraft_doc::DocError::Invalid(format!("profile `{name}`: {err}")))
+        doc.eval(&doc.with_design_unit(e, kind), kind).map_err(|err| orbe_doc::DocError::Invalid(format!("profile `{name}`: {err}")))
     })
     .map_err(|e| bad(cmd, e.to_string()))
 }
@@ -532,7 +532,7 @@ fn member_group(s: &Session, cmd: &str, p: &Value, at: &str, several: bool) -> R
         None | Some(Value::Null) => None,
         Some(_) => {
             let e = expr(p, "angle").ok_or_else(|| bad(cmd, format!("{at}`angle` must be an angle expression")))?;
-            check_expr(s, &e, solidcraft_doc::expr::Kind::Angle, cmd, "angle")?;
+            check_expr(s, &e, orbe_doc::expr::Kind::Angle, cmd, "angle")?;
             Some(e)
         }
     };
@@ -722,7 +722,7 @@ fn parse_member(s: &Session, p: &Value) -> Result<Parsed> {
         None | Some(Value::Null) => None,
         Some(_) => {
             let e = expr(p, "angle").ok_or_else(|| bad(cmd, "`angle` must be an angle expression"))?;
-            check_expr(s, &e, solidcraft_doc::expr::Kind::Angle, cmd, "angle")?;
+            check_expr(s, &e, orbe_doc::expr::Kind::Angle, cmd, "angle")?;
             Some(e)
         }
     };
@@ -880,8 +880,8 @@ fn no_piece(lines: &[String], ids: &[String], later: &frame::LaterPieces) -> std
 /// A weld gap typed as `e`, as it is saved: a bare length means the design's unit (`0.1` is `0.1 in` in an inch
 /// design, as a new feature's input is), then checked within 0…[`frame::MAX_GAP`] mm, `what` naming it.
 fn design_gap(s: &Session, e: &str, cmd: &str, what: &str) -> Result<String> {
-    let e = s.doc.with_design_unit(e, solidcraft_doc::expr::Kind::Length);
-    let g = s.doc.eval(&e, solidcraft_doc::expr::Kind::Length).map_err(|err| bad(cmd, format!("{what}: {err}")))?;
+    let e = s.doc.with_design_unit(e, orbe_doc::expr::Kind::Length);
+    let g = s.doc.eval(&e, orbe_doc::expr::Kind::Length).map_err(|err| bad(cmd, format!("{what}: {err}")))?;
     frame::checked_gap(g, what).map_err(|e| bad(cmd, e.to_string()))?;
     Ok(e)
 }
@@ -889,7 +889,7 @@ fn design_gap(s: &Session, e: &str, cmd: &str, what: &str) -> Result<String> {
 /// Each corner of the Frame Member `f` whose entry gives a Flip (`flips`, by entry) saved as an order: the order
 /// today's rules give its members ([`frame::default_orders`], the frame laid out once in `st`, the model before it),
 /// the first two swapped when set. One that names no corner keeps its order: the checks after, or the build, say so.
-pub(super) fn flips_as_order(doc: &solidcraft_doc::Document, st: &ModelState, f: &mut Feature, flips: &[Option<bool>]) {
+pub(super) fn flips_as_order(doc: &orbe_doc::Document, st: &ModelState, f: &mut Feature, flips: &[Option<bool>]) {
     let FeatureKind::FrameMember { corners, .. } = &f.kind else { return };
     let flipped: Vec<(usize, bool)> = flips.iter().enumerate().filter_map(|(k, flip)| Some((k, (*flip)?))).collect();
     let sets: Vec<Vec<String>> =
@@ -1139,7 +1139,7 @@ fn member_ref(s: &Session, v: &Value, cmd: &str) -> Result<TrimMemberRef> {
 /// A trim target from a parameter: a member (body name, `{member, side?}` or `{feature, line}`)
 /// or `{plane}`, in the active component's frame. A body face is attached, as a sketch on it is,
 /// and kept in `faces` too.
-fn trim_target(s: &Session, v: &Value, cmd: &str, faces: &mut Vec<solidcraft_doc::PlaneRef>) -> Result<TrimTarget> {
+fn trim_target(s: &Session, v: &Value, cmd: &str, faces: &mut Vec<orbe_doc::PlaneRef>) -> Result<TrimTarget> {
     match v {
         // A plane as the design saves it, as Edit Feature passes a trim's planes back.
         Value::Object(o) if o.contains_key("plane_ref") => {

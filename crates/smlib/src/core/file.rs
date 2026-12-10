@@ -1,5 +1,5 @@
-//! `.smb` files (`smlib_brep_read`, `smlib_brep_write`): the B-rep's contents are solidcore-ops'
-//! ([`solidcore_ops::Body::from_smb`], [`solidcore_ops::Body::to_smb`]), the file itself read and
+//! `.smb` files (`smlib_brep_read`, `smlib_brep_write`): the B-rep's contents are orbecore-ops'
+//! ([`orbecore_ops::Body::from_smb`], [`orbecore_ops::Body::to_smb`]), the file itself read and
 //! written here (the library touches no files, so that it builds for the browser).
 
 use std::path::Path;
@@ -9,7 +9,7 @@ use super::call::{ops, ops_on};
 use crate::{Error, Result};
 
 fn io(what: &str, path: &Path, e: &std::io::Error) -> Error {
-    Error::Solidcore(format!("{what} {}: {e}", path.display()))
+    Error::Orbecore(format!("{what} {}: {e}", path.display()))
 }
 
 /// The body in the file at `path`, ASCII or binary. Its UV trims are checked, not rebuilt, as the

@@ -1,9 +1,9 @@
 {
  "sources": [
-  "tangency-labs/solidcraft#1184",
-  "tangency-labs/solidcraft#1254",
-  "tangency-labs/solidcraft#2435",
-  "tangency-labs/solidcraft#2447"
+  "tangency-labs/orbe#1184",
+  "tangency-labs/orbe#1254",
+  "tangency-labs/orbe#2435",
+  "tangency-labs/orbe#2447"
  ],
  "what": "a loft between two ring sections (outer r 20, inner r 12) 20 mm apart (the hole was dropped and a solid disc built)",
  "source": "analytic",

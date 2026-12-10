@@ -1,4 +1,4 @@
-# solidcraft-format
+# orbe-format
 
 Versioned file formats: what an app needs to read every file it ever wrote, to open a file a
 newer build of it wrote without losing what it can't read, and to package a file with its binary
@@ -42,21 +42,21 @@ knows the current format: all translation lives in the steps.
 The app's build script lists the folders:
 
 ```rust
-use solidcraft_format::build::Family;
+use orbe_format::build::Family;
 // format 1 is the first record, so its folded formats start at 2 (`base` is the last format before them)
 const FAMILIES: [Family; 1] = [Family { folder: "src/format", base: 1, list_prefix: "" }];
-let lists = solidcraft_format::build::lists(&manifest, &FAMILIES)?;
+let lists = orbe_format::build::lists(&manifest, &FAMILIES)?;
 // write lists.code to OUT_DIR, rerun on each of lists.watch
 ```
 
 and its format module includes them, with its error type:
 
 ```rust
-type Part = solidcraft_format::Part<AppError>;
+type Part = orbe_format::Part<AppError>;
 include!(concat!(env!("OUT_DIR"), "/format_parts.rs"));
-pub const DESIGN: solidcraft_format::Family<'static, AppError> = solidcraft_format::Family {
+pub const DESIGN: orbe_format::Family<'static, AppError> = orbe_format::Family {
     app: "App", noun: "design", prefix: "app/", legacy_prefix: None, untagged: None, aliases: &[],
-    formats: solidcraft_format::Formats { hand: &[], folded: FOLDED, pending: PENDING },
+    formats: orbe_format::Formats { hand: &[], folded: FOLDED, pending: PENDING },
 };
 ```
 

@@ -1,6 +1,6 @@
 use super::*;
 use crate::lighting::{HdrSource, environment_input::EnvironmentInput};
-use solidcraft_geom::{Aabb3, Mesh};
+use orbe_geom::{Aabb3, Mesh};
 use std::sync::Arc;
 
 fn input() -> EnvironmentInput {
@@ -32,8 +32,8 @@ fn scene() -> ProductScene {
     }
 }
 fn request() -> ImageRequest {
-    let mut camera = solidcraft_viewport::Camera { distance: 50.0, ..Default::default() };
-    camera.set_view(solidcraft_viewport::StandardView::Top);
+    let mut camera = orbe_viewport::Camera { distance: 50.0, ..Default::default() };
+    camera.set_view(orbe_viewport::StandardView::Top);
     ImageRequest {
         studio_weights: None,
         environment: None,

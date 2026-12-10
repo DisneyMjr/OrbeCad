@@ -8,7 +8,7 @@ use crate::{HostError, Result};
 use serde_json::{Map, Value};
 
 /// Dialog hint for choosing an installed font family; programmatic values remain strings.
-pub const FONT_KEY: &str = "x-solidcraft-font";
+pub const FONT_KEY: &str = "x-orbe-font";
 
 /// Validate the optional font hint without looking at installed fonts or limiting values.
 pub fn font_field(schema: &Value) -> Result<bool> {
@@ -105,7 +105,7 @@ fn scopes<'a>(schema: &'a Value, value: &Value, selection: bool, depth: usize, s
         return Err(bad("params", "is nested too deeply to check"));
     }
     out.push(schema);
-    let selection = selection || schema.get("x-solidcraft-selection").is_some();
+    let selection = selection || schema.get("x-orbe-selection").is_some();
     for key in ["oneOf", "anyOf"] {
         if let Some(options) = schema.get(key).and_then(Value::as_array) {
             let selected = if conditional_branches(options, value) {
@@ -165,7 +165,7 @@ pub fn strict_input_schema(schema: &Value) -> Value {
         if object && defaults_closed(o, closed) && !o.contains_key("additionalProperties") {
             o.insert("additionalProperties".into(), Value::Bool(false));
         }
-        let selection = selection || o.contains_key("x-solidcraft-selection");
+        let selection = selection || o.contains_key("x-orbe-selection");
         if let Some(Value::Object(properties)) = o.get_mut("properties") {
             for (key, property) in properties {
                 strict(property, depth + 1, true, matches!(key.as_str(), "selection" | "target" | "targets"));
@@ -249,7 +249,7 @@ fn check(schema: &Value, value: &Value, field: &str, depth: usize, steps: &mut u
     }
     let conditions = context.conditions;
     let selection = context.selection
-        || schema.get("x-solidcraft-selection").is_some()
+        || schema.get("x-orbe-selection").is_some()
         || matches!(field.rsplit('.').next(), Some("selection" | "target" | "targets"));
     let roots = match conditions {
         Conditions::Shared(shared) => shared.schemas.clone(),
@@ -418,7 +418,7 @@ fn check(schema: &Value, value: &Value, field: &str, depth: usize, steps: &mut u
             let child = CheckContext::new(child_conditions);
             match (properties.and_then(|p| p.get(name)), additional) {
                 (Some(property), _) => {
-                    let child = CheckContext { selection: property.get("x-solidcraft-selection").is_some(), ..child };
+                    let child = CheckContext { selection: property.get("x-orbe-selection").is_some(), ..child };
                     if let (Some(rules), Some(options)) = (rules.fields.get(name), property.get("oneOf").and_then(Value::as_array))
                         && rules.has_choice_filter()
                         && options.iter().take(256).enumerate().all(|(i, option)| {

@@ -1,5 +1,5 @@
 //! `motion.simulate` (RFC #9719): the assembly's moving rigid groups simulated as rigid bodies
-//! under gravity, through its joints and motion links, by `solidcraft_dynamics`.
+//! under gravity, through its joints and motion links, by `orbe_dynamics`.
 //!
 //! Each rigid group `assembly.mass_properties` finds becomes a body (mass, centre of mass and
 //! inertia about it in the group's frame axes); fixed groups are the ground. A joint between two
@@ -14,11 +14,11 @@ use std::collections::BTreeMap;
 use std::f64::consts::TAU;
 
 use serde_json::Value;
-use solidcore_record::Vec3;
-use solidcraft_doc::joints::{self, Coupling, JointKind};
-use solidcraft_doc::{Mat, mat_inverse, mat_mul};
-use solidcraft_dynamics as dyn_;
-use solidcraft_dynamics::{Body, Coord, Link, Marker, Mat3, Model, Quat, STANDARD_GRAVITY, Settings};
+use orbecore_record::Vec3;
+use orbe_doc::joints::{self, Coupling, JointKind};
+use orbe_doc::{Mat, mat_inverse, mat_mul};
+use orbe_dynamics as dyn_;
+use orbe_dynamics::{Body, Coord, Link, Marker, Mat3, Model, Quat, STANDARD_GRAVITY, Settings};
 
 use super::CommandSpec;
 use super::mass_properties::assembly;

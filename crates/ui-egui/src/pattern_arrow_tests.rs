@@ -5,7 +5,7 @@ use crate::dialogs::Kind;
 use crate::scenario::{Harness, handle_at};
 use crate::sketch_modify_ui::Mod;
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 
 fn spacings(h: &Harness) -> (String, String) {
     match h.app.dialog.as_ref().map(|d| &d.kind) {
@@ -48,8 +48,8 @@ fn a_sketch_pattern_drags_its_second_spacing_square_to_the_first() {
     let (after, after2) = spacings(&h);
     assert_eq!(after, spacing);
     assert_ne!(after2, spacing2);
-    let grown = h.app.session.doc.eval(&after2, solidcraft_engine::doc::expr::Kind::Length).unwrap();
-    let was = h.app.session.doc.eval(&spacing2, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+    let grown = h.app.session.doc.eval(&after2, orbe_engine::doc::expr::Kind::Length).unwrap();
+    let was = h.app.session.doc.eval(&spacing2, orbe_engine::doc::expr::Kind::Length).unwrap();
     assert!(grown > was, "Spacing 2 {spacing2} -> {after2}");
 }
 
@@ -101,11 +101,11 @@ fn a_pattern_of_features_puts_its_arrow_on_the_patterned_feature() {
     .unwrap();
     h.settle();
     let d = h.app.dialog.as_ref().expect("the pattern dialog");
-    assert!(matches!(d.inputs.first().and_then(|i| i.items.first()), Some(solidcraft_engine::Sel::Feature { .. })), "{:?}", d.inputs);
+    assert!(matches!(d.inputs.first().and_then(|i| i.items.first()), Some(orbe_engine::Sel::Feature { .. })), "{:?}", d.inputs);
     // The arrow starts at the middle of the boss and points along X, the pattern's direction.
     let (base, dir) = crate::canvas::anchor(&h.app, d).expect("the pattern has an anchor");
-    assert!(base.dist(solidcore_record::Vec3::new(12.0, 10.0, 8.0)) < 1e-6, "{base:?}");
-    assert!(dir.is_some_and(|v| v.dist(solidcore_record::Vec3::new(1.0, 0.0, 0.0)) < 1e-9), "{dir:?}");
+    assert!(base.dist(orbecore_record::Vec3::new(12.0, 10.0, 8.0)) < 1e-6, "{base:?}");
+    assert!(dir.is_some_and(|v| v.dist(orbecore_record::Vec3::new(1.0, 0.0, 0.0)) < 1e-9), "{dir:?}");
     let Some(tip) = handle_at("arrow") else { panic!("no arrow on a pattern of features") };
     let from = h.call("ui.worldToScreen", json!({"points": [[12, 10, 8], [32, 10, 8]]}))["result"].clone();
     let at = |i: usize| egui::pos2(from[i][0].as_f64().unwrap() as f32, from[i][1].as_f64().unwrap() as f32);
@@ -168,7 +168,7 @@ fn a_solid_pattern_spacing_arrow_dragged_past_zero_goes_negative() {
     let to = at - dir.expect("a direction") * 10.0;
     h.step(&json!({"drag": [{"handle": "arrow"}, {"world": [to.x, to.y, to.z]}], "ctrl": true})).unwrap();
     let (spacing, _) = spacings(&h);
-    let v = h.app.session.doc.eval(&spacing, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+    let v = h.app.session.doc.eval(&spacing, orbe_engine::doc::expr::Kind::Length).unwrap();
     assert!((v + 10.0).abs() < 0.5, "dragging 10 mm back from the start gave Spacing {spacing}");
     // Applied, the copies sit on the negative side, as a typed negative spacing puts them.
     h.step(&json!({"widget": "OK"})).unwrap();
@@ -208,7 +208,7 @@ fn a_centred_extent_arrow_shows_its_own_side_and_turns_with_flip() {
     }
     h.settle();
     let (base, dir) = crate::canvas::anchor(&h.app, h.app.dialog.as_ref().unwrap()).expect("an anchor");
-    assert!(dir.is_some_and(|v| v.dist(solidcore_record::Vec3::new(-1.0, 0.0, 0.0)) < 1e-9), "Flip turns the arrow round: {dir:?}");
+    assert!(dir.is_some_and(|v| v.dist(orbecore_record::Vec3::new(-1.0, 0.0, 0.0)) < 1e-9), "Flip turns the arrow round: {dir:?}");
     let Some(tip) = handle_at("arrow") else { panic!("no extent arrow") };
     let end = h.call("ui.worldToScreen", json!({"points": [[base.x - 20.0, base.y, base.z]]}))["result"][0].clone();
     let end = egui::pos2(end[0].as_f64().unwrap() as f32, end[1].as_f64().unwrap() as f32);

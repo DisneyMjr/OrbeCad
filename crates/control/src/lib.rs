@@ -4,7 +4,7 @@
 //! window answers ([`ControlRequest`]), the document watch subscribed connections wait on
 //! ([`DocumentWatch`]), and what a request still running does when it finishes ([`Effect`]). It
 //! needs no UI toolkit; the window's own requests over egui (`ui.screenshot`, `ui.resize`) are
-//! `solidcraft-control-egui`.
+//! `orbe-control-egui`.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 

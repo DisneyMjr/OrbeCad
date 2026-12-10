@@ -1,14 +1,14 @@
-//! solidcore's adapter to SolidCraft's kernel interface ([`solidcraft_kernel_api::Backend`]).
+//! orbecore's adapter to OrbeCad's kernel interface ([`orbe_kernel_api::Backend`]).
 //!
-//! The one adapter SolidCraft maintains, and the default. Each operation is the call this crate
+//! The one adapter OrbeCad maintains, and the default. Each operation is the call this crate
 //! made before the interface existed, unchanged: the router ([`crate::route`]) sends every
 //! operation here, so results are the same bytes as calling those functions directly.
 //!
-//! solidcore's error is [`KernelError`] itself, so the words a user reads can't change; it sorts
+//! orbecore's error is [`KernelError`] itself, so the words a user reads can't change; it sorts
 //! into [`BackendError`] for anything that compares kernels.
 
-use solidcore_record::brep::Brep;
-use solidcraft_kernel_api::{Backend, BackendError, BackendId, Exported, OpKind, Support};
+use orbecore_record::brep::Brep;
+use orbe_kernel_api::{Backend, BackendError, BackendId, Exported, OpKind, Support};
 
 mod affine;
 mod cell_grid;
@@ -25,18 +25,18 @@ mod query;
 use crate::body::Body;
 use crate::{KernelError, Result};
 
-/// solidcore, through `solidcore-ops`.
+/// orbecore, through `orbecore-ops`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Solidcore;
+pub struct Orbecore;
 
-impl Backend for Solidcore {
+impl Backend for Orbecore {
     type Form = Body;
     type Error = KernelError;
 
-    const ID: BackendId = BackendId("solidcore");
+    const ID: BackendId = BackendId("orbecore");
 
     fn version(&self) -> &'static str {
-        concat!("solidcore (solidcraft-kernel ", env!("CARGO_PKG_VERSION"), ")")
+        concat!("orbecore (orbe-kernel ", env!("CARGO_PKG_VERSION"), ")")
     }
 
     fn supports(&self, _op: OpKind) -> Support {
@@ -94,7 +94,7 @@ impl From<BackendError> for KernelError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
 
     #[test]
     fn errors_keep_their_words_both_ways() {
@@ -124,7 +124,7 @@ mod tests {
         let points = [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 0.0, 1.0)];
         let mesh = crate::mesh_body(&points, &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]).unwrap();
         assert!(mesh.is_mesh());
-        assert!(Solidcore.export(&mesh).is_err());
+        assert!(Orbecore.export(&mesh).is_err());
     }
 
     #[test]
@@ -143,16 +143,16 @@ mod tests {
     #[test]
     fn the_adapter_takes_every_operation() {
         for &op in OpKind::ALL {
-            assert_eq!(Solidcore.supports(op), Support::Yes, "{}", op.name());
+            assert_eq!(Orbecore.supports(op), Support::Yes, "{}", op.name());
         }
     }
 
     #[test]
     fn a_body_exports_as_its_record_and_imports_back() {
         let b = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 2.0, 3.0)).unwrap();
-        let out = Solidcore.export(&b).unwrap();
+        let out = Orbecore.export(&b).unwrap();
         assert_eq!(&out.record, b.record());
-        let back = Solidcore.import(&out.record).unwrap();
+        let back = Orbecore.import(&out.record).unwrap();
         assert_eq!(back.record(), b.record());
     }
 }

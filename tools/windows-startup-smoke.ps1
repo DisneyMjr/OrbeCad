@@ -2,15 +2,15 @@
 # draws a frame and quits cleanly, with no crash report. The CI runner has no GPU: its D3D12 adapter
 # is WARP, so this exercises the backend order's fallback and the D3D12 path end to end.
 #
-# Usage: tools/windows-startup-smoke.ps1 -Exe target\ci\solidcraft.exe
+# Usage: tools/windows-startup-smoke.ps1 -Exe target\ci\orbe.exe
 param([Parameter(Mandatory = $true)][string]$Exe)
 $ErrorActionPreference = 'Stop'
 
 $cases = @(
     @{ Name = 'default order'; Graphics = $null; Env = @{}; Args = @(); Expect = 'graphics: Dx12' },
-    @{ Name = 'legacy startup'; Graphics = $null; Env = @{ SOLIDCRAFT_GPU_STARTUP = 'legacy' }; Args = @(); Expect = 'graphics: legacy startup' },
+    @{ Name = 'legacy startup'; Graphics = $null; Env = @{ ORBE_GPU_STARTUP = 'legacy' }; Args = @(); Expect = 'graphics: legacy startup' },
     # The default again, after a warm start, to compare with the legacy one's time.
-    @{ Name = 'standard startup'; Graphics = $null; Env = @{ SOLIDCRAFT_GPU_STARTUP = 'standard' }; Args = @(); Expect = 'graphics: standard startup' },
+    @{ Name = 'standard startup'; Graphics = $null; Env = @{ ORBE_GPU_STARTUP = 'standard' }; Args = @(); Expect = 'graphics: standard startup' },
     @{ Name = 'saved 8x anti-aliasing'; Graphics = '{"msaa":8}'; Env = @{}; Args = @(); Expect = '(requested 8x)' },
     @{ Name = 'saved 2x, backend preference dx12'; Graphics = '{"msaa":2,"backend":"dx12"}'; Env = @{}; Args = @(); Expect = '(requested 2x)' },
     @{ Name = 'damaged graphics.json'; Graphics = '{"msaa":'; Env = @{}; Args = @(); Expect = 'graphics: Dx12' },
@@ -26,7 +26,7 @@ foreach ($case in $cases) {
     Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
     # eframe asks Windows for the roaming folder (not %APPDATA%), so the settings go in the
     # runner's real one, emptied for each case.
-    $settings = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'SolidCraft\data'
+    $settings = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'OrbeCad\data'
     Remove-Item -Recurse -Force $settings -ErrorAction SilentlyContinue
     $local = Join-Path $root 'local'
     $crashes = Join-Path $root 'crashes'
@@ -41,11 +41,11 @@ foreach ($case in $cases) {
     $psi.RedirectStandardError = $true
     $psi.RedirectStandardOutput = $true
     $psi.Environment['LOCALAPPDATA'] = $local
-    $psi.Environment['SOLIDCRAFT_CRASH_DIR'] = $crashes
-    $psi.Environment['SOLIDCRAFT_CONTROL_TOKEN'] = $token
+    $psi.Environment['ORBE_CRASH_DIR'] = $crashes
+    $psi.Environment['ORBE_CONTROL_TOKEN'] = $token
     $psi.Environment.Remove('WGPU_BACKEND') | Out-Null
     $psi.Environment.Remove('WGPU_DX12_COMPILER') | Out-Null
-    $psi.Environment.Remove('SOLIDCRAFT_GPU_STARTUP') | Out-Null
+    $psi.Environment.Remove('ORBE_GPU_STARTUP') | Out-Null
     foreach ($k in $case.Env.Keys) { $psi.Environment[$k] = $case.Env[$k] }
     Write-Host "=== $($case.Name)"
     $clock = [System.Diagnostics.Stopwatch]::StartNew()

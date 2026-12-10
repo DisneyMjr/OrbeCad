@@ -4,13 +4,13 @@ use crate::schema::TypedContract;
 use crate::schema::render_bindings::{SurfaceBindParams, SurfaceBindingSaved, SurfaceUnbindParams};
 use crate::{Result, Session, params::bad};
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_doc::{
+use orbecore_record::Vec3;
+use orbe_doc::{
     render_resources::HdrId,
     render_settings::{RenderJob, RenderSetup},
     render_surface::{BuiltinSurfaceSource, RenderBodyTarget, SavedSurface, SurfaceBindings, SurfaceSource},
 };
-use solidcraft_render::{ProductScene, job::textures::PlanarFrame};
+use orbe_render::{ProductScene, job::textures::PlanarFrame};
 use std::{collections::BTreeMap, sync::Arc};
 
 fn vec(a: [f64; 3]) -> Vec3 {
@@ -19,11 +19,11 @@ fn vec(a: [f64; 3]) -> Vec3 {
 fn array(v: Vec3) -> [f64; 3] {
     [v.x, v.y, v.z]
 }
-pub(super) fn transform(frame: PlanarFrame, m: &solidcraft_doc::Mat, command: &str) -> Result<PlanarFrame> {
+pub(super) fn transform(frame: PlanarFrame, m: &orbe_doc::Mat, command: &str) -> Result<PlanarFrame> {
     let result = PlanarFrame {
-        origin: array(solidcraft_doc::apply_point(m, vec(frame.origin))),
-        u: array(solidcraft_doc::apply_vector(m, vec(frame.u))),
-        v: array(solidcraft_doc::apply_vector(m, vec(frame.v))),
+        origin: array(orbe_doc::apply_point(m, vec(frame.origin))),
+        u: array(orbe_doc::apply_vector(m, vec(frame.u))),
+        v: array(orbe_doc::apply_vector(m, vec(frame.v))),
     };
     result.validate().map_err(|e| bad(command, e.to_string()))?;
     Ok(result)
@@ -59,7 +59,7 @@ pub(super) fn targets(s: &Session, command: &str) -> Result<BTreeMap<RenderBodyT
         }
     }
     let frames = s.doc.body_frames_with_source(&state);
-    if frames.len() > solidcraft_render::job::MAX_CPU_BODIES {
+    if frames.len() > orbe_render::job::MAX_CPU_BODIES {
         return Err(bad(command, "too many placed surface targets"));
     }
     let mut result = BTreeMap::new();
@@ -186,7 +186,7 @@ pub(super) fn bind(s: &mut Session, params: &Value) -> Result<Value> {
     }
     let world = s.world_state()?;
     let body = world.body(name).ok_or_else(|| bad(command, "surface target disappeared"))?;
-    let inverse = solidcraft_doc::mat_inverse(&body.source_transform).ok_or_else(|| bad(command, "surface mapping transform is singular"))?;
+    let inverse = orbe_doc::mat_inverse(&body.source_transform).ok_or_else(|| bad(command, "surface mapping transform is singular"))?;
     let frame: PlanarFrame = serde_json::from_value(prepared["texture"]["frame"].clone()).map_err(|e| bad(command, e.to_string()))?;
     setup
         .surfaces
@@ -213,8 +213,8 @@ pub(super) fn unbind(s: &mut Session, params: &Value) -> Result<Value> {
 /// The image textures render setup `name` gives the design's bodies, for an export: one plan per
 /// binding, with its maps' bytes. A binding that cannot be read (its target gone, a built-in
 /// surface this build lacks or that changed, an image missing) is left out with a warning.
-pub(in crate::cmd) fn export_plans(s: &Session, name: &str, command: &str, warnings: &mut Vec<String>) -> Result<Vec<solidcraft_io::SurfacePlan>> {
-    use solidcraft_render::texture_input::MapRole;
+pub(in crate::cmd) fn export_plans(s: &Session, name: &str, command: &str, warnings: &mut Vec<String>) -> Result<Vec<orbe_io::SurfacePlan>> {
+    use orbe_render::texture_input::MapRole;
     let setup = s.doc.render.setups.get(name).ok_or_else(|| bad(command, format!("there is no render setup named `{name}`")))?;
     if setup.surfaces.is_empty() {
         return Ok(Vec::new());
@@ -228,10 +228,10 @@ pub(in crate::cmd) fn export_plans(s: &Session, name: &str, command: &str, warni
             return Ok(Vec::new());
         }
     };
-    let maximum = solidcraft_doc::render_texture_resources::MAX_TEXTURE_BYTES as u64;
+    let maximum = orbe_doc::render_texture_resources::MAX_TEXTURE_BYTES as u64;
     // Each image read once and shared by every binding that uses it.
     let mut read: BTreeMap<String, Arc<[u8]>> = BTreeMap::new();
-    let mut map = |sha: String, bytes: &dyn Fn() -> std::result::Result<Vec<u8>, String>| -> std::result::Result<solidcraft_io::SurfaceMap, String> {
+    let mut map = |sha: String, bytes: &dyn Fn() -> std::result::Result<Vec<u8>, String>| -> std::result::Result<orbe_io::SurfaceMap, String> {
         let bytes = match read.get(&sha) {
             Some(b) => b.clone(),
             None => {
@@ -240,7 +240,7 @@ pub(in crate::cmd) fn export_plans(s: &Session, name: &str, command: &str, warni
                 b
             }
         };
-        Ok(solidcraft_io::SurfaceMap { sha256: sha, bytes })
+        Ok(orbe_io::SurfaceMap { sha256: sha, bytes })
     };
     let mut plans = Vec::new();
     for binding in setup.surfaces.iter() {
@@ -248,7 +248,7 @@ pub(in crate::cmd) fn export_plans(s: &Session, name: &str, command: &str, warni
             warnings.push(format!("render setup `{name}`: a surface's body is gone or changed: left out"));
             continue;
         };
-        let mut plan = solidcraft_io::SurfacePlan {
+        let mut plan = orbe_io::SurfacePlan {
             setup: name.to_string(),
             definition: binding.target.definition.clone(),
             component: binding.target.component,
@@ -284,7 +284,7 @@ pub(in crate::cmd) fn export_plans(s: &Session, name: &str, command: &str, warni
             SurfaceSource::Embedded(embedded) => (|| {
                 plan.flip_v = embedded.flip_v;
                 let resources = &s.doc.render.texture_resources;
-                let mut bytes = |id: Option<HdrId>| -> std::result::Result<Option<solidcraft_io::SurfaceMap>, String> {
+                let mut bytes = |id: Option<HdrId>| -> std::result::Result<Option<orbe_io::SurfaceMap>, String> {
                     id.map(|id| map(id.to_string(), &|| resources.required(&id).map(|r| r.bytes().to_vec()).map_err(|e| e.to_string()))).transpose()
                 };
                 plan.base_color = bytes(embedded.base_color)?;
@@ -305,7 +305,7 @@ pub(in crate::cmd) fn export_plans(s: &Session, name: &str, command: &str, warni
 /// The optics render setup `name` gives the design's bodies, for an export: one plan per binding.
 /// What the export cannot write (a glass model, subsurface scattering, transmissive shadows) is a
 /// warning naming the body; a binding whose body is gone is left out with a warning.
-pub(in crate::cmd) fn optics_plans(s: &Session, name: &str, command: &str, warnings: &mut Vec<String>) -> Result<Vec<solidcraft_io::OpticsPlan>> {
+pub(in crate::cmd) fn optics_plans(s: &Session, name: &str, command: &str, warnings: &mut Vec<String>) -> Result<Vec<orbe_io::OpticsPlan>> {
     let Some(setup) = s.doc.render.setups.get(name) else { return Ok(Vec::new()) };
     if setup.optics.is_empty() {
         return Ok(Vec::new());
@@ -333,7 +333,7 @@ pub(in crate::cmd) fn optics_plans(s: &Session, name: &str, command: &str, warni
                 warnings.push(format!("{world}: render setup `{name}`: {what} has no OpenUSD form here: left out"));
             }
         }
-        plans.push(solidcraft_io::OpticsPlan {
+        plans.push(orbe_io::OpticsPlan {
             setup: name.to_string(),
             definition: binding.target.definition.clone(),
             component: binding.target.component,
@@ -341,7 +341,7 @@ pub(in crate::cmd) fn optics_plans(s: &Session, name: &str, command: &str, warni
             world: world.clone(),
             ior: optics.ior,
             absorption_per_mm: optics.absorption_per_mm,
-            thin_sheet: optics.boundary == solidcraft_doc::render_optics::OpticalBoundary::ThinSheet,
+            thin_sheet: optics.boundary == orbe_doc::render_optics::OpticalBoundary::ThinSheet,
         });
     }
     Ok(plans)

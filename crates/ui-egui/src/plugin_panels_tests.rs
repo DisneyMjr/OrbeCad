@@ -1,5 +1,5 @@
 use egui_wgpu::wgpu;
-use solidcraft_engine::plugin::shader::{self, Resource};
+use orbe_engine::plugin::shader::{self, Resource};
 
 /// Every resource the compiled shader binds is in the hook's layout at the same binding, of the
 /// same kind and size, and the layout asks for nothing the shader lacks.

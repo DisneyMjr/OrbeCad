@@ -11,8 +11,8 @@ use crate::test_support::each_shape as each;
 
 /// The sample with Fillet1 failing (the plate made narrower than its fillets).
 fn failing_sample() -> SolveApp {
-    let mut s = solidcraft_engine::Session::default();
-    s.run_script(&solidcraft_engine::sample::script()).unwrap();
+    let mut s = orbe_engine::Session::default();
+    s.run_script(&orbe_engine::sample::script()).unwrap();
     s.execute("parameters.change", &json!({"name": "width", "expression": "5 mm"})).unwrap();
     SolveApp::new(s, crate::Services::default())
 }
@@ -168,7 +168,7 @@ fn a_sketchs_icon_takes_its_states_colour_in_both_histories_and_the_browser() {
     assert!(report("Fixed").ok() && report("Fixed").dof == 0);
     assert!(!report("Reach").ok(), "{:?}", report("Reach"));
     let states = crate::sketch_state::SketchStates::of(&h.app);
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let want = [("Guide", t.sketch), ("Fixed", t.sketch_fixed), ("Reach", t.error)];
     for (name, colour) in want {
         let id = h.app.session.doc.find_feature(name).unwrap().id;
@@ -222,7 +222,7 @@ fn a_sketchs_row_in_the_browsers_history_folder_takes_its_states_colour() {
     h.app.run("view.history_layout", json!({"dock": "browser"})).unwrap();
     assert!(h.app.preferences.history_in_browser);
     h.app.tree.expanded.insert("c0/features".into());
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let want = [("Guide", t.sketch), ("Fixed", t.sketch_fixed), ("Reach", t.error)];
     let row = |h: &crate::scenario::Harness, name: &str| format!("row:browser-feature:c0:{}", h.app.session.doc.find_feature(name).unwrap().id);
     let (shapes, textures) = fresh_frame(&mut h);
@@ -310,7 +310,7 @@ fn painted_as(h: &mut crate::scenario::Harness, text: &str) -> Option<(egui::Col
 fn a_failed_features_tooltip_shows_its_whole_error_in_the_error_colour_wherever_its_mark_shows() {
     let mut h = crate::scenario::Harness::new();
     h.app.home.open = false;
-    h.app.session.run_script(&solidcraft_engine::sample::script()).unwrap();
+    h.app.session.run_script(&orbe_engine::sample::script()).unwrap();
     h.app.run("parameters.change", json!({"name": "width", "expression": "5 mm"})).unwrap();
     h.settle();
     let fillet = h.app.session.doc.find_feature("Fillet1").unwrap().id;
@@ -318,7 +318,7 @@ fn a_failed_features_tooltip_shows_its_whole_error_in_the_error_colour_wherever_
     let error = tip.error.clone().unwrap();
     // Copy Error Message still copies it as plain text.
     assert_eq!(crate::timeline::feature_message(&h.app, fillet).unwrap(), format!("{}\n{error}", tip.head));
-    let red = solidcraft_theme::Tokens::get().error;
+    let red = orbe_theme::Tokens::get().error;
     let hover = |h: &mut crate::scenario::Harness, handle: &str| {
         h.step(&json!({"move": {"handle": handle}})).unwrap();
         h.frames(60);
@@ -348,13 +348,13 @@ fn a_failed_features_tooltip_shows_its_whole_error_in_the_error_colour_wherever_
 /// with a part to repair, the import's History chip warns and the status line says so, once.
 #[test]
 fn a_part_the_check_fails_after_the_import_shows_raises_the_chip_and_the_status_once() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-17697-ui-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-17697-ui-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("block.step");
     std::fs::write(&path, include_str!("../../../tests/step-regressions/block_edge_off_its_face.step")).unwrap();
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
     app.insert_path_with(&path.to_string_lossy(), &Default::default(), false).unwrap();
-    let id = app.session.doc.features.iter().find(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Import { .. })).expect("the import").id;
+    let id = app.session.doc.features.iter().find(|f| matches!(f.kind, orbe_engine::doc::FeatureKind::Import { .. })).expect("the import").id;
     let report = app.session.model.result(id).and_then(|r| r.import_report.clone()).expect("the import's check");
     report.settled().expect("the check ends");
     app.status = None;
@@ -379,13 +379,13 @@ fn a_part_the_check_fails_after_the_import_shows_raises_the_chip_and_the_status_
 /// settles the result; nothing is asked for after that.
 #[test]
 fn a_running_imports_check_asks_for_no_frames_and_its_end_wakes_the_window_once() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-20633-ui-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-20633-ui-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("block.step");
     std::fs::write(&path, include_str!("../../../tests/step-regressions/block_edge_off_its_face.step")).unwrap();
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(orbe_engine::Session::default(), crate::Services::default());
     app.insert_path_with(&path.to_string_lossy(), &Default::default(), false).unwrap();
-    let id = app.session.doc.features.iter().find(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Import { .. })).expect("the import").id;
+    let id = app.session.doc.features.iter().find(|f| matches!(f.kind, orbe_engine::doc::FeatureKind::Import { .. })).expect("the import").id;
     // The check of a file this small ends at once: hold one running to ask of the tick what it
     // asks of the window while a large one runs.
     let end = app.session.model.running_import_check_for_tests(id);

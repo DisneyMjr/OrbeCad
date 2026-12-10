@@ -1,7 +1,7 @@
 //! Shared chord keycaps and the search box of Preferences' title bar and the Browser's header.
 use crate::icons;
 use egui::{FontId, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 fn chord_parts(chord: &str) -> Vec<&str> {
     // A literal plus key follows the separator, as in Ctrl++; keep its own full keycap.
@@ -79,7 +79,7 @@ pub fn preferences_search_field(ui: &mut Ui, id: egui::Id, value: &mut String, h
     if show_clear {
         let clear_rect = Rect::from_center_size(pos2(r.right() - height * 0.5, r.center().y), vec2(height, height));
         let clear = ui.push_id(id.with("clear"), |ui| super::quiet_icon_button_at(ui, clear_rect, "close", "Clear")).inner;
-        solidcraft_ui_registry::publish_handle(&format!("{prefix}:search:clear"), clear_rect.center());
+        orbe_ui_registry::publish_handle(&format!("{prefix}:search:clear"), clear_rect.center());
         if clear.clicked() {
             value.clear();
         }
@@ -120,7 +120,7 @@ impl SearchBox {
                 None
             }
         };
-        solidcraft_ui_registry::publish_rect(&format!("{prefix}:search:frame"), rect);
+        orbe_ui_registry::publish_rect(&format!("{prefix}:search:frame"), rect);
         Self { rect, id, frame, magnifier }
     }
 
@@ -142,7 +142,7 @@ impl SearchBox {
                         .min_size(vec2(0.0, editor.height()))
                         .id(self.id)
                         .char_limit(limit)
-                        .hint_text(solidcraft_ui_text::tr_label(hint))
+                        .hint_text(orbe_ui_text::tr_label(hint))
                         .font(FontId::proportional(t.font_label))
                         .text_color(t.form_ink)
                         .margin(vec2(t.space_4, 0.0))
@@ -158,7 +158,7 @@ impl SearchBox {
         }
         super::layout::publish(ui, &response, egui::Role::TextInput);
         response.widget_info(|| {
-            let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), solidcraft_ui_text::tr_label(hint));
+            let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), orbe_ui_text::tr_label(hint));
             info.current_text_value = Some(value.clone());
             info
         });

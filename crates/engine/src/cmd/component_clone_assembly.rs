@@ -2,10 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcraft_doc::Document;
-use solidcraft_doc::joints::cam::CamProfile;
-use solidcraft_doc::joints::{Assembly, Coupling, JointOrigin, Size};
-use solidcraft_doc::persistent_name::{Base, FaceName, FeatureId, Place};
+use orbe_doc::Document;
+use orbe_doc::joints::cam::CamProfile;
+use orbe_doc::joints::{Assembly, Coupling, JointOrigin, Size};
+use orbe_doc::persistent_name::{Base, FaceName, FeatureId, Place};
 
 use crate::{EngineError, Result};
 
@@ -145,7 +145,7 @@ fn unique_name(base: &str, used: &mut BTreeSet<String>) -> Result<String> {
         used.insert(base.to_string());
         return Ok(base.to_string());
     }
-    let name = solidcraft_doc::copy_name(base, |n| used.contains(n));
+    let name = orbe_doc::copy_name(base, |n| used.contains(n));
     if name.len() > MAX_NAME {
         return Err(invalid("copied assembly name is too long"));
     }
@@ -248,8 +248,8 @@ fn origin(
     bodies: &BTreeMap<String, String>,
     doc: &Document,
 ) -> Option<JointOrigin> {
-    fn datum_side(snap: &mut solidcraft_doc::joints::Snap, occurrences: &BTreeMap<u64, u64>, doc: &Document) -> Option<()> {
-        let remap = |d: &mut solidcraft_doc::construct::DatumRef| -> Option<()> {
+    fn datum_side(snap: &mut orbe_doc::joints::Snap, occurrences: &BTreeMap<u64, u64>, doc: &Document) -> Option<()> {
+        let remap = |d: &mut orbe_doc::construct::DatumRef| -> Option<()> {
             // A datum side names an exact placement by its complete occurrence path. A path that
             // ends inside the copied tree is rewritten to the copy's own walk (the source's
             // ancestors are not in the map); a path that leaves the copied tree refuses the
@@ -258,13 +258,13 @@ fn origin(
             Some(())
         };
         match snap {
-            solidcraft_doc::joints::Snap::Plane { plane, .. } => {
-                if let solidcraft_doc::PlaneRef::Datum { datum } = plane.as_mut() {
+            orbe_doc::joints::Snap::Plane { plane, .. } => {
+                if let orbe_doc::PlaneRef::Datum { datum } = plane.as_mut() {
                     remap(datum)?;
                 }
             }
-            solidcraft_doc::joints::Snap::Axis { axis, .. } => {
-                if let solidcraft_doc::joints::AxisRef::Target(solidcraft_doc::joints::AxisTarget::Datum { datum }) = axis.as_mut() {
+            orbe_doc::joints::Snap::Axis { axis, .. } => {
+                if let orbe_doc::joints::AxisRef::Target(orbe_doc::joints::AxisTarget::Datum { datum }) = axis.as_mut() {
                     remap(datum)?;
                 }
             }
@@ -480,7 +480,7 @@ pub(super) fn clone_assembly_with_joint_ids(
             continue;
         }
         let name = doc.components.iter().find(|c| c.id == component).map_or_else(|| old.name.clone(), |c| c.name.clone());
-        a.rigid_groups.push(solidcraft_doc::joints::RigidGroup { id: next_id(&mut item_id)?, name, component, members });
+        a.rigid_groups.push(orbe_doc::joints::RigidGroup { id: next_id(&mut item_id)?, name, component, members });
     }
     budget(&a)?;
     doc.next_id = item_id.checked_add(1).ok_or_else(|| invalid("assembly identifier space is exhausted"))?;

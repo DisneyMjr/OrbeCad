@@ -1,6 +1,6 @@
 {
  "sources": [
-  "tangency-labs/solidcraft#1250"
+  "tangency-labs/orbe#1250"
  ],
  "what": "a modelled external M10 thread over the whole length of a 10 mm shaft (8 turns)",
  "source": "analytic",

@@ -2,9 +2,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::json;
-use solidcraft_doc::naming;
-use solidcraft_geom::cell::{Content, Format, Part, Source};
-use solidcraft_geom::title_block::{CellKind, default_block};
+use orbe_doc::naming;
+use orbe_geom::cell::{Content, Format, Part, Source};
+use orbe_geom::title_block::{CellKind, default_block};
 
 use super::*;
 use crate::drawing_scene::tests::{reopened, with_the_model};
@@ -51,7 +51,7 @@ fn id(v: &Value) -> u64 {
 
 /// A folder of this test's own.
 fn folder(test: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("solidcraft-drawing-check-{}-{test}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-drawing-check-{}-{test}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -533,7 +533,7 @@ fn the_check_changes_nothing_and_answers_the_same() {
     assert_eq!(found(&first).len(), 3, "lost, overridden, empty: {first}");
     assert_eq!(checked(&mut s, json!({})), first);
     // Saved under the design's own name: Save As names an untitled design after its file.
-    let (drawing, file) = (s.open_drawing.unwrap(), format!("{}.solidcraft", s.doc.name));
+    let (drawing, file) = (s.open_drawing.unwrap(), format!("{}.orbe", s.doc.name));
     let mut cold = reopened(&mut s, drawing, &file);
     assert_eq!(checked(&mut cold, json!({})), first, "a cold session answers the same");
 }
@@ -710,9 +710,9 @@ fn suppressed_and_rolled_back_features_are_not_applicable() {
 fn imported_and_aligned_faces_are_named_from_exact_history() {
     let mut source = Session::default();
     run(&mut source, "solid.box", json!({"length": 100, "width": 60, "height": 10, "body_name": "Plate"}));
-    let step = solidcraft_io::export(&source.model.state(), &[], solidcraft_io::Format::Step, "Plate").unwrap();
-    let imported = solidcraft_io::step_import_feature(&step, "plate.step").unwrap();
-    let mut doc = solidcraft_doc::Document::new("Imported plate");
+    let step = orbe_io::export(&source.model.state(), &[], orbe_io::Format::Step, "Plate").unwrap();
+    let imported = orbe_io::step_import_feature(&step, "plate.step").unwrap();
+    let mut doc = orbe_doc::Document::new("Imported plate");
     let import = doc.add_feature(imported.kind, None).unwrap();
     doc.feature_mut(import).unwrap().body_names = imported.body_names;
     let mut s = Session::new(doc);
@@ -792,7 +792,7 @@ fn hostile_saved_names_cover_nothing() {
     for name in ["", "|", "F1", "F99:top|F1:-y", "Plate:face:0|Plate:face:1", deep.as_str(), long.as_str(), wide.as_str()] {
         let mut d = (**s.drawing("test").unwrap()).clone();
         let dimension = d.dimensions.first_mut().map(Arc::make_mut).unwrap();
-        let solidcraft_doc::drawing::dimension::DimensionKind::Length { edge, .. } = &mut dimension.kind else { panic!("a length") };
+        let orbe_doc::drawing::dimension::DimensionKind::Length { edge, .. } = &mut dimension.kind else { panic!("a length") };
         edge.name = name.to_string();
         s.doc_mut().put_drawing(Arc::new(d));
         let reply = s.execute(CHECK, &json!({})).unwrap_or_else(|e| panic!("{}: {e}", name.len()));
@@ -835,7 +835,7 @@ fn a_note_that_prints_nothing_is_not_outside_the_sheet() {
 /// view, and the plate's feature.
 fn drawn_apart(
     annotate: impl FnOnce(&mut Session, u64),
-    apart: impl FnOnce(&Session, &mut solidcraft_doc::drawing_view::ViewOverrides),
+    apart: impl FnOnce(&Session, &mut orbe_doc::drawing_view::ViewOverrides),
 ) -> (Session, u64, u64) {
     let (mut s, _) = plate();
     let bolt = run(&mut s, "component.create", json!({"name": "Bolt"}))["occurrence"].as_u64().unwrap();
@@ -860,12 +860,12 @@ fn drawn_apart(
 
 /// [`drawn_apart`] with the view drawing Apart.
 fn exploded(annotate: impl FnOnce(&mut Session, u64)) -> (Session, u64, u64) {
-    drawn_apart(annotate, |s, set| set.exploded = Some(solidcraft_doc::drawing_view::Exploded::View(s.doc.assembly.exploded[0].id)))
+    drawn_apart(annotate, |s, set| set.exploded = Some(orbe_doc::drawing_view::Exploded::View(s.doc.assembly.exploded[0].id)))
 }
 
 /// [`drawn_apart`] with the view in a position of its own: Turn at half a radian.
 fn posed(annotate: impl FnOnce(&mut Session, u64)) -> (Session, u64, u64) {
-    use solidcraft_doc::drawing_view::{JointPose, Pose};
+    use orbe_doc::drawing_view::{JointPose, Pose};
     drawn_apart(annotate, |s, set| {
         let turn = s.doc.assembly.joints.iter().find(|j| j.name == "Turn").unwrap().id;
         set.pose = Some(Pose::Joints(vec![JointPose { joint: turn, values: vec![0.5] }].into()));
@@ -964,8 +964,8 @@ fn a_note_on_an_exploded_view_is_checked_as_any_views_and_covers_its_feature() {
 #[test]
 fn automatic_mark_findings_name_the_view_and_check_accepted_geometry() {
     use crate::drawing_scene::{AnnotationFailure, SheetObject};
-    use solidcore_record::Seg2;
-    use solidcraft_geom::paper::Group;
+    use orbecore_record::Seg2;
+    use orbe_geom::paper::Group;
 
     let (mut s, _) = plate();
     let (sheet, view) = drawn(&mut s);

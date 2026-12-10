@@ -26,7 +26,7 @@ pub(crate) fn record_link_change(session: &mut Session, component: u64, path: St
 }
 
 /// Record only successful source reads. No filesystem access is added to command completion.
-pub(crate) fn record_changed_link_reads(session: &mut Session, before: &solidcraft_doc::Document) {
+pub(crate) fn record_changed_link_reads(session: &mut Session, before: &orbe_doc::Document) {
     let reads: Vec<_> = session
         .doc
         .links
@@ -93,12 +93,12 @@ pub fn design_notifications(session: &mut Session, design: Option<DesignToken>, 
         let Some(runtime) = package.manifest.runtime.as_ref() else { continue };
         let granted = session.plugin_state.grants.get(&id).map(|grants| grants.folders.as_slice()).unwrap_or_default();
         // Hidden names inside a granted folder stay out of reach, as they do for the package's reads.
-        let scope = solidcraft_io::vfs::PathScope::new(approved_file_folders(granted, &runtime.permissions.files, false)).without_hidden();
+        let scope = orbe_io::vfs::PathScope::new(approved_file_folders(granted, &runtime.permissions.files, false)).without_hidden();
         // Unread disk state has the same folder boundary as the package's file reads.
         // Versions already read into the design remain visible without a file grant.
         // An unread source must lie inside both the plugin's approved read folders and the
         // session's own scope (`--allow-path`), as `granted_folders` narrows file grants.
-        let session_scope = solidcraft_io::vfs::current_scope();
+        let session_scope = orbe_io::vfs::current_scope();
         let links: Vec<_> = links
             .iter()
             .filter(|link| link.read || (scope.check(&link.path).is_ok() && session_scope.as_ref().is_none_or(|s| s.check(&link.path).is_ok())))

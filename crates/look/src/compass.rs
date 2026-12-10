@@ -1,7 +1,7 @@
-//! The view compass's axis ends: SolidCraft's [`Glyphs::axis_tip`](solidcraft_ui_kit::icons::glyphs::Glyphs::axis_tip)
+//! The view compass's axis ends: OrbeCad's [`Glyphs::axis_tip`](orbe_ui_kit::icons::glyphs::Glyphs::axis_tip)
 //! and its pointer target.
 use egui::{Pos2, Stroke, pos2};
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// The pointer target around a compass end: larger than the drawn disc, so it is easy to hit.
 pub const AXIS_RADIUS: f32 = 15.0;
@@ -48,7 +48,7 @@ pub fn axis_tip_scaled(painter: &egui::Painter, c: Pos2, name: &str, d: [f64; 3]
         // On a hovered (white) disc the letter takes the axis colour.
         let letter = if hovered { col } else { t.on_accent };
         let label = name.to_uppercase();
-        let galley = painter.layout_no_wrap(label, solidcraft_ui_kit::type_face::bold(solidcraft_theme::Tokens::get().font_compass * scale), letter);
+        let galley = painter.layout_no_wrap(label, orbe_ui_kit::type_face::bold(orbe_theme::Tokens::get().font_compass * scale), letter);
         let origin = at - galley.size() / 2.0;
         let ppp = painter.ctx().pixels_per_point().max(0.5);
         let origin = pos2((origin.x * ppp).round() / ppp, (origin.y * ppp).round() / ppp);

@@ -1,8 +1,8 @@
 //! Exercise the actual feature editor, including frames rendered before OK.
 use crate::scenario::Harness;
 use serde_json::{Value, json};
-use solidcraft_engine::doc::{Extent, FeatureKind};
-use solidcraft_engine::geom::MeshGeom;
+use orbe_engine::doc::{Extent, FeatureKind};
+use orbe_engine::geom::MeshGeom;
 
 fn make(params: Value) -> Harness {
     make_in(Harness::new(), params)
@@ -54,7 +54,7 @@ fn new_extrude_keeps_empty_offset_until_profile_plane_is_selected() {
     let mut h = make(json!({}));
     h.app.run("timeline.delete", json!({"feature":"Depth"})).unwrap();
     let sketch = h.app.session.doc.find_feature("Base").unwrap().id;
-    h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+    h.app.session.selection = vec![orbe_engine::Sel::Profile { sketch, index: 0 }];
     h.app.start("solid.extrude");
     h.frames(8);
     h.step(&json!({"click":{"handle":"dialog:section:Advanced"}})).unwrap();
@@ -175,12 +175,12 @@ fn unchanged_all_profiles_includes_profiles_added_after_edit() {
     open(&mut h);
     h.step(&json!({"widget":"OK"})).unwrap();
     let FeatureKind::Extrude { profiles, .. } = &h.app.session.doc.find_feature("Depth").unwrap().kind else { panic!("extrude") };
-    assert!(matches!(profiles, solidcraft_engine::doc::ProfileSel::All));
+    assert!(matches!(profiles, orbe_engine::doc::ProfileSel::All));
     h.app.run("sketch.edit", json!({"sketch":"Base"})).unwrap();
     h.app.run("sketch.rectangle.two_point", json!({"p0":[20,0],"p1":[25,5]})).unwrap();
     h.app.run("sketch.finish", json!({})).unwrap();
     let state = h.app.session.world_state().unwrap();
-    let volume: f64 = state.bodies.iter().map(|b| solidcraft_engine::doc::kernel::measure(&b.body).unwrap().volume).sum();
+    let volume: f64 = state.bodies.iter().map(|b| orbe_engine::doc::kernel::measure(&b.body).unwrap().volume).sum();
     assert!((volume - 1250.0).abs() < 1e-7, "{volume}");
 }
 
@@ -217,7 +217,7 @@ fn negative_edit_keeps_downstream_distance_reference_positive() {
     h.app.run("solid.box", json!({"length":10,"width":10,"height":"d1","corner":[30,0,0],"body_name":"Dependent"})).unwrap();
     open(&mut h);
     h.step(&json!({"widget":"OK"})).unwrap();
-    assert_eq!(h.app.session.doc.eval("d1", solidcraft_engine::doc::expr::Kind::Length).unwrap(), 10.0);
+    assert_eq!(h.app.session.doc.eval("d1", orbe_engine::doc::expr::Kind::Length).unwrap(), 10.0);
     assert_eq!(h.app.session.world_state().unwrap().body("Dependent").unwrap().mesh().bounds().max.z, 10.0);
 }
 
@@ -295,7 +295,7 @@ fn referenced_offset_recomputes_after_edit_and_save_reopen() {
     assert_eq!(extent(&h).to_offset.as_deref(), Some("clearance"));
     h.app.run("parameters.change", json!({"name":"clearance","expression":"6 mm"})).unwrap();
     assert_eq!(h.app.session.world_state().unwrap().body("Main").unwrap().mesh().bounds().max.z, 21.0);
-    let path = h.dir.join("extent.solidcraft");
+    let path = h.dir.join("extent.orbe");
     h.app.run("file.save", json!({"path":path})).unwrap();
     h.app.run("doc.open", json!({"path":path})).unwrap();
     assert_eq!(extent(&h).to_offset.as_deref(), Some("clearance"));
@@ -320,8 +320,8 @@ fn explicit_reverse_keeps_original_expression_and_parameter_sign() {
     h.step(&json!({"widget":"Reverse Direction"})).unwrap();
     h.step(&json!({"widget":"OK"})).unwrap();
     assert_eq!(extent(&h).distance, "10");
-    assert_eq!(extent(&h).direction, solidcraft_engine::doc::Direction::Negative);
-    assert_eq!(h.app.session.doc.eval("d1", solidcraft_engine::doc::expr::Kind::Length).unwrap(), 10.0);
+    assert_eq!(extent(&h).direction, orbe_engine::doc::Direction::Negative);
+    assert_eq!(h.app.session.doc.eval("d1", orbe_engine::doc::expr::Kind::Length).unwrap(), 10.0);
     assert_eq!(h.app.session.world_state().unwrap().body("Main").unwrap().mesh().bounds().min.z, -10.0);
 }
 
@@ -337,7 +337,7 @@ fn failed_edit_and_cancel_keep_full_history_and_existing_redo() {
     let redo = h.app.session.redo.len();
     assert_eq!(undo, 199);
     assert_eq!(redo, 1);
-    h.app.session.selection = vec![solidcraft_engine::Sel::Body { name: "Main".into() }];
+    h.app.session.selection = vec![orbe_engine::Sel::Body { name: "Main".into() }];
     let selection = h.app.session.selection.clone();
     let original = serde_json::to_value(&*h.app.session.doc).unwrap();
     open(&mut h);
@@ -371,7 +371,7 @@ fn tapered_from_and_signed_to_have_correct_start_volume_and_preview_parity() {
         let bounds = body.mesh().bounds();
         assert!((bounds.min.z - lo).abs() < 1e-8 && (bounds.max.z - hi).abs() < 1e-8, "{params}: {bounds:?}");
         let expected = 10.0 * (100.0 + 120.0 + 144.0) / 3.0;
-        let volume = solidcraft_engine::doc::kernel::measure(&body.body).unwrap().volume;
+        let volume = orbe_engine::doc::kernel::measure(&body.body).unwrap().volume;
         assert!((volume - expected).abs() < 1e-5, "{params}: volume{volume} expected{expected}");
         let original = extent(&h);
         open(&mut h);
@@ -400,7 +400,7 @@ fn adjacent_profiles_from_slanted_face_use_same_merged_centre_as_geometry() {
     let min_z = mesh.bounds().min.z;
     // The extrude starts on the slanted face, so where it starts under the merged profiles'
     // middle (x = 5, y = 5) is where a ray up through the solid first meets it.
-    let (t, _) = mesh.raycast(solidcore_record::Vec3::new(5.0, 5.0, 0.0), solidcore_record::Vec3::new(0.0, 0.0, 1.0)).unwrap();
+    let (t, _) = mesh.raycast(orbecore_record::Vec3::new(5.0, 5.0, 0.0), orbecore_record::Vec3::new(0.0, 0.0, 1.0)).unwrap();
     let start_z = t;
     assert!((start_z - (10.0 + 2.0 / angle.cos() - 5.0 * angle.tan())).abs() < 1e-6, "the start follows the face: {start_z}");
     open(&mut h);
@@ -462,7 +462,7 @@ fn the_arrow_from_a_slanted_face_with_to_starts_where_the_build_does() {
         // Where the body starts under the square's middle (y -2, z 5): a ray along +X first
         // meets it there, 3 mm before the start with Two Sides.
         let mesh = h.app.session.world_state().unwrap().body("Fill").unwrap().mesh();
-        let (t, _) = mesh.raycast(solidcore_record::Vec3::new(-20.0, -2.0, 5.0), solidcore_record::Vec3::new(1.0, 0.0, 0.0)).unwrap();
+        let (t, _) = mesh.raycast(orbecore_record::Vec3::new(-20.0, -2.0, 5.0), orbecore_record::Vec3::new(1.0, 0.0, 0.0)).unwrap();
         let built = -20.0 + t + if two_sides { 3.0 } else { 0.0 };
         assert!((built - start_x).abs() < 1e-6, "two sides {two_sides}: the build starts at x {built}");
         open(&mut h);
@@ -523,14 +523,14 @@ fn symmetric_total_distance_preview_handle_drag_apply_and_reopen_agree() {
         h.step(&json!({"drag":[{"handle":"arrow"},{"world":[5,5,60]}]})).unwrap();
         let d = h.app.dialog.as_ref().unwrap();
         let crate::dialogs::Kind::Extrude { distance, .. } = &d.kind else { panic!("extrude") };
-        assert_eq!(h.app.session.doc.eval(distance, solidcraft_engine::doc::expr::Kind::Length).unwrap(), total_after_drag);
+        assert_eq!(h.app.session.doc.eval(distance, orbe_engine::doc::expr::Kind::Length).unwrap(), total_after_drag);
         let commands = crate::dialogs::apply_commands(&h.app, d).unwrap();
         let preview = h.app.session.preview(&commands).unwrap();
         let preview_bounds = preview.after.body("Main").unwrap().mesh().bounds();
         assert!((preview_bounds.min.z + 60.0).abs() < 1e-7 && (preview_bounds.max.z - 60.0).abs() < 1e-7);
         h.step(&json!({"widget":"OK"})).unwrap();
         assert_eq!(h.app.session.world_state().unwrap().body("Main").unwrap().mesh().bounds(), preview_bounds);
-        let path = h.dir.join("symmetric.solidcraft");
+        let path = h.dir.join("symmetric.orbe");
         h.app.run("file.save_as", json!({"path":path})).unwrap();
         h.app.run("doc.open", json!({"path":path})).unwrap();
         assert_eq!(h.app.session.world_state().unwrap().body("Main").unwrap().mesh().bounds(), preview_bounds);
@@ -553,7 +553,7 @@ fn switching_one_side_to_symmetric_in_actual_editor_keeps_total_thickness() {
         assert!((bounds.min.z + 5.0).abs() < 1e-7 && (bounds.max.z - 5.0).abs() < 1e-7);
         h.step(&json!({"widget":"OK"})).unwrap();
         assert_eq!(h.app.session.world_state().unwrap().body("Main").unwrap().mesh().bounds(), bounds);
-        assert_eq!(extent(&h).convention, solidcraft_engine::doc::ExtrudeConvention::TotalDistance);
+        assert_eq!(extent(&h).convention, orbe_engine::doc::ExtrudeConvention::TotalDistance);
     }
 }
 
@@ -570,7 +570,7 @@ fn symmetric_through_all_handle_drag_switches_to_total_distance() {
     let d = h.app.dialog.as_ref().unwrap();
     let crate::dialogs::Kind::Extrude { distance, all, .. } = &d.kind else { panic!("extrude") };
     assert!(!all);
-    assert_eq!(h.app.session.doc.eval(distance, solidcraft_engine::doc::expr::Kind::Length).unwrap(), 120.0);
+    assert_eq!(h.app.session.doc.eval(distance, orbe_engine::doc::expr::Kind::Length).unwrap(), 120.0);
     h.step(&json!({"widget":"OK"})).unwrap();
     let bounds = h.app.session.world_state().unwrap().body("Main").unwrap().mesh().bounds();
     assert!((bounds.min.z + 60.0).abs() < 1e-7 && (bounds.max.z - 60.0).abs() < 1e-7);
@@ -599,7 +599,7 @@ fn extrusion_arrow_tracks_the_current_drag_frame() {
         h.frame();
         let d = h.app.dialog.as_ref().unwrap();
         let crate::dialogs::Kind::Extrude { distance, .. } = &d.kind else { panic!("extrude") };
-        let distance = h.app.session.doc.eval(distance, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+        let distance = h.app.session.doc.eval(distance, orbe_engine::doc::expr::Kind::Length).unwrap();
         assert!(distance > 10.0);
         let (base, normal) = crate::canvas::anchor(&h.app, d).unwrap();
         let world = base + normal.unwrap() * distance;
@@ -620,7 +620,7 @@ fn on_arrow(h: &Harness, at: f64) -> Value {
 fn dialog_distance(h: &Harness) -> f64 {
     let d = h.app.dialog.as_ref().unwrap();
     let crate::dialogs::Kind::Extrude { distance, .. } = &d.kind else { panic!("extrude") };
-    h.app.session.doc.eval(distance, solidcraft_engine::doc::expr::Kind::Length).unwrap()
+    h.app.session.doc.eval(distance, orbe_engine::doc::expr::Kind::Length).unwrap()
 }
 
 /// The arrow's stem takes the drag as its tip does (#1740): pressed 4 mm along a 10 mm arrow and
@@ -671,7 +671,7 @@ fn a_click_on_the_extrude_arrow_stem_keeps_the_profile() {
 /// The volume of the body `name`.
 fn volume(h: &Harness, name: &str) -> f64 {
     let state = h.app.session.world_state().unwrap();
-    solidcraft_engine::doc::kernel::measure(&state.body(name).unwrap().body).unwrap().volume
+    orbe_engine::doc::kernel::measure(&state.body(name).unwrap().body).unwrap().volume
 }
 
 /// Two Sides with All (#2700): the editor shows Distance 2 and Reverse for a through-all cut, and
@@ -707,7 +707,7 @@ fn two_sides_with_all_shows_distance_2_and_reverse_swaps_the_sides() {
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
     let e = extent(&h);
-    assert_eq!((e.direction, e.through_all, e.distance2.as_deref()), (solidcraft_engine::doc::Direction::Negative, true, Some("3 mm")));
+    assert_eq!((e.direction, e.through_all, e.distance2.as_deref()), (orbe_engine::doc::Direction::Negative, true, Some("3 mm")));
     assert!((depth(&h) - 33.0).abs() < 0.05, "{}", depth(&h));
     // And it opens reversed again: OK without changes keeps it.
     open(&mut h);
@@ -1196,7 +1196,7 @@ fn a_single_click_on_a_face_only_selects_it() {
     h.step(&json!({"click":{"world":[5,5,10]}})).unwrap();
     h.frames(30);
     assert!(h.app.dialog.is_none() && h.app.pending_feature_edit.is_none());
-    assert!(h.app.session.selection.iter().any(|s| matches!(s, solidcraft_engine::Sel::Face { .. })), "{:?}", h.app.session.selection);
+    assert!(h.app.session.selection.iter().any(|s| matches!(s, orbe_engine::Sel::Face { .. })), "{:?}", h.app.session.selection);
     h.step(&json!({"click":{"world":[5,5,10]},"double":true,"shift":true})).unwrap();
     h.frames(8);
     assert!(h.app.dialog.is_none(), "a double-click with a modifier is left to the selection");
@@ -1256,7 +1256,7 @@ fn surface_extrude_dialog_has_the_drag_arrow_on_every_side() {
         else {
             panic!("surface extrude dialog")
         };
-        let total = h.app.session.doc.eval(distance, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+        let total = h.app.session.doc.eval(distance, orbe_engine::doc::expr::Kind::Length).unwrap();
         let expected = if direction == "symmetric" { 60.0 } else { 30.0 };
         assert!((total - expected).abs() < 1.0, "{direction}: dragging the arrow sets the distance, got {distance}");
     }
@@ -1294,10 +1294,10 @@ fn surface_extrude_dialog_ends_at_a_picked_face() {
         _ => panic!("surface extrude dialog"),
     };
     let extent = |h: &Harness| match h.app.session.doc.features.iter().find(|f| f.name == "Wall").map(|f| &f.kind) {
-        Some(solidcraft_engine::doc::FeatureKind::SurfaceExtrude { extent, .. }) => extent.clone(),
+        Some(orbe_engine::doc::FeatureKind::SurfaceExtrude { extent, .. }) => extent.clone(),
         _ => panic!("the surface extrude"),
     };
-    let top = |h: &Harness| solidcraft_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox.max.z;
+    let top = |h: &Harness| orbe_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox.max.z;
 
     h.step(&json!({"call":"ui.editFeature","params":{"feature":"Wall"}})).unwrap();
     h.frames(4);
@@ -1305,7 +1305,7 @@ fn surface_extrude_dialog_ends_at_a_picked_face() {
     h.step(&json!({"click": {"handle": "dialog:Extent Type:To Object"}})).unwrap();
     h.frames(2);
     assert!(matches!(surf(&h), crate::dialogs_surface::Surf::Extrude { to_object: true, .. }));
-    let lid = crate::dialogs::face_sel(&h.app.session, solidcore_record::Vec3::new(0.0, 0.0, 10.0)).expect("the lid's bottom face");
+    let lid = crate::dialogs::face_sel(&h.app.session, orbecore_record::Vec3::new(0.0, 0.0, 10.0)).expect("the lid's bottom face");
     {
         let d = h.app.dialog.as_mut().unwrap();
         assert_eq!(d.active_input().unwrap().label, "To Object", "the To Object input takes the next pick");
@@ -1314,7 +1314,7 @@ fn surface_extrude_dialog_ends_at_a_picked_face() {
     }
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
-    assert_eq!(extent(&h).to.map(|p| p.0), Some(solidcore_record::Vec3::new(0.0, 0.0, 10.0)));
+    assert_eq!(extent(&h).to.map(|p| p.0), Some(orbecore_record::Vec3::new(0.0, 0.0, 10.0)));
     assert!((top(&h) - 10.0).abs() < 1e-6, "the surface ends at the lid: {}", top(&h));
 
     // Editing it again shows To Object with the face, and OK keeps it.
@@ -1325,7 +1325,7 @@ fn surface_extrude_dialog_ends_at_a_picked_face() {
     assert_eq!(picked, Some(1));
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
-    assert_eq!(extent(&h).to.map(|p| p.0), Some(solidcore_record::Vec3::new(0.0, 0.0, 10.0)));
+    assert_eq!(extent(&h).to.map(|p| p.0), Some(orbecore_record::Vec3::new(0.0, 0.0, 10.0)));
 }
 
 /// Surface Extrude's Taper Angle (#10129): the row steps by a degree as Extrude's does, OK saves
@@ -1347,11 +1347,11 @@ fn surface_extrude_dialog_takes_a_taper_angle() {
         _ => panic!("surface extrude dialog"),
     };
     let saved = |h: &Harness| match h.app.session.doc.features.iter().find(|f| f.name == "Wall").map(|f| &f.kind) {
-        Some(solidcraft_engine::doc::FeatureKind::SurfaceExtrude { extent, .. }) => extent.taper.as_ref().map(|t| t.to_string()),
+        Some(orbe_engine::doc::FeatureKind::SurfaceExtrude { extent, .. }) => extent.taper.as_ref().map(|t| t.to_string()),
         _ => panic!("the surface extrude"),
     };
     let width = |h: &Harness| {
-        let bb = solidcraft_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox;
+        let bb = orbe_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox;
         bb.max.x - bb.min.x
     };
     assert_eq!(saved(&h), None);
@@ -1398,10 +1398,10 @@ fn surface_extrude_dialog_runs_to_the_next_body() {
         _ => panic!("surface extrude dialog"),
     };
     let to_next = |h: &Harness| match h.app.session.doc.features.iter().find(|f| f.name == "Wall").map(|f| &f.kind) {
-        Some(solidcraft_engine::doc::FeatureKind::SurfaceExtrude { extent, to_next, .. }) => (*to_next, extent.direction),
+        Some(orbe_engine::doc::FeatureKind::SurfaceExtrude { extent, to_next, .. }) => (*to_next, extent.direction),
         _ => panic!("the surface extrude"),
     };
-    let bbox = |h: &Harness| solidcraft_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox;
+    let bbox = |h: &Harness| orbe_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox;
 
     h.step(&json!({"call":"ui.editFeature","params":{"feature":"Wall"}})).unwrap();
     h.frames(4);
@@ -1416,7 +1416,7 @@ fn surface_extrude_dialog_runs_to_the_next_body() {
     }
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
-    assert_eq!(to_next(&h), (true, solidcraft_engine::doc::Direction::Positive));
+    assert_eq!(to_next(&h), (true, orbe_engine::doc::Direction::Positive));
     assert!((bbox(&h).max.z - 10.0).abs() < 1e-6, "the surface ends at the lid: {:?}", bbox(&h));
 
     // Editing it again shows To Next; Flipped runs the wall down to the floor's top at z = -7.
@@ -1431,7 +1431,7 @@ fn surface_extrude_dialog_runs_to_the_next_body() {
     h.frames(2);
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
-    assert_eq!(to_next(&h), (true, solidcraft_engine::doc::Direction::Negative));
+    assert_eq!(to_next(&h), (true, orbe_engine::doc::Direction::Negative));
     let bb = bbox(&h);
     assert!((bb.min.z + 7.0).abs() < 1e-6 && bb.max.z.abs() < 1e-6, "the surface ends at the floor: {bb:?}");
     h.step(&json!({"call":"ui.editFeature","params":{"feature":"Wall"}})).unwrap();
@@ -1443,7 +1443,7 @@ fn surface_extrude_dialog_runs_to_the_next_body() {
 /// does, and keeps the distance (#17402); Symmetric has no direction to reverse.
 #[test]
 fn double_click_on_the_arrow_reverses_the_direction() {
-    use solidcraft_engine::doc::Direction;
+    use orbe_engine::doc::Direction;
     let mut h = make(json!({}));
     open(&mut h);
     h.step(&json!({"click":{"handle":"arrow"},"double":true})).unwrap();
@@ -1452,7 +1452,7 @@ fn double_click_on_the_arrow_reverses_the_direction() {
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
     let e = extent(&h);
     assert_eq!(e.direction, Direction::Negative);
-    let distance = h.app.session.doc.eval(e.distance.as_str(), solidcraft_engine::doc::expr::Kind::Length).unwrap();
+    let distance = h.app.session.doc.eval(e.distance.as_str(), orbe_engine::doc::expr::Kind::Length).unwrap();
     assert!((distance - 10.0).abs() < 1e-9, "the distance stays: {}", e.distance);
     open(&mut h);
     h.step(&json!({"click":{"handle":"arrow"},"double":true})).unwrap();
@@ -1478,8 +1478,8 @@ fn two_boxes_and_a_bridge() -> (Harness, u64) {
         h.app.run("sketch.create", json!({"plane":{"face":[5,5,10]},"name":"Bridge","project_edges":false})).unwrap()["sketch"].as_u64().unwrap();
     let plane = crate::open_meshing::session_world(&h.app.session).sketch(sketch).unwrap().plane;
     let at = |x: f64, y: f64| {
-        use solidcraft_engine::geom::prelude::*;
-        let q = plane.to_local(solidcore_record::Vec3::new(x, y, 10.0));
+        use orbe_engine::geom::prelude::*;
+        let q = plane.to_local(orbecore_record::Vec3::new(x, y, 10.0));
         json!([q.x, q.y])
     };
     h.app.run("sketch.rectangle.two_point", json!({"p0": at(2.0, 2.0), "p1": at(28.0, 8.0)})).unwrap();
@@ -1515,7 +1515,7 @@ fn extrude_cut_only_cuts_the_target_bodies_picked_in_the_dialog() {
         if hidden_left {
             h.app.session.visibility.hidden_bodies.push("Left".into());
         }
-        h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+        h.app.session.selection = vec![orbe_engine::Sel::Profile { sketch, index: 0 }];
         h.app.start("solid.extrude");
         h.frames(4);
         {
@@ -1526,7 +1526,7 @@ fn extrude_cut_only_cuts_the_target_bodies_picked_in_the_dialog() {
             *direction = 1;
             *all = through_all;
             if !through_all {
-                d.pick(&h.app.session, solidcraft_engine::Sel::Vertex { body: "Right".into(), point: solidcore_record::Vec3::new(35.0, 10.0, 0.0) });
+                d.pick(&h.app.session, orbe_engine::Sel::Vertex { body: "Right".into(), point: orbecore_record::Vec3::new(35.0, 10.0, 0.0) });
             }
         }
         h.frames(2);
@@ -1534,7 +1534,7 @@ fn extrude_cut_only_cuts_the_target_bodies_picked_in_the_dialog() {
         if picked {
             let d = h.app.dialog.as_mut().unwrap();
             d.active = d.inputs.iter().position(|i| i.label == "Target Bodies").unwrap();
-            d.pick(&h.app.session, solidcraft_engine::Sel::Body { name: "Right".into() });
+            d.pick(&h.app.session, orbe_engine::Sel::Body { name: "Right".into() });
         }
         h.frames(2);
         let undo = h.app.session.undo.len();
@@ -1545,7 +1545,7 @@ fn extrude_cut_only_cuts_the_target_bodies_picked_in_the_dialog() {
         assert!((volume(&h, "Right") - 7400.0).abs() < 1e-6);
         let FeatureKind::Extrude { targets, extent, .. } = &h.app.session.doc.features.last().unwrap().kind else { panic!("extrude") };
         assert_eq!(targets.iter().map(|n| n.0.as_str()).collect::<Vec<_>>(), if picked || hidden_left { vec!["Right"] } else { vec![] });
-        assert_eq!(extent.to.as_ref().map(|p| p.0), (!through_all).then_some(solidcore_record::Vec3::new(35.0, 10.0, 0.0)));
+        assert_eq!(extent.to.as_ref().map(|p| p.0), (!through_all).then_some(orbecore_record::Vec3::new(35.0, 10.0, 0.0)));
         assert_eq!(extent.through_all, through_all);
         assert_eq!(h.app.session.undo.len(), undo + 1);
         h.app.run("edit.undo", json!({})).unwrap();
@@ -1644,7 +1644,7 @@ fn extrude_join_joins_the_target_bodies_picked_in_the_dialog() {
         let state = crate::open_meshing::session_world(&h.app.session);
         assert_eq!(state.sketch(sketch).unwrap().profiles.len(), 1, "one rectangle, no projected outline");
         let index = 0;
-        h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index }];
+        h.app.session.selection = vec![orbe_engine::Sel::Profile { sketch, index }];
         h.app.start("solid.extrude");
         h.frames(4);
         {
@@ -1661,7 +1661,7 @@ fn extrude_join_joins_the_target_bodies_picked_in_the_dialog() {
             let d = h.app.dialog.as_mut().unwrap();
             d.active = d.inputs.iter().position(|i| i.label == "Target Bodies").unwrap();
             for name in &picked {
-                d.pick(&h.app.session, solidcraft_engine::Sel::Body { name: (*name).into() });
+                d.pick(&h.app.session, orbe_engine::Sel::Body { name: (*name).into() });
             }
             h.frames(2);
             assert_eq!(target_bodies(&h), Some(picked.iter().map(|n| n.to_string()).collect()));
@@ -1697,7 +1697,7 @@ fn extrude_join_joins_the_target_bodies_picked_in_the_dialog() {
 #[test]
 fn a_target_body_pick_stops_the_automatic_operation_at_once() {
     let (mut h, sketch) = two_boxes_and_a_bridge();
-    h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+    h.app.session.selection = vec![orbe_engine::Sel::Profile { sketch, index: 0 }];
     h.app.start("solid.extrude");
     h.frames(4);
     assert!(
@@ -1706,7 +1706,7 @@ fn a_target_body_pick_stops_the_automatic_operation_at_once() {
     );
     let d = h.app.dialog.as_mut().unwrap();
     d.active = d.inputs.iter().position(|i| i.label == "Target Bodies").expect("Join shows Target Bodies");
-    d.pick(&h.app.session, solidcraft_engine::Sel::Body { name: "Right".into() });
+    d.pick(&h.app.session, orbe_engine::Sel::Body { name: "Right".into() });
     assert!(matches!(d.kind, crate::dialogs::Kind::Extrude { auto_op: false, operation: 1, .. }), "{:?}", d.kind);
     h.frames(4);
     assert_eq!(target_bodies(&h), Some(vec!["Right".to_string()]), "the pick stays");
@@ -1767,7 +1767,7 @@ fn a_new_extrude_starts_with_its_default_name_and_takes_another() {
         let mut h = make(json!({}));
         h.app.run("timeline.delete", json!({"feature":"Depth"})).unwrap();
         let sketch = h.app.session.doc.find_feature("Base").unwrap().id;
-        h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+        h.app.session.selection = vec![orbe_engine::Sel::Profile { sketch, index: 0 }];
         h.app.start("solid.extrude");
         h.frames(8);
         let d = h.app.dialog.as_mut().expect("the extrude dialog");
@@ -1814,7 +1814,7 @@ fn a_default_name_nobody_touched_is_left_to_the_engine() {
     let mut h = make(json!({}));
     h.app.run("timeline.delete", json!({"feature":"Depth"})).unwrap();
     let sketch = h.app.session.doc.find_feature("Base").unwrap().id;
-    h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+    h.app.session.selection = vec![orbe_engine::Sel::Profile { sketch, index: 0 }];
     h.app.start("solid.extrude");
     h.frames(8);
     assert_eq!(h.app.dialog.as_ref().unwrap().extra.get("name"), Some(&json!("Extrude1")));
@@ -1843,7 +1843,7 @@ fn editing_symmetric_extrude_toggles_symmetric_offset() {
 fn extrude_body_name_row_shows_for_new_body_and_a_typed_name_is_sent() {
     use crate::dialogs::{Kind, apply_commands};
     let shows = |h: &Harness| {
-        let label = solidcraft_ui_text::tr("ui.body_name");
+        let label = orbe_ui_text::tr("ui.body_name");
         h.output
             .accesskit_update
             .as_ref()

@@ -1,8 +1,8 @@
-# Contributing to SolidCraft
+# Contributing to OrbeCad
 
 Agents: start from the router in [AGENTS.md](AGENTS.md), which points to a short skill in [`.agents/skills/`](.agents/skills/README.md) for each kind of work. This page stays the full human guide.
 
-SolidCraft is an open-source parametric 3D CAD app written in pure Rust.
+OrbeCad is an open-source parametric 3D CAD app written in pure Rust.
 You sketch on a plane, constrain the sketch, turn profiles into solids, and
 change a parameter to watch the timeline rebuild. It runs as a desktop app (Windows, macOS, Linux), in
 the browser (wasm + WebGPU/WebGL2), headless from a CLI, and as an MCP server that AI agents can
@@ -17,38 +17,38 @@ Before choosing a task, check the [command inventory](docs/features.md) and
 
 Questions, ideas or want to say what you're working on? Join the [Discord](https://discord.gg/FtU4NQNVDH).
 
-## Kernel work goes in solidcore/
+## Kernel work goes in orbecore/
 
 Kernel and geometry work is welcome: booleans, fillets, chamfers, shell, offsets, sweeps and lofts,
-threads and holes, STEP/IGES import and export, tessellation. It goes in `solidcore/`, the vendored
-solidcore kernel, following [`solidcore/docs/layers.md`](solidcore/docs/layers.md) and
-`.agents/skills/solidcraft-layers/SKILL.md`. SolidCraft's own `crates/kernel`, `crates/smlib` and
+threads and holes, STEP/IGES import and export, tessellation. It goes in `orbecore/`, the vendored
+orbecore kernel, following [`orbecore/docs/layers.md`](orbecore/docs/layers.md) and
+`.agents/skills/orbe-layers/SKILL.md`. OrbeCad's own `crates/kernel`, `crates/smlib` and
 `crates/geom` only shrink toward the seam (ops, tess, record); please don't grow them.
 
-Since 0.40 the kernel operations still in SolidCraft's own crates are migrating to solidcore. The split:
+Since 0.40 the kernel operations still in OrbeCad's own crates are migrating to orbecore. The split:
 
-- **SolidCraft** is the application: commands, the timeline, sketches, the UI, file handling. A new
-  feature calls the solidcore API and builds on the operations it offers.
-- **solidcore** holds the geometry: evaluators, intersections, booleans, blends, shells, sweeps,
-  tessellation and the rest of the math. If a feature needs kernel functionality solidcore does not
-  have yet, add it in `solidcore/` first, then use it from the app.
+- **OrbeCad** is the application: commands, the timeline, sketches, the UI, file handling. A new
+  feature calls the orbecore API and builds on the operations it offers.
+- **orbecore** holds the geometry: evaluators, intersections, booleans, blends, shells, sweeps,
+  tessellation and the rest of the math. If a feature needs kernel functionality orbecore does not
+  have yet, add it in `orbecore/` first, then use it from the app.
 
 Work started before 0.40 was written against the earlier kernel. It is still welcome: port it onto
-today's code, calling solidcore for the geometry, before it can land. Expect a substantial rework
+today's code, calling orbecore for the geometry, before it can land. Expect a substantial rework
 for anything that touched the kernel. Designs keep opening and rebuilding on the new kernel; where a
 result changes, the PR says so and why.
 
 A kernel pull request targets `main` like any other; there is no kernel branch, and the
-[tangency-labs/solidcore](https://github.com/tangency-labs/solidcore) repository is a mirror, so don't open pull requests there.
+[tangency-labs/orbecore](https://github.com/tangency-labs/orbecore) repository is a mirror, so don't open pull requests there.
 A change that touches the kernel and the app is one pull request. A big feature in several steps goes
 as stacked pull requests into `main`, each one landing in order on top of the one before. When a
 series sets a shape (a type, an error shape, an API, a file format or a schema), its first pull request gets
 a design review before the later parts are accepted, so open it first and say it is the first of a series.
 Crashes and data loss are still taken first.
 
-A kernel pull request follows [`solidcore/docs/layers.md`](solidcore/docs/layers.md) (apps go through
-`solidcore-ops`; one implementation per job) and §7 of
-[`solidcore/docs/definitions-and-certificates.md`](solidcore/docs/definitions-and-certificates.md):
+A kernel pull request follows [`orbecore/docs/layers.md`](orbecore/docs/layers.md) (apps go through
+`orbecore-ops`; one implementation per job) and §7 of
+[`orbecore/docs/definitions-and-certificates.md`](orbecore/docs/definitions-and-certificates.md):
 
 - No acceptance is decided by sampled checks.
 - No test expectation is loosened and no test input is edited to make a result pass.
@@ -58,14 +58,14 @@ A kernel pull request follows [`solidcore/docs/layers.md`](solidcore/docs/layers
 
 Drawings work targets the `drawings` branch, not `main`.
 
-### Updating a PR that was moved from solidcore
+### Updating a PR that was moved from orbecore
 
-solidcore's open PRs were re-opened here on `moved/solidcore-N` branches in tangency-labs, so
+orbecore's open PRs were re-opened here on `moved/orbecore-N` branches in tangency-labs, so
 contributors without write access can't push to them. To update one:
 
-1. `git fetch https://github.com/tangency-labs/solidcraft moved/solidcore-N:moved/solidcore-N`, then
-   `git switch moved/solidcore-N`.
-2. Commit your changes on it and push it to your fork: `git push <your-fork> moved/solidcore-N`.
+1. `git fetch https://github.com/tangency-labs/orbe moved/orbecore-N:moved/orbecore-N`, then
+   `git switch moved/orbecore-N`.
+2. Commit your changes on it and push it to your fork: `git push <your-fork> moved/orbecore-N`.
 3. Open a PR against `main` that says "Replaces #M" (M is the moved PR's number). The moved one
    gets closed.
 
@@ -79,24 +79,24 @@ you also need [`trunk`](https://github.com/trunk-rs/trunk)
 ([documentation](https://trunk-rs.github.io/trunk/)).
 
 ```sh
-git clone https://github.com/tangency-labs/solidcraft && cd solidcraft
-cargo run --release -p solidcraft -- --sample      # desktop app with a sample part
+git clone https://github.com/tangency-labs/orbe && cd orbe
+cargo run --release -p orbe -- --sample      # desktop app with a sample part
 cargo xtask test                                   # unit, engine and UI-scenario tests
 cargo xtask ci                                     # before pushing: runs what your change needs
 ```
 
-SolidCraft is the product, repository, Cargo package and executable name.
-Build the desktop app with `cargo build --release -p solidcraft`, or the CLI with
-`cargo build --release -p solidcraft-cli`. Run the CLI with
-`cargo run --release -p solidcraft-cli -- commands` (or `target/release/solidcraft-cli commands`
+OrbeCad is the product, repository, Cargo package and executable name.
+Build the desktop app with `cargo build --release -p orbe`, or the CLI with
+`cargo build --release -p orbe-cli`. Run the CLI with
+`cargo run --release -p orbe-cli -- commands` (or `target/release/orbe-cli commands`
 after building). The old name appears only in the compatibility shims listed in
 [docs/compatibility.md](docs/compatibility.md); don't add new uses of it.
 
-Web: `cd apps/solidcraft-web && trunk serve --release`, then open the printed URL (`?sample`
+Web: `cd apps/orbe-web && trunk serve --release`, then open the printed URL (`?sample`
 opens the sample part, `?webgl` forces WebGL2). Saving and opening files in the browser needs
 HTTPS or localhost, because it uses the Origin Private File System.
 
-Windows from Linux: `cargo xwin build --release --target x86_64-pc-windows-msvc -p solidcraft`.
+Windows from Linux: `cargo xwin build --release --target x86_64-pc-windows-msvc -p orbe`.
 
 ### NixOS: `nix develop`
 
@@ -106,7 +106,7 @@ loader wgpu renders through, and libdbus-1, which rfd's file dialogs reach xdg-d
 through (a dialog then never appears and the pick returns no path):
 
 ```
-ERROR solidcraft: winit EventLoopError: ... The wayland library could not be loaded
+ERROR orbe: winit EventLoopError: ... The wayland library could not be loaded
 ERROR eframe::native::run: Exiting because of error: WGPU error: Failed to create surface for any enabled backend: {}
 ERROR rfd::backend::xdg_desktop_portal::portal::libdbus: Can't connect to a portal: libdbus-1.so not found
 ```
@@ -119,10 +119,10 @@ may need a matching [nixGL wrapper](https://github.com/nix-community/nixGL).
 The default development shell retains the Rust/C toolchain already on `PATH`;
 `nix develop .#rust` supplies the pinned toolchain and builds in `target/nix`.
 
-To launch, use `nix run .#solidcraft -- --sample`. To install the app's terminal
-commands, desktop entry and generated icons, use `nix profile install .#solidcraft`.
+To launch, use `nix run .#orbe -- --sample`. To install the app's terminal
+commands, desktop entry and generated icons, use `nix profile install .#orbe`.
 `nix build` alone creates a build result; it does not install a launcher in your
-desktop menu. The installed `solidcraft` command runs the wrapped app; `solidcraft-cli` is included as
+desktop menu. The installed `orbe` command runs the wrapped app; `orbe-cli` is included as
 well. See
 [Nix installation and troubleshooting](docs/nix.md) for remote-flake commands,
 desktop integration and how to distinguish an old executable on `PATH`.
@@ -136,10 +136,10 @@ The [architecture page](docs/architecture.md) has the layer table. The short ver
 - `crates/dynamics`: multibody dynamics: rigid bodies, joint constraints, gravity and springs,
   integrated in time (RFC #9719). It depends only on `geom`.
 - `crates/kernel`: the B-rep kernel boundary: solids, extrude/revolve, booleans, fillets,
-  meshes, measures and STEP, behind our own API (implemented with `solidcore`). `crates/smlib` is
-  the safe wrapper around `solidcore`, and `solidcore` is vendored in this repository at
-  `solidcore/`; `.github/workflows/solidcore-mirror.yml` mirrors changes to it back to
-  [tangency-labs/solidcore](https://github.com/tangency-labs/solidcore).
+  meshes, measures and STEP, behind our own API (implemented with `orbecore`). `crates/smlib` is
+  the safe wrapper around `orbecore`, and `orbecore` is vendored in this repository at
+  `orbecore/`; `.github/workflows/orbecore-mirror.yml` mirrors changes to it back to
+  [tangency-labs/orbecore](https://github.com/tangency-labs/orbecore).
 - `crates/doc`: the document. It holds parameters and expressions, the feature timeline and its
   incremental rebuild, components and occurrences, joints, appearances, and persistent naming.
 - `crates/io`: design files and mesh formats (3MF, STL, OBJ).
@@ -148,25 +148,25 @@ The [architecture page](docs/architecture.md) has the layer table. The short ver
   commands.
 - `crates/ui-egui`: the desktop/web front end (egui + wgpu). It's swappable; nothing below it
   depends on egui.
-- `crates/mcp`, `apps/solidcraft`, `apps/solidcraft-cli`, `apps/solidcraft-web`.
+- `crates/mcp`, `apps/orbe`, `apps/orbe-cli`, `apps/orbe-web`.
 
 `cargo xtask layers` fails the build if a lower layer depends on a higher one.
 
-Whether a change belongs in SolidCraft or in SolidCore is decided by
-[`solidcore/docs/layers.md`](solidcore/docs/layers.md). Its tests: the **kernel** (`solidcore`)
-computes geometry any client could use; **ops** (`solidcore-ops`) is a recipe of kernel calls for a
-workflow, with no geometric quantity of its own; the **app** (SolidCraft) holds state and maps input
+Whether a change belongs in OrbeCad or in OrbeCore is decided by
+[`orbecore/docs/layers.md`](orbecore/docs/layers.md). Its tests: the **kernel** (`orbecore`)
+computes geometry any client could use; **ops** (`orbecore-ops`) is a recipe of kernel calls for a
+workflow, with no geometric quantity of its own; the **app** (OrbeCad) holds state and maps input
 to commands, with no geometry math.
 
 ## Rules that aren't negotiable
 
-1. **Independent.** SolidCraft is independent. Behaviour is designed from public
+1. **Independent.** OrbeCad is independent. Behaviour is designed from public
    documentation, general CAD conventions and user feedback. Reference tests use analytic values
    and open-source tools. We don't drive, script, automate or extract data from commercial CAD
    products, and we never copy another product's code, icons, artwork, help text, tooltips,
    templates or materials. Command ids are our own (`solid.fillet`).
 2. **No GPL/LGPL/AGPL code, not even reading it.** That rules out OpenCASCADE, FreeCAD
-   (including planegcs), SolveSpace, CadQuery/OCP, LibreCAD and QCAD. SolidCraft is
+   (including planegcs), SolveSpace, CadQuery/OCP, LibreCAD and QCAD. OrbeCad is
    MIT OR Apache-2.0, and its solver and blends are written from the maths. (Running an
    open-source application to get reference values for a test is fine; reading its source is
    not.) Permissive
@@ -180,12 +180,12 @@ to commands, with no geometry math.
    `cargo xtask assets` enforces this.
 4. **Never crash.** People trust a CAD app with their work.
    - Non-test code never uses `unwrap`, `expect`, `panic!` or indexing on input-derived data.
-     There's no `unsafe` outside `apps/solidcraft/src/open_documents.rs` (macOS file-open events),
-     `apps/solidcraft/src/native_crash.rs` (Windows native crash capture) and
+     There's no `unsafe` outside `apps/orbe/src/open_documents.rs` (macOS file-open events),
+     `apps/orbe/src/native_crash.rs` (Windows native crash capture) and
      `crates/threedx-client/src/macos.rs` (the 3Dconnexion driver's client API on macOS), and the
      compiler denies it.
    - An unsupported case returns an error ("not supported yet: …"); it never panics.
-   - Every call into the vendored kernel goes through `solidcraft_kernel::guard`.
+   - Every call into the vendored kernel goes through `orbe_kernel::guard`.
    - Every crash fix comes with a regression test.
 5. **Everything is a command, with a test.** A new feature means a `CommandSpec` in
    `crates/engine/src/cmd/` with input and output schemas (see
@@ -200,12 +200,12 @@ to commands, with no geometry math.
    `navigation::handle`; never read drags, the wheel or pinch to move the camera yourself. The
    `hand_rolled_camera_input_is_rejected` test fails if a page does.
 7. **Build UI from the kit.** See the component gallery at
-   [docs.solidcraft.io/kit/](https://docs.solidcraft.io/kit/) before adding UI: every `ui_kit`
+   [docs.orbe.io/kit/](https://docs.orbe.io/kit/) before adding UI: every `ui_kit`
    component live, with how to call it and its do's and don'ts (`cargo run -p ui-kit-gallery`
    opens it on the desktop).
 
 Labels, parameter docs, messages and docs use the terms in the
-[glossary](https://docs.solidcraft.io/reference/glossary.html): one term for each idea. A change that adds a new
+[glossary](https://docs.orbe.io/reference/glossary.html): one term for each idea. A change that adds a new
 idea adds its term there.
 
 [AGENTS.md](AGENTS.md) has the long form of these rules. It's written for AI agents, but it's
@@ -222,21 +222,21 @@ the most complete description of the house style.
 The reference for what the kernel builds is the kernel-cases ladder (`tests/kernel-cases/ladder/`,
 `cargo xtask kernel-cases --ladder`, [docs/kernel-ladder.md](docs/kernel-ladder.md)).
 
-**Kernel cases go to solidcore.** A case that checks a kernel operation (a boolean, a blend, a
-shell, a sweep, an import's geometry) is a new entry in solidcore's corpus,
-`solidcore/crates/solidcore/tests/kernel_cases/<area>/` in this repository, with an answer
+**Kernel cases go to orbecore.** A case that checks a kernel operation (a boolean, a blend, a
+shell, a sweep, an import's geometry) is a new entry in orbecore's corpus,
+`orbecore/crates/orbecore/tests/kernel_cases/<area>/` in this repository, with an answer
 in closed form or exact. Draft it as a rig case here, export it with
 `cargo xtask kernel-cases --area <area> --export DIR`, add `DIR/<area>/<case>.json` and its
-`.bodies.json.gz` under `solidcore`, and delete the draft; or write the entry by hand as
+`.bodies.json.gz` under `orbecore`, and delete the draft; or write the entry by hand as
 that folder's README describes. The mirror workflow pushes the change to
-[tangency-labs/solidcore](https://github.com/tangency-labs/solidcore). `tests/kernel-cases/` takes
+[tangency-labs/orbecore](https://github.com/tangency-labs/orbecore). `tests/kernel-cases/` takes
 no new cases: its `CASES` list only shrinks (`cargo xtask lists`). App-level cases (what a command
-does, the UI, product rules) stay in SolidCraft, as tests in their area's existing test file or UI
+does, the UI, product rules) stay in OrbeCad, as tests in their area's existing test file or UI
 scenarios.
 
 The naming corpus checks persistent names: every name a corpus design stores still finds a face or
 an edge, and two builds name its faces and edges alike
-(`cargo test --profile ci -p solidcraft-cli --test naming_corpus`).
+(`cargo test --profile ci -p orbe-cli --test naming_corpus`).
 [docs/mutation-testing.md](docs/mutation-testing.md) shows how to find kernel behaviour these
 black-box suites miss.
 
@@ -268,7 +268,7 @@ in the PR. `cargo xtask test` builds the tests with it and then runs every test 
 (`cargo test` runs them one after another); arguments after `--` go to each binary, e.g.
 `cargo xtask test -- shell`. Builds and tests use all your cores by default; nothing in the
 repo limits them. Only if you want fewer (say, to keep a shared machine usable), set
-`SOLIDCRAFT_TEST_JOBS` to a positive integer: it bounds how many top-level test/side commands
+`ORBE_TEST_JOBS` to a positive integer: it bounds how many top-level test/side commands
 `cargo xtask test` and `cargo xtask ci` run at once, and the sequential wasm/doc worker
 consumes one of those slots. Every binary and side check still runs after failures.
 Without the variable the existing concurrency is unchanged. With it set, each test binary
@@ -296,13 +296,13 @@ Pull requests skip a few heavy tests (one to twelve minutes each), which run in 
 Check that validation after merging. They are listed in
 `.config/nextest.toml` and the [testing page](docs/book/src/dev/testing.md):
 
-- `solidcraft-engine`: `tests::hostile_params_never_panic`, everything in `tests::robustness`,
+- `orbe-engine`: `tests::hostile_params_never_panic`, everything in `tests::robustness`,
   `pattern_suppress_tests::enclosure_arc_extinction_keeps_a_real_sharp_inner_lip_after_resize_and_reopen`,
   `pattern_suppress_tests::enclosure_datums_follow_wall_height_and_board_depth_with_material_proofs`,
   `cmd::plastic::tests::enclosure_snap_fit_follows_resized_front_wall`, the `atomic_commands` contract tests
-- `solidcraft-kernel`: `tests::boolean_identity_on_tangent_primitives`, `tspline::tests::hostile_tsplines_never_panic`, and the `boolean_props` property tests
+- `orbe-kernel`: `tests::boolean_identity_on_tangent_primitives`, `tspline::tests::hostile_tsplines_never_panic`, and the `boolean_props` property tests
   (these run only in the nightly "Property tests" job: their inputs are random, so main skips them too)
-- `solidcraft-ui-egui` scenarios: `acceptance_sensor_enclosure`
+- `orbe-ui-egui` scenarios: `acceptance_sensor_enclosure`
 
 **The action matrix** tries every ordinary action on every face, edge, vertex and body of a
 corpus of designs against a checked-in ratchet ([docs/action-matrix.md](docs/action-matrix.md)).
@@ -310,16 +310,16 @@ A pull request that makes an action pass should record it with `cargo xtask acti
 one that makes a passing action fail fails the sample every CI run checks.
 
 **The reference tests** live in [`tests/oracle/`](tests/oracle/), each a `recipe.json`
-in our own format with an `expected.json` beside it. SolidCraft rebuilds the recipe and compares
+in our own format with an `expected.json` beside it. OrbeCad rebuilds the recipe and compares
 body count, volume, area, centre of mass and bounding box (and, where there is a `reference.stl`,
 the surface itself). Expected values are either worked out in closed form
 (`tools/oracle-analytic/`) or computed by building the same recipe in FreeCAD, run as a separate
 program (`tools/freecad-oracle/`); each file says which. The generated
 [reference test report](docs/oracle.md) has the current case count and results. The reference-test
 CI job runs `cargo xtask oracle` during full validation, and on pull requests that reach
-`solidcraft-cli`. A case that
+`orbe-cli`. A case that
 fails because of a known bug names its issue in `expected.json` (`"known_failure": "#123"`);
-never change an expected value to match SolidCraft's output.
+never change an expected value to match OrbeCad's output.
 
 ### Quarantining a flaky test
 
@@ -333,7 +333,7 @@ test and delete the line. A test that fails every time belongs on `KNOWN_FAILING
 
 ## Changing the design file format
 
-A design file says which format it is in (`"format": "solidcraft/N"`). If your change saves
+A design file says which format it is in (`"format": "orbe/N"`). If your change saves
 something new in a design (a field, a feature type, a new kind of name), or makes older designs
 mean something else, it needs a format change. **Add one file, and edit nothing shared:**
 
@@ -398,11 +398,11 @@ and a fresh CI run:
 
 ## Sending a change
 
-1. Work is tracked in [GitHub issues](https://github.com/tangency-labs/solidcraft/issues), labelled
+1. Work is tracked in [GitHub issues](https://github.com/tangency-labs/orbe/issues), labelled
    by area (`area:kernel`, `area:sketch`, `area:doc`, `area:ui`, `area:infra`). For anything
    bigger than a bug fix that has no issue yet, open one first. **Claim the issue with a draft
    PR** before you start, so two people don't build the same thing:
-   - Check nobody has it: `gh pr list -R tangency-labs/solidcraft --state open --search "#N"`.
+   - Check nobody has it: `gh pr list -R tangency-labs/orbe --state open --search "#N"`.
    - Branch from the latest `main`, commit `git commit --allow-empty -m "claim: #N"`, push, and
      open a **draft** PR titled `<summary> (#N)`, e.g. `Fillet: variable radius along a chain (#123)`.
    - **The lowest-numbered open PR for an issue wins.** If yours lost, close it (or offer to help
@@ -433,7 +433,7 @@ and a fresh CI run:
    runners. On the fork, set two repository variables (Settings, Secrets and variables, Actions,
    Variables): `CI_RUNNER` to `ubuntu-24.04` and `CI_RUNNER_WINDOWS` to `windows-latest`. Then
    open Actions, CI, Run workflow, pick your branch and tick "Also check WebAssembly and RISC-V"
-   (or `gh workflow run ci.yml --ref <branch> -f cross_compile=true -R <you>/solidcraft`). That
+   (or `gh workflow run ci.yml --ref <branch> -f cross_compile=true -R <you>/orbe`). That
    runs the jobs the merge queue runs, plus the RISC-V build, more slowly than the project's
    runners, so each job's time limit is three times the usual one while `CI_RUNNER` is set.
 4. Reference the issue (`Fixes #12`). In the PR, say what you tested and how. For geometry work, include the measured numbers (and
@@ -504,7 +504,7 @@ Re-run only a job that runner trouble cancelled, with "Re-run failed jobs". Whil
 active, follow an open PR through its status changes; at handoff, clearly identify anything
 still awaiting merge.
 
-Much of SolidCraft so far was written by AI coding agents (Claude) working in parallel, each
+Much of OrbeCad so far was written by AI coding agents (Claude) working in parallel, each
 owning one area, with a human setting direction and reporting bugs. Their working notes are in
 [AGENTS.md](AGENTS.md). Human contributors are just as welcome. Use whatever tools you like, as
 long as the change meets the rules above.
@@ -536,17 +536,17 @@ correct them freely and it won't put them back.
   steps, removes the label; an issue that stays in `needs-info` for 14 days is closed, and can be
   reopened any time. Feature requests, app reports with their details, and maintainers' issues
   are never asked.
-- `needs-triage` is the queue: [open issues with it](https://github.com/tangency-labs/solidcraft/issues?q=is%3Aopen+label%3Aneeds-triage).
+- `needs-triage` is the queue: [open issues with it](https://github.com/tangency-labs/orbe/issues?q=is%3Aopen+label%3Aneeds-triage).
 
 ## Where help is wanted most
 
-**Kernel speed (slow fillets, booleans, STEP):** report slow cases with a file under the `kernel-perf` label, and put kernel effort into the vendored kernel, [solidcore](https://github.com/tangency-labs/solidcore) ([progress](https://tangency-labs.github.io/solidcore/)). See [#1597](https://github.com/tangency-labs/solidcraft/issues/1597).
+**Kernel speed (slow fillets, booleans, STEP):** report slow cases with a file under the `kernel-perf` label, and put kernel effort into the vendored kernel, [orbecore](https://github.com/tangency-labs/orbecore) ([progress](https://tangency-labs.github.io/orbecore/)). See [#1597](https://github.com/tangency-labs/orbe/issues/1597).
 
-See the [`help wanted`](https://github.com/tangency-labs/solidcraft/labels/help%20wanted) and
-[`good first issue`](https://github.com/tangency-labs/solidcraft/labels/good%20first%20issue) labels.
+See the [`help wanted`](https://github.com/tangency-labs/orbe/labels/help%20wanted) and
+[`good first issue`](https://github.com/tangency-labs/orbe/labels/good%20first%20issue) labels.
 In order of how much they'd help users:
 
-1. **Fillet and blend robustness.** Fillets are the vendored kernel's code (`solidcore`).
+1. **Fillet and blend robustness.** Fillets are the vendored kernel's code (`orbecore`).
    Constant, variable-radius and chord fillets work, and so do corners where fillets of
    different radii meet, including three rounds meeting at a vertex. Next are setback corners, fillets along curved edges between curved
    faces, and fillets that consume neighbouring faces.
@@ -584,6 +584,6 @@ about 250 KB and a clip under about 1 MB.
 ## Licence
 
 By contributing you agree that your contribution is licensed as MIT OR Apache-2.0, like the rest
-of SolidCraft. A contribution to the brand and interface (`crates/ui-kit`, `crates/look`,
+of OrbeCad. A contribution to the brand and interface (`crates/ui-kit`, `crates/look`,
 `crates/theme`, `assets/branding`, `assets/icons/app`) is licensed under
-[LICENSE-BRAND](LICENSE-BRAND), which lets the maintainers also license it as MIT OR Apache-2.0. SolidCraft isn't affiliated with any CAD vendor; product names are trademarks of their owners (see NOTICE).
+[LICENSE-BRAND](LICENSE-BRAND), which lets the maintainers also license it as MIT OR Apache-2.0. OrbeCad isn't affiliated with any CAD vendor; product names are trademarks of their owners (see NOTICE).

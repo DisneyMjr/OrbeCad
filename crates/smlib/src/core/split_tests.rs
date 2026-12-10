@@ -1,8 +1,8 @@
-//! Split Face and Split Body on solidcore, against closed forms: face, edge and vertex counts,
+//! Split Face and Split Body on orbecore, against closed forms: face, edge and vertex counts,
 //! volumes, how many faces each chosen face became, and every result exports to a record that
 //! validates.
 //!
-//! The body is a 10 mm cube [0, 10]^3 on solidcore; the tools are described as
+//! The body is a 10 mm cube [0, 10]^3 on orbecore; the tools are described as
 //! [`crate::ssi::Surface`] describes them.
 
 use super::split::{split_body, split_body_by_sheet, split_faces};
@@ -10,10 +10,10 @@ use super::{Body, area, counts, make_box, to_arrays, volume};
 use crate::Error;
 use crate::export::native;
 use crate::ssi::Spec;
-use solidcore::curve::curve::Curve;
-use solidcore::geom::vector3d::Vec3;
-use solidcore::primitive::api_curves::create_line_segment;
-use solidcore::sweep::api_brep::create_linear_sweep;
+use orbecore::curve::curve::Curve;
+use orbecore::geom::vector3d::Vec3;
+use orbecore::primitive::api_curves::create_line_segment;
+use orbecore::sweep::api_brep::create_linear_sweep;
 
 const X: [f64; 3] = [1.0, 0.0, 0.0];
 const Y: [f64; 3] = [0.0, 1.0, 0.0];
@@ -81,7 +81,7 @@ fn rel(a: f64, b: f64) -> f64 {
 
 fn valid(name: &str, b: &Body) {
     let (rec, _) = native(&to_arrays(b).unwrap()).unwrap_or_else(|e| panic!("{name}: record: {e:?}"));
-    solidcore_ops::record_check::validate(&rec).unwrap_or_else(|e| panic!("{name}: record: {e}"));
+    orbecore_ops::record_check::validate(&rec).unwrap_or_else(|e| panic!("{name}: record: {e}"));
 }
 
 fn judge(name: &str, who: &str, got: Got) -> Got {
@@ -103,7 +103,7 @@ fn judge(name: &str, who: &str, got: Got) -> Got {
     got
 }
 
-fn solidcore_case(name: &str) -> Got {
+fn orbecore_case(name: &str) -> Got {
     let (op, _) = case(name);
     let got = match &op {
         Op::Faces(faces, tools) => {
@@ -128,7 +128,7 @@ fn solidcore_case(name: &str) -> Got {
             }
         }),
     };
-    judge(name, "solidcore", got)
+    judge(name, "orbecore", got)
 }
 
 macro_rules! cases {
@@ -136,8 +136,8 @@ macro_rules! cases {
         mod $m {
             #[test]
             $(#[$ign])?
-            fn solidcore_matches_the_closed_form() {
-                let _ = super::solidcore_case(stringify!($m));
+            fn orbecore_matches_the_closed_form() {
+                let _ = super::orbecore_case(stringify!($m));
             }
         }
     )*};
@@ -213,16 +213,16 @@ fn a_sheet_is_not_split_by_a_whole_sphere() {
 /// Faces of the box -20..5 x -20..20 x -20..5 copied off it into a sheet (`CopyFaces` with merge,
 /// as the capi's test): the top z = 5 and, with `side`, the side x = 5 too.
 fn lid(side: bool) -> Body {
-    use solidcore::EntityRef;
-    use solidcore::geom::tol::USE_DEFAULT;
-    use solidcore::query::api_queries::face_internal_point;
-    use solidcore::topology::brep::p1::faces;
-    use solidcore::topology::brep::p2::ArenaNotifyState;
-    use solidcore::topology::brep::p3::new_brep;
-    use solidcore::topology::brep::p7::copy_faces;
+    use orbecore::EntityRef;
+    use orbecore::geom::tol::USE_DEFAULT;
+    use orbecore::query::api_queries::face_internal_point;
+    use orbecore::topology::brep::p1::faces;
+    use orbecore::topology::brep::p2::ArenaNotifyState;
+    use orbecore::topology::brep::p3::new_brep;
+    use orbecore::topology::brep::p7::copy_faces;
     let slab = make_box([-20.0; 3], [25.0, 40.0, 25.0]).unwrap();
     super::run("sheet", |k| {
-        let mut whole = solidcore::topology::brep::p3::brep_copy(k, &slab.kernel())?;
+        let mut whole = orbecore::topology::brep::p3::brep_copy(k, &slab.kernel())?;
         let mut picked = Vec::new();
         for f in faces(&whole, None)? {
             let p = face_internal_point(k, &mut whole, f)?;
@@ -284,20 +284,20 @@ fn the_body_stays_as_it_was() {
     assert!(rel(volume(&b, 1e-8).unwrap(), 1000.0) < 1e-12);
 }
 
-/// A one-face sheet on a B-spline surface (as SolidCraft's extrude of a sketch spline makes it:
+/// A one-face sheet on a B-spline surface (as OrbeCad's extrude of a sketch spline makes it:
 /// the cubic through (0, 0), (13, -8), (27, 8), (40, 0) in x and z, straight along y over
 /// [0, 40]) cut by four plane strips standing on the square [12, 28]^2: the strips meet the
 /// face inside its bounds, so the face's surface is intersected through its face's trimmed
 /// cache. The square comes out as a face of its own, the sheet holed by it.
 #[test]
 fn a_spline_sheet_is_cut_by_strips_inside_it() {
-    use solidcore::geom::tol::USE_DEFAULT;
-    use solidcore::geom::vector3d::Vec3;
-    use solidcore::nurbs::b_spline_curve::p1::KnotType;
-    use solidcore::nurbs::b_spline_surface::p1::{BSplineSurface, BSplineSurfaceForm, CanonicalSurfaceData};
-    use solidcore::surface::surface::Surface;
-    use solidcore::topology::brep::p3::new_brep;
-    use solidcore::topology::brep::p8::create_face_from_surface;
+    use orbecore::geom::tol::USE_DEFAULT;
+    use orbecore::geom::vector3d::Vec3;
+    use orbecore::nurbs::b_spline_curve::p1::KnotType;
+    use orbecore::nurbs::b_spline_surface::p1::{BSplineSurface, BSplineSurfaceForm, CanonicalSurfaceData};
+    use orbecore::surface::surface::Surface;
+    use orbecore::topology::brep::p3::new_brep;
+    use orbecore::topology::brep::p8::create_face_from_surface;
     // Control points u-major: the curve's four, each at y = 0 and y = 40.
     let curve = [[0.0, 0.0], [13.0, -8.0], [27.0, 8.0], [40.0, 0.0]];
     let pts: Vec<Vec3> = curve.iter().flat_map(|[x, z]| [Vec3::new(*x, 0.0, *z), Vec3::new(*x, 40.0, *z)]).collect();

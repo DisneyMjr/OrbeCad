@@ -7,7 +7,7 @@
 //!   plane too, keeps only the faces the cut made, by the cut's history. Their loops' edges are read
 //!   on the view's plane ([`Body::planar_edges`]), so a cut hole's edge bounds its face and nothing is
 //!   hatched inside it.
-//! - **Which hatch a body takes is the screen's rule** ([`solidcraft_viewport::hatch::hatches`]):
+//! - **Which hatch a body takes is the screen's rule** ([`orbe_viewport::hatch::hatches`]):
 //!   45° or 135°, and bodies whose cut faces touch differ. It is seeded by the body's name, so a body
 //!   keeps its hatch across edits. On paper the screen's colour becomes a spacing, the other way
 //!   drafting tells touching parts apart.
@@ -23,19 +23,19 @@
 use std::collections::BTreeMap;
 use std::f64::consts::FRAC_PI_4;
 
-use solidcore_record::brep::Loop;
-use solidcore_record::profile::line_family::LineFamily;
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_doc::drawing::hatch::Pattern;
-use solidcraft_doc::drawing::view::Cut;
-use solidcraft_geom::Similarity2;
-use solidcraft_geom::drawing_view::ViewFrame;
-use solidcraft_geom::paper::line::{LineGroup, LineKind};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::history::{FaceOrigin, History};
-use solidcraft_kernel::services::profile::Mark;
-use solidcraft_kernel::{Body, PlanarPiece};
-use solidcraft_viewport::hatch::{CutPart, HATCH_COLOURS, hatches as pick, seed};
+use orbecore_record::brep::Loop;
+use orbecore_record::profile::line_family::LineFamily;
+use orbecore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
+use orbe_doc::drawing::hatch::Pattern;
+use orbe_doc::drawing::view::Cut;
+use orbe_geom::Similarity2;
+use orbe_geom::drawing_view::ViewFrame;
+use orbe_geom::paper::line::{LineGroup, LineKind};
+use orbe_geom::prelude::*;
+use orbe_kernel::history::{FaceOrigin, History};
+use orbe_kernel::services::profile::Mark;
+use orbe_kernel::{Body, PlanarPiece};
+use orbe_viewport::hatch::{CutPart, HATCH_COLOURS, hatches as pick, seed};
 
 use super::ShownSet;
 
@@ -49,7 +49,7 @@ const SPACINGS: [f64; HATCH_COLOURS] = [1.0, 0.6, 1.6];
 /// face to be a cut face.
 const FACING: f64 = 1.0 - 1e-9;
 /// The half-space box's place among a section's operands: the section is the body's intersection
-/// with it, and keeps that boolean's history over the body, then the box ([`solidcraft_kernel::half_space`]).
+/// with it, and keeps that boolean's history over the body, then the box ([`orbe_kernel::half_space`]).
 const CUTTER: usize = 1;
 /// How closely a cut face's curved edges are followed for the hatcher, in paper millimetres.
 /// The hatcher's work grows with the square of an outline's points, and its budget refused a
@@ -183,7 +183,7 @@ fn thin(region: &Region2, spacing: f64) -> bool {
 
 /// How the section `section` of `uncut` along `plane` tells its cut faces, by exact geometry and the
 /// cut's history; `None` when nothing of `uncut` was cut. The section keeps the side `plane`'s normal
-/// points to ([`solidcraft_doc::ModelBody::section`]).
+/// points to ([`orbe_doc::ModelBody::section`]).
 /// - `uncut` doesn't reach past the plane, by its exact box: it only touches the plane, and a face of
 ///   it there (where two parts meet) is its own. Nothing is cut.
 /// - The section has the cut's history: [`CutFaces::Traced`].
@@ -229,7 +229,7 @@ fn faces_on(body: &Body, telling: CutFaces, plane: &Plane, basis: &Plane) -> Vec
         if !facing_out_on(body, index, plane, tol) || history.is_some_and(|h| !made_by_cut(h, index)) {
             continue;
         }
-        let loops: Vec<&[solidcore_record::brep::OrientedEdge]> = face
+        let loops: Vec<&[orbecore_record::brep::OrientedEdge]> = face
             .loops
             .iter()
             .filter_map(|l| match l {
@@ -287,7 +287,7 @@ fn piece_segs(piece: &PlanarPiece) -> Option<Vec<Seg2>> {
         PlanarPiece::Seg(s) => Some(vec![*s]),
         PlanarPiece::Spline(s) => {
             let degree = u8::try_from(s.degree).ok()?;
-            let nurbs = solidcraft_sketch::Nurbs { knots: s.knots.clone(), weights: s.weights.clone() };
+            let nurbs = orbe_sketch::Nurbs { knots: s.knots.clone(), weights: s.weights.clone() };
             let n = (s.points.len() * SPLINE_SAMPLES).clamp(2, MAX_SPLINE_SAMPLES);
             let points: Vec<Vec2> = (0..=n).map(|i| nurbs.point(&s.points, degree, i as f64 / n as f64)).collect::<Option<_>>()?;
             Some(points.windows(2).filter_map(|w| Some(Seg2::Line { a: *w.first()?, b: *w.get(1)? })).collect())
@@ -310,8 +310,8 @@ fn outline(regions: &[Region2]) -> Vec<(Vec3, Vec3)> {
 
 #[cfg(test)]
 mod tests {
-    use solidcraft_kernel::history::{Change, FaceProv};
-    use solidcraft_kernel::{BoolOp, boolean, box_solid, half_space};
+    use orbe_kernel::history::{Change, FaceProv};
+    use orbe_kernel::{BoolOp, boolean, box_solid, half_space};
 
     use super::*;
 

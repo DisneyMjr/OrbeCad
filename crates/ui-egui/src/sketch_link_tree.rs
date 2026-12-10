@@ -5,9 +5,9 @@
 //! document and run commands.
 
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::sketch::{Link, LinkKind, LinkSource};
-use solidcraft_theme::Tokens;
+use orbe_engine::Sel;
+use orbe_engine::sketch::{Link, LinkKind, LinkSource};
+use orbe_theme::Tokens;
 
 use crate::{
     SolveApp,
@@ -30,8 +30,8 @@ pub(crate) fn has_links(app: &SolveApp, sketch: u64) -> bool {
 fn label(app: &SolveApp, link: &Link) -> String {
     let what = link.source.describe();
     let mut label = match link.kind {
-        LinkKind::Intersect => format!("{}: {what}", solidcraft_ui_text::tr_label("Intersect")),
-        LinkKind::Include => format!("{}: {what}", solidcraft_ui_text::tr_label("Include 3D Geometry")),
+        LinkKind::Intersect => format!("{}: {what}", orbe_ui_text::tr_label("Intersect")),
+        LinkKind::Include => format!("{}: {what}", orbe_ui_text::tr_label("Include 3D Geometry")),
         _ => {
             let mut chars = what.chars();
             chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
@@ -40,7 +40,7 @@ fn label(app: &SolveApp, link: &Link) -> String {
     if let Some(p) = &link.placement
         && !p.source.is_empty()
     {
-        label.push_str(&format!(" ({})", solidcraft_engine::doc::project::path_label(&app.session.doc, &p.source)));
+        label.push_str(&format!(" ({})", orbe_engine::doc::project::path_label(&app.session.doc, &p.source)));
     }
     label
 }
@@ -84,7 +84,7 @@ fn entries(app: &SolveApp, sketch: u64) -> Vec<Entry> {
             let mut text = label(app, link);
             let state = status(app, sketch, link);
             if let Some(state) = state {
-                text.push_str(&format!(" — {}", solidcraft_ui_text::tr_label(state)));
+                text.push_str(&format!(" — {}", orbe_ui_text::tr_label(state)));
             }
             let curves =
                 sk.link_curves(&link.id).into_iter().filter_map(|c| sk.curves.get(c)).map(|c| Sel::SketchCurve { id: c.id.clone(), sketch: None });
@@ -215,8 +215,8 @@ mod tests {
                 let stored = h.app.session.doc.sketch(receiver).unwrap().link(link).unwrap();
                 assert_eq!(stored.placement.as_ref().map(|p| p.source.clone()), expected);
                 h.app.run("sketch.finish", json!({})).unwrap();
-                let mut reopened = solidcraft_engine::Session::default();
-                reopened.doc = solidcraft_engine::doc::format::read(&h.app.session.doc.to_json()).unwrap().into();
+                let mut reopened = orbe_engine::Session::default();
+                reopened.doc = orbe_engine::doc::format::read(&h.app.session.doc.to_json()).unwrap().into();
                 reopened.refresh();
                 let st = reopened.model.state();
                 let l = st.sketch(receiver).unwrap().sketch.link(link).unwrap();
@@ -237,7 +237,7 @@ mod tests {
             h.app.run("sketch.edit", json!({"sketch":sketch})).unwrap();
             let sk = h.app.session.doc.sketch(sketch).unwrap();
             let victim =
-                sk.link_curves(&face).into_iter().find(|c| matches!(sk.curves[*c].kind, solidcraft_engine::sketch::CurveKind::Line { .. })).unwrap();
+                sk.link_curves(&face).into_iter().find(|c| matches!(sk.curves[*c].kind, orbe_engine::sketch::CurveKind::Line { .. })).unwrap();
             let victim = sk.curves[victim].id.clone();
             let before = h.app.session.doc.to_json();
             crate::delete::request(&mut h.app, json!({"items":[{"type":"sketch_curve","id":victim}]}));
@@ -249,8 +249,8 @@ mod tests {
             let sk = h.app.session.doc.sketch(sketch).unwrap();
             assert!(sk.curve_index(&victim).is_none());
             assert_eq!(sk.link(&face).is_some(), enhanced, "confirmation uses the choice at request time");
-            let mut reopened = solidcraft_engine::Session::default();
-            reopened.doc = solidcraft_engine::doc::format::read(&h.app.session.doc.to_json()).unwrap().into();
+            let mut reopened = orbe_engine::Session::default();
+            reopened.doc = orbe_engine::doc::format::read(&h.app.session.doc.to_json()).unwrap().into();
             reopened.refresh();
             assert_eq!(reopened.doc.sketch(sketch).unwrap().link(&face).is_some(), enhanced);
             assert!(reopened.doc.sketch(sketch).unwrap().curve_index(&victim).is_none());
@@ -267,7 +267,7 @@ mod tests {
                 let victim = sk
                     .link_curves(&face)
                     .into_iter()
-                    .find(|c| matches!(sk.curves[*c].kind, solidcraft_engine::sketch::CurveKind::Line { .. }))
+                    .find(|c| matches!(sk.curves[*c].kind, orbe_engine::sketch::CurveKind::Line { .. }))
                     .unwrap();
                 let mut p = json!({"entities":[sk.curves[victim].id]});
                 if let Some(policy) = policy {
@@ -424,7 +424,7 @@ mod tests {
             assert_eq!(h.app.tool.as_ref().map(|t| t.cmd), Some("sketch.repair_link"));
             // A:1's top face, the same shape as the one that went.
             h.settle();
-            h.app.cam.target = solidcore_record::Vec3::new(20.0, 20.0, 10.0);
+            h.app.cam.target = orbecore_record::Vec3::new(20.0, 20.0, 10.0);
             h.app.cam.distance = 200.0;
             let at = h.call("ui.at", json!({"world":[5,5,10]}))["result"].clone();
             h.step(&json!({ "click": at })).unwrap();

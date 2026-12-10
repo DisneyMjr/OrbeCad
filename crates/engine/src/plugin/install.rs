@@ -4,7 +4,7 @@
 
 use super::{Manifest, parse_manifest};
 use craft_plugin::HostError;
-use solidcraft_io::safe_zip;
+use orbe_io::safe_zip;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::{Path, PathBuf};
 
@@ -243,7 +243,7 @@ pub fn install_locked(plugin: &Unpacked, plugins: &Path, replace: bool) -> Resul
     // Preflight logical destinations before the staging folder writes or a replacement deletes.
     // Checking only the plugin folder would bypass a scoped caller's hidden-file restrictions.
     for path in std::iter::once(target.clone()).chain(plugin.files.iter().map(|file| target.join(&file.path))) {
-        solidcraft_io::vfs::check_new(&path.to_string_lossy()).map_err(|e| InstallError::Io(e.to_string()))?;
+        orbe_io::vfs::check_new(&path.to_string_lossy()).map_err(|e| InstallError::Io(e.to_string()))?;
     }
     if target.exists() {
         super::package::check_remove_tree(&target).map_err(|e| InstallError::Io(e.to_string()))?;

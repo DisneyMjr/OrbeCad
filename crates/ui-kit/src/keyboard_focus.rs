@@ -66,7 +66,7 @@ struct TabSelects {
 
 impl egui::Plugin for TabSelects {
     fn debug_name(&self) -> &'static str {
-        "solidcraft_tab_selects"
+        "orbe_tab_selects"
     }
 
     // Raw input, before any widget consumes the key.

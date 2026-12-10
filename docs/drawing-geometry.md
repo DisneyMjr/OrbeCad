@@ -1,7 +1,7 @@
 # Neutral section geometry (W01a)
 
 W01a, [#2053][issue] / [PR #2085][pr], adds the L0
-[`solidcraft_geom::section`][section-source] representation and structural validation. See the
+[`orbe_geom::section`][section-source] representation and structural validation. See the
 [foundation ledger](drawing-foundations.md) for dependencies and the remaining
 W01 work. This contract is deliberately smaller than the eventual section and
 projection result described in the [Drawing plan][plan].
@@ -239,13 +239,13 @@ identity handling with that contributor before further overlapping claims.
 
 W01a can unblock review of representation and structural invariants. W02-W04 still
 need the producer contract for source/provenance, outcomes, completeness and
-accuracy, plus an agreed kernel/solidcore boundary. Persistent Drawing files,
+accuracy, plus an agreed kernel/orbecore boundary. Persistent Drawing files,
 fonts, profiles and PDF are not prerequisites for standalone section work.
 
-[issue]: https://github.com/tangency-labs/solidcraft/issues/2053
-[pr]: https://github.com/tangency-labs/solidcraft/pull/2085
-[plan]: https://github.com/tangency-labs/solidcraft/issues/860#issuecomment-6234779815
-[producer-pr]: https://github.com/tangency-labs/solidcraft/pull/2068
+[issue]: https://github.com/tangency-labs/orbe/issues/2053
+[pr]: https://github.com/tangency-labs/orbe/pull/2085
+[plan]: https://github.com/tangency-labs/orbe/issues/860#issuecomment-6234779815
+[producer-pr]: https://github.com/tangency-labs/orbe/pull/2068
 [section-source]: ../crates/geom/src/section.rs
 [tests-source]: ../crates/geom/src/section_tests.rs
 [plane-source]: ../crates/geom/src/plane.rs

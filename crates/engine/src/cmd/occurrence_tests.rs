@@ -1,7 +1,7 @@
 // Exact occurrence workflows through the same commands used by the Browser.
 use crate::Session;
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
+use orbe_geom::prelude::*;
 
 fn run(s: &mut Session, command: &str, p: Value) -> Value {
     s.execute(command, &p).unwrap()
@@ -20,7 +20,7 @@ fn near(value: &Value, expected: f64) {
 #[test]
 fn component_origins_keep_nested_copies_and_visibility_separate() {
     use crate::origins;
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     let (parent, first) = created(&mut s, "Assembly");
     run(&mut s, "occurrence.move", json!({"occurrence":first,"translate":[100,0,0]}));
@@ -68,7 +68,7 @@ fn component_origins_keep_nested_copies_and_visibility_separate() {
 #[test]
 fn component_origin_picks_use_world_geometry_and_follow_the_placement() {
     use crate::origins;
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session { param_check: crate::schema::ParamCheck::Strict, ..Session::default() };
     let (component, occurrence) = created(&mut s, "Part");
     run(&mut s, "occurrence.move", json!({"occurrence":occurrence,"translate":[20,30,40],"axis":[1,0,0],"angle":"90 deg"}));
@@ -158,8 +158,8 @@ fn deleting_a_placement_prunes_its_shown_origin_and_undo_restores_it() {
 #[test]
 fn bare_datum_keys_name_their_item_in_construct_refs() {
     use crate::origins;
-    use solidcraft_doc::construct::{AxisDef, DatumItem, GeoRef};
-    use solidcraft_doc::{FeatureKind, PlaneRef};
+    use orbe_doc::construct::{AxisDef, DatumItem, GeoRef};
+    use orbe_doc::{FeatureKind, PlaneRef};
     let mut s = Session::default();
     let (parent, first) = created(&mut s, "Parent");
     run(&mut s, "component.create", json!({"name": "Child", "parent": "Parent"}));
@@ -275,7 +275,7 @@ fn component_ids_take_priority_over_numeric_names_and_survive_reopen() {
     }
     run(&mut s, "component.activate", json!({"component":"03"}));
     assert_eq!(s.active_component, zero_name);
-    let mut reopened = Session::opened(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap(), None);
+    let mut reopened = Session::opened(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap(), None);
     run(&mut reopened, "component.rename", json!({"component":target.to_string(),"name":"Renamed"}));
     assert_eq!(reopened.doc.components.iter().find(|component| component.id == named).unwrap().name, "3");
     assert_eq!(reopened.doc.find_component("Renamed"), Some(target));
@@ -684,8 +684,8 @@ fn duplicate_nested_labels_use_full_path_and_reopen_undo_preserve_placements() {
     let (parent_component, parent) = created(&mut s, "Parent");
     let (_, child) = created(&mut s, "Child");
     run(&mut s, "solid.box", json!({"length":1,"width":1,"height":1}));
-    let parent2 = s.doc_mut().add_occurrence(parent_component, 0, solidcraft_doc::IDENTITY).unwrap();
-    let parent3 = s.doc_mut().add_occurrence(parent_component, 0, solidcraft_doc::IDENTITY).unwrap();
+    let parent2 = s.doc_mut().add_occurrence(parent_component, 0, orbe_doc::IDENTITY).unwrap();
+    let parent3 = s.doc_mut().add_occurrence(parent_component, 0, orbe_doc::IDENTITY).unwrap();
     for o in s.doc_mut().occurrences.iter_mut().filter(|o| o.id == parent2 || o.id == parent3) {
         o.name = "Same".into();
     }
@@ -693,7 +693,7 @@ fn duplicate_nested_labels_use_full_path_and_reopen_undo_preserve_placements() {
     let a = s.occurrence_bodies(&[parent2, child], false).unwrap()[0].clone();
     let b = s.occurrence_bodies(&[parent3, child], false).unwrap()[0].clone();
     assert_ne!(a, b);
-    let mut reopened = Session::new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::format::read(&s.doc.to_json()).unwrap());
     assert_eq!(reopened.occurrence_bodies(&[parent2, child], false).unwrap()[0], a);
     assert_eq!(reopened.occurrence_bodies(&[parent3, child], false).unwrap()[0], b);
     run(&mut reopened, "selection.delete", json!({"occurrences":[parent3]}));
@@ -712,7 +712,7 @@ fn compact_duplicated_assembly_exact_resolution_and_expansion_limit() {
         let component = s.doc_mut().add_component(Some(&format!("Level{i}")), parent).unwrap();
         let occurrence = s.doc.occurrence_of(component).unwrap().id;
         path.push(occurrence);
-        s.doc_mut().add_occurrence(component, parent, solidcraft_doc::IDENTITY).unwrap();
+        s.doc_mut().add_occurrence(component, parent, orbe_doc::IDENTITY).unwrap();
         parent = component;
     }
     assert!(s.occurrence_placement(&path).is_ok());
@@ -820,7 +820,7 @@ fn isolate_nested_child_hides_ancestor_material_and_sibling() {
         .add_occurrence(
             child_component,
             parent_component,
-            solidcraft_doc::rigid(solidcore_record::Vec3::new(20.0, 0.0, 0.0), solidcore_record::Vec3::ZERO, solidcore_record::Vec3::Z, 0.0),
+            orbe_doc::rigid(orbecore_record::Vec3::new(20.0, 0.0, 0.0), orbecore_record::Vec3::ZERO, orbecore_record::Vec3::Z, 0.0),
         )
         .unwrap();
     s.refresh();
@@ -984,14 +984,14 @@ fn instance_styles_follow_source_identity_after_collision_rename_and_pending_mov
         assert!((measured["bodies"][0]["mass_g"].as_f64().unwrap() - 0.068).abs() < 1e-8);
     }
     let definition = s.model.state();
-    assert_eq!(solidcraft_kernel::measure(&definition.body("Shared Renamed").unwrap().body).unwrap().bbox.min, solidcore_record::Vec3::ZERO);
+    assert_eq!(orbe_kernel::measure(&definition.body("Shared Renamed").unwrap().body).unwrap().bbox.min, orbecore_record::Vec3::ZERO);
     let painted = s.doc.painted(&world);
     let secondname = s.occurrence_bodies(&[second], false).unwrap()[0].clone();
     let body = painted.body(&secondname).unwrap();
     assert_eq!(body.body.color(), Some([1.0, 0.0, 0.0]));
     assert!(body.body.paint().unwrap().faces.iter().any(|f| f.color == [0.0, 1.0, 0.0]));
-    let bytes = solidcraft_io::export(&painted, &[secondname], solidcraft_io::Format::Step, "InstanceStyles").unwrap();
-    let imported = solidcraft_kernel::step_import(&String::from_utf8(bytes).unwrap()).unwrap();
+    let bytes = orbe_io::export(&painted, &[secondname], orbe_io::Format::Step, "InstanceStyles").unwrap();
+    let imported = orbe_kernel::step_import(&String::from_utf8(bytes).unwrap()).unwrap();
     assert_eq!(imported.bodies.len(), 1);
     assert_eq!(imported.bodies[0].body.color(), Some([1.0, 0.0, 0.0]));
     assert!(imported.bodies[0].body.paint().unwrap().faces.iter().any(|f| f.color == [0.0, 1.0, 0.0]));
@@ -999,7 +999,7 @@ fn instance_styles_follow_source_identity_after_collision_rename_and_pending_mov
 
 /// A design file path in a fresh temporary folder (removed by the caller).
 fn temp_design(tag: &str, ext: &str) -> (std::path::PathBuf, String) {
-    let dir = std::env::temp_dir().join(format!("solidcraft-visibility-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-visibility-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(format!("design.{ext}")).to_string_lossy().to_string();
@@ -1011,7 +1011,7 @@ fn temp_design(tag: &str, ext: &str) -> (std::path::PathBuf, String) {
 /// hidden), the design then has unsaved changes, and showing it again is saved the same way.
 #[test]
 fn hidden_placements_and_bodies_are_saved_with_the_design() {
-    let (dir, path) = temp_design("saved", "solidcraft");
+    let (dir, path) = temp_design("saved", "orbe");
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length":4,"width":4,"height":4,"body_name":"Base"}));
     let (component, first) = created(&mut s, "Part");
@@ -1057,9 +1057,9 @@ fn designs_without_saved_visibility_open_unchanged() {
     let (dir, path) = temp_design("legacy", "json");
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length":4,"width":4,"height":4,"body_name":"Base"}));
-    let mut legacy: Value = serde_json::from_slice(&solidcraft_io::write_design(&s.doc).unwrap()).unwrap();
+    let mut legacy: Value = serde_json::from_slice(&orbe_io::write_design(&s.doc).unwrap()).unwrap();
     assert!(legacy.get("visibility").is_none(), "nothing hidden: no visibility in the file");
-    legacy["format"] = json!("solidcraft/15");
+    legacy["format"] = json!("orbe/15");
     std::fs::write(&path, serde_json::to_vec(&legacy).unwrap()).unwrap();
 
     run(&mut s, "file.new", json!({}));
@@ -1090,9 +1090,9 @@ fn saved_box_design(path: &std::path::Path, height: f64) {
 
 #[test]
 fn a_linked_design_brings_its_bodies_in_and_follows_edits_to_the_part_file() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-linked-design-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-linked-design-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let part = dir.join("plate.solidcraft");
+    let part = dir.join("plate.orbe");
     // Given a part saved in its own design: a 10 x 20 x 30 plate.
     saved_box_design(&part, 30.0);
     // When an assembly inserts it as a linked component, the plate's body is in the assembly.
@@ -1116,9 +1116,9 @@ fn a_linked_design_brings_its_bodies_in_and_follows_edits_to_the_part_file() {
 /// on a sketch on its face is refused with the reason, and the plate stays as the file has it.
 #[test]
 fn a_cut_or_join_from_the_top_level_into_a_linked_part_is_refused() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-linked-cut-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-linked-cut-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let part = dir.join("plate.solidcraft");
+    let part = dir.join("plate.orbe");
     saved_box_design(&part, 30.0);
     let mut s = Session::default();
     run(&mut s, INSERT_DESIGN, json!({"path": part, "translate": [50, 0, 0]}));
@@ -1131,11 +1131,11 @@ fn a_cut_or_join_from_the_top_level_into_a_linked_part_is_refused() {
         .iter()
         .rev()
         .find_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { plane, .. }, .. } => Some(*plane),
+            orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Face { plane, .. }, .. } => Some(*plane),
             _ => None,
         })
         .unwrap();
-    let c = plane.to_local(solidcore_record::Vec3::new(55.0, 10.0, 30.0));
+    let c = plane.to_local(orbecore_record::Vec3::new(55.0, 10.0, 30.0));
     run(&mut s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 2}));
     run(&mut s, "sketch.finish", json!({}));
     let features = s.doc.features.len();
@@ -1152,9 +1152,9 @@ fn a_cut_or_join_from_the_top_level_into_a_linked_part_is_refused() {
 /// level into the linked part's face is refused the same way, and the plate stays.
 #[test]
 fn a_fixed_face_revolve_from_the_top_level_into_a_linked_part_is_refused() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-linked-revolve-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-linked-revolve-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let part = dir.join("plate.solidcraft");
+    let part = dir.join("plate.orbe");
     saved_box_design(&part, 30.0);
     let mut s = Session::default();
     run(&mut s, INSERT_DESIGN, json!({"path": part, "translate": [50, 0, 0]}));
@@ -1181,9 +1181,9 @@ fn a_fixed_face_revolve_from_the_top_level_into_a_linked_part_is_refused() {
 /// the link does not refuse it.
 #[test]
 fn a_fixed_face_revolve_cut_from_a_linked_siblings_face_cuts_the_active_component() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-linked-sibling-revolve-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-linked-sibling-revolve-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let part = dir.join("plate.solidcraft");
+    let part = dir.join("plate.orbe");
     saved_box_design(&part, 30.0);
     let mut s = Session::default();
     run(&mut s, INSERT_DESIGN, json!({"path": part, "translate": [50, 0, 0]}));
@@ -1300,7 +1300,7 @@ fn matrix_move_turns_a_quarter_and_moves() {
 /// joins it in one piece instead of starting a body of the active component's own.
 #[test]
 fn a_stood_up_nested_step_part_is_cut_and_joined_from_its_face() {
-    let dir = std::env::temp_dir().join(format!("solidcraft-nested-stood-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-nested-stood-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("nested.step");
     let mut src = Session::default();
@@ -1310,7 +1310,7 @@ fn a_stood_up_nested_step_part_is_cut_and_joined_from_its_face() {
     run(&mut src, "occurrence.move", json!({"occurrence": carrier, "translate": [12, 7, 5], "axis": [0, 0, 1], "angle": "30 deg"}));
     run(&mut src, "occurrence.move", json!({"occurrence": nested, "translate": [3, 11, 2], "axis": [0, 1, 0], "angle": "20 deg"}));
     // The middle of the top face, in the file's frame: the imported root's.
-    let top = solidcraft_doc::apply_point(&src.doc.component_transform(part), solidcore_record::Vec3::new(20.0, 12.0, 10.0));
+    let top = orbe_doc::apply_point(&src.doc.component_transform(part), orbecore_record::Vec3::new(20.0, 12.0, 10.0));
     run(&mut src, "file.export", json!({"path": path, "format": "step"}));
 
     // #5679: the same from the top level, where the part is two moved and turned levels down
@@ -1318,7 +1318,7 @@ fn a_stood_up_nested_step_part_is_cut_and_joined_from_its_face() {
     for top_level in [false, true] {
         let mut s = Session::default();
         run(&mut s, "doc.open", json!({"path": path, "up": "y"}));
-        let at = solidcraft_doc::apply_point(&s.doc.component_transform(s.active_component), top);
+        let at = orbe_doc::apply_point(&s.doc.component_transform(s.active_component), top);
         if top_level {
             run(&mut s, "component.activate", json!({"component": "root"}));
         }
@@ -1331,7 +1331,7 @@ fn a_stood_up_nested_step_part_is_cut_and_joined_from_its_face() {
             .iter()
             .rev()
             .find_map(|f| match &f.kind {
-                solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { plane, .. }, .. } => Some(plane.to_local(local)),
+                orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Face { plane, .. }, .. } => Some(plane.to_local(local)),
                 _ => None,
             })
             .unwrap();
@@ -1371,7 +1371,7 @@ fn matrix_move_orthonormalises_rounding_and_refuses_what_is_not_rigid() {
     let e = 3e-10;
     let nearly = json!([cos + e, -sin, 0, 5, sin, cos - e, e, 0, 0, -e, 1.0 + e, 0]);
     let r = run(&mut s, "occurrence.move", json!({"occurrence": occ, "matrix": nearly, "space": "world"}));
-    let m: solidcraft_doc::Mat = serde_json::from_value(r["transform"].clone()).unwrap();
+    let m: orbe_doc::Mat = serde_json::from_value(r["transform"].clone()).unwrap();
     for i in 0..3 {
         for j in 0..3 {
             let dot: f64 = (0..3).map(|k| m[i][k] * m[j][k]).sum();
@@ -1414,7 +1414,7 @@ fn matrix_move_orthonormalises_rounding_and_refuses_what_is_not_rigid() {
 /// turned component cut from a root plate) removes 10 x 10 x 5 of it, not 10 x 10 x 10.
 #[test]
 fn combine_across_a_turned_occurrence_meets_the_tool_where_it_is_shown() {
-    let volume = |s: &Session, name: &str| s.model.state().body(name).map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
+    let volume = |s: &Session, name: &str| s.model.state().body(name).map(|b| orbe_kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
     let turned = |s: &mut Session, body: Value| {
         created(s, "Part");
         run(s, "solid.box", body);
@@ -1445,7 +1445,7 @@ fn combine_across_a_turned_occurrence_meets_the_tool_where_it_is_shown() {
 /// hole with it.
 #[test]
 fn combine_with_tools_of_several_placements_cuts_at_each() {
-    let volume = |s: &Session| s.model.state().body("Board").map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
+    let volume = |s: &Session| s.model.state().body("Board").map(|b| orbe_kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 100, "width": 100, "height": 10, "body_name": "Board"}));
     created(&mut s, "Drill");
@@ -1473,7 +1473,7 @@ fn combine_with_tools_of_several_placements_cuts_at_each() {
 /// far where it is shown.
 #[test]
 fn joins_into_a_moved_occurrence_meet_the_tool_where_it_is_shown() {
-    let volume = |s: &Session, name: &str| s.model.state().body(name).map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
+    let volume = |s: &Session, name: &str| s.model.state().body(name).map(|b| orbe_kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
     let mut s = Session::default();
     created(&mut s, "Part");
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "A"}));
@@ -1544,8 +1544,8 @@ fn component_delete_removes_joints_to_its_occurrences_and_undo_restores_them() {
 /// opened with its imported root active, and a sketch on the part's top face. Returns the
 /// session, the sketch, the middle of the top face in the root's frame, the face's outward
 /// normal and that middle in the sketch's coordinates.
-fn nested_part_face_sketch() -> (Session, u64, solidcore_record::Vec3, solidcore_record::Vec3, solidcore_record::Vec2) {
-    let dir = std::env::temp_dir().join(format!("solidcraft-nested-scope-{}-{:?}", std::process::id(), std::thread::current().id()));
+fn nested_part_face_sketch() -> (Session, u64, orbecore_record::Vec3, orbecore_record::Vec3, orbecore_record::Vec2) {
+    let dir = std::env::temp_dir().join(format!("orbe-nested-scope-{}-{:?}", std::process::id(), std::thread::current().id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("nested.step");
     let mut src = Session::default();
@@ -1554,14 +1554,14 @@ fn nested_part_face_sketch() -> (Session, u64, solidcore_record::Vec3, solidcore
     run(&mut src, "solid.box", json!({"length": 40, "width": 24, "height": 10, "body_name": "NestedBlock"}));
     run(&mut src, "occurrence.move", json!({"occurrence": carrier, "translate": [12, 7, 5], "axis": [0, 0, 1], "angle": "30 deg"}));
     run(&mut src, "occurrence.move", json!({"occurrence": nested, "translate": [3, 11, 2], "axis": [0, 1, 0], "angle": "20 deg"}));
-    let top = solidcraft_doc::apply_point(&src.doc.component_transform(part), solidcore_record::Vec3::new(20.0, 12.0, 10.0));
+    let top = orbe_doc::apply_point(&src.doc.component_transform(part), orbecore_record::Vec3::new(20.0, 12.0, 10.0));
     run(&mut src, "file.export", json!({"path": path, "format": "step"}));
     let mut s = Session::default();
     run(&mut s, "doc.open", json!({"path": path, "up": "y"}));
     let _ = std::fs::remove_dir_all(&dir);
-    let at = solidcraft_doc::apply_point(&s.doc.component_transform(s.active_component), top);
+    let at = orbe_doc::apply_point(&s.doc.component_transform(s.active_component), top);
     let sketch = run(&mut s, "sketch.create", json!({"plane": {"face": [at.x, at.y, at.z]}, "project_edges": false}))["sketch"].as_u64().unwrap();
-    let Some(solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { plane, .. }, .. }) =
+    let Some(orbe_doc::FeatureKind::Sketch { plane: orbe_doc::PlaneRef::Face { plane, .. }, .. }) =
         s.doc.feature(sketch).map(|f| &f.kind)
     else {
         panic!("a sketch on the face")
@@ -1598,7 +1598,7 @@ fn a_loft_from_a_nested_step_parts_face_joins_it() {
     let (mut s, sketch, top, _, c) = nested_part_face_sketch();
     run(&mut s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 3}));
     run(&mut s, "sketch.finish", json!({}));
-    let at = solidcraft_doc::apply_point(&s.doc.component_transform(s.active_component), top);
+    let at = orbe_doc::apply_point(&s.doc.component_transform(s.active_component), top);
     let high =
         run(&mut s, "sketch.create", json!({"plane": {"face": [at.x, at.y, at.z]}, "offset": 5, "project_edges": false}))["sketch"].as_u64().unwrap();
     run(&mut s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 3}));
@@ -1614,7 +1614,7 @@ fn a_sweep_from_a_nested_step_parts_face_joins_it() {
     run(&mut s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 3}));
     run(&mut s, "sketch.finish", json!({}));
     let root = s.doc.component_transform(s.active_component);
-    let (a, b) = (solidcraft_doc::apply_point(&root, top), solidcraft_doc::apply_point(&root, top + n * 5.0));
+    let (a, b) = (orbe_doc::apply_point(&root, top), orbe_doc::apply_point(&root, top + n * 5.0));
     let path = run(&mut s, "sketch.create", json!({"plane": "XY"}))["sketch"].as_u64().unwrap();
     run(&mut s, "sketch.options", json!({"sketch_3d": true}));
     let wire = run(&mut s, "sketch.line3d", json!({"points": [[a.x, a.y, a.z], [b.x, b.y, b.z]]}))["curves"][0].as_str().unwrap().to_string();
@@ -1844,7 +1844,7 @@ fn reparent_carries_a_face_sketch_made_through_another_placement_of_the_parent()
     assert_eq!(out["path"], json!([child]));
     assert!(s.model.results.iter().all(|r| r.error.is_none()), "the sketch still finds its face");
     let sketch = s.doc.features.iter().find(|f| f.name == "OnTop").unwrap();
-    let solidcraft_doc::FeatureKind::Sketch { plane, .. } = &sketch.kind else { panic!("OnTop is no sketch") };
+    let orbe_doc::FeatureKind::Sketch { plane, .. } = &sketch.kind else { panic!("OnTop is no sketch") };
     let anchor = crate::cmd::sketch::face::anchor(plane).unwrap();
     assert_eq!(anchor.path, vec![child], "{anchor:?}");
 }
@@ -1910,7 +1910,7 @@ fn a_paste_new_copy_is_independent_of_its_original() {
     run(&mut s, "component.paste_new", json!({"component": part}));
     run(&mut s, "timeline.edit", json!({"feature": "Extrude1 (2)", "set": {"extent": {"distance": "30"}}}));
     let state = s.model.state();
-    let volume = |name: &str| solidcraft_kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
+    let volume = |name: &str| orbe_kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
     assert!((volume("Block") - 500.0).abs() < 1e-6, "the original is as it was");
     assert!((volume("Block (2)") - 3000.0).abs() < 1e-6, "the copy changed");
 }
@@ -1930,7 +1930,7 @@ fn pasted_and_moved_things_survive_reopening() {
     run(&mut s, "component.activate", json!({"component": 0}));
     run(&mut s, "occurrence.reparent", json!({"occurrence": b_at, "parent": a}));
     let before = s.world_state().unwrap();
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: orbe_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     let after = reopened.world_state().unwrap();
     for name in ["Cube", "Cube (2)", "Pin"] {
@@ -2095,7 +2095,7 @@ fn join_extrude_to_a_body_of_another_component_leaves_that_body_alone() {
     run(&mut s, "solid.cylinder", json!({"radius":6,"height":10,"body_name":"Connector"}));
     let sketch = run(&mut s, "sketch.create", json!({"plane":{"face":[0,0,10]},"project_edges":false}))["sketch"].as_u64().unwrap();
     let plane = s.model.state().sketch(sketch).unwrap().plane;
-    let centre = plane.to_local(solidcore_record::Vec3::new(0.0, 0.0, 10.0));
+    let centre = plane.to_local(orbecore_record::Vec3::new(0.0, 0.0, 10.0));
     run(&mut s, "sketch.circle.center", json!({"center":[centre.x, centre.y],"radius":4}));
     run(&mut s, "sketch.finish", json!({}));
     // The boss runs up to the shell's underside and joins the connector it was sketched on.
@@ -2110,7 +2110,7 @@ fn join_extrude_to_a_body_of_another_component_leaves_that_body_alone() {
     for (name, component) in [("Shell", shell), ("Connector", connector), ("PCB", pcb)] {
         assert_eq!(s.doc.model_body_component(st.body(name).unwrap()), component, "{name} stays in its component");
     }
-    let volume = |name: &str| solidcraft_kernel::measure(&st.body(name).unwrap().body).unwrap().volume;
+    let volume = |name: &str| orbe_kernel::measure(&st.body(name).unwrap().body).unwrap().volume;
     let pi = std::f64::consts::PI;
     assert!((volume("Shell") - 8000.0).abs() < 1e-3, "the shell is unchanged: {}", volume("Shell"));
     assert!((volume("Connector") - (pi * 36.0 * 10.0 + pi * 16.0 * 10.0)).abs() < 1.0, "the connector took the boss: {}", volume("Connector"));
@@ -2122,7 +2122,7 @@ fn join_extrude_to_a_body_of_another_component_leaves_that_body_alone() {
 /// times about the Z axis of component Part, then Part moved.
 #[test]
 fn a_pattern_of_another_components_body_follows_its_own_component_when_moved() {
-    let boxes = |st: &solidcraft_doc::ModelState| -> Vec<String> {
+    let boxes = |st: &orbe_doc::ModelState| -> Vec<String> {
         st.bodies
             .iter()
             .map(|b| {
@@ -2136,7 +2136,7 @@ fn a_pattern_of_another_components_body_follows_its_own_component_when_moved() {
     created(&mut s, "Part");
     run(&mut s, "solid.pattern.circular", json!({"axis": "Z", "bodies": ["Body1"], "count": 4}));
     run(&mut s, "occurrence.move", json!({"occurrence": "Part:1", "translate": [6, -14, -3]}));
-    let mut fresh = solidcraft_doc::Model::new();
+    let mut fresh = orbe_doc::Model::new();
     fresh.no_cache = true;
     fresh.evaluate(&s.doc);
     assert_eq!(boxes(&s.model.state()), boxes(&fresh.state()), "the kept model against a fresh evaluation");
@@ -2226,7 +2226,7 @@ fn occurrence_align_supports_snaps_planes_flip_nested_paths_and_pending_capture(
         }),
     );
     let at_origin = s.world_state().unwrap().body("Plate").unwrap().mesh().bounds();
-    assert!(at_origin.min.dist(solidcore_record::Vec3::ZERO) < 1e-5, "{at_origin:?}");
+    assert!(at_origin.min.dist(orbecore_record::Vec3::ZERO) < 1e-5, "{at_origin:?}");
 
     // Hostile / invalid parameters never panic.
     for bad_params in [
@@ -2251,7 +2251,7 @@ fn occurrence_align_keeps_every_pick_and_reports_shared_definitions() {
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 4, "body_name": "Plate"}));
     run(&mut s, "component.activate", json!({"component": "root"}));
     let b = run(&mut s, "occurrence.copy", json!({"component": frame, "translate": [0, 50, 0]}))["occurrence"].as_u64().unwrap();
-    let origin = |s: &Session, path: &[u64]| solidcraft_doc::apply_point(&s.occurrence_placement(path).unwrap().world, solidcore_record::Vec3::ZERO);
+    let origin = |s: &Session, path: &[u64]| orbe_doc::apply_point(&s.occurrence_placement(path).unwrap().world, orbecore_record::Vec3::ZERO);
     let (a0, ab0, b0, bb0) = (origin(&s, &[a]), origin(&s, &[a, bracket]), origin(&s, &[b]), origin(&s, &[b, bracket]));
 
     assert!(!s.occurrence_shared(&[a]) && !s.occurrence_shared(&[b]), "top-level placements are their own");
@@ -2261,7 +2261,7 @@ fn occurrence_align_keeps_every_pick_and_reports_shared_definitions() {
     assert_eq!(r["paths"], json!([[a, bracket], [b]]), "{r}");
     assert_eq!(r["shared"], json!([[a, bracket]]), "{r}");
 
-    let shift = solidcore_record::Vec3::new(5.0, 0.0, 0.0);
+    let shift = orbecore_record::Vec3::new(5.0, 0.0, 0.0);
     assert!(origin(&s, &[a]).dist(a0) < 1e-9, "A itself stays");
     assert!(origin(&s, &[a, bracket]).dist(ab0 + shift) < 1e-9, "the picked Bracket moves");
     assert!(origin(&s, &[b]).dist(b0 + shift) < 1e-9, "B moves");
@@ -2300,7 +2300,7 @@ fn a_body_copied_in_another_design_pastes_as_an_imported_body() {
     assert!(was.min.dist(is.min) < 1e-6 && was.max.dist(is.max) < 1e-6, "{was:?} vs {is:?}");
     let state = s.model.state();
     assert_eq!(s.doc.model_body_component(state.body("Cube (2)").unwrap()), a);
-    assert!(matches!(&s.doc.find_feature("Import1").unwrap().kind, solidcraft_doc::FeatureKind::Import { file, .. } if file == "Bracket (pasted)"));
+    assert!(matches!(&s.doc.find_feature("Import1").unwrap().kind, orbe_doc::FeatureKind::Import { file, .. } if file == "Bracket (pasted)"));
     run(&mut s, "edit.undo", json!({}));
     assert!(s.model.state().body("Cube (2)").is_none());
 }
@@ -2439,8 +2439,8 @@ fn absolute_move_refuses_relative_keys_and_keeps_capture_and_grounding() {
 #[test]
 fn resolver_order_is_feature_first_at_every_site() {
     use crate::origins;
-    use solidcore_record::Vec3;
-    use solidcraft_doc::{FeatureKind, PlaneRef};
+    use orbecore_record::Vec3;
+    use orbe_doc::{FeatureKind, PlaneRef};
     let mut s = Session::default();
     let (_, child) = created(&mut s, "Child");
     run(&mut s, "occurrence.move", json!({"occurrence": child, "translate": [100, 0, 0]}));
@@ -2457,7 +2457,7 @@ fn resolver_order_is_feature_first_at_every_site() {
     run(&mut s, "construct.plane.perpendicular", json!({"plane": "XY", "line": {"axis": &axis_key}, "name": "Geo axis"}));
     let f = s.doc.features.iter().find(|f| f.name == "Geo axis").unwrap();
     let FeatureKind::ConstructionPlane { plane: PlaneRef::Perpendicular { line, .. } } = &f.kind else { panic!("{:?}", f.kind) };
-    assert!(matches!(line.as_ref(), solidcraft_doc::construct::GeoRef::Axis { name } if *name == axis_key), "{line:?}");
+    assert!(matches!(line.as_ref(), orbe_doc::construct::GeoRef::Axis { name } if *name == axis_key), "{line:?}");
 
     // named_axis_line: the axis is where the feature is now (the root origin), not the datum's.
     run(&mut s, "construct.plane.at_angle", json!({"base": "XY", "axis": &axis_key, "angle": "30 deg", "name": "Axis line"}));
@@ -2471,7 +2471,7 @@ fn resolver_order_is_feature_first_at_every_site() {
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.revolve", json!({"sketch": "Profile", "axis": &axis_key, "angle": "180 deg", "name": "Revolved"}));
     let f = s.doc.features.iter().find(|f| f.name == "Revolved").unwrap();
-    let FeatureKind::Revolve { axis: solidcraft_doc::AxisRef::Construction { name }, .. } = &f.kind else { panic!("{:?}", f.kind) };
+    let FeatureKind::Revolve { axis: orbe_doc::AxisRef::Construction { name }, .. } = &f.kind else { panic!("{:?}", f.kind) };
     assert_eq!(name.to_string(), axis_key);
 
     // plane_param: a sketch on the named plane is attached to the feature, not the datum.
@@ -2495,8 +2495,8 @@ fn resolver_order_is_feature_first_at_every_site() {
 /// component origins, not on a construction axis named `x`.
 #[test]
 fn world_axis_names_keep_their_precedence_at_the_axis_resolvers() {
-    use solidcore_record::Vec3;
-    use solidcraft_doc::{FeatureKind, PlaneRef};
+    use orbecore_record::Vec3;
+    use orbe_doc::{FeatureKind, PlaneRef};
     let mut s = Session::default();
     // An older design can hold a construction axis named like a world axis (case included):
     // away from the origin, so the geometry tells which one the command took.
@@ -2519,7 +2519,7 @@ fn world_axis_names_keep_their_precedence_at_the_axis_resolvers() {
 #[test]
 fn look_at_keeps_the_world_planes_for_their_names() {
     use crate::origins;
-    use solidcore_record::Vec3;
+    use orbecore_record::Vec3;
     let mut s = Session::default();
     let (_, occurrence) = created(&mut s, "Part");
     run(&mut s, "occurrence.move", json!({"occurrence":occurrence,"translate":[0,0,5]}));
@@ -2556,7 +2556,7 @@ fn at(c: [f64; 3], expected: [f64; 3]) {
 /// opening the design.
 #[test]
 fn an_occurrence_moved_by_expressions_follows_its_parameters() {
-    let (dir, path) = temp_design("expressed-move", "solidcraft");
+    let (dir, path) = temp_design("expressed-move", "orbe");
     let mut s = Session::default();
     run(&mut s, "parameters.add", json!({"name": "dy", "expression": "10 mm"}));
     let (_, occ) = created(&mut s, "Block");
@@ -2970,7 +2970,7 @@ fn capture_position_creates_timeline_feature_preserves_expressions_and_isolates_
     // #20644: a root-level cut using Block before CapturePosition sees Block at its pre-capture placement.
     run(&mut s, "solid.box", json!({"length": 20, "width": 20, "height": 10, "corner": [0, 0, 0], "operation": "new", "body_name": "Plate"}));
     run(&mut s, "solid.combine", json!({"target": "Plate", "tools": ["Box"], "operation": "cut", "keep_tools": true}));
-    let plate_vol = |s: &Session| s.model.state().body("Plate").map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
+    let plate_vol = |s: &Session| s.model.state().body("Plate").map(|b| orbe_kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
     assert!((plate_vol(&s) - 3000.0).abs() < 1e-6, "pre-capture cut volume: {}", plate_vol(&s));
 
     // Move Block with capture: false preserving translate, origin, and angle expressions.
@@ -2994,14 +2994,14 @@ fn capture_position_creates_timeline_feature_preserves_expressions_and_isolates_
     assert!(s.pending_moves.is_empty());
 
     let feat = s.doc.feature(cp_id).expect("CapturePosition feature exists");
-    let solidcraft_doc::FeatureKind::CapturePosition { moves, .. } = &feat.kind else {
+    let orbe_doc::FeatureKind::CapturePosition { moves, .. } = &feat.kind else {
         panic!("expected CapturePosition, got {:?}", feat.kind);
     };
     assert_eq!(moves.len(), 1);
     assert_eq!(moves[0].translate, ["dx", "dy", "0"]);
-    assert_eq!(moves[0].origin, Some([solidcraft_doc::Expr::new("ox"), solidcraft_doc::Expr::new("0"), solidcraft_doc::Expr::new("0")]));
+    assert_eq!(moves[0].origin, Some([orbe_doc::Expr::new("ox"), orbe_doc::Expr::new("0"), orbe_doc::Expr::new("0")]));
     assert_eq!(moves[0].angle.as_deref(), Some("theta"));
-    assert_eq!(s.doc.occurrences.iter().find(|o| o.id == occ).unwrap().base_transform, Some(solidcraft_doc::IDENTITY));
+    assert_eq!(s.doc.occurrences.iter().find(|o| o.id == occ).unwrap().base_transform, Some(orbe_doc::IDENTITY));
 
     // A 10x10x10 box rotated 90 deg about (5, 0, 0) lands at x in [-5, 5], y in [-5, 5], then + (10, 5, 0) -> center (10, 5, 5).
     at(centre(&mut s, occ), [10.0, 5.0, 5.0]);
@@ -3013,7 +3013,7 @@ fn capture_position_creates_timeline_feature_preserves_expressions_and_isolates_
 
     // Renaming dx updates the CapturePosition expression and deleting a referenced parameter is refused.
     run(&mut s, "parameters.rename", json!({"name": "dx", "new_name": "shift_x"}));
-    let solidcraft_doc::FeatureKind::CapturePosition { moves, .. } = &s.doc.feature(cp_id).unwrap().kind else {
+    let orbe_doc::FeatureKind::CapturePosition { moves, .. } = &s.doc.feature(cp_id).unwrap().kind else {
         panic!("expected CapturePosition");
     };
     assert_eq!(moves[0].translate[0], "shift_x");
@@ -3023,7 +3023,7 @@ fn capture_position_creates_timeline_feature_preserves_expressions_and_isolates_
 
     // Save/reopen preserves base_transform, CapturePosition timeline, and live parameter rebuilds.
     let saved = s.doc.to_json();
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&saved).unwrap());
     at(centre(&mut reopened, occ), [40.0, 5.0, 5.0]);
     run(&mut reopened, "parameters.change", json!({"name": "shift_x", "expression": "15 mm"}));
     at(centre(&mut reopened, occ), [15.0, 5.0, 5.0]);
@@ -3266,7 +3266,7 @@ fn capture_position_isolates_failing_pending_move_and_validates_suppressed_edit(
     run(&mut s, "parameters.change", json!({"name": "k", "expression": "0"}));
 
     let cap_id = run(&mut s, "component.capture_position", json!({}))["feature"].as_u64().unwrap();
-    let solidcraft_doc::FeatureKind::CapturePosition { moves, .. } = &s.doc.feature(cap_id).unwrap().kind else {
+    let orbe_doc::FeatureKind::CapturePosition { moves, .. } = &s.doc.feature(cap_id).unwrap().kind else {
         panic!("expected CapturePosition");
     };
     let m1 = moves.iter().find(|m| m.occurrence == o1).expect("o1 move");
@@ -3337,7 +3337,7 @@ fn capture_position_joint_driven_20644_isolation_across_suppress_rollback_and_re
     run(&mut s, "solid.combine", json!({"target": "Plate", "tools": ["ArmBox"], "operation": "cut", "keep_tools": true}));
     let pre_plane =
         run(&mut s, "construct.plane.offset", json!({"base": {"face": [5, 5, 40]}, "offset": 0, "name": "PreArmTop"}))["feature"].as_u64().unwrap();
-    let plate_vol = |s: &Session| solidcraft_kernel::measure(&s.model.state().body("Plate").unwrap().body).unwrap().volume;
+    let plate_vol = |s: &Session| orbe_kernel::measure(&s.model.state().body("Plate").unwrap().body).unwrap().volume;
     let plane_z = |s: &Session, name: &str| crate::view::construction_planes(s).into_iter().find(|(_, n, _)| n == name).unwrap().2.origin.z;
     let base_vol = plate_vol(&s);
     let base_z = plane_z(&s, "PreArmTop");
@@ -3379,7 +3379,7 @@ fn capture_position_joint_driven_20644_isolation_across_suppress_rollback_and_re
     assert!((plate_vol(&s) - base_vol).abs() < 1e-4);
     assert!((plane_z(&s, "PreArmTop") - base_z).abs() < 1e-6);
 
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!((plate_vol(&reopened) - base_vol).abs() < 1e-4);
     assert!((plane_z(&reopened, "PreArmTop") - base_z).abs() < 1e-6);
     assert!((plane_z(&reopened, "PostArmTop") - (base_z + 20.0)).abs() < 1e-6);
@@ -3479,14 +3479,14 @@ fn capture_position_edit_cleanup_redefine_zero_delta_copy_and_rollback_persisten
     // Item 3c: Save/reopen while suppressed (without rollback), save/reopen while rolled back before CP1,
     // and capturing a new CapturePosition while rolled back before CP1.
     run(&mut s, "timeline.suppress", json!({"feature": cp_world, "suppressed": true}));
-    let mut reopened_sup = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened_sup = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!((reopened_sup.occurrence_placement(&[p_occ1]).unwrap().world[3][0]).abs() < 1e-6);
     run(&mut reopened_sup, "timeline.suppress", json!({"feature": cp_world, "suppressed": false}));
     assert!((reopened_sup.occurrence_placement(&[p_occ1]).unwrap().world[3][0] - after_ox[0]).abs() < 1e-6);
 
     let idx_cp1 = s.doc.feature_index(cp1).unwrap();
     run(&mut s, "timeline.rollback", json!({"position": idx_cp1}));
-    let mut reopened_rb = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened_rb = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(reopened_rb.doc.marker, Some(idx_cp1));
     run(&mut reopened_rb, "occurrence.move", json!({"occurrence": free_occ, "translate": [7, 0, 0], "capture": false}));
     let cp_rb = run(&mut reopened_rb, "component.capture_position", json!({}))["feature"].as_u64().unwrap();
@@ -3529,13 +3529,13 @@ fn capture_position_rotational_align_persistence_and_reorder() {
     run(&mut s, "occurrence.align", json!({"occurrence": o_part, "from_face": [25, 5, 10], "to_face": [5, -10, 5], "capture": false}));
     run(&mut s, "occurrence.move", json!({"occurrence": o_part, "translate": ["dx", 0, 0], "capture": false}));
     let cp1 = run(&mut s, "component.capture_position", json!({}))["feature"].as_u64().unwrap();
-    let solidcraft_doc::FeatureKind::CapturePosition { moves, .. } = &s.doc.feature(cp1).unwrap().kind else {
+    let orbe_doc::FeatureKind::CapturePosition { moves, .. } = &s.doc.feature(cp1).unwrap().kind else {
         panic!("expected CapturePosition");
     };
     assert!(moves[0].rotation.is_some(), "rotational align should persist rotation matrix");
 
     let pos_after = centre(&mut s, o_part);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(orbe_doc::Document::from_json(&s.doc.to_json()).unwrap());
     at(centre(&mut reopened, o_part), [pos_after[0], pos_after[1], pos_after[2]]);
     run(&mut reopened, "parameters.change", json!({"name": "dx", "expression": "25 mm"}));
     at(centre(&mut reopened, o_part), [pos_after[0] + 15.0, pos_after[1], pos_after[2]]);
@@ -3566,8 +3566,8 @@ fn capture_position_session_new_syncs_unsynced_document_moves_and_joints() {
     // still hold pre-capture values/transforms (Bug A: Session::with_model must not short-circuit sync).
     let mut doc = (*s.doc).clone();
     if let Some(o) = doc.occurrences.iter_mut().find(|o| o.id == occ_c) {
-        o.base_transform = Some(solidcraft_doc::IDENTITY);
-        o.transform = solidcraft_doc::IDENTITY;
+        o.base_transform = Some(orbe_doc::IDENTITY);
+        o.transform = orbe_doc::IDENTITY;
     }
     if let Some(j) = doc.assembly.joints.iter_mut().find(|j| j.id == jid) {
         j.base_values = Some(vec![0.0]);
@@ -3575,10 +3575,10 @@ fn capture_position_session_new_syncs_unsynced_document_moves_and_joints() {
         j.captured = None;
     }
     doc.add_feature(
-        solidcraft_doc::FeatureKind::CapturePosition {
-            moves: vec![solidcraft_doc::CapturedOccurrenceMove {
+        orbe_doc::FeatureKind::CapturePosition {
+            moves: vec![orbe_doc::CapturedOccurrenceMove {
                 occurrence: occ_c,
-                space: solidcraft_doc::MoveSpace::Local,
+                space: orbe_doc::MoveSpace::Local,
                 translate: ["15 mm".into(), "0 mm".into(), "0 mm".into()],
                 origin: None,
                 rotate_axis: None,
@@ -3586,7 +3586,7 @@ fn capture_position_session_new_syncs_unsynced_document_moves_and_joints() {
                 rotation: None,
                 path: None,
             }],
-            joints: vec![solidcraft_doc::CapturedJoint { joint: jid, values: vec![20.0], exprs: Vec::new() }],
+            joints: vec![orbe_doc::CapturedJoint { joint: jid, values: vec![20.0], exprs: Vec::new() }],
         },
         None,
     )

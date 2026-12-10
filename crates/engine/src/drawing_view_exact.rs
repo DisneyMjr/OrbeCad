@@ -20,14 +20,14 @@ use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use solidcore_record::brep::Brep;
-use solidcore_record::{Seg2, Vec2, Vec3};
-use solidcraft_doc::ModelState;
-use solidcraft_geom::drawing_view::ViewFrame;
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::section::CurveAccuracy;
-use solidcraft_geom::{Aabb2, EPS, Similarity2};
-use solidcraft_kernel::hlr::{self, HlrError, Source, Visibility};
+use orbecore_record::brep::Brep;
+use orbecore_record::{Seg2, Vec2, Vec3};
+use orbe_doc::ModelState;
+use orbe_geom::drawing_view::ViewFrame;
+use orbe_geom::prelude::*;
+use orbe_geom::section::CurveAccuracy;
+use orbe_geom::{Aabb2, EPS, Similarity2};
+use orbe_kernel::hlr::{self, HlrError, Source, Visibility};
 
 use super::ShownSet;
 use super::lines::{LineRequest, Piece, ViewLine, continues, joined_sweep, on_arc, within};
@@ -418,7 +418,7 @@ fn prepare(
         .filter(|(i, _)| index_of(*i).is_none_or(|index| !prepared.bodies.contains_key(&index)))
         .map(|(_, item)| (!item.body.body.is_mesh()).then(|| item.body.body.record()))
         .collect();
-    let mut made = solidcraft_kernel::map_on_threads(&wanted, mesh_lines::WORKERS, |record| {
+    let mut made = orbe_kernel::map_on_threads(&wanted, mesh_lines::WORKERS, |record| {
         // A body not started by the time of a cancel is not prepared at all: the workers take
         // every queued body, and preparing one reads and copies it before the kernel looks.
         if cancel() {
@@ -491,7 +491,7 @@ fn prepare_body(record: Option<&Brep>, opts: &hlr::Options, cancel: &(dyn Fn() -
 type ViewBox = Option<([f64; 3], [f64; 3])>;
 
 /// `item`'s box on the view of `basis`, from its exact box (a mesh body's is its triangles').
-fn view_box(item: &Placed, basis: &solidcore_record::Plane) -> ViewBox {
+fn view_box(item: &Placed, basis: &orbecore_record::Plane) -> ViewBox {
     let b = item.body.body.exact_bounds().ok()?;
     let d = basis.y.cross(basis.x);
     let mut lo = [f64::INFINITY; 3];

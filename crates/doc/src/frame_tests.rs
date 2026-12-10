@@ -403,7 +403,7 @@ fn default_radii_shrink_to_fit_thick_sections() {
 /// standing on `a`'s middle (a T, no corner) and a free point `m` on `d`'s middle, as an
 /// evaluated design: (its state, the sketch's id).
 fn corner_sketch() -> (std::sync::Arc<crate::ModelState>, u64) {
-    let mut sk = solidcraft_sketch::Sketch::new();
+    let mut sk = orbe_sketch::Sketch::new();
     let p: Vec<usize> = [(0.0, 0.0), (600.0, 0.0), (600.0, 400.0), (0.0, 400.0), (300.0, 0.0), (300.0, 400.0), (0.0, 200.0)]
         .iter()
         .zip(["p0", "p1", "p2", "p3", "t0", "t1", "m"])
@@ -413,7 +413,7 @@ fn corner_sketch() -> (std::sync::Arc<crate::ModelState>, u64) {
         sk.add_line_pts(p[a], p[b], Some(id)).unwrap();
     }
     let mut doc = crate::Document::default();
-    let plane = crate::PlaneRef::Custom { plane: solidcore_record::Plane::XY };
+    let plane = crate::PlaneRef::Custom { plane: orbecore_record::Plane::XY };
     let id = doc.add_feature(crate::FeatureKind::Sketch { plane, sketch: sk }, Some("Frame")).unwrap();
     let mut model = crate::Model::new();
     model.evaluate(&doc);
@@ -607,7 +607,7 @@ fn end_caps_close_open_sections_with_the_outside_of_the_profile() {
     // The outside of the profile, rounds and chamfers included: a 40 x 40 extrusion with r 3
     // corners but a 2 x 2 chamfer at the bottom left, and a 6 wide, 5 deep slot in each side,
     // gets the rounded, chamfered square with the slots closed: 1600 - 3 r² (1 - π/4) - 2.
-    use solidcore_record::{Loop2, Seg2, Vec2};
+    use orbecore_record::{Loop2, Seg2, Vec2};
     use std::f64::consts::{FRAC_PI_2, PI};
     let (h, r, w, dp) = (20.0, 3.0, 3.0, 5.0);
     let v = Vec2::new;
@@ -794,7 +794,7 @@ fn a_spec_names_a_standard_size_and_saves_its_dimensions() {
 
 #[test]
 fn member_identity_includes_face_splits_that_leave_the_solid_shared() {
-    let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 100.0)).unwrap();
+    let body = orbe_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 100.0)).unwrap();
     let member = MemberRecord { feature: 1, line: "l1".into(), body: "Bar".into(), ends: [None, None], built: Some(body.clone()) };
     assert!(member.is_unchanged(&body));
     let split = body.clone().with_split_lines(Some(std::sync::Arc::new(vec![vec![Vec3::ZERO, Vec3::X]])));

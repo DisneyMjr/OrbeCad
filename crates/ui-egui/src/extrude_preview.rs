@@ -1,11 +1,11 @@
 //! Straight extrusion feedback from existing display triangles, without a scratch design.
-use solidcraft_engine::geom::prelude::*;
+use orbe_engine::geom::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcore_record::{Seg2, Vec3};
-use solidcraft_engine::{Sel, doc::Document, geom::Aabb3};
+use orbecore_record::{Seg2, Vec3};
+use orbe_engine::{Sel, doc::Document, geom::Aabb3};
 
 use crate::{
     SolveApp,
@@ -52,7 +52,7 @@ impl StraightPreview {
             let placed = app.session.occurrence_placement(path).ok()?;
             if path.len() != 1
                 || placed.component != app.session.active_component
-                || placed.world != solidcraft_engine::doc::IDENTITY
+                || placed.world != orbe_engine::doc::IDENTITY
                 || app.session.doc.occurrences.iter().filter(|o| o.component == placed.component).count() != 1
             {
                 return None;
@@ -72,13 +72,13 @@ impl StraightPreview {
         }
         if let Some(taper) = params.get("taper") {
             let expression = taper.as_str().map(str::to_owned).unwrap_or_else(|| taper.to_string());
-            if app.session.doc.eval(&expression, solidcraft_engine::doc::expr::Kind::Angle).ok()?.abs() > 1e-12 {
+            if app.session.doc.eval(&expression, orbe_engine::doc::expr::Kind::Angle).ok()?.abs() > 1e-12 {
                 return None;
             }
         }
         let distance = params.get("distance")?;
         let expression = distance.as_str().map(str::to_owned).unwrap_or_else(|| distance.to_string());
-        let mut distance = app.session.doc.eval(&expression, solidcraft_engine::doc::expr::Kind::Length).ok()?;
+        let mut distance = app.session.doc.eval(&expression, orbe_engine::doc::expr::Kind::Length).ok()?;
         if direction == "negative" {
             distance = -distance;
         }
@@ -96,7 +96,7 @@ impl StraightPreview {
         // Zero makes no extrusion. Say so now rather than building the scratch design only
         // for the kernel to refuse it: that wait was a visible lag (#3254).
         if distance.abs() < 1e-9 {
-            return Some(Err(solidcraft_engine::kernel::KernelError::Invalid("extrude distance is zero".into()).to_string()));
+            return Some(Err(orbe_engine::kernel::KernelError::Invalid("extrude distance is zero".into()).to_string()));
         }
         if self
             .cached
@@ -413,7 +413,7 @@ mod tests {
         let original = harness.app.session.doc.clone();
         let undo = harness.app.session.undo.len();
         let mut preview = StraightPreview::default();
-        let colors = Colors::from_tokens(&solidcraft_theme::Tokens::get());
+        let colors = Colors::from_tokens(&orbe_theme::Tokens::get());
         let mut pointer = None;
         for distance in [2.0_f64, -2., 3.] {
             if let Kind::Extrude { distance: value, operation, auto_op, .. } = &mut harness.app.dialog.as_mut().unwrap().kind {
@@ -493,7 +493,7 @@ mod tests {
             }
             let commands = crate::dialogs::apply_commands(&harness.app, harness.app.dialog.as_ref().unwrap()).unwrap();
             let mut preview = StraightPreview::default();
-            let built = preview.compute(&harness.app, &commands, Colors::from_tokens(&solidcraft_theme::Tokens::get())).unwrap().unwrap();
+            let built = preview.compute(&harness.app, &commands, Colors::from_tokens(&orbe_theme::Tokens::get())).unwrap().unwrap();
             assert_eq!(upright_lines(&built.scene), corners, "{shape}");
             if shape == "solid.cylinder" {
                 // Each wall vertex's normal points away from the axis.
@@ -537,7 +537,7 @@ mod tests {
         assert!((arrow.unwrap() - normal).len() < 1e-8);
         let commands = crate::dialogs::apply_commands(&harness.app, harness.app.dialog.as_ref().unwrap()).unwrap();
         let scene =
-            StraightPreview::default().compute(&harness.app, &commands, Colors::from_tokens(&solidcraft_theme::Tokens::get())).unwrap().unwrap();
+            StraightPreview::default().compute(&harness.app, &commands, Colors::from_tokens(&orbe_theme::Tokens::get())).unwrap().unwrap();
         let bounds = scene.bounds;
         assert!((bounds.max.x - (base_bounds.max.x + normal.x * 2.0)).abs() < 1e-5, "{bounds:?}");
     }
@@ -552,7 +552,7 @@ mod tests {
         h.app.session.selection = vec![Sel::Face { body: "Stock".into(), index: face.index, point: face.centroid }];
         h.app.start("solid.extrude");
         let commands = crate::dialogs::apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
-        let colors = Colors::from_tokens(&solidcraft_theme::Tokens::get());
+        let colors = Colors::from_tokens(&orbe_theme::Tokens::get());
         let mut preview = StraightPreview::default();
         assert!(preview.compute(&h.app, &commands, colors).unwrap().is_ok());
         h.app.run("occurrence.move", json!({"occurrence":made["occurrence"],"translate":[20,0,0]})).unwrap();
@@ -577,7 +577,7 @@ mod tests {
             *distance = "0 mm".into();
         }
         let commands = crate::dialogs::apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
-        let colors = Colors::from_tokens(&solidcraft_theme::Tokens::get());
+        let colors = Colors::from_tokens(&orbe_theme::Tokens::get());
         let Some(Err(error)) = StraightPreview::default().compute(&h.app, &commands, colors) else { panic!("no immediate error") };
         let engine = h.app.session.preview(&commands).unwrap_err().to_string();
         assert_eq!(error, engine, "the same error as the extrusion's own");
@@ -602,7 +602,7 @@ mod tests {
         }
         let commands = crate::dialogs::apply_commands(&harness.app, harness.app.dialog.as_ref().unwrap()).unwrap();
         let scene =
-            StraightPreview::default().compute(&harness.app, &commands, Colors::from_tokens(&solidcraft_theme::Tokens::get())).unwrap().unwrap();
+            StraightPreview::default().compute(&harness.app, &commands, Colors::from_tokens(&orbe_theme::Tokens::get())).unwrap().unwrap();
         assert!((mesh_volume(&scene.scene) - 168.).abs() < 1e-5);
         harness.app.dialog = None;
         harness.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
@@ -612,6 +612,6 @@ mod tests {
         harness.app.session.selection = vec![Sel::Profile { sketch: feature, index: 0 }];
         harness.app.start("solid.extrude");
         let commands = crate::dialogs::apply_commands(&harness.app, harness.app.dialog.as_ref().unwrap()).unwrap();
-        assert!(StraightPreview::default().compute(&harness.app, &commands, Colors::from_tokens(&solidcraft_theme::Tokens::get())).is_none());
+        assert!(StraightPreview::default().compute(&harness.app, &commands, Colors::from_tokens(&orbe_theme::Tokens::get())).is_none());
     }
 }

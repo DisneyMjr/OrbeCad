@@ -210,7 +210,7 @@
     "viewport_top": "#ffffff",
     "warning": "#000000"
   },
-  "format": "solidcraft-theme/1",
+  "format": "orbe-theme/1",
   "name": "1-bit",
   "radii": {
     "radius_sm": 0,

@@ -34,18 +34,18 @@ use std::time::Duration;
 
 use egui::{Color32, Pos2, Rect, Sense, Stroke, pos2, vec2};
 use serde_json::{Value, json};
-use solidcore_record::{Loop2, Region2, Seg2, Vec2};
-use solidcraft_engine::drawing_scene::{self, SheetObject, SheetPicture, Status};
-use solidcraft_engine::geom::paper::text::TextRun;
-use solidcraft_engine::geom::paper::{Clip, Dashes, Item, ObjectKind, Scene};
-use solidcraft_engine::geom::pixel_grid::{GridWindow, PixelGrid};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::geom::{Aabb2, Region2Geom, Seg2Geom};
-use solidcraft_viewport::Camera;
+use orbecore_record::{Loop2, Region2, Seg2, Vec2};
+use orbe_engine::drawing_scene::{self, SheetObject, SheetPicture, Status};
+use orbe_engine::geom::paper::text::TextRun;
+use orbe_engine::geom::paper::{Clip, Dashes, Item, ObjectKind, Scene};
+use orbe_engine::geom::pixel_grid::{GridWindow, PixelGrid};
+use orbe_engine::geom::prelude::*;
+use orbe_engine::geom::{Aabb2, Region2Geom, Seg2Geom};
+use orbe_viewport::Camera;
 
 use crate::SolveApp;
 use crate::ui_kit;
-use solidcraft_theme::Tokens;
+use orbe_theme::Tokens;
 
 /// The least and most the page zooms, as a share of true size.
 pub const ZOOM: std::ops::RangeInclusive<f64> = 0.05..=32.0;
@@ -163,7 +163,7 @@ pub fn stage_and_paper(paper: Color32, backdrop: Color32) -> (Color32, Color32) 
 pub fn sheet_colours(app: &SolveApp) -> (Color32, Color32, Color32) {
     let t = Tokens::get();
     let colour = SheetColour::parse(&app.preferences.drawing_sheet_colour).unwrap_or(SheetColour::White);
-    let (paper, ink) = colour.paper(&t, solidcraft_theme::is_dark());
+    let (paper, ink) = colour.paper(&t, orbe_theme::is_dark());
     let (stage, paper) = stage_and_paper(paper, t.viewport_top);
     (stage, paper, ink)
 }
@@ -201,7 +201,7 @@ pub struct Page {
     view_tools: view_tools::State,
     /// The object under the pointer on the last frame, as the selection names it: what a
     /// right-click's menu is about.
-    hover: Option<solidcraft_engine::Sel>,
+    hover: Option<orbe_engine::Sel>,
     /// What the last frame showed, for `ui.inspect`.
     shown: Option<Value>,
 }
@@ -229,12 +229,12 @@ impl Default for Page {
 pub(crate) fn activate_view(app: &mut SolveApp, id: u64) {
     let open: Vec<_> = crate::view_windows::layout_views(app)
         .into_iter()
-        .filter(|(_, view)| view.kind == solidcraft_views::ViewKind::Sheet)
+        .filter(|(_, view)| view.kind == orbe_views::ViewKind::Sheet)
         .map(|(_, view)| view.id)
         .collect();
     let mut sheets: Vec<_> = crate::view_windows::layout_views(app)
         .into_iter()
-        .filter(|(_, view)| view.kind == solidcraft_views::ViewKind::Sheet)
+        .filter(|(_, view)| view.kind == orbe_views::ViewKind::Sheet)
         .filter_map(|(_, view)| crate::sheet_views::resolve_for_session(&app.session, view.subject.as_deref()))
         .collect();
     if app.drawing_workspace.page_view == 0
@@ -257,7 +257,7 @@ pub(crate) fn activate_view(app: &mut SolveApp, id: u64) {
 pub(crate) fn retire_closed(app: &mut SolveApp) {
     let current = app.drawing_workspace.page_view;
     let survives = current == 0
-        || crate::view_windows::layout_views(app).into_iter().any(|(_, view)| view.id == current && view.kind == solidcraft_views::ViewKind::Sheet);
+        || crate::view_windows::layout_views(app).into_iter().any(|(_, view)| view.id == current && view.kind == orbe_views::ViewKind::Sheet);
     activate_view(app, if survives { current } else { 0 });
 }
 
@@ -265,7 +265,7 @@ pub(crate) fn retire_closed(app: &mut SolveApp) {
 pub(crate) fn show_view(app: &mut SolveApp, ui: &mut egui::Ui, id: u64) -> bool {
     let descriptor = crate::view_windows::layout_views(app)
         .into_iter()
-        .find(|(_, view)| view.id == id && view.kind == solidcraft_views::ViewKind::Sheet)
+        .find(|(_, view)| view.id == id && view.kind == orbe_views::ViewKind::Sheet)
         .map(|(_, view)| view.clone());
     let Some(descriptor) = descriptor else {
         message(ui, ui.max_rect(), app.tr("sheet_views.missing"), Tokens::get().error);
@@ -315,17 +315,17 @@ pub(crate) fn show_view(app: &mut SolveApp, ui: &mut egui::Ui, id: u64) -> bool 
 }
 
 pub(crate) fn view_badge(app: &SolveApp, id: u64, ctx: &egui::Context) -> Option<(String, String)> {
-    let view = app.docs.views.get(id).filter(|view| view.kind == solidcraft_views::ViewKind::Sheet)?;
+    let view = app.docs.views.get(id).filter(|view| view.kind == orbe_views::ViewKind::Sheet)?;
     let (drawing, sheet) = crate::sheet_views::resolve(app, view.subject.as_deref()).ok()?;
     let sheet = app.session.doc.drawing(drawing)?.sheets.iter().find(|record| record.id == sheet)?;
     let paper = match sheet.sheet.size {
-        solidcraft_engine::geom::drawing_sheet::SheetSize::Standard(size) => format!("{size:?}"),
-        solidcraft_engine::geom::drawing_sheet::SheetSize::Custom { sides_mm } => format!("{} × {}", sides_mm[0], sides_mm[1]),
+        orbe_engine::geom::drawing_sheet::SheetSize::Standard(size) => format!("{size:?}"),
+        orbe_engine::geom::drawing_sheet::SheetSize::Custom { sides_mm } => format!("{} × {}", sides_mm[0], sides_mm[1]),
     };
     let page = if app.drawing_workspace.page_view == id { Some(&app.drawing_workspace.page) } else { app.drawing_workspace.pages.get(&id) };
     let state = match page {
         Some(page) if page.fitted_on.is_none() && page.fitted.is_some() => {
-            solidcraft_ui_text::format("sheet_views.zoom", &[("value", &shown_percent(page.scale / true_size_now(app, ctx)).to_string())])
+            orbe_ui_text::format("sheet_views.zoom", &[("value", &shown_percent(page.scale / true_size_now(app, ctx)).to_string())])
         }
         _ => app.tr("sheet_views.fit").to_owned(),
     };
@@ -362,7 +362,7 @@ pub(crate) fn select_sheet(app: &mut SolveApp, sheet: u64) {
 }
 
 /// The object of the open drawing under the pointer on the last frame, as the selection names it.
-pub(crate) fn hovered(app: &SolveApp) -> Option<solidcraft_engine::Sel> {
+pub(crate) fn hovered(app: &SolveApp) -> Option<orbe_engine::Sel> {
     app.drawing_workspace.page.hover.clone()
 }
 
@@ -381,7 +381,7 @@ pub(crate) fn selected_drawing_view(app: &SolveApp) -> Option<u64> {
     let sheet = active_sheet(app)?;
     let drawing = app.session.drawing(drawing_scene::CMD).ok()?;
     match app.session.selection.as_slice() {
-        [solidcraft_engine::Sel::Drawing { drawing: owner, object }]
+        [orbe_engine::Sel::Drawing { drawing: owner, object }]
             if *owner == drawing.id && drawing.view(*object).is_some_and(|view| view.sheet == sheet) =>
         {
             Some(*object)
@@ -572,7 +572,7 @@ fn distance_for(scale: f64, height: f32) -> f64 {
 
 /// Selects this sheet for the worker, then reads the scene after its tick. The final synchronous
 /// step can finish with no work left, so painting the earlier scene would miss its new marks.
-fn scene_for_frame(app: &mut SolveApp, sheet: u64) -> solidcraft_engine::Result<(drawing_scene::SheetView, bool)> {
+fn scene_for_frame(app: &mut SolveApp, sheet: u64) -> orbe_engine::Result<(drawing_scene::SheetView, bool)> {
     drawing_scene::extract(&mut app.session, sheet)?;
     let working = crate::drawing_jobs::tick(app);
     let view = drawing_scene::extract(&mut app.session, sheet)?;
@@ -754,7 +754,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     }
     let hit = hover.filter(|_| !placing).and_then(|p| drawing_scene::hit(&view.objects, p, HOVER_BAND / at.scale)).or(annotation);
     app.drawing_workspace.page.hover =
-        hit.filter(|hit| drawing.has_object(hit.object)).map(|hit| solidcraft_engine::Sel::Drawing { drawing: drawing.id, object: hit.object });
+        hit.filter(|hit| drawing.has_object(hit.object)).map(|hit| orbe_engine::Sel::Drawing { drawing: drawing.id, object: hit.object });
     // A right-click, as in the model and a sketch: it finishes the tool in hand, or else opens the
     // menu on what is under the pointer.
     if owns_tools
@@ -815,7 +815,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     // Views a deferred drawing holds stay out of date without being worked on: their words say so.
     let waiting = view.stale.len() + view.stale_dimensions.len();
     if working {
-        let text = solidcraft_ui_text::format("ui.sheet_page.working", &[("count", &waiting.max(1).to_string())]);
+        let text = orbe_ui_text::format("ui.sheet_page.working", &[("count", &waiting.max(1).to_string())]);
         hint(&painter, free_area(app, canvas), &text);
     }
     let area = free_area(app, canvas);
@@ -828,7 +828,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         ui.ctx().request_repaint();
     }
     crate::navigation_bar_view::show(app, ui, canvas);
-    let encode = solidcraft_engine::doc::ids::encode;
+    let encode = orbe_engine::doc::ids::encode;
     let paper_mm = at.visible(canvas);
     app.drawing_workspace.page.shown = Some(json!({
         "drawing": encode(drawing.id),
@@ -874,7 +874,7 @@ fn paint_offscreen_arrow(ui: &mut egui::Ui, painter: &egui::Painter, area: Rect,
     let Some((centre, direction)) = offscreen_arrow(area, sheet, diameter * 0.5 + t.space_8) else { return false };
     let rect = Rect::from_center_size(centre, egui::Vec2::splat(diameter));
     let response = ui.interact(rect, ui.make_persistent_id("sheet:offscreen_arrow"), Sense::click());
-    let label = solidcraft_ui_text::tr("ui.drawing_offscreen.recenter");
+    let label = orbe_ui_text::tr("ui.drawing_offscreen.recenter");
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let clicked = response.clicked();
 
@@ -936,7 +936,7 @@ fn view_states(painter: &egui::Painter, at: &OnScreen, views: &[drawing_scene::V
             Status::Failed(_) => t.error,
         };
         out.push(json!({
-            "view": solidcraft_engine::doc::ids::encode(state.view),
+            "view": orbe_engine::doc::ids::encode(state.view),
             "status": state.status.name(),
             "out_of_date": out_of_date,
             "words": words,
@@ -976,7 +976,7 @@ fn say(painter: &egui::Painter, r: Rect, text: String, colour: Color32, view: u6
     let chip = Rect::from_min_size(at, galley.size()).expand2(vec2(t.space_4, t.space_2));
     painter.rect_filled(chip, chip.height() / 2.0, t.panel);
     painter.galley(at, galley, colour);
-    crate::scenario::publish_rect(&format!("sheet:view:{}:state", solidcraft_engine::doc::ids::encode(view)), chip);
+    crate::scenario::publish_rect(&format!("sheet:view:{}:state", orbe_engine::doc::ids::encode(view)), chip);
 }
 
 /// The views placed on the sheet whose first lines are still being worked out: each says
@@ -987,7 +987,7 @@ fn say(painter: &egui::Painter, r: Rect, text: String, colour: Color32, view: u6
 fn waiting_views(
     painter: &egui::Painter,
     at: &OnScreen,
-    drawing: &solidcraft_engine::doc::drawing::Drawing,
+    drawing: &orbe_engine::doc::drawing::Drawing,
     view: &drawing_scene::SheetView,
 ) -> Vec<u64> {
     let t = Tokens::get();
@@ -997,7 +997,7 @@ fn waiting_views(
         let Ok(centre) = drawing.view_centre(*id) else { continue };
         // The words alone, on the chip the other states use: no outline round an empty place.
         let place = Rect::from_center_size(at.screen(centre), egui::Vec2::ZERO);
-        say(painter, place, solidcraft_ui_text::tr("ui.sheet_page.projecting").to_owned(), t.text_dim, *id);
+        say(painter, place, orbe_ui_text::tr("ui.sheet_page.projecting").to_owned(), t.text_dim, *id);
     }
     waiting
 }
@@ -1009,11 +1009,11 @@ pub(crate) fn words(status: &Status, out_of_date: bool) -> Vec<String> {
     let mut words = Vec::new();
     match status {
         Status::Drawn => {}
-        Status::Placeholder(why) => words.push(solidcraft_ui_text::format("ui.sheet_page.placeholder", &[("reason", &why.to_string())])),
-        Status::Failed(why) => words.push(solidcraft_ui_text::format("ui.sheet_page.failed", &[("reason", why)])),
+        Status::Placeholder(why) => words.push(orbe_ui_text::format("ui.sheet_page.placeholder", &[("reason", &why.to_string())])),
+        Status::Failed(why) => words.push(orbe_ui_text::format("ui.sheet_page.failed", &[("reason", why)])),
     }
     if out_of_date {
-        words.push(solidcraft_ui_text::tr("ui.sheet_page.needs_update").to_owned());
+        words.push(orbe_ui_text::tr("ui.sheet_page.needs_update").to_owned());
     }
     words
 }
@@ -1152,7 +1152,7 @@ impl Marks {
         for _ in 0..8 {
             match if detail { marks(scene, tol) } else { marks_owned_detail(scene, tol, false) } {
                 Ok((marks, owners, on_parent)) => {
-                    let error = (tol != tolerance).then(|| solidcraft_ui_text::tr("ui.sheet_page.coarse").to_owned());
+                    let error = (tol != tolerance).then(|| orbe_ui_text::tr("ui.sheet_page.coarse").to_owned());
                     return Marks { generation, tolerance, detail, marks, owners, on_parent, error };
                 }
                 Err(Fault::TooMany) => tol *= 8.0,
@@ -1168,7 +1168,7 @@ impl Marks {
             marks: Vec::new(),
             owners: Vec::new(),
             on_parent: Vec::new(),
-            error: Some(solidcraft_ui_text::tr("ui.sheet_page.coarse").to_owned()),
+            error: Some(orbe_ui_text::tr("ui.sheet_page.coarse").to_owned()),
         }
     }
 
@@ -1289,7 +1289,7 @@ impl Marks {
                             // Can't be drawn: why, in words beside the frame (D26), not colour alone.
                             if let Some(why) = uploaded.and_then(|u| u.why.as_deref()) {
                                 let t = Tokens::get();
-                                let text = solidcraft_ui_text::format("ui.sheet_page.picture_failed", &[("reason", why)]);
+                                let text = orbe_ui_text::format("ui.sheet_page.picture_failed", &[("reason", why)]);
                                 let at = r.left_top() + vec2(t.space_4, t.space_4);
                                 painter.text(at, egui::Align2::LEFT_TOP, text, egui::FontId::proportional(t.font_label), dim);
                             }
@@ -1375,7 +1375,7 @@ impl PictureTextures {
                 } else {
                     "frame"
                 };
-                let view = solidcraft_engine::doc::ids::encode(u.view);
+                let view = orbe_engine::doc::ids::encode(u.view);
                 (*source, json!({"source": source, "view": view, "shown": shown, "tiles": u.tiles.len(), "stale": u.stale, "why": u.why}))
             })
             .collect();

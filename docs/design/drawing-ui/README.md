@@ -3,8 +3,8 @@
 The pictures and rules for the Drawing workspace's user interface. They say where each piece
 lives, what it looks like and how it behaves, so that anyone building a slice of the drawing UI
 produces the same product. The commands behind each piece already exist or are being built on
-`drawings`; see [#4894](https://github.com/tangency-labs/solidcraft/issues/4894) and
-[#860](https://github.com/tangency-labs/solidcraft/issues/860). The pictures are mockups: they
+`drawings`; see [#4894](https://github.com/tangency-labs/orbe/issues/4894) and
+[#860](https://github.com/tangency-labs/orbe/issues/860). The pictures are mockups: they
 change nothing in the app.
 
 [`decisions.md`](decisions.md) is the log of what is decided, planned and still open. Read it

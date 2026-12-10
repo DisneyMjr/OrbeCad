@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use solidcore_record::Vec3;
-use solidcraft_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
+use orbecore_record::Vec3;
+use orbe_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
 
 use super::{InsertStepParams, StepInserted};
 use crate::Session;
@@ -75,10 +75,10 @@ fn the_types_read_each_key_as_the_handler_does() {
     assert_eq!(k.path.as_deref(), Some("a.step"));
     assert_eq!(k.name.as_deref(), Some("Mine"));
     assert_eq!(k.up, Some(super::UpParam(true)));
-    assert_eq!(k.names.map(|names| names.0), Some(solidcraft_io::StepNames::Solid));
+    assert_eq!(k.names.map(|names| names.0), Some(orbe_io::StepNames::Solid));
     assert_eq!(k.folder, Some(true));
     assert_eq!(keys(json!({"path": "a.iges", "up": "Z"})).up, Some(super::UpParam(false)));
-    assert_eq!(keys(json!({"path": "a.3dm", "names": " Instance "})).names.map(|names| names.0), Some(solidcraft_io::StepNames::Instance));
+    assert_eq!(keys(json!({"path": "a.3dm", "names": " Instance "})).names.map(|names| names.0), Some(orbe_io::StepNames::Instance));
     assert!(keys(json!({"path": "a.step"})).folder.is_none());
     assert_eq!(keys(json!({"path": "a.step", "flatten": true})).flatten, Some(true));
     assert!(keys(json!({"path": "a.step", "flatten": null})).flatten.is_none());
@@ -223,7 +223,7 @@ fn the_shared_shapes_are_the_ones_published() {
 
 /// A fresh directory for one test's STEP files.
 fn folder(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("solidcraft-insert-step-schema-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbe-insert-step-schema-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
     dir

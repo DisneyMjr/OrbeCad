@@ -8,7 +8,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
-use solidcraft_geom::cell::{Content, HAlign, Part, Source};
+use orbe_geom::cell::{Content, HAlign, Part, Source};
 
 use super::drawing_dimension::{CandidateResult, CornerParam, EdgeParam};
 use super::drawing_sheet::sheet_ref;
@@ -21,7 +21,7 @@ pub struct NoteIdParam(pub u64);
 impl<'de> Deserialize<'de> for NoteIdParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => solidcraft_doc::ids::decode(&s).map(NoteIdParam).ok_or_else(|| D::Error::custom("must be a note's id")),
+            Value::String(s) => orbe_doc::ids::decode(&s).map(NoteIdParam).ok_or_else(|| D::Error::custom("must be a note's id")),
             _ => Err(D::Error::custom("must be a note's id")),
         }
     }
@@ -47,7 +47,7 @@ impl<'de> Deserialize<'de> for ContentParam {
             parts => {
                 let content: Content = serde_json::from_value(parts).map_err(D::Error::custom)?;
                 // Refused when given; a drawing saved with one still opens, and the field reads unknown.
-                match solidcraft_doc::drawing::fields::unknown_field(&content) {
+                match orbe_doc::drawing::fields::unknown_field(&content) {
                     Some(why) => Err(D::Error::custom(why)),
                     None => Ok(ContentParam(content)),
                 }

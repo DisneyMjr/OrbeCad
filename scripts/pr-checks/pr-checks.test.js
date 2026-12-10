@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const pc = require('./pr-checks.js');
 
-const REPO = 'tangency-labs/solidcraft';
+const REPO = 'tangency-labs/orbe';
 
 test('parseClosing finds closing keywords only', () => {
   assert.deepEqual(pc.parseClosing('Fixes #12', REPO), [12]);
@@ -156,7 +156,7 @@ test('checkDefaults: approved by the owner needs the owner-approved label', asyn
 
 test('isBot and isDocsOnly', () => {
   assert.ok(pc.isBot({ login: 'dependabot[bot]', type: 'Bot' }));
-  assert.ok(pc.isBot({ login: 'solidcraft-generated[bot]' }));
+  assert.ok(pc.isBot({ login: 'orbe-generated[bot]' }));
   assert.ok(!pc.isBot({ login: 'alice', type: 'User' }));
   assert.ok(pc.isDocsOnly(['README.md', 'docs/a.png']));
   assert.ok(!pc.isDocsOnly(['README.md', 'crates/a.rs']));
@@ -198,7 +198,7 @@ function fakes(pull, { pulls = [], files = [] } = {}) {
   };
   const failures = [];
   const core = { setFailed: (m) => failures.push(m), info() {}, notice() {} };
-  const context = { repo: { owner: 'tangency-labs', repo: 'solidcraft' }, payload: { pull_request: pull } };
+  const context = { repo: { owner: 'tangency-labs', repo: 'orbe' }, payload: { pull_request: pull } };
   return { github, core, context, calls, failures };
 }
 
@@ -304,9 +304,9 @@ test('checkPicture fails a showcase PR with no picture, from 2026-11-02 on', asy
 
 test('isTestFile and isKernelSource', () => {
   for (const t of [
-    'solidcore/crates/solidcore/tests/general_path_sweep.rs',
-    'solidcore/crates/goldens/expected/blend.json',
-    'solidcore/crates/goldens/src/units/fixtures/a.json',
+    'orbecore/crates/orbecore/tests/general_path_sweep.rs',
+    'orbecore/crates/goldens/expected/blend.json',
+    'orbecore/crates/goldens/src/units/fixtures/a.json',
     'crates/smlib/src/core/blend_tests.rs',
     'crates/smlib/src/tests.rs',
     'crates/doc/src/feature_walk_tests/x.rs',
@@ -315,12 +315,12 @@ test('isTestFile and isKernelSource', () => {
     'crates/ui-egui/src/snapshots/a.snap',
     'scripts/pr-checks/pr-checks.test.js',
   ]) assert.ok(pc.isTestFile(t), t);
-  for (const t of ['solidcore/crates/solidcore/src/sweep/api_brep.rs', 'crates/smlib/src/core/blend.rs', 'crates/kernel/src/attest.rs'])
+  for (const t of ['orbecore/crates/orbecore/src/sweep/api_brep.rs', 'crates/smlib/src/core/blend.rs', 'crates/kernel/src/attest.rs'])
     assert.ok(!pc.isTestFile(t), t);
-  assert.ok(pc.isKernelSource('solidcore/crates/solidcore/src/sweep/api_brep.rs'));
+  assert.ok(pc.isKernelSource('orbecore/crates/orbecore/src/sweep/api_brep.rs'));
   assert.ok(pc.isKernelSource('crates/smlib/src/core/blend.rs'));
   assert.ok(!pc.isKernelSource('crates/smlib/src/core/blend_tests.rs'));
-  assert.ok(!pc.isKernelSource('solidcore/plan/upstream-issues/WR-774.md'));
+  assert.ok(!pc.isKernelSource('orbecore/plan/upstream-issues/WR-774.md'));
   assert.ok(!pc.isKernelSource('crates/kernel/src/ops.rs'));
 });
 
@@ -336,7 +336,7 @@ test('testChangeReason', () => {
 
 test('changedTestLines ignores imports, comments, blank lines and moved lines', () => {
   const f = (patch) => ({ filename: 'x/tests/a.rs', status: 'modified', deletions: 9, patch });
-  assert.equal(pc.changedTestLines(f('@@ -1,3 +1,3 @@\n-use solidcore::math::Vec3;\n-\n- // old note\n+use solidcore::math::Point3;')), 0);
+  assert.equal(pc.changedTestLines(f('@@ -1,3 +1,3 @@\n-use orbecore::math::Vec3;\n-\n- // old note\n+use orbecore::math::Point3;')), 0);
   assert.equal(pc.changedTestLines(f('@@ -1,2 +1,2 @@\n-    assert!(ok);\n+        assert!(ok);')), 0);
   assert.equal(pc.changedTestLines(f('@@ -1,2 +1,2 @@\n-    let r = 2.0;\n+    let r = 1.5;')), 1);
   assert.equal(pc.changedTestLines(f('@@ -1,3 +1,0 @@\n-    /* obsolete\n-     * explanation\n-     */')), 0);
@@ -349,16 +349,16 @@ test('changedTestLines ignores imports, comments, blank lines and moved lines', 
 // The files of #14640 ("sweep: refuse a pipe whose radius reaches past a bend's centre"), which
 // changed an existing test's input so the test passed.
 const PR_14640 = [
-  { filename: 'solidcore/crates/solidcore/src/sweep/api_brep.rs', status: 'modified', additions: 116, deletions: 2 },
-  { filename: 'solidcore/crates/solidcore/tests/general_path_sweep.rs', status: 'modified', additions: 20, deletions: 3 },
-  { filename: 'solidcore/plan/upstream-issues/WR-774--smapicreatepipesweep-builds-a-pipe-folded-past-a-bend.md', status: 'added', additions: 8, deletions: 0 },
+  { filename: 'orbecore/crates/orbecore/src/sweep/api_brep.rs', status: 'modified', additions: 116, deletions: 2 },
+  { filename: 'orbecore/crates/orbecore/tests/general_path_sweep.rs', status: 'modified', additions: 20, deletions: 3 },
+  { filename: 'orbecore/plan/upstream-issues/WR-774--smapicreatepipesweep-builds-a-pipe-folded-past-a-bend.md', status: 'added', additions: 8, deletions: 0 },
 ];
 
 test('checkTestChange flags a kernel fix that edits an existing test (#14640)', async () => {
   const pr = mk(14640, 'alice', 'Refuses the pipe.\n\nChanges a default: no');
   let f = fakes(pr, { files: PR_14640 });
   const r = await pc.checkTestChange(f);
-  assert.deepEqual(r.edited, ['solidcore/crates/solidcore/tests/general_path_sweep.rs']);
+  assert.deepEqual(r.edited, ['orbecore/crates/orbecore/tests/general_path_sweep.rs']);
   assert.equal(f.failures.length, 1);
   assert.match(f.failures[0], /general_path_sweep\.rs/);
   assert.match(f.failures[0], /Test change: <reason>/);
@@ -372,7 +372,7 @@ test('checkTestChange passes added tests, ledgers, non-kernel PRs and bots', asy
   const added = [
     { filename: 'crates/smlib/src/core/blend.rs', status: 'modified', deletions: 4 },
     { filename: 'crates/smlib/src/core/blend_tests.rs', status: 'modified', deletions: 0 },
-    { filename: 'solidcore/crates/goldens/expected/new_case.json', status: 'added', deletions: 0 },
+    { filename: 'orbecore/crates/goldens/expected/new_case.json', status: 'added', deletions: 0 },
     { filename: 'tests/KNOWN_FAILING_TESTS', status: 'modified', deletions: 1 },
   ];
   let f = fakes(pr, { files: added });

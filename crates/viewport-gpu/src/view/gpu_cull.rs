@@ -588,7 +588,7 @@ mod tests {
             Batches, GpuScene, GpuTarget, INSTANCE_SIZE, InstanceLook, InstancedMesh, Motions, PaletteIndex, Renderer, SceneSlot, SharedEdges,
             SharedTris,
         };
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
         use std::sync::{Arc, Mutex};
         let (_, device, queue) = match crate::open_headless(crate::test_env::policy()) {
             Ok(opened) => opened,
@@ -600,7 +600,7 @@ mod tests {
         }
         let target = GpuTarget { format: wgpu::TextureFormat::Rgba8Unorm, depth: None, samples: 1, tess: false, oit: false, edges: true };
         let r = Renderer::new(&device, target, None);
-        let mesh = solidcore_tess::Mesh {
+        let mesh = orbecore_tess::Mesh {
             positions: vec![Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0), Vec3::new(0.0, 10.0, 0.0), Vec3::new(0.0, 0.0, 10.0)],
             normals: vec![Vec3::Z; 4],
             triangles: vec![[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]],
@@ -867,7 +867,7 @@ fn fs() -> @builtin(frag_depth) f32 {
         use super::super::{
             Batches, GpuScene, GpuTarget, InstanceLook, InstancedMesh, PaletteIndex, Renderer, SceneSlot, SharedTris, gpu_view_proj_turned, hiz,
         };
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
         use std::sync::{Arc, Mutex};
         let Ok((_, device, queue)) = crate::open_headless(crate::test_env::policy()) else { return };
         if !super::supported(&device) {
@@ -876,7 +876,7 @@ fn fs() -> @builtin(frag_depth) f32 {
         let Some(kernel) = hiz::Kernel::new(&device, 1) else { return };
         let target = GpuTarget { format: wgpu::TextureFormat::Rgba8Unorm, depth: None, samples: 1, tess: false, oit: false, edges: false };
         let r = Renderer::new(&device, target, None);
-        let mesh = solidcore_tess::Mesh {
+        let mesh = orbecore_tess::Mesh {
             positions: vec![Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0), Vec3::new(0.0, 10.0, 0.0), Vec3::new(0.0, 0.0, 10.0)],
             normals: vec![Vec3::Z; 4],
             triangles: vec![[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]],
@@ -956,7 +956,7 @@ fn fs() -> @builtin(frag_depth) f32 {
     #[test]
     fn a_placement_reaching_an_odd_frames_clear_edge_is_not_left_out() {
         use super::super::{Batches, GpuScene, GpuTarget, InstanceLook, InstancedMesh, PaletteIndex, Renderer, SceneSlot, SharedTris, hiz};
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
         use std::sync::{Arc, Mutex};
         let Ok((_, device, queue)) = crate::open_headless(crate::test_env::policy()) else { return };
         if !super::supported(&device) {
@@ -965,7 +965,7 @@ fn fs() -> @builtin(frag_depth) f32 {
         let Some(kernel) = hiz::Kernel::new(&device, 1) else { return };
         let target = GpuTarget { format: wgpu::TextureFormat::Rgba8Unorm, depth: None, samples: 1, tess: false, oit: false, edges: false };
         let r = Renderer::new(&device, target, None);
-        let mesh = solidcore_tess::Mesh {
+        let mesh = orbecore_tess::Mesh {
             positions: vec![Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0), Vec3::new(0.0, 10.0, 0.0), Vec3::new(0.0, 0.0, 10.0)],
             normals: vec![Vec3::Z; 4],
             triangles: vec![[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]],
@@ -1045,7 +1045,7 @@ fn fs() -> @builtin(frag_depth) f32 {
         use super::super::{
             Batches, GpuScene, GpuTarget, InstanceLook, InstancedMesh, Motions, PaletteIndex, Renderer, SceneSlot, SharedEdges, SharedTris,
         };
-        use solidcore_record::Vec3;
+        use orbecore_record::Vec3;
         use std::sync::{Arc, Mutex};
         let (_, device, queue) = match crate::open_headless(crate::test_env::policy()) {
             Ok(opened) => opened,
@@ -1057,7 +1057,7 @@ fn fs() -> @builtin(frag_depth) f32 {
         }
         let target = GpuTarget { format: wgpu::TextureFormat::Rgba8Unorm, depth: None, samples: 1, tess: false, oit: false, edges: true };
         let r = Renderer::new(&device, target, None);
-        let mesh = solidcore_tess::Mesh {
+        let mesh = orbecore_tess::Mesh {
             positions: vec![Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0), Vec3::new(0.0, 10.0, 0.0), Vec3::new(0.0, 0.0, 10.0)],
             normals: vec![Vec3::Z; 4],
             triangles: vec![[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]],

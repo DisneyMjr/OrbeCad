@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, mpsc};
 
-use solidcraft_engine::plugin::{AppState, DesignToken, LinkChange};
+use orbe_engine::plugin::{AppState, DesignToken, LinkChange};
 
 use crate::SolveApp;
 
@@ -110,7 +110,7 @@ pub(crate) fn command_completed(app: &mut SolveApp, id: &str, succeeded: bool) {
     observe(app);
     // Undo and redo also restore display-only history. Those successful host actions
     // invalidate listeners even when they restore the same modelling token.
-    if succeeded && solidcraft_engine::find_command(id).is_some_and(|spec| matches!(spec.id, "edit.undo" | "edit.redo")) {
+    if succeeded && orbe_engine::find_command(id).is_some_and(|spec| matches!(spec.id, "edit.undo" | "edit.redo")) {
         app.plugins.events.invalidate(Some(app.session.design_token()), app.now);
     }
 }
@@ -181,10 +181,10 @@ pub(crate) fn drain(app: &mut SolveApp) -> Result<(), String> {
 
 pub(crate) fn tick(app: &mut SolveApp, ctx: &egui::Context) {
     tick_with_spawner(app, ctx, |mut scratch, notification| {
-        let progress = Arc::new(solidcraft_engine::doc::progress::Progress::default());
+        let progress = Arc::new(orbe_engine::doc::progress::Progress::default());
         crate::control_job::spawn(None, progress, move || {
             let links: Vec<_> = notification.links.into_values().collect();
-            solidcraft_engine::plugin::design_notifications(&mut scratch, notification.token, notification.design_changed, &links);
+            orbe_engine::plugin::design_notifications(&mut scratch, notification.token, notification.design_changed, &links);
             scratch.plugin_state
         })
     });
@@ -194,7 +194,7 @@ pub(crate) fn tick(app: &mut SolveApp, ctx: &egui::Context) {
 pub(crate) fn tick_with_spawner_for_test(
     app: &mut SolveApp,
     ctx: &egui::Context,
-    spawn: impl FnOnce(solidcraft_engine::Session, Option<DesignToken>) -> Option<mpsc::Receiver<AppState>>,
+    spawn: impl FnOnce(orbe_engine::Session, Option<DesignToken>) -> Option<mpsc::Receiver<AppState>>,
 ) {
     tick_with_spawner(app, ctx, |scratch, notification| spawn(scratch, notification.token));
 }
@@ -202,7 +202,7 @@ pub(crate) fn tick_with_spawner_for_test(
 fn tick_with_spawner(
     app: &mut SolveApp,
     ctx: &egui::Context,
-    spawn: impl FnOnce(solidcraft_engine::Session, Notification) -> Option<mpsc::Receiver<AppState>>,
+    spawn: impl FnOnce(orbe_engine::Session, Notification) -> Option<mpsc::Receiver<AppState>>,
 ) {
     // Preferences can change during this frame, and another tab may hold an older policy.
     // Only synchronize when needed: the frame's normal policy refresh already ran in logic.

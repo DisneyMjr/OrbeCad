@@ -29,12 +29,12 @@
 use std::io::Write;
 use std::ops::RangeInclusive;
 
-use solidcore_record::Vec2;
-use solidcraft_geom::paper::{Clip, GridDashes, GridItem, GridPath, GridReport, Picture, Pictures, Prepared};
-use solidcraft_geom::pixel_grid::{GridWindow, MAX_SIDE_PX, PixelGrid, PixelGridError};
+use orbecore_record::Vec2;
+use orbe_geom::paper::{Clip, GridDashes, GridItem, GridPath, GridReport, Picture, Pictures, Prepared};
+use orbe_geom::pixel_grid::{GridWindow, MAX_SIDE_PX, PixelGrid, PixelGridError};
 use tiny_skia::{Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap, PremultipliedColorU8, Stroke, StrokeDash, Transform};
 
-use solidcraft_doc::drawing::{DEFAULT_DPI, MAX_DPI, MIN_DPI};
+use orbe_doc::drawing::{DEFAULT_DPI, MAX_DPI, MIN_DPI};
 
 use super::flatten::flatten;
 use super::{NANOMETRES, PaperColour};
@@ -177,7 +177,7 @@ fn write(scene: &Prepared, options: PngOptions, pictures: &dyn Pictures, out: im
     let mut top = 0;
     // A watched export (the window writing a sheet in the background) says how far it is and stops
     // between bands once cancelled; nothing has been written to the caller's file by then.
-    let watch = solidcraft_kernel::watch::current();
+    let watch = orbe_kernel::watch::current();
     while top < pixels[1] {
         if let Some(watch) = &watch {
             if watch.cancelled() {

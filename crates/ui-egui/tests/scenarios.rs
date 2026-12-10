@@ -1,11 +1,11 @@
-//! User scenarios in the real UI, headless (see `solidcraft_ui_egui::scenario`). Each JSON file
+//! User scenarios in the real UI, headless (see `orbe_ui_egui::scenario`). Each JSON file
 //! under `tests/scenarios/` is one workflow done with clicks, keys and drags, and one test here:
 //! `build.rs` makes a test per file, named after it. A scenario waiting for a fix starts with a
 //! `{"pending": "why"}` step (its test is ignored with that reason). Adding a scenario is adding
 //! its file.
 
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_ui_egui::scenario::Harness;
+use orbe_engine::geom::prelude::*;
+use orbe_ui_egui::scenario::Harness;
 
 fn run(name: &str) {
     let path = format!("{}/tests/scenarios/{name}.json", env!("CARGO_MANIFEST_DIR"));
@@ -19,12 +19,12 @@ fn run(name: &str) {
 
 include!(concat!(env!("OUT_DIR"), "/scenario_tests.rs"));
 
-/// A scenario file named by `SOLIDCRAFT_SCENARIO_FILE` (for trying one out):
-/// `SOLIDCRAFT_SCENARIO_FILE=x.json cargo test --test scenarios adhoc -- --ignored --nocapture`.
+/// A scenario file named by `ORBE_SCENARIO_FILE` (for trying one out):
+/// `ORBE_SCENARIO_FILE=x.json cargo test --test scenarios adhoc -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn adhoc() {
-    let Ok(path) = solidcraft_engine::geom::env::var("SCENARIO_FILE").ok_or(()) else { return };
+    let Ok(path) = orbe_engine::geom::env::var("SCENARIO_FILE").ok_or(()) else { return };
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     let steps: serde_json::Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));
     let mut h = Harness::new();
@@ -64,7 +64,7 @@ fn angle_dimension_both_interactive_workflows() {
         ]))
         .unwrap();
         let sk = &h.app.session.model.state().sketches[0].sketch;
-        assert!(sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Angle { .. })));
+        assert!(sk.constraints.iter().any(|c| matches!(c.kind, orbe_engine::sketch::ConstraintKind::Angle { .. })));
     }
 }
 
@@ -98,13 +98,13 @@ fn dragging_a_conic_after_the_tool_sets_rho_and_its_apex_stays_separately_dragga
         .iter()
         .enumerate()
         .find_map(|(i, c)| match c.kind {
-            solidcraft_engine::sketch::CurveKind::Conic { apex, rho, .. } => Some((i, apex, rho)),
+            orbe_engine::sketch::CurveKind::Conic { apex, rho, .. } => Some((i, apex, rho)),
             _ => None,
         })
         .expect("the three clicks created a conic");
     assert!((rho - 0.5).abs() < 1e-6, "default rho {rho}");
     let apex_before = sk.point(apex_idx).expect("apex point resolves");
-    assert!(apex_before.dist(solidcore_record::Vec2::new(20.0, 20.0)) < 1e-6);
+    assert!(apex_before.dist(orbecore_record::Vec2::new(20.0, 20.0)) < 1e-6);
 
     // Grabbed on the curve itself, at its default-rho midpoint (20, 10): the chord's midpoint
     // is (20, 0), the apex (20, 20), so (20, 14) is 0.7 of the way from one to the other.
@@ -115,7 +115,7 @@ fn dragging_a_conic_after_the_tool_sets_rho_and_its_apex_stays_separately_dragga
     .unwrap();
     let sk_after_rho_drag = h.app.session.model.state().sketches[0].sketch.clone();
     let rho_after = match sk_after_rho_drag.curves[ci].kind {
-        solidcraft_engine::sketch::CurveKind::Conic { rho, .. } => rho,
+        orbe_engine::sketch::CurveKind::Conic { rho, .. } => rho,
         ref k => panic!("not a conic: {k:?}"),
     };
     assert!((rho_after - 0.7).abs() < 0.02, "rho after drag {rho_after}");
@@ -132,7 +132,7 @@ fn dragging_a_conic_after_the_tool_sets_rho_and_its_apex_stays_separately_dragga
     let apex_after = sk_after_apex_drag.point(apex_idx).expect("apex point still resolves");
     assert!(apex_before.dist(apex_after) > 1.0, "apex did not move: still at {apex_after:?}");
     let rho_final = match sk_after_apex_drag.curves[ci].kind {
-        solidcraft_engine::sketch::CurveKind::Conic { rho, .. } => rho,
+        orbe_engine::sketch::CurveKind::Conic { rho, .. } => rho,
         ref k => panic!("not a conic: {k:?}"),
     };
     assert!((rho_final - 0.7).abs() < 0.02, "rho changed on an apex drag: {rho_final}");
@@ -144,7 +144,7 @@ fn dragging_a_conic_after_the_tool_sets_rho_and_its_apex_stays_separately_dragga
 fn home_tab_and_file_recent_open_designs() {
     use serde_json::json;
     let mut h = Harness::new();
-    let path = h.dir.join("recent.solidcraft").to_string_lossy().into_owned();
+    let path = h.dir.join("recent.orbe").to_string_lossy().into_owned();
     h.run(&json!([
         {"call":"engine.execute","params":{"command":"solid.box","params":{"length":10,"width":10,"height":10}}},
         {"call":"engine.execute","params":{"command":"file.save_as","params":{"path":path}}},
@@ -215,7 +215,7 @@ fn narrow_toolbar_reaches_collapsed_commands() {
 fn sketch_finish_plugin(h: &Harness, fail_after: bool) -> String {
     use serde_json::json;
     let command = "sketch.finish";
-    let (package, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+    let (package, version) = orbe_engine::plugin::API.rsplit_once('@').unwrap();
     let template =
         include_str!("../../engine/src/plugin/fixture.wat").replace("\r\n", "\n").replace("__PACKAGE__", package).replace("__VERSION__", version);
     let calls = "      call $box\n      call $box\n";
@@ -254,7 +254,7 @@ fn approved_plugin_sketch_finish_restores_saved_camera_only_after_success() {
     for fail_after in [false, true] {
         let mut h = Harness::new();
         h.app.home.open = false;
-        h.app.preferences.sketch_exit_view = solidcraft_ui_egui::prefs::SketchExitView::Previous;
+        h.app.preferences.sketch_exit_view = orbe_ui_egui::prefs::SketchExitView::Previous;
         h.call("ui.view", json!({"view":"iso"}));
         h.settle();
         let before_sketch = h.app.cam;

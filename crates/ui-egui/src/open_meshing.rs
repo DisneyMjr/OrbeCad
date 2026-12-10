@@ -19,7 +19,7 @@ use crate::ui_kit::{Container, Surface};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use solidcraft_engine::doc::{ModelBody, ModelState};
+use orbe_engine::doc::{ModelBody, ModelState};
 
 use crate::SolveApp;
 
@@ -46,7 +46,7 @@ pub(crate) struct Meshing {
     framed: Option<crate::Camera>,
     /// Draw the design's Home picture when all is meshed.
     remember: Option<String>,
-    /// When it started, and whether the first bodies have been shown (`SOLIDCRAFT_PROFILE_OPEN`).
+    /// When it started, and whether the first bodies have been shown (`ORBE_PROFILE_OPEN`).
     began: Option<f64>,
     first_shown: bool,
     /// The parts placed more than once, made ahead for the scenes that draw them as instances.
@@ -96,12 +96,12 @@ impl Meshing {
                 .name("open-meshing".into())
                 .spawn(move || {
                     let (world, ready, done, stop, repeated, parts) = job;
-                    solidcraft_engine::kernel::for_each_on_threads(&first, 16, |&i| {
+                    orbe_engine::kernel::for_each_on_threads(&first, 16, |&i| {
                         if stop.load(Ordering::Relaxed) {
                             return;
                         }
                         if let Some(b) = world.bodies.get(i) {
-                            let q = solidcraft_engine::doc::display_quality::current();
+                            let q = orbe_engine::doc::display_quality::current();
                             warm(b, plans, shared, &repeated, q);
                             if shared && b.placed_definition().is_some_and(|id| repeated.contains(&id)) {
                                 warm_part(b, &parts, edges, q);
@@ -186,7 +186,7 @@ pub(crate) fn show(app: &SolveApp, ctx: &egui::Context) {
         return;
     }
     let (Some((done, total)), Some(view)) = (progress(app), app.viewport.rect) else { return };
-    let t = solidcraft_theme::Tokens::get();
+    let t = orbe_theme::Tokens::get();
     let at = egui::pos2(view.left() + 12.0, view.bottom() - 12.0);
     Container::new(ctx, Surface::Toast)
         .area(egui::Id::unique("open_meshing"))
@@ -244,7 +244,7 @@ pub(crate) fn tick(app: &mut SolveApp, ctx: &egui::Context) {
         crate::operations::ended(app, "meshing", crate::operations::Outcome::Done);
         if profiling() {
             let ms = began.map_or(0.0, |t| (ctx.input(|i| i.time) - t) * 1000.0);
-            solidcraft_engine::note!("OrbeCad open meshing: all {} bodies shown after {ms:.0} ms", world.bodies.len());
+            orbe_engine::note!("OrbeCad open meshing: all {} bodies shown after {ms:.0} ms", world.bodies.len());
         }
         // Framed from outlines and not moved since: frame the meshes.
         if framed == Some(app.cam) {
@@ -275,12 +275,12 @@ pub(crate) fn tick(app: &mut SolveApp, ctx: &egui::Context) {
 /// The session's placed model, as every panel, pick and hover reads it. A model that cannot be
 /// placed shows no placed bodies, and the viewport says why ([`placement_error`]); the session
 /// keeps the failure, so it is not placed again on every read.
-pub(crate) fn session_world(s: &solidcraft_engine::Session) -> Arc<ModelState> {
+pub(crate) fn session_world(s: &orbe_engine::Session) -> Arc<ModelState> {
     s.world_state().unwrap_or_default()
 }
 
 /// Why the session's model cannot be placed, if it cannot.
-pub(crate) fn placement_error(s: &solidcraft_engine::Session) -> Option<String> {
+pub(crate) fn placement_error(s: &orbe_engine::Session) -> Option<String> {
     s.world_state().err().map(|e| e.to_string())
 }
 
@@ -288,7 +288,7 @@ pub(crate) fn placement_error(s: &solidcraft_engine::Session) -> Option<String> 
 /// does not move (the feature that made a face, a sketch, a dimension): while a drag is drawn by
 /// moving its bodies, the world the drag began on. Asking the session then would place the drag's
 /// frame, every moved body again, at every frame (#6325).
-pub(crate) fn still_world(app: &SolveApp) -> std::sync::Arc<solidcraft_engine::doc::ModelState> {
+pub(crate) fn still_world(app: &SolveApp) -> std::sync::Arc<orbe_engine::doc::ModelState> {
     crate::viewport::joint_motions::world(app).unwrap_or_else(|| session_world(&app.session))
 }
 
@@ -340,7 +340,7 @@ pub(crate) fn refresh(app: &mut SolveApp, now: f64) {
     if !m.first_shown && !st.bodies.is_empty() {
         m.first_shown = true;
         if profiling() {
-            solidcraft_engine::note!("OrbeCad open meshing: first {} bodies shown after {:.0} ms", st.bodies.len(), (now - began) * 1000.0);
+            orbe_engine::note!("OrbeCad open meshing: first {} bodies shown after {:.0} ms", st.bodies.len(), (now - began) * 1000.0);
         }
     }
     m.shown = Some((done, Arc::new(st)));
@@ -369,9 +369,9 @@ pub(crate) fn warm(
     plans: bool,
     shared: bool,
     repeated: &std::collections::HashSet<usize>,
-    q: solidcraft_engine::doc::display_quality::DisplayQuality,
+    q: orbe_engine::doc::display_quality::DisplayQuality,
 ) {
-    use solidcraft_engine::doc::display_quality::DisplayQuality;
+    use orbe_engine::doc::display_quality::DisplayQuality;
     let (mesh, _) = b.mesh_in_place();
     // A part placed more than once has its shared vertices made with its part ([`warm_part`]).
     if shared && b.placed_definition().is_none_or(|id| !repeated.contains(&id)) {
@@ -391,8 +391,8 @@ pub(crate) fn warm(
 
 /// Make the part `b` places (its mesh as the viewport draws it at display quality `q`) for the
 /// scenes that draw it as an instance ([`crate::viewport::warm_part`]).
-fn warm_part(b: &ModelBody, parts: &crate::viewport::WarmedParts, edges: bool, q: solidcraft_engine::doc::display_quality::DisplayQuality) {
-    use solidcraft_engine::doc::display_quality::DisplayQuality;
+fn warm_part(b: &ModelBody, parts: &crate::viewport::WarmedParts, edges: bool, q: orbe_engine::doc::display_quality::DisplayQuality) {
+    use orbe_engine::doc::display_quality::DisplayQuality;
     let mesh = if q == DisplayQuality::Normal { b.mesh_in_place().0 } else { b.plan_mesh_in_place_at(q).unwrap_or_else(|| b.mesh_in_place()).0 };
     crate::viewport::warm_part(parts, &mesh, edges, Some(b));
 }
@@ -446,5 +446,5 @@ pub(crate) fn without_threads<R>(f: impl FnOnce() -> R) -> R {
 }
 
 fn profiling() -> bool {
-    solidcraft_engine::geom::env::var_os("PROFILE_OPEN").is_some()
+    orbe_engine::geom::env::var_os("PROFILE_OPEN").is_some()
 }

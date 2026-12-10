@@ -1,4 +1,4 @@
-"""AppRun puts a `solidcraft-cli` wrapper on PATH (~/.local/bin), the wrapper runs the bundled
+"""AppRun puts a `orbe-cli` wrapper on PATH (~/.local/bin), the wrapper runs the bundled
 CLI, and the desktop entry it writes is marked so a user-edited entry is never overwritten."""
 import os
 import shutil
@@ -18,30 +18,30 @@ class AppRunCli(unittest.TestCase):
         (self.appdir / "usr/bin").mkdir(parents=True)
         (self.appdir / "usr/share/applications").mkdir(parents=True)
         shutil.copy(ROOT / "packaging/linux/AppRun", self.appdir / "AppRun")
-        (self.appdir / "usr/share/applications/io.tangencylabs.solidcraft.desktop").write_text("[Desktop Entry]\nExec=solidcraft\n")
-        for name in ("solidcraft", "solidcraft-cli"):
+        (self.appdir / "usr/share/applications/io.tangencylabs.orbe.desktop").write_text("[Desktop Entry]\nExec=orbe\n")
+        for name in ("orbe", "orbe-cli"):
             p = self.appdir / "usr/bin" / name
             p.write_text(f"#!/bin/sh\necho {name} \"$@\"\n")
             p.chmod(0o755)
         # The AppImage file: running it runs AppRun, as the runtime does.
-        self.image = self.tmp / "My App" / "SolidCraft.AppImage"
+        self.image = self.tmp / "My App" / "OrbeCad.AppImage"
         self.image.parent.mkdir()
         self.image.write_text(f'#!/bin/sh\nexec "{self.appdir}/AppRun" "$@"\n')
         self.image.chmod(0o755)
         self.home = self.tmp / "home"
         self.home.mkdir()
         self.env = {"PATH": os.environ["PATH"], "HOME": str(self.home), "APPIMAGE": str(self.image)}
-        self.wrapper = self.home / ".local/bin/solidcraft-cli"
+        self.wrapper = self.home / ".local/bin/orbe-cli"
 
     def run_apprun(self, *args, **extra):
         env = {**self.env, **extra}
         return subprocess.run([str(self.appdir / "AppRun"), *args], env=env, capture_output=True, text=True, check=True).stdout.strip()
 
     def test_wrapper_runs_the_bundled_cli(self):
-        self.assertEqual(self.run_apprun("a"), "solidcraft a")
+        self.assertEqual(self.run_apprun("a"), "orbe a")
         self.assertTrue(self.wrapper.is_file())
         out = subprocess.run([str(self.wrapper), "mcp", "setup"], env=self.env, capture_output=True, text=True, check=True).stdout.strip()
-        self.assertEqual(out, "solidcraft-cli mcp setup")
+        self.assertEqual(out, "orbe-cli mcp setup")
 
     def test_wrapper_follows_a_moved_appimage(self):
         self.run_apprun()
@@ -56,7 +56,7 @@ class AppRunCli(unittest.TestCase):
         self.wrapper.write_text("#!/bin/sh\necho mine\n")
         self.run_apprun()
         self.assertEqual(self.wrapper.read_text(), "#!/bin/sh\necho mine\n")
-        other = self.home / ".local/bin/solidcraft-cli"
+        other = self.home / ".local/bin/orbe-cli"
         other.unlink()
         other.symlink_to("/bin/true")
         self.run_apprun()
@@ -67,49 +67,49 @@ class AppRunCli(unittest.TestCase):
         apps.mkdir(parents=True)
         icons = self.home / ".local/share/icons/hicolor/256x256/apps"
         icons.mkdir(parents=True)
-        for old in ("ai.storyteller.solidcraft",):
-            (apps / f"{old}.desktop").write_text(f'[Desktop Entry]\nExec="/old/SolidCraft.AppImage" %F\nIcon={old}\n')
+        for old in ("ai.storyteller.orbe",):
+            (apps / f"{old}.desktop").write_text(f'[Desktop Entry]\nExec="/old/OrbeCad.AppImage" %F\nIcon={old}\n')
             (icons / f"{old}.png").write_text("png")
         # An entry this script did not write (a package's, Exec on PATH) is left alone.
         (apps / "ai.storyteller.other.desktop").write_text("[Desktop Entry]\nExec=other\nIcon=ai.storyteller.other\n")
         self.run_apprun()
-        self.assertTrue((apps / "io.tangencylabs.solidcraft.desktop").is_file())
-        for old in ("ai.storyteller.solidcraft",):
+        self.assertTrue((apps / "io.tangencylabs.orbe.desktop").is_file())
+        for old in ("ai.storyteller.orbe",):
             self.assertFalse((apps / f"{old}.desktop").exists())
             self.assertFalse((icons / f"{old}.png").exists())
         self.assertTrue((apps / "ai.storyteller.other.desktop").is_file())
 
     def test_opt_out_installs_nothing(self):
-        self.run_apprun(SOLIDCRAFT_NO_DESKTOP_INTEGRATION="1")
+        self.run_apprun(ORBE_NO_DESKTOP_INTEGRATION="1")
         self.assertFalse(self.wrapper.exists())
 
     def test_desktop_entry_icon_is_an_absolute_png_path(self):
         # Ship a hicolor mark so AppRun can copy it and point Icon= at the install (#10673).
         src = self.appdir / "usr/share/icons/hicolor/256x256/apps"
         src.mkdir(parents=True)
-        (src / "io.tangencylabs.solidcraft.png").write_bytes(b"\x89PNG\r\n\x1a\n")
-        (self.appdir / "usr/share/applications/io.tangencylabs.solidcraft.desktop").write_text(
-            "[Desktop Entry]\nExec=solidcraft\nIcon=io.tangencylabs.solidcraft\n"
+        (src / "io.tangencylabs.orbe.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        (self.appdir / "usr/share/applications/io.tangencylabs.orbe.desktop").write_text(
+            "[Desktop Entry]\nExec=orbe\nIcon=io.tangencylabs.orbe\n"
         )
         self.run_apprun()
-        desk = (self.home / ".local/share/applications/io.tangencylabs.solidcraft.desktop").read_text()
-        installed = self.home / ".local/share/icons/hicolor/256x256/apps/io.tangencylabs.solidcraft.png"
+        desk = (self.home / ".local/share/applications/io.tangencylabs.orbe.desktop").read_text()
+        installed = self.home / ".local/share/icons/hicolor/256x256/apps/io.tangencylabs.orbe.png"
         self.assertTrue(installed.is_file())
         self.assertIn(f"Icon={installed}", desk)
-        self.assertNotIn("Icon=io.tangencylabs.solidcraft\n", desk)
+        self.assertNotIn("Icon=io.tangencylabs.orbe\n", desk)
 
     def test_generated_entry_carries_the_marker(self):
         self.run_apprun()
-        entry = (self.home / ".local/share/applications/io.tangencylabs.solidcraft.desktop").read_text()
-        self.assertIn("X-SolidCraft-Generated=true", entry)
+        entry = (self.home / ".local/share/applications/io.tangencylabs.orbe.desktop").read_text()
+        self.assertIn("X-OrbeCad-Generated=true", entry)
         self.assertIn(f'Exec="{self.image}" %F', entry)
 
     def test_unmarked_entry_is_never_rewritten(self):
         # A user-edited entry (no marker) survives untouched, even when the AppImage
         # moves: rewriting it mid-launch makes GNOME lose the window (#9679).
-        entry = self.home / ".local/share/applications/io.tangencylabs.solidcraft.desktop"
+        entry = self.home / ".local/share/applications/io.tangencylabs.orbe.desktop"
         entry.parent.mkdir(parents=True)
-        edited = '[Desktop Entry]\nExec="/home/you/Applications/solidcraft.AppImage" %F\nStartupNotify=false\n'
+        edited = '[Desktop Entry]\nExec="/home/you/Applications/orbe.AppImage" %F\nStartupNotify=false\n'
         entry.write_text(edited)
         self.run_apprun()
         self.assertEqual(entry.read_text(), edited)
@@ -120,7 +120,7 @@ class AppRunCli(unittest.TestCase):
         self.assertEqual(entry.read_text(), edited)
 
     def test_marked_entry_follows_a_moved_appimage(self):
-        entry = self.home / ".local/share/applications/io.tangencylabs.solidcraft.desktop"
+        entry = self.home / ".local/share/applications/io.tangencylabs.orbe.desktop"
         self.run_apprun()
         moved = self.tmp / "moved.AppImage"
         shutil.move(self.image, moved)
@@ -129,7 +129,7 @@ class AppRunCli(unittest.TestCase):
         after = entry.read_text()
         self.assertIn(str(moved), after)
         self.assertNotIn(str(self.image), after)
-        self.assertIn("X-SolidCraft-Generated=true", after)
+        self.assertIn("X-OrbeCad-Generated=true", after)
 
 
 if __name__ == "__main__":

@@ -10,9 +10,9 @@ pub(super) mod sketch;
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use solidcore_record::Vec2;
-use solidcraft_io::{DxfFile, DxfLayerId, DxfLinetype, DxfShape};
-use solidcraft_viewport::Camera;
+use orbecore_record::Vec2;
+use orbe_io::{DxfFile, DxfLayerId, DxfLinetype, DxfShape};
+use orbe_viewport::Camera;
 
 use super::CommandSpec;
 use crate::mesh_lines::{self, Refused, Stage, View};
@@ -71,7 +71,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) => Some(str_(p, "path").filter(|v| !v.trim().is_empty() && v.len() < 4096).ok_or_else(|| bad(CMD, "invalid path"))?),
     };
     if let Some(path) = path {
-        solidcraft_io::vfs::check(path).map_err(|e| crate::EngineError::Other(e.to_string()))?;
+        orbe_io::vfs::check(path).map_err(|e| crate::EngineError::Other(e.to_string()))?;
     }
     let started = web_time::Instant::now();
     Stage::new("dxf_meshes", 1).check().map_err(|e| bad(CMD, refused(e)))?;
@@ -141,7 +141,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         push_all(&mut file, hidden_layer, hidden_paths)?;
     }
     let sketch = sketch_entities(drawing.sketch, dashed, &mut file, hidden_layer, sketch_layer)?;
-    let text = solidcraft_io::write_dxf_file(&file)?;
+    let text = orbe_io::write_dxf_file(&file)?;
     writing.check().map_err(|e| bad(CMD, refused(e)))?;
     let stats = ViewDxfStats {
         bodies: meshes.placements.len(),
@@ -156,8 +156,8 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         occlusion_ms: drawing.occlusion_ms,
     };
     let output = if let Some(path) = path {
-        solidcraft_io::vfs::check(path).map_err(|e| crate::EngineError::Other(e.to_string()))?;
-        solidcraft_io::write_atomic(std::path::Path::new(path), text.as_bytes(), false).map_err(|e| crate::EngineError::Other(e.to_string()))?;
+        orbe_io::vfs::check(path).map_err(|e| crate::EngineError::Other(e.to_string()))?;
+        orbe_io::write_atomic(std::path::Path::new(path), text.as_bytes(), false).map_err(|e| crate::EngineError::Other(e.to_string()))?;
         DxfOutput::File { path: path.to_string() }
     } else {
         DxfOutput::Text { dxf: text }

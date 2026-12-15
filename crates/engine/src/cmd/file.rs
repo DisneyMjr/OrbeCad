@@ -1919,6 +1919,27 @@ fn read_kicad_env_name(chars: &mut std::iter::Peekable<std::str::Chars<'_>>, del
     Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "unterminated environment variable in model path"))
 }
 
+fn open_drawing_as_sketch(s: &mut Session, path: &str, command: &str, params: Value) -> Result<Value> {
+    let stem = std::path::Path::new(path).file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| "Untitled".into());
+    let mut fresh = Session::new(Document::new(&stem));
+    fresh.set_validation(s.validation());
+    let made: DrawingInserted = reply_from(fresh.execute(command, &params)?, command)?;
+    fresh.undo.clear();
+    s.replace_design(fresh);
+    reply(OpenResult::Drawing(OpenedDrawing {
+        sketch: made.sketch,
+        created_sketch: made.created_sketch,
+        curves: made.curves,
+        texts: made.texts,
+        info: made.info,
+        path: path.to_string(),
+        name: s.doc.name.clone(),
+        features: s.doc.features.len(),
+        errors: s.model.results.iter().filter(|r| r.error.is_some()).count(),
+        param_warnings: Vec::new(),
+    }))
+}
+
 fn open(s: &mut Session, p: &Value) -> Result<Value> {
     // The window opens the tab and takes the option off before this runs (see `new_doc`).
     if p.get("new_tab").and_then(Value::as_bool) == Some(true) {
@@ -1951,24 +1972,7 @@ fn open(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let geometry = usd_geometry(p, path, "doc.open")?;
     if let Some(command) = super::drawing_import_command(path) {
-        let stem = std::path::Path::new(path).file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| "Untitled".into());
-        let mut fresh = Session::new(Document::new(&stem));
-        fresh.set_validation(s.validation());
-        let made: DrawingInserted = reply_from(fresh.execute(command, &json!({"path": path}))?, command)?;
-        fresh.undo.clear();
-        s.replace_design(fresh);
-        return reply(OpenResult::Drawing(OpenedDrawing {
-            sketch: made.sketch,
-            created_sketch: made.created_sketch,
-            curves: made.curves,
-            texts: made.texts,
-            info: made.info,
-            path: path.to_string(),
-            name: s.doc.name.clone(),
-            features: s.doc.features.len(),
-            errors: s.model.results.iter().filter(|r| r.error.is_some()).count(),
-            param_warnings: Vec::new(),
-        }));
+        return open_drawing_as_sketch(s, path, command, json!({"path": path}));
     }
     if solidcraft_io::is_point_cloud_path(path) {
         // A new, unsaved design holding the points.
@@ -2010,7 +2014,23 @@ fn open(s: &mut Session, p: &Value) -> Result<Value> {
             }
             (fresh, r)
         } else if solidcraft_io::is_step_path(path) {
-            open_step(path, p, import_cache().as_ref(), s.validation())?
+            match open_step(path, p, import_cache().as_ref(), s.validation()) {
+                #[cfg(not(target_arch = "wasm32"))]
+                Err(error) if solidcraft_io::is_par_path(path) => {
+                    let recovered = solidcraft_io::par_profile_after_failed_import(path, &error.to_string())
+                        .map_err(|error| EngineError::Other(error.to_string()))?;
+                    if let Some(text) = recovered {
+                        return open_drawing_as_sketch(
+                            s,
+                            path,
+                            "sketch.insert_dxf",
+                            json!({"text": text, "name": "Perfil recuperado (.par)", "tolerance": 0.00001}),
+                        );
+                    }
+                    return Err(error);
+                }
+                result => result?,
+            }
         } else {
             let mut fresh = Session::new(Document::new(&stem));
             fresh.set_validation(s.validation());

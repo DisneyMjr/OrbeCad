@@ -366,7 +366,10 @@ pub fn is_step_path(path: &str) -> bool {
 /// Solid Edge part or sheet metal document on desktop.
 pub fn is_par_path(path: &str) -> bool {
     cfg!(not(target_arch = "wasm32"))
-        && std::path::Path::new(path).extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("par") || e.eq_ignore_ascii_case("psm"))
+        && std::path::Path::new(path)
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("par") || e.eq_ignore_ascii_case("psm"))
 }
 
 /// Recover a planar sketch only when no saved solid partition was found.
@@ -2739,9 +2742,12 @@ mod tests {
         let Some(path) = std::env::var_os("ORBE_PAR_FIXTURE") else { return };
         let bytes = std::fs::read(&path).expect("read the supplied Solid Edge part");
         let feature = step_import_feature(&bytes, &path.to_string_lossy()).expect("import the Solid Edge part");
-        assert!(feature.import.bodies.iter().any(|body| {
-            solidcraft_kernel::measure(&body.body).is_ok_and(|measurements| measurements.volume.is_finite() && measurements.volume > 0.0)
-        }), "PAR import must produce a solid with positive volume");
+        assert!(
+            feature.import.bodies.iter().any(|body| {
+                solidcraft_kernel::measure(&body.body).is_ok_and(|measurements| measurements.volume.is_finite() && measurements.volume > 0.0)
+            }),
+            "PAR import must produce a solid with positive volume"
+        );
     }
 
     #[test]

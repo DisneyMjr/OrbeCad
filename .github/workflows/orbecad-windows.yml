@@ -99,6 +99,14 @@ jobs:
             }
           }
           throw 'No public part could be validated. Run the geometry test with ORBE_PAR_FIXTURE set to a real .par.'
+      - name: Speed up untagged validation builds
+        if: github.ref_type != 'tag'
+        shell: pwsh
+        run: |
+          "CARGO_PROFILE_RELEASE_LTO=off" >> $env:GITHUB_ENV
+          "CARGO_PROFILE_RELEASE_OPT_LEVEL=1" >> $env:GITHUB_ENV
+          "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=128" >> $env:GITHUB_ENV
+          "CARGO_PROFILE_RELEASE_DEBUG=0" >> $env:GITHUB_ENV
       - name: Compile desktop and CLI
         shell: pwsh
         run: |

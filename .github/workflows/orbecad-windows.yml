@@ -24,8 +24,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $release = gh api repos/cadmpeg/cadmpeg/releases/tags/v0.7.0 | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot read cadmpeg v0.7.0 release metadata' }
+          $release = gh api repos/cadmpeg/cadmpeg/releases/tags/v0.7.8 | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read cadmpeg v0.7.8 release metadata' }
           $asset = $release.assets | Where-Object { $_.name -eq 'cadmpeg-x86_64-pc-windows-msvc.zip' }
           if (@($asset).Count -ne 1 -or $asset.digest -notmatch '^sha256:[0-9a-f]{64}$') {
             throw 'Missing Windows x64 cadmpeg archive or GitHub SHA-256 digest'
@@ -41,9 +41,9 @@ jobs:
           if ($binary.Count -ne 1) { throw 'Unexpected cadmpeg archive contents' }
           New-Item -ItemType Directory dist | Out-Null
           Copy-Item -LiteralPath $binary[0].FullName dist/cadmpeg.exe
-          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/cadmpeg/cadmpeg/v0.7.0/LICENSE' -OutFile dist/LICENSE-cadmpeg.txt -TimeoutSec 60
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/cadmpeg/cadmpeg/v0.7.8/LICENSE' -OutFile dist/LICENSE-cadmpeg.txt -TimeoutSec 60
           $version = & ./dist/cadmpeg.exe --version
-          if ($LASTEXITCODE -ne 0 -or $version -ne 'cadmpeg 0.7.0') { throw 'Unexpected cadmpeg version' }
+          if ($LASTEXITCODE -ne 0 -or $version -ne 'cadmpeg 0.7.8') { throw 'Unexpected cadmpeg version' }
       - name: Check a public Solid Edge part when available
         shell: pwsh
         continue-on-error: true
@@ -80,14 +80,14 @@ jobs:
           with zipfile.ZipFile(io.BytesIO(nested)) as archive:
               for item in archive.infolist():
                   name = pathlib.PurePosixPath(item.filename).name
-                  if name.lower().endswith(".par") and 0 < item.file_size < 4 * 1024 * 1024:
+                  if name.lower().endswith((".par", ".psm")) and 0 < item.file_size < 4 * 1024 * 1024:
                       (pathlib.Path(sys.argv[2]) / name).write_bytes(archive.read(item))
           '@ | python - $range $sample
             if ($LASTEXITCODE -ne 0) { throw 'Could not extract the Solid Edge tutorial assembly' }
           } catch {
             Write-Warning "Could not retrieve the Solid Edge tutorial parts: $_"
           }
-          $parts = @(Get-ChildItem -LiteralPath $sample -Recurse -File -Filter '*.par' |
+          $parts = @(Get-ChildItem -LiteralPath $sample -Recurse -File -Include '*.par','*.psm' |
             Where-Object { $_.Length -gt 0 -and $_.Length -lt 16MB } | Sort-Object Length)
           foreach ($part in $parts) {
             Write-Output "Checking $($part.Name)"

@@ -1926,7 +1926,7 @@ fn open_drawing_as_sketch(s: &mut Session, path: &str, command: &str, params: Va
     let made: DrawingInserted = reply_from(fresh.execute(command, &params)?, command)?;
     fresh.undo.clear();
     s.replace_design(fresh);
-    return reply(OpenResult::Drawing(OpenedDrawing {
+    reply(OpenResult::Drawing(OpenedDrawing {
         sketch: made.sketch,
         created_sketch: made.created_sketch,
         curves: made.curves,
@@ -1937,7 +1937,7 @@ fn open_drawing_as_sketch(s: &mut Session, path: &str, command: &str, params: Va
         features: s.doc.features.len(),
         errors: s.model.results.iter().filter(|r| r.error.is_some()).count(),
         param_warnings: Vec::new(),
-    }));
+    }))
 }
 
 fn open(s: &mut Session, p: &Value) -> Result<Value> {

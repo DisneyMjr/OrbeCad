@@ -5397,6 +5397,22 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn par_open_profile_fixture_as_editable_sketch() {
+        let Some(path) = std::env::var_os("ORBE_PAR_PROFILE_FIXTURE") else { return };
+        let path = std::path::PathBuf::from(path);
+        let original = std::fs::read(&path).unwrap();
+        let mut session = Session::default();
+        let result = session.execute("doc.open", &json!({"path":path})).unwrap();
+        assert_eq!(result["errors"], 0);
+        let id = session.active_sketch.unwrap();
+        assert_eq!(session.doc.sketch(id).unwrap().curves.len(), 34);
+        assert_eq!(session.model.state().sketch(id).unwrap().plane, solidcore_record::Plane::XY);
+        assert!(session.path.is_none());
+        assert_eq!(std::fs::read(path).unwrap(), original);
+    }
+
     #[test]
     fn opening_drawing_files_creates_an_unsaved_xy_sketch() {
         let dir = name_dir("drawing-open");

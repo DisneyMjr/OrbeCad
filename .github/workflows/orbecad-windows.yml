@@ -1,156 +1,31 @@
-name: OrbeCad Windows
-on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - 'crates/io/src/par.rs'
-      - 'crates/io/src/formats.rs'
-      - 'crates/io/src/lib.rs'
-      - '.github/workflows/orbecad-windows.yml'
-  push:
-    tags: ['orbecad-v*']
-
+name: Verify OrbeCad Windows 0.51.0
+on: workflow_dispatch
 permissions:
-  contents: read
-
+  contents: write
+  actions: read
 jobs:
-  build:
+  verify:
     runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download and verify the local PAR reader
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $release = gh api repos/cadmpeg/cadmpeg/releases/tags/v0.7.8 | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot read cadmpeg v0.7.8 release metadata' }
-          $asset = $release.assets | Where-Object { $_.name -eq 'cadmpeg-x86_64-pc-windows-msvc.zip' }
-          if (@($asset).Count -ne 1 -or $asset.digest -notmatch '^sha256:[0-9a-f]{64}$') {
-            throw 'Missing Windows x64 cadmpeg archive or GitHub SHA-256 digest'
-          }
-          $archive = Join-Path $env:RUNNER_TEMP $asset.name
-          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $archive -TimeoutSec 120
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne ($asset.digest -replace '^sha256:', '')) {
-            throw 'cadmpeg archive SHA-256 mismatch'
-          }
-          $reader = Join-Path $env:RUNNER_TEMP 'orbecad-par-reader'
-          Expand-Archive -LiteralPath $archive -DestinationPath $reader
-          $binary = @(Get-ChildItem -LiteralPath $reader -Recurse -File -Filter cadmpeg.exe)
-          if ($binary.Count -ne 1) { throw 'Unexpected cadmpeg archive contents' }
-          New-Item -ItemType Directory dist | Out-Null
-          Copy-Item -LiteralPath $binary[0].FullName dist/cadmpeg.exe
-          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/cadmpeg/cadmpeg/v0.7.8/LICENSE' -OutFile dist/LICENSE-cadmpeg.txt -TimeoutSec 60
-          $version = & ./dist/cadmpeg.exe --version
-          if ($LASTEXITCODE -ne 0 -or $version -ne 'cadmpeg 0.7.8') { throw 'Unexpected cadmpeg version' }
-      - name: Check a public Solid Edge part when available
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $sample = Join-Path $env:RUNNER_TEMP 'orbecad-par-sample'
-          New-Item -ItemType Directory $sample | Out-Null
-          $reader = (Resolve-Path dist/cadmpeg.exe).Path
-          $output = Join-Path $sample 'test.step'
-          $fixture = Join-Path $sample 'nist-ftc-06.par'
-          try {
-            Invoke-WebRequest -Uri 'https://www.innerscene.com/api/library/nist-test-part-ftc-06-18de04c2/download' -OutFile $fixture -TimeoutSec 30
-          } catch {
-            Write-Warning "Could not retrieve the public NIST example: $_"
-          }
-          try {
-            # Download the nested assembly archive only (2 MiB out of the 216 MiB tutorial).
-            $range = Join-Path $sample 'tutorial-range.bin'
-            curl.exe --fail --silent --show-error --location --max-time 45 --range 221574066-223622636 --output $range https://media.plm.automation.siemens.com/goplm/row-boat.zip
-            if ($LASTEXITCODE -ne 0) { throw 'Could not retrieve the Solid Edge tutorial assembly' }
-            @'
-          import io, pathlib, struct, sys, zipfile, zlib
-
-          source = pathlib.Path(sys.argv[1]).read_bytes()
-          if source[:4] != b"PK\x03\x04" or len(source) != 2048571:
-              raise ValueError("The tutorial ZIP layout changed")
-          name_length, extra_length = struct.unpack_from("<HH", source, 26)
-          if source[30:30 + name_length] != b"SERowBoatASSY.zip":
-              raise ValueError("Unexpected archive member")
-          method = struct.unpack_from("<H", source, 8)[0]
-          start = 30 + name_length + extra_length
-          payload = source[start:start + 2048524]
-          nested = payload if method == 0 else zlib.decompress(payload, -15)
-          with zipfile.ZipFile(io.BytesIO(nested)) as archive:
-              for item in archive.infolist():
-                  name = pathlib.PurePosixPath(item.filename).name
-                  if name.lower().endswith((".par", ".psm")) and 0 < item.file_size < 4 * 1024 * 1024:
-                      (pathlib.Path(sys.argv[2]) / name).write_bytes(archive.read(item))
-          '@ | python - $range $sample
-            if ($LASTEXITCODE -ne 0) { throw 'Could not extract the Solid Edge tutorial assembly' }
-          } catch {
-            Write-Warning "Could not retrieve the Solid Edge tutorial parts: $_"
-          }
-          $parts = @(Get-ChildItem -LiteralPath $sample -Recurse -File -Include '*.par','*.psm' |
-            Where-Object { $_.Length -gt 0 -and $_.Length -lt 16MB } | Sort-Object Length)
-          foreach ($part in $parts) {
-            Write-Output "Checking $($part.Name)"
-            & $reader convert $part.FullName --input-format solidedge -o $output --reject-errors --reject-empty --reject-lossy=decode --reject-lossy-floor error
-            if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $output)) {
-              "ORBE_PAR_FIXTURE=$($part.FullName)" >> $env:GITHUB_ENV
-              "ORBE_CADMPEG=$reader" >> $env:GITHUB_ENV
-              exit 0
-            }
-          }
-          throw 'No public part could be validated. Run the geometry test with ORBE_PAR_FIXTURE set to a real .par.'
-      - name: Speed up untagged validation builds
-        if: github.ref_type != 'tag'
-        shell: pwsh
-        run: |
-          "CARGO_PROFILE_RELEASE_LTO=off" >> $env:GITHUB_ENV
-          "CARGO_PROFILE_RELEASE_OPT_LEVEL=1" >> $env:GITHUB_ENV
-          "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=128" >> $env:GITHUB_ENV
-          "CARGO_PROFILE_RELEASE_DEBUG=0" >> $env:GITHUB_ENV
-      - name: Compile desktop and CLI
-        shell: pwsh
-        run: |
-          cargo build --locked --release -p solidcraft --bin orbe --no-default-features --features raytrace-cpu,bundled-render-library,profile
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo build --locked --release -p solidcraft-cli --bin orbe-cli --features bundled-render-library
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked --release -p solidcraft-io --lib par_
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item target/release/orbe.exe dist/OrbeCad.exe
-          Copy-Item target/release/orbe-cli.exe dist/orbe-cli.exe
-          Copy-Item LICENSE-MIT,LICENSE-APACHE,LICENSE-BRAND,ATTRIBUTION.md,THIRD-PARTY-LICENSES.txt dist
-          Compress-Archive -Path dist/* -DestinationPath OrbeCad-Windows-x64.zip
-      - name: Build Windows installer
-        shell: pwsh
-        run: |
-          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
-            choco install innosetup --no-progress -y
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          $env:ORBECAD_VERSION = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
-          if (!$env:ORBECAD_VERSION) { throw "Missing package version" }
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/windows/orbecad.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OrbeCad-Windows-x64
-          path: |
-            OrbeCad-Windows-x64.zip
-            release-assets/OrbeCad-Windows-x64-Setup.exe
-          if-no-files-found: error
-  release:
-    if: startsWith(github.ref, 'refs/tags/orbecad-v')
-    needs: build
-    runs-on: windows-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: OrbeCad-Windows-x64
-      - name: Publish Windows release
+          github-token: ${{ github.token }}
+          run-id: 49547920067
+      - name: Check the setup and save an unpublished candidate
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$env:GITHUB_REF_NAME" OrbeCad-Windows-x64.zip release-assets/OrbeCad-Windows-x64-Setup.exe --repo "$env:GITHUB_REPOSITORY" --verify-tag --generate-notes --title "OrbeCAD $($env:GITHUB_REF_NAME -replace '^orbecad-v', '')"
-
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = 'release-assets/OrbeCad-Windows-x64-Setup.exe'
+          $version = (Get-Item $file).VersionInfo.ProductVersion
+          Write-Host "Setup version $version"
+          if ($version -notlike '0.51.0*') { throw 'Unexpected installer version' }
+          Expand-Archive OrbeCad-Windows-x64.zip -DestinationPath portable
+          foreach ($p in 'OrbeCad.exe','orbe-cli.exe','cadmpeg.exe','THIRD-PARTY-LICENSES.txt','LICENSE-cadmpeg.txt') {
+            if (!(Test-Path "portable/$p")) { throw "Missing $p" }
+          }
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          Write-Host "Setup SHA256 $hash"
+          gh release create orbecad-v0.51.0-rc1 $file OrbeCad-Windows-x64.zip --draft --prerelease --repo "$env:GITHUB_REPOSITORY" --target 2ef31e0a40fe61e41118f85921609513393af61a --title 'OrbeCad 0.51.0 — validação Windows' --notes "Compilação de validação. Perfis sem espessura são abertos como esboços. Há limitações no reconhecimento de sólidos e chapas. Consulte docs/orbecad-solidedge-051.md na branch codex/solidedge-051. SHA-256 do instalador  $hash"

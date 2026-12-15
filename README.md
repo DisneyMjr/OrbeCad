@@ -12,7 +12,7 @@ Consulte a área de [Releases](../../releases) para baixar o instalador Windows 
 
 ## Abrir peças Solid Edge
 
-No OrbeCad para Windows com o leitor incluído, selecione o arquivo `.par` em **Abrir**. A conversão roda localmente e traz para o projeto a geometria que o leitor consegue interpretar. O histórico paramétrico da peça original não é recuperado. Em um build de desenvolvimento, coloque `cadmpeg.exe` ao lado do OrbeCad ou aponte `ORBE_CADMPEG` para o executável. Use a versão 0.7.0 do leitor distribuída pelo [projeto cadmpeg](https://github.com/cadmpeg/cadmpeg/releases/tag/v0.7.0).
+No OrbeCad para Windows com o leitor incluído, selecione o arquivo `.par` em **Abrir**. A conversão roda localmente e traz para o projeto a geometria que o leitor consegue interpretar. Quando o arquivo tem apenas um perfil 2D compatível, o OrbeCad tenta abrir as curvas como esboço editável no plano XY. Restrições, recursos paramétricos originais e variantes de arquivo ainda não interpretadas pelo leitor ficam de fora. Em um build de desenvolvimento, coloque `cadmpeg.exe` ao lado do OrbeCad ou aponte `ORBE_CADMPEG` para o executável. Use a versão 0.7.0 do leitor distribuída pelo [projeto cadmpeg](https://github.com/cadmpeg/cadmpeg/releases/tag/v0.7.0).
 
 ## Compilação
 

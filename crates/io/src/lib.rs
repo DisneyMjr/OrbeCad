@@ -363,9 +363,19 @@ pub fn is_step_path(path: &str) -> bool {
         || is_par_path(path)
 }
 
-fn is_par_path(path: &str) -> bool {
+/// Is this a Solid Edge part file name on a host with the desktop reader?
+pub fn is_par_path(path: &str) -> bool {
     cfg!(not(target_arch = "wasm32"))
         && std::path::Path::new(path).extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("par"))
+}
+
+/// Recover a supported editable profile after the Solid Edge reader reports no saved 3D partition.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn par_profile_after_failed_import(path: &str, failure: &str) -> Result<Option<String>> {
+    if !is_par_path(path) {
+        return Ok(None);
+    }
+    par::profile_after_failed_import(path, failure)
 }
 
 /// Is this an IGES file name (`.igs` / `.iges`, any case)?

@@ -295,8 +295,8 @@ pub static FORMATS: &[FormatSpec] = &[
     #[cfg(not(target_arch = "wasm32"))]
     FormatSpec {
         id: "par",
-        label: "Solid Edge (.par)",
-        extensions: &["par"],
+        label: "Solid Edge (.par, .psm)",
+        extensions: &["par", "psm"],
         role: Role::Artifact,
         import: Some(ImportSpec { target: ImportTarget::Brep, options: BREP_IMPORT, native_only: true }),
         export: None,
@@ -741,7 +741,7 @@ mod tests {
         assert_eq!(find("IGES"), vec!["igs", "iges"]);
         assert_eq!(find("FreeCAD and Rhino"), vec!["fcstd", "3dm"]);
         #[cfg(not(target_arch = "wasm32"))]
-        assert_eq!(find("Solid Edge (.par)"), vec!["par"]);
+        assert_eq!(find("Solid Edge (.par, .psm)"), vec!["par", "psm"]);
         assert_eq!(find("Mesh (3MF, STL, OBJ, glTF)"), vec!["stl", "3mf", "obj", "glb", "gltf"]);
         assert_eq!(find("OpenUSD"), vec!["usd", "usda", "usdc", "usdz"]);
         assert_eq!(find("Point cloud (PLY, PCD, E57, XYZ, PTS, ASC)"), vec!["ply", "pcd", "e57", "xyz", "pts", "asc"]);

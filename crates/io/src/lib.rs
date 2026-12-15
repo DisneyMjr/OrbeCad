@@ -363,9 +363,20 @@ pub fn is_step_path(path: &str) -> bool {
         || is_par_path(path)
 }
 
-fn is_par_path(path: &str) -> bool {
+/// Solid Edge part or sheet metal document on desktop.
+pub fn is_par_path(path: &str) -> bool {
     cfg!(not(target_arch = "wasm32"))
-        && std::path::Path::new(path).extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("par"))
+        && std::path::Path::new(path).extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("par") || e.eq_ignore_ascii_case("psm"))
+}
+
+/// Recover a planar sketch only when no saved solid partition was found.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn par_profile_after_failed_import(path: &str, failure: &str) -> Result<Option<String>> {
+    if !is_par_path(path) || !failure.contains("document has no primary partition stream") {
+        return Ok(None);
+    }
+    let bytes = limits::read(path, limits::Kind::Step).map_err(|e| IoError::Invalid(e.to_string()))?;
+    Ok(par::profile(&bytes))
 }
 
 /// Is this an IGES file name (`.igs` / `.iges`, any case)?
@@ -653,6 +664,17 @@ pub fn step_import_feature_read(bytes: &[u8], file: &str, names: StepNames, read
     let imp = solidcraft_kernel::step_import_shared(&text)?;
     if is_par_path(file) && imp.bodies.is_empty() {
         return Err(IoError::Invalid(format!("{file}: o leitor .par não encontrou corpos 3D que o OrbeCad possa importar")));
+    }
+    if is_par_path(file) {
+        for (index, body) in imp.bodies.iter().enumerate() {
+            let validity = solidcraft_kernel::validity(&body.body);
+            if !validity.ok() {
+                return Err(IoError::Invalid(format!("{file}: corpo {} inválido: {validity:?}", index + 1)));
+            }
+            if !solidcraft_kernel::measure(&body.body).is_ok_and(|m| m.volume.is_finite() && m.volume > 0.0) {
+                return Err(IoError::Invalid(format!("{file}: corpo {} sem volume positivo", index + 1)));
+            }
+        }
     }
     let stem = std::path::Path::new(file)
         .file_stem()
@@ -2701,6 +2723,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     fn par_is_routed_to_the_geometry_importer_for_both_step_reader_settings() {
         assert!(is_step_path("Peça4 leo.PAR"));
+        assert!(is_step_path("Chapa.PsM"));
         assert!(!is_step_path("Peça4 leo.par.json"));
         for reader in [StepReader::SolidCraft, StepReader::Cadmpeg] {
             let err = step_import_feature_read(b"{}", "Peça4 leo.par", StepNames::default(), reader)

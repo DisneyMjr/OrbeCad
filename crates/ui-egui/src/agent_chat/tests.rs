@@ -1,6 +1,20 @@
 use super::*;
 use std::sync::mpsc::channel;
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn packaged_orbe_cli_is_discovered_beside_the_app() {
+    let dir = std::env::temp_dir().join(format!("orbe-packaged-cli-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let app = dir.join("OrbeCad.exe");
+    assert_eq!(cli_beside_app(&app), None);
+    let cli = dir.join(if cfg!(windows) { "orbe-cli.exe" } else { "orbe-cli" });
+    std::fs::write(&cli, []).unwrap();
+    assert_eq!(cli_beside_app(&app).as_deref(), Some(cli.as_path()));
+    std::fs::remove_file(cli).unwrap();
+    std::fs::remove_dir(dir).unwrap();
+}
+
 fn transcript_clipboard_harness(layout: crate::ui_kit::LayoutMode) -> crate::scenario::Harness {
     let mut h = narrow_chat();
     h.app.ui.layout = layout;

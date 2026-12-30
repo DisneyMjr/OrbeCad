@@ -252,8 +252,8 @@ pub static DESIGN_SAVE_OPTIONS: &[OptionSpec] = &[
 pub static FORMATS: &[FormatSpec] = &[
     FormatSpec {
         id: "design",
-        label: "SolidCraft design",
-        extensions: &[crate::DESIGN_EXTS[0], crate::DESIGN_EXTS[1], "json"],
+        label: "OrbeCad design",
+        extensions: &[crate::DESIGN_EXTS[0], crate::DESIGN_EXTS[1], crate::DESIGN_EXTS[2], "json"],
         role: Role::Design,
         import: Some(ImportSpec { target: ImportTarget::Design, options: &[], native_only: false }),
         export: None,
@@ -560,7 +560,7 @@ pub fn import_filters(native: bool) -> Vec<(&'static str, Vec<&'static str>)> {
     for f in importable(native) {
         let Some(import) = f.import.as_ref() else { continue };
         match import.target {
-            ImportTarget::Design => add("SolidCraft design (container or JSON)", f.extensions),
+            ImportTarget::Design => add("OrbeCad design (container or JSON)", f.extensions),
             ImportTarget::Brep if matches!(f.id, "fcstd" | "3dm") => add("FreeCAD and Rhino", f.extensions),
             ImportTarget::Brep => add(f.label, f.extensions),
             ImportTarget::Kicad => add(f.label, f.extensions),
@@ -736,7 +736,7 @@ mod tests {
     fn import_filter_groups_hold_the_expected_extensions() {
         let native = import_filters(true);
         let find = |label: &str| native.iter().find(|(l, _)| *l == label).map(|(_, e)| e.clone()).unwrap_or_default();
-        assert_eq!(find("SolidCraft design (container or JSON)"), vec!["sc", "solidcraft", "json"]);
+        assert_eq!(find("OrbeCad design (container or JSON)"), vec!["orbe", "sc", "solidcraft", "json"]);
         assert_eq!(find("STEP"), vec!["step", "stp"]);
         assert_eq!(find("IGES"), vec!["igs", "iges"]);
         assert_eq!(find("FreeCAD and Rhino"), vec!["fcstd", "3dm"]);
@@ -767,7 +767,7 @@ mod tests {
         for e in ["step", "igs", "fcstd", "3dm", "kicad_pcb", "stl", "usdz", "ply"] {
             assert!(import.contains(&e), "{e} missing from {import:?}");
         }
-        for e in ["sc", "solidcraft", "json", "dxf", "svg"] {
+        for e in ["orbe", "sc", "solidcraft", "json", "dxf", "svg"] {
             assert!(!import.contains(&e), "{e} is not imported: {import:?}");
         }
         let foreign = [ImportTarget::Brep, ImportTarget::Kicad, ImportTarget::Mesh, ImportTarget::PointCloud];

@@ -181,13 +181,13 @@ pub fn upload_limit(extensions: &[&str]) -> Option<usize> {
 }
 
 /// The file type a Save As dialog offers for `name`: (description, MIME type, extension). A
-/// design is `.sc` unless the name already has an older design extension, which it keeps.
+/// design is `.orbe` unless the name already has an older design extension, which it keeps.
 pub fn save_type(name: &str) -> (&'static str, &'static str, String) {
     let ext = std::path::Path::new(name).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
     match ext.as_deref() {
         Some("json") => ("Plain JSON design", "application/json", ".json".into()),
-        Some(e) if solidcraft_engine::io::is_design_ext(e) => ("SolidCraft design", "application/octet-stream", format!(".{e}")),
-        _ => ("SolidCraft design", "application/octet-stream", format!(".{}", solidcraft_engine::io::DESIGN_EXT)),
+        Some(e) if solidcraft_engine::io::is_design_ext(e) => ("OrbeCad design", "application/octet-stream", format!(".{e}")),
+        _ => ("OrbeCad design", "application/octet-stream", format!(".{}", solidcraft_engine::io::DESIGN_EXT)),
     }
 }
 
@@ -723,7 +723,7 @@ mod tests {
     fn the_save_dialog_offers_the_type_of_the_name() {
         assert_eq!(save_type("Plate.sc").2, ".sc");
         assert_eq!(save_type("Plate.JSON").2, ".json");
-        assert_eq!(save_type("Plate").2, ".sc");
+        assert_eq!(save_type("Plate").2, ".orbe");
         // A design opened under an older extension keeps it.
         assert_eq!(save_type("Plate.solidcraft").2, ".solidcraft");
     }

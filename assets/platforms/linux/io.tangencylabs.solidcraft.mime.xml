@@ -10,6 +10,7 @@
     <sub-class-of type="application/json"/>
     <!-- shared-mime-info also gives *.sc to Scala scripts (text/x-scala, weight 50); with
          SolidCraft installed its designs win. -->
+    <glob pattern="*.orbe"/>
     <glob pattern="*.sc" weight="60"/>
     <!-- Compatibility shim (docs/compatibility.md): designs saved before .sc. -->
     <glob pattern="*.solidcraft"/>

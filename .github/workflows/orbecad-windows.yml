@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'crates/io/src/par.rs'
+      - 'packaging/windows/orbecad.iss'
       - 'crates/ui-egui/src/agent_chat/**'
       - 'crates/ui-egui/src/agent_label.rs'
       - 'assets/locales/**'
@@ -119,7 +120,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --locked --release -p solidcraft-io --lib par_
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($test in @('packaged_orbe_cli_is_discovered_beside_the_app', 'assistant_cards_use_orbe_for_current_and_saved_bridge_titles', 'the_bridge_has_a_name_of_its_own_and_the_note_uses_it')) {
+          foreach ($test in @('packaged_orbe_cli_is_discovered_beside_the_app', 'assistant_cards_use_orbe_for_current_and_saved_bridge_titles', 'the_bridge_has_a_name_of_its_own_and_the_note_uses_it', 'save_offers_orbe_and_keeps_an_opened_sc_file')) {
             cargo test --locked --release -p solidcraft-ui-egui --no-default-features --lib $test
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
@@ -128,6 +129,19 @@ jobs:
           $cliHelp = & ./dist/orbe-cli.exe mcp --help
           if ($LASTEXITCODE -ne 0 -or ($cliHelp -join ' ') -notmatch 'orbe-cli\s+mcp') {
             throw 'The packaged orbe-cli did not report its MCP command'
+          }
+          $smoke = Join-Path $env:RUNNER_TEMP 'orbe-extension-smoke'
+          New-Item -ItemType Directory -Path $smoke | Out-Null
+          $script = Join-Path $smoke 'box.json'
+          '[{"command":"solid.box","params":{"length":10,"width":10,"height":10}}]' | Set-Content -Encoding utf8 $script
+          $project = Join-Path $smoke 'Caixa.orbe'
+          & ./dist/orbe-cli.exe run $script --save $project
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $project -PathType Leaf)) { throw 'Could not save the .orbe project' }
+          $legacy = Join-Path $smoke 'Caixa.sc'
+          Copy-Item -LiteralPath $project -Destination $legacy
+          foreach ($path in @($project, $legacy)) {
+            & ./dist/orbe-cli.exe eval --in $path --quiet
+            if ($LASTEXITCODE -ne 0) { throw "Could not reopen $path" }
           }
           Copy-Item LICENSE-MIT,LICENSE-APACHE,LICENSE-BRAND,ATTRIBUTION.md,THIRD-PARTY-LICENSES.txt dist
           Compress-Archive -Path dist/* -DestinationPath OrbeCad-Windows-x64.zip

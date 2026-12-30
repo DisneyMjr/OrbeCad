@@ -70,7 +70,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         .contract(&OPEN_CONTRACT)
         .output(output_schema_for::<OpenResult>)
         .params(concat!(
-            "path: .sc design (or a .solidcraft design from an earlier release), .dxf/.svg drawing (opens as a new, unsaved design with an XY sketch, using sketch.insert_dxf/sketch.insert_svg units and defaults), or a .step/.stp/.igs/.fcstd/.3dm/.3mf/.stl/.obj/.glb/.gltf/.kicad_pro/.kicad_pcb file (STEP, IGES, FreeCAD, Rhino, 3MF, STL, OBJ, glTF or KiCad PCB; opens as a new design holding the file as a component named after it, as file.insert_step and file.insert_mesh make), or a .ply/.pcd/.e57/.xyz/.pts/.asc point cloud (opens as a new design holding it, as pointcloud.insert makes; its `units` and `max_points` as there); ",
+            "path: .orbe design (also opens older .sc and .solidcraft designs), .dxf/.svg drawing (opens as a new, unsaved design with an XY sketch, using sketch.insert_dxf/sketch.insert_svg units and defaults), or a .step/.stp/.igs/.fcstd/.3dm/.3mf/.stl/.obj/.glb/.gltf/.kicad_pro/.kicad_pcb file (STEP, IGES, FreeCAD, Rhino, 3MF, STL, OBJ, glTF or KiCad PCB; opens as a new design holding the file as a component named after it, as file.insert_step and file.insert_mesh make), or a .ply/.pcd/.e57/.xyz/.pts/.asc point cloud (opens as a new design holding it, as pointcloud.insert makes; its `units` and `max_points` as there); ",
             "new_tab?: bool (true opens the file in a tab of its own after the active one and shows it, even when the active design is empty, so the design that was open stays open; default false: a design that is not empty is kept in its tab and the file gets one, an empty one is replaced; a design already open in a tab is shown instead; a person in the middle of a dialog or tool at the window gets the tab behind the active one, so check document.list; the desktop window only); ",
             "tab?: whole number (the desktop app: open it as a design in a new tab at this place among the tabs, 0 the first, past the last at the end, never in place of the design shown; a design already open shows its tab instead; given with `new_tab`, the place wins; elsewhere ignored); ",
             "up?: z|y for a STEP, IGES, FreeCAD, Rhino or glTF file (see file.insert_step and file.insert_mesh); ",
@@ -160,7 +160,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         .contract(&SAVE_AS_CONTRACT)
         .output(output_schema_for::<SaveResult>)
         .params(concat!(
-            "path (a design file name, .sc as a rule; one that opens as another kind of file, such as .step, .stl or .dxf, is refused: file.export writes those); ",
+            "path (a design file name, .orbe as a rule; one that opens as another kind of file, such as .step, .stl or .dxf, is refused: file.export writes those); ",
             "format?: container|json (default: json for .json, otherwise container); ",
             "compression?: fast|compact (default: fast); ",
             "cache?: bool (the evaluated model, so the design opens without rebuilding; default: true; left out, without waiting, while an imported file's check of its parts still runs); ",
@@ -2138,7 +2138,7 @@ fn reads_natively(path: &str) -> bool {
     super::drawing_import_command(path).is_some()
         || solidcraft_io::is_kicad_path(path)
         || solidcraft_io::formats::open_extensions(true).iter().any(|e| e.eq_ignore_ascii_case(&extension))
-        || matches!(extension.as_str(), "sc" | "solidcraft" | "json")
+        || solidcraft_io::is_design_path(path)
 }
 
 /// Why a file read as a design could not be: with a design's own extension, what the reader said;
@@ -2148,7 +2148,7 @@ fn reads_natively(path: &str) -> bool {
 /// support for the format (Preferences › Plugins) (#19238).
 fn unreadable_design(path: &str, reason: &str) -> EngineError {
     let extension = std::path::Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or_default();
-    if matches!(extension.to_ascii_lowercase().as_str(), "sc" | "solidcraft" | "json") {
+    if solidcraft_io::is_design_path(path) {
         return EngineError::Other(format!("{path}: {reason}"));
     }
     let kind = if extension.is_empty() { "this file".to_string() } else { format!(".{extension} files") };
@@ -2545,7 +2545,7 @@ fn write_bytes(
         let why = if !s.signing_allowed {
             Some("signing is only available from the app's Save, with the key chosen in Preferences; a script or agent cannot sign".to_owned())
         } else if format != "container" {
-            Some("only a container can carry a signature: save as .sc (format container), not json".to_owned())
+            Some("only a container can carry a signature: save as .orbe (format container), not json".to_owned())
         } else {
             match write_signed_container(s, &chain, path, compression, preview, cache, signing_key) {
                 Ok(Ok((bytes, signed))) => {
@@ -2632,7 +2632,7 @@ fn write_bytes(
     if s.doc.newer_file.is_some() {
         let mut lost = solidcraft_doc::newer_file::not_kept(&s.doc);
         if format == "json" && s.doc.newer_file.as_ref().is_some_and(|file| file.needs_container()) {
-            lost.push("the parts of the file beside the design, which plain JSON has no room for: save as .sc to keep them".to_string());
+            lost.push("the parts of the file beside the design, which plain JSON has no room for: save as .orbe to keep them".to_string());
         }
         out.kept_format = Some(s.doc.format.clone());
         if !lost.is_empty() {
@@ -5574,8 +5574,8 @@ mod tests {
         assert!(solidcraft_io::is_design_container(&bytes));
         assert_eq!(solidcraft_io::read_design(&bytes).unwrap().features.len(), 2);
         // Save As to the new extension leaves the old file as it was.
-        s.execute("file.save_as", &json!({"path": dir.join("Bracket.sc").to_string_lossy()})).unwrap();
-        assert!(old.is_file() && dir.join("Bracket.sc").is_file());
+        s.execute("file.save_as", &json!({"path": dir.join("Bracket.orbe").to_string_lossy()})).unwrap();
+        assert!(old.is_file() && dir.join("Bracket.orbe").is_file());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -6657,7 +6657,7 @@ mod tests {
             let path = dir.join(name);
             for command in ["file.save_as", "file.save"] {
                 let e = s.execute(command, &json!({"path":path})).unwrap_err().to_string();
-                assert!(e.contains("not as a design") && e.contains(".sc"), "{command} {name}: {e}");
+                assert!(e.contains("not as a design") && e.contains(".orbe"), "{command} {name}: {e}");
                 assert!(!path.exists(), "{command} {name} wrote the file");
             }
         }

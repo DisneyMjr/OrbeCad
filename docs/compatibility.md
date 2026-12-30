@@ -15,11 +15,11 @@ copy. What stays is what an existing design or install still needs:
 a file under the old name opens by contents, this file, and changelog / release notes. When you
 add or remove a shim, update this file in the same PR.
 
-## 1. `.solidcraft` design files
+## 1. `.orbe` design files
 
-New designs are saved as `.sc`. Files saved before that as `.solidcraft` still open everywhere.
-One constant names the extension new designs get, `DESIGN_EXT` (`sc`), and one list names every
-extension a design may have, `DESIGN_EXTS` (`sc`, then `LEGACY_DESIGN_EXTS`: `solidcraft`); code
+New OrbeCad designs are saved as `.orbe`. Existing `.sc` and `.solidcraft` designs still open. The native container encoding and its version stay the same.
+One constant names the extension new designs get, `DESIGN_EXT` (`orbe`), and one list names every
+extension a design may have, `DESIGN_EXTS` (`orbe`, then `LEGACY_DESIGN_EXTS`: `sc`, `solidcraft`); code
 uses those, never its own string.
 
 | Path in | Where |
@@ -28,23 +28,23 @@ uses those, never its own string.
 | Open dialog filters (desktop and browser) | `crates/io/src/formats.rs` (the design row lists every entry of `DESIGN_EXTS`), shown by `apps/solidcraft/src/main.rs` (`services`) |
 | Drag-drop, recent files, `doc.open`, MCP `open`, CLI `eval`/`run`, Insert/Link/Relink design | go through the same format detection in `solidcraft_io` (`is_design_container_path` for links) |
 | Browser file picker | `apps/solidcraft-web/src/disk.rs` (`open_options`, `opens_design`) |
-| Windows | `assets/platforms/windows/solidcraft.wxs`: `.sc` is the design ProgId's extension; `.solidcraft` points at the same ProgId and is in `SupportedTypes` |
-| macOS | `assets/platforms/macos/Info.plist.in`: `sc` and `solidcraft` in the design document type and its `io.tangencylabs.solidcraft.design` UTI |
-| Linux / FreeBSD / Flatpak / Snap | `assets/platforms/linux/io.tangencylabs.solidcraft.mime.xml`: `*.sc` and `*.solidcraft` globs under `application/x-solidcraft`; the `.desktop` file names that type |
+| Windows | `packaging/windows/orbecad.iss` registers `.orbe` to open in OrbeCad |
+| macOS | `assets/platforms/macos/Info.plist.in`: `orbe`, `sc` and `solidcraft` in the design document type and its `io.tangencylabs.solidcraft.design` UTI |
+| Linux / FreeBSD / Flatpak / Snap | `assets/platforms/linux/io.tangencylabs.solidcraft.mime.xml`: `*.orbe`, `*.sc` and `*.solidcraft` globs under `application/x-solidcraft`; the `.desktop` file names that type |
 
-Opening a `.solidcraft` file and pressing **Save** writes that same file: nothing is renamed behind
+Opening an older `.sc` or `.solidcraft` file and pressing **Save** writes that same file: nothing is renamed behind
 the user's back. **Save As** (and every new design, autosave, crash report and component
-extracted to its own design) offers `.sc`, and leaves the old file as it was.
+extracted to its own design) offers `.orbe`, and leaves the old file as it was.
 
 Recent-files entries that point at an older file keep working: they are plain paths and
 open through the same detection. Autosaves and crash reports that earlier releases wrote
 (`<id>.solidcraft`, `design.solidcraft`) are still listed and recovered
 (`solidcraft_engine::recovery`, `solidcraft_engine::crash::read`), and the browser app still
-recovers `recovery.solidcraft` from its storage. The designs in
+recovers `recovery.sc` and `recovery.solidcraft` from its storage. The designs in
 `apps/solidcraft-cli/tests/corpus` keep their `.solidcraft` names on purpose: they are files saved
 by earlier releases. Tests: `crates/io` (`Format::from_name`, `is_design_path`, the import filter
 groups), `saving_an_opened_legacy_design_keeps_its_name` (engine),
-`autosave_from_a_legacy_folder_is_listed_and_loads`, `autosaves_are_written_as_sc` and
+`autosave_from_a_legacy_folder_is_listed_and_loads`, `autosaves_are_written_as_orbe` and
 `a_report_from_an_earlier_release_still_finds_its_design`.
 
 ## 2. Old files open by contents

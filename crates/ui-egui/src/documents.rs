@@ -5702,7 +5702,7 @@ mod tests {
         h.frames(2);
         menu(&mut h, 0, "ui.saveTabAs");
         assert_eq!(h.app.docs.active, 0);
-        assert_eq!(h.app.session.path.as_deref(), h.dir.join("Plate Mk2.sc").to_str(), "Save As offers the design's name");
+        assert_eq!(h.app.session.path.as_deref(), h.dir.join("Plate Mk2.orbe").to_str(), "Save As offers the design's name");
         assert_eq!(std::fs::read(&first).unwrap(), on_disk, "the first file is kept as it was");
         switch(&mut h.app, 1);
         assert_eq!(h.app.session.path, before, "the other design keeps its own file");

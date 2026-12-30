@@ -1,6 +1,20 @@
 use super::*;
 use std::sync::mpsc::channel;
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn packaged_orbe_cli_is_discovered_beside_the_app() {
+    let dir = std::env::temp_dir().join(format!("orbe-packaged-cli-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let app = dir.join("OrbeCad.exe");
+    assert_eq!(cli_beside_app(&app), None);
+    let cli = dir.join(if cfg!(windows) { "orbe-cli.exe" } else { "orbe-cli" });
+    std::fs::write(&cli, []).unwrap();
+    assert_eq!(cli_beside_app(&app).as_deref(), Some(cli.as_path()));
+    std::fs::remove_file(cli).unwrap();
+    std::fs::remove_dir(dir).unwrap();
+}
+
 fn transcript_clipboard_harness(layout: crate::ui_kit::LayoutMode) -> crate::scenario::Harness {
     let mut h = narrow_chat();
     h.app.ui.layout = layout;
@@ -919,8 +933,8 @@ fn the_agents_own_questions_are_answered_by_the_mode_or_asked() {
             PermissionOption { id: "no".into(), name: "Reject".into(), kind: "reject_once".into() },
         ]
     };
-    on_permission(&mut app, 1, "mcp__solidcraft-app__batch".into(), Some("other"), opts());
-    assert!(matches!(app.agent_chat.items.last(), Some(Item::Notice { text, .. }) if text.contains("mcp__solidcraft-app__batch")));
+    on_permission(&mut app, 1, "mcp__orbe-app__batch".into(), Some("other"), opts());
+    assert!(matches!(app.agent_chat.items.last(), Some(Item::Notice { text, .. }) if text.contains("mcp__orbe-app__batch")));
     on_permission(&mut app, 2, "Run ls".into(), None, opts());
     assert!(matches!(app.agent_chat.items.last(), Some(Item::Permission { answer: None, .. })));
     let n = app.agent_chat.items.len() - 1;
@@ -942,7 +956,7 @@ fn a_title_that_mentions_solidcraft_goes_through_the_users_mode() {
         ("run solidcraft-cli; ls", None),
         ("Edit ~/.local/share/solidcraft/agent-chat/work/notes.txt", Some("edit")),
         ("mcp__solidcraft__batch", Some("other")),
-        ("mcp__solidcraft-app__batch", Some("execute")),
+        ("mcp__orbe-app__batch", Some("execute")),
     ];
     for mode in [agents::Mode::Ask, agents::Mode::Edits] {
         app.preferences.agent_permissions.insert("codex".into(), mode);
@@ -952,7 +966,7 @@ fn a_title_that_mentions_solidcraft_goes_through_the_users_mode() {
             app.agent_chat.items.clear();
         }
         // The chat's own tool stays a single question, the gate's.
-        on_permission(&mut app, 2, "mcp__solidcraft-app__batch".into(), Some("other"), opts());
+        on_permission(&mut app, 2, "mcp__orbe-app__batch".into(), Some("other"), opts());
         assert!(matches!(app.agent_chat.items.last(), Some(Item::Notice { .. })), "{mode:?}");
         app.agent_chat.items.clear();
     }
@@ -1123,7 +1137,7 @@ fn a_late_sign_in_retry_or_permission_cannot_restart_a_departed_turn() {
     crate::documents::open_tab(&mut app, solidcraft_engine::Session::default()).unwrap();
     script.report(Event::Permission {
         key: 7,
-        title: "mcp__solidcraft-app__batch".into(),
+        title: "mcp__orbe-app__batch".into(),
         kind: None,
         options: vec![PermissionOption { id: "allow".into(), name: "Allow".into(), kind: "allow_once".into() }],
     });
@@ -5563,7 +5577,7 @@ fn tool_calls_read_as_what_they_did() {
     assert_eq!(said("execute: solid.extrude", extrude.clone(), None).as_deref(), Some("Extrude Sketch1 by 10 mm"));
     // As an ACP agent names the bridged tool, with the body the result made.
     let made = r#"{"feature": 4, "name": "Extrude1", "created_bodies": ["Body2"], "changed_bodies": []}"#;
-    assert_eq!(said("mcp__solidcraft-app__execute", extrude, Some(made)).as_deref(), Some("Extrude Sketch1 by 10 mm → Body2"));
+    assert_eq!(said("mcp__orbe-app__execute", extrude, Some(made)).as_deref(), Some("Extrude Sketch1 by 10 mm → Body2"));
     let edges = json!([[20, 0, 20], [20, 30, 20], [0, 15, 20], [40, 15, 20]]);
     let batch = json!({"commands": [
         {"command": "solid.box", "params": {"length": 40, "width": 30, "height": 20}},
@@ -5595,7 +5609,7 @@ fn tool_cards_show_file_names_never_paths() {
     crate::i18n::install();
     let shot = r"ui.screenshot: C:\Users\bherbruck\AppData\Local\Temp\solidcraft-mcp-8608-b4c7b64\shot-0.png";
     assert_eq!(said(shot, json!({}), None).as_deref(), Some("Screenshot"));
-    assert_eq!(said("mcp__solidcraft-app__ui.screenshot", json!({}), None).as_deref(), Some("Screenshot"));
+    assert_eq!(said("mcp__orbe-app__ui.screenshot", json!({}), None).as_deref(), Some("Screenshot"));
     // The fallback title (another agent's tools) is cut to file names; temp files drop out.
     assert_eq!(summary::plain_title(shot), "ui.screenshot");
     assert_eq!(summary::plain_title(r"Read C:\Users\Jane Doe\Documents\part.step"), "Read part.step");

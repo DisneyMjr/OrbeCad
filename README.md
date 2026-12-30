@@ -31,3 +31,7 @@ A abertura de sólidos usa o CadMPEG local 0.7.8, com validação estrita, segui
 Sem uma partição de sólido, Abrir pode recuperar um perfil 2D no plano XY pelo armazenamento PSM. Usa o leitor de perfis da [PR 3](https://github.com/DisneyMjr/OrbeCad/pull/3) com verificações adicionais de diretório. O perfil é editável e não recupera as restrições originais. A recuperação é limitada ao layout reconhecido do cluster 0, com um único perfil de linhas, círculos e arcos. O posicionamento de planos arbitrários e o histórico de operações não são reconstruídos. SKETCH e DESIGNREGIONS não comprovam a existência de um sólido. A extensão PSM habilita a leitura de geometria, sem inferência de espessuras, dobras ou planificação. O suporte de exportação é o do OrbeCad para o tipo de geometria obtido.
 
 Para testar uma peça com sólido, defina ORBE_CADMPEG e ORBE_PAR_FIXTURE com caminhos absolutos e execute `cargo test --locked -p solidcraft-io --lib par_`. Não inclua peças privadas no repositório.
+
+## Projetos OrbeCad
+
+Projetos novos usam `.orbe`. Arquivos `.sc` e `.solidcraft` continuam abrindo. **Salvar como** cria uma cópia com a extensão `.orbe` por padrão.

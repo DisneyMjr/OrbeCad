@@ -3,7 +3,7 @@
 //!
 //! - **Panics** are caught by a hook. One inside a command becomes a report with the design as
 //!   it was before the command and the command itself, so `solidcraft-cli run replay.json --in
-//!   design.sc` reproduces it. Panics the vendored kernel raises (and
+//!   design.orbe` reproduces it. Panics the vendored kernel raises (and
 //!   `solidcraft_kernel::guard` turns into errors) are reported the same way, marked recovered.
 //!   A panic on a Rayon worker does not see this thread's command scope. While a command is
 //!   running it is held and reported with that command when the command ends. It is marked
@@ -31,7 +31,7 @@
 //!   into the unclean exit's report.
 //!
 //! Reports are folders `crashes/<time>-<signature>/` holding `report.json`, and when known
-//! `design.sc` (`design.solidcraft` in reports from earlier releases), `replay.json` and `minidump.dmp`. Nothing is ever sent anywhere.
+//! `design.orbe` (`design.sc` or `design.solidcraft` in reports from earlier releases), `replay.json` and `minidump.dmp`. Nothing is ever sent anywhere.
 
 use std::backtrace::Backtrace;
 use std::cell::{Cell, RefCell};
@@ -97,7 +97,7 @@ pub struct Summary {
     pub version: String,
     /// The report's folder.
     pub path: String,
-    /// `replay.json` and the design (`design.sc`) are there: the crash can be replayed.
+    /// `replay.json` and the design (`design.orbe`) are there: the crash can be replayed.
     pub replayable: bool,
 }
 

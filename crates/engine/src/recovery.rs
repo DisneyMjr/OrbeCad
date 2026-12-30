@@ -1,6 +1,6 @@
 //! Autosave and crash recovery.
 //!
-//! Each open design keeps its own recovery entry in the recovery folder: `<id>.sc` (the design
+//! Each open design keeps its own recovery entry in the recovery folder: `<id>.orbe` (the design
 //! as of the last autosave), `<id>.json` (its file path, name and time) and `<id>.lock`, which
 //! the app holds locked while it runs. Autosaves are written atomically, only when the design
 //! has unsaved changes it hasn't written yet; a design with nothing unsaved has no entry. An
@@ -127,7 +127,7 @@ fn read_entry(path: &Path) -> Option<Entry> {
     serde_json::from_slice(&bytes).ok()
 }
 
-/// An entry's design: `<id>.sc`, or `<id>.solidcraft` for an autosave an earlier release wrote (compatibility shim, docs/compatibility.md).
+/// An entry's design: `<id>.orbe`, or an older `.sc` or `.solidcraft` autosave (compatibility shim, docs/compatibility.md).
 fn design_file(dir: &Path, id: &str) -> PathBuf {
     solidcraft_io::DESIGN_EXTS.iter().map(|ext| file(dir, id, ext)).find(|p| p.is_file()).unwrap_or_else(|| file(dir, id, solidcraft_io::DESIGN_EXT))
 }
@@ -516,15 +516,16 @@ mod tests {
         }
     }
 
-    /// New autosaves are written as `<id>.sc`.
+    /// New autosaves are written as `<id>.orbe`.
     #[test]
-    fn autosaves_are_written_as_sc() {
+    fn autosaves_are_written_as_orbe() {
         let d = dir("sc-ext");
         let mut s = Session::default();
         let mut a = Autosaver::new(&d, Duration::ZERO).unwrap();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         assert!(a.save(&s).unwrap());
-        assert!(d.join(format!("{}.sc", a.id)).is_file());
+        assert!(d.join(format!("{}.orbe", a.id)).is_file());
+        assert!(!d.join(format!("{}.sc", a.id)).exists());
         assert!(!d.join(format!("{}.solidcraft", a.id)).exists());
         a.discard();
         let _ = fs::remove_dir_all(&d);

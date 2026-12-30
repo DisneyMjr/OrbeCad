@@ -3700,7 +3700,7 @@ mod tests {
 
         // A plain JSON design can't carry them: saving one is refused, naming them.
         let refused = crate::write_design(&opened).unwrap_err().to_string();
-        assert!(refused.contains("plugin files") && refused.contains(".sc"), "{refused}");
+        assert!(refused.contains("plugin files") && refused.contains(".orbe"), "{refused}");
         assert!(!opened.to_json().contains("plugin_data"), "never written as text");
 
         // An older plain JSON design kept them as base64: it opens with the bytes, and a container
@@ -3732,7 +3732,7 @@ mod tests {
         assert_eq!(crate::read_design(&package(&entries)).unwrap(), doc);
 
         let refused = crate::write_design(&doc).unwrap_err().to_string();
-        assert!(refused.contains("images") && refused.contains(".sc"), "{refused}");
+        assert!(refused.contains("images") && refused.contains(".orbe"), "{refused}");
         assert!(!doc.to_json().contains(&solidcraft_doc::canvas::base64_encode(b"original image bytes")), "never written as text");
 
         // An older plain JSON design kept the image as base64 in `data`.

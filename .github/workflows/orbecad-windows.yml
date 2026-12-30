@@ -5,6 +5,7 @@ on:
     paths:
       - 'crates/io/src/par.rs'
       - 'crates/ui-egui/src/agent_chat/**'
+      - 'crates/ui-egui/src/agent_label.rs'
       - 'assets/locales/**'
       - 'crates/io/src/formats.rs'
       - 'crates/io/src/lib.rs'
@@ -118,8 +119,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --locked --release -p solidcraft-io --lib par_
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked --release -p solidcraft-ui-egui --no-default-features --lib packaged_orbe_cli_is_discovered_beside_the_app
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($test in @('packaged_orbe_cli_is_discovered_beside_the_app', 'assistant_cards_use_orbe_for_current_and_saved_bridge_titles', 'the_bridge_has_a_name_of_its_own_and_the_note_uses_it')) {
+            cargo test --locked --release -p solidcraft-ui-egui --no-default-features --lib $test
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
           Copy-Item target/release/orbe.exe dist/OrbeCad.exe
           Copy-Item target/release/orbe-cli.exe dist/orbe-cli.exe
           $cliHelp = & ./dist/orbe-cli.exe mcp --help

@@ -35,7 +35,19 @@ fn is_mcp_name(raw: &str) -> bool {
 /// Whether `raw` is the id of one of OrbeCad's own MCP tools (`mcp__solidcraft-app__batch`
 /// and its dotted forms). Another server's tool is not ours to rename: it keeps its title.
 pub fn is_mcp_id(raw: &str) -> bool {
-    is_mcp_name(raw) && raw.to_ascii_lowercase().contains("solidcraft")
+    let id = raw.trim().to_ascii_lowercase();
+    is_mcp_name(raw)
+        && (id.contains("solidcraft") || id.starts_with("mcp__orbe-app__") || id.starts_with("mcp.orbe-app.") || id.starts_with("mcp:orbe-app/"))
+}
+
+/// Display the current bridge name for a saved tool call or a legacy adapter title.
+pub fn display_tool_title(title: &str) -> std::borrow::Cow<'_, str> {
+    for prefix in ["mcp__solidcraft-app__", "mcp.solidcraft-app.", "mcp:solidcraft-app/", "solidcraft-app:", "solidcraft-app__"] {
+        if let Some(rest) = title.strip_prefix(prefix) {
+            return format!("{}{rest}", prefix.replace("solidcraft-app", "orbe-app")).into();
+        }
+    }
+    title.into()
 }
 
 /// A word list from an id: `set_parameter`, `ui.prefs`, `solid-fillet` read "Set parameter",
@@ -121,7 +133,7 @@ pub fn card_title(language: Locale, title: &str) -> String {
         return batch_of(language, &names, more || names.len() > BATCH_NAMES);
     }
     let one_id = !title.contains(char::is_whitespace) && if is_mcp_name(title) { is_mcp_id(title) } else { title.contains(['.', '_']) };
-    if one_id { name_in(language, title) } else { title.to_string() }
+    if one_id { name_in(language, title) } else { display_tool_title(title).into_owned() }
 }
 
 #[cfg(test)]
@@ -141,6 +153,18 @@ mod tests {
         assert_eq!(tool_of("solid.fillet"), "solid.fillet");
         assert!(is_mcp_id("mcp__solidcraft-app__batch") && !is_mcp_id("Read a.step"));
         assert!(!is_mcp_id("mcp__github__create_issue"), "another server's tool is not ours to rename");
+    }
+
+    #[test]
+    fn assistant_cards_use_orbe_for_current_and_saved_bridge_titles() {
+        for id in ["mcp__orbe-app__undo", "mcp__solidcraft-app__undo"] {
+            assert!(is_mcp_id(id));
+            assert_eq!(card_title(english(), id), "Undo");
+        }
+        assert_eq!(display_tool_title("solidcraft-app: execute"), "orbe-app: execute");
+        assert_eq!(display_tool_title("mcp__solidcraft-app__undo"), "mcp__orbe-app__undo");
+        assert_eq!(display_tool_title("mcp__external__undo"), "mcp__external__undo");
+        assert_eq!(display_tool_title("Read solidcraft-app: notes"), "Read solidcraft-app: notes");
     }
 
     #[test]

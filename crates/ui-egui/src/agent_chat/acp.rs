@@ -151,19 +151,19 @@ pub fn initialize_params(version: &str) -> Value {
             "auth": {"terminal": true},
             "_meta": {"terminal-auth": true},
         },
-        "clientInfo": {"name": "solidcraft", "title": "OrbeCad", "version": version},
+        "clientInfo": {"name": "orbe", "title": "OrbeCad", "version": version},
     })
 }
 
 /// The name the chat gives its MCP server (#2592): not `solidcraft`, the name docs/mcp.md suggests
 /// for a user's own setup, so an agent that merges its own MCP servers with the session's (Codex
 /// keeps its own entry on a clash) can't shadow the bridge with a headless session.
-pub const BRIDGE_NAME: &str = "solidcraft-app";
+pub const BRIDGE_NAME: &str = "orbe-app";
 
 /// Whether a permission question is about a tool of the chat's own MCP server, whose calls
 /// OrbeCad's gate checks. The agent writes both values and ACP has nothing better to go on, so
 /// the test is strict: the whole title is the tool's name as the Claude adapter forms it
-/// (`mcp__solidcraft-app__batch`), one word with no room for a command line, a path or other free
+/// (`mcp__orbe-app__batch`), one word with no room for a command line, a path or other free
 /// text, and the kind is `other` (the kind an MCP tool has) or not given. Any other title goes
 /// through the user's mode and remembered answers: agents that word their MCP tools differently,
 /// and a user's own MCP server, which the gate doesn't see.
@@ -173,7 +173,7 @@ pub fn is_bridge_tool(title: &str, kind: Option<&str>) -> bool {
     named && matches!(kind, None | Some("other"))
 }
 
-/// The MCP server the agent starts to reach the design: `solidcraft-cli mcp --connect` bridged to
+/// The MCP server the agent starts to reach the design: `orbe-cli mcp --connect` bridged to
 /// this app's control port. The server finds the port's token in the token file the app wrote
 /// (docs/control-protocol.md), so the token never travels through the agent, and it keeps its
 /// folder limits (docs/mcp.md): only folders the user explicitly allowed in `allow_paths`, never
@@ -260,7 +260,7 @@ fn bridge_env(xdg_data_home: Option<std::ffi::OsString>, control_dir: Option<std
 /// What every session is told about where it is. An agent with no route for it in
 /// [`session_new_params`] doesn't get it.
 pub const SYSTEM_NOTE: &str = "You are running inside OrbeCad, a parametric 3D CAD application, as the user's assistant. \
-The open design is reachable through the `solidcraft-app` MCP server: use its tools (list_commands, batch, execute, inspect_design, \
+The open design is reachable through the `orbe-app` MCP server: use its tools (list_commands, batch, execute, inspect_design, \
 measure, screenshot, set_parameter, undo, skill_reference) to read and change the design the user is looking at, and verify with \
 measure or inspect_design. Before building anything beyond one primitive, read `skill_reference` for `solidcraft-modeling` (its \
 SKILL.md has the workflow, its reference.md the command shapes and this version's traps), work the numbers out first, and after \
@@ -792,8 +792,8 @@ mod tests {
         assert!(SYSTEM_NOTE.contains(&format!("`{BRIDGE_NAME}` MCP server")), "{SYSTEM_NOTE}");
         assert!(!SYSTEM_NOTE.contains("`solidcraft` MCP server"));
         // The panel still recognises the bridge's tools as OrbeCad's (agents name them after
-        // their server, e.g. `mcp__solidcraft-app__batch`).
-        assert!(BRIDGE_NAME.contains("solidcraft"));
+        // their server, e.g. `mcp__orbe-app__batch`).
+        assert_eq!(BRIDGE_NAME, "orbe-app");
         assert!(is_bridge_tool(&format!("mcp__{BRIDGE_NAME}__batch"), Some("other")));
     }
 
@@ -812,8 +812,8 @@ mod tests {
     #[test]
     fn only_the_bridges_exact_tool_names_are_its_tools() {
         for tool in ["batch", "inspect_design", "set_parameter"] {
-            assert!(is_bridge_tool(&format!("mcp__solidcraft-app__{tool}"), None), "{tool}");
-            assert!(is_bridge_tool(&format!("mcp__solidcraft-app__{tool}"), Some("other")), "{tool}");
+            assert!(is_bridge_tool(&format!("mcp__orbe-app__{tool}"), None), "{tool}");
+            assert!(is_bridge_tool(&format!("mcp__orbe-app__{tool}"), Some("other")), "{tool}");
         }
         for title in [
             "",
@@ -825,27 +825,28 @@ mod tests {
             // A user's own MCP server (docs/mcp.md), which OrbeCad's gate doesn't see.
             "mcp__solidcraft__batch",
             "mcp__solidcraft-live__batch",
-            "mcp__other__solidcraft-app",
-            "mcp__solidcraft-app__",
-            "mcp__solidcraft-app",
-            "solidcraft-app__batch",
-            "solidcraft-app: batch",
-            "Tool: solidcraft-app/batch",
-            "mcp.solidcraft-app.batch",
-            " mcp__solidcraft-app__batch",
-            "mcp__solidcraft-app__batch ",
-            "mcp__solidcraft-app__batch; ls",
-            "mcp__solidcraft-app__batch && ls",
-            "mcp__solidcraft-app__batch\nls",
-            "mcp__solidcraft-app__../../tool",
+            "mcp__solidcraft-app__batch",
+            "mcp__other__orbe-app",
+            "mcp__orbe-app__",
+            "mcp__orbe-app",
+            "orbe-app__batch",
+            "orbe-app: batch",
+            "Tool: orbe-app/batch",
+            "mcp.orbe-app.batch",
+            " mcp__orbe-app__batch",
+            "mcp__orbe-app__batch ",
+            "mcp__orbe-app__batch; ls",
+            "mcp__orbe-app__batch && ls",
+            "mcp__orbe-app__batch\nls",
+            "mcp__orbe-app__../../tool",
             "mcp__SOLIDCRAFT-APP__batch",
-            "MCP__solidcraft-app__batch",
-            "mcp__solidcraft-app__Batch",
+            "MCP__orbe-app__batch",
+            "mcp__orbe-app__Batch",
         ] {
             assert!(!is_bridge_tool(title, None), "{title:?}");
         }
         for kind in ["execute", "edit", "delete", "move", "read", "search", "fetch", "think", ""] {
-            assert!(!is_bridge_tool("mcp__solidcraft-app__batch", Some(kind)), "{kind:?}");
+            assert!(!is_bridge_tool("mcp__orbe-app__batch", Some(kind)), "{kind:?}");
         }
     }
 

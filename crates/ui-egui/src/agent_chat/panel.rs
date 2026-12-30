@@ -2891,16 +2891,18 @@ fn tool_card(ui: &mut egui::Ui, n: usize, call: &ToolCall) {
                     time_label(ui, n, &call.stamp, call.now);
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    let title = crate::agent_label::display_tool_title(call.title);
+                    let tool = title.split_whitespace().next().unwrap_or_default();
                     let text = match call.summary {
                         Some(words) => RichText::new(words).size(t.font_caption).color(t.text),
-                        None if crate::agent_label::is_mcp_id(call.title.split_whitespace().next().unwrap_or_default()) => {
-                            RichText::new(crate::agent_label::name(call.title.split_whitespace().next().unwrap_or_default()))
+                        None if crate::agent_label::is_mcp_id(tool) => {
+                            RichText::new(crate::agent_label::name(tool))
                                 .size(t.font_caption)
                                 .color(t.text)
                         }
-                        None => RichText::new(summary::plain_title(call.title)).monospace().size(t.font_caption).color(t.text),
+                        None => RichText::new(summary::plain_title(&title)).monospace().size(t.font_caption).color(t.text),
                     };
-                    ui.add(egui::Label::new(text).truncate().selectable(false)).backing_on_hover_text(call.title);
+                    ui.add(egui::Label::new(text).truncate().selectable(false)).backing_on_hover_text(title.as_ref());
                 });
             });
         });
